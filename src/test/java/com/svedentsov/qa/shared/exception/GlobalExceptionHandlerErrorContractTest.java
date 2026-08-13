@@ -1,5 +1,6 @@
 package com.svedentsov.qa.shared.exception;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.shared.metrics.MetricService;
 import com.svedentsov.qa.shared.task.BusySessionException;
@@ -16,6 +17,29 @@ import static org.mockito.Mockito.mock;
 import java.util.UUID;
 
 class GlobalExceptionHandlerErrorContractTest {
+
+    @Test
+    void jsonSerializationFailureIsNotMistakenForClientDisconnect() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
+                .addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(mock(MetricService.class), objectMapper);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/push-evaluators").build()
+        );
+        JsonProcessingException serializationFailure = new JsonProcessingException("catalog serialization failed") {
+        };
+
+        StepVerifier.create(handler.handle(
+                        exchange,
+                        new IllegalStateException("response encoding failed", serializationFailure)))
+                .verifyComplete();
+
+        var body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
+        assertThat(exchange.getResponse().getStatusCode().value()).isEqualTo(500);
+        assertThat(body.path("code").asText()).isEqualTo("INTERNAL_FAILURE");
+        assertThat(body.path("diagnosticReference").asText()).startsWith("http-error-");
+        assertThat(body.toString()).doesNotContain("catalog serialization failed", "response encoding failed");
+    }
 
     @Test
     void busySessionReturnsStableConflictWithoutTaskIdentifiers() throws Exception {

@@ -28,6 +28,7 @@ interface PromptDataTableProps {
     onCategoryClick?: (categoryId: string) => void;
     columns: ColumnDef<UserPrompt>[];
     isColumnsLoaded: boolean;
+    onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
     className?: string;
 }
 
@@ -49,6 +50,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({
     onCategoryClick,
     columns,
     isColumnsLoaded,
+    onMoveColumn,
     className,
 }) => {
     const storePrompts = usePromptStore((state) => state.prompts);
@@ -243,6 +245,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({
             isIndeterminate={isIndeterminate}
             sortState={sortState}
             onSort={handleSort}
+            onMoveColumn={onMoveColumn}
             onRowClick={onRowClick}
             getAdditionalContextMenuItems={getAdditionalContextMenuItems}
             emptyMessage="Нет промптов"

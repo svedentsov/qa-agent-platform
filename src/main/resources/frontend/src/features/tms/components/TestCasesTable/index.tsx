@@ -6,6 +6,7 @@ import {
   useTableSettings,
   useTableSelection,
   CHECKBOX_COLUMN_WIDTH,
+  DATE_TIME_COLUMN_WIDTH,
   SortState,
   GenerationRowConfig,
   TitleCell,
@@ -90,7 +91,7 @@ export const TEST_CASE_DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'progress', label: 'Прогресс', width: '100px', sortable: true, visible: false, order: 6 },
   { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 7 },
   { key: 'generationDuration', label: 'Генерация', width: '100px', sortable: true, visible: false, order: 8 },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 9 },
+  { key: 'createdAt', label: 'Создан', width: DATE_TIME_COLUMN_WIDTH, sortable: true, visible: true, order: 9 },
   { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
 ];
 
@@ -480,6 +481,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       isIndeterminate={activeIsIndeterminate}
       sortState={sortState}
       onSort={handleSort}
+      onMoveColumn={moveColumn}
       columnSettings={columnSettings}
       pagination={false}
       emptyMessage="Тест-кейсы не найдены"

@@ -18,9 +18,15 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .PersistedRowEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer
         .RowDuplicateSignal;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
+        .EvaluatorApplicability;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
+        .EvaluatorExecutionStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .SemanticCompletion;
@@ -96,6 +102,48 @@ class PushProfileRowScoringTest {
                 .isEqualByComparingTo(source.decision().softScore().total());
         assertThat(result.decision().verdict()).isEqualTo(Verdict.REVIEW);
         assertThat(result.decision().requiresHumanReview()).isTrue();
+    }
+
+    @Test
+    void usesFrozenNumericFormulaSnapshotForTheRowDecision() {
+        PushEvaluationAggregator aggregator = aggregator();
+        UUID rowId = UUID.randomUUID();
+        UUID versionId = UUID.fromString(
+            "50000000-0000-0000-0000-000000000001"
+        );
+        ScoreFormulaSnapshot formula = numericFormula(versionId);
+        EvaluatorResultEnvelope evaluator = numericCompleted(
+            "CHECK_QUALITY",
+            versionId,
+            "0.9"
+        );
+        var scoreSnapshot = PushNumericScoreFormulaEngine.calculate(
+            formula,
+            List.of(evaluator)
+        );
+        SemanticCompletion semantic = mock(SemanticCompletion.class);
+        when(semantic.evaluatorResults()).thenReturn(List.of(evaluator));
+        when(semantic.scoreSnapshot()).thenReturn(scoreSnapshot);
+        when(semantic.reviewRequired()).thenReturn(false);
+
+        PersistedRowEvaluation result = PushProfileRowScoring.apply(
+            aggregator,
+            source(aggregator, rowId),
+            semantic,
+            profile(new ProfileScorePolicy(
+                Map.of("CHECK_QUALITY", 100),
+                0,
+                0,
+                "SHOW",
+                formula
+            ))
+        );
+
+        assertThat(result.decision().softScore().total())
+            .isEqualByComparingTo("90");
+        assertThat(result.decision().softScore().definitionVersion())
+            .isEqualTo(PushNumericScoringContracts.FORMULA_ENGINE_VERSION);
+        assertThat(result.decision().verdict()).isEqualTo(Verdict.PASS);
     }
 
     private static ProfileRuntimeSnapshot profile(ProfileScorePolicy policy) {
@@ -194,6 +242,71 @@ class PushProfileRowScoringTest {
                 null,
                 null,
                 "NOT_AVAILABLE"
+        );
+    }
+
+    private static ScoreFormulaSnapshot numericFormula(UUID versionId) {
+        ScoreFormulaDefinition definition = new ScoreFormulaDefinition(
+            PushNumericScoringContracts.FORMULA_SCHEMA_VERSION,
+            Reducer.WEIGHTED_MEAN,
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new EvaluatorWeight(
+                "CHECK_QUALITY",
+                versionId,
+                "QUALITY",
+                100
+            )),
+            MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+            BigDecimal.ONE,
+            List.of(new DisplayBand(
+                "ALL",
+                "All scores",
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                "quality-neutral"
+            )),
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1)
+        );
+        return new ScoreFormulaSnapshot(
+            PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION,
+            PushNumericScoringContracts.FORMULA_ENGINE_VERSION,
+            definition,
+            "f".repeat(64)
+        );
+    }
+
+    private static EvaluatorResultEnvelope numericCompleted(
+        String code,
+        UUID versionId,
+        String score
+    ) {
+        BigDecimal raw = new BigDecimal(score);
+        return new EvaluatorResultEnvelope(
+            code,
+            versionId,
+            2,
+            "d".repeat(64),
+            "CONTENT_QUALITY",
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            EvaluatorResultStatus.COMPLETED,
+            true,
+            EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION,
+            null,
+            "EVALUATOR_SCORE_AVAILABLE",
+            raw.multiply(BigDecimal.valueOf(100)),
+            null,
+            null,
+            "DECISION_ELIGIBLE",
+            raw,
+            "Exact bounded reason",
+            List.of(),
+            "push-evaluator-score-scale-v1",
+            EvaluatorApplicability.APPLICABLE,
+            EvaluatorExecutionStatus.COMPLETED,
+            null,
+            null,
+            null,
+            null
         );
     }
 

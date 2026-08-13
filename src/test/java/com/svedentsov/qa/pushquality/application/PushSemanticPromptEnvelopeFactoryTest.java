@@ -100,7 +100,7 @@ class PushSemanticPromptEnvelopeFactoryTest {
             new PushSemanticPromptEnvelopeFactory(taskContracts);
 
     @Test
-    void exposesDistinctRuleItemReferencesForOneToneOfVoiceContent()
+    void sendsOnlyContentForEachConfigurableEvaluatorItem()
             throws Exception {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
@@ -150,17 +150,22 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 ATTEMPT_REF,
                 input,
                 configurableInstruction()
-        ).userMessage()).path("untrustedData").path("items");
+        ).userMessage()).path("items");
 
         assertThat(items).hasSize(2);
-        assertThat(items.get(0).path("itemRef").asText())
-                .isEqualTo("rule-item-simple");
-        assertThat(items.get(1).path("itemRef").asText())
-                .isEqualTo("rule-item-concise");
+        items.forEach(item -> {
+            assertThat(item.fieldNames()).toIterable()
+                    .containsExactlyInAnyOrder("title", "description");
+            assertThat(item.has("itemRef")).isFalse();
+            assertThat(item.has("contentHash")).isFalse();
+            assertThat(item.has("ruleCode")).isFalse();
+            assertThat(item.has("evidenceIndex")).isFalse();
+        });
     }
 
     @Test
-    void sendsOnlyInputsSelectedInTheSavedEvaluatorVersion() throws Exception {
+    void sendsCanonicalPushContentWithoutInfrastructureMetadata()
+            throws Exception {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
                 CONTENT_HASH,
@@ -204,19 +209,120 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 ATTEMPT_REF,
                 input,
                 configurableInstruction()
-        ).userMessage()).path("untrustedData").path("items").get(0);
+        ).userMessage());
 
-        assertThat(projected.path("message_title").asText())
+        assertThat(projected.path("title").asText())
                 .isEqualTo("Видимый заголовок");
-        assertThat(projected.has("title")).isFalse();
-        assertThat(projected.has("description")).isFalse();
+        assertThat(projected.path("description").asText())
+                .isEqualTo("Скрытое описание");
+        assertThat(projected.has("message_title")).isFalse();
         assertThat(projected.has("locale")).isFalse();
-        assertThat(projected.has("campaignType")).isFalse();
+        assertThat(projected.has("campaign_type")).isFalse();
         assertThat(projected.has("actualContext")).isFalse();
         assertThat(projected.has("referenceMaterials")).isFalse();
-        assertThat(projected.path("evidenceIndex").has("title")).isTrue();
-        assertThat(projected.path("evidenceIndex").has("description"))
-                .isFalse();
+        assertThat(projected.has("evidenceIndex")).isFalse();
+        assertThat(projected.has("itemRef")).isFalse();
+        assertThat(projected.has("contentHash")).isFalse();
+        assertThat(projected.has("ruleCode")).isFalse();
+        assertThat(projected.has("serverContract")).isFalse();
+        assertThat(projected.has("untrustedData")).isFalse();
+    }
+
+    @Test
+    void projectsCampaignContextUnderTheExactConfiguredInputName()
+            throws Exception {
+        String campaignContext = "За семь дней запланировано 3 отправки";
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+                campaignContext,
+                List.of(
+                        new InputVariable(
+                                "title", InputSource.TITLE, true
+                        ),
+                        new InputVariable(
+                                "frequency_context",
+                                InputSource.CAMPAIGN_CONTEXT,
+                                true
+                        )
+                )
+        );
+
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).userMessage());
+
+        assertThat(projected.path("frequency_context").asText())
+                .isEqualTo(campaignContext);
+        assertThat(projected.has("campaignContext")).isFalse();
+        assertThat(projected.has("campaign_context")).isFalse();
+        assertThat(factory.create(
+                ATTEMPT_REF,
+                configurableInput(
+                        "За семь дней запланировано 4 отправки",
+                        input.runtimeConfiguration().inputs()
+                ),
+                configurableInstruction()
+        ).inputDigest()).isNotEqualTo(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).inputDigest());
+    }
+
+    @Test
+    void omitsCampaignContextWhenRuntimeDoesNotDeclareTheSource()
+            throws Exception {
+        String campaignContext = "Контекст не относится к этой проверке";
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+                campaignContext,
+                List.of(new InputVariable(
+                        "title", InputSource.TITLE, true
+                ))
+        );
+
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).userMessage());
+
+        assertThat(projected.toString()).doesNotContain(campaignContext);
+        assertThat(projected.has("campaignContext")).isFalse();
+        assertThat(factory.create(
+                ATTEMPT_REF,
+                configurableInput(
+                        "Другой скрытый контекст",
+                        input.runtimeConfiguration().inputs()
+                ),
+                configurableInstruction()
+        ).inputDigest()).isEqualTo(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).inputDigest());
+    }
+
+    @Test
+    void rejectsMissingRequiredCampaignContextBeforeCreatingPrompt() {
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+                null,
+                List.of(new InputVariable(
+                        "frequency_context",
+                        InputSource.CAMPAIGN_CONTEXT,
+                        true
+                ))
+        );
+
+        assertThatThrownBy(() -> factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(
+                        "Required evaluator input is missing: frequency_context"
+                );
     }
 
     @Test
@@ -410,6 +516,50 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
+    void reconstructsAnExactEvaluatorPromptFromAnAggregateSetBinding() {
+        var contract = taskContracts.require(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "configurable-evaluator-score-v2"
+        );
+        String rawPrompt = "Exact numeric evaluator prompt";
+        String promptDigest = PushSemanticPromptEnvelopeFactory.rawSha256(
+                rawPrompt
+        );
+        ProfileTaskInstruction instruction = new ProfileTaskInstruction(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "evaluator-version:10000000-0000-0000-0000-000000000001:2",
+                rawPrompt,
+                promptDigest
+        );
+        PushSemanticBatchVersions aggregate = versions(
+                "evaluator-set:" + "d".repeat(64),
+                promptDigest,
+                contract.rubric().rubricVersion(),
+                contract.rubric().rubricDigest(),
+                contract.outputSchema().outputContractVersion(),
+                contract.outputSchema().schemaDigest()
+        );
+
+        assertThat(factory.matchesHistoricalVersions(
+                aggregate,
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                instruction
+        )).isTrue();
+        assertThat(factory.matchesHistoricalVersions(
+                aggregate,
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                new ProfileTaskInstruction(
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        instruction.versionBinding(),
+                        rawPrompt + " changed",
+                        PushSemanticPromptEnvelopeFactory.rawSha256(
+                                rawPrompt + " changed"
+                        )
+                )
+        )).isFalse();
+    }
+
+    @Test
     void providesBoundedServerGeneratedUnicodeEvidenceSegments()
             throws Exception {
         SemanticTaskInput input = taskInputs(
@@ -462,7 +612,7 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
-    void projectsExactlyTheSameToneOfVoiceWindowsAcceptedByValidator()
+    void doesNotExposeEvidenceWindowsToConfigurableEvaluator()
             throws Exception {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
@@ -494,27 +644,12 @@ class PushSemanticPromptEnvelopeFactoryTest {
                         List.of(item)
                 ),
                 configurableInstruction()
-        ).userMessage()).path("untrustedData").path("items").get(0);
+        ).userMessage());
 
         assertThat(projected.has("evidenceWindows")).isFalse();
-        Set<String> promptWindows = new HashSet<>();
-        for (String field : List.of("title", "description")) {
-            projected.path("evidenceIndex").path(field)
-                    .path("phraseWindows").forEach(window ->
-                            promptWindows.add(field + ':'
-                                    + window.get(0).asInt()
-                                    + ':'
-                                    + window.get(1).asInt()
-                                    + ':'
-                                    + window.get(2).asText()));
-        }
-        assertThat(promptWindows).containsExactlyInAnyOrderElementsOf(
-                accepted.stream().map(window ->
-                        window.field().wireValue() + ':'
-                                + window.startCodePoint() + ':'
-                                + window.endCodePoint() + ':'
-                                + window.excerpt()).toList()
-        );
+        assertThat(projected.has("evidenceIndex")).isFalse();
+        assertThat(projected.fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("title", "description");
     }
 
     @Test
@@ -773,6 +908,53 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 "evaluator-version:test:1",
                 "Выполни только явно настроенную проверку.",
                 "a".repeat(64)
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput configurableInput(
+            String campaignContext,
+            List<InputVariable> inputs
+    ) {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("STYLE");
+        SemanticContentItem content = new SemanticContentItem(
+                "campaign-context-item",
+                CONTENT_HASH,
+                "ru-RU",
+                "PROMO",
+                "android-v1",
+                "Заголовок",
+                "Описание",
+                List.of(),
+                List.of(),
+                campaignContext
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.VERSION,
+                ExecutionMechanism.LLM,
+                inputs,
+                new OutputConfiguration(
+                        "configurable-evaluator-v1",
+                        Set.of("COMPLIANT", "VIOLATION"),
+                        true
+                ),
+                FailureAction.MARK_FAILED
+        );
+        return new ConfigurableEvaluatorTaskInput(
+                group,
+                "evaluator-version:campaign-context:1",
+                List.of(new ConfigurableEvaluatorItem(
+                        "campaign-context-rule-item",
+                        CONTENT_HASH,
+                        EvaluatorRuleCode.of(
+                                "TOV_CULTURAL_REFERENCE_FREQUENCY",
+                                group
+                        ),
+                        content,
+                        PushSemanticEvidenceIndex
+                                .configurableEvaluatorWindows(content)
+                )),
+                null,
+                runtime
         );
     }
 

@@ -286,6 +286,8 @@ public class PostgresPushEvaluationQueryRepository
                    r.processed_rows,
                    token_usage.input_tokens,
                    token_usage.output_tokens,
+                   token_usage.llm_call_count,
+                   token_usage.llm_average_latency_millis,
                    CASE
                        WHEN r.started_at IS NULL THEN 0
                        ELSE GREATEST(
@@ -320,10 +322,22 @@ public class PostgresPushEvaluationQueryRepository
                   SELECT COALESCE(sum(attempt.input_tokens), 0)::bigint
                              AS input_tokens,
                          COALESCE(sum(attempt.output_tokens), 0)::bigint
-                             AS output_tokens
+                             AS output_tokens,
+                         count(exchange.attempt_id)::bigint
+                             AS llm_call_count,
+                         COALESCE(
+                             round(avg(attempt.latency_millis) FILTER (
+                                 WHERE exchange.attempt_id IS NOT NULL
+                             )),
+                             0
+                         )::bigint AS llm_average_latency_millis
                     FROM push_row_evaluations evaluation
                     JOIN push_semantic_stage_attempts attempt
                       ON attempt.row_evaluation_id = evaluation.id
+                    LEFT JOIN push_semantic_llm_exchanges exchange
+                      ON exchange.attempt_id = attempt.id
+                     AND exchange.project_id = r.project_id
+                     AND exchange.run_id = r.id
                    WHERE evaluation.project_id = r.project_id
                      AND evaluation.source_run_id = r.id
               ) token_usage ON TRUE
@@ -348,6 +362,8 @@ public class PostgresPushEvaluationQueryRepository
                history_page.processed_rows,
                history_page.input_tokens,
                history_page.output_tokens,
+               history_page.llm_call_count,
+               history_page.llm_average_latency_millis,
                history_page.duration_millis,
                history_page.total_score,
                history_page.verdict,
@@ -612,6 +628,8 @@ public class PostgresPushEvaluationQueryRepository
             requiredInt(row, "processed_rows"),
             requiredLong(row, "input_tokens"),
             requiredLong(row, "output_tokens"),
+            requiredLong(row, "llm_call_count"),
+            requiredLong(row, "llm_average_latency_millis"),
             requiredLong(row, "duration_millis"),
             nullableDouble(row.get("total_score")),
             nullableEnum(

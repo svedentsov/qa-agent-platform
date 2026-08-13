@@ -20,14 +20,38 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
         .SemanticEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
         .SemanticFamilyObservation;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
+        .EvaluatorApplicability;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
+        .EvaluatorExecutionStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorScoreEvidence;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -53,6 +77,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -152,6 +177,10 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 .isEqualTo(EvaluatorResultStatus.UNAVAILABLE);
         assertThat(result.get(1).safeSummaryCode())
                 .isEqualTo("EVALUATOR_NOT_CALLED");
+        assertThat(result.get(1).applicability())
+                .isEqualTo(EvaluatorApplicability.APPLICABLE);
+        assertThat(result.get(1).executionStatus())
+                .isEqualTo(EvaluatorExecutionStatus.NOT_CALLED);
         assertThat(result.get(1).score()).isNull();
         assertThat(result.get(1).scoreContribution()).isNull();
     }
@@ -209,6 +238,89 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 );
     }
 
+    @Test
+    void projectsNumericScoreReasonAndEvidenceWithoutModelAuthoredStatus() {
+        EvaluatorBinding binding = numericBinding(
+            "CHECK_FRIENDLY_LANGUAGE",
+            "BRAND_LANGUAGE"
+        );
+        EvaluatorRuleCode rule = rule(binding);
+        ConfigurableEvaluatorScoreResult scoreResult =
+            new ConfigurableEvaluatorScoreResult(
+                item(rule).itemRef(),
+                CONTENT_HASH,
+                rule,
+                new BigDecimal("0.5"),
+                "The criterion is met only partially.",
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    "Sale",
+                    1
+                ))
+            );
+
+        List<EvaluatorResultEnvelope> result =
+            PushEvaluatorResultEnvelopeProjector.project(
+                profile(publication(List.of(binding))),
+                selection(List.of(rule)),
+                numericExecution(List.of(rule), List.of(scoreResult))
+            );
+
+        assertThat(result).singleElement().satisfies(envelope -> {
+            assertThat(envelope.resultSchemaVersion()).isEqualTo(
+                EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION
+            );
+            assertThat(envelope.status())
+                .isEqualTo(EvaluatorResultStatus.COMPLETED);
+            assertThat(envelope.outcomeCode()).isNull();
+            assertThat(envelope.rawScore()).isEqualByComparingTo("0.5");
+            assertThat(envelope.score()).isEqualByComparingTo("50.000");
+            assertThat(envelope.reason())
+                .isEqualTo("The criterion is met only partially.");
+            assertThat(envelope.evidence()).containsExactly(
+                scoreResult.evidence().getFirst()
+            );
+            assertThat(envelope.scoreScaleVersion())
+                .isEqualTo(ScoreScale.VERSION);
+            assertThat(envelope.scoreContribution()).isNull();
+            assertThat(envelope.penaltyContribution()).isNull();
+            assertThat(envelope.applicability())
+                .isEqualTo(EvaluatorApplicability.APPLICABLE);
+            assertThat(envelope.executionStatus())
+                .isEqualTo(EvaluatorExecutionStatus.COMPLETED);
+        });
+    }
+
+    @Test
+    void preservesTimeoutAndInvalidResponseAsDistinctTechnicalStates() {
+        EvaluatorBinding binding = numericBinding(
+            "CHECK_FRIENDLY_LANGUAGE",
+            "BRAND_LANGUAGE"
+        );
+        EvaluatorRuleCode rule = rule(binding);
+
+        var timedOut = PushEvaluatorResultEnvelopeProjector.project(
+            profile(publication(List.of(binding))),
+            selection(List.of(rule)),
+            incompleteExecution(rule, com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorScoringContracts.SemanticFamilyStatus.TIMED_OUT)
+        ).getFirst();
+        var invalid = PushEvaluatorResultEnvelopeProjector.project(
+            profile(publication(List.of(binding))),
+            selection(List.of(rule)),
+            incompleteExecution(rule, com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorScoringContracts.SemanticFamilyStatus.INVALID_OUTPUT)
+        ).getFirst();
+
+        assertThat(timedOut.score()).isNull();
+        assertThat(timedOut.rawScore()).isNull();
+        assertThat(timedOut.executionStatus())
+            .isEqualTo(EvaluatorExecutionStatus.TIMED_OUT);
+        assertThat(invalid.score()).isNull();
+        assertThat(invalid.executionStatus())
+            .isEqualTo(EvaluatorExecutionStatus.INVALID_RESPONSE);
+    }
+
     private static EvaluatorBinding binding(String code, String family) {
         return new EvaluatorBinding(
                 code,
@@ -222,6 +334,52 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 com.svedentsov.qa.pushquality.domain
                         .PushEvaluatorPromptContracts.RuntimeConfiguration
                         .DEFAULT_LLM
+        );
+    }
+
+    private static EvaluatorBinding numericBinding(
+        String code,
+        String family
+    ) {
+        return new EvaluatorBinding(
+            code,
+            family,
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            UUID.nameUUIDFromBytes(code.getBytes(StandardCharsets.UTF_8)),
+            2,
+            "d".repeat(64),
+            "evaluator-version-2",
+            "e".repeat(64),
+            numericRuntime()
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime() {
+        List<BigDecimal> values = List.of(
+            BigDecimal.ZERO,
+            new BigDecimal("0.5"),
+            BigDecimal.ONE
+        );
+        return new RuntimeConfiguration(
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                false,
+                new ScoreScale(
+                    ScoreScale.VERSION,
+                    ScoreDirection.HIGHER_IS_BETTER,
+                    values,
+                    List.of(
+                        new ScoreAnchor(values.get(0), "Low", "Criterion is not met"),
+                        new ScoreAnchor(values.get(1), "Middle", "Criterion is partly met"),
+                        new ScoreAnchor(values.get(2), "High", "Criterion is fully met")
+                    )
+                )
+            ),
+            FailureAction.MARK_FAILED
         );
     }
 
@@ -324,6 +482,48 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 ),
                 null,
                 List.of()
+        );
+    }
+
+    private static EvaluationResult numericExecution(
+        List<EvaluatorRuleCode> expected,
+        List<ConfigurableEvaluatorScoreResult> results
+    ) {
+        EvaluatorRuleGroup family = expected.getFirst().family();
+        ConfigurableEvaluatorScoreOutput output =
+            new ConfigurableEvaluatorScoreOutput(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                family,
+                "evaluator-version-2",
+                results
+            );
+        return new EvaluationResult(
+            new SemanticEvaluation(
+                SemanticAuthority.DECISION_ELIGIBLE,
+                List.of(SemanticFamilyObservation.completed(expected, output))
+            ),
+            null,
+            List.of()
+        );
+    }
+
+    private static EvaluationResult incompleteExecution(
+        EvaluatorRuleCode rule,
+        com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
+            .SemanticFamilyStatus status
+    ) {
+        return new EvaluationResult(
+            new SemanticEvaluation(
+                SemanticAuthority.DECISION_ELIGIBLE,
+                List.of(new SemanticFamilyObservation(
+                    rule.family(),
+                    List.of(rule),
+                    status,
+                    null
+                ))
+            ),
+            null,
+            List.of()
         );
     }
 }

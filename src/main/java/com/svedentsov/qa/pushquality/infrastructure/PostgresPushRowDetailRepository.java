@@ -26,7 +26,6 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -1076,18 +1075,6 @@ public class PostgresPushRowDetailRepository
             }
         }
         return merged;
-    }
-
-    private List<String> stringList(Object raw) {
-        JsonNode node = jsonNode(raw);
-        if (!node.isArray()) {
-            throw new IllegalStateException(
-                "Stored Push Quality string list is invalid"
-            );
-        }
-        List<String> values = new ArrayList<>();
-        node.forEach(value -> values.add(value.asText()));
-        return List.copyOf(values);
     }
 
     private static ArtifactCoordinate artifactCoordinate(

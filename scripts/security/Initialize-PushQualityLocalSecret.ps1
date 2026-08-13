@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if ([string]::IsNullOrWhiteSpace($SecretPath)) {
-    $SecretPath = Join-Path $repoRoot 'build\local-secrets\pushquality-storage-encryption-key'
+    $SecretPath = Join-Path $repoRoot '.secrets\pushquality-storage-encryption-key'
 }
 if ([string]::IsNullOrWhiteSpace($IamBootstrapSecretPath)) {
     $IamBootstrapSecretPath = Join-Path $repoRoot '.secrets\iam-bootstrap-password'

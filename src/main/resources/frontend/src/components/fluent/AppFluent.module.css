@@ -212,6 +212,12 @@
   background: var(--colorNeutralBackground2);
 }
 
+.dataGridHeader :global([role='columnheader']),
+.dataGridHeader :global(.fui-TableHeaderCell__button) {
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .dataGridRowInteractive {
   cursor: pointer;
 }

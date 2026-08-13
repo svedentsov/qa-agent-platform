@@ -212,7 +212,6 @@ final class PostgresPushRowEvaluationPersistence implements
         Objects.requireNonNull(job, "job");
         Objects.requireNonNull(completion, "completion");
         validateCompletion(job, completion);
-        PersistedRowEvaluation evaluation = completion.evaluation();
         Mono<Boolean> work = lockFencedJob(job)
             .flatMap(lockedJob -> lockFencedEvaluation(job)
                 .flatMap(lockedEvaluation ->
@@ -2961,15 +2960,6 @@ final class PostgresPushRowEvaluationPersistence implements
         );
     }
 
-    private static Map<String, Object> displayMetrics(
-        PersistedRowEvaluation evaluation
-    ) {
-        return PushEvaluationDisplayMetricsProjection.project(
-            evaluation,
-            null
-        );
-    }
-
     static Map<String, Object> displayMetrics(
         PersistedRowEvaluation evaluation,
         SemanticCompletion semantic
@@ -3040,24 +3030,6 @@ final class PostgresPushRowEvaluationPersistence implements
                 error
             );
         }
-    }
-
-    private static UUID attemptId(ClaimedJob job) {
-        return attemptId(
-            job.resource().rowEvaluationId(),
-            job.attemptNumber()
-        );
-    }
-
-    private static UUID attemptId(
-        UUID rowEvaluationId,
-        int attemptNumber
-    ) {
-        return PushStableIds.forFact(
-            rowEvaluationId,
-            "attempt",
-            Integer.toString(attemptNumber)
-        );
     }
 
     private static Mono<Void> requireOne(

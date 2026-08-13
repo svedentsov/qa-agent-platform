@@ -40,7 +40,41 @@ const content = (objective: string): PushEvaluatorTemplateContentV1 => ({
   exceptions: [],
   requiredContext: [],
   missingContextOutcome: 'NO_CONTEXT_REQUIRED',
-  examples: [],
+  examples: [
+    {
+      kind: 'COMPLIANT',
+      title: 'Заказ готов',
+      description: 'Откройте приложение',
+      context: {},
+      expectedOutcome: 'COMPLIANT',
+      expectedReasonCodes: ['RULE_COMPLIANT'],
+      expectedEvidence: [],
+      expectedScore: null,
+      expectedReason: null,
+    },
+    {
+      kind: 'VIOLATION',
+      title: 'Случайная тема',
+      description: 'Прогноз погоды',
+      context: {},
+      expectedOutcome: 'VIOLATION',
+      expectedReasonCodes: ['RULE_VIOLATION_OBSERVED'],
+      expectedEvidence: [{ field: 'title', exactExcerpt: 'Случайная тема' }],
+      expectedScore: null,
+      expectedReason: null,
+    },
+    {
+      kind: 'NEAR_MISS',
+      title: 'Новости заказа',
+      description: 'Есть и посторонняя тема',
+      context: {},
+      expectedOutcome: 'MINOR_DEVIATION',
+      expectedReasonCodes: ['MINOR_DEVIATION_OBSERVED'],
+      expectedEvidence: [],
+      expectedScore: null,
+      expectedReason: null,
+    },
+  ],
   rendererConfiguration: {
     configurationVersion: 'push-evaluator-template-renderer-configuration-v1',
     promptTemplate: [
@@ -67,6 +101,7 @@ const content = (objective: string): PushEvaluatorTemplateContentV1 => ({
       reviewFactCheck: 'REVIEW',
       deferred: 'REVIEW',
     },
+    anchorTemplate: null,
   },
 });
 
@@ -191,6 +226,7 @@ describe('PushEvaluatorTemplatesPage', () => {
     });
     mocks.preview.mockImplementation(async (_code: string, request: {
       content: PushEvaluatorTemplateContentV1;
+      runtimeConfiguration: PushEvaluatorTemplateVersionV1['runtimeConfiguration'];
     }) => ({
       contractVersion: 'push-evaluator-template-contract-v1',
       content: request.content,
@@ -291,55 +327,62 @@ describe('PushEvaluatorTemplatesPage', () => {
     );
   });
 
-  it('строит preview из редактируемого правила и типизированного evidence', async () => {
+  it('переводит категориальный шаблон в числовую rubric v3 и строит точный preview', async () => {
     renderEditor();
     await screen.findByDisplayValue('Цель CHECK_A');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Перевести в числовую рубрику' }));
+    expect(screen.getByRole('heading', { name: 'Числовая рубрика judge' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Шкала и якоря' })).toBeTruthy();
+    expect((screen.getByLabelText('Режим шкалы') as HTMLSelectElement).value)
+      .toBe('CONTINUOUS');
+    expect(screen.getAllByLabelText(/Значение якоря/u)).toHaveLength(5);
+
+    fireEvent.change(screen.getByLabelText('Точное определение метрики'), {
+      target: { value: 'Измерь релевантность текста цели сообщения.' },
+    });
     fireEvent.change(screen.getByLabelText('Разрешённые исключения'), {
       target: { value: 'Солёненького без явного алкоголя — соответствие.' },
+    });
+    fireEvent.change(screen.getByLabelText('Типы проектных справочников'), {
+      target: { value: 'LEGAL_REFERENCE\nPRODUCT_CATALOG' },
     });
     fireEvent.change(screen.getByLabelText('Пустой список'), {
       target: { value: '— Пусто.' },
     });
-    expect(screen.queryByLabelText('Примеры решений (JSON)')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить пример' }));
-    fireEvent.change(screen.getByLabelText('Заголовок'), {
-      target: { value: 'Солёненького на ночь' },
-    });
-    fireEvent.change(screen.getByLabelText('Содержимое push'), {
-      target: { value: 'Закажите снеки' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить пример' }));
-    fireEvent.change(screen.getAllByLabelText('Тип примера')[1], {
-      target: { value: 'VIOLATION' },
-    });
-    fireEvent.change(screen.getAllByLabelText('Ожидаемый результат')[1], {
-      target: { value: 'VIOLATION' },
-    });
-    fireEvent.change(screen.getAllByLabelText('Причина решения')[1], {
-      target: { value: 'RULE_VIOLATION_OBSERVED' },
-    });
-    fireEvent.change(screen.getAllByLabelText('Заголовок')[1], {
-      target: { value: 'Вино к ужину' },
-    });
-    fireEvent.change(screen.getAllByLabelText('Содержимое push')[1], {
-      target: { value: 'Закажите напиток' },
-    });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Добавить evidence' })[1]);
-    fireEvent.change(screen.getByLabelText('Точный фрагмент 1'), {
-      target: { value: 'Вино' },
-    });
+    expect(screen.queryByLabelText('Ожидаемый результат')).toBeNull();
+    expect(screen.getAllByLabelText('Ожидаемый score').map(input => (
+      (input as HTMLInputElement).value
+    ))).toEqual(['1', '0', '0.5']);
     fireEvent.click(screen.getByRole('button', { name: 'Preview и lint' }));
 
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
-    expect(mocks.preview.mock.calls[0][1].content).toMatchObject({
+    expect(mocks.preview.mock.calls[0][1]).toMatchObject({
+      runtimeConfiguration: {
+        configurationVersion: 'push-configurable-evaluator-runtime-v2',
+        output: {
+          schemaVersion: 'configurable-evaluator-score-v2',
+          scoreScale: {
+            scaleVersion: 'push-evaluator-score-scale-v2',
+            mode: 'CONTINUOUS',
+            allowedValues: [],
+          },
+        },
+      },
+      content: {
       exceptions: ['Солёненького без явного алкоголя — соответствие.'],
-      contentVersion: 'push-evaluator-template-content-v2',
+      requiredReferenceTypes: ['LEGAL_REFERENCE', 'PRODUCT_CATALOG'],
+      contentVersion: 'push-evaluator-template-content-v3',
+      numericRubric: {
+        metricDefinition: 'Измерь релевантность текста цели сообщения.',
+      },
       rendererConfiguration: { emptyListText: '— Пусто.' },
-      examples: [{ expectedOutcome: 'COMPLIANT' }, {
-        expectedEvidence: [{ field: 'title', exactExcerpt: 'Вино' }],
-      }],
+      examples: [
+        { kind: 'GOOD', expectedOutcome: null, expectedScore: 1 },
+        { kind: 'BAD', expectedOutcome: null, expectedScore: 0 },
+        { kind: 'BOUNDARY', expectedOutcome: null, expectedScore: 0.5 },
+      ],
+      },
     });
     expect(await screen.findByText('Preview построен, ошибок lint нет.')).toBeTruthy();
     expect(screen.getAllByText('Preview: Цель CHECK_A', { exact: true }))

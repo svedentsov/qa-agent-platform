@@ -1,15 +1,15 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
+    .EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -549,135 +549,6 @@ public final class PushRowEvaluationContracts {
         }
     }
 
-    /**
-     * Outcome of one exact evaluator binding in a frozen evaluator execution plan.
-     * Unlike the legacy profile score projection, more than one evaluator may
-     * share a task type, so identity is always the evaluator code/version.
-     */
-    public enum EvaluatorResultStatus {
-        COMPLETED,
-        ABSTAINED,
-        SKIPPED,
-        UNAVAILABLE,
-        FAILED
-    }
-
-    /**
-     * Safe evaluator-owned result envelope for evaluator run lineage. It intentionally
-     * contains only pinned identity and bounded result facts; raw prompts,
-     * provider payloads and model reasoning remain outside this projection.
-     */
-    public record EvaluatorResultEnvelope(
-        String evaluatorCode,
-        UUID evaluatorVersionId,
-        int evaluatorVersion,
-        String definitionDigest,
-        String familyCode,
-        SemanticTaskType taskType,
-        EvaluatorResultStatus status,
-        boolean applicable,
-        String resultSchemaVersion,
-        String outcomeCode,
-        String safeSummaryCode,
-        BigDecimal score,
-        BigDecimal scoreContribution,
-        BigDecimal penaltyContribution,
-        String decisionAuthority
-    ) {
-
-        public static final String RESULT_SCHEMA_VERSION = "push-evaluator-result-envelope-v1";
-
-        public EvaluatorResultEnvelope {
-            evaluatorCode = evaluatorCode(evaluatorCode);
-            Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
-            if (evaluatorVersion < 1) {
-                throw new IllegalArgumentException(
-                    "evaluatorVersion must be positive"
-                );
-            }
-            requireHash(definitionDigest, "definitionDigest");
-            familyCode = familyCode(familyCode);
-            taskType = Objects.requireNonNull(taskType, "taskType");
-            status = Objects.requireNonNull(status, "status");
-            if ((status == EvaluatorResultStatus.SKIPPED) != !applicable) {
-                throw new IllegalArgumentException(
-                    "evaluator applicability does not match status"
-                );
-            }
-            if (!RESULT_SCHEMA_VERSION.equals(resultSchemaVersion)) {
-                throw new IllegalArgumentException(
-                    "unsupported evaluator result schema"
-                );
-            }
-            if (outcomeCode != null) {
-                outcomeCode = machineCode(outcomeCode, "outcomeCode");
-            }
-            safeSummaryCode = machineCode(
-                safeSummaryCode,
-                "safeSummaryCode"
-            );
-            decisionAuthority = machineCode(
-                decisionAuthority,
-                "decisionAuthority"
-            );
-            if (status != EvaluatorResultStatus.COMPLETED) {
-                if (score != null || scoreContribution != null
-                    || penaltyContribution != null) {
-                    throw new IllegalArgumentException(
-                        "non-completed evaluator cannot contribute"
-                    );
-                }
-                if (status != EvaluatorResultStatus.ABSTAINED
-                    && outcomeCode != null) {
-                    throw new IllegalArgumentException(
-                        "unfinished evaluator cannot carry an outcome"
-                    );
-                }
-            } else {
-                score = optionalPercentage(score, "score");
-                scoreContribution = optionalPercentage(
-                    scoreContribution,
-                    "scoreContribution"
-                );
-                penaltyContribution = optionalPercentage(
-                    penaltyContribution,
-                    "penaltyContribution"
-                );
-            }
-        }
-
-        private static String evaluatorCode(String value) {
-            String normalized = bounded(value, "evaluatorCode", 120);
-            if (!normalized.matches("[A-Z][A-Z0-9_]*")) {
-                throw new IllegalArgumentException("evaluatorCode is invalid");
-            }
-            return normalized;
-        }
-
-        private static String familyCode(String value) {
-            String normalized = bounded(value, "familyCode", 80);
-            if (!normalized.matches("[A-Z][A-Z0-9_]*")) {
-                throw new IllegalArgumentException("familyCode is invalid");
-            }
-            return normalized;
-        }
-
-        private static BigDecimal optionalPercentage(
-            BigDecimal value,
-            String field
-        ) {
-            if (value == null) {
-                return null;
-            }
-            if (value.compareTo(BigDecimal.ZERO) < 0
-                || value.compareTo(BigDecimal.valueOf(100)) > 0) {
-                throw new IllegalArgumentException(
-                    field + " must be within [0, 100]"
-                );
-            }
-            return value.setScale(3, RoundingMode.HALF_UP);
-        }
-    }
 
     /**
      * Stable facade for the extracted semantic policy.
@@ -694,8 +565,41 @@ public final class PushRowEvaluationContracts {
         int acceptedFindingCount,
         boolean freshVerificationRequired,
         boolean reviewRequired,
-        List<EvaluatorResultEnvelope> evaluatorResults
+        List<EvaluatorResultEnvelope> evaluatorResults,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        RowScoreSnapshot scoreSnapshot
     ) {
+
+        public SemanticCompletion(
+            SemanticState state,
+            CacheStatus cacheStatus,
+            UUID latestSemanticExecutionId,
+            String promptVersion,
+            String rubricVersion,
+            String modelCapabilityProfileVersion,
+            String modelFingerprint,
+            String failureCode,
+            int acceptedFindingCount,
+            boolean freshVerificationRequired,
+            boolean reviewRequired,
+            List<EvaluatorResultEnvelope> evaluatorResults
+        ) {
+            this(
+                state,
+                cacheStatus,
+                latestSemanticExecutionId,
+                promptVersion,
+                rubricVersion,
+                modelCapabilityProfileVersion,
+                modelFingerprint,
+                failureCode,
+                acceptedFindingCount,
+                freshVerificationRequired,
+                reviewRequired,
+                evaluatorResults,
+                null
+            );
+        }
 
         public SemanticCompletion {
             var normalized = new SemanticCompletionPolicy(
@@ -720,6 +624,14 @@ public final class PushRowEvaluationContracts {
                 normalized.freshVerificationRequired();
             reviewRequired = normalized.reviewRequired();
             evaluatorResults = normalized.evaluatorResults();
+            if (scoreSnapshot != null && evaluatorResults.stream().anyMatch(
+                result -> !EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION
+                    .equals(result.resultSchemaVersion())
+            )) {
+                throw new IllegalArgumentException(
+                    "numeric score snapshot requires numeric evaluator results"
+                );
+            }
         }
 
         public static SemanticCompletion notRequested() {
@@ -808,7 +720,8 @@ public final class PushRowEvaluationContracts {
                 value.modelFingerprint(),
                 value.failureCode(), value.acceptedFindingCount(),
                 value.freshVerificationRequired(), value.reviewRequired(),
-                value.evaluatorResults()
+                value.evaluatorResults(),
+                null
             );
         }
     }

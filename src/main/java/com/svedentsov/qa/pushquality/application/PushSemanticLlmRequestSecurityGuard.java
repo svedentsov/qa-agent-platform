@@ -58,7 +58,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
         var modelConfiguration = promptEnvelope.profileInstruction() == null
             ? null
             : promptEnvelope.profileInstruction().modelConfiguration();
-        SemanticTaskContract contract = taskContracts.require(taskType);
+        SemanticTaskContract contract = promptEnvelope.taskContract();
         if (proposed.provider() != PINNED_PROVIDER) {
             throw rejected(RequestViolation.PROVIDER_MISMATCH);
         }

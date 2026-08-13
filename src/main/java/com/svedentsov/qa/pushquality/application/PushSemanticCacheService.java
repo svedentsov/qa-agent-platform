@@ -12,6 +12,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -283,6 +284,19 @@ public final class PushSemanticCacheService {
             // ItemResultStatus reducer. Preserve exact coverage, but deny
             // cache admission until a versioned terminal policy exists.
             case ConfigurableEvaluatorOutput value -> new OutputCoverage(
+                value.results().stream()
+                    .map(result -> result.itemRef())
+                    .sorted()
+                    .toList(),
+                value.results().stream()
+                    .map(result -> result.contentHash())
+                    .sorted()
+                    .toList(),
+                true,
+                false,
+                false
+            );
+            case ConfigurableEvaluatorScoreOutput value -> new OutputCoverage(
                 value.results().stream()
                     .map(result -> result.itemRef())
                     .sorted()

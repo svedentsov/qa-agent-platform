@@ -436,7 +436,8 @@ public final class PushSemanticStagePlanner {
             PushSemanticBatchVersions versions =
                 context.versionsFor(taskType);
             SemanticTaskContract contract = taskContracts.require(
-                taskType
+                taskType,
+                versions.outputSchemaVersion()
             );
             if (!validPromptBinding(versions, contract)
                 || !versions.rubricVersion().equals(

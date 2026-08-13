@@ -13,6 +13,7 @@ export interface TabsProps {
   tabs: Tab[];
   activeTab: string;
   onChange: (tabId: string) => void;
+  ariaLabel?: string;
   highlightStyle?: React.CSSProperties;
   className?: string;
 }
@@ -21,6 +22,7 @@ export const Tabs: FC<TabsProps> = ({
   tabs,
   activeTab,
   onChange,
+  ariaLabel,
   highlightStyle: externalHighlightStyle,
   className
 }) => {
@@ -48,6 +50,7 @@ export const Tabs: FC<TabsProps> = ({
       ref={tabsRef}
       className={`${styles.tabs} ${className || ''}`} 
       role="tablist"
+      aria-label={ariaLabel}
     >
       <div 
         className={styles.tabsHighlight} 

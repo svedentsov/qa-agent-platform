@@ -355,7 +355,6 @@ public final class PushEvaluationApplicationService {
 
         return startWithValidatedProfile(
             runId,
-            ifMatch,
             idempotencyKey,
             request,
             (run, startRequest) -> validateStartRequest(
@@ -381,7 +380,6 @@ public final class PushEvaluationApplicationService {
 
         return startWithValidatedConfigurableProfile(
             runId,
-            ifMatch,
             idempotencyKey,
             request,
             (run, startRequest) -> validateConfigurableStartRequest(
@@ -414,7 +412,6 @@ public final class PushEvaluationApplicationService {
 
     private Mono<Run> startWithValidatedProfile(
         UUID runId,
-        String ifMatch,
         String idempotencyKey,
         StartRequest request,
         BiFunction<Run, StartRequest, Mono<PublishedProfile>> profileValidator
@@ -449,7 +446,6 @@ public final class PushEvaluationApplicationService {
 
     private Mono<Run> startWithValidatedConfigurableProfile(
         UUID runId,
-        String ifMatch,
         String idempotencyKey,
         StartRequest request,
         BiFunction<Run, StartRequest, Mono<StoredPublication>> publicationValidator

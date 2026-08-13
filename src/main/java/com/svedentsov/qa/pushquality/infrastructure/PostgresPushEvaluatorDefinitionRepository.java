@@ -288,6 +288,57 @@ public class PostgresPushEvaluatorDefinitionRepository
         );
     }
 
+    @Override
+    public Mono<StoredEvaluatorDefinition> makeDraft(
+        MakeDraftDefinitionCommand command
+    ) {
+        return definitionMutation(
+            command.projectId(),
+            command.metadata(),
+            "MADE_DRAFT",
+            () -> lock(command.projectId(), command.evaluatorCode())
+                .switchIfEmpty(notFound())
+                .flatMap(before -> {
+                    requireRevision(before, command.expectedRevision());
+                    if (before.ownership() != OwnershipKind.PACKAGED) {
+                        return conflict(
+                            "PUSH_EVALUATOR_REFERENCE_QUARANTINE_FORBIDDEN"
+                        );
+                    }
+                    if (before.lifecycleState() != LifecycleState.ACTIVE) {
+                        return conflict("PUSH_EVALUATOR_NOT_ACTIVE");
+                    }
+                    return database.sql("""
+                            UPDATE push_evaluator_definitions
+                               SET lifecycle_state = 'DRAFT',
+                                   definition_revision = definition_revision + 1,
+                                   updated_by = :actorId,
+                                   updated_at = :occurredAt
+                             WHERE project_id = :projectId
+                               AND evaluator_code = :evaluatorCode
+                               AND definition_revision = :expectedRevision
+                            RETURNING %s
+                            """.formatted(COLUMNS))
+                        .bind("actorId", command.metadata().actorId())
+                        .bind("occurredAt", timestamp(
+                            command.metadata().occurredAt()
+                        ))
+                        .bind("projectId", command.projectId())
+                        .bind("evaluatorCode", command.evaluatorCode())
+                        .bind("expectedRevision", command.expectedRevision())
+                        .map((row, metadata) -> definition(row))
+                        .one()
+                        .switchIfEmpty(preconditionFailed())
+                        .flatMap(after -> insertEvent(
+                            "MADE_DRAFT",
+                            before,
+                            after,
+                            command.metadata()
+                        ).thenReturn(after));
+                })
+        );
+    }
+
     private Mono<Void> lockActivationVersion(
         StoredEvaluatorDefinition definition,
         UUID evaluatorVersionId

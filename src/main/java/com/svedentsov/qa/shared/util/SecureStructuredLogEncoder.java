@@ -43,9 +43,14 @@ public final class SecureStructuredLogEncoder extends EncoderBase<ILoggingEvent>
         optionalField(json, "trace_id", safeMdc(mdc, "traceId"));
         optionalField(json, "span_id", safeMdc(mdc, "spanId"));
         optionalField(json, "correlation_id", safeMdc(mdc, "correlationId"));
+        optionalField(json, "json_path", safeMdc(mdc, "jsonPath"));
         if (event.getThrowableProxy() != null) {
             optionalField(json, "exception_type",
                     limited(event.getThrowableProxy().getClassName()));
+            optionalField(json, "root_exception_type",
+                    limited(rootCause(event).getClassName()));
+            optionalField(json, "root_exception_origin",
+                    rootCauseOrigin(event));
         }
         json.setLength(json.length() - 1);
         json.append("}\n");
@@ -69,6 +74,28 @@ public final class SecureStructuredLogEncoder extends EncoderBase<ILoggingEvent>
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is unavailable", impossible);
         }
+    }
+
+    private static ch.qos.logback.classic.spi.IThrowableProxy rootCause(
+            ILoggingEvent event
+    ) {
+        ch.qos.logback.classic.spi.IThrowableProxy current =
+                event.getThrowableProxy();
+        while (current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
+    }
+
+    private static String rootCauseOrigin(ILoggingEvent event) {
+        ch.qos.logback.classic.spi.IThrowableProxy root = rootCause(event);
+        var stack = root.getStackTraceElementProxyArray();
+        if (stack == null || stack.length == 0) {
+            return null;
+        }
+        StackTraceElement element = stack[0].getStackTraceElement();
+        return limited(element.getClassName() + "#" + element.getMethodName()
+                + ":" + element.getLineNumber());
     }
 
     private static void update(MessageDigest digest, String value) {

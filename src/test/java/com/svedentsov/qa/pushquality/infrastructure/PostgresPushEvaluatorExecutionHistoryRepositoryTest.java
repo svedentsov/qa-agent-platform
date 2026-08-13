@@ -343,8 +343,21 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 assertThat(row.semanticAttemptCount()).isEqualTo(1);
                 assertThat(row.sharedSemanticTrace()).isFalse();
                 assertThat(row.outcomeState()).isEqualTo(
-                        OutcomeState.NO_VIOLATIONS
+                        "CUSTOM_BRAND_VOICE".equals(code)
+                                ? OutcomeState.SCORED
+                                : OutcomeState.NO_VIOLATIONS
                 );
+                if ("CUSTOM_BRAND_VOICE".equals(code)) {
+                    assertThat(row.resultSchemaVersion()).isEqualTo(
+                            "push-evaluator-result-envelope-v2"
+                    );
+                    assertThat(row.averageScore()).isEqualByComparingTo(
+                            "0.666667"
+                    );
+                    assertThat(row.scoreCoverage()).isEqualByComparingTo(
+                            "1"
+                    );
+                }
             });
 
             assertThat(repository.findLlmExchanges(
@@ -499,7 +512,8 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                        "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE",
                        "evaluatorVersionId":"50000000-0000-0000-0000-000000000414",
                        "evaluatorVersion":1,"definitionDigest":"%s",
-                       "executionConfiguration":{"mechanism":"LLM"}}]'::jsonb
+                       "executionConfiguration":{"mechanism":"LLM",
+                         "output":{"schemaVersion":"configurable-evaluator-score-v2"}}}]'::jsonb
                 )
                 """.formatted(
                 PROJECT_ID, CURRENT_PROFILE_ID, CURRENT_CODE,
@@ -519,6 +533,21 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 CURRENT_RUN_ID, PROJECT_ID, CURRENT_PROFILE_ID,
                 started.plusSeconds(20), started.plusSeconds(22)
         ));
+        statement.execute("""
+                INSERT INTO push_evaluation_rows(
+                    id, project_id, run_id, display_metrics_json
+                ) VALUES (
+                    '42000000-0000-0000-0000-000000000402',
+                    '%s', '%s',
+                    '{"evaluatorResults":[{
+                      "evaluatorCode":"CUSTOM_BRAND_VOICE",
+                      "resultSchemaVersion":"push-evaluator-result-envelope-v2",
+                      "status":"COMPLETED","applicability":"APPLICABLE",
+                      "executionStatus":"COMPLETED",
+                      "rawScore":0.66666666666666666667
+                    }]}'::jsonb
+                )
+                """.formatted(PROJECT_ID, CURRENT_RUN_ID));
         statement.execute("""
                 INSERT INTO push_row_evaluations(
                     id, project_id, source_run_id

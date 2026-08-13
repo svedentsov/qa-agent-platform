@@ -12,7 +12,13 @@ public final class PushProfilePromptContracts {
 
     public static final int MAX_PROMPT_CHARACTERS = 4_000;
     public static final int MAX_PROMPT_BYTES = 16_384;
-    public static final int PROMPT_TOKEN_BUDGET = 1_000;
+    /**
+     * Visible evaluator prompts include the rubric, three reviewed examples
+     * and the response contract. Two thousand tokens still leave more than
+     * sixteen thousand context tokens after the configurable evaluator's
+     * output reserve while avoiding a legacy one-thousand-token false limit.
+     */
+    public static final int PROMPT_TOKEN_BUDGET = 2_000;
     public static final String PROMPT_AAD_VERSION = "push-profile-prompt-aad-v1";
     public static final int PROMPT_ENVELOPE_VERSION = 1;
     public static final int PROMPT_KEY_VERSION = 1;
@@ -88,8 +94,13 @@ public final class PushProfilePromptContracts {
             );
             allowedVariables = List.copyOf(allowedVariables);
             immutableRules = List.copyOf(immutableRules);
-            if (maximumCharacters != MAX_PROMPT_CHARACTERS
-                || tokenBudget != PROMPT_TOKEN_BUDGET) {
+            // Persisted immutable versions must remain decodable long enough
+            // to create their forward successor. Runtime compatibility is
+            // checked separately against the exact current protection.
+            if (maximumCharacters < 1
+                || maximumCharacters > MAX_PROMPT_CHARACTERS
+                || tokenBudget < 1
+                || tokenBudget > PROMPT_TOKEN_BUDGET) {
                 throw new IllegalArgumentException(
                     "Prompt protection limits are invalid"
                 );

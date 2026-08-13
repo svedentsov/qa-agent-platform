@@ -1079,8 +1079,11 @@ public class PostgresPushProfilePublicationLifecycleRepository
 
     private Mono<ProfileVersion> hydrate(VersionRow row) {
         PublicationSnapshot snapshot = row.snapshot();
-        if (!compiler.valid(snapshot)
-            || !row.configFingerprint().equals(
+        // snapshot(Object) already verifies the exact persisted JSON,
+        // including historical fields no longer present in the current
+        // domain record. Re-serializing that mapped record here would reject
+        // an otherwise intact append-only historical snapshot.
+        if (!row.configFingerprint().equals(
             snapshot.snapshotFingerprint()
         )) {
             return Mono.error(new IllegalStateException(
@@ -1168,21 +1171,32 @@ public class PostgresPushProfilePublicationLifecycleRepository
     }
 
     private PublicationSnapshot snapshot(Object value) {
-        PublicationSnapshot snapshot = readJson(
-            value,
-            PublicationSnapshot.class
-        );
-        if (!compiler.valid(snapshot)) {
+        try {
+            JsonNode stored = objectMapper.readTree(jsonString(value));
+            if (!compiler.validStoredSnapshot(stored)) {
+                throw new IllegalStateException(
+                    "Stored profile publication fingerprint is invalid"
+                );
+            }
+            return objectMapper.treeToValue(
+                stored,
+                PublicationSnapshot.class
+            );
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
             throw new IllegalStateException(
-                "Stored profile publication fingerprint is invalid"
+                "Stored profile lifecycle metadata is invalid",
+                error
             );
         }
-        return snapshot;
     }
 
-    private boolean sameJson(Object expected, Object actual) {
+    boolean sameJson(Object expected, Object actual) {
         try {
-            JsonNode expectedJson = objectMapper.valueToTree(expected);
+            JsonNode expectedJson = objectMapper.readTree(
+                objectMapper.writeValueAsString(expected)
+            );
             JsonNode actualJson = objectMapper.readTree(jsonString(actual));
             return expectedJson.equals(actualJson);
         } catch (Exception error) {

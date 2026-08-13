@@ -45,6 +45,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationReason;
@@ -867,6 +869,9 @@ class PushSemanticCacheServiceTest {
                     value.results().getFirst().itemRef();
             case ConfigurableEvaluatorOutput ignored -> throw new IllegalArgumentException(
                     "Tone of Voice cache admission is intentionally disabled"
+            );
+            case ConfigurableEvaluatorScoreOutput ignored -> throw new IllegalArgumentException(
+                    "Numeric evaluator cache admission is intentionally disabled"
             );
             case FindingVerifyOutput value -> value.candidateRef();
         };

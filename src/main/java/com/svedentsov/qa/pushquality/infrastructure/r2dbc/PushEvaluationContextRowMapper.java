@@ -175,7 +175,8 @@ public final class PushEvaluationContextRowMapper {
                 ),
                 nullableJsonText(versions, "modelFingerprint")
             ),
-            profileRuntime(snapshot)
+            profileRuntime(snapshot),
+            values.optionalText("campaign_context")
         );
     }
 

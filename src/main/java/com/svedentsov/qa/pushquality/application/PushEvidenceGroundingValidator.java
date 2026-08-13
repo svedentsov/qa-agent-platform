@@ -66,6 +66,7 @@ public final class PushEvidenceGroundingValidator {
                         candidate.evidence()
                     )));
             case ConfigurableEvaluatorOutput ignored -> throw rejected();
+            case ConfigurableEvaluatorScoreOutput ignored -> throw rejected();
             case FindingVerifyOutput ignored -> throw rejected();
         }
     }
@@ -75,23 +76,42 @@ public final class PushEvidenceGroundingValidator {
         com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.PushSemanticTaskOutput output
     ) {
-        if (!(output instanceof ConfigurableEvaluatorOutput evaluator)) {
-            throw rejected();
-        }
         Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
             .collect(Collectors.toUnmodifiableMap(
                 ConfigurableEvaluatorItem::itemRef,
                 Function.identity()
             ));
-        evaluator.results().forEach(result -> {
-            ConfigurableEvaluatorItem item = items.get(result.itemRef());
-            if (item == null) {
-                throw rejected(GroundingViolation.ITEM_REFERENCE_UNKNOWN);
-            }
-            if (result.evidence() != null) {
-                validateSpan(item.content(), result.evidence());
-            }
-        });
+        switch (output) {
+            case ConfigurableEvaluatorOutput evaluator -> evaluator.results()
+                .forEach(result -> {
+                    ConfigurableEvaluatorItem item = items.get(
+                        result.itemRef()
+                    );
+                    if (item == null) {
+                        throw rejected(
+                            GroundingViolation.ITEM_REFERENCE_UNKNOWN
+                        );
+                    }
+                    if (result.evidence() != null) {
+                        validateSpan(item.content(), result.evidence());
+                    }
+                });
+            case ConfigurableEvaluatorScoreOutput evaluator -> evaluator
+                .results().forEach(result -> {
+                    ConfigurableEvaluatorItem item = items.get(
+                        result.itemRef()
+                    );
+                    if (item == null) {
+                        throw rejected(
+                            GroundingViolation.ITEM_REFERENCE_UNKNOWN
+                        );
+                    }
+                    result.evidence().forEach(evidence ->
+                        validateQuote(item.content(), evidence)
+                    );
+                });
+            default -> throw rejected();
+        }
     }
 
     private static void validateVerificationInput(
@@ -173,6 +193,44 @@ public final class PushEvidenceGroundingValidator {
         }
     }
 
+    private static void validateQuote(
+        SemanticContentItem item,
+        EvaluatorScoreEvidence evidence
+    ) {
+        String source = switch (evidence.field()) {
+            case TITLE -> item.title();
+            case DESCRIPTION -> item.description();
+        };
+        String normalizedSource = Normalizer.normalize(
+            source,
+            Normalizer.Form.NFC
+        );
+        String quote = evidence.quote();
+        if (!Normalizer.isNormalized(quote, Normalizer.Form.NFC)) {
+            throw rejected(
+                GroundingViolation.QUOTE_NOT_NFC,
+                "Q" + quote.codePointCount(0, quote.length())
+            );
+        }
+        int from = 0;
+        int found = -1;
+        for (int occurrence = 1; occurrence <= evidence.occurrence(); occurrence++) {
+            found = normalizedSource.indexOf(quote, from);
+            if (found < 0) {
+                throw rejected(
+                    GroundingViolation.QUOTE_OCCURRENCE_MISSING,
+                    "O" + evidence.occurrence()
+                        + "_Q" + quote.codePointCount(0, quote.length())
+                        + "_L" + normalizedSource.codePointCount(
+                            0,
+                            normalizedSource.length()
+                        )
+                );
+            }
+            from = found + quote.length();
+        }
+    }
+
     private static String spanDiagnostic(
         EvidenceSpan evidence,
         String excerpt,
@@ -221,6 +279,8 @@ public final class PushEvidenceGroundingValidator {
         EXCERPT_NOT_NFC,
         RANGE_OUT_OF_BOUNDS,
         SPAN_EXCERPT_MISMATCH,
+        QUOTE_NOT_NFC,
+        QUOTE_OCCURRENCE_MISSING,
         LITERAL_NOT_NFC,
         LITERAL_OUTSIDE_EVIDENCE
     }

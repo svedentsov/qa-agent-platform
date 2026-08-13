@@ -8,7 +8,6 @@ import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailContent
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingDetail;
 import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts.ContentField;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -35,48 +34,6 @@ final class PushRowPrivacyProjection {
             throw new IllegalArgumentException("userIdHmac is invalid");
         }
         return "u-***-" + userIdHmac.substring(userIdHmac.length() - 4);
-    }
-
-    static boolean hasSensitiveFinding(List<FindingDetail> findings) {
-        return findings.stream()
-            .map(FindingDetail::ruleCode)
-            .anyMatch(SENSITIVE_RULES::contains);
-    }
-
-    static Set<ContentField> sensitiveFields(
-        List<FindingDetail> findings
-    ) {
-        EnumSet<ContentField> fields = EnumSet.noneOf(ContentField.class);
-        for (FindingDetail finding : findings) {
-            if (!SENSITIVE_RULES.contains(finding.ruleCode())) {
-                continue;
-            }
-            JsonNode evidence = finding.evidence();
-            if (!evidence.isArray()) {
-                continue;
-            }
-            evidence.forEach(item -> addField(
-                fields,
-                item.path("field").asText("")
-            ));
-        }
-        return effectiveSensitiveFields(
-            hasSensitiveFinding(findings),
-            fields
-        );
-    }
-
-    static Set<ContentField> effectiveSensitiveFields(
-        boolean hasSensitiveFinding,
-        Set<ContentField> fields
-    ) {
-        if (!hasSensitiveFinding) {
-            return Set.of();
-        }
-        if (fields == null || fields.isEmpty()) {
-            return Set.of(ContentField.TITLE, ContentField.DESCRIPTION);
-        }
-        return Set.copyOf(fields);
     }
 
     static ContentProjection contentProjection(
@@ -191,14 +148,4 @@ final class PushRowPrivacyProjection {
         );
     }
 
-    private static void addField(
-        Set<ContentField> fields,
-        String field
-    ) {
-        if (ContentField.TITLE.name().equals(field)) {
-            fields.add(ContentField.TITLE);
-        } else if (ContentField.DESCRIPTION.name().equals(field)) {
-            fields.add(ContentField.DESCRIPTION);
-        }
-    }
 }

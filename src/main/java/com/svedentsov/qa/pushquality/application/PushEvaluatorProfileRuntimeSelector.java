@@ -1,11 +1,16 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Resolves the selected immutable evaluator publication.
@@ -19,16 +24,19 @@ public final class PushEvaluatorProfileRuntimeSelector {
 
     private final PushEvaluatorProfilePublicationPort publications;
     private final PushEvaluatorProfileDefaultPort defaults;
+    private final PushEvaluatorDefinitionPort definitions;
 
     public PushEvaluatorProfileRuntimeSelector(
         PushEvaluatorProfilePublicationPort publications,
-        PushEvaluatorProfileDefaultPort defaults
+        PushEvaluatorProfileDefaultPort defaults,
+        PushEvaluatorDefinitionPort definitions
     ) {
         this.publications = Objects.requireNonNull(
             publications,
             "publications"
         );
         this.defaults = Objects.requireNonNull(defaults, "defaults");
+        this.definitions = Objects.requireNonNull(definitions, "definitions");
     }
 
     public Mono<StoredPublication> selected(
@@ -45,8 +53,8 @@ public final class PushEvaluatorProfileRuntimeSelector {
             .filter(stored -> requestedProfileId.equals(
                 stored.publication().profileId()
             ))
-            .filter(stored -> stored.publication()
-                .hasStandaloneRuntimeConfiguration());
+            .filter(PushEvaluatorProfileRuntimeSelector::numericV2ForNewRun)
+            .flatMap(this::requireActiveDefinitions);
     }
 
     /**
@@ -59,7 +67,44 @@ public final class PushEvaluatorProfileRuntimeSelector {
                 projectId,
                 event.publicationId()
             ))
-            .filter(stored -> stored.publication()
-                .hasStandaloneRuntimeConfiguration());
+            .filter(PushEvaluatorProfileRuntimeSelector::numericV2ForNewRun)
+            .flatMap(this::requireActiveDefinitions);
+    }
+
+    private static boolean numericV2ForNewRun(StoredPublication stored) {
+        return stored.publication().bindings().stream().allMatch(binding -> {
+            var runtime = binding.executionConfiguration();
+            if (runtime.mechanism() != ExecutionMechanism.LLM) {
+                return true;
+            }
+            var scale = runtime.output().scoreScale();
+            return runtime.output().numeric()
+                && scale != null
+                && ScoreScale.CURRENT_VERSION.equals(scale.scaleVersion())
+                && scale.mode() != null;
+        });
+    }
+
+    private Mono<StoredPublication> requireActiveDefinitions(
+        StoredPublication stored
+    ) {
+        if (!stored.publication().hasStandaloneRuntimeConfiguration()
+            || stored.publication().bindings().isEmpty()) {
+            return Mono.empty();
+        }
+        UUID projectId = stored.publication().projectId();
+        Set<String> requiredCodes = stored.publication().bindings().stream()
+            .map(binding -> binding.evaluatorCode())
+            .collect(Collectors.toUnmodifiableSet());
+        return definitions.findAll(projectId)
+            .filter(definition -> definition.lifecycleState()
+                == LifecycleState.ACTIVE)
+            .map(definition -> definition.evaluatorCode())
+            .filter(requiredCodes::contains)
+            .distinct()
+            .count()
+            .flatMap(activeCount -> activeCount == requiredCodes.size()
+                ? Mono.just(stored)
+                : Mono.empty());
     }
 }

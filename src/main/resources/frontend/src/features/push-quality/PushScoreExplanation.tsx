@@ -46,6 +46,10 @@ const numberText = (
   ? 'Нет данных'
   : value.toLocaleString('ru-RU', { maximumFractionDigits });
 
+const percentageText = (value: number | null): string => value == null
+  ? 'Нет данных'
+  : `${numberText(value * 100, 1)}%`;
+
 const contributionText = (
   dimension: PushScoreDimensionBreakdown,
 ): string => dimension.averageContribution == null
@@ -144,10 +148,30 @@ export const PushScoreExplanation: React.FC<Props> = ({
                   }} />
                 </div>
                 <AppStatusBadge tone={verdictTone(explanation.verdict)}>
-                  {pushMachineValueLabel(explanation.verdict)}
+                  {explanation.numericScore?.bandCode
+                    ? pushMachineValueLabel(explanation.numericScore.bandCode)
+                    : pushMachineValueLabel(explanation.verdict)}
                 </AppStatusBadge>
               </div>
-              <div className={styles.scoreFormulaEquation}>
+              {explanation.numericScore ? (
+                <div className={styles.scoreFormulaEquation}>
+                  <div>
+                    <strong>{percentageText(explanation.numericScore.coverage)}</strong>
+                    <span>покрытие</span>
+                  </div>
+                  <span className={styles.scoreFormulaEquals}>·</span>
+                  <div>
+                    <strong>{explanation.numericScore.scoredRowCount}</strong>
+                    <span>строк с оценкой</span>
+                  </div>
+                  <span className={styles.scoreFormulaEquals}>=</span>
+                  <div>
+                    <strong>{numberText(explanation.numericScore.displayScore, 3)}</strong>
+                    <span>{pushMachineValueLabel(explanation.numericScore.scoreState)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.scoreFormulaEquation}>
                 <div>
                   <strong>{numberText(explanation.scoreSum, 3)}</strong>
                   <span>сумма оценок строк</span>
@@ -166,16 +190,61 @@ export const PushScoreExplanation: React.FC<Props> = ({
                   </strong>
                   <span>контрольный пересчёт</span>
                 </div>
-              </div>
+                </div>
+              )}
             </div>
+
+            {explanation.numericScore
+              && explanation.numericScore.scoreState !== 'COMPLETE' && (
+              <MessageBar intent="warning">
+                <MessageBarBody>
+                  Итог неполный: технически не завершённые проверки снижают
+                  покрытие, но не подменяются оценкой 0. Минимум профиля —{' '}
+                  {(explanation.numericScore.minimumCoverage * 100)
+                    .toLocaleString('ru-RU')}%.
+                </MessageBarBody>
+              </MessageBar>
+            )}
 
             <div className={styles.scoreColumns}>
               <section aria-labelledby="push-score-dimensions-title">
                 <h3 id="push-score-dimensions-title">
-                  Вклад измерений в общую оценку
+                  {explanation.numericScore
+                    ? 'Вклад групп в общую оценку'
+                    : 'Вклад измерений в общую оценку'}
                 </h3>
                 <div className={styles.scoreDimensionList}>
-                  {explanation.dimensions.map((dimension) => (
+                  {explanation.numericScore
+                    ? explanation.numericScore.groups.map((group) => (
+                      <article key={group.groupId}>
+                        <div>
+                          <strong>{group.label}</strong>
+                          <span>
+                            Вес {group.configuredWeightPercent}% · coverage{' '}
+                            {percentageText(group.coverage)}
+                          </span>
+                        </div>
+                        <div>
+                          <strong>{group.displayScore == null
+                            ? 'Нет данных'
+                            : `${numberText(group.displayScore, 1)} / 100`}</strong>
+                          <span>
+                            Вклад {numberText(
+                              group.weightedContribution == null
+                                ? null
+                                : group.weightedContribution * 100,
+                              2,
+                            )}
+                          </span>
+                        </div>
+                        <progress
+                          max={100}
+                          value={group.displayScore ?? 0}
+                          aria-label={`${group.label}: ${numberText(group.displayScore, 1)} из 100`}
+                        />
+                      </article>
+                    ))
+                    : explanation.dimensions.map((dimension) => (
                     <article key={dimension.code}>
                       <div>
                         <strong>
@@ -199,7 +268,7 @@ export const PushScoreExplanation: React.FC<Props> = ({
                         }: ${numberText(dimension.averageScore, 1)} из 100`}
                       />
                     </article>
-                  ))}
+                    ))}
                 </div>
               </section>
 
@@ -268,6 +337,22 @@ export const PushScoreExplanation: React.FC<Props> = ({
                     <code>{explanation.roundingMode}</code>
                   </dd>
                 </div>
+                {explanation.numericScore && (
+                  <>
+                    <div>
+                      <dt>Движок формулы</dt>
+                      <dd><code>{explanation.numericScore.engineVersion}</code></dd>
+                    </div>
+                    <div>
+                      <dt>Digest формулы</dt>
+                      <dd><code>{explanation.numericScore.formulaDigest}</code></dd>
+                    </div>
+                    <div>
+                      <dt>Неполные данные</dt>
+                      <dd><code>{explanation.numericScore.missingResultPolicy}</code></dd>
+                    </div>
+                  </>
+                )}
               </dl>
             </details>
           </>

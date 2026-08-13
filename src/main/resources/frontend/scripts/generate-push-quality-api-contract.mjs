@@ -11,7 +11,7 @@ const TYPESCRIPT_PATH = new URL(
 const CHECK_ONLY = process.argv.includes('--check');
 
 const API_PREFIX = '/api/v1';
-const CONTRACT_VERSION = '1.13.0';
+const CONTRACT_VERSION = '1.14.0';
 const RUN_STATUSES = [
   'UPLOADED',
   'VALIDATING',
@@ -298,6 +298,22 @@ const operations = [
       },
     },
     response: ref('PushProfileDraft'),
+  },
+  {
+    operationId: 'previewPushProfileScoreFormula',
+    method: 'post',
+    path: '/projects/{projectId}/push-evaluation-profile-score-formula/preview',
+    tag: 'Push Quality Profile Builder',
+    parameters: [
+      pathParameter('projectId', 'Authorized project identifier.'),
+    ],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': { schema: ref('PreviewPushScoreFormulaRequest') },
+      },
+    },
+    response: ref('PushScoreFormulaPreview'),
   },
   {
     operationId: 'validatePushProfileV1Draft',
@@ -793,6 +809,120 @@ const schemas = {
     },
     evaluatorVersionId: uuid(),
   }, ['evaluatorCode', 'evaluatorVersionId']),
+  PushScoreGroup: object({
+    groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    label: { type: 'string', minLength: 1, maxLength: 160 },
+    weight: integer({ minimum: 1, maximum: 100 }),
+    order: integer({ minimum: 0, maximum: 99 }),
+  }, ['groupId', 'label', 'weight', 'order']),
+  PushEvaluatorScoreWeight: object({
+    evaluatorCode: {
+      type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,119}$',
+    },
+    evaluatorVersionId: uuid(),
+    groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    weight: integer({ minimum: 1, maximum: 100 }),
+  }, [
+    'evaluatorCode', 'evaluatorVersionId', 'groupId', 'weight',
+  ]),
+  PushScoreDisplayBand: object({
+    bandCode: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    label: { type: 'string', minLength: 1, maxLength: 160 },
+    lowerInclusive: number({ minimum: 0, maximum: 1 }),
+    upperExclusive: number({ minimum: 0, maximum: 1 }),
+    colorToken: {
+      type: 'string', pattern: '^[a-z][a-z0-9-]*$', maxLength: 80,
+    },
+  }, [
+    'bandCode', 'label', 'lowerInclusive', 'upperExclusive', 'colorToken',
+  ]),
+  PushScoreRoundingPolicy: object({
+    mode: enumString(['HALF_UP']),
+    displayScale: integer({ minimum: 0, maximum: 3 }),
+  }, ['mode', 'displayScale']),
+  PushScoreFormulaDefinition: object({
+    schemaVersion: enumString(['push-profile-score-formula-v2']),
+    reducer: enumString(['WEIGHTED_MEAN']),
+    groups: {
+      type: 'array', minItems: 1, maxItems: 20, uniqueItems: true,
+      items: ref('PushScoreGroup'),
+    },
+    evaluatorWeights: {
+      type: 'array', minItems: 1, maxItems: 120, uniqueItems: true,
+      items: ref('PushEvaluatorScoreWeight'),
+    },
+    missingResultPolicy: enumString([
+      'EXCLUDE_WITH_COVERAGE', 'NO_SCORE_IF_INCOMPLETE',
+    ]),
+    minimumCoverage: number({ exclusiveMinimum: 0, maximum: 1 }),
+    displayBands: {
+      type: 'array', minItems: 1, maxItems: 10,
+      items: ref('PushScoreDisplayBand'),
+    },
+    roundingPolicy: ref('PushScoreRoundingPolicy'),
+  }, [
+    'schemaVersion', 'reducer', 'groups', 'evaluatorWeights',
+    'missingResultPolicy', 'minimumCoverage', 'displayBands',
+    'roundingPolicy',
+  ]),
+  PushScoreFormulaSnapshot: object({
+    snapshotVersion: enumString(['push-profile-score-formula-snapshot-v1']),
+    engineVersion: enumString(['push-weighted-group-score-v1']),
+    definition: ref('PushScoreFormulaDefinition'),
+    formulaDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+  }, [
+    'snapshotVersion', 'engineVersion', 'definition', 'formulaDigest',
+  ]),
+  PreviewPushScoreFormulaRequest: object({
+    formula: ref('PushScoreFormulaDefinition'),
+    evaluatorScores: {
+      type: 'object', minProperties: 1, maxProperties: 120,
+      additionalProperties: number({ minimum: 0, maximum: 1 }),
+    },
+  }, ['formula', 'evaluatorScores']),
+  PushScoreFormulaPreviewGroup: object({
+    groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    label: { type: 'string', minLength: 1, maxLength: 160 },
+    configuredWeight: integer({ minimum: 1, maximum: 100 }),
+    score: number({ minimum: 0, maximum: 1 }),
+    displayScore: number({ minimum: 0, maximum: 100 }),
+    weightedContribution: number({ minimum: 0, maximum: 1 }),
+  }, [
+    'groupId', 'label', 'configuredWeight', 'score', 'displayScore',
+    'weightedContribution',
+  ]),
+  PushScoreFormulaPreviewEvaluator: object({
+    evaluatorCode: {
+      type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,119}$',
+    },
+    evaluatorVersionId: uuid(),
+    groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    rawScore: number({ minimum: 0, maximum: 1 }),
+    effectiveWeight: number({ minimum: 0, maximum: 1 }),
+    weightedContribution: number({ minimum: 0, maximum: 1 }),
+  }, [
+    'evaluatorCode', 'evaluatorVersionId', 'groupId', 'rawScore',
+    'effectiveWeight', 'weightedContribution',
+  ]),
+  PushScoreFormulaPreview: object({
+    contractVersion: enumString(['push-score-formula-preview-v1']),
+    engineVersion: enumString(['push-weighted-group-score-v1']),
+    formulaDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    score: number({ minimum: 0, maximum: 1 }),
+    displayScore: number({ minimum: 0, maximum: 100 }),
+    bandCode: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    groups: {
+      type: 'array', minItems: 1, maxItems: 20,
+      items: ref('PushScoreFormulaPreviewGroup'),
+    },
+    evaluators: {
+      type: 'array', minItems: 1, maxItems: 120,
+      items: ref('PushScoreFormulaPreviewEvaluator'),
+    },
+  }, [
+    'contractVersion', 'engineVersion', 'formulaDigest', 'score',
+    'displayScore', 'bandCode', 'groups', 'evaluators',
+  ]),
   PushProfileForm: object({
     schemaVersion: enumString(['push-evaluation-profile-v1']),
     name: { type: 'string', maxLength: 160 },
@@ -804,6 +934,7 @@ const schemas = {
       type: 'array', uniqueItems: true,
       items: ref('PushProfileEvaluatorBinding'),
     },
+    scoreFormula: ref('PushScoreFormulaDefinition'),
   }, [
     'schemaVersion', 'name', 'description', 'preset', 'scope',
     'allowances', 'evaluatorBindings',
@@ -937,11 +1068,12 @@ const schemas = {
     scorePolicyDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
     weights: {
       type: 'object', minProperties: 1, maxProperties: 128,
-      additionalProperties: integer({ minimum: 1, maximum: 1 }),
+      additionalProperties: integer({ minimum: 1, maximum: 100 }),
     },
     rowThreshold: integer({ minimum: 0, maximum: 100 }),
     batchThreshold: integer({ minimum: 0, maximum: 100 }),
     reaction: enumString(['SHOW']),
+    scoreFormula: ref('PushScoreFormulaSnapshot'),
   }, [
     'definitionVersion', 'definitionDigest', 'reducerVersion',
     'formulaCode', 'scorePolicyVersion', 'scorePolicyDigest', 'weights',
@@ -994,6 +1126,8 @@ const schemas = {
     inputTokens: long(),
     outputTokens: long(),
     totalTokens: long(),
+    llmCallCount: long(),
+    llmAverageLatencyMillis: long(),
     durationMillis: long(),
     totalScore: nullable(number()),
     verdict: nullable(string()),
@@ -1007,7 +1141,8 @@ const schemas = {
   }, [
     'runId', 'sourceSha256', 'sourceState', 'status', 'progress',
     'totalRows', 'processedRows', 'inputTokens', 'outputTokens',
-    'totalTokens', 'durationMillis', 'totalScore', 'verdict', 'runType',
+    'totalTokens', 'llmCallCount', 'llmAverageLatencyMillis',
+    'durationMillis', 'totalScore', 'verdict', 'runType',
     'createdAt', 'startedAt', 'updatedAt', 'completedAt', 'statusUrl',
     'resultUrl',
   ]),
@@ -1118,7 +1253,7 @@ const schemas = {
     locale: string(),
     platform: string(),
     providerProfileId: uuid(),
-    campaignContext: nullable(string()),
+    campaignContext: nullable({ type: 'string', maxLength: 2000 }),
     referenceSnapshotId: nullable(uuid()),
   }, [
     'columnMapping', 'evaluationProfileId', 'campaignType', 'locale',
@@ -1255,8 +1390,67 @@ const schemas = {
     'attemptCount', 'completedAttemptCount', 'inputTokens', 'outputTokens',
     'latencyMillis',
   ]),
+  PushNumericScoreGroupBreakdown: object({
+    groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },
+    label: { type: 'string', minLength: 1, maxLength: 160 },
+    configuredWeightPercent: integer({ minimum: 1, maximum: 100 }),
+    effectiveWeight: nullable(number({ minimum: 0, maximum: 1 })),
+    score: nullable(number({ minimum: 0, maximum: 1 })),
+    displayScore: nullable(number({ minimum: 0, maximum: 100 })),
+    weightedContribution: nullable(number({ minimum: 0, maximum: 1 })),
+    coverage: nullable(number({ minimum: 0, maximum: 1 })),
+    applicableWeight: number({ minimum: 0, maximum: 1 }),
+    completedWeight: number({ minimum: 0, maximum: 1 }),
+    failedWeight: number({ minimum: 0, maximum: 1 }),
+    notApplicableWeight: number({ minimum: 0, maximum: 1 }),
+    scoredRowCount: integer({ minimum: 0 }),
+  }, [
+    'groupId', 'label', 'configuredWeightPercent', 'effectiveWeight',
+    'score', 'displayScore', 'weightedContribution', 'coverage',
+    'applicableWeight', 'completedWeight', 'failedWeight',
+    'notApplicableWeight', 'scoredRowCount',
+  ]),
+  PushNumericScoreBreakdown: object({
+    breakdownVersion: enumString(['push-numeric-score-breakdown-v1']),
+    formulaSchemaVersion: enumString(['push-profile-score-formula-v2']),
+    formulaSnapshotVersion: enumString([
+      'push-profile-score-formula-snapshot-v1',
+    ]),
+    engineVersion: enumString(['push-weighted-group-score-v1']),
+    formulaDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    scoreState: enumString(['COMPLETE', 'INCOMPLETE', 'UNAVAILABLE']),
+    score: nullable(number({ minimum: 0, maximum: 1 })),
+    displayScore: nullable(number({ minimum: 0, maximum: 100 })),
+    coverage: nullable(number({ minimum: 0, maximum: 1 })),
+    expectedWeight: number({ minimum: 0, maximum: 1 }),
+    applicableWeight: number({ minimum: 0, maximum: 1 }),
+    completedWeight: number({ minimum: 0, maximum: 1 }),
+    failedWeight: number({ minimum: 0, maximum: 1 }),
+    notApplicableWeight: number({ minimum: 0, maximum: 1 }),
+    bandCode: nullable({
+      type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$',
+    }),
+    missingResultPolicy: enumString([
+      'EXCLUDE_WITH_COVERAGE', 'NO_SCORE_IF_INCOMPLETE',
+    ]),
+    minimumCoverage: number({ exclusiveMinimum: 0, maximum: 1 }),
+    totalRowCount: integer({ minimum: 1 }),
+    scoredRowCount: integer({ minimum: 0 }),
+    incompleteRowCount: integer({ minimum: 0 }),
+    unavailableRowCount: integer({ minimum: 0 }),
+    groups: arrayOf(ref('PushNumericScoreGroupBreakdown')),
+  }, [
+    'breakdownVersion', 'formulaSchemaVersion', 'formulaSnapshotVersion',
+    'engineVersion', 'formulaDigest', 'scoreState', 'score',
+    'displayScore', 'coverage', 'expectedWeight', 'applicableWeight',
+    'completedWeight', 'failedWeight', 'notApplicableWeight', 'bandCode',
+    'missingResultPolicy', 'minimumCoverage', 'totalRowCount',
+    'scoredRowCount', 'incompleteRowCount', 'unavailableRowCount', 'groups',
+  ]),
   PushScoreExplanation: object({
-    contractVersion: enumString(['push-score-explanation-v1']),
+    contractVersion: enumString([
+      'push-score-explanation-v1', 'push-score-explanation-v2',
+    ]),
     runId: uuid(),
     projectId: uuid(),
     runStatus: ref('PushRunStatus'),
@@ -1264,7 +1458,9 @@ const schemas = {
     recomputedTotalScore: nullable(number({ minimum: 0, maximum: 100 })),
     totalsMatch: boolean(),
     verdict: nullable(enumString(['PASS', 'WARN', 'REVIEW', 'BLOCK'])),
-    formulaCode: enumString(['AVERAGE_INCLUDED_ROW_SOFT_SCORE']),
+    formulaCode: enumString([
+      'AVERAGE_INCLUDED_ROW_SOFT_SCORE', 'push-weighted-group-score-v1',
+    ]),
     roundingScale: integer({ minimum: 0 }),
     roundingMode: enumString(['HALF_UP']),
     scoreSum: number({ minimum: 0 }),
@@ -1282,6 +1478,7 @@ const schemas = {
     versionsConsistent: boolean(),
     semanticUsage: ref('PushScoreSemanticUsage'),
     llmTraceAccess: boolean(),
+    numericScore: nullable(ref('PushNumericScoreBreakdown')),
   }, [
     'contractVersion', 'runId', 'projectId', 'runStatus', 'totalScore',
     'recomputedTotalScore', 'totalsMatch', 'verdict', 'formulaCode',
@@ -1289,7 +1486,7 @@ const schemas = {
     'excludedRowCount', 'totalRowCount', 'partialFailureCount',
     'minimumRowScore', 'maximumRowScore', 'verdicts', 'dimensions',
     'scoreDefinitionVersion', 'thresholdVersion', 'hardGatePolicyVersion',
-    'versionsConsistent', 'semanticUsage', 'llmTraceAccess',
+    'versionsConsistent', 'semanticUsage', 'llmTraceAccess', 'numericScore',
   ]),
   PushTraceContentState: enumString([
     'AVAILABLE', 'NOT_PRODUCED', 'EXPIRED', 'UNAVAILABLE',
@@ -1732,7 +1929,7 @@ const verifyOrWrite = async (path, expected, label) => {
 
 const openApi = buildOpenApi();
 const operationIds = operations.map(operation => operation.operationId);
-if (operations.length !== 45 || new Set(operationIds).size !== operations.length) {
+if (operations.length !== 46 || new Set(operationIds).size !== operations.length) {
   throw new Error('Push Quality contract must contain exactly 45 unique operations');
 }
 const openApiText = `${JSON.stringify(openApi, null, 2)}\n`;

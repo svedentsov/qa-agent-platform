@@ -1,0 +1,206 @@
+.workflow {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.workflowHeading,
+.panelHeading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.workflowHeading > div,
+.panelHeading > div {
+  min-width: 0;
+}
+
+.workflowHeading h3,
+.panelHeading h4 {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.workflowHeading h3 {
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+}
+
+.workflowHeading p,
+.workflowNote {
+  max-width: 82ch;
+  margin: 5px 0 0;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase300);
+}
+
+.mappingLane {
+  display: grid;
+  min-width: 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.mappingLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(190px, 0.75fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.mappingLine code,
+.panelHeading code,
+.workflowNote code {
+  overflow-wrap: anywhere;
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase100);
+}
+
+.mappingLine > span {
+  color: var(--colorBrandForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.mappingLine small {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase100);
+  line-height: var(--lineHeightBase200);
+}
+
+.workflowPanels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  align-items: start;
+  gap: 16px;
+}
+
+.workflowPanel {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.workflowPanel + .workflowPanel {
+  padding-top: 2px;
+  padding-left: 16px;
+  border-left: 1px solid var(--colorNeutralStroke2);
+}
+
+.panelHeading span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase100);
+}
+
+.workflowPanel[data-layer='fluent'] .panelHeading span {
+  color: var(--colorBrandForeground1);
+}
+
+.panelHeading h4 {
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+.tableViewport {
+  min-width: 0;
+}
+
+.primaryCell {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.primaryCell :global(.fui-Text:last-child) {
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflowNote {
+  margin: 0;
+  padding-top: 2px;
+}
+
+.workflowNote strong {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+@media (max-width: 1199px) {
+  .mappingLine {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .mappingLine small {
+    grid-column: 1 / -1;
+  }
+
+  .workflowPanels {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .workflowPanel + .workflowPanel {
+    padding-top: 28px;
+    padding-left: 0;
+    border-top: 1px solid var(--colorNeutralStroke2);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .workflow {
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 24px;
+  }
+
+  .workflowHeading,
+  .panelHeading {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mappingLine {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+  }
+
+  .mappingLine code:first-child {
+    grid-column: 1;
+  }
+
+  .mappingLine > span {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .mappingLine code:nth-of-type(2) {
+    grid-column: 1;
+  }
+
+  .mappingLine small {
+    grid-column: 1 / -1;
+    padding-top: 3px;
+  }
+
+  .workflowPanel + .workflowPanel {
+    padding-top: 22px;
+  }
+}

@@ -31,6 +31,7 @@ import {
     ChatPage,
     CitationAuditPage,
     DataToolsPage,
+    DesignSystemPage,
     DocsPage,
     DomainManagementPage,
     DomainProfilesPage,
@@ -146,6 +147,7 @@ type AppRoute = {
 const routes: AppRoute[] = [
     {path: '/audit', PageComponent: AuditPage},
     {path: '/projects', PageComponent: ProjectsPage},
+    {path: '/design-system', PageComponent: DesignSystemPage},
     {path: '/schedule', PageComponent: SchedulePage},
     {path: '/ai-agent-testing', PageComponent: AIAgentTestingPage},
     {path: '/ai-agent-testing/push-quality/profiles', PageComponent: PushProfileBuilderPage},

@@ -261,7 +261,7 @@ public class PostgresPushCorrectedRunRepository
         AdmissionCommand command,
         Instant now
     ) {
-        return insertChild(family, selection, command, now)
+        return insertChild(selection, command, now)
             .flatMap(inserted -> {
                 if (inserted == 0) {
                     return findExisting(command.replayQuery())
@@ -649,7 +649,6 @@ public class PostgresPushCorrectedRunRepository
     }
 
     private Mono<Long> insertChild(
-        LockedFamily family,
         LockedSelection selection,
         AdmissionCommand command,
         Instant now

@@ -466,7 +466,10 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 inspected.guarded().structuredOutput(),
                 null,
                 profileInstruction
-            ).then(Mono.fromCallable(() -> decode(inspected))))
+            ).then(Mono.fromCallable(() -> decode(
+                inspected,
+                batch.taskInput()
+            ))))
             .map(decoded -> validateAndPrepare(
                 authority,
                 stageAttemptId,
@@ -627,10 +630,15 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         return new InspectedProviderOutput(guarded, usage);
     }
 
-    private DecodedProviderOutput decode(InspectedProviderOutput inspected) {
+    private DecodedProviderOutput decode(
+        InspectedProviderOutput inspected,
+        com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+            .SemanticTaskInput taskInput
+    ) {
         try {
             PushSemanticTaskOutput output = decoder.decodeGuarded(
-                inspected.guarded()
+                inspected.guarded(),
+                taskInput
             );
             return new DecodedProviderOutput(
                 inspected.guarded(),

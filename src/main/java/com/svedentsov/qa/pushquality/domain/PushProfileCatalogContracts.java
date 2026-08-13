@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.EnumSet;
@@ -402,8 +403,31 @@ public final class PushProfileCatalogContracts {
         ConfigurablePresetCode preset,
         ConfigurableProfileScope scope,
         ConfigurableContentAllowances allowances,
-        List<EvaluatorSelection> evaluatorBindings
+        List<EvaluatorSelection> evaluatorBindings,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushNumericScoringContracts.ScoreFormulaDefinition scoreFormula
     ) implements StrictJsonInput {
+
+        public ConfigurableProfileForm(
+            String schemaVersion,
+            String name,
+            String description,
+            ConfigurablePresetCode preset,
+            ConfigurableProfileScope scope,
+            ConfigurableContentAllowances allowances,
+            List<EvaluatorSelection> evaluatorBindings
+        ) {
+            this(
+                schemaVersion,
+                name,
+                description,
+                preset,
+                scope,
+                allowances,
+                evaluatorBindings,
+                null
+            );
+        }
 
         public ConfigurableProfileForm {
             schemaVersion = required(
@@ -431,6 +455,31 @@ public final class PushProfileCatalogContracts {
                     .toList(),
                 "evaluator codes"
             );
+            if (scoreFormula != null) {
+                List<EvaluatorSelection> exactBindings = evaluatorBindings;
+                Set<String> selectedCodes = exactBindings.stream()
+                    .map(EvaluatorSelection::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                Set<String> formulaCodes = scoreFormula.evaluatorWeights()
+                    .stream()
+                    .map(PushNumericScoringContracts.EvaluatorWeight
+                        ::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                boolean exactVersions = scoreFormula.evaluatorWeights()
+                    .stream()
+                    .allMatch(weight -> exactBindings.stream().anyMatch(
+                        selection -> selection.evaluatorCode().equals(
+                            weight.evaluatorCode()
+                        ) && selection.evaluatorVersionId().equals(
+                            weight.evaluatorVersionId()
+                        )
+                    ));
+                if (!selectedCodes.equals(formulaCodes) || !exactVersions) {
+                    throw new IllegalArgumentException(
+                        "score formula must cover exact selected evaluator versions"
+                    );
+                }
+            }
         }
     }
 
@@ -724,14 +773,6 @@ public final class PushProfileCatalogContracts {
         String normalized = required(value, field, 100);
         if (!normalized.matches("[A-Z][A-Z0-9_]{0,99}")) {
             throw new IllegalArgumentException(field + " is invalid");
-        }
-        return normalized;
-    }
-
-    private static String referenceVersion(String value) {
-        String normalized = required(value, "version", 160);
-        if (!normalized.matches("[a-z0-9][a-z0-9._-]{0,159}")) {
-            throw new IllegalArgumentException("version is invalid");
         }
         return normalized;
     }

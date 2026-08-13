@@ -834,7 +834,7 @@ public class PostgresPushMetricQueryRepository
                        ),
                        0
                    )::integer AS total_checks
-              FROM push_evaluation_runs
+              FROM push_quality_product_runs_v1
              WHERE project_id = :projectId
                AND id = :runId
         ),

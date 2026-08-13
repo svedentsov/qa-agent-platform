@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from './DataTable';
+import { reorderColumnKeys } from './columnOrder';
 import type { ColumnDef } from './types';
 
 interface Row {
@@ -59,6 +60,227 @@ describe('DataTable shared controls', () => {
     expect(header.querySelector('svg')).toBeNull();
   });
 
+  it('shows a sort chevron only on the actively sorted column', () => {
+    const onSort = vi.fn();
+    const sortableColumns: ColumnDef<Row>[] = [
+      {
+        ...columns[0],
+        label: 'Name',
+        sortable: true,
+      },
+      {
+        key: 'id',
+        label: 'ID',
+        width: '120px',
+        sortable: true,
+        visible: true,
+        order: 1,
+        render: row => row.id,
+      },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Sortable table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={sortableColumns}
+        getItemId={row => row.id}
+        pagination={false}
+        sortState={{ field: 'name', desc: true }}
+        onSort={onSort}
+      />,
+    );
+
+    const activeHeader = screen.getByRole('columnheader', { name: 'Name' });
+    const inactiveHeader = screen.getByRole('columnheader', { name: 'ID' });
+
+    expect(activeHeader.getAttribute('aria-sort')).toBe('descending');
+    expect(activeHeader.querySelector('svg')).not.toBeNull();
+    expect(inactiveHeader.getAttribute('aria-sort')).toBeNull();
+    expect(inactiveHeader.querySelector('svg')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'ID' }));
+    expect(onSort).toHaveBeenCalledWith('id');
+  });
+
+  it('sorts computed numeric values through a column accessor', () => {
+    const computedColumns: ColumnDef<Row>[] = [{
+      key: 'computedCost',
+      label: 'Computed cost',
+      width: '120px',
+      sortable: true,
+      visible: true,
+      order: 0,
+      sortValue: row => Number(row.id),
+      render: row => row.name,
+    }];
+
+    render(
+      <DataTable
+        ariaLabel="Computed values"
+        data={[
+          { id: '10', name: 'Ten' },
+          { id: '2', name: 'Two' },
+        ]}
+        columns={computedColumns}
+        getItemId={row => row.id}
+        pagination={false}
+        sortState={{ field: 'computedCost', desc: false }}
+        onSort={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('row').slice(1).map(row => row.textContent))
+      .toEqual(['Two', 'Ten']);
+  });
+
+  it('keeps every column title and value left-aligned independently of column alignment', () => {
+    render(
+      <DataTable
+        ariaLabel="Aligned table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={[{
+          ...columns[0],
+          label: 'Numeric value',
+          align: 'right',
+          sortable: true,
+        }]}
+        getItemId={row => row.id}
+        pagination={false}
+        sortState={{ field: 'name', desc: false }}
+        onSort={vi.fn()}
+      />,
+    );
+
+    const header = screen.getByRole('columnheader', { name: 'Numeric value' });
+    const sortButton = screen.getByRole('button', { name: 'Numeric value' });
+    const cell = screen.getByRole('cell');
+
+    expect(header.className).not.toMatch(/(?:Right|Center)/);
+    expect(sortButton.className).not.toMatch(/(?:Right|Center)/);
+    expect(cell.className).not.toMatch(/(?:Right|Center)/);
+  });
+
+  it('aligns row checkboxes with the centered header checkbox', () => {
+    const selectableColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Selectable table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={selectableColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const [headerCheckbox, rowCheckbox] = screen.getAllByRole('checkbox');
+
+    expect(headerCheckbox.parentElement?.className).toMatch(/headerCheckboxCell/);
+    expect(headerCheckbox.parentElement?.className).toMatch(/checkboxCell/);
+    expect(rowCheckbox.parentElement?.className).not.toMatch(/headerCheckboxCell/);
+    expect(rowCheckbox.parentElement?.className).toMatch(/checkboxCell/);
+  });
+
+  it('renders a frame around the table by default', () => {
+    render(
+      <DataTable
+        ariaLabel="Framed table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const frame = screen.getByRole('table', { name: 'Framed table' })
+      .closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+    expect(frame).toBeTruthy();
+    expect(frame?.className).toMatch(/tableScrollRoot/);
+  });
+
+  it('uses the whole data cell as a tooltip area', () => {
+    render(
+      <DataTable
+        ariaLabel="Tooltip table"
+        data={[{ id: '1', name: 'Full visible value' }]}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const cell = screen.getByRole('cell');
+    fireEvent.mouseEnter(cell);
+
+    expect(cell.getAttribute('title')).toBe('Full visible value');
+  });
+
+  it('allows a column to disable the shared full-cell tooltip', () => {
+    render(
+      <DataTable
+        ariaLabel="Tooltip opt-out table"
+        data={[{ id: '1', name: 'Value without a tooltip' }]}
+        columns={[{ ...columns[0], cellTooltip: false }]}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const cell = screen.getByRole('cell');
+    fireEvent.mouseEnter(cell);
+
+    expect(cell.getAttribute('data-table-cell-tooltip-disabled')).toBe('true');
+    expect(cell.getAttribute('title')).toBeNull();
+  });
+
+  it('expands a child title to the whole cell without duplicating owned tooltips', () => {
+    const tooltipColumns: ColumnDef<Row>[] = [
+      {
+        ...columns[0],
+        key: 'titled',
+        label: 'Titled',
+        render: () => <span title="Full untruncated value">Short</span>,
+      },
+      {
+        ...columns[0],
+        key: 'owned',
+        label: 'Owned',
+        order: 1,
+        render: () => (
+          <span data-table-cell-tooltip-owner="true">Custom tooltip</span>
+        ),
+      },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Mixed tooltip table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={tooltipColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const [titledCell, ownedCell] = screen.getAllByRole('cell');
+    fireEvent.mouseEnter(titledCell);
+    fireEvent.mouseEnter(ownedCell);
+
+    expect(titledCell.getAttribute('title')).toBe('Full untruncated value');
+    expect(ownedCell.getAttribute('title')).toBeNull();
+  });
+
   it('paginates rows with the shared navigation by default', () => {
     const rows = Array.from({ length: 75 }, (_, index) => ({
       id: String(index + 1),
@@ -75,6 +297,12 @@ describe('DataTable shared controls', () => {
 
     expect(screen.getByText('Строка 1')).toBeTruthy();
     expect(screen.queryByText('Строка 51')).toBeNull();
+    expect(screen.getByText('1–50 из 75 строк показано')).toBeTruthy();
+    expect(screen.getByText('Страница 1 из 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Перейти на первую страницу' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Перейти на предыдущую страницу' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Перейти на следующую страницу' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Перейти на последнюю страницу' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Перейти на следующую страницу' }));
 
@@ -139,6 +367,47 @@ describe('DataTable shared controls', () => {
 
     expect(getComputedStyle(screen.getAllByRole('row')[0]).gridTemplateColumns)
       .toBe('32px 120px 120px 120px 120px 120px 120px');
+  });
+
+  it('makes ordinary headers draggable while structural columns stay fixed', () => {
+    const reorderableColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox', label: '', width: '32px', sortable: false,
+        visible: true, order: 0,
+      },
+      { ...columns[0], label: 'Name', order: 1 },
+      {
+        key: 'id', label: 'ID', width: '120px', sortable: false,
+        visible: true, order: 2, render: row => row.id,
+      },
+      {
+        key: 'actions', label: '', width: '40px', sortable: false,
+        visible: true, order: 3,
+      },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Reorderable table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={reorderableColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const table = screen.getByRole('table', { name: 'Reorderable table' });
+    const header = table.querySelector('[data-table-header="true"]');
+    const reorderTargets = Array.from(
+      header?.querySelectorAll('[data-column-reorderable="true"]') ?? [],
+    );
+
+    expect(reorderTargets.map(target => target.getAttribute('data-column-key')))
+      .toEqual(['name', 'id']);
+    expect(header?.querySelector('[data-column-key="checkbox"]')).toBeNull();
+    expect(header?.querySelector('[data-column-key="actions"]')).toBeNull();
+    expect(reorderColumnKeys(['name', 'status', 'owner'], 'owner', 'name'))
+      .toEqual(['owner', 'name', 'status']);
   });
 
   it('routes a vertical wheel gesture from the table to its scroll host', () => {

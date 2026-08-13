@@ -1,5 +1,9 @@
 import React from 'react';
 import { Badge } from '../../../components/elements/Badge';
+import {
+  TableStatusBadge,
+  type TableStatusTone,
+} from '../../../components/table';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 import {
   TestCaseStatusLabels,
@@ -27,15 +31,14 @@ interface StatusBadgeProps {
 // Цвета для статуса, типа и приоритета тест-кейса
 // ============================================
 
-// Shadcn-совместимые цвета для статуса (прозрачные для читаемости черного текста)
-const STATUS_COLORS: Record<TestCaseStatusType, string> = {
-  [TestCaseStatus.DRAFT]: 'hsl(220, 9%, 85%)',           // gray-300 (прозрачный)
-  [TestCaseStatus.DETAILING]: 'hsl(221, 83%, 90%)',      // blue-200 (прозрачный)
-  [TestCaseStatus.EDITING]: 'hsl(25, 95%, 88%)',         // orange-200 (прозрачный)
-  [TestCaseStatus.PENDING_APPROVAL]: 'hsl(38, 92%, 88%)', // amber-200 (прозрачный)
-  [TestCaseStatus.APPROVED]: 'hsl(142, 71%, 88%)',       // green-200 (прозрачный)
-  [TestCaseStatus.ACTIVE]: 'hsl(142, 71%, 88%)',         // green-200 (без бирюзового)
-  [TestCaseStatus.ARCHIVED]: 'hsl(220, 9%, 80%)',        // gray-300 (прозрачный)
+const STATUS_TONES: Record<TestCaseStatusType, TableStatusTone> = {
+  [TestCaseStatus.DRAFT]: 'neutral',
+  [TestCaseStatus.DETAILING]: 'info',
+  [TestCaseStatus.EDITING]: 'accent',
+  [TestCaseStatus.PENDING_APPROVAL]: 'warning',
+  [TestCaseStatus.APPROVED]: 'success',
+  [TestCaseStatus.ACTIVE]: 'success',
+  [TestCaseStatus.ARCHIVED]: 'neutral-strong',
 };
 
 // Цвета для типа теста
@@ -86,8 +89,6 @@ const getLabel = (status: string, badgeType: BadgeType): string => {
 
 const getColor = (status: string, badgeType: BadgeType): string | undefined => {
   switch (badgeType) {
-    case 'status':
-      return STATUS_COLORS[status as TestCaseStatusType];
     case 'type':
       return TYPE_COLORS[status as TestCaseTypeType];
     case 'priority':
@@ -103,20 +104,45 @@ const getColor = (status: string, badgeType: BadgeType): string | undefined => {
 // ============================================
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, type = 'status', plain = false, className = '' }) => {
-  const color = getColor(status, type);
-  
-  // Если plain=true или цвет не найден, отображаем простой текст
-  if (plain || !color) {
+  const label = getLabel(status, type);
+
+  if (plain) {
     return (
-      <span className={`${tableStyles.tableText} ${className}`}>
-        {getLabel(status, type)}
+      <span className={`${tableStyles.tableText} ${className}`.trim()}>
+        {label}
       </span>
     );
   }
-  
+
+  if (type === 'status') {
+    const tone = STATUS_TONES[status as TestCaseStatusType];
+    if (!tone) {
+      return (
+        <span className={`${tableStyles.tableText} ${className}`.trim()}>
+          {label}
+        </span>
+      );
+    }
+
+    return (
+      <TableStatusBadge tone={tone} className={className}>
+        {label}
+      </TableStatusBadge>
+    );
+  }
+
+  const color = getColor(status, type);
+  if (!color) {
+    return (
+      <span className={`${tableStyles.tableText} ${className}`.trim()}>
+        {label}
+      </span>
+    );
+  }
+
   return (
     <Badge color={color} size="sm" className={className}>
-      {getLabel(status, type)}
+      {label}
     </Badge>
   );
 };

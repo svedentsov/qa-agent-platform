@@ -1633,6 +1633,24 @@ describe('PushEvaluatorLibraryPage', () => {
         });
         expect(prompt.compareDocumentPosition(versionSelector)
             & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+        const resultFormat = screen.getByRole('combobox', {
+            name: 'Формат результата модели',
+        });
+        expect(within(resultFormat).getByRole('option', {
+            name: 'Число 0–1 + объяснение + доказательства',
+        })).toBeTruthy();
+        fireEvent.change(resultFormat, {
+            target: {value: 'configurable-evaluator-score-v2'},
+        });
+        expect(screen.getAllByRole('spinbutton', {name: /Значение якоря/})).toHaveLength(5);
+        fireEvent.change(screen.getByRole('textbox', {
+            name: 'Описание якоря 5',
+        }), {target: {value: 'Критерий выполнен полностью и без отклонений.'}});
+        const exactContract = screen.getByText('Точный контракт запроса и ответа')
+            .closest('details');
+        expect(exactContract?.textContent).toContain('configurable-evaluator-score-v2');
+        expect(exactContract?.textContent).toContain('скрытого промпта нет');
+
         fireEvent.change(screen.getByRole('combobox', {
             name: 'Действие при ошибке проверки',
         }), {target: {value: 'REVIEW'}});
@@ -1675,7 +1693,8 @@ describe('PushEvaluatorLibraryPage', () => {
                     temperature: 0, maxOutputTokens: 4_096,
                 },
                 runtimeConfiguration: {
-                    ...runtimeConfiguration,
+                    configurationVersion: 'push-configurable-evaluator-runtime-v2',
+                    mechanism: 'LLM',
                     failureAction: 'REVIEW',
                     inputs: [
                         ...runtimeConfiguration.inputs.slice(0, 3),
@@ -1687,6 +1706,23 @@ describe('PushEvaluatorLibraryPage', () => {
                             referenceVersionId: '65000000-0000-0000-0000-000000000001',
                         },
                     ],
+                    output: {
+                        schemaVersion: 'configurable-evaluator-score-v2',
+                        evidenceRequired: true,
+                        scoreScale: {
+                            scaleVersion: 'push-evaluator-score-scale-v2',
+                            direction: 'HIGHER_IS_BETTER',
+                            mode: 'CONTINUOUS',
+                            allowedValues: [],
+                            anchors: [
+                                {value: 0, label: 'Не соответствует', description: 'Критерий явно не выполнен.'},
+                                {value: 0.25, label: 'Скорее не соответствует', description: 'Есть существенные отклонения от критерия.'},
+                                {value: 0.5, label: 'Частично соответствует', description: 'Требование выполнено только частично.'},
+                                {value: 0.75, label: 'В основном соответствует', description: 'Критерий выполнен с небольшими отклонениями.'},
+                                {value: 1, label: 'Полностью соответствует', description: 'Критерий выполнен полностью и без отклонений.'},
+                            ],
+                        },
+                    },
                 },
             },
         ));

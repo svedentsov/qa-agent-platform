@@ -67,6 +67,12 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
     private static final UUID MISMATCHED_EVALUATION_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000023"
     );
+    private static final UUID ATTEMPT_ONE_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000031"
+    );
+    private static final UUID ATTEMPT_TWO_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000032"
+    );
 
     private static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:16-alpine")
@@ -239,8 +245,12 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(evaluated.inputTokens()).isEqualTo(1200);
         assertThat(evaluated.outputTokens()).isEqualTo(642);
         assertThat(evaluated.totalTokens()).isEqualTo(1842);
+        assertThat(evaluated.llmCallCount()).isEqualTo(2);
+        assertThat(evaluated.llmAverageLatencyMillis()).isEqualTo(850);
         assertThat(evaluated.durationMillis()).isGreaterThan(60_000);
         assertThat(withoutSemanticCalls.totalTokens()).isZero();
+        assertThat(withoutSemanticCalls.llmCallCount()).isZero();
+        assertThat(withoutSemanticCalls.llmAverageLatencyMillis()).isZero();
         assertThat(withoutSemanticCalls.durationMillis()).isBetween(999L, 1_001L);
     }
 
@@ -352,6 +362,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     checkpoint_row_number INTEGER NOT NULL,
                     attempt_count INTEGER NOT NULL,
                     next_attempt_at TIMESTAMPTZ NOT NULL,
+                    pause_requested_at TIMESTAMPTZ,
                     failure_code VARCHAR(80)
                 )
                 """);
@@ -390,6 +401,13 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     input_tokens INTEGER NOT NULL,
                     output_tokens INTEGER NOT NULL,
                     latency_millis BIGINT NOT NULL
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE push_semantic_llm_exchanges (
+                    attempt_id UUID PRIMARY KEY,
+                    project_id UUID NOT NULL,
+                    run_id UUID NOT NULL
                 )
                 """);
         statement.execute("""
@@ -618,24 +636,40 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     input_tokens, output_tokens, latency_millis
                 ) VALUES
                     (
-                        gen_random_uuid(), '%s', '%s', '%s',
+                        '%s', '%s', '%s', '%s',
                         gen_random_uuid(),
                         'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
                         1000, 500, 800
                     ),
                     (
-                        gen_random_uuid(), '%s', '%s', '%s',
+                        '%s', '%s', '%s', '%s',
                         gen_random_uuid(),
                         'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
                         200, 142, 900
                     )
                 """.formatted(
+                        ATTEMPT_ONE_ID,
                         PROJECT_ID,
                         RUN_ID,
                         INITIAL_EVALUATION_ID,
+                        ATTEMPT_TWO_ID,
                         PROJECT_ID,
                         RUN_ID,
                         LATEST_EVALUATION_ID
+                ));
+        statement.executeUpdate("""
+                INSERT INTO push_semantic_llm_exchanges (
+                    attempt_id, project_id, run_id
+                ) VALUES
+                    ('%s', '%s', '%s'),
+                    ('%s', '%s', '%s')
+                """.formatted(
+                        ATTEMPT_ONE_ID,
+                        PROJECT_ID,
+                        RUN_ID,
+                        ATTEMPT_TWO_ID,
+                        PROJECT_ID,
+                        RUN_ID
                 ));
     }
 

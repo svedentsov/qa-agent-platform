@@ -25,7 +25,14 @@ export const AppStatusBadge = ({
   icon,
   title,
 }: AppStatusBadgeProps) => (
-  <Badge appearance="tint" color={toneToColor[tone]} icon={icon} title={title}>
+  <Badge
+    appearance="tint"
+    color={toneToColor[tone]}
+    data-app-status-badge="true"
+    data-tone={tone}
+    icon={icon}
+    title={title}
+  >
     {children}
   </Badge>
 );

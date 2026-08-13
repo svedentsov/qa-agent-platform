@@ -8,6 +8,13 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
@@ -15,8 +22,10 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,7 +76,7 @@ class PushEvaluatorProfileBindingResolverTest {
                     assertThat(binding.promptDigest())
                             .isEqualTo("a".repeat(64));
                     assertThat(binding.executionConfiguration())
-                            .isEqualTo(RuntimeConfiguration.DEFAULT_LLM);
+                            .isEqualTo(numericRuntime());
                     assertThat(binding.definitionDigest())
                             .matches("[0-9a-f]{64}");
                 })
@@ -163,6 +172,29 @@ class PushEvaluatorProfileBindingResolverTest {
                 .hasMessage("Evaluator variables belong to the evaluator version");
     }
 
+    @Test
+    void rejectsCategoricalLlmVersionForANewProfile() {
+        Fixture fixture = fixture(LifecycleState.ACTIVE);
+        StoredEvaluatorPromptVersion categorical = version(
+                PROJECT_ID,
+                CODE,
+                RuntimeConfiguration.DEFAULT_LLM
+        );
+        when(fixture.prompts.findVersion(PROJECT_ID, CODE, VERSION_ID))
+                .thenReturn(Mono.just(categorical));
+
+        StepVerifier.create(fixture.resolver.resolveRequested(
+                        PROJECT_ID,
+                        List.of(request(CODE))
+                ))
+                .expectErrorSatisfies(error -> assertFailure(
+                        error,
+                        PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                        "PROFILE_EVALUATOR_NUMERIC_V2_REQUIRED"
+                ))
+                .verify();
+    }
+
     private static Fixture fixture(LifecycleState lifecycleState) {
         PushEvaluatorPromptVersionPort prompts = mock(
                 PushEvaluatorPromptVersionPort.class
@@ -203,6 +235,14 @@ class PushEvaluatorProfileBindingResolverTest {
             UUID projectId,
             String code
     ) {
+        return version(projectId, code, numericRuntime());
+    }
+
+    private static StoredEvaluatorPromptVersion version(
+            UUID projectId,
+            String code,
+            RuntimeConfiguration runtime
+    ) {
         StoredEvaluatorPromptVersion version = mock(
                 StoredEvaluatorPromptVersion.class
         );
@@ -211,10 +251,34 @@ class PushEvaluatorProfileBindingResolverTest {
         when(version.evaluatorVersionId()).thenReturn(VERSION_ID);
         when(version.version()).thenReturn(2);
         when(version.promptDigest()).thenReturn("a".repeat(64));
-        when(version.runtimeConfiguration()).thenReturn(
-                RuntimeConfiguration.DEFAULT_LLM
-        );
+        when(version.runtimeConfiguration()).thenReturn(runtime);
         return version;
+    }
+
+    private static RuntimeConfiguration numericRuntime() {
+        var scale = new ScoreScale(
+                ScoreScale.CURRENT_VERSION,
+                ScoreDirection.HIGHER_IS_BETTER,
+                ScoreScaleMode.CONTINUOUS,
+                List.of(),
+                List.of(
+                        new ScoreAnchor(BigDecimal.ZERO, "Низко", "Критерий не выполнен"),
+                        new ScoreAnchor(new BigDecimal("0.5"), "Частично", "Критерий выполнен частично"),
+                        new ScoreAnchor(BigDecimal.ONE, "Высоко", "Критерий выполнен")
+                )
+        );
+        return new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        false,
+                        scale
+                ),
+                FailureAction.MARK_FAILED
+        );
     }
 
     private static PushEvaluatorProfileBindingResolver.RequestedBinding request(

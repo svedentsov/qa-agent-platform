@@ -96,54 +96,49 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   return (
     <nav className={`${styles.pagination} ${className}`} aria-label="Навигация по страницам таблицы">
       <div className={styles.selectionSummary}>
-        {safeSelectedRowCount > 0
-          ? (
-            <span aria-live="polite">
-              {safeSelectedRowCount} из {safeTotalRowCount} строк выбрано
-            </span>
-          )
-          : (
-            <>
-              <button
-                ref={rangeButtonRef}
-                type="button"
-                className={styles.shownRangeButton}
-                aria-label={`Изменить количество отображаемых строк: ${shownRowsRange} из ${safeTotalRowCount} строк показано`}
-                aria-haspopup="menu"
-                aria-expanded={isRangeMenuOpen}
-                aria-controls={rangeMenuId}
-                onClick={toggleRangeMenu}
-              >
-                {shownRowsRange} из {safeTotalRowCount} строк показано
-              </button>
-              <Menu
-                isOpen={isRangeMenuOpen}
-                position={rangeMenuPosition}
-                onClose={() => setIsRangeMenuOpen(false)}
-                minWidth={140}
-              >
-                <div id={rangeMenuId} aria-label="Выберите количество строк на странице">
-                  {pageSizeOptions.map(option => (
-                    <MenuItem
-                      key={option}
-                      label={`${option} строк`}
-                      className={!isAllRowsShown && option === pageSize
-                        ? styles.rangeMenuItemSelected
-                        : undefined}
-                      onClick={() => handleRangePageSize(option)}
-                    />
-                  ))}
-                  {showAllRowsOption && (
-                    <MenuItem
-                      label="Все строки"
-                      className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
-                      onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
-                    />
-                  )}
-                </div>
-              </Menu>
-            </>
-          )}
+        <button
+          ref={rangeButtonRef}
+          type="button"
+          className={styles.shownRangeButton}
+          aria-label={`Изменить количество отображаемых строк: ${shownRowsRange} из ${safeTotalRowCount} строк показано`}
+          aria-haspopup="menu"
+          aria-expanded={isRangeMenuOpen}
+          aria-controls={rangeMenuId}
+          onClick={toggleRangeMenu}
+        >
+          {shownRowsRange} из {safeTotalRowCount} строк показано
+        </button>
+        {safeSelectedRowCount > 0 && (
+          <span className={styles.selectedSummary} aria-live="polite">
+            {safeSelectedRowCount} из {safeTotalRowCount} строк выбрано
+          </span>
+        )}
+        <Menu
+          isOpen={isRangeMenuOpen}
+          position={rangeMenuPosition}
+          onClose={() => setIsRangeMenuOpen(false)}
+          minWidth={140}
+        >
+          <div id={rangeMenuId} aria-label="Выберите количество строк на странице">
+            {pageSizeOptions.map(option => (
+              <MenuItem
+                key={option}
+                label={`${option} строк`}
+                className={!isAllRowsShown && option === pageSize
+                  ? styles.rangeMenuItemSelected
+                  : undefined}
+                onClick={() => handleRangePageSize(option)}
+              />
+            ))}
+            {showAllRowsOption && (
+              <MenuItem
+                label="Все строки"
+                className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
+                onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
+              />
+            )}
+          </div>
+        </Menu>
       </div>
 
       <div className={styles.paginationControls}>

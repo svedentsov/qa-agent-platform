@@ -1,0 +1,234 @@
+.board {
+  display: grid;
+  min-width: 0;
+  gap: 24px;
+}
+
+.columnHeaders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.columnHeaders > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.columnHeaders span,
+.layerTag {
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase100);
+}
+
+.columnHeaders strong {
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.columnHeaders > div[data-layer='fluent'] span {
+  color: var(--colorBrandForeground1);
+}
+
+.comparisonRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.rowIntro {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.rowIntro h3,
+.cardHeader h4 {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.rowIntro h3 {
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+.rowIntro p,
+.cardHeader p {
+  margin: 4px 0 0;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase300);
+}
+
+.comparisonCard {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cardHeader > div {
+  min-width: 0;
+}
+
+.cardHeader h4 {
+  font-size: var(--fontSizeBase200);
+}
+
+.layerTag {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--colorNeutralBackground2);
+  white-space: nowrap;
+}
+
+.comparisonCard[data-layer='fluent'] .layerTag {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.sourcePath {
+  overflow-wrap: anywhere;
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase100);
+}
+
+.samples {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.samples :global(.fui-Field),
+.samples :global(.fui-Input),
+.samples :global(.fui-SearchBox) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+}
+
+.samples :global(input),
+.samples :global(textarea),
+.samples :global(select) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toggleRow,
+.overlayActionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.headerMap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.headerMap > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.headerMap strong {
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.headerMap span,
+.patternNote,
+.collapseCopy {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase100);
+  line-height: var(--lineHeightBase200);
+}
+
+.patternNote,
+.collapseCopy {
+  margin: 0;
+}
+
+.patternNote code {
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+  font-size: inherit;
+}
+
+.selectionOutput {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase100);
+  line-height: var(--lineHeightBase200);
+}
+
+@media (max-width: 1199px) {
+  .columnHeaders {
+    display: none;
+  }
+
+  .comparisonRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .board {
+    gap: 20px;
+  }
+
+  .comparisonCard {
+    padding: 14px;
+  }
+
+  .cardHeader {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .actionRow > :global(button) {
+    flex: 1 1 auto;
+  }
+
+  .headerMap {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

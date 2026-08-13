@@ -113,7 +113,6 @@ public final class PushReportFingerprint {
     public static final class Accumulator {
 
         private final MessageDigest digest = sha256();
-        private final ExportRunContext context;
         private final Map<UUID, CorrectedSelection> corrected = new HashMap<>();
         private final int expectedRows;
         private int lastRowNumber;
@@ -128,11 +127,12 @@ public final class PushReportFingerprint {
             PushMetricContracts.SnapshotSelection rowSelection,
             int expectedRows
         ) {
-            this.context = java.util.Objects.requireNonNull(
+            ExportRunContext requiredContext = java.util.Objects.requireNonNull(
                 context,
                 "context"
             );
-            if (expectedRows < 0 || expectedRows > context.totalRows()) {
+            if (expectedRows < 0
+                || expectedRows > requiredContext.totalRows()) {
                 throw new IllegalArgumentException(
                     "expected export row count is invalid"
                 );
@@ -169,11 +169,11 @@ public final class PushReportFingerprint {
                     ? FORMULA_ESCAPE_VERSION
                     : NO_FORMULA_ESCAPE_VERSION
             );
-            value(digest, context.projectId());
-            value(digest, context.runId());
-            value(digest, context.sourceSha256());
-            number(digest, context.decisionVersion());
-            value(digest, context.configFingerprint());
+            value(digest, requiredContext.projectId());
+            value(digest, requiredContext.runId());
+            value(digest, requiredContext.sourceSha256());
+            number(digest, requiredContext.decisionVersion());
+            value(digest, requiredContext.configFingerprint());
             if (rowSelection == null) {
                 value(digest, CURRENT_SNAPSHOT);
                 value(digest, ALL_ROWS_FILTER);
@@ -185,7 +185,7 @@ public final class PushReportFingerprint {
                 value(digest, rowSelection.filterFingerprint());
             }
             value(digest, selectionFingerprint);
-            integer(digest, context.totalRows());
+            integer(digest, requiredContext.totalRows());
             integer(digest, expectedRows);
         }
 

@@ -2,6 +2,7 @@ import { isMetricsSectionPath } from '../../features/agentops/navigation/Metrics
 
 const fluentMigrationPrefixes = [
   '/schedule',
+  '/design-system',
   '/agents',
   '/agent-skill-curator',
   '/agent-doctor-health',

@@ -118,7 +118,11 @@ public final class PushEvaluatorTemplateController {
         @PathVariable String evaluatorCode,
         @Valid @RequestBody PreviewTemplateRequest request
     ) {
-        return service.preview(evaluatorCode, request.content())
+        return service.preview(
+                evaluatorCode,
+                request.content(),
+                request.runtimeConfiguration()
+            )
             .map(value -> ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(value));
@@ -231,8 +235,18 @@ public final class PushEvaluatorTemplateController {
     }
 
     public record PreviewTemplateRequest(
-        @NotNull @Valid TemplateContent content
+        @NotNull @Valid TemplateContent content,
+        @Valid RuntimeConfiguration runtimeConfiguration
     ) implements StrictJsonInput {
+        public PreviewTemplateRequest {
+            runtimeConfiguration = runtimeConfiguration == null
+                ? RuntimeConfiguration.DEFAULT_LLM
+                : runtimeConfiguration;
+        }
+
+        public PreviewTemplateRequest(TemplateContent content) {
+            this(content, RuntimeConfiguration.DEFAULT_LLM);
+        }
     }
 
     public record CreateTemplateVersionRequest(

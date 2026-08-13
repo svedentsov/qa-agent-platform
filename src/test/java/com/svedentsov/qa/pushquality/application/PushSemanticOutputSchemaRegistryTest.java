@@ -9,6 +9,14 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Evidence
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
@@ -16,8 +24,10 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,7 +51,7 @@ class PushSemanticOutputSchemaRegistryTest {
 
         assertThat(scoped.responseFormat().strict()).isTrue();
         assertThat(scoped.responseFormat().name())
-                .isEqualTo("push_configurable_evaluator_content_shape_v1");
+                .isEqualTo("push_configurable_evaluator_content_shape_v2");
         assertThat(scoped.schemaDigest()).matches("[0-9a-f]{64}");
         assertThat(schema).containsEntry(
                 "$schema",
@@ -78,27 +88,21 @@ class PushSemanticOutputSchemaRegistryTest {
                 "reasonCode",
                 "evidence",
                 "rationaleCode",
-                "abstainReason",
-                "itemRef",
-                "contentHash",
-                "ruleCode"
+                "abstainReason"
         );
     }
 
     @Test
-    void acceptsOnlyTheExactVersionGroupRuleAndResultCount() throws Exception {
+    void acceptsOnlyTheCompactDecisionAndExactResultCount() throws Exception {
         Schema validator = validator();
         JsonNode valid = mapper.readTree(validOutput());
 
         assertThat(validator.validate(valid)).isEmpty();
         assertThat(validator.validate(mapper.readTree(
-                validOutput().replace("evaluator-version-7", "evaluator-version-8")
-        ))).isNotEmpty();
-        assertThat(validator.validate(mapper.readTree(
-                validOutput().replace("CONTENT_SHAPE", "LEGAL")
-        ))).isNotEmpty();
-        assertThat(validator.validate(mapper.readTree(
-                validOutput().replace("QUALITY_TITLE_LENGTH", "QUALITY_OTHER")
+                validOutput().replace(
+                        "\"results\"",
+                        "\"evaluatorVersion\": \"hidden\", \"results\""
+                )
         ))).isNotEmpty();
         assertThat(validator.validate(mapper.readTree(
                 validOutputWithResults(resultJson() + ",\n" + resultJson())
@@ -109,6 +113,96 @@ class PushSemanticOutputSchemaRegistryTest {
                         "\"abstainReason\": null, \"hiddenScore\": 99"
                 )
         ))).isNotEmpty();
+    }
+
+    @Test
+    void scopesContinuousNumericEvaluatorToTheWholeUnitInterval() throws Exception {
+        ConfigurableEvaluatorTaskInput input = numericInput();
+        var scoped = registry.responseSchema(input);
+        Map<String, Object> schema = scoped.responseFormat().schema();
+
+        assertThat(scoped.responseFormat().name())
+            .isEqualTo("push_configurable_evaluator_content_shape_score_v2");
+        assertThat(scoped.schemaDigest()).matches("[0-9a-f]{64}");
+        assertClosedObjects(mapper.valueToTree(schema));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>)
+            schema.get("properties");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> results = (Map<String, Object>)
+            properties.get("results");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>)
+            ((List<?>) results.get("items")).getFirst();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resultProperties = (Map<String, Object>)
+            result.get("properties");
+
+        assertThat(resultProperties.keySet()).containsExactly(
+            "score", "reason", "evidence"
+        );
+        assertThat(resultProperties.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minimum", 0)
+            .containsEntry("maximum", 1)
+            .containsEntry("multipleOf", new BigDecimal("0.0001"))
+            .doesNotContainKey("enum");
+        assertThat(mapper.writeValueAsString(schema))
+            .doesNotContain("outcome")
+            .doesNotContain("reasonCode")
+            .doesNotContain("abstainReason")
+            .doesNotContain("verdict")
+            .doesNotContain("weight");
+
+        Schema validator = validators.getSchema(mapper.valueToTree(schema));
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Частичное соответствие",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.6375,"reason":"Между якорями",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":1.01,"reason":"Вне диапазона",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.12345,"reason":"Слишком точное значение",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
+    }
+
+    @Test
+    void scopesBinaryNumericEvaluatorToZeroOrOne() throws Exception {
+        var input = numericInput(ScoreScaleMode.BINARY);
+        var schema = registry.responseSchema(input).responseFormat().schema();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> results = (Map<String, Object>) properties.get("results");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>)
+            ((List<?>) results.get("items")).getFirst();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resultProperties = (Map<String, Object>)
+            result.get("properties");
+
+        assertThat(resultProperties.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("enum", List.of(BigDecimal.ZERO, BigDecimal.ONE))
+            .doesNotContainKeys("minimum", "maximum");
+
+        Schema validator = validators.getSchema(mapper.valueToTree(schema));
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":1,"reason":"Соответствует",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Недопустимая середина",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
     }
 
     private Schema validator() {
@@ -147,6 +241,56 @@ class PushSemanticOutputSchemaRegistryTest {
         );
     }
 
+    private static ConfigurableEvaluatorTaskInput numericInput() {
+        return numericInput(ScoreScaleMode.CONTINUOUS);
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericInput(
+        ScoreScaleMode mode
+    ) {
+        ConfigurableEvaluatorTaskInput categorical = input();
+        return new ConfigurableEvaluatorTaskInput(
+            categorical.evaluatorGroup(),
+            categorical.evaluatorVersion(),
+            categorical.items(),
+            categorical.promptSelectionDigest(),
+            numericRuntime(mode)
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime(ScoreScaleMode mode) {
+        ScoreScale scale = new ScoreScale(
+            ScoreScale.CURRENT_VERSION,
+            ScoreDirection.HIGHER_IS_BETTER,
+            mode,
+            mode == ScoreScaleMode.BINARY
+                ? List.of(BigDecimal.ZERO, BigDecimal.ONE)
+                : List.of(),
+            mode == ScoreScaleMode.BINARY
+                ? List.of(
+                    new ScoreAnchor(BigDecimal.ZERO, "Не соответствует", "Критерий не выполнен"),
+                    new ScoreAnchor(BigDecimal.ONE, "Соответствует", "Критерий выполнен полностью")
+                )
+                : List.of(
+                    new ScoreAnchor(BigDecimal.ZERO, "Не соответствует", "Критерий не выполнен"),
+                    new ScoreAnchor(new BigDecimal("0.5"), "Частично", "Критерий выполнен частично"),
+                    new ScoreAnchor(BigDecimal.ONE, "Соответствует", "Критерий выполнен полностью")
+                )
+        );
+        return new RuntimeConfiguration(
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                false,
+                scale
+            ),
+            FailureAction.MARK_FAILED
+        );
+    }
+
     private static String validOutput() {
         return validOutputWithResults(resultJson());
     }
@@ -154,9 +298,6 @@ class PushSemanticOutputSchemaRegistryTest {
     private static String validOutputWithResults(String results) {
         return """
                 {
-                  "schemaVersion": "configurable-evaluator-v1",
-                  "evaluatorGroup": "CONTENT_SHAPE",
-                  "evaluatorVersion": "evaluator-version-7",
                   "results": [
                 %s
                   ]
@@ -167,15 +308,12 @@ class PushSemanticOutputSchemaRegistryTest {
     private static String resultJson() {
         return """
                     {
-                      "itemRef": "row-1",
-                      "contentHash": "%s",
-                      "ruleCode": "QUALITY_TITLE_LENGTH",
                       "outcome": "COMPLIANT",
                       "reasonCode": "RULE_COMPLIANT",
                       "evidence": null,
                       "rationaleCode": null,
                       "abstainReason": null
-                    }""".formatted(HASH);
+                    }""";
     }
 
     private static void assertClosedObjects(JsonNode node) {

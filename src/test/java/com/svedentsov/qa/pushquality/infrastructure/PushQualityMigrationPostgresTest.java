@@ -984,7 +984,7 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void finalCutoverRemovesCalibrationAndRetainsEvaluatorPromptAuthority()
+    void finalCutoverRemovesCalibrationAndPurgesLegacyPromptAuthority()
             throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -1002,39 +1002,210 @@ class PushQualityMigrationPostgresTest {
                        AND table_name LIKE 'push\\_%' ESCAPE '\\'
                        AND lower(column_name) LIKE '%calibrat%'
                     """)).isZero();
-            assertThat(text(statement, """
-                    SELECT lifecycle_state || ':' || family_code
+            assertThat(scalar(statement, """
+                    SELECT count(*)
                       FROM push_evaluator_definitions
                      WHERE project_id = '%s'
                        AND evaluator_code = '%s'
-                    """.formatted(
-                    PROJECT_ID,
-                    RETAINED_EVALUATOR_CODE
-            ))).isEqualTo("ACTIVE:TONE_OF_VOICE");
-            assertThat(text(statement, """
-                    SELECT version_number || ':' || quality_state || ':'
-                           || (runtime_configuration_json ->> 'mechanism')
+                    """.formatted(PROJECT_ID, RETAINED_EVALUATOR_CODE)))
+                    .isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
                       FROM push_evaluator_prompt_versions
                      WHERE id = '%s'
-                       AND project_id = '%s'
-                       AND evaluator_code = '%s'
+                    """.formatted(RETAINED_PROMPT_VERSION_ID)))
+                    .isZero();
+            assertThat(scalar(statement, """
+                    SELECT legacy_evaluator_definitions_deleted
+                      FROM push_numeric_cutover_purge_manifests
+                     WHERE migration_version = 'V606'
+                    """)).isPositive();
+        }
+    }
+
+    @Test
+    void numericFormulaLineageRoundTripsWithoutRewritingLegacyRows()
+            throws SQLException {
+        String digest = "c".repeat(64);
+        String numericFormula = """
+                {
+                  "snapshotVersion":"push-profile-score-formula-snapshot-v1",
+                  "engineVersion":"push-weighted-group-score-v1",
+                  "formulaDigest":"%s",
+                  "definition":{"schemaVersion":"push-profile-score-formula-v2"}
+                }
+                """.formatted(digest).replaceAll("\\s+", "");
+        String rowResult = """
+                {"scoreFormulaResult":{
+                    "snapshotVersion":"push-row-score-formula-result-v1",
+                    "engineVersion":"push-weighted-group-score-v1",
+                    "formulaDigest":"%s",
+                    "state":"COMPLETE",
+                    "score":0.75,
+                    "coverage":0.5,
+                    "displayScore":75
+                }}
+                """.formatted(digest).replaceAll("\\s+", "");
+        String auditResult = """
+                {
+                  "snapshotVersion":"push-audit-score-formula-result-v1",
+                  "engineVersion":"push-weighted-group-score-v1",
+                  "formulaDigest":"%s",
+                  "state":"COMPLETE",
+                  "score":0.75,
+                  "coverage":0.5,
+                  "displayScore":75
+                }
+                """.formatted(digest).replaceAll("\\s+", "");
+        UUID familyId = UUID.randomUUID();
+        UUID profileId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.executeUpdate("""
+                    INSERT INTO push_evaluation_profile_families (
+                        id, project_id, stable_key, display_name, description,
+                        created_by, created_at, updated_by, updated_at
+                    ) VALUES (
+                        '%s', '%s', 'numeric-migration-%s',
+                        'Numeric migration', '', 'migration-test', now(),
+                        'migration-test', now()
+                    )
+                    """.formatted(familyId, PROJECT_ID, familyId));
+            statement.executeUpdate("""
+                    INSERT INTO push_evaluation_profiles (
+                        id, project_id, name, version, status,
+                        profile_schema_version, platform_profile,
+                        brand_policy, rules_json, thresholds_json,
+                        model_capability_profile, config_fingerprint,
+                        created_by
+                    ) VALUES (
+                        '%s', '%s', 'numeric-migration', 1, 'PUBLISHED',
+                        'push-evaluation-profile-v1', '{}', '{}', '{}', '{}',
+                        '{}', repeat('a', 64), 'migration-test'
+                    )
+                    """.formatted(profileId, PROJECT_ID));
+            statement.executeUpdate("""
+                    INSERT INTO push_evaluation_profile_version_bindings (
+                        profile_id, project_id, profile_family_id,
+                        availability_status, profile_schema_version,
+                        published_at
+                    ) VALUES (
+                        '%s', '%s', '%s', 'PUBLISHED',
+                        'push-evaluation-profile-v1', now()
+                    )
+                    """.formatted(profileId, PROJECT_ID, familyId));
+            statement.executeUpdate("""
+                    INSERT INTO push_profile_publication_snapshots (
+                        project_id, profile_id, profile_family_id,
+                        snapshot_version, form_schema_version,
+                        profile_schema_version, form_fingerprint,
+                        snapshot_fingerprint, policy_version, policy_digest,
+                        rule_catalog_digest, score_definition_version,
+                        score_definition_digest, publication_snapshot_json,
+                        created_by, created_at
+                    ) VALUES (
+                        '%s', '%s', '%s',
+                        'push-profile-publication-snapshot-v1',
+                        'push-profile-builder-form-v1',
+                        'push-evaluation-profile-v1', repeat('a', 64),
+                        repeat('b', 64), 'policy-v1', repeat('d', 64),
+                        repeat('e', 64), 'push-profile-score-formula-v2',
+                        '%s',
+                        jsonb_build_object(
+                            'snapshotVersion',
+                                'push-profile-publication-snapshot-v1',
+                            'formSchemaVersion',
+                                'push-profile-builder-form-v1',
+                            'profileSchemaVersion',
+                                'push-evaluation-profile-v1',
+                            'formFingerprint', repeat('a', 64),
+                            'snapshotFingerprint', repeat('b', 64),
+                            'resolvedEvaluators', jsonb_build_array(
+                                jsonb_build_object(
+                                    'evaluatorCode', 'MIGRATION_NUMERIC',
+                                    'versionBinding', '{}'::jsonb
+                                )
+                            ),
+                            'score', jsonb_build_object(
+                                'definitionVersion',
+                                    'push-profile-score-formula-v2',
+                                'definitionDigest', '%s',
+                                'scoreFormula', '%s'::jsonb
+                            )
+                        ),
+                        'migration-test', now()
+                    )
                     """.formatted(
-                    RETAINED_PROMPT_VERSION_ID,
                     PROJECT_ID,
-                    RETAINED_EVALUATOR_CODE
-            ))).isEqualTo("2:DEVELOPMENT_PASSED:LLM");
+                    profileId,
+                    familyId,
+                    digest,
+                    digest,
+                    numericFormula
+            ));
             assertThat(text(statement, """
-                    SELECT current_version_id || ':' || production_version_id
-                      FROM push_evaluator_prompt_definitions
+                    SELECT score_formula_schema_version || ':'
+                           || score_formula_digest
+                      FROM push_profile_publication_snapshots
                      WHERE project_id = '%s'
-                       AND evaluator_code = '%s'
-                    """.formatted(
-                    PROJECT_ID,
-                    RETAINED_EVALUATOR_CODE
-            ))).isEqualTo(
-                    RETAINED_PROMPT_VERSION_ID + ":"
-                            + RETAINED_PROMPT_VERSION_ID
+                       AND profile_id = '%s'
+                    """.formatted(PROJECT_ID, profileId)))
+                    .isEqualTo("push-profile-score-formula-v2:" + digest);
+
+            RowEvaluationFixture row = insertIndividualEvaluation(
+                    statement,
+                    "QUEUED",
+                    0,
+                    rowResult
             );
+            assertThat(text(statement, """
+                    SELECT score_formula_engine_version || ':'
+                           || score_formula_digest
+                      FROM push_row_evaluations
+                     WHERE id = '%s'
+                    """.formatted(row.evaluationId())))
+                    .isEqualTo("push-weighted-group-score-v1:" + digest);
+
+            statement.executeUpdate("""
+                    INSERT INTO push_evaluation_runs (
+                        id, project_id, owner_id, source_artifact_uri,
+                        source_sha256, preflight_status, status, run_type,
+                        total_score, score_formula_result_json,
+                        created_at, uploaded_at
+                    ) VALUES (
+                        '%s', '%s', 'numeric-owner',
+                        'pushquality://source/numeric', repeat('f', 64),
+                        'READY', 'UPLOADED', 'INITIAL', 75,
+                        '%s'::jsonb, now(), now()
+                    )
+                    """.formatted(runId, PROJECT_ID, auditResult));
+            assertThat(text(statement, """
+                    SELECT score_formula_engine_version || ':'
+                           || score_formula_digest || ':' || total_score
+                      FROM push_evaluation_runs
+                     WHERE id = '%s'
+                    """.formatted(runId)))
+                    .isEqualTo("push-weighted-group-score-v1:"
+                            + digest + ":75.000");
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluation_runs
+                     WHERE project_id = gen_random_uuid()
+                       AND id = '%s'
+                    """.formatted(runId))).isZero();
+
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                    UPDATE push_profile_publication_snapshots
+                       SET created_by = 'mutated'
+                     WHERE project_id = '%s'
+                       AND profile_id = '%s'
+                    """.formatted(PROJECT_ID, profileId)))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("append-only");
+            connection.rollback();
         }
     }
 
@@ -1342,6 +1513,20 @@ class PushQualityMigrationPostgresTest {
             String status,
             int attemptCount
     ) throws SQLException {
+        return insertIndividualEvaluation(
+                statement,
+                status,
+                attemptCount,
+                null
+        );
+    }
+
+    private static RowEvaluationFixture insertIndividualEvaluation(
+            Statement statement,
+            String status,
+            int attemptCount,
+            String displayMetricsJson
+    ) throws SQLException {
         UUID originId = UUID.randomUUID();
         UUID contentRevisionId = UUID.randomUUID();
         UUID rowId = UUID.randomUUID();
@@ -1357,6 +1542,11 @@ class PushQualityMigrationPostgresTest {
         String semanticState = "FAILED".equals(status)
                 ? "FAILED"
                 : "NOT_REQUESTED";
+        String displayMetrics = displayMetricsJson == null
+                ? "NULL"
+                : "'%s'::jsonb".formatted(
+                displayMetricsJson.replace("'", "''")
+        );
 
         statement.executeUpdate("""
                 INSERT INTO push_content_revisions (
@@ -1407,7 +1597,8 @@ class PushQualityMigrationPostgresTest {
                     semantic_cache_policy, cache_status,
                     attempt_count, version,
                     idempotency_key_hash, request_fingerprint,
-                    command_reason, failure_code, created_by,
+                    command_reason, failure_code, display_metrics_json,
+                    created_by,
                     created_at, started_at, completed_at
                 ) VALUES (
                     '%s', '%s', '%s', '%s',
@@ -1417,7 +1608,7 @@ class PushQualityMigrationPostgresTest {
                     1, 'rules-v1',
                     'ALLOW_REUSE', 'MISS', %d, 0,
                     '%s', '%s',
-                    'Manual QA re-evaluation', %s, 'migration-test',
+                    'Manual QA re-evaluation', %s, %s, 'migration-test',
                     now() - interval '2 minutes', %s, %s
                 )
                 """.formatted(
@@ -1434,6 +1625,7 @@ class PushQualityMigrationPostgresTest {
                 hash(UUID.randomUUID()),
                 hash(evaluationId),
                 failureCode,
+                displayMetrics,
                 startedAt,
                 completedAt
         ));

@@ -26,6 +26,11 @@ export { TableCheckbox } from './atoms/TableCheckbox';
 export { TableSortIcon } from './atoms/TableSortIcon';
 export { TableCell } from './atoms/TableCell';
 export { TableHeaderCell } from './atoms/TableHeaderCell';
+export { TableStatusBadge } from './atoms/TableStatusBadge';
+export type {
+  TableStatusBadgeProps,
+  TableStatusTone,
+} from './atoms/TableStatusBadge';
 export { TitleCell } from './atoms/TitleCell';
 export type { TitleCellProps } from './atoms/TitleCell';
 export { DateCell } from './atoms/DateCell';
@@ -49,6 +54,9 @@ export type { UseSelectionHandlersOptions, SelectionHandlers } from './hooks/use
 // Constants
 export {
   CHECKBOX_COLUMN_WIDTH,
+  DATE_COLUMN_WIDTH,
+  DATE_TIME_COLUMN_WIDTH,
   DEFAULT_TABLE_PAGE_SIZE,
   TABLE_PAGE_SIZE_OPTIONS,
+  TIME_COLUMN_WIDTH,
 } from './types';

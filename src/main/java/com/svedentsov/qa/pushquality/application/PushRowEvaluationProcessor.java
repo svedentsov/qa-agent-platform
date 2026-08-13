@@ -245,7 +245,11 @@ public final class PushRowEvaluationProcessor {
                                 PushSemanticEvaluationRequest
                                     .forRowRevision(
                                         job,
-                                        profileRuntime
+                                        profileRuntime,
+                                        context.batchSemantic() == null
+                                            ? null
+                                            : context.batchSemantic()
+                                            .campaignContext()
                                     ),
                                 content,
                                 deterministic

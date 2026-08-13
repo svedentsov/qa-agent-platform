@@ -83,7 +83,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
     const auxiliaryPillClassName = `${tableStyles.statusBadge} ${hidePillBorder ? tableStyles.borderlessPill : ''}`;
 
     if (field === 'status') {
-      return <StatusBadge status={currentValue as TestCaseStatusType} type="status" className={tableStyles.statusBadge} />;
+      return <StatusBadge status={currentValue as TestCaseStatusType} type="status" />;
     }
 
     if (plain) {

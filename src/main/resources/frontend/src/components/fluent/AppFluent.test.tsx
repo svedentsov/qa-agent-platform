@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import { useRef, useState, type ReactNode } from 'react';
@@ -88,6 +88,9 @@ describe('Fluent application adapters', () => {
     const grid = screen.getByRole('grid', { name: 'Каталог агентов' });
     expect(within(grid).getByRole('columnheader', { name: /Название/ })).toBeTruthy();
     expect(within(grid).getAllByRole('row')).toHaveLength(26);
+    const firstCell = within(grid).getAllByRole('gridcell')[0];
+    fireEvent.mouseEnter(firstCell);
+    expect(firstCell.getAttribute('title')).toBe(items[0].name);
     expect(screen.getByText('1–25 из 55')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Следующая страница' }));

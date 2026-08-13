@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -18,8 +19,10 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
         .ValidationState;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
         .EvaluatorVersionBinding;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.*;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +100,65 @@ class PushProfilePublicationCompilerTest {
     }
 
     @Test
+    void verifiesHistoricalStoredJsonBeforeRecoveringFamilyLineage()
+        throws Exception {
+        var publication = compiler.compile(
+            validDraft(),
+            Map.of(CODE, exactBinding())
+        );
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        ObjectNode stored = mapper.valueToTree(publication);
+        ObjectNode historicalEvaluator = (ObjectNode) stored
+            .withArray("resolvedEvaluators")
+            .get(0);
+        historicalEvaluator.remove("familyCode");
+        ObjectNode unsigned = stored.deepCopy();
+        unsigned.remove("snapshotFingerprint");
+        String historicalFingerprint = canonicalDigest(unsigned, mapper);
+        stored.put("snapshotFingerprint", historicalFingerprint);
+
+        assertThat(compiler.validStoredSnapshot(stored)).isTrue();
+        var restored = mapper.treeToValue(
+            stored,
+            com.svedentsov.qa.pushquality.domain
+                .PushProfilePublicationContracts.PublicationSnapshot.class
+        );
+        assertThat(restored.resolvedEvaluators())
+            .singleElement()
+            .extracting(resolved -> resolved.familyCode())
+            .isEqualTo("CUSTOM_FAMILY");
+
+        ((ObjectNode) stored.get("form")).put("name", "tampered");
+        assertThat(compiler.validStoredSnapshot(stored)).isFalse();
+    }
+
+    @Test
+    void freezesTypedNumericFormulaAndItsCanonicalDigest() throws Exception {
+        var publication = compiler.compile(
+            validNumericDraft(),
+            Map.of(CODE, exactBinding())
+        );
+
+        assertThat(publication.score().scoreFormula()).isNotNull();
+        assertThat(publication.score().definitionVersion())
+            .isEqualTo(com.svedentsov.qa.pushquality.domain
+                .PushNumericScoringContracts.FORMULA_SCHEMA_VERSION);
+        assertThat(publication.score().definitionDigest())
+            .isEqualTo(publication.score().scoreFormula().formulaDigest());
+        assertThat(compiler.thresholds(publication))
+            .containsKey("scoreFormula");
+
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        var restored = mapper.readValue(
+            mapper.writeValueAsBytes(publication),
+            com.svedentsov.qa.pushquality.domain
+                .PushProfilePublicationContracts.PublicationSnapshot.class
+        );
+        assertThat(restored).isEqualTo(publication);
+        assertThat(compiler.valid(restored)).isTrue();
+    }
+
+    @Test
     void rejectsVersionThatDoesNotCarryItsStoredDefinitionIdentity() {
         EvaluatorVersionBinding incomplete = new EvaluatorVersionBinding(
                 VERSION_ID,
@@ -133,6 +195,43 @@ class PushProfilePublicationCompilerTest {
                 source.allowances(),
                 List.of(new EvaluatorSelection(CODE, VERSION_ID))
         );
+        return draft(form);
+    }
+
+    private ProfileDraft validNumericDraft() {
+        ConfigurableProfileForm source = PushProfileCatalogContracts
+            .recommendedPreset();
+        ScoreFormulaDefinition formula = new ScoreFormulaDefinition(
+            com.svedentsov.qa.pushquality.domain
+                .PushNumericScoringContracts.FORMULA_SCHEMA_VERSION,
+            Reducer.WEIGHTED_MEAN,
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new EvaluatorWeight(CODE, VERSION_ID, "QUALITY", 100)),
+            MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+            new BigDecimal("0.8"),
+            List.of(new DisplayBand(
+                "QUALITY",
+                "Quality",
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                "quality-neutral"
+            )),
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1)
+        );
+        ConfigurableProfileForm form = new ConfigurableProfileForm(
+            source.schemaVersion(),
+            "Числовой профиль",
+            "Профиль с воспроизводимой формулой.",
+            source.preset(),
+            source.scope(),
+            source.allowances(),
+            List.of(new EvaluatorSelection(CODE, VERSION_ID)),
+            formula
+        );
+        return draft(form);
+    }
+
+    private ProfileDraft draft(ConfigurableProfileForm form) {
         Instant now = Instant.parse("2026-08-05T08:00:00Z");
         return new ProfileDraft(
                 UUID.fromString("30000000-0000-0000-0000-000000000001"),
@@ -168,5 +267,58 @@ class PushProfilePublicationCompilerTest {
                 null,
                 "model-binding-v1"
         );
+    }
+
+    private static String canonicalDigest(
+        Object value,
+        ObjectMapper sourceMapper
+    ) throws Exception {
+        ObjectMapper canonical = sourceMapper.copy()
+            .configure(
+                com.fasterxml.jackson.databind.MapperFeature
+                    .SORT_PROPERTIES_ALPHABETICALLY,
+                true
+            )
+            .configure(
+                com.fasterxml.jackson.databind.SerializationFeature
+                    .ORDER_MAP_ENTRIES_BY_KEYS,
+                true
+            );
+        return java.util.HexFormat.of().formatHex(
+            java.security.MessageDigest.getInstance("SHA-256").digest(
+                canonical.writeValueAsBytes(canonicalTree(
+                    sourceMapper.valueToTree(value),
+                    canonical
+                ))
+            )
+        );
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode canonicalTree(
+        com.fasterxml.jackson.databind.JsonNode value,
+        ObjectMapper mapper
+    ) {
+        if (value.isObject()) {
+            var result = mapper.createObjectNode();
+            java.util.stream.StreamSupport.stream(
+                    java.util.Spliterators.spliteratorUnknownSize(
+                        value.fieldNames(),
+                        java.util.Spliterator.ORDERED
+                    ),
+                    false
+                )
+                .sorted()
+                .forEach(name -> result.set(
+                    name,
+                    canonicalTree(value.get(name), mapper)
+                ));
+            return result;
+        }
+        if (value.isArray()) {
+            var result = mapper.createArrayNode();
+            value.forEach(item -> result.add(canonicalTree(item, mapper)));
+            return result;
+        }
+        return value.deepCopy();
     }
 }

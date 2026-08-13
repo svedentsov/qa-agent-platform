@@ -5,6 +5,7 @@ import {
   MessageBarBody,
   MessageBarTitle,
   Radio,
+  Select,
   Spinner,
   Text,
   Textarea,
@@ -50,6 +51,7 @@ import {
   getPushProfileDraft,
   makeDefaultPushProfileVersion,
   publishPushProfileDraft,
+  previewPushProfileScoreFormula,
   retirePushProfileVersion,
   updatePushProfileDraft,
   validatePushProfileDraft,
@@ -58,6 +60,7 @@ import {
   type PushProfileDraft,
   type PushProfileEnvelope,
   type PushProfileForm,
+  type PushScoreFormulaDefinition,
   type PushProfileFamily,
   type PushProfileVersion,
   type PushProfileVersionDetail,
@@ -500,6 +503,80 @@ const PushProfileCreateView = ({
 
 type FormUpdater = (update: (current: PushProfileForm) => PushProfileForm) => void;
 
+const distributedWeights = (count: number): number[] => {
+  if (count < 1) return [];
+  const base = Math.floor(100 / count);
+  return Array.from({ length: count }, (_, index) => (
+    base + (index < 100 - base * count ? 1 : 0)
+  ));
+};
+
+const defaultScoreFormula = (
+  bindings: PushProfileForm['evaluatorBindings'],
+): PushScoreFormulaDefinition => ({
+  schemaVersion: 'push-profile-score-formula-v2',
+  reducer: 'WEIGHTED_MEAN',
+  groups: [{ groupId: 'QUALITY', label: 'Общее качество', weight: 100, order: 0 }],
+  evaluatorWeights: bindings.map((binding, index) => ({
+    ...binding,
+    groupId: 'QUALITY',
+    weight: distributedWeights(bindings.length)[index],
+  })),
+  missingResultPolicy: 'EXCLUDE_WITH_COVERAGE',
+  minimumCoverage: 0.9,
+  displayBands: [
+    { bandCode: 'LOW', label: 'Низкое качество', lowerInclusive: 0, upperExclusive: 0.5, colorToken: 'danger' },
+    { bandCode: 'MEDIUM', label: 'Требует внимания', lowerInclusive: 0.5, upperExclusive: 0.8, colorToken: 'warning' },
+    { bandCode: 'HIGH', label: 'Высокое качество', lowerInclusive: 0.8, upperExclusive: 1, colorToken: 'success' },
+  ],
+  roundingPolicy: { mode: 'HALF_UP', displayScale: 1 },
+});
+
+const normalizedScoreFormula = (
+  formula: PushScoreFormulaDefinition,
+  bindings: PushProfileForm['evaluatorBindings'],
+): PushScoreFormulaDefinition => {
+  if (bindings.length === 0) return formula;
+  const exactByCode = new Map(bindings.map(binding => [binding.evaluatorCode, binding]));
+  const configured = formula.evaluatorWeights
+    .filter(weight => exactByCode.has(weight.evaluatorCode))
+    .map(weight => ({
+      ...weight,
+      evaluatorVersionId: exactByCode.get(weight.evaluatorCode)!.evaluatorVersionId,
+    }));
+  const configuredCodes = new Set(configured.map(weight => weight.evaluatorCode));
+  const fallbackGroup = formula.groups[0]?.groupId ?? 'QUALITY';
+  const withNew = [
+    ...configured,
+    ...bindings.filter(binding => !configuredCodes.has(binding.evaluatorCode)).map(binding => ({
+      ...binding,
+      groupId: fallbackGroup,
+      weight: 1,
+    })),
+  ];
+  const occupiedIds = new Set(withNew.map(weight => weight.groupId));
+  let groups = formula.groups.filter(group => occupiedIds.has(group.groupId));
+  if (groups.length === 0) {
+    groups = [{ groupId: 'QUALITY', label: 'Общее качество', weight: 100, order: 0 }];
+  }
+  const validGroupIds = new Set(groups.map(group => group.groupId));
+  const safeWeights = withNew.map(weight => validGroupIds.has(weight.groupId)
+    ? weight
+    : { ...weight, groupId: groups[0].groupId });
+  const groupWeights = distributedWeights(groups.length);
+  groups = groups.map((group, index) => ({
+    ...group,
+    weight: groupWeights[index],
+    order: index,
+  }));
+  const evaluatorWeights = groups.flatMap(group => {
+    const members = safeWeights.filter(weight => weight.groupId === group.groupId);
+    const weights = distributedWeights(members.length);
+    return members.map((member, index) => ({ ...member, weight: weights[index] }));
+  });
+  return { ...formula, groups, evaluatorWeights };
+};
+
 const ProfileIdentityPanel = ({ form, update }: {
   form: PushProfileForm;
   update: FormUpdater;
@@ -657,6 +734,359 @@ const DraftEvaluatorVersionSelect = ({
   );
 };
 
+const ScoreFormulaBuilder = ({ projectId, form, update }: {
+  projectId: string;
+  form: PushProfileForm;
+  update: FormUpdater;
+}) => {
+  const [exampleScores, setExampleScores] = useState<Record<string, number>>({});
+  const formula = form.scoreFormula;
+  const previewScores = Object.fromEntries((formula?.evaluatorWeights ?? []).map(
+    weight => [weight.evaluatorCode, exampleScores[weight.evaluatorCode] ?? 0.75],
+  ));
+  const previewInputValid = Boolean(formula)
+    && formula!.groups.reduce((sum, group) => sum + group.weight, 0) === 100
+    && formula!.groups.every(group => formula!.evaluatorWeights
+      .filter(weight => weight.groupId === group.groupId)
+      .reduce((sum, weight) => sum + weight.weight, 0) === 100)
+    && formula!.evaluatorWeights.length === form.evaluatorBindings.length
+    && formula!.evaluatorWeights.every(weight => form.evaluatorBindings.some(binding => (
+      binding.evaluatorCode === weight.evaluatorCode
+      && binding.evaluatorVersionId === weight.evaluatorVersionId
+    )))
+    && Object.values(previewScores).every(score => (
+      Number.isFinite(score) && score >= 0 && score <= 1
+    ));
+  const preview = useQuery({
+    queryKey: [
+      'push-profile-score-formula-preview',
+      projectId,
+      formula,
+      previewScores,
+    ],
+    queryFn: () => previewPushProfileScoreFormula(
+      projectId,
+      formula!,
+      previewScores,
+    ),
+    enabled: Boolean(projectId) && previewInputValid,
+    retry: false,
+    staleTime: 0,
+  });
+  if (!formula) {
+    return (
+      <section className={styles.subPanel} aria-labelledby="score-formula-title">
+        <h4 id="score-formula-title">Числовая формула</h4>
+        <p className={styles.muted}>
+          Объедините проверки в группы, задайте веса и минимальное покрытие.
+          Модель возвращает только оценку 0–1, объяснение и доказательства.
+        </p>
+        <Button
+          disabled={form.evaluatorBindings.length === 0}
+          onClick={() => update(current => ({
+            ...current,
+            scoreFormula: defaultScoreFormula(current.evaluatorBindings),
+          }))}
+        >
+          Настроить числовую формулу
+        </Button>
+      </section>
+    );
+  }
+
+  const updateFormula = (
+    change: (current: PushScoreFormulaDefinition) => PushScoreFormulaDefinition,
+  ) => update(current => ({
+    ...current,
+    scoreFormula: change(current.scoreFormula!),
+  }));
+  const groupWeightTotal = formula.groups.reduce((sum, group) => sum + group.weight, 0);
+  const evaluatorWeightTotal = (groupId: string) => formula.evaluatorWeights
+    .filter(weight => weight.groupId === groupId)
+    .reduce((sum, weight) => sum + weight.weight, 0);
+  const canSplit = formula.groups.some(group => (
+    formula.evaluatorWeights.filter(weight => weight.groupId === group.groupId).length > 1
+  ));
+  return (
+    <section className={styles.subPanel} aria-labelledby="score-formula-title">
+      <div className={styles.formulaHeading}>
+        <div>
+          <h4 id="score-formula-title">Числовая формула</h4>
+          <p className={styles.muted}>
+            Двухуровневое средневзвешенное: проверки → группы → итог.
+            Произвольный код не выполняется.
+          </p>
+        </div>
+        <Button
+          appearance="subtle"
+          onClick={() => update(current => ({ ...current, scoreFormula: undefined }))}
+        >
+          Вернуть историческую формулу
+        </Button>
+      </div>
+
+      <div className={styles.twoColumnSettings}>
+        <Field label="Политика неполных результатов">
+          <Select
+            aria-label="Политика неполных результатов"
+            value={formula.missingResultPolicy}
+            onChange={event => updateFormula(current => ({
+              ...current,
+              missingResultPolicy: event.target.value as PushScoreFormulaDefinition['missingResultPolicy'],
+            }))}
+          >
+            <option value="EXCLUDE_WITH_COVERAGE">Исключить из оценки и показать coverage</option>
+            <option value="NO_SCORE_IF_INCOMPLETE">Не рассчитывать итог при неполных данных</option>
+          </Select>
+        </Field>
+        <Field label="Минимальное покрытие" hint="Доля 0–1. Ошибка модели снижает coverage, но не становится нулевой оценкой.">
+          <Input
+            aria-label="Минимальное покрытие формулы"
+            type="number"
+            min={0.01}
+            max={1}
+            step={0.01}
+            value={String(formula.minimumCoverage)}
+            onChange={(_, data) => updateFormula(current => ({
+              ...current,
+              minimumCoverage: Number(data.value),
+            }))}
+          />
+        </Field>
+      </div>
+
+      <div className={styles.weightSummary} data-valid={groupWeightTotal === 100}>
+        <strong>{groupWeightTotal}%</strong>
+        <span>Сумма весов групп должна быть 100%</span>
+        <Button
+          disabled={!canSplit || formula.groups.length >= 20}
+          onClick={() => updateFormula(current => {
+            const source = current.groups.find(group => current.evaluatorWeights
+              .filter(weight => weight.groupId === group.groupId).length > 1)!;
+            const member = current.evaluatorWeights
+              .filter(weight => weight.groupId === source.groupId).at(-1)!;
+            const used = new Set(current.groups.map(group => group.groupId));
+            let suffix = current.groups.length + 1;
+            while (used.has(`GROUP_${suffix}`)) suffix += 1;
+            const groupId = `GROUP_${suffix}`;
+            return normalizedScoreFormula({
+              ...current,
+              groups: [...current.groups, {
+                groupId,
+                label: `Группа ${suffix}`,
+                weight: 1,
+                order: current.groups.length,
+              }],
+              evaluatorWeights: current.evaluatorWeights.map(weight => (
+                weight.evaluatorCode === member.evaluatorCode
+                  ? { ...weight, groupId }
+                  : weight
+              )),
+            }, form.evaluatorBindings);
+          })}
+        >
+          Добавить группу
+        </Button>
+      </div>
+
+      <div className={styles.formulaGroups}>
+        {formula.groups.map(group => {
+          const members = formula.evaluatorWeights.filter(
+            weight => weight.groupId === group.groupId,
+          );
+          const memberWeightTotal = evaluatorWeightTotal(group.groupId);
+          return (
+            <fieldset className={styles.groupSelector} key={group.groupId}>
+              <legend>{group.label}</legend>
+              <div className={styles.formulaGroupHeader}>
+                <Field label="Код группы">
+                  <Input value={group.groupId} readOnly />
+                </Field>
+                <Field label="Название">
+                  <Input
+                    aria-label={`Название группы ${group.groupId}`}
+                    value={group.label}
+                    onChange={(_, data) => updateFormula(current => ({
+                      ...current,
+                      groups: current.groups.map(candidate => candidate.groupId === group.groupId
+                        ? { ...candidate, label: data.value }
+                        : candidate),
+                    }))}
+                  />
+                </Field>
+                <Field label="Вес группы, %">
+                  <Input
+                    aria-label={`Вес группы ${group.groupId}`}
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={String(group.weight)}
+                    onChange={(_, data) => updateFormula(current => ({
+                      ...current,
+                      groups: current.groups.map(candidate => candidate.groupId === group.groupId
+                        ? { ...candidate, weight: Number(data.value) }
+                        : candidate),
+                    }))}
+                  />
+                </Field>
+                <Button
+                  disabled={formula.groups.length === 1}
+                  onClick={() => updateFormula(current => {
+                    const target = current.groups.find(candidate => candidate.groupId !== group.groupId)!;
+                    return normalizedScoreFormula({
+                      ...current,
+                      groups: current.groups.filter(candidate => candidate.groupId !== group.groupId),
+                      evaluatorWeights: current.evaluatorWeights.map(weight => weight.groupId === group.groupId
+                        ? { ...weight, groupId: target.groupId }
+                        : weight),
+                    }, form.evaluatorBindings);
+                  })}
+                >
+                  Удалить группу
+                </Button>
+              </div>
+              <div className={styles.formulaMembers}>
+                {members.map(member => (
+                  <div className={styles.formulaMember} key={member.evaluatorCode}>
+                    <code>{member.evaluatorCode}</code>
+                    <Select
+                      aria-label={`Группа проверки ${member.evaluatorCode}`}
+                      value={member.groupId}
+                      onChange={event => updateFormula(current => normalizedScoreFormula({
+                        ...current,
+                        evaluatorWeights: current.evaluatorWeights.map(weight => (
+                          weight.evaluatorCode === member.evaluatorCode
+                            ? { ...weight, groupId: event.target.value }
+                            : weight
+                        )),
+                      }, form.evaluatorBindings))}
+                    >
+                      {formula.groups.map(option => (
+                        <option key={option.groupId} value={option.groupId}>{option.label}</option>
+                      ))}
+                    </Select>
+                    <Field label="Вес в группе, %">
+                      <Input
+                        aria-label={`Вес проверки ${member.evaluatorCode}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={String(member.weight)}
+                        onChange={(_, data) => updateFormula(current => ({
+                          ...current,
+                          evaluatorWeights: current.evaluatorWeights.map(weight => (
+                            weight.evaluatorCode === member.evaluatorCode
+                              ? { ...weight, weight: Number(data.value) }
+                              : weight
+                          )),
+                        }))}
+                      />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+              <div className={styles.weightSummary} data-valid={memberWeightTotal === 100}>
+                <strong>{memberWeightTotal}%</strong>
+                <span>Сумма весов проверок в группе</span>
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+
+      <div className={styles.formulaBands}>
+        <h4>Диапазоны отображения</h4>
+        {formula.displayBands.map((band, index) => (
+          <div className={styles.formulaBand} key={band.bandCode}>
+            <code>{band.bandCode}</code>
+            <Input
+              aria-label={`Название диапазона ${band.bandCode}`}
+              value={band.label}
+              onChange={(_, data) => updateFormula(current => ({
+                ...current,
+                displayBands: current.displayBands.map(candidate => candidate.bandCode === band.bandCode
+                  ? { ...candidate, label: data.value }
+                  : candidate),
+              }))}
+            />
+            <span>{band.lowerInclusive.toFixed(2)} –</span>
+            <Input
+              aria-label={`Верхняя граница диапазона ${band.bandCode}`}
+              type="number"
+              min={band.lowerInclusive + 0.01}
+              max={1}
+              step={0.01}
+              value={String(band.upperExclusive)}
+              readOnly={index === formula.displayBands.length - 1}
+              onChange={(_, data) => {
+                const boundary = Number(data.value);
+                updateFormula(current => ({
+                  ...current,
+                  displayBands: current.displayBands.map((candidate, candidateIndex) => {
+                    if (candidateIndex === index) return { ...candidate, upperExclusive: boundary };
+                    if (candidateIndex === index + 1) return { ...candidate, lowerInclusive: boundary };
+                    return candidate;
+                  }),
+                }));
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <details className={styles.formulaPreview} open>
+        <summary>Предпросмотр формулы и примера</summary>
+        <div className={styles.formulaExample}>
+          {formula.evaluatorWeights.map(weight => (
+            <Field key={weight.evaluatorCode} label={`Оценка ${weight.evaluatorCode}, 0–1`}>
+              <Input
+                aria-label={`Пример оценки проверки ${weight.evaluatorCode}`}
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                value={String(exampleScores[weight.evaluatorCode] ?? 0.75)}
+                onChange={(_, data) => setExampleScores(current => ({
+                  ...current,
+                  [weight.evaluatorCode]: Number(data.value),
+                }))}
+              />
+            </Field>
+          ))}
+          {!previewInputValid && (
+            <Text role="status">Сначала исправьте веса и точные версии формулы.</Text>
+          )}
+          {preview.isFetching && (
+            <Spinner size="tiny" label="Backend рассчитывает пример…" />
+          )}
+          {preview.isError && (
+            <MessageBar intent="error">
+              <MessageBarBody>
+                Сервер не смог рассчитать пример: {pushProfileErrorMessage(preview.error)}
+              </MessageBarBody>
+            </MessageBar>
+          )}
+          {preview.data && (
+            <div data-score-formula-server-preview="true">
+              <strong>Итог backend: {preview.data.displayScore}</strong>
+              <Text>Диапазон: {preview.data.bandCode}</Text>
+              {preview.data.groups.map(group => (
+                <Text key={group.groupId}>
+                  {group.label}: {group.displayScore} · вклад {(
+                    group.weightedContribution * 100
+                  ).toFixed(formula.roundingPolicy.displayScale)}
+                </Text>
+              ))}
+              <Text size={100}>Digest: {preview.data.formulaDigest}</Text>
+            </div>
+          )}
+        </div>
+        <pre>{JSON.stringify(formula, null, 2)}</pre>
+      </details>
+    </section>
+  );
+};
+
 /** The profile only selects exact evaluator versions. */
 const EvaluatorConfigurationPanel = ({
   projectId,
@@ -680,27 +1110,39 @@ const EvaluatorConfigurationPanel = ({
   const setSelected = (evaluator: PushEvaluatorSummaryV1, enabled: boolean) => {
     const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
     if (enabled && !evaluatorVersionId) return;
-    update(current => ({
-      ...current,
-      evaluatorBindings: enabled
+    update(current => {
+      const evaluatorBindings = enabled
         ? [...current.evaluatorBindings, {
           evaluatorCode: evaluator.evaluatorCode,
           evaluatorVersionId,
         }]
         : current.evaluatorBindings.filter(binding => (
           binding.evaluatorCode !== evaluator.evaluatorCode
-        )),
-    }));
+        ));
+      return {
+        ...current,
+        evaluatorBindings,
+        scoreFormula: current.scoreFormula && evaluatorBindings.length > 0
+          ? normalizedScoreFormula(current.scoreFormula, evaluatorBindings)
+          : undefined,
+      };
+    });
   };
   const setVersion = (evaluatorCode: string, evaluatorVersionId: string) => {
-    update(current => ({
-      ...current,
-      evaluatorBindings: current.evaluatorBindings.map(binding => (
+    update(current => {
+      const evaluatorBindings = current.evaluatorBindings.map(binding => (
         binding.evaluatorCode === evaluatorCode
           ? { ...binding, evaluatorVersionId }
           : binding
-      )),
-    }));
+      ));
+      return {
+        ...current,
+        evaluatorBindings,
+        scoreFormula: current.scoreFormula
+          ? normalizedScoreFormula(current.scoreFormula, evaluatorBindings)
+          : undefined,
+      };
+    });
   };
   const columns: ColumnDef<PushEvaluatorSummaryV1>[] = [
     {
@@ -761,19 +1203,26 @@ const EvaluatorConfigurationPanel = ({
       ) : evaluators.isError ? (
         <MessageBar intent="error"><MessageBarBody>{pushProfileErrorMessage(evaluators.error)}</MessageBarBody></MessageBar>
       ) : (
-        <PushDataTable
-          ariaLabel="Проверки профиля"
-          tableId="push-profile-draft-evaluators"
-          className={styles.evaluatorTable}
-          data={evaluators.data?.items ?? []}
-          defaultColumns={columns}
-          configurable={false}
-          framed={false}
-          pagination={false}
-          routeVerticalWheelToAncestor={false}
-          getItemId={evaluator => evaluator.evaluatorCode}
-          emptyMessage="Активных проверок пока нет."
-        />
+        <>
+          <PushDataTable
+            ariaLabel="Проверки профиля"
+            tableId="push-profile-draft-evaluators"
+            className={styles.evaluatorTable}
+            data={evaluators.data?.items ?? []}
+            defaultColumns={columns}
+            configurable={false}
+            framed={false}
+            pagination={false}
+            routeVerticalWheelToAncestor={false}
+            getItemId={evaluator => evaluator.evaluatorCode}
+            emptyMessage="Активных проверок пока нет."
+          />
+          <ScoreFormulaBuilder
+            projectId={projectId}
+            form={form}
+            update={update}
+          />
+        </>
       )}
     </section>
   );
@@ -1395,6 +1844,40 @@ const PushProfileVersionView = ({
               )}
               emptyMessage="В этой версии профиля проверки не выбраны."
             />
+            {detail.form.scoreFormula ? (
+              <div className={styles.subPanel}>
+                <h4>Сохранённая числовая формула</h4>
+                <dl className={styles.compactFacts}>
+                  <div>
+                    <dt>Движок</dt>
+                    <dd>Двухуровневое средневзвешенное</dd>
+                  </div>
+                  <div>
+                    <dt>Минимальное покрытие</dt>
+                    <dd>{(detail.form.scoreFormula.minimumCoverage * 100).toFixed(0)}%</dd>
+                  </div>
+                  <div>
+                    <dt>Неполные данные</dt>
+                    <dd>{detail.form.scoreFormula.missingResultPolicy}</dd>
+                  </div>
+                </dl>
+                <div className={styles.readonlyChips}>
+                  {detail.form.scoreFormula.groups.map(group => (
+                    <span key={group.groupId}>
+                      {group.label}: {group.weight}%
+                    </span>
+                  ))}
+                </div>
+                <details className={styles.formulaPreview}>
+                  <summary>Точная конфигурация формулы</summary>
+                  <pre>{JSON.stringify(detail.form.scoreFormula, null, 2)}</pre>
+                </details>
+              </div>
+            ) : (
+              <Text size={200} className={styles.muted}>
+                Эта историческая версия использует прежнее равновесное агрегирование.
+              </Text>
+            )}
           </section>
 
           {canEdit && (

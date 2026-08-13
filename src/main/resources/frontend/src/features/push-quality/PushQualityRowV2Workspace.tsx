@@ -79,6 +79,7 @@ const V2_SECTIONS: Array<{
 
 const FILTERS: Array<{ id: EvaluatorFilter; label: string }> = [
   { id: 'attention', label: 'Требуют внимания' },
+  { id: 'scored', label: 'Числовая оценка' },
   { id: 'violation', label: 'Нарушения' },
   { id: 'review', label: 'Ручная проверка' },
   { id: 'abstain', label: 'Без решения' },
@@ -495,7 +496,11 @@ const EvaluatorInspector = ({
               </div>
               <div className={styles.summaryItem}>
                 <dt>Вклад в балл</dt>
-                <dd>{formatV2Metric(result.scoreContribution)}</dd>
+                <dd>{formatV2Metric(
+                  result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+                    ? result.weightedFormulaContribution
+                    : result.scoreContribution,
+                )}</dd>
               </div>
               <div className={styles.summaryItem}>
                 <dt>Штраф</dt>
@@ -508,8 +513,27 @@ const EvaluatorInspector = ({
             </dl>
             <div className={styles.traceState}>
               <strong>{v2EvaluatorSummary(result)}</strong>
-              <span>Код результата: {result.outcomeCode ?? result.safeSummaryCode}</span>
+              <span>
+                {result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+                  ? `Шкала: ${result.scoreScaleVersion ?? '—'} · группа: ${result.scoreGroupId ?? 'не назначена'}`
+                  : `Код результата: ${result.outcomeCode ?? result.safeSummaryCode}`}
+              </span>
             </div>
+            {result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+              && result.evidence.length > 0 && (
+              <div className={styles.findingPayloads}>
+                <div>
+                  <strong>Доказательства оценки</strong>
+                  <ul>
+                    {result.evidence.map(evidence => (
+                      <li key={`${evidence.field}:${evidence.occurrence}:${evidence.quote}`}>
+                        <code>{evidence.field}</code>: «{evidence.quote}»
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
             {!selectedStage && (
               <p className={styles.emptyState}>
                 Для этой проверки нет отдельной LLM-попытки. Итог остаётся доступен,
@@ -614,6 +638,7 @@ export const PushQualityRowV2Workspace: React.FC<Props> = ({
       result.familyCode,
       result.safeSummaryCode,
       result.outcomeCode ?? '',
+      result.reason ?? '',
     ].some(value => value.toLocaleLowerCase('ru-RU').includes(normalizedSearch));
   }), [filter, normalizedSearch, results]);
   const selectedResult = results.find(

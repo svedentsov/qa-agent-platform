@@ -28,6 +28,7 @@ class SecureStructuredLogEncoderTest {
         );
         event.setMDCPropertyMap(Map.of(
                 "traceId", "trace-123",
+                "jsonPath", "items.0.resultContract",
                 "email", email,
                 "requestBody", "{\"token\":\"" + secret + "\"}"
         ));
@@ -40,7 +41,10 @@ class SecureStructuredLogEncoderTest {
                 .contains("\"logger\":\"security.test\"")
                 .contains("\"trace_id\":\"trace-123\"")
                 .contains("\"event_id\":")
+                .contains("\"json_path\":\"items.0.resultContract\"")
                 .contains("\"exception_type\":\"java.lang.IllegalStateException\"")
+                .contains("\"root_exception_type\":\"java.lang.IllegalStateException\"")
+                .contains("\"root_exception_origin\":")
                 .doesNotContain(secret)
                 .doesNotContain(email)
                 .doesNotContain("Request token")

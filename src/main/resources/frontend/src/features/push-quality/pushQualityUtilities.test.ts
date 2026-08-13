@@ -19,6 +19,8 @@ describe('push quality formatting utilities', () => {
     expect(formatPushDuration(1_500)).toBe('1.5 сек');
     expect(formatPushDuration(61_000)).toBe('1 мин 1 сек');
     expect(formatPushClockDuration(0)).toBe('00:00:00');
+    expect(formatPushClockDuration(80_000)).toBe('00:01:20');
+    expect(formatPushClockDuration(503_000)).toBe('00:08:23');
     expect(formatPushClockDuration(4_986_000)).toBe('01:23:06');
     expect(formatPushReliability(null)).toBe('число недоступно');
     expect(formatPushReliability(0.875)).toBe('87.5%');

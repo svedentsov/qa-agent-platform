@@ -6,6 +6,7 @@ import { RowActionsMenu } from '../../menu/organisms';
 import type { ContextMenuItem } from '../../menu/molecules';
 import { Pencil, Trash2, Copy } from 'lucide-react';
 import styles from '../styles/Table.module.css';
+import { applyTableCellTooltip } from '../cellTooltip';
 
 /**
  * Молекула: Строка таблицы
@@ -114,6 +115,11 @@ export const TableRow = <T,>({
   const handleMouseEnter = useCallback(() => {
     onMouseEnter?.();
   }, [onMouseEnter]);
+
+  const handleDataCellMouseEnter = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    handleMouseEnter();
+    applyTableCellTooltip(event.currentTarget);
+  }, [handleMouseEnter]);
 
   // Обработчик auxClick для средней кнопки мыши
   const handleAuxClick = useCallback((e: React.MouseEvent) => {
@@ -257,12 +263,13 @@ export const TableRow = <T,>({
               data-column-key={col.key}
               data-label={col.label}
               data-row-id={getItemId(item)}
-              className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
+              data-table-cell-tooltip-disabled={col.cellTooltip === false ? 'true' : undefined}
+              className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               role="cell"
               tabIndex={onRowClick && col.key === firstDataColumnKey ? 0 : undefined}
               onClick={handleRowClick}
               onMouseDown={handleMouseDown}
-              onMouseEnter={handleMouseEnter}
+              onMouseEnter={handleDataCellMouseEnter}
             >
               {col.render ? col.render(item, col) : String((item as Record<string, unknown>)[col.key] ?? '')}
             </div>

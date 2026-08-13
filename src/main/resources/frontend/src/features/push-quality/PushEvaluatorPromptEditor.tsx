@@ -163,8 +163,55 @@ const defaultModelConfiguration: PushEvaluatorPromptModelConfigurationV1 = {
     maxOutputTokens: 4_096,
 };
 
+const defaultNumericScoreScale = {
+    scaleVersion: 'push-evaluator-score-scale-v2' as const,
+    direction: 'HIGHER_IS_BETTER' as const,
+    mode: 'CONTINUOUS' as const,
+    allowedValues: [],
+    anchors: [
+        {value: 0, label: 'Не соответствует', description: 'Критерий явно не выполнен.'},
+        {value: 0.25, label: 'Скорее не соответствует', description: 'Есть существенные отклонения от критерия.'},
+        {value: 0.5, label: 'Частично соответствует', description: 'Требование выполнено только частично.'},
+        {value: 0.75, label: 'В основном соответствует', description: 'Критерий выполнен с небольшими отклонениями.'},
+        {value: 1, label: 'Полностью соответствует', description: 'Критерий выполнен полностью.'},
+    ],
+};
+
+const binaryAnchors = [
+    {value: 0, label: 'Не соответствует', description: 'Критерий не выполнен.'},
+    {value: 1, label: 'Соответствует', description: 'Критерий выполнен.'},
+];
+
+const numericScaleInvalid = (
+    scale: PushEvaluatorRuntimeConfigurationV1['output']['scoreScale'],
+) => {
+    if (!scale || scale.anchors.length < 2
+        || scale.anchors[0].value !== 0
+        || scale.anchors.at(-1)?.value !== 1
+        || scale.anchors.some((anchor, index, anchors) => anchor.value < 0
+            || anchor.value > 1
+            || (index > 0 && anchors[index - 1].value >= anchor.value)
+            || !anchor.label.trim() || !anchor.description.trim())) return true;
+    if (scale.scaleVersion === 'push-evaluator-score-scale-v1') {
+        return !scale.allowedValues
+            || scale.allowedValues.length !== scale.anchors.length
+            || scale.allowedValues.some(
+                (value, index) => value !== scale.anchors[index].value,
+            );
+    }
+    if (scale.mode === 'BINARY') {
+        return scale.anchors.length !== 2
+            || (scale.allowedValues?.length ?? 0) !== 2
+            || scale.allowedValues?.[0] !== 0
+            || scale.allowedValues?.[1] !== 1;
+    }
+    return scale.mode !== 'CONTINUOUS'
+        || (scale.allowedValues?.length ?? 0) !== 0
+        || scale.anchors.length < 3;
+};
+
 const defaultRuntimeConfiguration: PushEvaluatorRuntimeConfigurationV1 = {
-    configurationVersion: 'push-configurable-evaluator-runtime-v1',
+    configurationVersion: 'push-configurable-evaluator-runtime-v2',
     mechanism: 'LLM',
     inputs: [
         {name: 'title', source: 'TITLE', required: true},
@@ -173,12 +220,9 @@ const defaultRuntimeConfiguration: PushEvaluatorRuntimeConfigurationV1 = {
         {name: 'campaign_type', source: 'CAMPAIGN_TYPE', required: false},
     ],
     output: {
-        schemaVersion: 'configurable-evaluator-v1',
-        allowedOutcomes: [
-            'COMPLIANT', 'MINOR_DEVIATION', 'MAJOR_DEVIATION',
-            'VIOLATION', 'REVIEW', 'ABSTAIN',
-        ],
+        schemaVersion: 'configurable-evaluator-score-v2',
         evidenceRequired: true,
+        scoreScale: defaultNumericScoreScale,
     },
     failureAction: 'MARK_FAILED',
 };
@@ -321,6 +365,9 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
     const maximumCharacters = protection?.maximumCharacters ?? 4_000;
     const characters = promptTemplate.length;
     const selectedIsCurrent = Boolean(selectedVersion?.current);
+    const scoreScale = runtimeConfiguration.output.scoreScale;
+    const effectiveScaleMode = scoreScale?.mode
+        ?? (scoreScale?.allowedValues?.length === 2 ? 'BINARY' : 'CONTINUOUS');
     const editable = editing && canEditPrompt
         && (selectedIsCurrent || firstVersionMode) && !historicalDefinition;
     const promptInvalid = !promptTemplate.trim()
@@ -340,7 +387,9 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                 ? !input.referenceType || !input.referenceVersionId
                 : Boolean(input.referenceType || input.referenceVersionId)
         ))
-        || runtimeConfiguration.output.allowedOutcomes.length === 0;
+        || (runtimeConfiguration.output.schemaVersion === 'configurable-evaluator-v1'
+            ? (runtimeConfiguration.output.allowedOutcomes?.length ?? 0) === 0
+            : numericScaleInvalid(runtimeConfiguration.output.scoreScale));
 
     const changePrompt = (value: string) => {
         setPromptTemplate(value);
@@ -745,12 +794,58 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                             </div>
 
                             <Field
+                                label="Формат результата модели"
+                                hint="Новые недетерминированные проверки возвращают числовую оценку, краткое объяснение и точные цитаты. Статусы и итоговый вердикт вычисляет платформа."
+                            >
+                                <Select
+                                    aria-label="Формат результата модели"
+                                    value={runtimeConfiguration.output.schemaVersion}
+                                    disabled={!editable || saving}
+                                    onChange={event => {
+                                        const numeric = event.target.value
+                                            === 'configurable-evaluator-score-v2';
+                                        setRuntimeConfiguration(current => ({
+                                            ...current,
+                                            configurationVersion: numeric
+                                                ? 'push-configurable-evaluator-runtime-v2'
+                                                : 'push-configurable-evaluator-runtime-v1',
+                                            failureAction: 'MARK_FAILED',
+                                            output: numeric ? {
+                                                schemaVersion: 'configurable-evaluator-score-v2',
+                                                evidenceRequired: current.output.evidenceRequired,
+                                                scoreScale: defaultNumericScoreScale,
+                                            } : {
+                                                schemaVersion: 'configurable-evaluator-v1',
+                                                allowedOutcomes: [
+                                                    'COMPLIANT', 'MINOR_DEVIATION',
+                                                    'MAJOR_DEVIATION', 'VIOLATION',
+                                                    'REVIEW', 'ABSTAIN',
+                                                ],
+                                                evidenceRequired: current.output.evidenceRequired,
+                                            },
+                                        }));
+                                        setDirty(true);
+                                        setNotice(null);
+                                    }}
+                                >
+                                    <option value="configurable-evaluator-score-v2">
+                                        Число 0–1 + объяснение + доказательства
+                                    </option>
+                                    <option value="configurable-evaluator-v1">
+                                        Категории (исторический формат v1)
+                                    </option>
+                                </Select>
+                            </Field>
+
+                            {runtimeConfiguration.output.schemaVersion
+                            === 'configurable-evaluator-v1' ? (
+                            <Field
                                 label="Допустимые результаты"
                                 hint="Коды через запятую. Ответ модели с другим кодом будет отклонён."
                             >
                                 <Input
                                     aria-label="Допустимые результаты проверки"
-                                    value={runtimeConfiguration.output.allowedOutcomes.join(', ')}
+                                    value={(runtimeConfiguration.output.allowedOutcomes ?? []).join(', ')}
                                     readOnly={!editable}
                                     onChange={(_, data) => {
                                         const allowedOutcomes = [...new Set(data.value
@@ -766,6 +861,221 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                     }}
                                 />
                             </Field>
+                            ) : (
+                                <div className={styles.peekLint}>
+                                    <Text weight="semibold">Шкала числовой оценки</Text>
+                                    <Text size={200} className={styles.peekMuted}>
+                                        Чем выше значение, тем лучше выполнен критерий. В непрерывном
+                                        режиме модель может вернуть любое число от 0 до 1, а уровни ниже
+                                        служат смысловыми ориентирами.
+                                    </Text>
+                                    <Field label="Режим шкалы">
+                                        <Select
+                                            aria-label="Режим числовой шкалы"
+                                            value={scoreScale?.scaleVersion
+                                                === 'push-evaluator-score-scale-v1'
+                                                ? 'LEGACY_DISCRETE'
+                                                : effectiveScaleMode}
+                                            disabled={!editable || saving}
+                                            onChange={event => {
+                                                const mode = event.target.value as 'BINARY' | 'CONTINUOUS';
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    output: {
+                                                        ...current.output,
+                                                        scoreScale: mode === 'BINARY'
+                                                            ? {
+                                                                scaleVersion: 'push-evaluator-score-scale-v2',
+                                                                direction: 'HIGHER_IS_BETTER',
+                                                                mode,
+                                                                allowedValues: [0, 1],
+                                                                anchors: binaryAnchors,
+                                                            }
+                                                            : defaultNumericScoreScale,
+                                                    },
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        >
+                                            {runtimeConfiguration.output.scoreScale?.scaleVersion
+                                                === 'push-evaluator-score-scale-v1' && (
+                                                <option value="LEGACY_DISCRETE" disabled>
+                                                    Историческая дискретная шкала
+                                                </option>
+                                            )}
+                                            <option value="CONTINUOUS">Непрерывная — любое число 0…1</option>
+                                            <option value="BINARY">Бинарная — только 0 или 1</option>
+                                        </Select>
+                                    </Field>
+                                    {runtimeConfiguration.output.scoreScale?.anchors.map(
+                                        (anchor, index) => (
+                                            <div
+                                                className={styles.scoreAnchorRow}
+                                                key={`${anchor.value}-${index}`}
+                                            >
+                                                <Field label="Значение">
+                                                    <Input
+                                                        aria-label={`Значение якоря ${index + 1}`}
+                                                        type="number"
+                                                        min={0}
+                                                        max={1}
+                                                        step={0.0001}
+                                                        value={String(anchor.value)}
+                                                        readOnly={!editable}
+                                                        onChange={(_, data) => {
+                                                            const value = Number(data.value);
+                                                            setRuntimeConfiguration(current => {
+                                                                const scoreScale = current.output.scoreScale!;
+                                                                const anchors = scoreScale.anchors.map(
+                                                                    (candidate, candidateIndex) => candidateIndex === index
+                                                                        ? {...candidate, value}
+                                                                        : candidate,
+                                                                );
+                                                                return {
+                                                                    ...current,
+                                                                    output: {
+                                                                        ...current.output,
+                                                                        scoreScale: {
+                                                                            ...scoreScale,
+                                                                            anchors,
+                                                                            allowedValues: scoreScale.mode === 'BINARY'
+                                                                                ? anchors.map(item => item.value)
+                                                                                : [],
+                                                                        },
+                                                                    },
+                                                                };
+                                                            });
+                                                            setDirty(true);
+                                                            setNotice(null);
+                                                        }}
+                                                    />
+                                                </Field>
+                                                <Field label="Название уровня">
+                                                    <Input
+                                                        aria-label={`Название якоря ${index + 1}`}
+                                                        value={anchor.label}
+                                                        readOnly={!editable}
+                                                        onChange={(_, data) => {
+                                                            setRuntimeConfiguration(current => ({
+                                                                ...current,
+                                                                output: {
+                                                                    ...current.output,
+                                                                    scoreScale: {
+                                                                        ...current.output.scoreScale!,
+                                                                        anchors: current.output.scoreScale!.anchors.map(
+                                                                            (candidate, candidateIndex) => candidateIndex === index
+                                                                                ? {...candidate, label: data.value}
+                                                                                : candidate,
+                                                                        ),
+                                                                    },
+                                                                },
+                                                            }));
+                                                            setDirty(true);
+                                                            setNotice(null);
+                                                        }}
+                                                    />
+                                                </Field>
+                                                <Field label="Критерий уровня">
+                                                    <Input
+                                                        aria-label={`Описание якоря ${index + 1}`}
+                                                        value={anchor.description}
+                                                        readOnly={!editable}
+                                                        onChange={(_, data) => {
+                                                            setRuntimeConfiguration(current => ({
+                                                                ...current,
+                                                                output: {
+                                                                    ...current.output,
+                                                                    scoreScale: {
+                                                                        ...current.output.scoreScale!,
+                                                                        anchors: current.output.scoreScale!.anchors.map(
+                                                                            (candidate, candidateIndex) => candidateIndex === index
+                                                                                ? {...candidate, description: data.value}
+                                                                                : candidate,
+                                                                        ),
+                                                                    },
+                                                                },
+                                                            }));
+                                                            setDirty(true);
+                                                            setNotice(null);
+                                                        }}
+                                                    />
+                                                </Field>
+                                                <Button
+                                                    disabled={!editable || saving
+                                                        || (runtimeConfiguration.output.scoreScale?.anchors.length ?? 0) <= 2
+                                                        || index === 0
+                                                        || index === (runtimeConfiguration.output.scoreScale?.anchors.length ?? 1) - 1}
+                                                    onClick={() => {
+                                                        setRuntimeConfiguration(current => {
+                                                            const scoreScale = current.output.scoreScale!;
+                                                            const anchors = scoreScale.anchors.filter(
+                                                                (_, candidateIndex) => candidateIndex !== index,
+                                                            );
+                                                            return {
+                                                                ...current,
+                                                                output: {
+                                                                    ...current.output,
+                                                                    scoreScale: {
+                                                                        ...scoreScale,
+                                                                        anchors,
+                                                                        allowedValues: scoreScale.mode === 'BINARY'
+                                                                            ? anchors.map(item => item.value)
+                                                                            : [],
+                                                                    },
+                                                                },
+                                                            };
+                                                        });
+                                                        setDirty(true);
+                                                        setNotice(null);
+                                                    }}
+                                                >
+                                                    Удалить уровень
+                                                </Button>
+                                            </div>
+                                        ),
+                                    )}
+                                    <Button
+                                        disabled={!editable || saving
+                                            || (runtimeConfiguration.output.scoreScale?.anchors.length ?? 21) >= 21}
+                                        onClick={() => {
+                                            setRuntimeConfiguration(current => {
+                                                const scoreScale = current.output.scoreScale!;
+                                                const lastIndex = scoreScale.anchors.length - 1;
+                                                const previous = scoreScale.anchors[lastIndex - 1].value;
+                                                const next = scoreScale.anchors[lastIndex].value;
+                                                const value = Number(((previous + next) / 2).toFixed(4));
+                                                const anchors = [
+                                                    ...scoreScale.anchors.slice(0, lastIndex),
+                                                    {
+                                                        value,
+                                                        label: 'Новый уровень',
+                                                        description: 'Опишите наблюдаемые признаки этого уровня.',
+                                                    },
+                                                    scoreScale.anchors[lastIndex],
+                                                ];
+                                                return {
+                                                    ...current,
+                                                    output: {
+                                                        ...current.output,
+                                                        scoreScale: {
+                                                            ...scoreScale,
+                                                            anchors,
+                                                            allowedValues: scoreScale.mode === 'BINARY'
+                                                                ? anchors.map(item => item.value)
+                                                                : [],
+                                                        },
+                                                    },
+                                                };
+                                            });
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    >
+                                        Добавить уровень
+                                    </Button>
+                                </div>
+                            )}
                             <Field label="Доказательство в ответе">
                                 <Select
                                     aria-label="Обязательность доказательства"
@@ -787,6 +1097,19 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                     <option value="OPTIONAL">Необязательно</option>
                                 </Select>
                             </Field>
+
+                            <details className={styles.peekCompiled}>
+                                <summary>Точный контракт запроса и ответа</summary>
+                                <Text size={200} className={styles.peekMuted}>
+                                    Этот текст будет системным сообщением. Значения входных переменных
+                                    передаются отдельно как пользовательские данные; скрытого промпта нет.
+                                </Text>
+                                <pre>{`[system]\n${promptTemplate}\n\n[response contract]\n${JSON.stringify(
+                                    runtimeConfiguration.output,
+                                    null,
+                                    2,
+                                )}`}</pre>
+                            </details>
 
                             <Text as="h4" size={400} weight="semibold">
                                 Входные значения
@@ -835,6 +1158,7 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                             <option value="DESCRIPTION">Текст сообщения</option>
                                             <option value="LOCALE">Язык</option>
                                             <option value="CAMPAIGN_TYPE">Тип кампании</option>
+                                            <option value="CAMPAIGN_CONTEXT">Контекст кампании</option>
                                             <option value="PROJECT_REFERENCE">Справочник проекта</option>
                                         </Select>
                                     </Field>

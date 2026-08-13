@@ -27,6 +27,7 @@ import {
   Library,
   ListTodo,
   MessageSquare,
+  Palette,
   Plug,
   Shapes,
   ShieldAlert,
@@ -452,6 +453,7 @@ export const RootSidebar = () => {
     { href: '/data-tools', label: 'Инструменты данных', icon: <Database size={20} /> },
     { href: '/schedule', label: 'Расписание', icon: <Clock size={20} /> },
     { href: '/models', label: 'Модели', icon: <Brain size={20} /> },
+    { href: '/design-system', label: 'Дизайн-система', icon: <Palette size={20} /> },
     {
       id: 'metrics',
       label: 'Метрики',

@@ -18,13 +18,15 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedCon
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -49,6 +51,10 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
  */
 @Component
 public final class PushRowSemanticWorkflowFacade {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+        PushRowSemanticWorkflowFacade.class
+    );
 
     /**
      * Admission metadata retained until row snapshot columns are renamed.
@@ -218,12 +224,20 @@ public final class PushRowSemanticWorkflowFacade {
                             decision
                         ));
                 });
-        }).onErrorResume(error -> Mono.just(unavailable(
-            job,
-            profile,
-            null,
-            RUNTIME_UNAVAILABLE
-        )));
+        }).onErrorResume(error -> {
+            LOGGER.warn(
+                "Evaluator runtime preparation failed for run {} and row evaluation {}",
+                job.sourceRunId(),
+                job.rowEvaluationId(),
+                error
+            );
+            return Mono.just(unavailable(
+                job,
+                profile,
+                null,
+                RUNTIME_UNAVAILABLE
+            ));
+        });
     }
 
     private Mono<SemanticCompletion> evaluate(
@@ -285,7 +299,8 @@ public final class PushRowSemanticWorkflowFacade {
                 content.title(),
                 content.description()
             ),
-            referenceEvidence
+            referenceEvidence,
+            job.campaignContext()
         );
         return new EvaluationCommand(
             job.projectId(),
@@ -341,7 +356,22 @@ public final class PushRowSemanticWorkflowFacade {
         }
         Publication publication = profile.evaluatorPublication();
         EvaluatorPromptLineage lineage = evaluatorPrompt(publication);
-        var contract = contracts.require(CONFIGURABLE_EVALUATOR_EXECUTE);
+        String outputContractVersion = publication.bindings().stream()
+            .map(binding -> binding.executionConfiguration()
+                .output().schemaVersion())
+            .distinct()
+            .reduce((left, right) -> {
+                throw new IllegalArgumentException(
+                    "One evaluator publication cannot mix output contract versions"
+                );
+            })
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Evaluator publication bindings are required"
+            ));
+        var contract = contracts.require(
+            CONFIGURABLE_EVALUATOR_EXECUTE,
+            outputContractVersion
+        );
         EnumMap<SemanticTaskType, PushSemanticBatchVersions> versions =
             new EnumMap<>(SemanticTaskType.class);
         versions.put(
@@ -391,6 +421,13 @@ public final class PushRowSemanticWorkflowFacade {
                 selection,
                 execution
             );
+        var scoreSnapshot = numericScoreSnapshot(profile, results);
+        if (scoreSnapshot != null) {
+            results = PushNumericScoreFormulaEngine.attachContributions(
+                results,
+                scoreSnapshot
+            );
+        }
         boolean incomplete = results.stream().anyMatch(result ->
             result.status() == EvaluatorResultStatus.FAILED
                 || result.status() == EvaluatorResultStatus.UNAVAILABLE
@@ -418,7 +455,8 @@ public final class PushRowSemanticWorkflowFacade {
             0,
             incomplete,
             reviewRequired,
-            results
+            results,
+            scoreSnapshot
         );
     }
 
@@ -442,6 +480,13 @@ public final class PushRowSemanticWorkflowFacade {
                 selection,
                 notCalled
             );
+        var scoreSnapshot = numericScoreSnapshot(profile, results);
+        if (scoreSnapshot != null) {
+            results = PushNumericScoreFormulaEngine.attachContributions(
+                results,
+                scoreSnapshot
+            );
+        }
         EvaluatorPromptLineage lineage = safeLineage(profile);
         String fingerprint = job.modelFingerprint() != null
             && job.modelFingerprint().matches(HASH_PATTERN)
@@ -461,6 +506,22 @@ public final class PushRowSemanticWorkflowFacade {
             0,
             true,
             true,
+            results,
+            scoreSnapshot
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain
+        .PushNumericScoringContracts.RowScoreSnapshot numericScoreSnapshot(
+        ProfileRuntimeSnapshot profile,
+        List<EvaluatorResultEnvelope> results
+    ) {
+        if (profile == null || profile.scorePolicy() == null
+            || profile.scorePolicy().scoreFormula() == null) {
+            return null;
+        }
+        return PushNumericScoreFormulaEngine.calculate(
+            profile.scorePolicy().scoreFormula(),
             results
         );
     }

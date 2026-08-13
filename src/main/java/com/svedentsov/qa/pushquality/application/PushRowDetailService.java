@@ -667,10 +667,6 @@ public final class PushRowDetailService {
         );
     }
 
-    private static AllowedAction disabled(String code, String reason) {
-        return new AllowedAction(code, false, reason);
-    }
-
     private Map<String, Object> jsonMap(JsonNode node) {
         try {
             return new LinkedHashMap<>(objectMapper.convertValue(

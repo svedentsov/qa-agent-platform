@@ -479,6 +479,9 @@ public class DirectRagEvidenceCommitService {
             Object source = value(metadata, "sourceId", "source_id");
             Object version = value(metadata, "versionId", "version_id");
             Object hash = value(metadata, "contentHash", "content_hash");
+            if (isLegacyIndexVersionOnly(metadata, source, version, hash)) {
+                return new LineageMetadata(null, null, null, false);
+            }
             int present = (source == null ? 0 : 1) + (version == null ? 0 : 1) + (hash == null ? 0 : 1);
             if (present == 0) {
                 return new LineageMetadata(null, null, null, false);
@@ -496,6 +499,43 @@ public class DirectRagEvidenceCommitService {
                     contentHash,
                     true
             );
+        }
+
+        /**
+         * The legacy indexing pipeline stores its numeric audit revision under {@code version_id},
+         * {@code source_version}, and {@code index_version_id}. That value is not a Source Registry
+         * version UUID and must not masquerade as a partial canonical lineage claim. The citation is
+         * still re-authorized against the pinned Source Registry source before evidence is appended.
+         */
+        private static boolean isLegacyIndexVersionOnly(
+                Map<String, Object> metadata,
+                Object source,
+                Object version,
+                Object hash
+        ) {
+            if (metadata == null
+                    || source != null
+                    || hash != null
+                    || version == null
+                    || metadata.containsKey("versionId")) {
+                return false;
+            }
+            return sameLegacyIndexVersion(version, metadata.get("source_version"))
+                    && sameLegacyIndexVersion(version, metadata.get("index_version_id"));
+        }
+
+        private static boolean sameLegacyIndexVersion(Object first, Object second) {
+            String left = normalizedLegacyIndexVersion(first);
+            String right = normalizedLegacyIndexVersion(second);
+            return left != null && left.equals(right);
+        }
+
+        private static String normalizedLegacyIndexVersion(Object value) {
+            String text = value == null ? null : String.valueOf(value).trim();
+            if (text == null || !text.matches("^[0-9]+$")) {
+                return null;
+            }
+            return text.replaceFirst("^0+(?!$)", "");
         }
 
         private static Object value(Map<String, Object> metadata, String first, String second) {

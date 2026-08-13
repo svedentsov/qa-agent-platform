@@ -19,13 +19,18 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelCo
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.VersionStatus;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Flux;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,6 +42,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -71,6 +77,7 @@ public final class PushEvaluatorPromptVersionService {
         projectId -> reactor.core.publisher.Flux.empty();
     private PushEvaluatorSeedProvisioner seedProvisioner;
     private PushEvaluatorTemplatePort templatePort;
+    private PushProjectDictionaryPort dictionaries;
 
     @Autowired
     public PushEvaluatorPromptVersionService(
@@ -114,6 +121,14 @@ public final class PushEvaluatorPromptVersionService {
     }
 
     @Autowired(required = false)
+    void setDictionaries(PushProjectDictionaryPort dictionaries) {
+        this.dictionaries = Objects.requireNonNull(
+            dictionaries,
+            "dictionaries"
+        );
+    }
+
+    @Autowired(required = false)
     void setTemplatePort(PushEvaluatorTemplatePort templatePort) {
         this.templatePort = Objects.requireNonNull(templatePort, "templatePort");
     }
@@ -124,7 +139,6 @@ public final class PushEvaluatorPromptVersionService {
     ) {
         String code = evaluatorCode(evaluatorCode);
         return authorizeRead(projectId)
-            .then(ensureSeed(projectId))
             .then(promptDefinition(projectId, code))
             .flatMap(definition -> versions.findHistory(projectId, code)
                 .collectList()
@@ -146,7 +160,6 @@ public final class PushEvaluatorPromptVersionService {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(versionId, "versionId");
         return authorizePrompt(projectId)
-            .then(ensureSeed(projectId))
             .then(versions.findVersion(projectId, code, versionId))
             .flatMap(this::readStored)
             .switchIfEmpty(notFound());
@@ -166,7 +179,7 @@ public final class PushEvaluatorPromptVersionService {
         return update(
             projectId, evaluatorCode, baseVersionId, ifMatch,
             idempotencyKey, promptTemplate, modelBinding,
-            modelConfiguration, runtimeConfiguration, null
+            modelConfiguration, runtimeConfiguration, null, true
         );
     }
 
@@ -180,7 +193,8 @@ public final class PushEvaluatorPromptVersionService {
         ModelBinding modelBinding,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration,
-        UUID sourceTemplateVersionId
+        UUID sourceTemplateVersionId,
+        boolean reconcileSeed
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(baseVersionId, "baseVersionId");
@@ -190,8 +204,12 @@ public final class PushEvaluatorPromptVersionService {
         Objects.requireNonNull(runtimeConfiguration, "runtimeConfiguration");
         long expectedRevision = revision(code, ifMatch);
         String keyHash = idempotencyHash(idempotencyKey);
-        return authorizePrompt(projectId)
-            .flatMap(identity -> ensureSeed(projectId).thenReturn(identity))
+        Mono<RequestIdentity> authorization = authorizePrompt(projectId);
+        if (reconcileSeed) {
+            authorization = authorization.flatMap(identity ->
+                ensureSeed(projectId).thenReturn(identity));
+        }
+        return authorization
             .flatMap(identity ->
                 resolvePromptRule(projectId, code).flatMap(promptRule -> {
                     if (promptRule.lifecycleState() == LifecycleState.ARCHIVED) {
@@ -477,19 +495,94 @@ public final class PushEvaluatorPromptVersionService {
                 template.runtimeConfiguration(),
                 template.versionId()
             )
-                : prompt(projectId, code, baseVersionId)
-                .flatMap(base -> update(
+                : versions.findVersion(projectId, code, baseVersionId)
+                .switchIfEmpty(notFound())
+                .flatMap(base -> importedRuntimeConfiguration(
+                        projectId,
+                        code,
+                        template,
+                        base.runtimeConfiguration()
+                    )
+                    .flatMap(runtime -> update(
+                        projectId,
+                        code,
+                        baseVersionId,
+                        ifMatch,
+                        idempotencyKey,
+                        template.compiledPrompt(),
+                        base.modelBinding(),
+                        template.modelConfiguration(),
+                        runtime,
+                        template.versionId(),
+                        false
+                    )))));
+    }
+
+    private Mono<RuntimeConfiguration> importedRuntimeConfiguration(
+        UUID projectId,
+        String evaluatorCode,
+        StoredTemplateVersion template,
+        RuntimeConfiguration baseRuntime
+    ) {
+        RuntimeConfiguration target = template.runtimeConfiguration();
+        Set<ReferenceType> requiredTypes = template.content()
+            .requiredReferenceTypes();
+        if (target.inputs().stream().anyMatch(input ->
+            input.source() == InputSource.PROJECT_REFERENCE)) {
+            return invalidImportReferences(evaluatorCode);
+        }
+        List<InputVariable> references = baseRuntime.inputs().stream()
+            .filter(input -> input.source() == InputSource.PROJECT_REFERENCE)
+            .toList();
+        Set<ReferenceType> actualTypes = new HashSet<>();
+        if (references.stream().anyMatch(input ->
+                !input.required()
+                    || !actualTypes.add(input.referenceType()))
+            || references.size() != requiredTypes.size()
+            || !actualTypes.equals(requiredTypes)) {
+            return invalidImportReferences(evaluatorCode);
+        }
+        if (requiredTypes.isEmpty()) {
+            return Mono.just(target);
+        }
+        if (dictionaries == null) {
+            return invalidImportReferences(evaluatorCode);
+        }
+        return Flux.fromIterable(references)
+            .concatMap(reference -> dictionaries.findPublished(
                     projectId,
-                    code,
-                    baseVersionId,
-                    ifMatch,
-                    idempotencyKey,
-                    template.compiledPrompt(),
-                    base.modelBinding(),
-                    template.modelConfiguration(),
-                    template.runtimeConfiguration(),
-                    template.versionId()
-                ))));
+                    reference.referenceType(),
+                    reference.referenceVersionId()
+                )
+                .filter(version -> projectId.equals(version.projectId())
+                    && reference.referenceVersionId().equals(version.id())
+                    && reference.referenceType() == version.type()
+                    && version.status() == VersionStatus.PUBLISHED)
+                .switchIfEmpty(invalidImportReferences(evaluatorCode))
+                .thenReturn(reference))
+            .collectList()
+            .map(exactReferences -> {
+                List<InputVariable> inputs = new ArrayList<>(
+                    target.inputs()
+                );
+                inputs.addAll(exactReferences);
+                return new RuntimeConfiguration(
+                    target.configurationVersion(),
+                    target.mechanism(),
+                    inputs,
+                    target.output(),
+                    target.failureAction()
+                );
+            });
+    }
+
+    private static <T> Mono<T> invalidImportReferences(
+        String evaluatorCode
+    ) {
+        return Mono.error(new PushQualityFailure(
+            FailureKind.CONFLICT,
+            "PUSH_EVALUATOR_REQUIRED_REFERENCES_UNAVAILABLE:" + evaluatorCode
+        ));
     }
 
     private Mono<Void> validateImportTemplate(
@@ -929,18 +1022,7 @@ public final class PushEvaluatorPromptVersionService {
     private static String runtimeFingerprint(
         RuntimeConfiguration configuration
     ) {
-        String inputs = configuration.inputs().stream()
-            .map(input -> input.name() + ":" + input.source().name()
-                + ":" + input.required())
-            .collect(java.util.stream.Collectors.joining(","));
-        String outcomes = configuration.output().allowedOutcomes().stream()
-            .sorted()
-            .collect(java.util.stream.Collectors.joining(","));
-        return configuration.configurationVersion() + "|"
-            + configuration.mechanism().name() + "|" + inputs + "|"
-            + configuration.output().schemaVersion() + "|" + outcomes
-            + "|" + configuration.output().evidenceRequired() + "|"
-            + configuration.failureAction().name();
+        return configuration.requestFingerprintMaterial();
     }
 
     private static String hash(String value) {
@@ -1010,8 +1092,6 @@ public final class PushEvaluatorPromptVersionService {
             ));
         }
         return authorizePrompt(projectId)
-            .flatMap(identity -> ensureSeed(projectId)
-                .thenReturn(identity))
             .flatMap(identity -> resolvePromptRule(projectId, code)
                 .then(promptDefinition(projectId, code))
                 .flatMap(state -> {

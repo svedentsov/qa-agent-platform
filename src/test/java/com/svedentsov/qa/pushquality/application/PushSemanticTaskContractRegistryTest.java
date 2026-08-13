@@ -16,6 +16,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts
         .InputTrust;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts
@@ -169,6 +171,45 @@ class PushSemanticTaskContractRegistryTest {
         assertThat(configurableEvaluator.outputSchema().schemaDigest()).isNotEqualTo(
                 safetyTone.outputSchema().schemaDigest()
         );
+    }
+
+    @Test
+    void numericEvaluatorUsesScoreReasonAndEvidenceWithoutBusinessStatuses() {
+        SemanticTaskContract numeric = registry.require(
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            "configurable-evaluator-score-v2"
+        );
+
+        assertThat(numeric.outputType())
+            .isEqualTo(ConfigurableEvaluatorScoreOutput.class);
+        assertThat(numeric.outputSchema().outputContractVersion())
+            .isEqualTo("configurable-evaluator-score-v2");
+        assertThat(numeric.rubric().allowedOutputConcepts())
+            .containsExactly(
+                "EVALUATOR_SCORE",
+                "SCORE_REASON",
+                "CONTENT_FIELD",
+                "EXACT_QUOTE",
+                "QUOTE_OCCURRENCE"
+            )
+            .doesNotContain(
+                "EVALUATOR_OUTCOME",
+                "EVALUATOR_REASON_CODE",
+                "ABSTAIN_REASON"
+            );
+        assertThat(numeric.rubric().forbiddenCapabilities())
+            .doesNotContain(ForbiddenCapability.SCORE)
+            .contains(
+                ForbiddenCapability.SEVERITY,
+                ForbiddenCapability.HARD_GATE,
+                ForbiddenCapability.ROW_VERDICT,
+                ForbiddenCapability.BATCH_VERDICT,
+                ForbiddenCapability.CHAIN_OF_THOUGHT
+            );
+        assertThat(numeric.rubric().rubricDigest())
+            .isNotEqualTo(registry.require(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            ).rubric().rubricDigest());
     }
 
     @Test

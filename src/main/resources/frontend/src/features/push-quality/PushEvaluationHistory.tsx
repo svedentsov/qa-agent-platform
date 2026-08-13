@@ -7,6 +7,8 @@ import {
 import {
   ArrowClockwise20Regular,
   ArrowDownload20Regular,
+  ArrowEnter16Regular,
+  ArrowExit16Regular,
   Delete20Regular,
   History20Regular,
   Open20Regular,
@@ -31,8 +33,13 @@ import {
 import tooltipStyles from '../../components/shared/tooltip.module.css';
 import { Tooltip } from '../../components/Tooltip';
 import {
+  AppStatusBadge,
+  type AppStatusTone,
+} from '../../components/fluent';
+import {
   CHECKBOX_COLUMN_WIDTH,
   DataTable,
+  DateCell,
   TableColumnSettings,
   TablePagination,
   TokensCell,
@@ -65,7 +72,7 @@ import { PUSH_QUALITY_PAGE_LIMITS } from './pushQualityApiContract.generated';
 import { savePushDownload } from './pushQualityDownloads';
 import {
   formatPushClockDuration,
-  formatPushDateTime,
+  formatPushDuration,
 } from './pushQualityFormatting';
 import {
   invalidatePushQualityMutation,
@@ -78,7 +85,11 @@ const MAX_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.max;
 const DEFAULT_PAGE_SIZE = MAX_PAGE_SIZE;
 const PAGE_SIZE_OPTIONS = [...PUSH_QUALITY_PAGE_LIMITS.history.options];
 const HISTORY_TABLE_ID = 'push-quality-history';
-const HISTORY_COLUMN_ORDER_REVISION = 1;
+const HISTORY_COLUMN_ORDER_REVISION = 6;
+const HISTORY_DATE_TIME_COLUMN_WIDTH = '152px';
+const HISTORY_TIME_COLUMN_WIDTH = '80px';
+const HISTORY_TOKEN_COLUMN_WIDTH = '104px';
+const HISTORY_COST_COLUMN_WIDTH = '96px';
 const SOURCE_FILE_TYPE = 'CSV';
 const RESCORE_ELIGIBLE_STATUSES = new Set([
   'FAILED',
@@ -146,14 +157,57 @@ const historyHeaderTooltip = (description: string) => (
   </HistoryHintTooltip>
 );
 
+type LlmFlowDirection = 'input' | 'output';
+
+const historyFlowHeaderTooltip = (
+  direction: LlmFlowDirection,
+  description: string,
+) => (
+  column: ColumnDef<PushEvaluationHistoryItem>,
+) => {
+  const DirectionIcon = direction === 'input'
+    ? ArrowEnter16Regular
+    : ArrowExit16Regular;
+  const [metric, qualifier = direction === 'input' ? 'вход' : 'выход'] = column.label
+    .split(' · ');
+
+  return (
+    <HistoryHintTooltip title={column.label} description={description}>
+      <span className={styles.historyFlowHeader}>
+        <span>{metric}</span>
+        <span
+          aria-hidden="true"
+          className={styles.historyFlowIcon}
+          data-table-header-icon="true"
+          data-llm-direction={direction}
+        >
+          <DirectionIcon />
+        </span>
+        <span className={styles.visuallyHidden}>{` · ${qualifier}`}</span>
+      </span>
+    </HistoryHintTooltip>
+  );
+};
+
 const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
   {
     key: 'sourceSha256',
     label: 'Файл',
-    width: 'minmax(280px, 1.8fr)',
+    width: 'minmax(144px, 1fr)',
     sortable: true,
     visible: true,
     order: 0,
+  },
+  {
+    key: 'projectName',
+    label: 'Проект',
+    width: 'minmax(128px, 0.75fr)',
+    sortable: true,
+    visible: false,
+    order: 1,
+    renderHeader: historyHeaderTooltip(
+      'Проект, в котором был загружен и обработан файл.',
+    ),
   },
   {
     key: 'sourceFileType',
@@ -161,16 +215,16 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '64px',
     sortable: false,
     visible: false,
-    order: 1,
+    order: 2,
     renderHeader: historyHeaderTooltip('Формат загруженного исходного файла.'),
   },
   {
     key: 'runType',
-    label: 'Тип проверки',
-    width: '160px',
+    label: 'Проверка',
+    width: '104px',
     sortable: true,
     visible: true,
-    order: 2,
+    order: 3,
     renderHeader: historyHeaderTooltip(
       'Сценарий и глубина проверки, применённые к файлу.',
     ),
@@ -178,86 +232,167 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
   {
     key: 'runId',
     label: 'ID запуска',
-    width: '120px',
+    width: '88px',
     sortable: true,
     visible: true,
-    order: 11,
+    order: 19,
   },
   {
     key: 'createdAt',
     label: 'Создано',
-    width: '132px',
+    width: HISTORY_DATE_TIME_COLUMN_WIDTH,
     sortable: true,
     visible: true,
-    order: 9,
-    renderHeader: historyHeaderTooltip('Дата и время создания аудита.'),
+    order: 17,
+    cellTooltip: false,
   },
   {
     key: 'updatedAt',
     label: 'Обновлено',
-    width: '132px',
+    width: HISTORY_DATE_TIME_COLUMN_WIDTH,
     sortable: true,
     visible: true,
-    order: 10,
-    renderHeader: historyHeaderTooltip(
-      'Дата и время последнего обновления аудита.',
-    ),
+    order: 18,
+    cellTooltip: false,
   },
   {
     key: 'status',
     label: 'Статус',
-    width: '160px',
+    width: '104px',
     sortable: true,
     visible: true,
-    order: 3,
+    order: 4,
     renderHeader: historyHeaderTooltip('Текущий этап выполнения аудита.'),
   },
   {
     key: 'verdict',
     label: 'Итог',
-    width: '160px',
+    width: '88px',
     sortable: true,
     visible: true,
-    order: 4,
+    order: 5,
     renderHeader: historyHeaderTooltip(
       'Итоговое решение по результатам проверки.',
     ),
   },
   {
     key: 'totalRows',
-    label: 'Строки',
+    label: 'Строк',
     width: '64px',
     sortable: true,
     visible: true,
-    order: 8,
-    align: 'right',
+    order: 7,
+  },
+  {
+    key: 'inputTokens',
+    label: 'Токены · вход',
+    width: HISTORY_TOKEN_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 12,
+    renderHeader: historyFlowHeaderTooltip(
+      'input',
+      'В LLM — токены запроса и контекста, переданные модели.',
+    ),
+  },
+  {
+    key: 'outputTokens',
+    label: 'Токены · выход',
+    width: HISTORY_TOKEN_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 13,
+    renderHeader: historyFlowHeaderTooltip(
+      'output',
+      'Из LLM — токены ответа, сгенерированные моделью.',
+    ),
   },
   {
     key: 'totalTokens',
-    label: 'Токены',
-    width: '72px',
+    label: 'Токены ∑',
+    width: HISTORY_TOKEN_COLUMN_WIDTH,
     sortable: true,
     visible: true,
-    order: 6,
-    align: 'right',
+    order: 11,
+    renderHeader: historyHeaderTooltip(
+      'Сумма входных и выходных токенов за весь аудит.',
+    ),
   },
   {
-    key: 'durationMillis',
-    label: 'Время',
+    key: 'llmCallCount',
+    label: 'Вызов',
+    width: '64px',
+    sortable: true,
+    visible: true,
+    order: 9,
+    renderHeader: historyHeaderTooltip(
+      'Количество фактических обращений к LLM за весь аудит.',
+    ),
+  },
+  {
+    key: 'llmAverageLatencyMillis',
+    label: 'Скорость',
     width: '88px',
     sortable: true,
     visible: true,
-    order: 7,
-    align: 'right',
+    order: 10,
+    renderHeader: historyHeaderTooltip(
+      'Среднее время ответа на одно обращение к LLM.',
+    ),
+  },
+  {
+    key: 'inputCostUsd',
+    label: 'Цена · вход',
+    width: HISTORY_COST_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 15,
+    renderHeader: historyFlowHeaderTooltip(
+      'input',
+      'В LLM — расчётная цена токенов запроса и контекста.',
+    ),
+  },
+  {
+    key: 'outputCostUsd',
+    label: 'Цена · выход',
+    width: HISTORY_COST_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 16,
+    renderHeader: historyFlowHeaderTooltip(
+      'output',
+      'Из LLM — расчётная цена токенов ответа.',
+    ),
+  },
+  {
+    key: 'totalCostUsd',
+    label: 'Цена ∑',
+    width: HISTORY_COST_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 14,
+    renderHeader: historyHeaderTooltip(
+      'Расчётная стоимость входных и выходных токенов в долларах США.',
+    ),
+  },
+  {
+    key: 'durationMillis',
+    label: 'Время ∑',
+    width: HISTORY_TIME_COLUMN_WIDTH,
+    sortable: true,
+    visible: true,
+    order: 8,
+    renderHeader: historyHeaderTooltip(
+      'Общее время выполнения аудита от запуска до завершения.',
+    ),
   },
   {
     key: 'totalScore',
     label: 'Оценка',
-    width: '88px',
+    width: '72px',
     sortable: true,
     visible: true,
-    order: 5,
-    align: 'right',
+    order: 6,
   },
 ];
 
@@ -270,26 +405,12 @@ const HISTORY_CHECKBOX_COLUMN: ColumnDef<PushEvaluationHistoryItem> = {
   order: -1,
 };
 
-const HISTORY_PROJECT_COLUMN: ColumnDef<PushEvaluationHistoryItem> = {
-  key: 'projectName',
-  label: 'Проект',
-  width: 'minmax(176px, 1fr)',
-  sortable: true,
-  visible: true,
-  order: 1,
-  renderHeader: historyHeaderTooltip(
-    'Проект, в котором был загружен и обработан файл.',
-  ),
-};
-
-const HISTORY_ALL_PROJECTS_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
-  HISTORY_DEFAULT_COLUMNS[0],
-  HISTORY_PROJECT_COLUMN,
-  ...HISTORY_DEFAULT_COLUMNS.slice(1).map(column => ({
-    ...column,
-    order: column.order + 1,
-  })),
-];
+const HISTORY_ALL_PROJECTS_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] =
+  HISTORY_DEFAULT_COLUMNS.map(column => (
+    column.key === 'projectName'
+      ? { ...column, visible: true }
+      : column
+  ));
 
 const statusLabel = (status: string): string => ({
   UPLOADED: 'Ожидает запуска',
@@ -303,6 +424,45 @@ const statusLabel = (status: string): string => ({
   FAILED: 'Ошибка',
   CANCELLED: 'Отменено',
 }[status] ?? pushMachineValueLabel(status));
+
+const HISTORY_STATUS_TONES: Record<string, AppStatusTone> = {
+  UPLOADED: 'neutral',
+  VALIDATING: 'informative',
+  EVALUATING: 'informative',
+  DETERMINISTIC_RUNNING: 'informative',
+  SEMANTIC_RUNNING: 'brand',
+  AGGREGATING: 'warning',
+  COMPLETED: 'success',
+  PARTIAL: 'warning',
+  FAILED: 'danger',
+  CANCELLED: 'danger',
+};
+
+const historyStatusTone = (status: string): AppStatusTone => (
+  HISTORY_STATUS_TONES[status] ?? 'neutral'
+);
+
+const formatHistoryScore = (score: number): string => (
+  score === 100
+    ? '100'
+    : score.toLocaleString('ru-RU', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+);
+
+const historyRunTypeLabel = (runType: string): string => ({
+  INITIAL: 'Первичная',
+  FULL_RESCORE: 'Пересчёт',
+  ROW_CORRECTION: 'Коррекция',
+}[runType] ?? 'Другое');
+
+const historyVerdictLabel = (verdict: string | null): string => ({
+  PASS: 'Готово',
+  REVIEW: 'Проверить',
+  WARN: 'Замечания',
+  BLOCK: 'Блокировка',
+}[verdict ?? ''] ?? (verdict ? 'Другое' : 'Ожидание'));
 
 const verdictLabel = (verdict: string | null): string => ({
   PASS: 'Можно отправлять',
@@ -384,6 +544,10 @@ export const PushEvaluationHistory: React.FC<Props> = ({
       .join('|'),
     [projects],
   );
+  const currentProjectName = useMemo(
+    () => projects.find(project => project.id === projectId)?.name,
+    [projectId, projects],
+  );
   const historyEnabled = allProjects
     ? !projectsLoading
     : Boolean(projectId);
@@ -409,7 +573,11 @@ export const PushEvaluationHistory: React.FC<Props> = ({
     + Number(Boolean(verdictFilter));
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase('ru-RU');
-    return (history?.items ?? []).filter((item) => {
+    return (history?.items ?? []).map(item => (
+      item.projectName || !currentProjectName
+        ? item
+        : { ...item, projectName: currentProjectName }
+    )).filter((item) => {
       if (statusFilter && item.status !== statusFilter) return false;
       if (verdictFilter && item.verdict !== verdictFilter) return false;
       if (!query) return true;
@@ -418,13 +586,21 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         item.sourceSha256,
         SOURCE_FILE_TYPE,
         statusLabel(item.status),
+        historyVerdictLabel(item.verdict),
         verdictLabel(item.verdict),
+        historyRunTypeLabel(item.runType),
         pushMachineValueLabel(item.runType),
         item.sourceFilename ?? '',
         item.projectName ?? '',
       ].some((value) => value.toLocaleLowerCase('ru-RU').includes(query));
     });
-  }, [history?.items, searchQuery, statusFilter, verdictFilter]);
+  }, [
+    currentProjectName,
+    history?.items,
+    searchQuery,
+    statusFilter,
+    verdictFilter,
+  ]);
   const filteredItemIds = useMemo(
     () => filteredItems.map(item => item.runId),
     [filteredItems],
@@ -488,12 +664,13 @@ export const PushEvaluationHistory: React.FC<Props> = ({
           return {
             ...column,
             render: (item: PushEvaluationHistoryItem) => {
-              const label = pushMachineValueLabel(item.runType);
+              const label = historyRunTypeLabel(item.runType);
+              const description = pushMachineValueLabel(item.runType);
               return (
                 <HistoryHintTooltip
-                  title="Тип проверки"
+                  title="Проверка"
                   details={[
-                    { label: 'Значение:', value: label },
+                    { label: 'Описание:', value: description },
                     { label: 'Код:', value: item.runType },
                   ]}
                 >
@@ -518,17 +695,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
           return {
             ...column,
             render: (item: PushEvaluationHistoryItem) => (
-              <HistoryHintTooltip
-                title="Создано"
-                details={[{
-                  label: 'Дата и время:',
-                  value: formatPushDateTime(item.createdAt, 'medium'),
-                }]}
-              >
-                <span className={styles.historyCellText}>
-                  {formatPushDateTime(item.createdAt, 'short')}
-                </span>
-              </HistoryHintTooltip>
+              <DateCell date={item.createdAt} includeTime />
             ),
           };
         case 'status':
@@ -544,12 +711,9 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                     { label: 'Код:', value: item.status },
                   ]}
                 >
-                  <span
-                    className={styles.historyStatus}
-                    data-status={item.status}
-                  >
+                  <AppStatusBadge tone={historyStatusTone(item.status)}>
                     {label}
-                  </span>
+                  </AppStatusBadge>
                 </HistoryHintTooltip>
               );
             },
@@ -558,12 +722,13 @@ export const PushEvaluationHistory: React.FC<Props> = ({
           return {
             ...column,
             render: (item: PushEvaluationHistoryItem) => {
-              const label = verdictLabel(item.verdict);
+              const label = historyVerdictLabel(item.verdict);
+              const description = verdictLabel(item.verdict);
               return (
                 <HistoryHintTooltip
                   title="Итог"
                   details={[
-                    { label: 'Значение:', value: label },
+                    { label: 'Описание:', value: description },
                     { label: 'Код:', value: item.verdict ?? '—' },
                   ]}
                 >
@@ -610,9 +775,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
               if (item.totalScore == null) {
                 return <span className={styles.historyNumeric}>—</span>;
               }
-              const score = item.totalScore.toLocaleString('ru-RU', {
-                maximumFractionDigits: 1,
-              });
+              const score = formatHistoryScore(item.totalScore);
               return (
                 <button
                   type="button"
@@ -628,6 +791,48 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                 </button>
               );
             },
+          };
+        case 'inputTokens':
+          return {
+            ...column,
+            render: (item: PushEvaluationHistoryItem) => (
+              <HistoryHintTooltip
+                title="Токены · вход"
+                description="В LLM — запрос и контекст."
+                details={[{
+                  label: 'Количество:',
+                  value: item.inputTokens.toLocaleString('ru-RU'),
+                }]}
+              >
+                <span
+                  className={styles.historyNumeric}
+                  data-table-cell-tooltip-owner="true"
+                >
+                  {item.inputTokens.toLocaleString('ru-RU')}
+                </span>
+              </HistoryHintTooltip>
+            ),
+          };
+        case 'outputTokens':
+          return {
+            ...column,
+            render: (item: PushEvaluationHistoryItem) => (
+              <HistoryHintTooltip
+                title="Токены · выход"
+                description="Из LLM — сгенерированный ответ."
+                details={[{
+                  label: 'Количество:',
+                  value: item.outputTokens.toLocaleString('ru-RU'),
+                }]}
+              >
+                <span
+                  className={styles.historyNumeric}
+                  data-table-cell-tooltip-owner="true"
+                >
+                  {item.outputTokens.toLocaleString('ru-RU')}
+                </span>
+              </HistoryHintTooltip>
+            ),
           };
         case 'totalTokens': {
           const inputCostPer1k = tokenCostsQuery.data?.inputCostPer1k ?? 0.001;
@@ -646,6 +851,151 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                   inputCost={inputCost}
                   outputCost={outputCost}
                 />
+              );
+            },
+          };
+        }
+        case 'llmCallCount':
+          return {
+            ...column,
+            render: (item: PushEvaluationHistoryItem) => (
+              <HistoryHintTooltip
+                title="Обращения к LLM"
+                details={[{
+                  label: 'Всего:',
+                  value: item.llmCallCount.toLocaleString('ru-RU'),
+                }]}
+              >
+                <span className={styles.historyNumeric}>
+                  {item.llmCallCount.toLocaleString('ru-RU')}
+                </span>
+              </HistoryHintTooltip>
+            ),
+          };
+        case 'llmAverageLatencyMillis':
+          return {
+            ...column,
+            render: (item: PushEvaluationHistoryItem) => {
+              if (item.llmCallCount === 0) {
+                return <span className={styles.historyNumeric}>—</span>;
+              }
+              const averageLatency = item.llmAverageLatencyMillis === 0
+                ? '0 мс'
+                : formatPushDuration(item.llmAverageLatencyMillis);
+              return (
+                <HistoryHintTooltip
+                  title="Средняя скорость LLM"
+                  description="Среднее время ответа на одно обращение."
+                  details={[{
+                    label: 'Точно:',
+                    value: `${item.llmAverageLatencyMillis.toLocaleString(
+                      'ru-RU',
+                    )} мс`,
+                  }]}
+                >
+                  <span className={styles.historyNumeric}>
+                    {averageLatency}
+                  </span>
+                </HistoryHintTooltip>
+              );
+            },
+          };
+        case 'inputCostUsd': {
+          const inputCostPer1k = tokenCostsQuery.data?.inputCostPer1k ?? 0.001;
+          return {
+            ...column,
+            sortValue: (item: PushEvaluationHistoryItem) => (
+              (item.inputTokens / 1000) * inputCostPer1k
+            ),
+            render: (item: PushEvaluationHistoryItem) => {
+              const inputCost = (item.inputTokens / 1000) * inputCostPer1k;
+              return (
+                <HistoryHintTooltip
+                  title="Цена · вход"
+                  description="В LLM — запрос и контекст."
+                  details={[
+                    {
+                      label: 'Токенов:',
+                      value: item.inputTokens.toLocaleString('ru-RU'),
+                    },
+                    {
+                      label: 'Тариф / 1K:',
+                      value: `$${inputCostPer1k.toFixed(4)}`,
+                    },
+                  ]}
+                >
+                  <span
+                    className={styles.historyNumeric}
+                    data-table-cell-tooltip-owner="true"
+                  >
+                    ${inputCost.toFixed(4)}
+                  </span>
+                </HistoryHintTooltip>
+              );
+            },
+          };
+        }
+        case 'outputCostUsd': {
+          const outputCostPer1k = tokenCostsQuery.data?.outputCostPer1k ?? 0.003;
+          return {
+            ...column,
+            sortValue: (item: PushEvaluationHistoryItem) => (
+              (item.outputTokens / 1000) * outputCostPer1k
+            ),
+            render: (item: PushEvaluationHistoryItem) => {
+              const outputCost = (item.outputTokens / 1000) * outputCostPer1k;
+              return (
+                <HistoryHintTooltip
+                  title="Цена · выход"
+                  description="Из LLM — сгенерированный ответ."
+                  details={[
+                    {
+                      label: 'Токенов:',
+                      value: item.outputTokens.toLocaleString('ru-RU'),
+                    },
+                    {
+                      label: 'Тариф / 1K:',
+                      value: `$${outputCostPer1k.toFixed(4)}`,
+                    },
+                  ]}
+                >
+                  <span
+                    className={styles.historyNumeric}
+                    data-table-cell-tooltip-owner="true"
+                  >
+                    ${outputCost.toFixed(4)}
+                  </span>
+                </HistoryHintTooltip>
+              );
+            },
+          };
+        }
+        case 'totalCostUsd': {
+          const inputCostPer1k = tokenCostsQuery.data?.inputCostPer1k ?? 0.001;
+          const outputCostPer1k = tokenCostsQuery.data?.outputCostPer1k ?? 0.003;
+          return {
+            ...column,
+            sortValue: (item: PushEvaluationHistoryItem) => (
+              (item.inputTokens / 1000) * inputCostPer1k
+              + (item.outputTokens / 1000) * outputCostPer1k
+            ),
+            render: (item: PushEvaluationHistoryItem) => {
+              const inputCost = (item.inputTokens / 1000) * inputCostPer1k;
+              const outputCost = (item.outputTokens / 1000) * outputCostPer1k;
+              const totalCost = inputCost + outputCost;
+              return (
+                <HistoryHintTooltip
+                  title="Расчётная стоимость"
+                  details={[
+                    { label: 'Вход:', value: `$${inputCost.toFixed(4)}` },
+                    { label: 'Выход:', value: `$${outputCost.toFixed(4)}` },
+                    { label: 'Итого:', value: `$${totalCost.toFixed(4)}` },
+                  ]}
+                >
+                  <span className={styles.historyNumeric}>
+                    ${totalCost.toFixed(4)}
+                  </span>
+                </HistoryHintTooltip>
               );
             },
           };
@@ -671,10 +1021,12 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                         <span className={tooltipStyles.tooltipTitle}>
                           Время выполнения
                         </span>
-                        <div className={tooltipStyles.tooltipRow}>
-                          <span className={tooltipStyles.tooltipLabel}>Часы:</span>
-                          <span className={tooltipStyles.tooltipValue}>{hours}</span>
-                        </div>
+                        {hours > 0 && (
+                          <div className={tooltipStyles.tooltipRow}>
+                            <span className={tooltipStyles.tooltipLabel}>Часы:</span>
+                            <span className={tooltipStyles.tooltipValue}>{hours}</span>
+                          </div>
+                        )}
                         <div className={tooltipStyles.tooltipRow}>
                           <span className={tooltipStyles.tooltipLabel}>Минуты:</span>
                           <span className={tooltipStyles.tooltipValue}>{minutes}</span>
@@ -718,17 +1070,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
           return {
             ...column,
             render: (item: PushEvaluationHistoryItem) => (
-              <HistoryHintTooltip
-                title="Обновлено"
-                details={[{
-                  label: 'Дата и время:',
-                  value: formatPushDateTime(item.updatedAt, 'medium'),
-                }]}
-              >
-                <span className={styles.historyCellText}>
-                  {formatPushDateTime(item.updatedAt, 'short')}
-                </span>
-              </HistoryHintTooltip>
+              <DateCell date={item.updatedAt} includeTime />
             ),
           };
         default:
@@ -1173,6 +1515,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
               getAdditionalContextMenuItems={getHistoryActionItems}
               sortState={sortState}
               onSort={handleSort}
+              onMoveColumn={moveColumn}
               pagination={false}
               emptyMessage={filtersActive
                 ? 'На текущей странице по заданным параметрам ничего не найдено.'

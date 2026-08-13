@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   validateDraft: vi.fn(),
   abandonDraft: vi.fn(),
   publishDraft: vi.fn(),
+  previewFormula: vi.fn(),
   listVersions: vi.fn(),
   getVersion: vi.fn(),
   makeDefault: vi.fn(),
@@ -55,6 +56,7 @@ vi.mock('./pushProfileApi', () => ({
   validatePushProfileDraft: mocks.validateDraft,
   abandonPushProfileDraft: mocks.abandonDraft,
   publishPushProfileDraft: mocks.publishDraft,
+  previewPushProfileScoreFormula: mocks.previewFormula,
   listPushProfileVersions: mocks.listVersions,
   getPushProfileVersion: mocks.getVersion,
   makeDefaultPushProfileVersion: mocks.makeDefault,
@@ -265,6 +267,34 @@ describe('PushProfileWorkspace', () => {
     }));
     mocks.getPublication.mockRejectedValue({ status: 404 });
     mocks.getDefault.mockRejectedValue({ status: 404 });
+    mocks.previewFormula.mockImplementation((
+      _project: string,
+      formula: NonNullable<PushProfileForm['scoreFormula']>,
+      evaluatorScores: Record<string, number>,
+    ) => Promise.resolve({
+      contractVersion: 'push-score-formula-preview-v1',
+      engineVersion: 'push-weighted-group-score-v1',
+      formulaDigest: 'a'.repeat(64),
+      score: evaluatorScores.TOV_TITLE_LENGTH ?? 0.75,
+      displayScore: (evaluatorScores.TOV_TITLE_LENGTH ?? 0.75) * 100,
+      bandCode: 'HIGH',
+      groups: formula.groups.map(group => ({
+        groupId: group.groupId,
+        label: group.label,
+        configuredWeight: group.weight,
+        score: evaluatorScores.TOV_TITLE_LENGTH ?? 0.75,
+        displayScore: (evaluatorScores.TOV_TITLE_LENGTH ?? 0.75) * 100,
+        weightedContribution: evaluatorScores.TOV_TITLE_LENGTH ?? 0.75,
+      })),
+      evaluators: formula.evaluatorWeights.map(weight => ({
+        evaluatorCode: weight.evaluatorCode,
+        evaluatorVersionId: weight.evaluatorVersionId,
+        groupId: weight.groupId,
+        rawScore: evaluatorScores[weight.evaluatorCode] ?? 0.75,
+        effectiveWeight: 1,
+        weightedContribution: evaluatorScores[weight.evaluatorCode] ?? 0.75,
+      })),
+    }));
   });
 
   afterEach(() => {
@@ -449,6 +479,70 @@ describe('PushProfileWorkspace', () => {
     expect(screen.queryByRole('heading', { name: 'Правила Tone of Voice' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Быстрая проверка|Полная калибровка/i })).toBeNull();
     expect(screen.getByText(/выберите проверки и их точные версии/i)).toBeTruthy();
+  });
+
+  it('builds and saves a typed numeric score formula with exact evaluator pins', async () => {
+    mocks.updateDraft.mockImplementation((
+      _project: string,
+      _draft: string,
+      _etag: string,
+      submittedForm: PushProfileForm,
+    ) => Promise.resolve({
+      resource: { ...draft(2), form: submittedForm },
+      etag: '"push-profile-draft-v1-2"',
+    }));
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Настроить числовую формулу',
+    }));
+
+    expect(screen.getByText(/Двухуровневое средневзвешенное/)).toBeTruthy();
+    expect(screen.getAllByText('100%', { selector: 'strong' })).toHaveLength(2);
+    expect(screen.getByText('TOV_TITLE_LENGTH', { selector: 'code' })).toBeTruthy();
+    expect((screen.getByRole('spinbutton', {
+      name: 'Вес проверки TOV_TITLE_LENGTH',
+    }) as HTMLInputElement).value).toBe('100');
+    await waitFor(() => expect(mocks.previewFormula).toHaveBeenCalledWith(
+      projectId,
+      expect.objectContaining({ schemaVersion: 'push-profile-score-formula-v2' }),
+      { TOV_TITLE_LENGTH: 0.75 },
+    ));
+    expect(await screen.findByText('Итог backend: 75')).toBeTruthy();
+    expect(screen.getByText(`Digest: ${'a'.repeat(64)}`)).toBeTruthy();
+
+    fireEvent.change(screen.getByRole('spinbutton', {
+      name: 'Минимальное покрытие формулы',
+    }), { target: { value: '0.8' } });
+    fireEvent.change(screen.getByRole('textbox', {
+      name: 'Название группы QUALITY',
+    }), { target: { value: 'Качество сообщения' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить всё' }));
+
+    await waitFor(() => expect(mocks.updateDraft).toHaveBeenCalledTimes(1));
+    const savedForm = mocks.updateDraft.mock.calls[0][3] as PushProfileForm;
+    expect(savedForm.scoreFormula).toEqual(expect.objectContaining({
+      schemaVersion: 'push-profile-score-formula-v2',
+      reducer: 'WEIGHTED_MEAN',
+      minimumCoverage: 0.8,
+      missingResultPolicy: 'EXCLUDE_WITH_COVERAGE',
+    }));
+    expect(savedForm.scoreFormula?.groups).toEqual([{
+      groupId: 'QUALITY', label: 'Качество сообщения', weight: 100, order: 0,
+    }]);
+    expect(savedForm.scoreFormula?.evaluatorWeights).toEqual([{
+      evaluatorCode: 'TOV_TITLE_LENGTH',
+      evaluatorVersionId: deterministicVersionId,
+      groupId: 'QUALITY',
+      weight: 100,
+    }]);
+    expect(savedForm.scoreFormula?.displayBands.map(band => band.bandCode))
+      .toEqual(['LOW', 'MEDIUM', 'HIGH']);
   });
 
   it('allows editing but blocks publication without the separate publication permission', async () => {

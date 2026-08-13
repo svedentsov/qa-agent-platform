@@ -52,6 +52,9 @@ import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
 import com.svedentsov.qa.agentops.domain.scoring.service.VerdictResolver;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -79,6 +82,7 @@ import java.time.Duration;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -359,7 +363,7 @@ class PushEvaluationLifecyclePostgresTest {
     }
 
     @Test
-    void standaloneV1StartUsesTheExactEvaluatorPublication()
+    void standaloneNumericStartUsesTheExactEvaluatorPublication()
             throws SQLException {
         UUID runId = UUID.randomUUID();
         UUID profileId = UUID.randomUUID();
@@ -382,9 +386,7 @@ class PushEvaluationLifecyclePostgresTest {
                 Map.of(),
                 "evaluator-version:50000000-0000-0000-0000-000000000004:1",
                 "b".repeat(64),
-                com.svedentsov.qa.pushquality.domain
-                        .PushEvaluatorPromptContracts.RuntimeConfiguration
-                        .DEFAULT_LLM
+                numericRuntime()
         );
         var bindings = List.of(binding);
         var publication = new com.svedentsov.qa.pushquality.application
@@ -1268,6 +1270,103 @@ class PushEvaluationLifecyclePostgresTest {
     }
 
     @Test
+    void unavailableNumericAuditCompletesWithoutAgentOpsPublication()
+            throws SQLException {
+        fenceOutstandingWorkerJobs();
+        UUID runId = UUID.randomUUID();
+        Instant uploadedAt = databaseClock().minusSeconds(60);
+        repository.insertDraft(draft(runId, uploadedAt), 48L).block();
+        repository.start(startCommitWithRunScopedIdempotency(
+                runId,
+                uploadedAt.plusSeconds(10),
+                "a",
+                "b"
+        )).block();
+
+        ClaimedJob validating = workRepository.claimNext(
+                "worker-numeric-unavailable-validate",
+                uploadedAt.plusSeconds(11),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(workRepository.advance(
+                validating,
+                StageOutcome.progressed(1, 1, 0, 0, "CSV_VALIDATED"),
+                RunStatus.EVALUATING,
+                databaseClock()
+        ).block()).isTrue();
+
+        ClaimedJob evaluating = workRepository.claimNext(
+                "worker-numeric-unavailable-evaluate",
+                uploadedAt.plusSeconds(13),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(workRepository.advance(
+                evaluating,
+                StageOutcome.progressed(1, 1, 1, 1, "RULES_EVALUATED"),
+                RunStatus.AGGREGATING,
+                databaseClock()
+        ).block()).isTrue();
+
+        ClaimedJob aggregating = workRepository.claimNext(
+                "worker-numeric-unavailable-aggregate",
+                uploadedAt.plusSeconds(15),
+                Duration.ofMinutes(2)
+        ).block();
+        String formulaDigest = "f".repeat(64);
+        AuditScoreSnapshot snapshot = new AuditScoreSnapshot(
+                "push-audit-score-formula-result-v1",
+                "push-weighted-group-score-v1",
+                formulaDigest,
+                ScoreState.UNAVAILABLE,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                null,
+                null,
+                1,
+                0,
+                1,
+                1,
+                List.of()
+        );
+        StageOutcome unavailable = new StageOutcome(
+                1,
+                1,
+                1,
+                1,
+                null,
+                null,
+                "VERDICT_UNAVAILABLE",
+                Map.of(),
+                snapshot
+        );
+        assertThat(workRepository.advance(
+                aggregating,
+                unavailable,
+                RunStatus.COMPLETED,
+                databaseClock()
+        ).block()).isTrue();
+
+        Run completed = repository.findById(runId).block();
+        assertThat(completed).isNotNull();
+        assertThat(completed.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(completed.totalScore()).isNull();
+        assertThat(completed.verdict()).isNull();
+        assertThat(text("""
+                SELECT score_formula_engine_version || ':'
+                       || score_formula_digest
+                  FROM push_evaluation_runs
+                 WHERE id = '%s'
+                """.formatted(runId)))
+                .isEqualTo("push-weighted-group-score-v1:" + formulaDigest);
+        assertThat(count("push_agentops_publication_outbox", runId)).isZero();
+    }
+
+    @Test
     void cooperativePauseResumesTheSameRunFromItsDurableCheckpoint()
             throws SQLException {
         fenceOutstandingWorkerJobs();
@@ -1279,7 +1378,8 @@ class PushEvaluationLifecyclePostgresTest {
                 uploadedAt.plusSeconds(10),
                 "a",
                 "b",
-                "c"
+                runId.toString().replace("-", "")
+                    + runId.toString().replace("-", "")
         )).block();
 
         ClaimedJob validating = workRepository.claimNext(
@@ -2551,7 +2651,9 @@ class PushEvaluationLifecyclePostgresTest {
                 inputHashCharacter.repeat(64),
                 configHashCharacter.repeat(64),
                 UUID.randomUUID(),
-                idempotencyCharacter.repeat(64),
+                idempotencyCharacter.length() == 64
+                    ? idempotencyCharacter
+                    : idempotencyCharacter.repeat(64),
                 startedAt
         );
     }
@@ -2736,9 +2838,7 @@ class PushEvaluationLifecyclePostgresTest {
                 Map.of(),
                 "evaluator-version:50000000-0000-0000-0000-000000000004:1",
                 "b".repeat(64),
-                com.svedentsov.qa.pushquality.domain
-                        .PushEvaluatorPromptContracts.RuntimeConfiguration
-                        .DEFAULT_LLM
+                numericRuntime()
         ));
         var runtime = com.svedentsov.qa.pushquality.domain
                 .PushEvaluatorProfileContracts.RuntimeConfiguration
@@ -2759,6 +2859,46 @@ class PushEvaluationLifecyclePostgresTest {
                 bindings,
                 runtime,
                 publishedAt
+        );
+    }
+
+    private static PushEvaluatorPromptContracts.RuntimeConfiguration
+            numericRuntime() {
+        var scale = new PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.CURRENT_VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                PushEvaluatorPromptContracts.ScoreScaleMode.CONTINUOUS,
+                List.of(),
+                List.of(
+                        new PushEvaluatorPromptContracts.ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Низко",
+                                "Критерий не выполнен"
+                        ),
+                        new PushEvaluatorPromptContracts.ScoreAnchor(
+                                new BigDecimal("0.5"),
+                                "Частично",
+                                "Критерий выполнен частично"
+                        ),
+                        new PushEvaluatorPromptContracts.ScoreAnchor(
+                                BigDecimal.ONE,
+                                "Высоко",
+                                "Критерий выполнен"
+                        )
+                )
+        );
+        return new PushEvaluatorPromptContracts.RuntimeConfiguration(
+                PushEvaluatorPromptContracts.RuntimeConfiguration.NUMERIC_VERSION,
+                PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+                PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new PushEvaluatorPromptContracts.OutputConfiguration(
+                        PushEvaluatorPromptContracts.OutputConfiguration
+                                .NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        false,
+                        scale
+                ),
+                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
         );
     }
 
@@ -2836,7 +2976,8 @@ class PushEvaluationLifecyclePostgresTest {
         if (!java.util.Set.of(
                 "push_evaluation_jobs",
                 "push_evaluation_state_events",
-                "push_semantic_execution_approvals"
+                "push_semantic_execution_approvals",
+                "push_agentops_publication_outbox"
         ).contains(table)) {
             throw new IllegalArgumentException("Unexpected table");
         }

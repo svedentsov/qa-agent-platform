@@ -106,6 +106,53 @@ class DirectRagEvidenceCommitServiceTest {
     }
 
     @Test
+    void legacyNumericIndexVersionFallsBackToPinnedSourceRegistryLineage() {
+        Fixture fixture = fixture();
+        SourceCitation citation = new SourceCitation(
+                fixture.source().displayName(),
+                "Founded in 2005.",
+                Map.of(
+                        "doc_type", "knowledge_page",
+                        "version_id", 5,
+                        "source_version", 5,
+                        "index_version_id", 5
+                ),
+                "kb::page-id:p0:c0",
+                0.91f
+        );
+        when(idSource.next("direct-rag-run")).thenReturn(fixture.runId());
+        when(idSource.next("direct-rag-tool-call")).thenReturn(fixture.toolCallId());
+        when(sourceResolution.resolveForEvidence(any())).thenReturn(Mono.just(fixture.source()));
+        when(evidenceLedger.appendAuthorizedBatch(any())).thenAnswer(invocation -> {
+            List<AgentRuntimeAuthorizedEvidenceAppend> batch = invocation.getArgument(0);
+            return Mono.just(List.of(record(
+                    fixture,
+                    batch.getFirst().draft(),
+                    UUID.fromString("c77ebf4c-6ad3-4e4d-bfc1-f7da34fe59bf")
+            )));
+        });
+
+        StepVerifier.create(service.prepare(fixture.accepted(), fixture.taskId(), List.of(citation)))
+                .assertNext(prepared -> {
+                    assertThat(prepared.evidenceIds()).hasSize(1);
+                    assertThat(prepared.sourceCitations()).singleElement()
+                            .satisfies(projected -> assertThat(projected.metadata())
+                                    .containsEntry("sourceId", fixture.source().sourceId().toString())
+                                    .containsEntry("versionId", fixture.source().versionId().toString())
+                                    .containsEntry("contentHash", fixture.source().contentHash())
+                                    .doesNotContainKey("version_id"));
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<SourceEvidenceResolution.Request> request =
+                ArgumentCaptor.forClass(SourceEvidenceResolution.Request.class);
+        verify(sourceResolution).resolveForEvidence(request.capture());
+        assertThat(request.getValue().explicitSourceId()).isEqualTo(fixture.source().sourceId());
+        assertThat(request.getValue().explicitVersionId()).isEqualTo(fixture.source().versionId());
+        verify(evidenceLedger).appendAuthorizedBatch(any());
+    }
+
+    @Test
     void agentRegistryTurnIgnoresSessionMemoryCitationsWhenCommittingSelectedSources() {
         Fixture fixture = fixture();
         SourceCitation selectedSource = new SourceCitation(

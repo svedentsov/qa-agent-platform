@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.RendererConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateExample;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
 
 import org.springframework.stereotype.Component;
 
@@ -21,6 +23,14 @@ public final class PushEvaluatorTemplateRenderer {
     public static final String VERSION = "push-evaluator-template-renderer-v2";
 
     public String render(String evaluatorCode, TemplateContent content) {
+        return render(evaluatorCode, content, null);
+    }
+
+    public String render(
+        String evaluatorCode,
+        TemplateContent content,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
         String code = com.svedentsov.qa.pushquality.domain
             .PushEvaluatorTemplateContracts.evaluatorCode(evaluatorCode);
         Objects.requireNonNull(content, "content");
@@ -30,6 +40,17 @@ public final class PushEvaluatorTemplateRenderer {
             );
         }
         RendererConfiguration configuration = content.rendererConfiguration();
+        if (content.numeric()) {
+            return renderNumeric(
+                code,
+                content,
+                configuration,
+                Objects.requireNonNull(
+                    runtimeConfiguration,
+                    "numeric template runtimeConfiguration"
+                )
+            );
+        }
         Map<String, String> values = new LinkedHashMap<>();
         values.put("evaluatorCode", code);
         values.put("objective", content.objective());
@@ -61,6 +82,64 @@ public final class PushEvaluatorTemplateRenderer {
         return substitute(configuration.promptTemplate(), values).strip();
     }
 
+    private static String renderNumeric(
+        String evaluatorCode,
+        TemplateContent content,
+        RendererConfiguration configuration,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
+        var scoreScale = runtimeConfiguration.output().scoreScale();
+        if (!RuntimeConfiguration.NUMERIC_VERSION.equals(
+            runtimeConfiguration.configurationVersion()
+        ) || scoreScale == null) {
+            throw new IllegalArgumentException(
+                "Numeric template requires an anchored numeric runtime"
+            );
+        }
+        var rubric = content.numericRubric();
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("evaluatorCode", evaluatorCode);
+        values.put("judgeRole", rubric.judgeRole());
+        values.put("metricDefinition", rubric.metricDefinition());
+        values.put("allowedInputs", list(
+            configuration,
+            rubric.allowedInputs()
+        ));
+        values.put("applicability", list(
+            configuration,
+            content.applicability()
+        ));
+        values.put("procedure", list(configuration, rubric.procedure()));
+        values.put("highScoreCriteria", list(
+            configuration,
+            rubric.highScoreCriteria()
+        ));
+        values.put("lowScoreCriteria", list(
+            configuration,
+            rubric.lowScoreCriteria()
+        ));
+        values.put("reasonPolicy", rubric.reasonPolicy());
+        values.put("evidencePolicy", rubric.evidencePolicy());
+        values.put("exclusions", list(
+            configuration,
+            content.exclusions()
+        ));
+        values.put("exceptions", list(
+            configuration,
+            content.exceptions()
+        ));
+        values.put("requiredContext", list(
+            configuration,
+            content.requiredContext()
+        ));
+        values.put("anchors", anchors(
+            configuration,
+            scoreScale.anchors()
+        ));
+        values.put("examples", examples(configuration, content.examples()));
+        return substitute(configuration.promptTemplate(), values).strip();
+    }
+
     private static String list(
         RendererConfiguration configuration,
         List<String> values
@@ -88,6 +167,20 @@ public final class PushEvaluatorTemplateRenderer {
             .collect(java.util.stream.Collectors.joining("\n"));
     }
 
+    private static String anchors(
+        RendererConfiguration configuration,
+        List<ScoreAnchor> values
+    ) {
+        return values.stream().map(anchor -> substitute(
+            configuration.anchorTemplate(),
+            Map.of(
+                "value", anchor.value().toPlainString(),
+                "label", escaped(anchor.label()),
+                "description", escaped(anchor.description())
+            )
+        )).collect(java.util.stream.Collectors.joining("\n"));
+    }
+
     private static String example(
         RendererConfiguration configuration,
         TemplateExample example
@@ -105,17 +198,25 @@ public final class PushEvaluatorTemplateRenderer {
                 )
             ))
             .collect(java.util.stream.Collectors.joining());
-        return substitute(configuration.exampleTemplate(), Map.of(
-            "kind", example.kind().name(),
-            "title", escaped(example.title()),
-            "description", escaped(example.description()),
-            "context", context,
-            "expectedOutcome", example.expectedOutcome().name(),
-            "reasonCodes", example.expectedReasonCodes().stream()
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("kind", example.kind().name());
+        values.put("title", escaped(example.title()));
+        values.put("description", escaped(example.description()));
+        values.put("context", context);
+        values.put("evidence", evidence);
+        if (example.expectedScore() != null) {
+            values.put(
+                "expectedScore",
+                example.expectedScore().toPlainString()
+            );
+            values.put("expectedReason", escaped(example.expectedReason()));
+        } else {
+            values.put("expectedOutcome", example.expectedOutcome().name());
+            values.put("reasonCodes", example.expectedReasonCodes().stream()
                 .map(Enum::name)
-                .collect(java.util.stream.Collectors.joining(", ")),
-            "evidence", evidence
-        ));
+                .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        return substitute(configuration.exampleTemplate(), values);
     }
 
     private static String exampleContext(

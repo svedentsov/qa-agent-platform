@@ -671,17 +671,6 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         }
     }
 
-    private Json json(Object value) {
-        try {
-            return Json.of(objectMapper.writeValueAsString(value));
-        } catch (Exception error) {
-            throw new IllegalStateException(
-                "Could not serialize Push Quality payload",
-                error
-            );
-        }
-    }
-
     private static SelectedCorrection selectedCorrection(
         io.r2dbc.spi.Row row
     ) {

@@ -178,7 +178,8 @@ public final class PushEvaluationPersistenceContracts {
         Instant retentionDeadline,
         SemanticCachePolicy cachePolicy,
         SemanticVersionSnapshot versions,
-        ProfileRuntimeSnapshot profileRuntime
+        ProfileRuntimeSnapshot profileRuntime,
+        String campaignContext
     ) {
 
         public BatchSemanticContext {
@@ -203,6 +204,34 @@ public final class PushEvaluationPersistenceContracts {
             );
             Objects.requireNonNull(cachePolicy, "cachePolicy");
             Objects.requireNonNull(versions, "versions");
+            campaignContext = boundedNullable(
+                campaignContext,
+                "campaignContext",
+                2_000
+            );
+        }
+
+        public BatchSemanticContext(
+            UUID approvalId,
+            String campaignType,
+            String locale,
+            String platformProfileVersion,
+            Instant retentionDeadline,
+            SemanticCachePolicy cachePolicy,
+            SemanticVersionSnapshot versions,
+            ProfileRuntimeSnapshot profileRuntime
+        ) {
+            this(
+                approvalId,
+                campaignType,
+                locale,
+                platformProfileVersion,
+                retentionDeadline,
+                cachePolicy,
+                versions,
+                profileRuntime,
+                null
+            );
         }
 
         public BatchSemanticContext(
@@ -222,8 +251,28 @@ public final class PushEvaluationPersistenceContracts {
                 retentionDeadline,
                 cachePolicy,
                 versions,
+                null,
                 null
             );
+        }
+
+        private static String boundedNullable(
+            String value,
+            String name,
+            int maxLength
+        ) {
+            String normalized = value == null || value.isBlank()
+                ? null
+                : value.trim();
+            if (normalized != null && normalized.codePointCount(
+                0,
+                normalized.length()
+            ) > maxLength) {
+                throw new IllegalArgumentException(
+                    name + " exceeds " + maxLength + " characters"
+                );
+            }
+            return normalized;
         }
     }
 
@@ -420,7 +469,8 @@ public final class PushEvaluationPersistenceContracts {
     public record BatchFacts(
         List<BatchRow> rows,
         int partialFailureCount,
-        int batchThreshold
+        int batchThreshold,
+        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
     ) {
 
         public BatchFacts {
@@ -438,7 +488,15 @@ public final class PushEvaluationPersistenceContracts {
             List<BatchRow> rows,
             int partialFailureCount
         ) {
-            this(rows, partialFailureCount, 0);
+            this(rows, partialFailureCount, 0, null);
+        }
+
+        public BatchFacts(
+            List<BatchRow> rows,
+            int partialFailureCount,
+            int batchThreshold
+        ) {
+            this(rows, partialFailureCount, batchThreshold, null);
         }
     }
 

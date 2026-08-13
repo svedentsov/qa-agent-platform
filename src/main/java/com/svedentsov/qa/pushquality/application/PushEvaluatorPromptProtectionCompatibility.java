@@ -24,8 +24,6 @@ final class PushEvaluatorPromptProtectionCompatibility {
             && current.modelBindingVersion().equals(
             stored.modelBindingVersion()
         )
-            && current.allowedVariables().equals(stored.allowedVariables())
-            && current.maximumCharacters() == stored.maximumCharacters()
-            && current.tokenBudget() == stored.tokenBudget();
+            && current.allowedVariables().equals(stored.allowedVariables());
     }
 }

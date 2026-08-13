@@ -1202,6 +1202,57 @@ describe('PushQualityRowPage', () => {
     );
   });
 
+  it('renders a numeric v2 evaluator on the legacy row URL without losing its reason', async () => {
+    const evaluatorMetrics = structuredClone(detail.displayMetrics);
+    evaluatorMetrics.evaluatorResults = [{
+      evaluatorCode: 'CUSTOM_RELEVANCE',
+      evaluatorVersionId: '80000000-0000-0000-0000-000000000002',
+      evaluatorVersion: 2,
+      definitionDigest: 'd'.repeat(64),
+      familyCode: 'CONTENT_QUALITY',
+      taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+      status: 'COMPLETED',
+      applicable: true,
+      resultSchemaVersion: 'push-evaluator-result-envelope-v2',
+      outcomeCode: null,
+      safeSummaryCode: 'NUMERIC_SCORE_AVAILABLE',
+      score: 75,
+      scoreContribution: 30,
+      penaltyContribution: null,
+      decisionAuthority: 'ADVISORY_ONLY',
+      rawScore: 0.75,
+      reason: 'Сообщение в основном соответствует критерию.',
+      evidence: [{ field: 'TITLE', quote: 'Скидка для клиента', occurrence: 1 }],
+      scoreScaleVersion: 'push-evaluator-score-scale-v1',
+      applicability: 'APPLICABLE',
+      executionStatus: 'COMPLETED',
+      scoreGroupId: 'CONTENT',
+      configuredFormulaWeight: 0.4,
+      effectiveFormulaWeight: 0.4,
+      weightedFormulaContribution: 0.3,
+    }];
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      displayMetrics: evaluatorMetrics,
+    });
+    renderPage();
+
+    expect(await screen.findByText('75 / 100')).toBeTruthy();
+    const auditTrigger = screen.getByRole('button', {
+      name: /Детали результата CUSTOM_RELEVANCE:/,
+    });
+    expect(auditTrigger.textContent).toContain(
+      'Сообщение в основном соответствует критерию.',
+    );
+    fireEvent.click(auditTrigger);
+    const auditSurface = await screen.findByRole('group', {
+      name: 'Детали результата CUSTOM_RELEVANCE',
+    });
+    expect(within(auditSurface).getByText('Оценка 75 из 100')).toBeTruthy();
+    expect(within(auditSurface).getByText('CONTENT')).toBeTruthy();
+    expect(within(auditSurface).getByText(/TITLE: «Скидка для клиента»/)).toBeTruthy();
+  });
+
   it.each([
     [409, 'ACTIVE_EVALUATION', /выполняется или завершилась другая переоценка/],
     [410, 'SOURCE_EXPIRED', /удалён по политике хранения/],

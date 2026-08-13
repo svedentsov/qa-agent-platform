@@ -9,6 +9,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
@@ -104,12 +105,32 @@ public final class PushSemanticPrivatePayloadCodec {
                     LanguageRelationOutput.class
                 );
                 case TONE_SAFETY_CLASSIFY -> mapper.treeToValue(payload, ToneSafetyOutput.class);
-                case CONFIGURABLE_EVALUATOR_EXECUTE -> mapper.treeToValue(payload, ConfigurableEvaluatorOutput.class);
+                case CONFIGURABLE_EVALUATOR_EXECUTE ->
+                    decodeConfigurableEvaluatorOutput(payload);
                 case FINDING_VERIFY -> mapper.treeToValue(payload, FindingVerifyOutput.class);
             };
         } catch (Exception exception) {
             throw invalidPayload(exception);
         }
+    }
+
+    private PushSemanticTaskOutput decodeConfigurableEvaluatorOutput(
+        JsonNode payload
+    ) throws Exception {
+        String schemaVersion = text(payload, "schemaVersion");
+        return switch (schemaVersion) {
+            case "configurable-evaluator-v1" -> mapper.treeToValue(
+                payload,
+                ConfigurableEvaluatorOutput.class
+            );
+            case "configurable-evaluator-score-v2" -> mapper.treeToValue(
+                payload,
+                ConfigurableEvaluatorScoreOutput.class
+            );
+            default -> throw new IllegalArgumentException(
+                "configurable evaluator output schema is invalid"
+            );
+        };
     }
 
     private FindingVerifyTaskInput decodeVerification(

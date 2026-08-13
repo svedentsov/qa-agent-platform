@@ -225,6 +225,7 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
     <div 
       ref={containerRef}
       className={`${styles.miniProgress} ${className}`}
+      data-table-cell-tooltip-owner="true"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >

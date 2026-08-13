@@ -9,15 +9,22 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.R
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileScorePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditRowScore;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
@@ -102,6 +109,43 @@ public final class PushEvaluationAggregator {
     }
 
     /**
+     * Applies an already frozen v2 formula snapshot. A provisional score may
+     * remain visible when coverage is incomplete, but it cannot grant an
+     * automatic PASS.
+     */
+    public RowDecision aggregateNumericEvaluatorRow(
+        RowInput input,
+        RowScoreSnapshot snapshot
+    ) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        if (snapshot.score() == null) {
+            throw new IllegalArgumentException(
+                "numeric row score is unavailable"
+            );
+        }
+        Map<String, BigDecimal> dimensions = new LinkedHashMap<>();
+        snapshot.groups().stream()
+            .filter(group -> group.score() != null)
+            .forEach(group -> dimensions.put(
+                group.groupId().toLowerCase(java.util.Locale.ROOT),
+                group.score().multiply(BigDecimal.valueOf(100))
+            ));
+        var softScore = new com.svedentsov.qa.pushquality.domain
+            .PushEvaluationAggregationContracts.SoftScore(
+            snapshot.score().multiply(BigDecimal.valueOf(100)),
+            dimensions,
+            snapshot.engineVersion()
+        );
+        return aggregateRow(
+            input,
+            softScore,
+            REVIEW_THRESHOLD,
+            PASS_THRESHOLD,
+            snapshot.state() != ScoreState.COMPLETE
+        );
+    }
+
+    /**
      * A configurable threshold may tune non-zero scores, but it cannot turn
      * an applicable violation or missing evaluator result into an automatic
      * pass. Non-applicable evaluations are explicitly excluded.
@@ -112,7 +156,9 @@ public final class PushEvaluationAggregator {
         return result.applicable()
             && (result.status() != EvaluatorResultStatus.COMPLETED
             || result.score() == null
-            || result.score().signum() == 0);
+            || EvaluatorResultEnvelope.RESULT_SCHEMA_VERSION.equals(
+            result.resultSchemaVersion()
+        ) && result.score().signum() == 0);
     }
 
     RowDecision requireReview(RowDecision decision) {
@@ -224,12 +270,30 @@ public final class PushEvaluationAggregator {
                 case PASS -> passed++;
             }
         }
-        BigDecimal totalScore = scoreTotal.divide(
-            BigDecimal.valueOf(input.rows().size()),
-            3,
-            RoundingMode.HALF_UP
-        );
-        if (totalScore.compareTo(BigDecimal.valueOf(batchThreshold)) < 0) {
+        AuditScoreSnapshot scoreSnapshot = input.scoreFormula() == null
+            ? null
+            : PushNumericScoreFormulaEngine.calculateAudit(
+                input.scoreFormula(),
+                input.rows().stream()
+                    .map(row -> new AuditRowScore(
+                        row.rowId(),
+                        row.scoreSnapshot()
+                    ))
+                    .toList()
+            );
+        BigDecimal totalScore = scoreSnapshot == null
+            ? scoreTotal.divide(
+                BigDecimal.valueOf(input.rows().size()),
+                3,
+                RoundingMode.HALF_UP
+            )
+            : scoreSnapshot.displayScore();
+        if (scoreSnapshot != null
+            && scoreSnapshot.state() != ScoreState.COMPLETE) {
+            verdict = Verdict.worst(verdict, Verdict.REVIEW);
+        }
+        if (totalScore != null
+            && totalScore.compareTo(BigDecimal.valueOf(batchThreshold)) < 0) {
             verdict = Verdict.worst(verdict, Verdict.REVIEW);
         }
         return new BatchDecision(
@@ -242,7 +306,8 @@ public final class PushEvaluationAggregator {
             passed,
             input.partialFailureCount(),
             THRESHOLD_VERSION,
-            HARD_GATE_POLICY_VERSION
+            HARD_GATE_POLICY_VERSION,
+            scoreSnapshot
         );
     }
 }

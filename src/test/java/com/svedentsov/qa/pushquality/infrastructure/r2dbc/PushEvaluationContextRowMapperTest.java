@@ -98,6 +98,7 @@ class PushEvaluationContextRowMapperTest {
         values.put("input_snapshot_json", Json.of(
                 OBJECT_MAPPER.writeValueAsString(Map.of(
                         "campaignType", "PROMOTIONAL",
+                        "campaignContext", "Три отправки за семь дней",
                         "locale", "ru-RU",
                         "platform", "ANDROID",
                         "semanticVersions", Map.of(
@@ -109,6 +110,7 @@ class PushEvaluationContextRowMapperTest {
                         "profileRuntime", profileRuntime
                 ))
         ));
+        values.put("campaign_context", "Три отправки за семь дней");
 
         var result = mapper.map(row(values));
 
@@ -140,6 +142,8 @@ class PushEvaluationContextRowMapperTest {
                 .isEqualTo(SemanticCachePolicy.ALLOW_REUSE);
         assertThat(result.batchSemantic().profileRuntime())
                 .isEqualTo(profileRuntime);
+        assertThat(result.batchSemantic().campaignContext())
+                .isEqualTo("Три отправки за семь дней");
         assertThat(result.batchSemantic().profileRuntime()
                 .evaluatorPublication().bindings()).hasSize(1);
     }

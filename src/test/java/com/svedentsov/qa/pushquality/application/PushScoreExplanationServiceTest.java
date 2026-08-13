@@ -10,6 +10,18 @@ import com.svedentsov.qa.pushquality.application
 import com.svedentsov.qa.pushquality.application.port.evaluation
         .PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditGroupScore;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayBand;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayRoundingMode;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.EvaluatorWeight;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.MissingResultPolicy;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.Reducer;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RoundingPolicy;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreGroup;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreState;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
         .TraceContentState;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -109,6 +121,44 @@ class PushScoreExplanationServiceTest {
                     assertThat(result.dimensions())
                             .extracting(dimension -> dimension.code())
                             .containsExactly("clarity", "brevity");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void numericExplanationUsesFrozenFormulaAndEvaluatorCellCoverage() {
+        Fixture fixture = fixture();
+        when(fixture.explanations.aggregate(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(numericAggregate()));
+
+        StepVerifier.create(fixture.service.explain(RUN_ID))
+                .assertNext(result -> {
+                    assertThat(result.contractVersion())
+                            .isEqualTo("push-score-explanation-v2");
+                    assertThat(result.totalScore())
+                            .isEqualByComparingTo("70");
+                    assertThat(result.recomputedTotalScore())
+                            .isEqualByComparingTo("70");
+                    assertThat(result.totalsMatch()).isTrue();
+                    assertThat(result.formulaCode())
+                            .isEqualTo("push-weighted-group-score-v1");
+                    assertThat(result.numericScore()).isNotNull();
+                    assertThat(result.numericScore().scoreState())
+                            .isEqualTo("INCOMPLETE");
+                    assertThat(result.numericScore().coverage())
+                            .isEqualByComparingTo("0.5");
+                    assertThat(result.numericScore().failedWeight())
+                            .isEqualByComparingTo("0.5");
+                    assertThat(result.numericScore().groups())
+                            .singleElement()
+                            .satisfies(group -> {
+                                assertThat(group.groupId())
+                                        .isEqualTo("QUALITY");
+                                assertThat(group.configuredWeightPercent())
+                                        .isEqualTo(100);
+                                assertThat(group.weightedContribution())
+                                        .isEqualByComparingTo("0.7");
+                            });
                 })
                 .verifyComplete();
     }
@@ -926,6 +976,102 @@ class PushScoreExplanationServiceTest {
                 base.inputTokens(),
                 base.outputTokens(),
                 base.latencyMillis()
+        );
+    }
+
+    private static ScoreAggregate numericAggregate() {
+        String digest = "f".repeat(64);
+        ScoreFormulaSnapshot formula = new ScoreFormulaSnapshot(
+                "push-profile-score-formula-snapshot-v1",
+                "push-weighted-group-score-v1",
+                new ScoreFormulaDefinition(
+                        "push-profile-score-formula-v2",
+                        Reducer.WEIGHTED_MEAN,
+                        List.of(new ScoreGroup(
+                                "QUALITY", "Quality", 100, 0
+                        )),
+                        List.of(new EvaluatorWeight(
+                                "CHECK_QUALITY",
+                                UUID.fromString(
+                                        "00000000-0000-0000-0000-000000000011"
+                                ),
+                                "QUALITY",
+                                100
+                        )),
+                        MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+                        new BigDecimal("0.75"),
+                        List.of(new DisplayBand(
+                                "GOOD",
+                                "Good",
+                                BigDecimal.ZERO,
+                                BigDecimal.ONE,
+                                "quality-good"
+                        )),
+                        new RoundingPolicy(
+                                DisplayRoundingMode.HALF_UP,
+                                1
+                        )
+                ),
+                digest
+        );
+        AuditScoreSnapshot audit = new AuditScoreSnapshot(
+                "push-audit-score-formula-result-v1",
+                "push-weighted-group-score-v1",
+                digest,
+                ScoreState.INCOMPLETE,
+                new BigDecimal("0.7"),
+                new BigDecimal("0.5"),
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                new BigDecimal("0.5"),
+                new BigDecimal("0.5"),
+                BigDecimal.ZERO,
+                new BigDecimal("70"),
+                null,
+                2,
+                2,
+                1,
+                0,
+                List.of(new AuditGroupScore(
+                        "QUALITY",
+                        100,
+                        new BigDecimal("0.7"),
+                        new BigDecimal("0.5"),
+                        BigDecimal.ONE,
+                        new BigDecimal("0.5"),
+                        new BigDecimal("0.5"),
+                        BigDecimal.ZERO,
+                        2
+                ))
+        );
+        ScoreAggregate base = baseAggregate();
+        return new ScoreAggregate(
+                base.runId(),
+                base.projectId(),
+                base.runStatus(),
+                new BigDecimal("70"),
+                "REVIEW",
+                2,
+                1,
+                2,
+                new BigDecimal("140"),
+                new BigDecimal("60"),
+                new BigDecimal("80"),
+                base.verdictCounts(),
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                formula.definition().schemaVersion(),
+                base.thresholdVersion(),
+                base.hardGatePolicyVersion(),
+                true,
+                base.semanticAttemptCount(),
+                base.completedSemanticAttemptCount(),
+                base.inputTokens(),
+                base.outputTokens(),
+                base.latencyMillis(),
+                formula,
+                audit
         );
     }
 

@@ -28,6 +28,47 @@ export const pushProfileFormErrors = (
   if (form.evaluatorBindings.some(binding => !binding.evaluatorVersionId)) {
     errors.push('Для каждой проверки выберите точную версию.');
   }
+  const formula = form.scoreFormula;
+  if (formula) {
+    const exactBindings = new Map(form.evaluatorBindings.map(binding => [
+      binding.evaluatorCode,
+      binding.evaluatorVersionId,
+    ]));
+    if (formula.evaluatorWeights.length !== exactBindings.size
+      || formula.evaluatorWeights.some(weight => (
+        exactBindings.get(weight.evaluatorCode) !== weight.evaluatorVersionId
+      ))) {
+      errors.push('Числовая формула должна включать точную версию каждой выбранной проверки.');
+    }
+    if (formula.groups.reduce((sum, group) => sum + group.weight, 0) !== 100) {
+      errors.push('Сумма весов групп должна быть равна 100%.');
+    }
+    for (const group of formula.groups) {
+      const members = formula.evaluatorWeights.filter(
+        weight => weight.groupId === group.groupId,
+      );
+      if (members.length === 0) {
+        errors.push(`Группа «${group.label}» не содержит проверок.`);
+      } else if (members.reduce((sum, member) => sum + member.weight, 0) !== 100) {
+        errors.push(`Сумма весов проверок в группе «${group.label}» должна быть равна 100%.`);
+      }
+    }
+    if (formula.minimumCoverage <= 0 || formula.minimumCoverage > 1) {
+      errors.push('Минимальное покрытие должно быть больше 0 и не больше 1.');
+    }
+    let expectedLower = 0;
+    for (const band of formula.displayBands) {
+      if (band.lowerInclusive !== expectedLower
+        || band.upperExclusive <= band.lowerInclusive) {
+        errors.push('Диапазоны оценки должны непрерывно покрывать интервал от 0 до 1.');
+        break;
+      }
+      expectedLower = band.upperExclusive;
+    }
+    if (expectedLower !== 1) {
+      errors.push('Диапазоны оценки должны заканчиваться значением 1.');
+    }
+  }
   return errors;
 };
 

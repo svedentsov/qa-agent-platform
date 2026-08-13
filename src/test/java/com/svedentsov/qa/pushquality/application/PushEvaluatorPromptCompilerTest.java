@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.knuddels.jtokkit.Encodings;
+import com.knuddels.jtokkit.api.EncodingType;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
         .IssueSeverity;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +93,20 @@ class PushEvaluatorPromptCompilerTest {
             assertThat(issue.code())
                     .isEqualTo("PROMPT_TOKEN_BUDGET_EXCEEDED");
         });
+    }
+
+    @Test
+    void acceptsOpikStylePromptsAboveTheLegacyTokenBudget() {
+        String prompt = "a_b-c.d/e:f;g,h!i?j ".repeat(100);
+        int tokens = Encodings.newDefaultEncodingRegistry()
+            .getEncoding(EncodingType.O200K_BASE.getName())
+            .orElseThrow()
+            .countTokens(prompt);
+
+        assertThat(tokens).isBetween(1_001, 2_000);
+        assertThat(compiler.lint(prompt)).noneMatch(issue ->
+            issue.severity() == IssueSeverity.ERROR
+        );
     }
 
     @Test

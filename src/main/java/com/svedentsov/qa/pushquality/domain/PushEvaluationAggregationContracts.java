@@ -2,6 +2,9 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -107,7 +110,8 @@ public final class PushEvaluationAggregationContracts {
     public record BatchRow(
         UUID rowId,
         BigDecimal softScore,
-        Verdict verdict
+        Verdict verdict,
+        RowScoreSnapshot scoreSnapshot
     ) {
 
         public BatchRow {
@@ -115,11 +119,20 @@ public final class PushEvaluationAggregationContracts {
             softScore = score(softScore, "softScore");
             Objects.requireNonNull(verdict, "verdict");
         }
+
+        public BatchRow(
+            UUID rowId,
+            BigDecimal softScore,
+            Verdict verdict
+        ) {
+            this(rowId, softScore, verdict, null);
+        }
     }
 
     public record BatchInput(
         List<BatchRow> rows,
-        int partialFailureCount
+        int partialFailureCount,
+        ScoreFormulaSnapshot scoreFormula
     ) {
 
         public BatchInput {
@@ -130,6 +143,13 @@ public final class PushEvaluationAggregationContracts {
             if (partialFailureCount < 0 || partialFailureCount > rows.size()) {
                 throw new IllegalArgumentException("invalid partial failure count");
             }
+        }
+
+        public BatchInput(
+            List<BatchRow> rows,
+            int partialFailureCount
+        ) {
+            this(rows, partialFailureCount, null);
         }
     }
 
@@ -143,11 +163,19 @@ public final class PushEvaluationAggregationContracts {
         int passedRows,
         int partialFailureCount,
         String thresholdVersion,
-        String hardGatePolicyVersion
+        String hardGatePolicyVersion,
+        AuditScoreSnapshot scoreSnapshot
     ) {
 
         public BatchDecision {
-            totalScore = score(totalScore, "totalScore");
+            if (totalScore == null && scoreSnapshot == null) {
+                throw new IllegalArgumentException(
+                    "legacy batch totalScore is required"
+                );
+            }
+            totalScore = totalScore == null
+                ? null
+                : score(totalScore, "totalScore");
             Objects.requireNonNull(verdict, "verdict");
             if (totalRows < 1
                 || blockedRows < 0
@@ -164,6 +192,42 @@ public final class PushEvaluationAggregationContracts {
                 hardGatePolicyVersion,
                 "hardGatePolicyVersion",
                 80
+            );
+            if (scoreSnapshot != null
+                && ((scoreSnapshot.displayScore() == null)
+                    != (totalScore == null)
+                || scoreSnapshot.displayScore() != null
+                    && scoreSnapshot.displayScore().compareTo(totalScore) != 0)) {
+                throw new IllegalArgumentException(
+                    "batch total must match numeric audit snapshot"
+                );
+            }
+        }
+
+        public BatchDecision(
+            BigDecimal totalScore,
+            Verdict verdict,
+            int totalRows,
+            int blockedRows,
+            int reviewRows,
+            int warningRows,
+            int passedRows,
+            int partialFailureCount,
+            String thresholdVersion,
+            String hardGatePolicyVersion
+        ) {
+            this(
+                totalScore,
+                verdict,
+                totalRows,
+                blockedRows,
+                reviewRows,
+                warningRows,
+                passedRows,
+                partialFailureCount,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                null
             );
         }
     }

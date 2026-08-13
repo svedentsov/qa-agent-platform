@@ -1,6 +1,7 @@
 package com.svedentsov.qa.shared.exception;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.shared.metrics.MetricService;
 import com.svedentsov.qa.shared.task.TaskNotFoundException;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
+import org.slf4j.MDC;
 import reactor.core.publisher.Mono;
 
 import java.io.IOException;
@@ -47,7 +49,7 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         // мы не можем изменить статус или заголовки. Просто логируем и закрываем поток.
         if (exchange.getResponse().isCommitted()) {
             if (!isClientAbortException(ex)) {
-                log.warn("Ошибка возникла после начала отправки ответа (Response Committed). Невозможно отправить JSON с ошибкой. Причина: {}", ex.getMessage());
+                log.warn("Ошибка возникла после начала отправки ответа (Response Committed). Невозможно отправить JSON с ошибкой. Причина: {}", ex.getMessage(), ex);
             }
             return Mono.error(ex); // Позволяем Reactor корректно закрыть соединение
         }
@@ -61,8 +63,18 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         problemDetail.setProperty("diagnosticReference", diagnosticReference);
 
         if (problemDetail.getStatus() >= 500) {
-            log.error("Произошла внутренняя ошибка сервера ({}), diagnosticReference={}:",
-                    problemDetail.getTitle(), diagnosticReference, ex);
+            String jsonPath = jsonMappingPath(ex);
+            if (jsonPath != null) {
+                MDC.put("jsonPath", jsonPath);
+            }
+            try {
+                log.error("Произошла внутренняя ошибка сервера ({}), diagnosticReference={}:",
+                        problemDetail.getTitle(), diagnosticReference, ex);
+            } finally {
+                if (jsonPath != null) {
+                    MDC.remove("jsonPath");
+                }
+            }
         } else if (!isClientAbortException(ex)) {
             StackTraceElement origin = ex.getStackTrace().length == 0 ? null : ex.getStackTrace()[0];
             log.warn("Ошибка обработки запроса ({}), failureType={}, failureOrigin={}, diagnosticReference={}",
@@ -90,6 +102,13 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     private ProblemDetail createProblemDetailForException(Throwable ex) {
+        if (hasJsonProcessingCause(ex)) {
+            return createProblemDetail(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Внутренняя ошибка сервера",
+                    "Произошла внутренняя ошибка сервера."
+            );
+        }
         if (ex instanceof WebExchangeBindException e) {
             String errors = e.getBindingResult().getFieldErrors().stream()
                     .map(error -> String.format("'%s': %s", error.getField(), error.getDefaultMessage()))
@@ -196,10 +215,37 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     private boolean isClientAbortException(Throwable ex) {
+        if (ex instanceof JsonProcessingException) {
+            return false;
+        }
         if (ex instanceof CancellationException || ex instanceof IOException) {
             return true;
         }
-        return ex.getCause() != null && (ex.getCause() instanceof CancellationException || ex.getCause() instanceof IOException);
+        return ex.getCause() != null && isClientAbortException(ex.getCause());
+    }
+
+    private boolean hasJsonProcessingCause(Throwable ex) {
+        if (ex instanceof JsonProcessingException) {
+            return true;
+        }
+        return ex.getCause() != null && hasJsonProcessingCause(ex.getCause());
+    }
+
+    private String jsonMappingPath(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            if (current instanceof JsonMappingException mappingException) {
+                String path = mappingException.getPath().stream()
+                        .map(reference -> reference.getFieldName() != null
+                                ? reference.getFieldName()
+                                : Integer.toString(reference.getIndex()))
+                        .filter(segment -> segment.matches("[A-Za-z0-9_]+"))
+                        .collect(Collectors.joining("."));
+                return path.isBlank() || path.length() > 128 ? null : path;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private AssistantErrorCode errorCode(Throwable error, int status) {

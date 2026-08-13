@@ -98,9 +98,14 @@ public class PostgresPushSourceRowSummaryRepository
                    THEN 'EXPIRED'
                    ELSE routed.row_source_state
                END AS effective_source_state,
-               CASE
-                   WHEN evaluation.id IS NULL THEN
-                       CASE
+                CASE
+                    WHEN content.id IS NULL
+                      OR content.content_visibility <> 'AVAILABLE'
+                      OR content.retention_deadline
+                         <= statement_timestamp()
+                    THEN 'EXPIRED'
+                    WHEN evaluation.id IS NULL THEN
+                        CASE
                            WHEN routed.route_source_state
                                <> 'AVAILABLE'
                            THEN 'EXPIRED'

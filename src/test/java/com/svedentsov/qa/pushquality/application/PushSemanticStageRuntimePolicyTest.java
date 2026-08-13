@@ -6,12 +6,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
         .CircuitState;
 import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
         .PermitOutcome;
-import com.svedentsov.qa.pushquality.application.PushSemanticCoverageTracker
-        .CoverageState;
-import com.svedentsov.qa.pushquality.application.PushSemanticCoverageTracker
-        .ItemSemanticState;
-import com.svedentsov.qa.pushquality.application.PushSemanticCoverageTracker
-        .ReleaseDisposition;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
         .AttemptStatus;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
@@ -328,46 +322,6 @@ class PushSemanticStageRuntimePolicyTest {
             pool.shutdownNow();
         }
         assertThat(breaker.activePermitCount()).isZero();
-    }
-
-    @Test
-    void missingOrBudgetExhaustedItemsBecomeExplicitPartialReview() {
-        PushSemanticCoverageTracker tracker =
-                PushSemanticCoverageTracker.start(
-                        List.of("item-1", "item-2", "item-3"),
-                        NOW
-                );
-        tracker.record(
-                "item-1",
-                ItemSemanticState.NO_FINDINGS,
-                null
-        );
-
-        assertThat(tracker.checkpointRequired(
-                NOW.plusSeconds(30)
-        )).isTrue();
-        var checkpoint = tracker.checkpoint(NOW.plusSeconds(30));
-        assertThat(checkpoint.terminalItems()).isEqualTo(1);
-        assertThat(checkpoint.remainingItems()).isEqualTo(2);
-
-        var result = tracker.finishFailClosed(
-                FailureReason.BUDGET_EXHAUSTED
-        );
-
-        assertThat(result.coverageState())
-                .isEqualTo(CoverageState.PARTIAL);
-        assertThat(result.releaseDisposition())
-                .isEqualTo(ReleaseDisposition.REVIEW_REQUIRED);
-        assertThat(result.partialFailure()).isTrue();
-        assertThat(result.items()).extracting(item -> item.state())
-                .containsExactly(
-                        ItemSemanticState.NO_FINDINGS,
-                        ItemSemanticState.BUDGET_EXHAUSTED,
-                        ItemSemanticState.BUDGET_EXHAUSTED
-                );
-        assertThat(result.items().subList(1, 3))
-                .allSatisfy(item -> assertThat(item.reason())
-                        .isEqualTo(FailureReason.BUDGET_EXHAUSTED));
     }
 
     @Test

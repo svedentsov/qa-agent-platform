@@ -2,7 +2,6 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.EvaluationProfileOption;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -64,7 +63,7 @@ public final class PushAuditTransportVersionService {
                 PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
                 "EVALUATION_PROFILE_NOT_FOUND"
             )))
-            .flatMap(profile -> require(expected, version(profile))));
+            .flatMap(ignored -> require(expected, ApiVersion.V1)));
     }
 
     public Flux<EvaluationProfileOption> profiles(
@@ -79,7 +78,7 @@ public final class PushAuditTransportVersionService {
                 projectId,
                 option.id()
             )
-            .map(profile -> version(profile) == expected)
+            .map(ignored -> ApiVersion.V1 == expected)
             .defaultIfEmpty(false));
     }
 
@@ -108,7 +107,7 @@ public final class PushAuditTransportVersionService {
             return Mono.just(ApiVersion.V1);
         }
         return runs.findPublishedProfile(run.projectId(), run.profileId())
-            .map(PushAuditTransportVersionService::version)
+            .map(ignored -> ApiVersion.V1)
             .switchIfEmpty(Mono.error(new NotFoundException(
                 RUN_NOT_FOUND
             )));
@@ -123,10 +122,6 @@ public final class PushAuditTransportVersionService {
                 error
             );
         }
-    }
-
-    private static ApiVersion version(PublishedProfile profile) {
-        return ApiVersion.V1;
     }
 
     private static Mono<Void> require(

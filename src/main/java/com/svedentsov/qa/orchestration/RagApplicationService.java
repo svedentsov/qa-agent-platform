@@ -49,7 +49,9 @@ import reactor.core.publisher.SignalType;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -816,7 +818,10 @@ public class RagApplicationService implements AssistantIntentHandler {
             case StreamingResponsePart.Sources value -> new AssistantStreamEvent.Sources(
                 value.sources() == null ? null : value.sources().stream().map(source ->
                     new AssistantSourceCitation(
-                        source.sourceName(), source.textSnippet(), source.metadata(), source.chunkId(),
+                        source.sourceName(),
+                        source.textSnippet(),
+                        transportMetadata(source.metadata()),
+                        source.chunkId(),
                         source.similarityScore() == null ? null : source.similarityScore().doubleValue()
                     )).toList(),
                 value.queryFormationHistory() == null ? null : value.queryFormationHistory().stream().map(step ->
@@ -829,6 +834,48 @@ public class RagApplicationService implements AssistantIntentHandler {
                 value.model(), value.totalTokens(), value.durationMs(), value.tokensPerSecond(),
                 value.tokenMetricsApplicable());
         };
+    }
+
+    /**
+     * A legacy index audit revision is numeric and intentionally has no Source Registry lineage.
+     * Do not expose its historical {@code version_id} alias as if it were a canonical version UUID;
+     * {@code source_version} and {@code index_version_id} retain the diagnostic index revision.
+     */
+    private static Map<String, Object> transportMetadata(Map<String, Object> metadata) {
+        if (!isLegacyIndexVersionOnly(metadata)) {
+            return metadata;
+        }
+        Map<String, Object> sanitized = new LinkedHashMap<>(metadata);
+        sanitized.remove("version_id");
+        return Map.copyOf(sanitized);
+    }
+
+    private static boolean isLegacyIndexVersionOnly(Map<String, Object> metadata) {
+        if (metadata == null
+            || metadata.containsKey("versionId")
+            || metadata.containsKey("sourceId")
+            || metadata.containsKey("source_id")
+            || metadata.containsKey("contentHash")
+            || metadata.containsKey("content_hash")) {
+            return false;
+        }
+        Object version = metadata.get("version_id");
+        return sameLegacyIndexVersion(version, metadata.get("source_version"))
+            && sameLegacyIndexVersion(version, metadata.get("index_version_id"));
+    }
+
+    private static boolean sameLegacyIndexVersion(Object first, Object second) {
+        String left = normalizedLegacyIndexVersion(first);
+        String right = normalizedLegacyIndexVersion(second);
+        return left != null && left.equals(right);
+    }
+
+    private static String normalizedLegacyIndexVersion(Object value) {
+        String text = value == null ? null : String.valueOf(value).trim();
+        if (text == null || !text.matches("^[0-9]+$")) {
+            return null;
+        }
+        return text.replaceFirst("^0+(?!$)", "");
     }
 
     private Flux<AssistantStreamEvent> handleStreamError(Throwable error) {

@@ -94,8 +94,37 @@ public final class PushProfilePublicationContracts {
         Map<String, Integer> weights,
         int rowThreshold,
         int batchThreshold,
-        String reaction
+        String reaction,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
     ) {
+
+        public ScoreBinding(
+            String definitionVersion,
+            String definitionDigest,
+            String reducerVersion,
+            String formulaCode,
+            String scorePolicyVersion,
+            String scorePolicyDigest,
+            Map<String, Integer> weights,
+            int rowThreshold,
+            int batchThreshold,
+            String reaction
+        ) {
+            this(
+                definitionVersion,
+                definitionDigest,
+                reducerVersion,
+                formulaCode,
+                scorePolicyVersion,
+                scorePolicyDigest,
+                weights,
+                rowThreshold,
+                batchThreshold,
+                reaction,
+                null
+            );
+        }
 
         public ScoreBinding {
             definitionVersion = bounded(
@@ -129,10 +158,21 @@ public final class PushProfilePublicationContracts {
                     weight
                 )
             );
-            if (copy.isEmpty() || copy.values().stream().anyMatch(value ->
-                value == null || value != 1)) {
+            boolean invalidLegacyWeights = scoreFormula == null
+                && copy.values().stream().anyMatch(value ->
+                value == null || value != 1);
+            boolean invalidNumericWeights = scoreFormula != null
+                && (copy.values().stream().anyMatch(value ->
+                value == null || value < 1 || value > 100)
+                || !copy.keySet().equals(scoreFormula.definition()
+                    .evaluatorWeights().stream()
+                    .map(PushNumericScoringContracts.EvaluatorWeight
+                        ::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toSet())));
+            if (copy.isEmpty() || invalidLegacyWeights
+                || invalidNumericWeights) {
                 throw new IllegalArgumentException(
-                    "Every selected evaluator must have equal weight"
+                    "Score binding must cover every selected evaluator"
                 );
             }
             if (rowThreshold < 0 || rowThreshold > 100
@@ -239,6 +279,14 @@ public final class PushProfilePublicationContracts {
                 definitionDigest,
                 "definitionDigest"
             );
+            if (familyCode == null && versionBinding != null
+                && versionBinding.definitionBacked()) {
+                // Historical v1 snapshots written before familyCode became a
+                // top-level field already pin the same immutable value inside
+                // versionBinding. Recover only from that stored lineage; never
+                // consult the mutable definition catalog.
+                familyCode = versionBinding.familyCode();
+            }
             familyCode = machineCode(familyCode, "familyCode");
             mechanisms = List.copyOf(Objects.requireNonNull(
                 mechanisms,
@@ -264,6 +312,12 @@ public final class PushProfilePublicationContracts {
                 160
             );
             if (versionBinding != null) {
+                if (versionBinding.definitionBacked()
+                    && !familyCode.equals(versionBinding.familyCode())) {
+                    throw new IllegalArgumentException(
+                        "Evaluator family lineage mismatch"
+                    );
+                }
                 boolean promptBacked = mechanisms.contains(
                     RuleMechanism.SEMANTIC
                 ) || mechanisms.contains(RuleMechanism.HYBRID);

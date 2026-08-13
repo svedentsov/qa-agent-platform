@@ -426,6 +426,7 @@ export const PipelinesPage: FC = () => {
                   isLoading={isLoading || !isColumnsLoaded}
                   sortState={sortState}
                   onSort={handleSort}
+                  onMoveColumn={moveColumn}
                   getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                   emptyMessage={isAnyFilterActive ? 'По активным фильтрам пайплайны не найдены.' : 'Пайплайны не найдены.'}
                 />

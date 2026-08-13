@@ -44,6 +44,7 @@ interface KnowledgeDataTableProps {
   onBulkDelete?: (items: UnifiedItem[]) => void;
   allColumns: ColumnDef<UnifiedItem>[];
   areColumnSettingsLoaded: boolean;
+  onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
@@ -159,6 +160,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   onBulkDelete,
   allColumns,
   areColumnSettingsLoaded,
+  onMoveColumn,
 }) => {
   const queryClient = useQueryClient();
   const { data: spaces = [] } = useQuery({
@@ -475,6 +477,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       isIndeterminate={isIndeterminate}
       sortState={sortState}
       onSort={handleSort}
+      onMoveColumn={onMoveColumn}
       pagination={false}
       isLoading={isLoading}
       emptyMessage={searchTerm ? 'Ничего не найдено' : 'База знаний пуста'}

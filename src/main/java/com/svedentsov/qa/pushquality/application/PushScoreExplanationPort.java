@@ -9,6 +9,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+
 /**
  * Project-scoped read boundary for score facts and semantic trace bindings.
  */
@@ -48,7 +51,9 @@ public interface PushScoreExplanationPort {
         int completedSemanticAttemptCount,
         long inputTokens,
         long outputTokens,
-        long latencyMillis
+        long latencyMillis,
+        ScoreFormulaSnapshot scoreFormula,
+        AuditScoreSnapshot numericScoreSnapshot
     ) {
 
         public ScoreAggregate {
@@ -57,6 +62,71 @@ public interface PushScoreExplanationPort {
             dimensionWeights = immutableOrdered(dimensionWeights);
             dimensionContributions = immutableOrdered(
                 dimensionContributions
+            );
+            if ((scoreFormula == null) != (numericScoreSnapshot == null)
+                || scoreFormula != null
+                    && !scoreFormula.formulaDigest().equals(
+                        numericScoreSnapshot.formulaDigest()
+                    )) {
+                throw new IllegalArgumentException(
+                    "numeric score explanation lineage is inconsistent"
+                );
+            }
+        }
+
+        public ScoreAggregate(
+            UUID runId,
+            UUID projectId,
+            String runStatus,
+            BigDecimal storedTotalScore,
+            String verdict,
+            int totalRowCount,
+            int partialFailureCount,
+            int includedRowCount,
+            BigDecimal scoreSum,
+            BigDecimal minimumRowScore,
+            BigDecimal maximumRowScore,
+            Map<String, Integer> verdictCounts,
+            Map<String, BigDecimal> dimensionAverages,
+            Map<String, BigDecimal> dimensionWeights,
+            Map<String, BigDecimal> dimensionContributions,
+            String scoreDefinitionVersion,
+            String thresholdVersion,
+            String hardGatePolicyVersion,
+            boolean versionsConsistent,
+            int semanticAttemptCount,
+            int completedSemanticAttemptCount,
+            long inputTokens,
+            long outputTokens,
+            long latencyMillis
+        ) {
+            this(
+                runId,
+                projectId,
+                runStatus,
+                storedTotalScore,
+                verdict,
+                totalRowCount,
+                partialFailureCount,
+                includedRowCount,
+                scoreSum,
+                minimumRowScore,
+                maximumRowScore,
+                verdictCounts,
+                dimensionAverages,
+                dimensionWeights,
+                dimensionContributions,
+                scoreDefinitionVersion,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                versionsConsistent,
+                semanticAttemptCount,
+                completedSemanticAttemptCount,
+                inputTokens,
+                outputTokens,
+                latencyMillis,
+                null,
+                null
             );
         }
 

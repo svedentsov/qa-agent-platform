@@ -115,7 +115,9 @@ const evaluatorValueLabel = (value: string | undefined | null): string => {
   BINARY_DETERMINISTIC_100_0: 'Бинарная оценка: 100 или 0',
   ADVISORY_NO_SCORE: 'Рекомендация без влияния на балл',
   DEFERRED_NO_SCORE: 'Отложено без влияния на балл',
+  NUMERIC_LLM_SCORE: 'Числовая оценка модели по закреплённой шкале',
   CATEGORICAL: 'Категориальный результат',
+  NUMERIC: 'Числовой результат',
   ADVISORY: 'Рекомендация',
   HIGHER_IS_BETTER: 'Чем выше, тем лучше',
   NEUTRAL: 'Без направления',
@@ -587,6 +589,14 @@ PushEvaluatorDetailWorkspaceProps
                 <div><dt>Правило результата</dt><dd>{evaluatorValueLabel(detail.data.summary.resultContract.outcomeMapping)}</dd></div>
                 <div><dt>Доказательства</dt><dd>{detail.data.summary.resultContract.evidenceRequired ? 'Обязательны' : 'Не обязательны'}</dd></div>
               </dl>
+              {detail.data.summary.resultContract.scoreScale && (
+                <DetailList
+                  title="Шкала числовой оценки"
+                  values={detail.data.summary.resultContract.scoreScale.anchors.map(anchor => (
+                    `${anchor.value} · ${anchor.label}: ${anchor.description}`
+                  ))}
+                />
+              )}
             </section>
             <section className={styles.contentSection}>
               <div className={styles.sectionHeading}>

@@ -10,6 +10,8 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunReposito
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
+    .ScoreFormulaSnapshot;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -1327,17 +1329,6 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         }
     }
 
-    private <T> T readJson(Object value, Class<T> type) {
-        try {
-            return objectMapper.readValue(jsonString(value), type);
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                "Stored Push profile lineage is invalid",
-                exception
-            );
-        }
-    }
-
     private ProfileScorePolicy scorePolicy(
         Object value,
         String profileSchemaVersion
@@ -1364,11 +1355,20 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 }
                 weights.put(entry.getKey(), entry.getValue().intValue());
             });
+            ScoreFormulaSnapshot scoreFormula = thresholds.hasNonNull(
+                "scoreFormula"
+            )
+                ? objectMapper.treeToValue(
+                thresholds.get("scoreFormula"),
+                ScoreFormulaSnapshot.class
+            )
+                : null;
             return new ProfileScorePolicy(
                 weights,
                 thresholds.path("rowThreshold").intValue(),
                 thresholds.path("batchThreshold").intValue(),
-                thresholds.path("reaction").textValue()
+                thresholds.path("reaction").textValue(),
+                scoreFormula
             );
         } catch (RuntimeException error) {
             throw error;

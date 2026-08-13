@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushEvaluatorPromptProtectionCompatibilityTest {
 
@@ -14,11 +15,13 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
     void readsHistoricalRubricThroughTheSameSafePromptCodec() {
         PromptProtection current = protection(
                 "push-semantic-safety-envelope-v1",
-                "a".repeat(64)
+                "a".repeat(64),
+                2_000
         );
         PromptProtection historical = protection(
                 "push-semantic-safety-envelope-v1",
-                "b".repeat(64)
+                "b".repeat(64),
+                1_000
         );
 
         assertThat(PushEvaluatorPromptProtectionCompatibility.canRead(
@@ -31,11 +34,13 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
     void rejectsAStoredPromptFromAnotherSafetyEnvelope() {
         PromptProtection current = protection(
                 "push-semantic-safety-envelope-v2",
-                "a".repeat(64)
+                "a".repeat(64),
+                2_000
         );
         PromptProtection historical = protection(
                 "push-semantic-safety-envelope-v1",
-                "b".repeat(64)
+                "b".repeat(64),
+                1_000
         );
 
         assertThat(PushEvaluatorPromptProtectionCompatibility.canRead(
@@ -44,9 +49,33 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
         )).isFalse();
     }
 
+    @Test
+    void decodesBoundedHistoricalLimitsButRejectsLimitsAboveCurrentContract() {
+        assertThat(protection(
+                "push-semantic-safety-envelope-v1",
+                "a".repeat(64),
+                1_000
+        ).tokenBudget()).isEqualTo(1_000);
+
+        assertThatThrownBy(() -> new PromptProtection(
+                "push-semantic-safety-envelope-v1",
+                "tone-of-voice-rubric-v1",
+                "a".repeat(64),
+                "configurable-evaluator-v1",
+                "c".repeat(64),
+                "model-binding-v1",
+                List.of("title", "description"),
+                4_001,
+                2_001,
+                List.of("immutable")
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Prompt protection limits are invalid");
+    }
+
     private static PromptProtection protection(
             String safetyEnvelope,
-            String rubricDigest
+            String rubricDigest,
+            int tokenBudget
     ) {
         return new PromptProtection(
                 safetyEnvelope,
@@ -57,7 +86,7 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
                 "model-binding-v1",
                 List.of("title", "description"),
                 4_000,
-                1_000,
+                tokenBudget,
                 List.of("immutable")
         );
     }

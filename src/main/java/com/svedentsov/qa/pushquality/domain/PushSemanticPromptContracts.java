@@ -46,7 +46,8 @@ public final class PushSemanticPromptContracts {
         String title,
         String description,
         List<String> deterministicSignals,
-        List<ReferenceEvidence> referenceEvidence
+        List<ReferenceEvidence> referenceEvidence,
+        String campaignContext
     ) {
 
         public SemanticContentItem {
@@ -71,6 +72,36 @@ public final class PushSemanticPromptContracts {
             referenceEvidence = boundedReferenceEvidence(
                 referenceEvidence
             );
+            campaignContext = nullableSourceText(
+                campaignContext,
+                "campaignContext",
+                2_000
+            );
+        }
+
+        public SemanticContentItem(
+            String itemRef,
+            String contentHash,
+            String locale,
+            String campaignType,
+            String platformProfileVersion,
+            String title,
+            String description,
+            List<String> deterministicSignals,
+            List<ReferenceEvidence> referenceEvidence
+        ) {
+            this(
+                itemRef,
+                contentHash,
+                locale,
+                campaignType,
+                platformProfileVersion,
+                title,
+                description,
+                deterministicSignals,
+                referenceEvidence,
+                null
+            );
         }
 
         public SemanticContentItem(
@@ -92,7 +123,8 @@ public final class PushSemanticPromptContracts {
                 title,
                 description,
                 deterministicSignals,
-                List.of()
+                List.of(),
+                null
             );
         }
 
@@ -108,6 +140,8 @@ public final class PushSemanticPromptContracts {
                 + deterministicSignals
                 + ", referenceEvidenceCount="
                 + referenceEvidence.size()
+                + ", campaignContextPresent="
+                + (campaignContext != null)
                 + ", privateContent=[REDACTED]]";
         }
     }
@@ -727,6 +761,28 @@ public final class PushSemanticPromptContracts {
             );
         }
         return value;
+    }
+
+    private static String nullableSourceText(
+        String value,
+        String field,
+        int maxCodePoints
+    ) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (!hasWellFormedUtf16(normalized)
+            || normalized.codePointCount(0, normalized.length())
+            > maxCodePoints
+            || normalized.codePoints().anyMatch(
+                PushSemanticPromptContracts::forbiddenControl
+            )) {
+            throw new IllegalArgumentException(
+                field + " violates the bounded source boundary"
+            );
+        }
+        return normalized;
     }
 
     private static String boundedFactValue(String value) {

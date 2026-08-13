@@ -205,6 +205,7 @@ const score = (
     latencyMillis: 10000,
   },
   llmTraceAccess: true,
+  numericScore: null,
   ...overrides,
 });
 

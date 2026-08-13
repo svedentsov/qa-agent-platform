@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -155,7 +157,11 @@ public final class PushEvaluationContracts {
             locale = required(locale, "locale");
             platform = required(platform, "platform").toUpperCase();
             providerProfileId = Objects.requireNonNull(providerProfileId, "providerProfileId");
-            campaignContext = normalized(campaignContext);
+            campaignContext = boundedNullable(
+                campaignContext,
+                "campaignContext",
+                2_000
+            );
             if (!columnMapping.complete()) {
                 throw new IllegalArgumentException("columnMapping must be complete");
             }
@@ -256,8 +262,25 @@ public final class PushEvaluationContracts {
         Map<String, Integer> weights,
         int rowThreshold,
         int batchThreshold,
-        String reaction
+        String reaction,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
     ) {
+
+        public ProfileScorePolicy(
+            Map<String, Integer> weights,
+            int rowThreshold,
+            int batchThreshold,
+            String reaction
+        ) {
+            this(
+                weights,
+                rowThreshold,
+                batchThreshold,
+                reaction,
+                null
+            );
+        }
 
         public ProfileScorePolicy {
             Map<String, Integer> copy = new LinkedHashMap<>();
@@ -275,10 +298,21 @@ public final class PushEvaluationContracts {
                     copy.put(normalized, weight);
                 });
             }
-            if (copy.isEmpty() || copy.values().stream().anyMatch(value ->
-                value == null || value != 1)) {
+            boolean invalidLegacyWeights = scoreFormula == null
+                && copy.values().stream().anyMatch(value ->
+                value == null || value != 1);
+            boolean invalidNumericWeights = scoreFormula != null
+                && (copy.values().stream().anyMatch(value ->
+                value == null || value < 1 || value > 100)
+                || !copy.keySet().equals(scoreFormula.definition()
+                    .evaluatorWeights().stream()
+                    .map(PushNumericScoringContracts.EvaluatorWeight
+                        ::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toSet())));
+            if (copy.isEmpty() || invalidLegacyWeights
+                || invalidNumericWeights) {
                 throw new IllegalArgumentException(
-                    "profile score weights must cover selected evaluators equally"
+                    "profile score weights must cover selected evaluators"
                 );
             }
             if (rowThreshold < 0 || rowThreshold > 100
@@ -731,6 +765,21 @@ public final class PushEvaluationContracts {
 
     private static String normalized(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String boundedNullable(
+        String value,
+        String name,
+        int maxLength
+    ) {
+        String normalized = normalized(value);
+        if (normalized != null
+            && normalized.codePointCount(0, normalized.length()) > maxLength) {
+            throw new IllegalArgumentException(
+                name + " exceeds " + maxLength + " characters"
+            );
+        }
+        return normalized;
     }
 
     private static String sha256(String value, String name) {

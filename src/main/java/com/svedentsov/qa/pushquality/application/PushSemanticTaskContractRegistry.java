@@ -8,7 +8,9 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts.JudgeSecurityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.ForbiddenCapability;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.RubricDefinition;
@@ -28,6 +30,7 @@ import java.util.Objects;
 public final class PushSemanticTaskContractRegistry {
 
     private final Map<SemanticTaskType, SemanticTaskContract> contracts;
+    private final SemanticTaskContract numericEvaluatorContract;
     private final PushSemanticOutputSchemaRegistry schemaRegistry;
 
     public PushSemanticTaskContractRegistry(
@@ -54,13 +57,55 @@ public final class PushSemanticTaskContractRegistry {
                 "semantic task contract coverage is incomplete"
             );
         }
+        numericEvaluatorContract = new SemanticTaskContract(
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            rubricRegistry.requireNumericEvaluator(),
+            schemaRegistry.requireNumericEvaluator(),
+            ConfigurableEvaluatorScoreOutput.class
+        );
         contracts = Map.copyOf(values);
     }
 
     public ScopedOutputSchema responseSchema(SemanticTaskInput input) {
         SemanticTaskInput required = Objects.requireNonNull(input, "input");
-        require(required.taskType());
+        require(required);
         return schemaRegistry.responseSchema(required);
+    }
+
+    public SemanticTaskContract require(SemanticTaskInput input) {
+        SemanticTaskInput required = Objects.requireNonNull(input, "input");
+        if (required instanceof ConfigurableEvaluatorTaskInput evaluator
+            && evaluator.runtimeConfiguration().output().numeric()) {
+            return numericEvaluatorContract;
+        }
+        return require(required.taskType());
+    }
+
+    public SemanticTaskContract require(
+        SemanticTaskType taskType,
+        String outputContractVersion
+    ) {
+        SemanticTaskType requiredTask = Objects.requireNonNull(
+            taskType,
+            "taskType"
+        );
+        String requiredVersion = Objects.requireNonNull(
+            outputContractVersion,
+            "outputContractVersion"
+        );
+        if (requiredTask == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            && numericEvaluatorContract.outputSchema()
+            .outputContractVersion().equals(requiredVersion)) {
+            return numericEvaluatorContract;
+        }
+        SemanticTaskContract contract = require(requiredTask);
+        if (!contract.outputSchema().outputContractVersion()
+            .equals(requiredVersion)) {
+            throw new IllegalArgumentException(
+                "semantic output contract version is not registered"
+            );
+        }
+        return contract;
     }
 
     public SemanticTaskContract require(SemanticTaskType taskType) {
@@ -122,7 +167,11 @@ public final class PushSemanticTaskContractRegistry {
                     "semantic task output contract versions do not match"
                 );
             }
-            if (!outputType.equals(canonicalOutputType(taskType))) {
+            if (!isCanonicalOutputType(
+                taskType,
+                outputSchema.outputContractVersion(),
+                outputType
+            )) {
                 throw new IllegalArgumentException(
                     "semantic task output type is not canonical"
                 );
@@ -186,6 +235,20 @@ public final class PushSemanticTaskContractRegistry {
             case CONFIGURABLE_EVALUATOR_EXECUTE -> ConfigurableEvaluatorOutput.class;
             case FINDING_VERIFY -> FindingVerifyOutput.class;
         };
+    }
+
+    private static boolean isCanonicalOutputType(
+        SemanticTaskType taskType,
+        String outputContractVersion,
+        Class<? extends PushSemanticTaskOutput> outputType
+    ) {
+        if (taskType == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            && "configurable-evaluator-score-v2".equals(
+            outputContractVersion
+        )) {
+            return outputType.equals(ConfigurableEvaluatorScoreOutput.class);
+        }
+        return outputType.equals(canonicalOutputType(taskType));
     }
 
     private static void register(

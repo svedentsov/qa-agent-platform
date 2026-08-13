@@ -23,6 +23,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.P
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
@@ -143,6 +145,8 @@ final class PostgresPushEvaluationPersistence implements
                        approval.expires_at
                            AS semantic_retention_deadline,
                        r.input_snapshot_json,
+                       r.input_snapshot_json ->> 'campaignContext'
+                           AS campaign_context,
                        p.platform_profile, p.rules_json,
                        p.thresholds_json,
                        correction.parent_run_id
@@ -809,12 +813,13 @@ final class PostgresPushEvaluationPersistence implements
             .map((row, metadata) -> rowReaders.read(row)
                 .requiredInt("partial_failure_count"))
             .one();
-        Mono<Integer> batchThreshold = database.sql("""
+        Mono<BatchPolicy> batchPolicy = database.sql("""
                 SELECT COALESCE(
                            (profile.thresholds_json
                                ->> 'batchThreshold')::integer,
                            0
-                       ) AS batch_threshold
+                       ) AS batch_threshold,
+                       profile.thresholds_json
                   FROM push_evaluation_runs run
                   JOIN push_evaluation_profiles profile
                     ON profile.id = run.profile_id
@@ -826,32 +831,87 @@ final class PostgresPushEvaluationPersistence implements
                 """)
             .bind("runId", runId)
             .bind("projectId", projectId)
-            .map((row, metadata) -> rowReaders.read(row)
-                .requiredInt("batch_threshold"))
+            .map((row, metadata) -> {
+                var reader = rowReaders.read(row);
+                JsonNode thresholds = reader.requiredJson(
+                    "thresholds_json",
+                    "batch score policy"
+                );
+                ScoreFormulaSnapshot formula = thresholds.hasNonNull(
+                    "scoreFormula"
+                )
+                    ? treeValue(
+                        thresholds.get("scoreFormula"),
+                        ScoreFormulaSnapshot.class,
+                        "batch score formula"
+                    )
+                    : null;
+                return new BatchPolicy(
+                    reader.requiredInt("batch_threshold"),
+                    formula
+                );
+            })
             .one();
         Mono<List<BatchRow>> rows = database.sql("""
-                SELECT id, quality_score, effective_verdict
-                  FROM push_evaluation_rows
-                 WHERE project_id = :projectId
-                   AND run_id = :runId
-                   AND initial_row_evaluation_id IS NOT NULL
-                 ORDER BY row_number
+                SELECT row.id,
+                       row.quality_score,
+                       row.effective_verdict,
+                       evaluation.score_formula_result_json
+                  FROM push_evaluation_rows row
+                  LEFT JOIN push_row_evaluations evaluation
+                    ON evaluation.project_id = row.project_id
+                   AND evaluation.id = row.latest_row_evaluation_id
+                 WHERE row.project_id = :projectId
+                   AND row.run_id = :runId
+                   AND row.initial_row_evaluation_id IS NOT NULL
+                 ORDER BY row.row_number
                 """)
             .bind("projectId", projectId)
             .bind("runId", runId)
             .map((row, metadata) -> new BatchRow(
                 row.get("id", UUID.class),
                 rowReaders.read(row).requiredDecimal("quality_score"),
-                Verdict.valueOf(row.get("effective_verdict", String.class))
+                Verdict.valueOf(row.get("effective_verdict", String.class)),
+                optionalTreeValue(
+                    row.get("score_formula_result_json"),
+                    RowScoreSnapshot.class,
+                    "row score formula result"
+                )
             ))
             .all()
             .collectList();
-        return Mono.zip(rows, partialFailures, batchThreshold)
+        return Mono.zip(rows, partialFailures, batchPolicy)
             .map(tuple -> new BatchFacts(
                 tuple.getT1(),
                 tuple.getT2(),
-                tuple.getT3()
+                tuple.getT3().batchThreshold(),
+                tuple.getT3().scoreFormula()
             ));
+    }
+
+    private <T> T optionalTreeValue(
+        Object raw,
+        Class<T> type,
+        String field
+    ) {
+        return raw == null
+            ? null
+            : treeValue(jsonCodec.read(raw, field), type, field);
+    }
+
+    private <T> T treeValue(
+        JsonNode value,
+        Class<T> type,
+        String field
+    ) {
+        try {
+            return objectMapper.treeToValue(value, type);
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Stored Push Quality JSON is invalid: " + field,
+                error
+            );
+        }
     }
 
     private Mono<Void> lockWritableRun(EvaluationContext context) {
@@ -981,13 +1041,6 @@ final class PostgresPushEvaluationPersistence implements
             );
         }
         return new CheckpointRange(first - 1, last);
-    }
-
-    private Mono<Void> persistEvaluation(
-        EvaluationContext context,
-        PersistedRowEvaluation evaluation
-    ) {
-        return persistEvaluation(context, evaluation, true);
     }
 
     private Mono<Void> persistEvaluation(
@@ -2551,5 +2604,11 @@ final class PostgresPushEvaluationPersistence implements
     }
 
     private record CheckpointRange(int previous, int next) {
+    }
+
+    private record BatchPolicy(
+        int batchThreshold,
+        ScoreFormulaSnapshot scoreFormula
+    ) {
     }
 }

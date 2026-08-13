@@ -80,6 +80,13 @@ import {
   pushIdentityQuery,
   pushQualityKeys,
 } from './pushQualityQueryKeys';
+import {
+  parseV2EvaluatorResults,
+  type V2EvaluatorResult,
+  v2EvaluatorOutcomeLabel,
+  v2EvaluatorScore,
+  v2EvaluatorSummary,
+} from './pushQualityRowV2Presentation';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import { useIdempotentOperation } from './useIdempotentOperation';
 import styles from './PushQualityRowPage.module.css';
@@ -169,93 +176,18 @@ const exactLlmResponseState = (exchange: {
     : exchange.responseState;
 };
 
-const metricNumber = (value: unknown): number | null => (
-  typeof value === 'number' && Number.isFinite(value) ? value : null
-);
-
-const metricText = (value: unknown): string | null => (
-  typeof value === 'string' && value.length > 0 ? value : null
-);
-
-const metricRecord = (value: unknown): Record<string, unknown> | null => (
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-);
-
-type PushEvaluatorResult = {
-  evaluatorCode: string;
-  evaluatorVersionId: string;
-  evaluatorVersion: number;
-  definitionDigest: string;
-  familyCode: string;
-  taskType: string;
-  status: 'COMPLETED' | 'ABSTAINED' | 'SKIPPED' | 'UNAVAILABLE' | 'FAILED';
-  applicable: boolean;
-  resultSchemaVersion: 'push-evaluator-result-envelope-v1';
-  outcomeCode: string | null;
-  safeSummaryCode: string;
-  score: number | null;
-  scoreContribution: number | null;
-  penaltyContribution: number | null;
-  decisionAuthority: string;
-};
+type PushEvaluatorResult = V2EvaluatorResult;
 
 const evaluatorResultEnvelopes = (
   displayMetrics: Record<string, unknown>,
-): PushEvaluatorResult[] => {
-  const raw = displayMetrics.evaluatorResults;
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((value): PushEvaluatorResult[] => {
-    const item = metricRecord(value);
-    if (!item) return [];
-    const evaluatorCode = metricText(item.evaluatorCode);
-    const evaluatorVersionId = metricText(item.evaluatorVersionId);
-    const evaluatorVersion = metricNumber(item.evaluatorVersion);
-    const definitionDigest = metricText(item.definitionDigest);
-    const familyCode = metricText(item.familyCode);
-    const taskType = metricText(item.taskType);
-    const status = metricText(item.status);
-    const resultSchemaVersion = metricText(item.resultSchemaVersion);
-    const safeSummaryCode = metricText(item.safeSummaryCode);
-    const decisionAuthority = metricText(item.decisionAuthority);
-    if (!evaluatorCode || !evaluatorVersionId || evaluatorVersion == null
-      || !Number.isInteger(evaluatorVersion) || evaluatorVersion < 1
-      || !definitionDigest || !familyCode || !taskType || !status
-      || resultSchemaVersion !== 'push-evaluator-result-envelope-v1'
-      || !safeSummaryCode || !decisionAuthority
-      || typeof item.applicable !== 'boolean') return [];
-    if (!['COMPLETED', 'ABSTAINED', 'SKIPPED', 'UNAVAILABLE', 'FAILED']
-      .includes(status)) return [];
-    return [{
-      evaluatorCode,
-      evaluatorVersionId,
-      evaluatorVersion,
-      definitionDigest,
-      familyCode,
-      taskType,
-      status: status as PushEvaluatorResult['status'],
-      applicable: item.applicable,
-      resultSchemaVersion,
-      outcomeCode: metricText(item.outcomeCode),
-      safeSummaryCode,
-      score: metricNumber(item.score),
-      scoreContribution: metricNumber(item.scoreContribution),
-      penaltyContribution: metricNumber(item.penaltyContribution),
-      decisionAuthority,
-    }];
-  });
-};
+): PushEvaluatorResult[] => parseV2EvaluatorResults(displayMetrics);
 
 const profileNumberText = (value: number | null): string => value == null
   ? 'Не участвует'
   : value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
 
 const evaluatorScoreText = (result: PushEvaluatorResult): string => {
-  if (result.score != null) return profileNumberText(result.score);
-  return !result.applicable || result.status === 'SKIPPED'
-    ? 'Не участвует'
-    : 'Не рассчитан';
+  return v2EvaluatorScore(result);
 };
 
 const EVALUATOR_RESULT_STATUS_LABELS: Record<PushEvaluatorResult['status'], string> = {
@@ -398,11 +330,7 @@ const rowVerdictPresentation = (
 };
 
 const evaluatorSummaryText = (result: PushEvaluatorResult): string => {
-  const summary = pushReasonLabel(result.safeSummaryCode);
-  if (summary !== 'Диагностическая причина') return summary;
-  return result.outcomeCode
-    ? `Результат: ${pushMachineValueLabel(result.outcomeCode)}`
-    : 'Открыть детали результата';
+  return v2EvaluatorSummary(result);
 };
 
 const EvaluatorAuditPopover: React.FC<{ result: PushEvaluatorResult }> = ({
@@ -435,11 +363,7 @@ const EvaluatorAuditPopover: React.FC<{ result: PushEvaluatorResult }> = ({
         </div>
         <div>
           <dt>Результат</dt>
-          <dd>
-            {result.outcomeCode
-              ? pushMachineValueLabel(result.outcomeCode)
-              : 'Нет ответа'}
-          </dd>
+          <dd>{v2EvaluatorOutcomeLabel(result)}</dd>
         </div>
         <div>
           <dt>Участвует в оценке</dt>
@@ -452,11 +376,35 @@ const EvaluatorAuditPopover: React.FC<{ result: PushEvaluatorResult }> = ({
         <div>
           <dt>Вклад / штраф</dt>
           <dd>
-            {profileNumberText(result.scoreContribution)} / {
-              profileNumberText(result.penaltyContribution)
-            }
+            {result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+              ? `${profileNumberText(result.weightedFormulaContribution == null
+                ? null
+                : result.weightedFormulaContribution * 100)} / без штрафа`
+              : `${profileNumberText(result.scoreContribution)} / ${
+                profileNumberText(result.penaltyContribution)
+              }`}
           </dd>
         </div>
+        {result.resultSchemaVersion === 'push-evaluator-result-envelope-v2' && (
+          <>
+            <div>
+              <dt>Группа формулы</dt>
+              <dd>{result.scoreGroupId ?? 'Не назначена'}</dd>
+            </div>
+            <div>
+              <dt>Объяснение оценки</dt>
+              <dd>{result.reason ?? 'Не сформировано'}</dd>
+            </div>
+            <div>
+              <dt>Доказательства</dt>
+              <dd>{result.evidence.length > 0
+                ? result.evidence.map(evidence => (
+                  `${evidence.field}: «${evidence.quote}»`
+                )).join('; ')
+                : 'Не требовались'}</dd>
+            </div>
+          </>
+        )}
         <div>
           <dt>Роль в итоговом решении</dt>
           <dd>{pushMachineValueLabel(result.decisionAuthority)}</dd>

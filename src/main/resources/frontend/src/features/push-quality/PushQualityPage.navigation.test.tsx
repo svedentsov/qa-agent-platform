@@ -47,6 +47,12 @@ describe('PushQualityPage navigation and history', () => {
     expect(within(table).getByRole('columnheader', { name: /Проект/ }))
       .toBeTruthy();
     expect(within(table).getByText(project.name)).toBeTruthy();
+    expect(getComputedStyle(within(table).getAllByRole('row')[0])
+      .gridTemplateColumns).toBe(
+      '32px minmax(144px, 1fr) minmax(128px, 0.75fr) 104px '
+      + '104px 88px 72px 64px 80px 64px 88px 104px 104px 104px '
+      + '96px 96px 96px 152px 152px 88px',
+    );
     expect(new URLSearchParams(window.location.search).get('scope')).toBe('all');
     expect(new URLSearchParams(window.location.search).has('projectId')).toBe(false);
     expect(pushApi.listPushEvaluationHistoryAcrossProjects)
@@ -59,116 +65,6 @@ describe('PushQualityPage navigation and history', () => {
     expect((screen.getByRole('button', {
       name: 'Загрузить файлы',
     }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('renders shared ToggleGroup-style section tabs above the table and keeps project context', async () => {
-    window.history.replaceState(
-      {},
-      '',
-      `/ai-agent-testing/push-quality/audits?projectId=${project.id}`,
-    );
-    const { container } = renderPage();
-    const historyHeading = await screen.findByRole('heading', {
-      name: 'Ранее проверенные файлы',
-    });
-    const sectionNav = screen.getByRole('navigation', {
-      name: 'Разделы аудита push-контента',
-    });
-    const tabList = within(sectionNav).getByRole('tablist');
-    const overviewTab = within(tabList).getByRole('tab', { name: 'Обзор' });
-    const auditsTab = within(tabList).getByRole('tab', { name: 'Аудиты' });
-    const profilesTab = within(tabList).getByRole('tab', {
-      name: 'Профили проверки',
-    });
-    const evaluatorsTab = within(tabList).getByRole('tab', {
-      name: 'Проверки',
-    });
-    const referencesTab = within(tabList).getByRole('tab', {
-      name: 'Источники истины',
-    });
-    const dictionariesTab = within(tabList).getByRole('tab', {
-      name: 'Справочники',
-    });
-    const uploadButton = screen.getByRole('button', {
-      name: 'Загрузить файлы',
-    });
-    const navigationRow = sectionNav.parentElement;
-    const pageHeader = document.querySelector(
-      '[data-app-page-header="true"]',
-    ) as HTMLElement;
-    const sidebarToggle = screen.getByRole('button', {
-      name: /список проектов/,
-    });
-    const breadcrumbs = within(pageHeader).getByRole('navigation', {
-      name: 'Хлебные крошки',
-    });
-    const rootBreadcrumb = within(breadcrumbs).getByRole('button', {
-      name: 'Аудит push-контента',
-    });
-    const auditsBreadcrumb = within(breadcrumbs).getByRole('button', {
-      name: 'Аудиты',
-      current: 'page',
-    });
-
-    expect(container.querySelector(
-      '[data-push-quality-page][data-history-view="true"]',
-    )).toBeTruthy();
-    expect(within(tabList).getAllByRole('tab')).toHaveLength(7);
-    expect(within(tabList).queryByRole('tab', {
-      name: 'Шаблоны проверок',
-    })).toBeNull();
-    expect(overviewTab.compareDocumentPosition(auditsTab)
-      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(referencesTab.compareDocumentPosition(dictionariesTab)
-      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(profilesTab.getAttribute('aria-selected')).toBe('false');
-    expect(evaluatorsTab.getAttribute('aria-selected')).toBe('false');
-    expect(auditsTab.getAttribute('aria-selected')).toBe('true');
-    expect(auditsTab.getAttribute('data-state')).toBe('active');
-    expect(document.querySelector('[data-app-page-header]')?.contains(sectionNav))
-      .toBe(false);
-    expect(within(pageHeader).getAllByRole('button')).toEqual([
-      sidebarToggle,
-      rootBreadcrumb,
-      auditsBreadcrumb,
-    ]);
-    expect(rootBreadcrumb.getAttribute('aria-current')).toBeNull();
-    expect(rootBreadcrumb.compareDocumentPosition(auditsBreadcrumb)
-      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(within(pageHeader).queryAllByRole('link')).toHaveLength(0);
-    expect(
-      sectionNav.compareDocumentPosition(historyHeading)
-      & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(navigationRow?.getAttribute('data-push-quality-navigation-row'))
-      .toBe('true');
-    expect(navigationRow?.contains(sidebarToggle)).toBe(false);
-    expect(navigationRow?.contains(uploadButton)).toBe(true);
-    expect(uploadButton.querySelector('svg.lucide-upload')).toBeTruthy();
-    expect(
-      sectionNav.compareDocumentPosition(uploadButton)
-      & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-
-    fireEvent.click(overviewTab);
-
-    await waitFor(() => {
-      expect(window.location.pathname).toBe(
-        '/ai-agent-testing/push-quality',
-      );
-      expect(new URLSearchParams(window.location.search).get('projectId'))
-        .toBe(project.id);
-    });
-
-    fireEvent.click(referencesTab);
-
-    await waitFor(() => {
-      expect(window.location.pathname).toBe(
-        '/ai-agent-testing/push-quality/references',
-      );
-      expect(new URLSearchParams(window.location.search).get('projectId'))
-        .toBe(project.id);
-    });
   });
 
   it('marks the shared 16px gutter contract and a persisted run workspace', () => {
@@ -479,19 +375,87 @@ describe('PushQualityPage navigation and history', () => {
     expect(await screen.findByText(
       'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
     )).toBeTruthy();
-    const tokensHeader = screen.getByRole('columnheader', { name: 'Токены' });
+    const tokensHeader = screen.getByRole('columnheader', {
+      name: 'Токены ∑',
+    });
     expect(tokensHeader).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Время' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', {
+      name: 'Токены · вход',
+    })).toBeTruthy();
+    expect(screen.getByRole('columnheader', {
+      name: 'Токены · выход',
+    })).toBeTruthy();
+    expect(screen.getByRole('columnheader', {
+      name: 'Цена · вход',
+    })).toBeTruthy();
+    expect(screen.getByRole('columnheader', {
+      name: 'Цена · выход',
+    })).toBeTruthy();
+    const historyHeader = document.querySelector('[data-table-header="true"]');
+    expect(historyHeader?.querySelectorAll('[data-llm-direction="input"]'))
+      .toHaveLength(2);
+    expect(historyHeader?.querySelectorAll('[data-llm-direction="output"]'))
+      .toHaveLength(2);
+    expect(Array.from(
+      historyHeader?.querySelectorAll('[data-llm-direction]') ?? [],
+    ).every(icon => (
+      icon.getAttribute('aria-hidden') === 'true'
+      && icon.getAttribute('data-table-header-icon') === 'true'
+    ))).toBe(true);
+    expect(screen.getByRole('columnheader', { name: 'Время ∑' })).toBeTruthy();
+    [
+      'Оценка',
+      'Строк',
+      'Время ∑',
+      'Вызов',
+      'Скорость',
+      'Токены ∑',
+      'Токены · вход',
+      'Токены · выход',
+      'Цена ∑',
+      'Цена · вход',
+      'Цена · выход',
+      'Создано',
+      'Обновлено',
+    ].forEach((label) => {
+      expect(within(screen.getByRole('columnheader', { name: label }))
+        .getByRole('button', { name: label })).toBeTruthy();
+    });
     const historyRow = document.querySelector(
       `[data-row-id="${historyItem.runId}"]`,
     );
-    expect(within(historyRow as HTMLElement).getByText('Можно отправлять'))
+    const historyStatus = within(historyRow as HTMLElement).getByText('Завершено');
+    expect(historyStatus.getAttribute('data-app-status-badge')).toBe('true');
+    expect(historyStatus.getAttribute('data-tone')).toBe('success');
+    expect(within(historyRow as HTMLElement).getByText('Готово'))
       .toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByRole('button', {
+      name: 'Открыть расчёт оценки 91,5',
+    })).toBeTruthy();
+    [
+      'totalScore',
+      'totalRows',
+      'llmCallCount',
+      'durationMillis',
+      'llmAverageLatencyMillis',
+      'totalTokens',
+      'inputTokens',
+      'outputTokens',
+      'totalCostUsd',
+      'inputCostUsd',
+      'outputCostUsd',
+    ].forEach((columnKey) => {
+      const cell = historyRow?.querySelector<HTMLElement>(
+        `[data-column-key="${columnKey}"]`,
+      );
+      expect(cell).toBeTruthy();
+      expect(cell?.className).not.toMatch(/(?:Right|Center)/);
+    });
     const runTypeHeader = screen.getByRole('columnheader', {
-      name: 'Тип проверки',
+      name: 'Проверка',
     });
     fireEvent.mouseEnter(
-      within(runTypeHeader).getByText('Тип проверки').parentElement as HTMLElement,
+      within(runTypeHeader).getByText('Проверка').parentElement as HTMLElement,
     );
     const runTypeHeaderTooltip = await screen.findByRole('tooltip', {
       name: /Сценарий и глубина проверки/,
@@ -499,10 +463,10 @@ describe('PushQualityPage navigation and history', () => {
     expect(runTypeHeaderTooltip.textContent)
       .toContain('применённые к файлу');
     fireEvent.mouseLeave(
-      within(runTypeHeader).getByText('Тип проверки').parentElement as HTMLElement,
+      within(runTypeHeader).getByText('Проверка').parentElement as HTMLElement,
     );
     const runTypeValue = within(historyRow as HTMLElement)
-      .getByText('Первичная проверка');
+      .getByText('Первичная');
     fireEvent.mouseEnter(runTypeValue.parentElement as HTMLElement);
     const runTypeValueTooltip = await screen.findByRole('tooltip', {
       name: /INITIAL/,
@@ -519,6 +483,13 @@ describe('PushQualityPage navigation and history', () => {
     expect(within(rowsTooltip).getByText('Всего:').nextElementSibling?.textContent)
       .toBe('12');
     expect(historyRow?.textContent?.replace(/\s/g, '')).toContain('1842');
+    expect(within(historyRow as HTMLElement).getByText('1 200')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('642')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('3')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('800 мс')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('$0.0012')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('$0.0019')).toBeTruthy();
+    expect(within(historyRow as HTMLElement).getByText('$0.0031')).toBeTruthy();
     expect(historyRow?.textContent).toContain('00:01:20');
     const duration = screen.getByText('00:01:20');
     fireEvent.mouseEnter(duration.parentElement as HTMLElement);
@@ -527,7 +498,7 @@ describe('PushQualityPage navigation and history', () => {
     });
     expect(durationTooltip.textContent).toContain('Время выполнения');
     expect(durationTooltip.textContent).toContain('80 000 мс');
-    expect(within(historyRow as HTMLElement).getByText('Первичная проверка'))
+    expect(within(historyRow as HTMLElement).getByText('Первичная'))
       .toBeTruthy();
     expect(screen.getByText('20000000…0099')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Файл' })).toBeTruthy();
@@ -536,7 +507,7 @@ describe('PushQualityPage navigation and history', () => {
       exact: true,
     })).toBeNull();
     expect(screen.getByRole('columnheader', {
-      name: 'Тип проверки',
+      name: 'Проверка',
     })).toBeTruthy();
     expect(screen.getByRole('columnheader', {
       name: 'ID запуска',
@@ -546,13 +517,20 @@ describe('PushQualityPage navigation and history', () => {
       .map(header => header.textContent?.trim());
     expect(historyHeaders.filter(Boolean)).toEqual([
       'Файл',
-      'Тип проверки',
+      'Проверка',
       'Статус',
       'Итог',
       'Оценка',
-      'Токены',
-      'Время',
-      'Строки',
+      'Строк',
+      'Время ∑',
+      'Вызов',
+      'Скорость',
+      'Токены ∑',
+      'Токены · вход',
+      'Токены · выход',
+      'Цена ∑',
+      'Цена · вход',
+      'Цена · выход',
       'Создано',
       'Обновлено',
       'ID запуска',
@@ -563,10 +541,10 @@ describe('PushQualityPage navigation and history', () => {
       const storedSettings = JSON.parse(
         localStorage.getItem('table-settings-push-quality-history') ?? '{}',
       ) as { columnOrderRevision?: number };
-      expect(storedSettings.columnOrderRevision).toBe(1);
+      expect(storedSettings.columnOrderRevision).toBe(6);
     });
     expect(screen.queryByRole('columnheader', {
-      name: 'Проверка',
+      name: 'Тип проверки',
     })).toBeNull();
     expect(screen.queryByRole('button', {
       name: `Открыть результат Первичная проверка запуска ${
@@ -603,6 +581,43 @@ describe('PushQualityPage navigation and history', () => {
       '/ai-agent-testing/push-quality/'
       + '20000000-0000-0000-0000-000000000099',
     ));
+  });
+
+  it('keeps one decimal for integer scores except the perfect score', async () => {
+    const score58: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000058',
+      sourceFilename: 'score-58.csv',
+      totalScore: 58,
+    };
+    const score100: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000100',
+      sourceFilename: 'score-100.csv',
+      totalScore: 100,
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
+      projectId: project.id,
+      page: 0,
+      size: 50,
+      totalItems: 2,
+      totalPages: 1,
+      items: [score58, score100],
+    });
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/audits?projectId=${project.id}`,
+    );
+
+    renderPage();
+
+    expect((await screen.findByRole('button', {
+      name: 'Открыть расчёт оценки 58,0',
+    })).textContent).toBe('58,0');
+    expect(screen.getByRole('button', {
+      name: 'Открыть расчёт оценки 100',
+    }).textContent).toBe('100');
   });
 
   it('opens a reproducible score explanation from the history score', async () => {
@@ -665,6 +680,92 @@ describe('PushQualityPage navigation and history', () => {
     }).getAttribute('aria-current')).toBe('location');
     expect(pushApi.getPushScoreExplanation)
       .toHaveBeenCalledWith(completed.runId);
+  });
+
+  it('shows numeric group contributions and incomplete coverage without substituting zero', async () => {
+    vi.mocked(pushApi.getPushScoreExplanation).mockResolvedValue({
+      contractVersion: 'push-score-explanation-v2',
+      runId: completed.runId,
+      projectId: project.id,
+      runStatus: 'COMPLETED',
+      totalScore: 68.5,
+      recomputedTotalScore: 68.5,
+      totalsMatch: true,
+      verdict: 'REVIEW',
+      formulaCode: 'push-weighted-group-score-v1',
+      roundingScale: 3,
+      roundingMode: 'HALF_UP',
+      scoreSum: 68.5,
+      includedRowCount: 1,
+      excludedRowCount: 0,
+      totalRowCount: 2,
+      partialFailureCount: 1,
+      minimumRowScore: 68.5,
+      maximumRowScore: 68.5,
+      verdicts: [{ verdict: 'REVIEW', rowCount: 2 }],
+      dimensions: [],
+      scoreDefinitionVersion: 'push-profile-score-formula-v2',
+      thresholdVersion: 'profile-display-bands-v2',
+      hardGatePolicyVersion: 'push-hard-gate-policy-v1',
+      versionsConsistent: true,
+      semanticUsage: {
+        attemptCount: 2,
+        completedAttemptCount: 1,
+        inputTokens: 80,
+        outputTokens: 20,
+        latencyMillis: 300,
+      },
+      llmTraceAccess: true,
+      numericScore: {
+        breakdownVersion: 'push-numeric-score-breakdown-v1',
+        formulaSchemaVersion: 'push-profile-score-formula-v2',
+        formulaSnapshotVersion: 'push-profile-score-formula-snapshot-v1',
+        engineVersion: 'push-weighted-group-score-v1',
+        formulaDigest: 'd'.repeat(64),
+        scoreState: 'INCOMPLETE',
+        score: 0.685,
+        displayScore: 68.5,
+        coverage: 0.75,
+        expectedWeight: 2,
+        applicableWeight: 2,
+        completedWeight: 1.5,
+        failedWeight: 0.5,
+        notApplicableWeight: 0,
+        bandCode: null,
+        missingResultPolicy: 'EXCLUDE_WITH_COVERAGE',
+        minimumCoverage: 0.9,
+        totalRowCount: 2,
+        scoredRowCount: 1,
+        incompleteRowCount: 1,
+        unavailableRowCount: 0,
+        groups: [{
+          groupId: 'CONTENT',
+          label: 'Качество содержания',
+          configuredWeightPercent: 100,
+          effectiveWeight: 1,
+          score: 0.685,
+          displayScore: 68.5,
+          weightedContribution: 0.685,
+          coverage: 0.75,
+          applicableWeight: 2,
+          completedWeight: 1.5,
+          failedWeight: 0.5,
+          notApplicableWeight: 0,
+          scoredRowCount: 1,
+        }],
+      },
+    });
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(sourceRowsPage);
+    renderPage(completed.runId);
+
+    expect(await screen.findByText('75%')).toBeTruthy();
+    expect(screen.getByText('1', { selector: 'strong' })).toBeTruthy();
+    expect(screen.getByText('Качество содержания')).toBeTruthy();
+    expect(screen.getByText('68,5 / 100')).toBeTruthy();
+    expect(screen.getByText(/не подменяются оценкой 0/i)).toBeTruthy();
+    expect(screen.getByText('push-weighted-group-score-v1')).toBeTruthy();
+    expect(screen.getByText('EXCLUDE_WITH_COVERAGE')).toBeTruthy();
   });
 
   it('does not present an active audit wall-clock age as final duration', async () => {

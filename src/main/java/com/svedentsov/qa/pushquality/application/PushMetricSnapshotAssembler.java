@@ -301,7 +301,6 @@ public final class PushMetricSnapshotAssembler {
                 );
             }
             case "top_cluster_share" -> {
-                long clustered = longValue(facts, "clusteredRows");
                 yield !clusteringAvailable(facts)
                     ? unavailable(
                     definition,

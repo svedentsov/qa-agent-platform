@@ -25,6 +25,7 @@ const lazyNamedPage = <Module extends object, ExportName extends keyof Module>(
 export const WelcomePage = lazyNamedPage(() => import('../pages/WelcomePage'), 'WelcomePage');
 export const DocsPage = lazyNamedPage(() => import('../pages/DocsPage'), 'DocsPage');
 export const ChatPage = lazyNamedPage(() => import('../features/chat/ChatPage'), 'ChatPage');
+export const DesignSystemPage = lazyNamedPage(() => import('../features/design-system/DesignSystemPage'), 'DesignSystemPage');
 
 export const AgentsPage = lazyNamedPage(() => import('../features/agents/AgentsPage'), 'AgentsPage');
 export const AgentBuilderPage = lazyNamedPage(() => import('../features/agents/builder/AgentBuilderPage'), 'AgentBuilderPage');

@@ -30,6 +30,7 @@ public final class PushEvaluatorCatalogContracts {
 
     public enum ResultValueKind {
         CATEGORICAL,
+        NUMERIC,
         ADVISORY
     }
 
@@ -107,13 +108,44 @@ public final class PushEvaluatorCatalogContracts {
         List<String> specialStates,
         OutcomeMapping outcomeMapping,
         boolean evidenceRequired,
-        boolean reasoningStored
+        boolean reasoningStored,
+        PushEvaluatorPromptContracts.ScoreScale scoreScale
     ) {
+
+        public ResultContract(
+            ResultValueKind valueKind,
+            ResultDirection direction,
+            List<String> categories,
+            List<String> specialStates,
+            OutcomeMapping outcomeMapping,
+            boolean evidenceRequired,
+            boolean reasoningStored
+        ) {
+            this(
+                valueKind,
+                direction,
+                categories,
+                specialStates,
+                outcomeMapping,
+                evidenceRequired,
+                reasoningStored,
+                null
+            );
+        }
 
         public ResultContract {
             valueKind = Objects.requireNonNull(valueKind, "valueKind");
             direction = Objects.requireNonNull(direction, "direction");
-            categories = immutableRequired(categories, "categories");
+            categories = List.copyOf(Objects.requireNonNull(
+                categories,
+                "categories"
+            ));
+            if (valueKind != ResultValueKind.NUMERIC
+                && categories.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "categories cannot be empty for a non-numeric result"
+                );
+            }
             specialStates = immutableRequired(
                 specialStates,
                 "specialStates"
@@ -125,6 +157,19 @@ public final class PushEvaluatorCatalogContracts {
             if (reasoningStored) {
                 throw new IllegalArgumentException(
                     "Evaluator catalog cannot expose provider reasoning"
+                );
+            }
+            if (valueKind == ResultValueKind.NUMERIC) {
+                if (scoreScale == null
+                    || outcomeMapping != OutcomeMapping.NUMERIC_LLM_SCORE
+                    || direction != ResultDirection.HIGHER_IS_BETTER) {
+                    throw new IllegalArgumentException(
+                        "Numeric evaluator result requires an anchored higher-is-better score contract"
+                    );
+                }
+            } else if (scoreScale != null) {
+                throw new IllegalArgumentException(
+                    "Only a numeric evaluator result can expose a score scale"
                 );
             }
         }

@@ -4,14 +4,13 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -160,6 +159,19 @@ public final class PushEvaluatorProfileBindingResolver {
                 "PROFILE_EVALUATOR_VERSION_PROJECT_MISMATCH"
             );
         }
+        var runtime = version.runtimeConfiguration();
+        if (runtime.mechanism() == ExecutionMechanism.LLM
+            && (!runtime.output().numeric()
+                || runtime.output().scoreScale() == null
+                || !ScoreScale.CURRENT_VERSION.equals(
+                    runtime.output().scoreScale().scaleVersion()
+                )
+                || runtime.output().scoreScale().mode() == null)) {
+            throw new PushQualityFailure(
+                PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_EVALUATOR_NUMERIC_V2_REQUIRED"
+            );
+        }
         Map<String, String> mapping = Map.of();
         return new EvaluatorBinding(
             definition.evaluatorCode(),
@@ -167,7 +179,7 @@ public final class PushEvaluatorProfileBindingResolver {
             promptDefinition.taskType(),
             version.evaluatorVersionId(),
             version.version(),
-            storedBindingDigest(
+            PushEvaluatorBindingDigest.calculate(
                 definition,
                 promptDefinition,
                 version,
@@ -177,35 +189,8 @@ public final class PushEvaluatorProfileBindingResolver {
             "evaluator-version:" + version.evaluatorVersionId()
                 + ":" + version.version(),
             version.promptDigest(),
-            version.runtimeConfiguration()
+            runtime
         );
-    }
-
-    private static String storedBindingDigest(
-        PushEvaluatorDefinitionPort.StoredEvaluatorDefinition definition,
-        StoredEvaluatorPromptDefinition promptDefinition,
-        StoredEvaluatorPromptVersion version,
-        Map<String, String> variableMapping
-    ) {
-        try {
-            String value = "push-evaluator-profile-stored-binding-v1\n"
-                + definition.evaluatorCode() + '\n'
-                + definition.familyCode() + '\n'
-                + promptDefinition.taskType().name() + '\n'
-                + definition.definitionRevision() + '\n'
-                + version.evaluatorVersionId() + '\n'
-                + version.version() + '\n'
-                + version.promptDigest() + '\n'
-                + new TreeMap<>(variableMapping);
-            return HexFormat.of().formatHex(MessageDigest
-                .getInstance("SHA-256")
-                .digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception error) {
-            throw new IllegalStateException(
-                "Could not digest evaluator binding",
-                error
-            );
-        }
     }
 
     private static <T> Mono<T> missingDefinition() {

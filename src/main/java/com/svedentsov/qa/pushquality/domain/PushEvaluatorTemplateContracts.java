@@ -6,15 +6,20 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Missing
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -26,7 +31,13 @@ public final class PushEvaluatorTemplateContracts {
     public static final String CONTRACT_VERSION = "push-evaluator-template-contract-v1";
     public static final String LEGACY_CONTENT_VERSION = "push-evaluator-template-content-v1";
     public static final String CONTENT_VERSION = "push-evaluator-template-content-v2";
+    public static final String NUMERIC_CONTENT_VERSION =
+        "push-evaluator-template-content-v3";
     public static final String RENDERER_CONFIGURATION_VERSION = "push-evaluator-template-renderer-configuration-v1";
+    public static final String NUMERIC_RENDERER_CONFIGURATION_VERSION =
+        "push-evaluator-template-renderer-configuration-v2";
+    public static final String NUMERIC_RUBRIC_VERSION =
+        "push-evaluator-numeric-rubric-v1";
     private static final Pattern CODE = Pattern.compile(
         "[A-Z][A-Z0-9_]{1,119}"
     );
@@ -46,7 +57,12 @@ public final class PushEvaluatorTemplateContracts {
         VIOLATION,
         NEAR_MISS,
         EXCEPTION,
-        MISSING_CONTEXT
+        MISSING_CONTEXT,
+        GOOD,
+        BAD,
+        BOUNDARY,
+        REFERENCE,
+        MISSING_REFERENCE
     }
 
     public record TemplateEvidence(
@@ -70,7 +86,9 @@ public final class PushEvaluatorTemplateContracts {
         Map<String, String> context,
         EvaluatorOutcome expectedOutcome,
         List<EvaluatorReasonCode> expectedReasonCodes,
-        List<TemplateEvidence> expectedEvidence
+        List<TemplateEvidence> expectedEvidence,
+        BigDecimal expectedScore,
+        String expectedReason
     ) {
         public TemplateExample {
             kind = Objects.requireNonNull(kind, "kind");
@@ -85,10 +103,6 @@ public final class PushEvaluatorTemplateContracts {
                     "Template example context is invalid"
                 );
             }
-            expectedOutcome = Objects.requireNonNull(
-                expectedOutcome,
-                "expectedOutcome"
-            );
             expectedReasonCodes = immutable(
                 expectedReasonCodes,
                 "expectedReasonCodes",
@@ -98,8 +112,112 @@ public final class PushEvaluatorTemplateContracts {
             expectedEvidence = immutable(
                 expectedEvidence,
                 "expectedEvidence",
-                2,
+                4,
                 true
+            );
+            boolean numeric = expectedScore != null
+                || expectedReason != null;
+            if (numeric) {
+                if (expectedScore == null || expectedReason == null
+                    || expectedOutcome != null
+                    || !expectedReasonCodes.isEmpty()) {
+                    throw new IllegalArgumentException(
+                        "Numeric template example must contain only score and reason"
+                    );
+                }
+                expectedScore = normalizedScore(
+                    expectedScore,
+                    "expectedScore"
+                );
+                expectedReason = required(
+                    expectedReason,
+                    "expectedReason",
+                    1_000
+                );
+            } else {
+                expectedOutcome = Objects.requireNonNull(
+                    expectedOutcome,
+                    "expectedOutcome"
+                );
+            }
+        }
+
+        public TemplateExample(
+            ExampleKind kind,
+            String title,
+            String description,
+            Map<String, String> context,
+            EvaluatorOutcome expectedOutcome,
+            List<EvaluatorReasonCode> expectedReasonCodes,
+            List<TemplateEvidence> expectedEvidence
+        ) {
+            this(
+                kind,
+                title,
+                description,
+                context,
+                expectedOutcome,
+                expectedReasonCodes,
+                expectedEvidence,
+                null,
+                null
+            );
+        }
+    }
+
+    /**
+     * Evaluator-owned judge rubric. All wording is persisted and editable;
+     * runtime code only performs bounded placeholder substitution.
+     */
+    public record NumericRubric(
+        String rubricVersion,
+        String judgeRole,
+        String metricDefinition,
+        List<String> allowedInputs,
+        List<String> procedure,
+        List<String> highScoreCriteria,
+        List<String> lowScoreCriteria,
+        String reasonPolicy,
+        String evidencePolicy
+    ) {
+
+        public NumericRubric {
+            if (!NUMERIC_RUBRIC_VERSION.equals(rubricVersion)) {
+                throw new IllegalArgumentException(
+                    "Unsupported numeric evaluator rubric"
+                );
+            }
+            judgeRole = required(judgeRole, "judgeRole", 1_000);
+            metricDefinition = required(
+                metricDefinition,
+                "metricDefinition",
+                2_000
+            );
+            allowedInputs = textList(
+                allowedInputs,
+                "allowedInputs",
+                true
+            );
+            procedure = textList(procedure, "procedure", true);
+            highScoreCriteria = textList(
+                highScoreCriteria,
+                "highScoreCriteria",
+                true
+            );
+            lowScoreCriteria = textList(
+                lowScoreCriteria,
+                "lowScoreCriteria",
+                true
+            );
+            reasonPolicy = required(
+                reasonPolicy,
+                "reasonPolicy",
+                1_000
+            );
+            evidencePolicy = required(
+                evidencePolicy,
+                "evidencePolicy",
+                1_000
             );
         }
     }
@@ -157,7 +275,8 @@ public final class PushEvaluatorTemplateContracts {
         String exampleTemplate,
         String contextEntryTemplate,
         String evidenceTemplate,
-        MissingContextDecisions missingContextDecisions
+        MissingContextDecisions missingContextDecisions,
+        String anchorTemplate
     ) {
         private static final Set<String> PROMPT_PLACEHOLDERS = Set.of(
             "evaluatorCode",
@@ -180,9 +299,38 @@ public final class PushEvaluatorTemplateContracts {
             "reasonCodes",
             "evidence"
         );
+        private static final Set<String> NUMERIC_PROMPT_PLACEHOLDERS = Set.of(
+            "evaluatorCode",
+            "judgeRole",
+            "metricDefinition",
+            "allowedInputs",
+            "applicability",
+            "procedure",
+            "highScoreCriteria",
+            "lowScoreCriteria",
+            "reasonPolicy",
+            "evidencePolicy",
+            "exclusions",
+            "exceptions",
+            "requiredContext",
+            "anchors",
+            "examples"
+        );
+        private static final Set<String> NUMERIC_EXAMPLE_PLACEHOLDERS = Set.of(
+            "kind",
+            "title",
+            "description",
+            "context",
+            "expectedScore",
+            "expectedReason",
+            "evidence"
+        );
 
         public RendererConfiguration {
-            if (!RENDERER_CONFIGURATION_VERSION.equals(
+            boolean numeric = NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                configurationVersion
+            );
+            if (!numeric && !RENDERER_CONFIGURATION_VERSION.equals(
                 configurationVersion
             )) {
                 throw new IllegalArgumentException(
@@ -193,7 +341,7 @@ public final class PushEvaluatorTemplateContracts {
                 promptTemplate,
                 "promptTemplate",
                 12_000,
-                PROMPT_PLACEHOLDERS
+                numeric ? NUMERIC_PROMPT_PLACEHOLDERS : PROMPT_PLACEHOLDERS
             );
             listItemTemplate = renderTemplate(
                 listItemTemplate,
@@ -210,7 +358,9 @@ public final class PushEvaluatorTemplateContracts {
                 exampleTemplate,
                 "exampleTemplate",
                 4_000,
-                EXAMPLE_PLACEHOLDERS
+                numeric
+                    ? NUMERIC_EXAMPLE_PLACEHOLDERS
+                    : EXAMPLE_PLACEHOLDERS
             );
             contextEntryTemplate = renderTemplate(
                 contextEntryTemplate,
@@ -228,6 +378,41 @@ public final class PushEvaluatorTemplateContracts {
                 missingContextDecisions,
                 "missingContextDecisions"
             );
+            if (numeric) {
+                anchorTemplate = renderTemplate(
+                    anchorTemplate,
+                    "anchorTemplate",
+                    1_000,
+                    Set.of("value", "label", "description")
+                );
+            } else if (anchorTemplate != null) {
+                throw new IllegalArgumentException(
+                    "Categorical renderer cannot declare an anchor template"
+                );
+            }
+        }
+
+        public RendererConfiguration(
+            String configurationVersion,
+            String promptTemplate,
+            String listItemTemplate,
+            String emptyListText,
+            String exampleTemplate,
+            String contextEntryTemplate,
+            String evidenceTemplate,
+            MissingContextDecisions missingContextDecisions
+        ) {
+            this(
+                configurationVersion,
+                promptTemplate,
+                listItemTemplate,
+                emptyListText,
+                exampleTemplate,
+                contextEntryTemplate,
+                evidenceTemplate,
+                missingContextDecisions,
+                null
+            );
         }
     }
 
@@ -243,13 +428,16 @@ public final class PushEvaluatorTemplateContracts {
         List<String> exclusions,
         List<String> exceptions,
         List<String> requiredContext,
+        Set<ReferenceType> requiredReferenceTypes,
         MissingContextOutcome missingContextOutcome,
         List<TemplateExample> examples,
-        RendererConfiguration rendererConfiguration
+        RendererConfiguration rendererConfiguration,
+        NumericRubric numericRubric
     ) {
         public TemplateContent {
             boolean legacy = LEGACY_CONTENT_VERSION.equals(contentVersion);
-            if (!legacy && !CONTENT_VERSION.equals(contentVersion)) {
+            boolean numeric = NUMERIC_CONTENT_VERSION.equals(contentVersion);
+            if (!legacy && !numeric && !CONTENT_VERSION.equals(contentVersion)) {
                 throw new IllegalArgumentException(
                     "Unsupported evaluator template content version"
                 );
@@ -263,12 +451,12 @@ public final class PushEvaluatorTemplateContracts {
             violationCriteria = textList(
                 violationCriteria,
                 "violationCriteria",
-                true
+                !numeric
             );
             compliantCriteria = textList(
                 compliantCriteria,
                 "compliantCriteria",
-                true
+                !numeric
             );
             exclusions = textList(exclusions, "exclusions", false);
             exceptions = textList(exceptions, "exceptions", false);
@@ -277,6 +465,18 @@ public final class PushEvaluatorTemplateContracts {
                 "requiredContext",
                 false
             );
+            if (requiredReferenceTypes == null
+                || requiredReferenceTypes.isEmpty()) {
+                requiredReferenceTypes = Set.of();
+            } else {
+                TreeSet<ReferenceType> normalized = new TreeSet<>(
+                    Comparator.comparing(ReferenceType::name)
+                );
+                normalized.addAll(requiredReferenceTypes);
+                requiredReferenceTypes = Collections.unmodifiableSet(
+                    normalized
+                );
+            }
             missingContextOutcome = Objects.requireNonNull(
                 missingContextOutcome,
                 "missingContextOutcome"
@@ -294,12 +494,136 @@ public final class PushEvaluatorTemplateContracts {
                     "rendererConfiguration"
                 );
             }
+            if (numeric) {
+                numericRubric = Objects.requireNonNull(
+                    numericRubric,
+                    "numericRubric"
+                );
+                if (!NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                    rendererConfiguration.configurationVersion()
+                ) || examples.size() < 3
+                    || examples.stream().anyMatch(example ->
+                    example.expectedScore() == null)
+                    || !examples.stream().map(TemplateExample::kind)
+                    .collect(java.util.stream.Collectors.toSet())
+                    .containsAll(Set.of(
+                        ExampleKind.GOOD,
+                        ExampleKind.BAD,
+                        ExampleKind.BOUNDARY
+                    ))) {
+                    throw new IllegalArgumentException(
+                        "Numeric template requires v2 renderer and good, bad and boundary examples"
+                    );
+                }
+            } else if (numericRubric != null) {
+                throw new IllegalArgumentException(
+                    "Categorical template cannot declare a numeric rubric"
+                );
+            }
+        }
+
+        public TemplateContent(
+            String contentVersion,
+            String objective,
+            List<String> applicability,
+            List<String> violationCriteria,
+            List<String> compliantCriteria,
+            List<String> exclusions,
+            List<String> exceptions,
+            List<String> requiredContext,
+            Set<ReferenceType> requiredReferenceTypes,
+            MissingContextOutcome missingContextOutcome,
+            List<TemplateExample> examples,
+            RendererConfiguration rendererConfiguration
+        ) {
+            this(
+                contentVersion,
+                objective,
+                applicability,
+                violationCriteria,
+                compliantCriteria,
+                exclusions,
+                exceptions,
+                requiredContext,
+                requiredReferenceTypes,
+                missingContextOutcome,
+                examples,
+                rendererConfiguration,
+                null
+            );
+        }
+
+        public TemplateContent(
+            String contentVersion,
+            String objective,
+            List<String> applicability,
+            List<String> violationCriteria,
+            List<String> compliantCriteria,
+            List<String> exclusions,
+            List<String> exceptions,
+            List<String> requiredContext,
+            MissingContextOutcome missingContextOutcome,
+            List<TemplateExample> examples,
+            RendererConfiguration rendererConfiguration,
+            NumericRubric numericRubric
+        ) {
+            this(
+                contentVersion,
+                objective,
+                applicability,
+                violationCriteria,
+                compliantCriteria,
+                exclusions,
+                exceptions,
+                requiredContext,
+                Set.of(),
+                missingContextOutcome,
+                examples,
+                rendererConfiguration,
+                numericRubric
+            );
+        }
+
+        public TemplateContent(
+            String contentVersion,
+            String objective,
+            List<String> applicability,
+            List<String> violationCriteria,
+            List<String> compliantCriteria,
+            List<String> exclusions,
+            List<String> exceptions,
+            List<String> requiredContext,
+            MissingContextOutcome missingContextOutcome,
+            List<TemplateExample> examples,
+            RendererConfiguration rendererConfiguration
+        ) {
+            this(
+                contentVersion,
+                objective,
+                applicability,
+                violationCriteria,
+                compliantCriteria,
+                exclusions,
+                exceptions,
+                requiredContext,
+                Set.of(),
+                missingContextOutcome,
+                examples,
+                rendererConfiguration,
+                null
+            );
         }
 
         @JsonIgnore
         public boolean renderable() {
-            return CONTENT_VERSION.equals(contentVersion)
+            return (CONTENT_VERSION.equals(contentVersion)
+                || NUMERIC_CONTENT_VERSION.equals(contentVersion))
                 && rendererConfiguration != null;
+        }
+
+        @JsonIgnore
+        public boolean numeric() {
+            return NUMERIC_CONTENT_VERSION.equals(contentVersion);
         }
     }
 
@@ -597,6 +921,22 @@ public final class PushEvaluatorTemplateContracts {
             throw new IllegalArgumentException(field + " must be SHA-256");
         }
         return normalized;
+    }
+
+    private static BigDecimal normalizedScore(
+        BigDecimal value,
+        String field
+    ) {
+        BigDecimal required = Objects.requireNonNull(value, field)
+            .stripTrailingZeros();
+        if (required.signum() < 0
+            || required.compareTo(BigDecimal.ONE) > 0
+            || Math.max(required.scale(), 0) > 4) {
+            throw new IllegalArgumentException(
+                field + " must be within [0, 1] with at most four decimals"
+            );
+        }
+        return required.scale() < 0 ? required.setScale(0) : required;
     }
 
     private static void positive(long value, String field) {

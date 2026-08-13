@@ -89,7 +89,10 @@ export const TokensCell: React.FC<TokensCellProps> = ({
 
   if (totalTokens === 0) {
     return (
-      <div className={`${tableStyles.tokensCellWrapper} ${className}`}>
+      <div
+        className={`${tableStyles.tokensCellWrapper} ${className}`}
+        data-table-cell-tooltip-owner="true"
+      >
         <span className={`${tableStyles.tokensCell} ${tableStyles.tokensCellEmpty}`}>
           —
         </span>
@@ -139,6 +142,7 @@ export const TokensCell: React.FC<TokensCellProps> = ({
       <div 
         ref={containerRef}
         className={`${tableStyles.tokensCellWrapper} ${className}`}
+        data-table-cell-tooltip-owner="true"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >

@@ -7,6 +7,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
         .MissingContextDecisions;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+        .NumericRubric;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
         .RendererConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
         .TemplateContent;
@@ -20,10 +22,26 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.math.BigDecimal;
 
 import static com.svedentsov.qa.pushquality.domain
         .PushEvaluatorTemplateContracts.CONTENT_VERSION;
@@ -31,6 +49,12 @@ import static com.svedentsov.qa.pushquality.domain
         .PushEvaluatorTemplateContracts.LEGACY_CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
         .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.NUMERIC_CONTENT_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.NUMERIC_RUBRIC_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -130,6 +154,53 @@ class PushEvaluatorTemplateRendererTest {
                 .hasMessageContaining("documented placeholders");
     }
 
+    @Test
+    void rendersStoredNumericRubricAnchorsAndExamplesWithoutBusinessStatuses() {
+        String rendered = new PushEvaluatorTemplateRenderer().render(
+                "QUALITY_RELEVANCE",
+                numericContent(),
+                numericRuntime()
+        );
+
+        assertThat(rendered).contains(
+                "Эксперт по релевантности",
+                "Насколько push соответствует текущей цели",
+                "Используй только title и description",
+                "Коротко объясни наблюдаемыми признаками",
+                "Цитируй только точный фрагмент",
+                "0|Не соответствует|",
+                "0.5|Частично соответствует|",
+                "1|Соответствует|",
+                "GOOD|Заказ готов|Откройте приложение|1|Текст релевантен",
+                "BAD|Случайная тема|Прогноз погоды|0|Текст не относится к цели",
+                "BOUNDARY|Новости заказа|Есть и посторонняя тема|0.5|Соответствие частичное"
+        ).doesNotContain(
+                "COMPLIANT",
+                "VIOLATION",
+                "REVIEW",
+                "ABSTAIN"
+        );
+    }
+
+    @Test
+    void numericContentRequiresGoodBadAndBoundaryScoreExamples() {
+        assertThatThrownBy(() -> new TemplateContent(
+                NUMERIC_CONTENT_VERSION,
+                "Числовая релевантность",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                MissingContextOutcome.NO_CONTEXT_REQUIRED,
+                List.of(numericExample(ExampleKind.GOOD, "1", "Хорошо")),
+                numericRendererConfiguration(),
+                numericRubric()
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("good, bad and boundary");
+    }
+
     private static TemplateContent content(
             String contentVersion,
             RendererConfiguration configuration
@@ -170,6 +241,115 @@ class PushEvaluatorTemplateRendererTest {
                         "REVIEW_FACT_CHECK",
                         "DEFERRED"
                 )
+        );
+    }
+
+    private static TemplateContent numericContent() {
+        return new TemplateContent(
+                NUMERIC_CONTENT_VERSION,
+                "Оцени релевантность.",
+                List.of("Проверка применима к любому непустому сообщению."),
+                List.of(),
+                List.of(),
+                List.of("Не используй внешние знания."),
+                List.of(),
+                List.of(),
+                MissingContextOutcome.NO_CONTEXT_REQUIRED,
+                List.of(
+                        numericExample(ExampleKind.GOOD, "1", "Текст релевантен"),
+                        numericExample(ExampleKind.BAD, "0", "Текст не относится к цели"),
+                        numericExample(ExampleKind.BOUNDARY, "0.5", "Соответствие частичное")
+                ),
+                numericRendererConfiguration(),
+                numericRubric()
+        );
+    }
+
+    private static NumericRubric numericRubric() {
+        return new NumericRubric(
+                NUMERIC_RUBRIC_VERSION,
+                "Эксперт по релевантности",
+                "Насколько push соответствует текущей цели",
+                List.of("title", "description"),
+                List.of("Используй только title и description"),
+                List.of("Текст прямо поддерживает цель"),
+                List.of("Текст не относится к цели"),
+                "Коротко объясни наблюдаемыми признаками",
+                "Цитируй только точный фрагмент"
+        );
+    }
+
+    private static TemplateExample numericExample(
+            ExampleKind kind,
+            String score,
+            String reason
+    ) {
+        String title = switch (kind) {
+            case GOOD -> "Заказ готов";
+            case BAD -> "Случайная тема";
+            default -> "Новости заказа";
+        };
+        String description = switch (kind) {
+            case GOOD -> "Откройте приложение";
+            case BAD -> "Прогноз погоды";
+            default -> "Есть и посторонняя тема";
+        };
+        return new TemplateExample(
+                kind,
+                title,
+                description,
+                Map.of(),
+                null,
+                List.of(),
+                List.of(),
+                new BigDecimal(score),
+                reason
+        );
+    }
+
+    private static RendererConfiguration numericRendererConfiguration() {
+        return new RendererConfiguration(
+                NUMERIC_RENDERER_CONFIGURATION_VERSION,
+                "{{evaluatorCode}}\n{{judgeRole}}\n{{metricDefinition}}\n"
+                        + "{{allowedInputs}}\n{{applicability}}\n{{procedure}}\n"
+                        + "{{highScoreCriteria}}\n{{lowScoreCriteria}}\n"
+                        + "{{reasonPolicy}}\n{{evidencePolicy}}\n{{exclusions}}\n"
+                        + "{{exceptions}}\n{{requiredContext}}\n{{anchors}}\n{{examples}}",
+                "{{item}}",
+                "<empty>",
+                "{{kind}}|{{title}}|{{description}}|{{expectedScore}}|{{expectedReason}}{{context}}{{evidence}}",
+                "{{key}}={{value}}",
+                "{{field}}={{exactExcerpt}}",
+                new MissingContextDecisions("none", "n/a", "review", "fact", "deferred"),
+                "{{value}}|{{label}}|{{description}}"
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime() {
+        return new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        new ScoreScale(
+                                ScoreScale.VERSION,
+                                ScoreDirection.HIGHER_IS_BETTER,
+                                List.of(
+                                        BigDecimal.ZERO,
+                                        new BigDecimal("0.5"),
+                                        BigDecimal.ONE
+                                ),
+                                List.of(
+                                        new ScoreAnchor(BigDecimal.ZERO, "Не соответствует", "Описание нулевого уровня"),
+                                        new ScoreAnchor(new BigDecimal("0.5"), "Частично соответствует", "Описание среднего уровня"),
+                                        new ScoreAnchor(BigDecimal.ONE, "Соответствует", "Описание высокого уровня")
+                                )
+                        )
+                ),
+                FailureAction.MARK_FAILED
         );
     }
 }

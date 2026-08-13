@@ -20,6 +20,7 @@ export type {
   PushEvaluatorTemplateDefinitionSummaryV1,
   PushEvaluatorTemplateDetailV1,
   PushEvaluatorTemplateExampleV1,
+  PushEvaluatorNumericRubricV1,
   PushEvaluatorTemplatePreviewV1,
   PushEvaluatorTemplateRendererConfigurationV1,
   PushEvaluatorTemplateVersionSummaryV1,

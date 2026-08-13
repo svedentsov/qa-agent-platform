@@ -3,6 +3,9 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
@@ -16,6 +19,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.Semantic
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,6 +76,38 @@ class PushSemanticPrivatePayloadCodecTest {
                 .doesNotContain("@class", "rawPrompt", "systemPrompt");
         assertThat(new String(encodedOutput, StandardCharsets.UTF_8))
                 .doesNotContain("@class");
+    }
+
+    @Test
+    void roundTripsNumericConfiguredEvaluatorOutputWithoutCategoricalFallback() {
+        ConfigurableEvaluatorScoreOutput output =
+                new ConfigurableEvaluatorScoreOutput(
+                        "configurable-evaluator-score-v2",
+                        FAMILY,
+                        "evaluator-version-7",
+                        List.of(new ConfigurableEvaluatorScoreResult(
+                                "row-1",
+                                HASH,
+                                RULE,
+                                new BigDecimal("0.75"),
+                                "Критерий выполнен в основном.",
+                                List.of(new EvaluatorScoreEvidence(
+                                        SemanticContentField.TITLE,
+                                        "Short",
+                                        1
+                                ))
+                        ))
+                );
+
+        byte[] encoded = codec.encodeOutput(output);
+
+        assertThat(codec.decodeOutput(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                encoded
+        )).isEqualTo(output);
+        assertThat(new String(encoded, StandardCharsets.UTF_8))
+                .contains("configurable-evaluator-score-v2", "0.75")
+                .doesNotContain("@class", "outcome");
     }
 
     @Test

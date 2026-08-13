@@ -498,15 +498,6 @@ public class PostgresPushSemanticRepository
         );
     }
 
-    private static long longNumber(Object value) {
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        throw new IllegalStateException(
-            "required push semantic count is missing"
-        );
-    }
-
     private static Instant instant(Object value) {
         if (value instanceof Instant instant) {
             return instant;

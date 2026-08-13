@@ -16,10 +16,10 @@ import {
 
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
-    expect(PUSH_QUALITY_API_VERSION).toBe('1.13.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(45);
+    expect(PUSH_QUALITY_API_VERSION).toBe('1.14.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(46);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(45);
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(46);
     expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationProfileV1Capabilities)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.createPushProfileV1VersionDraft)
@@ -63,6 +63,32 @@ describe('generated Push Quality API contract', () => {
         max: 200,
       },
     });
+  });
+
+  it('publishes numeric score scales and profile-owned group formulas', () => {
+    const schemas = pushQualityOpenApi.components.schemas;
+
+    expect(schemas.PushProfileForm.properties.scoreFormula.$ref)
+      .toBe('#/components/schemas/PushScoreFormulaDefinition');
+    expect(schemas.PushScoreFormulaDefinition.properties.schemaVersion.enum)
+      .toEqual(['push-profile-score-formula-v2']);
+    expect(schemas.PushScoreFormulaDefinition.properties.reducer.enum)
+      .toEqual(['WEIGHTED_MEAN']);
+    expect(schemas.PushScoreExplanation.properties.contractVersion.enum)
+      .toEqual(['push-score-explanation-v1', 'push-score-explanation-v2']);
+    expect(schemas.PushScoreExplanation.properties.numericScore.$ref)
+      .toBe('#/components/schemas/PushNumericScoreBreakdown');
+
+    const auditSchemas = pushQualityAuditOpenApi.components.schemas;
+    expect(auditSchemas.PushEvaluatorOutputConfigurationV1
+      .properties.schemaVersion.enum)
+      .toContain('configurable-evaluator-score-v2');
+    expect(auditSchemas.PushEvaluatorRuntimeConfigurationV1
+      .properties.configurationVersion.enum)
+      .toContain('push-configurable-evaluator-runtime-v2');
+    expect(auditSchemas.PushEvaluatorExecutionSummaryV1
+      .properties.outcomeState.enum)
+      .toContain('SCORED');
   });
 
   it('encodes required path parameters for full and API-client paths', () => {

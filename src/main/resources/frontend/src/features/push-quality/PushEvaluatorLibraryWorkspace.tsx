@@ -149,6 +149,7 @@ const machineLabel = (value: string): string => ({
   MEDIUM: 'Средняя',
   HIGH: 'Высокая',
   BINARY_DETERMINISTIC_100_0: 'Бинарная оценка: 100 или 0',
+  NUMERIC_LLM_SCORE: 'Числовая оценка модели по закреплённой шкале',
   ADVISORY_NO_SCORE: 'Рекомендация без влияния на балл',
   DEFERRED_NO_SCORE: 'Отложено без влияния на балл',
   NO_CONTEXT_REQUIRED: 'Дополнительный контекст не требуется',
@@ -175,6 +176,7 @@ const machineLabel = (value: string): string => ({
   COMPLETED: 'Завершён',
   NOT_AVAILABLE: 'Нет данных',
   CONFIGURABLE_EVALUATOR_EXECUTE: 'Настраиваемая проверка',
+  NUMERIC: 'Числовой результат',
   SUBTITLE_NOT_LONGER_THAN_TITLE: 'Подзаголовок не длиннее заголовка',
 }[value] ?? value.replaceAll('_', ' ').toLocaleLowerCase('ru-RU'));
 
@@ -1773,6 +1775,16 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
                 Полный фактический запрос и ответ LLM доступны на отдельной
                 странице проверки в истории вызовов.
               </Text>
+              {detail.data.summary.resultContract.scoreScale && (
+                <ul className={styles.usageList} aria-label="Шкала числовой оценки">
+                  {detail.data.summary.resultContract.scoreScale.anchors.map(anchor => (
+                    <li key={anchor.value}>
+                      <strong>{anchor.value}</strong>
+                      <span>{anchor.label}: {anchor.description}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
             {usage.data?.summary.available && (
               <section className={styles.detailSection}>

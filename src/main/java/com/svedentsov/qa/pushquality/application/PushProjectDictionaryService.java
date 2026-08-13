@@ -163,11 +163,19 @@ public final class PushProjectDictionaryService {
             ))
             .concatMap(type -> Mono.zip(
                     dictionaries.findActiveDraft(projectId, type)
+                        .onErrorResume(
+                            IllegalStateException.class,
+                            ignored -> Mono.empty()
+                        )
                         .map(java.util.Optional::of)
                         .defaultIfEmpty(
                             java.util.Optional.empty()
                         ),
                     dictionaries.findLatestPublished(projectId, type)
+                        .onErrorResume(
+                            IllegalStateException.class,
+                            ignored -> Mono.empty()
+                        )
                         .map(java.util.Optional::of)
                         .defaultIfEmpty(
                             java.util.Optional.empty()

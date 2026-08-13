@@ -22,6 +22,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -279,10 +281,15 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                 .satisfies(family -> {
                     assertThat(family.status())
                             .isEqualTo(SemanticFamilyStatus.COMPLETED);
-                    assertThat(family.output().results()).singleElement()
-                            .satisfies(result -> assertThat(
+                    assertThat(family.output())
+                        .isInstanceOfSatisfying(
+                            ConfigurableEvaluatorOutput.class,
+                            output -> assertThat(output.results())
+                                .singleElement()
+                                .satisfies(result -> assertThat(
                                     result.outcome().name()
-                            ).isEqualTo("REVIEW"));
+                                ).isEqualTo("REVIEW"))
+                        );
                 });
         verify(results, never()).read(any(), any(), any(), any(), any());
     }

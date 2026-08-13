@@ -50,6 +50,10 @@ import static com.svedentsov.qa.pushquality.domain
         .PushEvaluatorTemplateContracts.CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
         .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.NUMERIC_CONTENT_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -99,6 +103,10 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                     "V588__Version_evaluator_template_renderer_"
                             + "configuration.sql"
             );
+            apply(
+                    connection,
+                    "V596__Create_numeric_evaluator_template_successors.sql"
+            );
         }
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -147,24 +155,42 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
         assertThat(queryInt("""
                 SELECT count(DISTINCT prompt_digest)
                   FROM push_evaluator_template_versions
-                """)).isEqualTo(51);
+                """)).isEqualTo(102);
         assertThat(repository.findProduction("TOV_ALCOHOL_REFERENCE").block())
                 .isNotNull()
                 .satisfies(value -> {
                     assertThat(value.production()).isTrue();
                     assertThat(value.content().contentVersion())
-                            .isEqualTo(CONTENT_VERSION);
+                            .isEqualTo(NUMERIC_CONTENT_VERSION);
+                    assertThat(value.content().numericRubric()).isNotNull();
+                    assertThat(value.content().examples())
+                            .extracting("kind")
+                            .containsExactlyInAnyOrder(
+                                    com.svedentsov.qa.pushquality.domain
+                                            .PushEvaluatorTemplateContracts
+                                            .ExampleKind.GOOD,
+                                    com.svedentsov.qa.pushquality.domain
+                                            .PushEvaluatorTemplateContracts
+                                            .ExampleKind.BAD,
+                                    com.svedentsov.qa.pushquality.domain
+                                            .PushEvaluatorTemplateContracts
+                                            .ExampleKind.BOUNDARY
+                            );
+                    assertThat(value.runtimeConfiguration()
+                            .configurationVersion())
+                            .isEqualTo(RuntimeConfiguration.NUMERIC_VERSION);
                     assertThat(value.content().rendererConfiguration())
                             .satisfies(configuration -> {
                                 assertThat(configuration
                                         .configurationVersion())
                                         .isEqualTo(
-                                                RENDERER_CONFIGURATION_VERSION
+                                                NUMERIC_RENDERER_CONFIGURATION_VERSION
                                         );
                                 assertThat(configuration.promptTemplate())
                                         .contains(
                                                 "{{evaluatorCode}}",
-                                                "{{objective}}",
+                                                "{{metricDefinition}}",
+                                                "{{anchors}}",
                                                 "{{examples}}"
                                         );
                             });

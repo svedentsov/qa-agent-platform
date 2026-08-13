@@ -450,7 +450,7 @@ secrets:
   signed_context_packet_secret:
     file: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_SECRET_FILE:-./.secrets/signed-context-packet-secret}
   pushquality_storage_encryption_key:
-    file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./build/local-secrets/pushquality-storage-encryption-key}
+    file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./.secrets/pushquality-storage-encryption-key}
   iam_bootstrap_password:
     file: ${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD_FILE:-./.secrets/iam-bootstrap-password}
   neo4j_password:

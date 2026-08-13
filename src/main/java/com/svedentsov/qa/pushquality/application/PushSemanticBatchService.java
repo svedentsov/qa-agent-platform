@@ -16,6 +16,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
@@ -435,6 +436,17 @@ public final class PushSemanticBatchService {
                         LinkedHashSet::new
                     )
                 );
+            case ConfigurableEvaluatorScoreOutput evaluator -> evaluator.results().stream()
+                .map(result -> new ExpectedReference(
+                    result.itemRef(),
+                    result.contentHash(),
+                    null
+                ))
+                .collect(
+                    java.util.stream.Collectors.toCollection(
+                        LinkedHashSet::new
+                    )
+                );
             case FindingVerifyOutput verification -> Set.of(
                 new ExpectedReference(
                     access.expectedReferences().getFirst().itemRef(),
@@ -461,6 +473,7 @@ public final class PushSemanticBatchService {
             case LanguageRelationOutput language -> language.results().size();
             case ToneSafetyOutput tone -> tone.results().size();
             case ConfigurableEvaluatorOutput evaluator -> evaluator.results().size();
+            case ConfigurableEvaluatorScoreOutput evaluator -> evaluator.results().size();
             case FindingVerifyOutput ignored -> 1;
         };
     }

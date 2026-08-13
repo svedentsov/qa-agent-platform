@@ -37,7 +37,7 @@ class PushEvaluatorProfileV1ApiContractTest {
         ).toString());
 
         assertThat(openApi).isNotNull();
-        assertThat(openApi.getInfo().getVersion()).isEqualTo("1.0.0");
+        assertThat(openApi.getInfo().getVersion()).isEqualTo("1.1.0");
         assertThat(openApi.getPaths().keySet()).contains(PATH, DEFAULT_PATH);
         assertThat(openApi.getPaths().get(PATH).readOperationsMap().keySet())
                 .containsExactlyInAnyOrder(
@@ -97,6 +97,27 @@ class PushEvaluatorProfileV1ApiContractTest {
                         "EXCEPTIONS",
                         "EMOJI_ALLOWLIST"
                 );
+        Schema<?> runtime = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorRuntimeConfigurationV1");
+        assertThat(enumValues((Schema<?>) runtime.getProperties()
+                .get("configurationVersion")))
+                .containsExactly(
+                        "push-configurable-evaluator-runtime-v1",
+                        "push-configurable-evaluator-runtime-v2"
+                );
+        Schema<?> output = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorRuntimeOutputV1");
+        assertThat(enumValues((Schema<?>) output.getProperties()
+                .get("schemaVersion")))
+                .containsExactly(
+                        "configurable-evaluator-v1",
+                        "configurable-evaluator-score-v2"
+                );
+        Schema<?> scoreScale = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorScoreScaleV1");
+        assertThat(scoreScale.getRequired()).containsExactlyInAnyOrder(
+                "scaleVersion", "direction", "allowedValues", "anchors"
+        );
 
         RequestMapping mapping = PushEvaluatorProfileV1PublicationController
                 .class.getAnnotation(RequestMapping.class);

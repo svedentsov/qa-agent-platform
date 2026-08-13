@@ -229,6 +229,8 @@ class PushRowEvaluationProcessorTest {
         );
         assertThat(request.getValue().profileRuntime())
                 .isSameAs(context.batchSemantic().profileRuntime());
+        assertThat(request.getValue().campaignContext())
+                .isEqualTo("Три отправки за семь дней");
         assertThat(completion).isNotNull();
         assertThat(completion.completedAt()).isEqualTo(NOW);
         assertThat(completion.evaluation().contentHash())
@@ -274,7 +276,8 @@ class PushRowEvaluationProcessorTest {
                         NOW.plusSeconds(3_600),
                         SemanticCachePolicy.ALLOW_REUSE,
                         semanticVersions,
-                        profileRuntime
+                        profileRuntime,
+                        "Три отправки за семь дней"
                 )
         );
     }

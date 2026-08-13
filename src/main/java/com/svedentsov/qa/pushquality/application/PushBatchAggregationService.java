@@ -62,7 +62,8 @@ public final class PushBatchAggregationService
                 var decision = aggregator.aggregateBatch(
                     new BatchInput(
                         facts.rows(),
-                        partialFailures
+                        partialFailures,
+                        facts.scoreFormula()
                     ),
                     facts.batchThreshold()
                 );
@@ -71,7 +72,9 @@ public final class PushBatchAggregationService
                     decision.totalRows(),
                     decision.totalRows(),
                     decision.partialFailureCount(),
-                    decision.totalScore().doubleValue(),
+                    decision.totalScore() == null
+                        ? null
+                        : decision.totalScore().doubleValue(),
                     decision.verdict().name(),
                     "BATCH_AGGREGATED",
                     Map.ofEntries(
@@ -124,7 +127,8 @@ public final class PushBatchAggregationService
                                 : clustering.receipt()
                                 .reasonCode()
                         )
-                    )
+                    ),
+                    decision.scoreSnapshot()
                 );
             })
             .onErrorMap(

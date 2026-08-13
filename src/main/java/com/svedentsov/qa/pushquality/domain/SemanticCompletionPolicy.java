@@ -2,7 +2,7 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
 
 import java.util.List;
 import java.util.Objects;

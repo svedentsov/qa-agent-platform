@@ -1,8 +1,11 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.DraftStatus;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
@@ -12,6 +15,8 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.Poli
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ResolvedEvaluator;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ScoreBinding;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +40,9 @@ import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_DIGEST;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_ENGINE_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION;
 
 /**
  * Produces one canonical raw-text-free profile publication snapshot.
@@ -146,6 +154,51 @@ public final class PushProfilePublicationCompiler {
         return validator.fingerprint(required.form()).equals(
             required.formFingerprint()
         ) && digest(unsigned).equals(required.snapshotFingerprint());
+    }
+
+    /**
+     * Verifies the exact persisted JSON before mapping it to the current
+     * domain shape. This preserves append-only historical snapshots whose
+     * signed payload contains fields retired from the current record, while
+     * still rejecting any modified byte-level JSON meaning.
+     */
+    public boolean validStoredSnapshot(JsonNode storedSnapshot) {
+        if (storedSnapshot == null || !storedSnapshot.isObject()) {
+            return false;
+        }
+        try {
+            JsonNode formNode = storedSnapshot.get("form");
+            JsonNode formFingerprintNode = storedSnapshot.get(
+                "formFingerprint"
+            );
+            JsonNode snapshotFingerprintNode = storedSnapshot.get(
+                "snapshotFingerprint"
+            );
+            if (formNode == null || !formNode.isObject()
+                || formFingerprintNode == null
+                || !formFingerprintNode.isTextual()
+                || snapshotFingerprintNode == null
+                || !snapshotFingerprintNode.isTextual()) {
+                return false;
+            }
+            var form = canonicalMapper.treeToValue(
+                formNode,
+                com.svedentsov.qa.pushquality.domain
+                    .PushProfileCatalogContracts.ConfigurableProfileForm.class
+            );
+            if (!validator.fingerprint(form).equals(
+                formFingerprintNode.textValue()
+            )) {
+                return false;
+            }
+            ObjectNode unsigned = ((ObjectNode) storedSnapshot).deepCopy();
+            unsigned.remove("snapshotFingerprint");
+            return digest(canonicalTree(unsigned)).equals(
+                snapshotFingerprintNode.textValue()
+            );
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public Map<String, Object> platformProfile(
@@ -286,6 +339,9 @@ public final class PushProfilePublicationCompiler {
             "scoreDefinitionDigest",
             snapshot.score().definitionDigest()
         );
+        if (snapshot.score().scoreFormula() != null) {
+            value.put("scoreFormula", snapshot.score().scoreFormula());
+        }
         return Map.copyOf(value);
     }
 
@@ -299,7 +355,37 @@ public final class PushProfilePublicationCompiler {
         );
     }
 
-    private static ScoreBinding score(ProfileDraft draft) {
+    private ScoreBinding score(ProfileDraft draft) {
+        if (draft.form().scoreFormula() != null) {
+            ScoreFormulaSnapshot formula = compileScoreFormula(
+                draft.form().scoreFormula()
+            );
+            String formulaDigest = formula.formulaDigest();
+            Map<String, Integer> weights = draft.form().scoreFormula()
+                .evaluatorWeights().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                    com.svedentsov.qa.pushquality.domain
+                        .PushNumericScoringContracts.EvaluatorWeight
+                        ::evaluatorCode,
+                    com.svedentsov.qa.pushquality.domain
+                        .PushNumericScoringContracts.EvaluatorWeight::weight,
+                    (left, right) -> left,
+                    LinkedHashMap::new
+                ));
+            return new ScoreBinding(
+                FORMULA_SCHEMA_VERSION,
+                formulaDigest,
+                FORMULA_ENGINE_VERSION,
+                "WEIGHTED_GROUP_MEAN",
+                FORMULA_SNAPSHOT_VERSION,
+                formulaDigest,
+                weights,
+                ADVISORY_ROW_THRESHOLD,
+                ADVISORY_BATCH_THRESHOLD,
+                ADVISORY_REACTION,
+                formula
+            );
+        }
         Map<String, Integer> weights = draft.form().evaluatorBindings()
             .stream()
             .collect(java.util.stream.Collectors.toMap(
@@ -318,7 +404,28 @@ public final class PushProfilePublicationCompiler {
             weights,
             ADVISORY_ROW_THRESHOLD,
             ADVISORY_BATCH_THRESHOLD,
-            ADVISORY_REACTION
+            ADVISORY_REACTION,
+            null
+        );
+    }
+
+    /**
+     * Compiles the exact immutable formula snapshot used by publication and
+     * by the server-side editor preview. Keeping this boundary shared avoids
+     * a second client-side digest or calculation authority.
+     */
+    public ScoreFormulaSnapshot compileScoreFormula(
+        ScoreFormulaDefinition definition
+    ) {
+        ScoreFormulaDefinition required = Objects.requireNonNull(
+            definition,
+            "definition"
+        );
+        return new ScoreFormulaSnapshot(
+            FORMULA_SNAPSHOT_VERSION,
+            FORMULA_ENGINE_VERSION,
+            required,
+            digest(required)
         );
     }
 
@@ -335,6 +442,31 @@ public final class PushProfilePublicationCompiler {
                 error
             );
         }
+    }
+
+    private JsonNode canonicalTree(JsonNode value) {
+        if (value.isObject()) {
+            ObjectNode result = canonicalMapper.createObjectNode();
+            java.util.stream.StreamSupport.stream(
+                    java.util.Spliterators.spliteratorUnknownSize(
+                        value.fieldNames(),
+                        java.util.Spliterator.ORDERED
+                    ),
+                    false
+                )
+                .sorted()
+                .forEach(name -> result.set(
+                    name,
+                    canonicalTree(value.get(name))
+                ));
+            return result;
+        }
+        if (value.isArray()) {
+            ArrayNode result = canonicalMapper.createArrayNode();
+            value.forEach(item -> result.add(canonicalTree(item)));
+            return result;
+        }
+        return value.deepCopy();
     }
 
     public static String fingerprint(String... values) {

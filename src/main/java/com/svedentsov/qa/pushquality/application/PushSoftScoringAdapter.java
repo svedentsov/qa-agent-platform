@@ -7,8 +7,8 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringSettings;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SoftScore;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;

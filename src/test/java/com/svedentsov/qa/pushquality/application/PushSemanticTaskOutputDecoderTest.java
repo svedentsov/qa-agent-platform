@@ -8,22 +8,41 @@ import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityG
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder.DecodeRejectedException;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder.DecodeViolation;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExtractOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -203,6 +222,205 @@ class PushSemanticTaskOutputDecoderTest {
         assertThat(type.isAnnotationPresent(Component.class)).isTrue();
     }
 
+    @Test
+    void bindsCompactEvaluatorDecisionToExactServerOwnedInput() {
+        SemanticContentItem content = new SemanticContentItem(
+            "content-1",
+            CONTENT_HASH,
+            "ru-RU",
+            "PROMO",
+            "platform-v1",
+            "Bad title",
+            "Bad description",
+            List.of()
+        );
+        EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf("STYLE");
+        ConfigurableEvaluatorTaskInput input =
+            new ConfigurableEvaluatorTaskInput(
+                family,
+                "evaluator-version:test:4",
+                List.of(new ConfigurableEvaluatorItem(
+                    "evaluator:item-1",
+                    CONTENT_HASH,
+                    EvaluatorRuleCode.of("QUALITY_FRIENDLY", family),
+                    content,
+                    List.of(new EvidenceSpan(
+                        SemanticContentField.TITLE,
+                        0,
+                        3,
+                        "Bad"
+                    ))
+                ))
+            );
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(
+            ATTEMPT_REF,
+            input,
+            instruction
+        );
+        var request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(),
+                    instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(),
+                null,
+                List.of(),
+                null,
+                false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(),
+                    instruction.modelConfiguration()
+                )
+            )
+        );
+        String compact = """
+            {"results":[{
+              "outcome":"COMPLIANT",
+              "reasonCode":"RULE_COMPLIANT",
+              "evidence":null,
+              "rationaleCode":null,
+              "abstainReason":null
+            }]}
+            """;
+
+        ConfigurableEvaluatorOutput output =
+            (ConfigurableEvaluatorOutput) decoder.decodeGuarded(
+                responseGuard.inspectPinnedOllama(
+                    request,
+                    rawEnvelope(compact)
+                ),
+                input
+            );
+
+        assertThat(output.evaluatorGroup()).isEqualTo(family);
+        assertThat(output.evaluatorVersion())
+            .isEqualTo("evaluator-version:test:4");
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.itemRef()).isEqualTo("evaluator:item-1");
+            assertThat(result.contentHash()).isEqualTo(CONTENT_HASH);
+            assertThat(result.ruleCode().name())
+                .isEqualTo("QUALITY_FRIENDLY");
+            assertThat(result.outcome()).isEqualTo(EvaluatorOutcome.COMPLIANT);
+        });
+    }
+
+    @Test
+    void bindsNumericScoreReasonAndQuoteToExactServerOwnedInput() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput();
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(
+            ATTEMPT_REF,
+            input,
+            instruction
+        );
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(),
+                    instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(),
+                null,
+                List.of(),
+                null,
+                false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(),
+                    instruction.modelConfiguration()
+                )
+            )
+        );
+        String compact = """
+            {"results":[{
+              "score":0.6375,
+              "reason":"The criterion is met only partially.",
+              "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decoder.decodeGuarded(
+                responseGuard.inspectPinnedOllama(
+                    request,
+                    rawEnvelope(compact)
+                ),
+                input
+            );
+
+        assertThat(output.schemaVersion())
+            .isEqualTo("configurable-evaluator-score-v2");
+        assertThat(output.evaluatorGroup()).isEqualTo(input.evaluatorGroup());
+        assertThat(output.evaluatorVersion()).isEqualTo(input.evaluatorVersion());
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.itemRef()).isEqualTo("evaluator:item-1");
+            assertThat(result.contentHash()).isEqualTo(CONTENT_HASH);
+            assertThat(result.ruleCode().name()).isEqualTo("QUALITY_FRIENDLY");
+            assertThat(result.score()).isEqualByComparingTo("0.6375");
+            assertThat(result.reason())
+                .isEqualTo("The criterion is met only partially.");
+            assertThat(result.evidence()).singleElement().satisfies(evidence -> {
+                assertThat(evidence.field()).isEqualTo(SemanticContentField.TITLE);
+                assertThat(evidence.quote()).isEqualTo("Bad");
+                assertThat(evidence.occurrence()).isEqualTo(1);
+            });
+        });
+    }
+
+    @Test
+    void rejectsNonEndpointScoreForABinaryEvaluator() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.BINARY
+        );
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(), instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(), null, List.of(), null, false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(), instruction.modelConfiguration()
+                )
+            )
+        );
+        String invalid = """
+            {"results":[{"score":0.5,"reason":"Not a binary endpoint","evidence":[]}]}
+            """;
+
+        assertThatThrownBy(() -> decoder.decodeGuarded(
+            responseGuard.inspectPinnedOllama(
+                request,
+                rawEnvelope(invalid)
+            ),
+            input
+        )).isInstanceOfSatisfying(
+            DecodeRejectedException.class,
+            failure -> assertThat(failure.violation())
+                .isEqualTo(DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED)
+        );
+    }
+
     private void assertRejected(
         SemanticTaskType taskType,
         String rawOutput
@@ -275,6 +493,74 @@ class PushSemanticTaskOutputDecoderTest {
                     instruction.modelConfiguration()
                 )
             )
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericEvaluatorInput() {
+        return numericEvaluatorInput(ScoreScaleMode.CONTINUOUS);
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericEvaluatorInput(
+        ScoreScaleMode mode
+    ) {
+        SemanticContentItem content = new SemanticContentItem(
+            "content-1",
+            CONTENT_HASH,
+            "ru-RU",
+            "PROMO",
+            "platform-v1",
+            "Bad title",
+            "Bad description",
+            List.of()
+        );
+        EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf("STYLE");
+        ScoreScale scale = new ScoreScale(
+            ScoreScale.CURRENT_VERSION,
+            ScoreDirection.HIGHER_IS_BETTER,
+            mode,
+            mode == ScoreScaleMode.BINARY
+                ? List.of(BigDecimal.ZERO, BigDecimal.ONE)
+                : List.of(),
+            mode == ScoreScaleMode.BINARY
+                ? List.of(
+                    new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
+                    new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
+                )
+                : List.of(
+                    new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
+                    new ScoreAnchor(new BigDecimal("0.5"), "Middle", "Criterion is partly met"),
+                    new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
+                )
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                false,
+                scale
+            ),
+            FailureAction.MARK_FAILED
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            family,
+            "evaluator-version:test:5",
+            List.of(new ConfigurableEvaluatorItem(
+                "evaluator:item-1",
+                CONTENT_HASH,
+                EvaluatorRuleCode.of("QUALITY_FRIENDLY", family),
+                content,
+                List.of(new EvidenceSpan(
+                    SemanticContentField.TITLE,
+                    0,
+                    3,
+                    "Bad"
+                ))
+            )),
+            "b".repeat(64),
+            runtime
         );
     }
 

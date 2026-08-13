@@ -107,6 +107,8 @@ public final class PushEvaluationApi {
         long inputTokens,
         long outputTokens,
         long totalTokens,
+        long llmCallCount,
+        long llmAverageLatencyMillis,
         long durationMillis,
         Double totalScore,
         String verdict,
@@ -141,6 +143,8 @@ public final class PushEvaluationApi {
                 value.inputTokens(),
                 value.outputTokens(),
                 value.totalTokens(),
+                value.llmCallCount(),
+                value.llmAverageLatencyMillis(),
                 value.durationMillis(),
                 value.totalScore(),
                 value.verdict() == null
@@ -164,7 +168,7 @@ public final class PushEvaluationApi {
         @NotBlank String locale,
         @NotBlank String platform,
         @NotNull UUID providerProfileId,
-        String campaignContext,
+        @Size(max = 2_000) String campaignContext,
         UUID referenceSnapshotId
     ) {
 

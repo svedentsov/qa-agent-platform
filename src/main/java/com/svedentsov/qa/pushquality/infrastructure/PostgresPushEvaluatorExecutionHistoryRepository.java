@@ -13,6 +13,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -40,6 +42,14 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                evaluator.mechanisms,
                evaluator.execution_mechanism,
                evaluator.task_type,
+               CASE
+                   WHEN evaluator.result_schema_version
+                            = 'configurable-evaluator-score-v2'
+                       OR evaluator_results.observed_result_schema_version
+                            = 'push-evaluator-result-envelope-v2'
+                   THEN 'push-evaluator-result-envelope-v2'
+                   ELSE evaluator_results.observed_result_schema_version
+               END AS result_schema_version,
                run.status AS run_status,
                run.source_state,
                run.verdict AS run_verdict,
@@ -47,7 +57,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                run.processed_rows,
                GREATEST(
                    COALESCE(findings.finding_count, 0),
-                   COALESCE(evaluator_violations.violation_count, 0)
+                   COALESCE(evaluator_results.violation_count, 0)
                )::integer
                    AS finding_count,
                COALESCE(attempts.attempt_count, 0)::integer
@@ -60,6 +70,15 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    AS output_tokens,
                COALESCE(attempts.latency_millis, 0)::bigint
                    AS semantic_latency_millis,
+               COALESCE(
+                   evaluator_results.numeric_not_applicable_count,
+                   0
+               )::integer AS numeric_not_applicable_count,
+               COALESCE(
+                   evaluator_results.numeric_scored_count,
+                   0
+               )::integer AS numeric_scored_count,
+               evaluator_results.numeric_average_score,
                latest_attempt.id AS latest_semantic_attempt_id,
                evaluator.execution_mechanism = 'LLM'
                    OR COALESCE(attempts.llm_exchange_count, 0) > 0
@@ -96,7 +115,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                        END AS mechanisms,
                        value -> 'executionConfiguration'
                            ->> 'mechanism' AS execution_mechanism,
-                       value ->> 'taskType' AS task_type
+                       value ->> 'taskType' AS task_type,
+                       value -> 'executionConfiguration' -> 'output'
+                           ->> 'schemaVersion' AS result_schema_version
                   FROM push_evaluator_profile_publications publication
                  CROSS JOIN LATERAL jsonb_array_elements(
                        publication.evaluator_bindings_json
@@ -123,7 +144,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                        COALESCE(
                            value ->> 'taskType',
                            'CONFIGURABLE_EVALUATOR_EXECUTE'
-                       ) AS task_type
+                        ) AS task_type,
+                       value -> 'executionConfiguration' -> 'output'
+                           ->> 'schemaVersion' AS result_schema_version
                   FROM push_profile_publication_snapshots snapshot
                  CROSS JOIN LATERAL jsonb_array_elements(
                        snapshot.publication_snapshot_json
@@ -146,7 +169,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                        :systemFamilyCode AS family_code,
                        CAST(:systemMechanisms AS jsonb) AS mechanisms,
                        'DETERMINISTIC' AS execution_mechanism,
-                       'SYSTEM_EVALUATE' AS task_type
+                       'SYSTEM_EVALUATE' AS task_type,
+                       NULL::text AS result_schema_version
                  WHERE :systemEvaluator
           ) evaluator ON TRUE
           LEFT JOIN LATERAL (
@@ -157,7 +181,44 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    AND finding.rule_code = evaluator.evaluator_code
           ) findings ON TRUE
           LEFT JOIN LATERAL (
-                SELECT count(*) AS violation_count
+                SELECT count(*) FILTER (
+                           WHERE rule_result ->> 'status' = 'COMPLETED'
+                             AND rule_result ->> 'outcomeCode' IN (
+                                 'MINOR_DEVIATION',
+                                 'MAJOR_DEVIATION',
+                                 'VIOLATION'
+                             )
+                       ) AS violation_count,
+                       count(*) FILTER (
+                           WHERE rule_result ->> 'resultSchemaVersion'
+                               = 'push-evaluator-result-envelope-v2'
+                             AND rule_result ->> 'applicability'
+                               = 'NOT_APPLICABLE'
+                       ) AS numeric_not_applicable_count,
+                       count(*) FILTER (
+                           WHERE rule_result ->> 'resultSchemaVersion'
+                               = 'push-evaluator-result-envelope-v2'
+                             AND rule_result ->> 'applicability'
+                               = 'APPLICABLE'
+                             AND rule_result ->> 'executionStatus'
+                               = 'COMPLETED'
+                             AND jsonb_typeof(rule_result -> 'rawScore')
+                               = 'number'
+                       ) AS numeric_scored_count,
+                       avg((rule_result ->> 'rawScore')::numeric) FILTER (
+                           WHERE rule_result ->> 'resultSchemaVersion'
+                               = 'push-evaluator-result-envelope-v2'
+                             AND rule_result ->> 'applicability'
+                               = 'APPLICABLE'
+                             AND rule_result ->> 'executionStatus'
+                               = 'COMPLETED'
+                             AND jsonb_typeof(rule_result -> 'rawScore')
+                               = 'number'
+                       ) AS numeric_average_score,
+                       max(rule_result ->> 'resultSchemaVersion') FILTER (
+                           WHERE rule_result ->> 'resultSchemaVersion'
+                               = 'push-evaluator-result-envelope-v2'
+                       ) AS observed_result_schema_version
                   FROM push_evaluation_rows evaluated_row
                  CROSS JOIN LATERAL jsonb_array_elements(COALESCE(
                        evaluated_row.display_metrics_json
@@ -168,13 +229,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    AND evaluated_row.run_id = run.id
                    AND rule_result ->> 'evaluatorCode'
                        = evaluator.evaluator_code
-                   AND rule_result ->> 'status' = 'COMPLETED'
-                   AND rule_result ->> 'outcomeCode' IN (
-                       'MINOR_DEVIATION',
-                       'MAJOR_DEVIATION',
-                       'VIOLATION'
-                   )
-          ) evaluator_violations ON TRUE
+          ) evaluator_results ON TRUE
           LEFT JOIN LATERAL (
                 SELECT count(*) AS attempt_count,
                        count(*) FILTER (
@@ -657,6 +712,36 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             row,
             "incomplete_semantic_attempt_count"
         );
+        int totalRows = integer(row, "total_rows");
+        String resultSchemaVersion = row.get(
+            "result_schema_version",
+            String.class
+        );
+        boolean numeric = "push-evaluator-result-envelope-v2".equals(
+            resultSchemaVersion
+        );
+        int numericNotApplicable = integer(
+            row,
+            "numeric_not_applicable_count"
+        );
+        int numericScored = integer(row, "numeric_scored_count");
+        int numericExpected = Math.max(0, totalRows - numericNotApplicable);
+        BigDecimal averageScore = numeric
+            ? row.get("numeric_average_score", BigDecimal.class)
+            : null;
+        if (averageScore != null) {
+            averageScore = averageScore
+                .setScale(6, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+        }
+        BigDecimal scoreCoverage = numeric && numericExpected > 0
+            ? BigDecimal.valueOf(numericScored)
+                .divide(
+                    BigDecimal.valueOf(numericExpected),
+                    6,
+                    RoundingMode.HALF_UP
+                ).stripTrailingZeros()
+            : null;
         return new ExecutionSummary(
             projectId,
             text(row, "evaluator_code"),
@@ -674,6 +759,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             outcome(
                 status,
                 findings,
+                numeric,
+                averageScore,
+                scoreCoverage,
                 Boolean.TRUE.equals(row.get(
                     "llm_execution",
                     Boolean.class
@@ -682,7 +770,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                 incompleteSemanticAttempts
             ),
             row.get("run_verdict", String.class),
-            integer(row, "total_rows"),
+            totalRows,
             integer(row, "processed_rows"),
             findings,
             semanticAttempts,
@@ -697,7 +785,10 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             startedAt,
             completedAt,
             "/ai-agent-testing/push-quality/" + runId
-                + "?projectId=" + projectId
+                + "?projectId=" + projectId,
+            resultSchemaVersion,
+            averageScore,
+            scoreCoverage
         );
     }
 
@@ -738,12 +829,21 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
     private static OutcomeState outcome(
         String status,
         int findings,
+        boolean numeric,
+        BigDecimal averageScore,
+        BigDecimal scoreCoverage,
         boolean llmExecution,
         int semanticAttempts,
         int incompleteSemanticAttempts
     ) {
         return switch (status) {
-            case "COMPLETED" -> llmExecution
+            case "COMPLETED" -> numeric
+                ? averageScore != null
+                    && scoreCoverage != null
+                    && BigDecimal.ONE.compareTo(scoreCoverage) == 0
+                    ? OutcomeState.SCORED
+                    : OutcomeState.INCOMPLETE
+                : llmExecution
                 && (semanticAttempts == 0
                 || incompleteSemanticAttempts > 0)
                 ? OutcomeState.INCOMPLETE

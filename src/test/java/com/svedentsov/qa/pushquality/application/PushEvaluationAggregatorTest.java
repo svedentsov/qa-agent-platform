@@ -16,9 +16,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.R
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileScorePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
         .EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;

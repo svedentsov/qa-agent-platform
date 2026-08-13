@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -18,12 +19,33 @@ public final class PushSemanticOutputContracts {
 
     public sealed interface PushSemanticTaskOutput
         permits ClaimExtractOutput, LanguageRelationOutput,
-        ToneSafetyOutput, ConfigurableEvaluatorOutput,
+        ToneSafetyOutput, ConfigurableEvaluatorTaskOutput,
         FindingVerifyOutput {
 
         String schemaVersion();
 
         SemanticTaskType taskType();
+    }
+
+    /**
+     * Version-aware configurable evaluator output. Categorical v1 remains a
+     * historical subtype; numeric v2 is the only subtype used by new numeric
+     * evaluator versions.
+     */
+    public sealed interface ConfigurableEvaluatorTaskOutput
+        extends PushSemanticTaskOutput
+        permits ConfigurableEvaluatorOutput, ConfigurableEvaluatorScoreOutput {
+
+        EvaluatorRuleGroup evaluatorGroup();
+
+        String evaluatorVersion();
+
+        List<EvaluatorRuleCode> resultRuleCodes();
+
+        @Override
+        default SemanticTaskType taskType() {
+            return SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+        }
     }
 
     public enum ItemResultStatus {
@@ -552,7 +574,7 @@ public final class PushSemanticOutputContracts {
         EvaluatorRuleGroup evaluatorGroup,
         String evaluatorVersion,
         List<ConfigurableEvaluatorResult> results
-    ) implements PushSemanticTaskOutput {
+    ) implements ConfigurableEvaluatorTaskOutput {
 
         public ConfigurableEvaluatorOutput {
             requireVersion(schemaVersion, "configurable-evaluator-v1");
@@ -574,8 +596,87 @@ public final class PushSemanticOutputContracts {
         }
 
         @Override
-        public SemanticTaskType taskType() {
-            return SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+        public List<EvaluatorRuleCode> resultRuleCodes() {
+            return results.stream()
+                .map(ConfigurableEvaluatorResult::ruleCode)
+                .toList();
+        }
+    }
+
+    /**
+     * Exact quote selected by the model. Offsets are intentionally absent:
+     * backend grounding resolves the requested occurrence against the frozen
+     * title/description and owns the resulting coordinates.
+     */
+    public record EvaluatorScoreEvidence(
+        SemanticContentField field,
+        String quote,
+        int occurrence
+    ) {
+        public EvaluatorScoreEvidence {
+            field = Objects.requireNonNull(field, "field");
+            quote = exactText(quote, "quote", 1_024);
+            if (occurrence < 1 || occurrence > 32) {
+                throw new IllegalArgumentException(
+                    "evidence occurrence must be within [1, 32]"
+                );
+            }
+        }
+    }
+
+    /**
+     * Numeric model result. It carries no business status, verdict, weight,
+     * severity, group or applicability decision.
+     */
+    public record ConfigurableEvaluatorScoreResult(
+        String itemRef,
+        String contentHash,
+        EvaluatorRuleCode ruleCode,
+        BigDecimal score,
+        String reason,
+        List<EvaluatorScoreEvidence> evidence
+    ) {
+        public ConfigurableEvaluatorScoreResult {
+            itemRef = reference(itemRef, "itemRef");
+            contentHash = hash(contentHash, "contentHash");
+            ruleCode = Objects.requireNonNull(ruleCode, "ruleCode");
+            score = numericScore(score);
+            reason = requiredText(reason, "reason", 1_000);
+            evidence = boundedList(evidence, 4, "evaluator score evidence");
+            unique(evidence, "evaluator score evidence");
+        }
+    }
+
+    public record ConfigurableEvaluatorScoreOutput(
+        String schemaVersion,
+        EvaluatorRuleGroup evaluatorGroup,
+        String evaluatorVersion,
+        List<ConfigurableEvaluatorScoreResult> results
+    ) implements ConfigurableEvaluatorTaskOutput {
+
+        public ConfigurableEvaluatorScoreOutput {
+            requireVersion(schemaVersion, "configurable-evaluator-score-v2");
+            EvaluatorRuleGroup requiredFamily = Objects.requireNonNull(
+                evaluatorGroup,
+                "evaluatorGroup"
+            );
+            evaluatorGroup = requiredFamily;
+            evaluatorVersion = version(evaluatorVersion, "evaluatorVersion");
+            results = PushSemanticOutputContracts.results(results, 8);
+            if (results.stream().anyMatch(result ->
+                !result.ruleCode().family().equals(EvaluatorRuleGroup.GENERAL)
+                    && !result.ruleCode().family().equals(requiredFamily))) {
+                throw new IllegalArgumentException(
+                    "Numeric evaluator result is outside the declared rule family"
+                );
+            }
+        }
+
+        @Override
+        public List<EvaluatorRuleCode> resultRuleCodes() {
+            return results.stream()
+                .map(ConfigurableEvaluatorScoreResult::ruleCode)
+                .toList();
         }
     }
 
@@ -733,6 +834,7 @@ public final class PushSemanticOutputContracts {
                 case LanguageItemResult item -> item.itemRef();
                 case ToneItemResult item -> item.itemRef();
                 case ConfigurableEvaluatorResult item -> item.itemRef();
+                case ConfigurableEvaluatorScoreResult item -> item.itemRef();
                 default -> throw new IllegalArgumentException(
                     "unsupported semantic result type"
                 );
@@ -752,6 +854,7 @@ public final class PushSemanticOutputContracts {
                 // A family batch may evaluate several rules for the same
                 // immutable content hash. itemRef remains the unique binding.
                 case ConfigurableEvaluatorResult ignored -> null;
+                case ConfigurableEvaluatorScoreResult ignored -> null;
                 default -> null;
             };
             if (contentHash != null && !contentHashes.add(contentHash)) {
@@ -856,6 +959,31 @@ public final class PushSemanticOutputContracts {
             );
         }
         return value;
+    }
+
+    private static String requiredText(
+        String value,
+        String field,
+        int maximum
+    ) {
+        String required = nullableText(value, field, maximum);
+        if (required == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return required.strip();
+    }
+
+    private static BigDecimal numericScore(BigDecimal value) {
+        BigDecimal score = Objects.requireNonNull(value, "score")
+            .stripTrailingZeros();
+        if (score.compareTo(BigDecimal.ZERO) < 0
+            || score.compareTo(BigDecimal.ONE) > 0
+            || Math.max(score.scale(), 0) > 4) {
+            throw new IllegalArgumentException(
+                "score must be within [0, 1] with at most four fractional digits"
+            );
+        }
+        return score.scale() < 0 ? score.setScale(0) : score;
     }
 
     private static boolean hasForbiddenControl(String value) {

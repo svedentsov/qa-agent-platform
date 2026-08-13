@@ -131,7 +131,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
     }
 
     @Test
-    void fingerprintsTheExactEnabledToneOfVoiceRuleSchema() {
+    void fingerprintsExactEvaluatorBindingWithSharedCompactSchema() {
         PushSemanticEvaluationFingerprintFactory factory =
                 new PushSemanticEvaluationFingerprintFactory(CONTRACTS);
         ConfigurableEvaluatorTaskInput simple = toneOfVoiceInput(
@@ -175,9 +175,14 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                 SCHEMAS.responseSchema(concise).schemaDigest()
         );
         assertThat(SCHEMAS.responseSchema(simple).schemaDigest())
-                .isNotEqualTo(
+                .isEqualTo(
                         SCHEMAS.responseSchema(concise).schemaDigest()
                 );
+        assertThat(simpleFingerprint.components().get(
+                FingerprintComponent.TASK_INPUT_FINGERPRINT
+        )).isNotEqualTo(conciseFingerprint.components().get(
+                FingerprintComponent.TASK_INPUT_FINGERPRINT
+        ));
         assertThat(simpleFingerprint.digest())
                 .isNotEqualTo(conciseFingerprint.digest());
     }

@@ -225,9 +225,6 @@ const installAuditSchemas = (v1, audit) => {
         ensure(sourceName, targetName);
     });
 
-    const score = target.PushScoreExplanationV1;
-    score.properties.contractVersion.enum = ['push-score-explanation-v1'];
-
     const exchange = target.PushSemanticExchangeV1;
     exchange.properties.contractVersion.enum = ['push-score-explanation-v1'];
     exchange.properties.taskType = ref('PushSemanticTaskTypeV1');
@@ -275,7 +272,8 @@ const installEvaluatorSchemas = v1 => {
             'REVIEW_FACT_CHECK', 'DEFERRED',
         ]),
         PushEvaluatorOutcomeMappingV1: enumSchema([
-            'BINARY_DETERMINISTIC_100_0', 'ADVISORY_NO_SCORE',
+            'BINARY_DETERMINISTIC_100_0', 'NUMERIC_LLM_SCORE',
+            'ADVISORY_NO_SCORE',
             'DEFERRED_NO_SCORE',
         ]),
         PushEvaluatorPenaltySeverityV1: enumSchema(['LOW', 'MEDIUM', 'HIGH']),
@@ -324,7 +322,7 @@ const installEvaluatorSchemas = v1 => {
         PushEvaluatorInputVariableV1: objectSchema({
             name: {type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$'},
             source: enumSchema([
-                'TITLE', 'DESCRIPTION', 'LOCALE', 'CAMPAIGN_TYPE', 'PROJECT_REFERENCE',
+                'TITLE', 'DESCRIPTION', 'LOCALE', 'CAMPAIGN_TYPE', 'CAMPAIGN_CONTEXT', 'PROJECT_REFERENCE',
             ]),
             required: {type: 'boolean'},
             referenceType: {
@@ -337,17 +335,43 @@ const installEvaluatorSchemas = v1 => {
                 description: 'Exact published dictionary version UUID. Required only for PROJECT_REFERENCE; absent otherwise.',
             },
         }, ['name', 'source', 'required']),
+        PushEvaluatorScoreAnchorV1: objectSchema({
+            value: {type: 'number', minimum: 0, maximum: 1},
+            label: {type: 'string', minLength: 1, maxLength: 120},
+            description: {type: 'string', minLength: 1, maxLength: 2_000},
+        }),
+        PushEvaluatorScoreScaleV1: objectSchema({
+            scaleVersion: enumSchema([
+                'push-evaluator-score-scale-v1',
+                'push-evaluator-score-scale-v2',
+            ]),
+            direction: enumSchema(['HIGHER_IS_BETTER']),
+            mode: enumSchema(['BINARY', 'CONTINUOUS']),
+            allowedValues: {
+                type: 'array', minItems: 0, maxItems: 21, uniqueItems: true,
+                items: {type: 'number', minimum: 0, maximum: 1},
+            },
+            anchors: {
+                type: 'array', minItems: 2, maxItems: 21,
+                items: ref('PushEvaluatorScoreAnchorV1'),
+            },
+        }, ['scaleVersion', 'direction', 'allowedValues', 'anchors']),
         PushEvaluatorOutputConfigurationV1: objectSchema({
-            schemaVersion: enumSchema(['configurable-evaluator-v1']),
+            schemaVersion: enumSchema([
+                'configurable-evaluator-v1',
+                'configurable-evaluator-score-v2',
+            ]),
             allowedOutcomes: {
-                type: 'array', minItems: 1, uniqueItems: true,
+                type: 'array', uniqueItems: true,
                 items: {type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,63}$'},
             },
             evidenceRequired: {type: 'boolean'},
-        }),
+            scoreScale: ref('PushEvaluatorScoreScaleV1'),
+        }, ['schemaVersion', 'evidenceRequired']),
         PushEvaluatorRuntimeConfigurationV1: objectSchema({
             configurationVersion: enumSchema([
                 'push-configurable-evaluator-runtime-v1',
+                'push-configurable-evaluator-runtime-v2',
             ]),
             mechanism: enumSchema(['LLM', 'DETERMINISTIC']),
             inputs: {
@@ -442,13 +466,14 @@ const installEvaluatorSchemas = v1 => {
             versionId: {type: 'string', format: 'uuid'},
         }),
         PushEvaluatorResultContractV1: objectSchema({
-            valueKind: enumSchema(['CATEGORICAL', 'ADVISORY']),
+            valueKind: enumSchema(['CATEGORICAL', 'NUMERIC', 'ADVISORY']),
             direction: enumSchema(['HIGHER_IS_BETTER', 'NEUTRAL']),
             categories: stringArray,
             specialStates: stringArray,
             outcomeMapping: ref('PushEvaluatorOutcomeMappingV1'),
             evidenceRequired: {type: 'boolean'},
             reasoningStored: {type: 'boolean', enum: [false]},
+            scoreScale: {...ref('PushEvaluatorScoreScaleV1'), nullable: true},
         }),
         PushEvaluatorUsageSummaryV1: objectSchema({
             available: {type: 'boolean'},
@@ -699,7 +724,7 @@ const installEvaluatorSchemas = v1 => {
                 ]),
                 sourceState: enumSchema(['AVAILABLE', 'EXPIRED', 'DELETED']),
                 outcomeState: enumSchema([
-                    'NO_VIOLATIONS', 'VIOLATIONS_FOUND', 'INCOMPLETE',
+                    'NO_VIOLATIONS', 'VIOLATIONS_FOUND', 'SCORED', 'INCOMPLETE',
                     'FAILED', 'CANCELLED',
                 ]),
                 runVerdict: {
@@ -719,6 +744,20 @@ const installEvaluatorSchemas = v1 => {
                 startedAt: {type: 'string', format: 'date-time'},
                 completedAt: {type: 'string', format: 'date-time', nullable: true},
                 runHref: {type: 'string'},
+                resultSchemaVersion: {
+                    type: 'string',
+                    enum: [
+                        'push-evaluator-result-envelope-v1',
+                        'push-evaluator-result-envelope-v2',
+                    ],
+                    nullable: true,
+                },
+                averageScore: {
+                    type: 'number', minimum: 0, maximum: 1, nullable: true,
+                },
+                scoreCoverage: {
+                    type: 'number', minimum: 0, maximum: 1, nullable: true,
+                },
             },
             [
                 'projectId', 'evaluatorCode', 'evaluatorVersionId',
@@ -819,7 +858,8 @@ const installEvaluatorTemplateSchemas = v1 => {
         PushEvaluatorTemplateExampleV1: objectSchema({
             kind: enumSchema([
                 'COMPLIANT', 'VIOLATION', 'NEAR_MISS', 'EXCEPTION',
-                'MISSING_CONTEXT',
+                'MISSING_CONTEXT', 'GOOD', 'BAD', 'BOUNDARY',
+                'REFERENCE', 'MISSING_REFERENCE',
             ]),
             title: {type: 'string', minLength: 1, maxLength: 1_024},
             description: {type: 'string', minLength: 1, maxLength: 2_048},
@@ -827,10 +867,10 @@ const installEvaluatorTemplateSchemas = v1 => {
                 type: 'object',
                 additionalProperties: {type: 'string', maxLength: 2_000},
             },
-            expectedOutcome: enumSchema([
+            expectedOutcome: {...enumSchema([
                 'COMPLIANT', 'MINOR_DEVIATION', 'MAJOR_DEVIATION',
                 'VIOLATION', 'REVIEW', 'ABSTAIN',
-            ]),
+            ]), nullable: true},
             expectedReasonCodes: {
                 type: 'array', maxItems: 8,
                 items: enumSchema([
@@ -843,6 +883,23 @@ const installEvaluatorTemplateSchemas = v1 => {
                 type: 'array', maxItems: 2,
                 items: ref('PushEvaluatorTemplateEvidenceV1'),
             },
+            expectedScore: {
+                type: 'number', minimum: 0, maximum: 1, nullable: true,
+            },
+            expectedReason: {
+                type: 'string', minLength: 1, maxLength: 1_000, nullable: true,
+            },
+        }),
+        PushEvaluatorNumericRubricV1: objectSchema({
+            rubricVersion: enumSchema(['push-evaluator-numeric-rubric-v1']),
+            judgeRole: {type: 'string', minLength: 1, maxLength: 1_000},
+            metricDefinition: {type: 'string', minLength: 1, maxLength: 2_000},
+            allowedInputs: {...textList, minItems: 1},
+            procedure: {...textList, minItems: 1},
+            highScoreCriteria: {...textList, minItems: 1},
+            lowScoreCriteria: {...textList, minItems: 1},
+            reasonPolicy: {type: 'string', minLength: 1, maxLength: 1_000},
+            evidencePolicy: {type: 'string', minLength: 1, maxLength: 1_000},
         }),
         PushEvaluatorTemplateMissingContextDecisionsV1: objectSchema({
             noContextRequired: {type: 'string', minLength: 1, maxLength: 1_000},
@@ -854,6 +911,7 @@ const installEvaluatorTemplateSchemas = v1 => {
         PushEvaluatorTemplateRendererConfigurationV1: objectSchema({
             configurationVersion: enumSchema([
                 'push-evaluator-template-renderer-configuration-v1',
+                'push-evaluator-template-renderer-configuration-v2',
             ]),
             promptTemplate: {type: 'string', minLength: 1, maxLength: 12_000},
             listItemTemplate: {type: 'string', minLength: 1, maxLength: 500},
@@ -864,11 +922,15 @@ const installEvaluatorTemplateSchemas = v1 => {
             missingContextDecisions: ref(
                 'PushEvaluatorTemplateMissingContextDecisionsV1',
             ),
+            anchorTemplate: {
+                type: 'string', minLength: 1, maxLength: 1_000, nullable: true,
+            },
         }),
         PushEvaluatorTemplateContentV1: objectSchema({
             contentVersion: enumSchema([
                 'push-evaluator-template-content-v1',
                 'push-evaluator-template-content-v2',
+                'push-evaluator-template-content-v3',
             ]),
             objective: {type: 'string', minLength: 1, maxLength: 2_000},
             applicability: textList,
@@ -877,6 +939,11 @@ const installEvaluatorTemplateSchemas = v1 => {
             exclusions: textList,
             exceptions: textList,
             requiredContext: textList,
+            requiredReferenceTypes: {
+                type: 'array',
+                uniqueItems: true,
+                items: enumSchema(PROJECT_DICTIONARY_TYPES),
+            },
             missingContextOutcome: enumSchema([
                 'NO_CONTEXT_REQUIRED', 'NOT_APPLICABLE', 'REVIEW',
                 'REVIEW_FACT_CHECK', 'DEFERRED',
@@ -887,6 +954,10 @@ const installEvaluatorTemplateSchemas = v1 => {
             },
             rendererConfiguration: {
                 ...ref('PushEvaluatorTemplateRendererConfigurationV1'),
+                nullable: true,
+            },
+            numericRubric: {
+                ...ref('PushEvaluatorNumericRubricV1'),
                 nullable: true,
             },
         }, [
@@ -995,6 +1066,7 @@ const installEvaluatorTemplateSchemas = v1 => {
         }),
         PreviewPushEvaluatorTemplateRequestV1: objectSchema({
             content: ref('PushEvaluatorTemplateContentV1'),
+            runtimeConfiguration: ref('PushEvaluatorRuntimeConfigurationV1'),
         }),
         CreatePushEvaluatorTemplateVersionRequestV1: objectSchema({
             baseVersionId: nullableUuid,

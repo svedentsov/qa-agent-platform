@@ -5,7 +5,6 @@ import styles from '../styles/Table.module.css';
 
 export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   children,
-  align = 'left',
   sortable = false,
   sorted = false,
   desc = true,
@@ -14,10 +13,6 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   hideSortIcon = false,
   onSort,
 }) => {
-  const alignClass = align === 'right' ? styles.headerCellRight : align === 'center' ? styles.headerCellCenter : '';
-  const sortableAlignClass = align === 'right'
-    ? styles.sortableHeaderRight
-    : align === 'center' ? styles.sortableHeaderCenter : '';
   const firstClass = isFirst ? styles.headerCellFirst : '';
 
   const handleClick = () => {
@@ -28,14 +23,14 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
 
   return (
     <div
-      className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${alignClass} ${firstClass} ${className}`}
+      className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${firstClass} ${className}`}
       role="columnheader"
       aria-sort={sortable && sorted ? (desc ? 'descending' : 'ascending') : undefined}
     >
       {sortable ? (
         <button
           type="button"
-          className={`${styles.sortableHeader} ${sortableAlignClass}`}
+          className={styles.sortableHeader}
           onClick={handleClick}
         >
           {children}

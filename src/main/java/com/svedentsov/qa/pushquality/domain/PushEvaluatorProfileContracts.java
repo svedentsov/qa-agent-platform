@@ -366,6 +366,65 @@ public final class PushEvaluatorProfileContracts {
                 "output.evidenceRequired",
                 Boolean.toString(required.output().evidenceRequired())
             );
+            PushEvaluatorPromptContracts.ScoreScale scoreScale =
+                required.output().scoreScale();
+            if (scoreScale != null) {
+                appendCanonical(
+                    canonical,
+                    "output.scoreScale.scaleVersion",
+                    scoreScale.scaleVersion()
+                );
+                appendCanonical(
+                    canonical,
+                    "output.scoreScale.direction",
+                    scoreScale.direction().name()
+                );
+                if (scoreScale.mode() != null) {
+                    appendCanonical(
+                        canonical,
+                        "output.scoreScale.mode",
+                        scoreScale.mode().name()
+                    );
+                }
+                appendCanonical(
+                    canonical,
+                    "output.scoreScale.allowedValueCount",
+                    Integer.toString(scoreScale.allowedValues().size())
+                );
+                for (int index = 0;
+                     index < scoreScale.allowedValues().size();
+                     index++) {
+                    appendCanonical(
+                        canonical,
+                        "output.scoreScale.allowedValue[" + index + "]",
+                        scoreScale.allowedValues().get(index).toPlainString()
+                    );
+                }
+                appendCanonical(
+                    canonical,
+                    "output.scoreScale.anchorCount",
+                    Integer.toString(scoreScale.anchors().size())
+                );
+                for (int index = 0;
+                     index < scoreScale.anchors().size();
+                     index++) {
+                    PushEvaluatorPromptContracts.ScoreAnchor anchor =
+                        scoreScale.anchors().get(index);
+                    String prefix = "output.scoreScale.anchor[" + index
+                        + "].";
+                    appendCanonical(
+                        canonical,
+                        prefix + "value",
+                        anchor.value().toPlainString()
+                    );
+                    appendCanonical(canonical, prefix + "label", anchor.label());
+                    appendCanonical(
+                        canonical,
+                        prefix + "description",
+                        anchor.description()
+                    );
+                }
+            }
             appendCanonical(
                 canonical,
                 "failureAction",

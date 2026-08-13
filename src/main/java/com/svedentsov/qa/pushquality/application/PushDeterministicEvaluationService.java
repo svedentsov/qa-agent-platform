@@ -536,7 +536,8 @@ public final class PushDeterministicEvaluationService
                 PushSemanticBatchAccess.EvaluationSubjectType
                     .BATCH_RUN,
                 context.runId(),
-                semantic.profileRuntime()
+                semantic.profileRuntime(),
+                semantic.campaignContext()
             );
         return facts.persistEvaluationDraft(
                 job,

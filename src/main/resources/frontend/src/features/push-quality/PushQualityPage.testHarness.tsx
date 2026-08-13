@@ -1,12 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
+  act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { RouterProvider } from '../../hooks/useRouter';
@@ -385,6 +379,8 @@ const historyItem: PushEvaluationHistoryItem = {
   inputTokens: 1200,
   outputTokens: 642,
   totalTokens: 1842,
+  llmCallCount: 3,
+  llmAverageLatencyMillis: 800,
   durationMillis: 80_000,
   totalScore: 91.5,
   verdict: 'PASS',
@@ -537,6 +533,7 @@ beforeEach(() => {
       latencyMillis: 125,
     },
     llmTraceAccess: true,
+    numericScore: null,
   });
   vi.mocked(pushApi.listPushEvaluationProfiles).mockResolvedValue([{
     id: '30000000-0000-0000-0000-000000000001',
@@ -733,7 +730,6 @@ afterEach(() => {
 });
 
 const getPushApi = () => pushApi;
-
 export {
   cancelled,
   completed,

@@ -317,6 +317,8 @@ class PushEvaluationLifecycleServiceTest {
                 3,
                  1200,
                  642,
+                 3,
+                 1_500,
                  80_000,
                  84.5,
                 com.svedentsov.qa.pushquality.domain

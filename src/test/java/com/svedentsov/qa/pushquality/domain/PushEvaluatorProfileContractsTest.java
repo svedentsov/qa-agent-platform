@@ -18,10 +18,17 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
         .ReferenceType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -84,6 +91,27 @@ class PushEvaluatorProfileContractsTest {
         )))).isFalse();
     }
 
+    @Test
+    void promptLineageIncludesEveryNumericScoreAnchor() throws Exception {
+        List<EvaluatorBinding> bindings = List.of(numericBinding(
+                "Критерий выполнен полностью."
+        ));
+        EvaluatorPromptLineage lineage = EvaluatorPromptLineage.materialized(
+                bindings,
+                "c".repeat(64)
+        );
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        List<EvaluatorBinding> restored = objectMapper.readValue(
+                objectMapper.writeValueAsBytes(bindings),
+                new TypeReference<List<EvaluatorBinding>>() { }
+        );
+
+        assertThat(lineage.matchesBindings(restored)).isTrue();
+        assertThat(lineage.matchesBindings(List.of(numericBinding(
+                "Критерий выполнен без единого отклонения."
+        )))).isFalse();
+    }
+
     private static EvaluatorBinding binding(
             ReferenceType referenceType,
             UUID referenceVersionId
@@ -121,6 +149,53 @@ class PushEvaluatorProfileContractsTest {
                 "a".repeat(64),
                 "evaluator-version:" + EVALUATOR_VERSION_ID + ":4",
                 "b".repeat(64),
+                execution
+        );
+    }
+
+    private static EvaluatorBinding numericBinding(String topDescription) {
+        ScoreScale scale = new ScoreScale(
+                ScoreScale.VERSION,
+                ScoreDirection.HIGHER_IS_BETTER,
+                List.of(BigDecimal.ZERO, BigDecimal.ONE),
+                List.of(
+                        new ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Не соответствует",
+                                "Критерий явно не выполнен."
+                        ),
+                        new ScoreAnchor(
+                                BigDecimal.ONE,
+                                "Полностью соответствует",
+                                topDescription
+                        )
+                )
+        );
+        RuntimeConfiguration execution = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                List.of(new InputVariable(
+                        "title",
+                        InputSource.TITLE,
+                        true
+                )),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        scale
+                ),
+                FailureAction.MARK_FAILED
+        );
+        return new EvaluatorBinding(
+                "CUSTOM_NUMERIC_QUALITY",
+                "CONTENT_QUALITY",
+                CONFIGURABLE_EVALUATOR_EXECUTE,
+                EVALUATOR_VERSION_ID,
+                5,
+                "d".repeat(64),
+                "evaluator-version:" + EVALUATOR_VERSION_ID + ":5",
+                "e".repeat(64),
                 execution
         );
     }

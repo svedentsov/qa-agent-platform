@@ -426,6 +426,8 @@ public final class PushEvaluationQueryContracts {
         int processedRows,
         long inputTokens,
         long outputTokens,
+        long llmCallCount,
+        long llmAverageLatencyMillis,
         long durationMillis,
         Double totalScore,
         Verdict verdict,
@@ -456,6 +458,11 @@ public final class PushEvaluationQueryContracts {
             if (inputTokens < 0 || outputTokens < 0) {
                 throw new IllegalArgumentException(
                     "history token counters must be non-negative"
+                );
+            }
+            if (llmCallCount < 0 || llmAverageLatencyMillis < 0) {
+                throw new IllegalArgumentException(
+                    "history LLM usage must be non-negative"
                 );
             }
             if (durationMillis < 0) {

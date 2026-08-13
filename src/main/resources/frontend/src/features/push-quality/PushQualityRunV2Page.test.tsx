@@ -302,6 +302,7 @@ const score: PushScoreExplanationV1 = {
     latencyMillis: 10_000,
   },
   llmTraceAccess: true,
+  numericScore: null,
 };
 
 const renderPage = () => {

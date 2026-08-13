@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.StoredEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.Capability;
@@ -37,6 +38,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Penalty
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleAuthorityStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.SourceClauseStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -162,18 +164,19 @@ public final class PushEvaluatorCatalogService {
         Objects.requireNonNull(query, "query");
         return authorizeRead(projectId)
             .then(ensureSeed(projectId))
-            .then(Mono.zip(
-                permissions.can(PUSH_QUALITY_PROFILE_EDIT),
-                usage(projectId),
-                projectedDefinitions(projectId).collectList()
-            ))
-            .map(result -> catalog(
-                projectId,
-                query,
-                result.getT1(),
-                result.getT2(),
-                result.getT3()
-            ));
+            .then(Mono.defer(() -> projectedDefinitions(projectId)
+                .collectList()
+                .flatMap(definitions -> usage(projectId)
+                    .defaultIfEmpty(UsageProjection.unavailable())
+                    .map(projectUsage -> catalog(
+                        projectId,
+                        query,
+                        projectUsage,
+                        definitions
+                    )))))
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "Evaluator catalog assembly completed without a value"
+            )));
     }
 
     public Mono<EvaluatorDetail> detail(
@@ -182,17 +185,17 @@ public final class PushEvaluatorCatalogService {
     ) {
         return authorizeRead(projectId)
             .then(ensureSeed(projectId))
-            .then(Mono.zip(
-                permissions.can(PUSH_QUALITY_PROFILE_EDIT),
-                usage(projectId),
-                projection(projectId, evaluatorCode)
-            ))
-            .map(result -> detail(
-                projectId,
-                result.getT3(),
-                result.getT1(),
-                result.getT2()
-            ));
+            .then(Mono.defer(() -> projection(projectId, evaluatorCode)
+                .flatMap(projected -> usage(projectId)
+                    .defaultIfEmpty(UsageProjection.unavailable())
+                    .map(projectUsage -> detail(
+                        projectId,
+                        projected,
+                        projectUsage
+                    )))))
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "Evaluator detail assembly completed without a value"
+            )));
     }
 
     public Mono<EvaluatorDetail> historicalDetail(
@@ -202,13 +205,10 @@ public final class PushEvaluatorCatalogService {
     ) {
         return authorizeRead(projectId)
             .then(ensureSeed(projectId))
-            .then(Mono.zip(
-                permissions.can(PUSH_QUALITY_PROFILE_EDIT),
-                usage(projectId),
-                projection(projectId, evaluatorCode)
-            ))
-            .map(result -> {
-                EvaluatorProjection projection = result.getT3();
+            .then(Mono.defer(() -> projection(projectId, evaluatorCode)
+                .flatMap(projection -> usage(projectId)
+                    .defaultIfEmpty(UsageProjection.unavailable())
+                    .map(projectUsage -> {
                 Optional<StoredEvaluatorPromptVersion> requested =
                     projection.versions().stream()
                         .filter(version -> versionRefVersion(
@@ -232,10 +232,12 @@ public final class PushEvaluatorCatalogService {
                     exactDefinitionRevision
                         ? projection
                         : projection.withCurrent(requested),
-                    result.getT1(),
-                    result.getT2()
+                    projectUsage
                 );
-            });
+                    }))))
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "Historical evaluator detail assembly completed without a value"
+            )));
     }
 
     public Mono<EvaluatorUsage> evaluatorUsage(
@@ -246,7 +248,8 @@ public final class PushEvaluatorCatalogService {
             .then(ensureSeed(projectId))
             .then(Mono.defer(() -> {
                 return projection(projectId, evaluatorCode)
-                    .zipWith(usage(projectId))
+                    .zipWith(usage(projectId)
+                        .defaultIfEmpty(UsageProjection.unavailable()))
                     .map(result ->
                         new EvaluatorUsage(
                             projectId,
@@ -303,7 +306,6 @@ public final class PushEvaluatorCatalogService {
     private EvaluatorCatalog catalog(
         UUID projectId,
         PushEvaluatorCatalogQuery query,
-        boolean canConfigure,
         UsageProjection usage,
         List<EvaluatorProjection> projectDefinitions
     ) {
@@ -311,7 +313,6 @@ public final class PushEvaluatorCatalogService {
             .map(projection -> summary(
                 projectId,
                 projection,
-                canConfigure,
                 usage
             ))
             .collect(java.util.stream.Collectors.toCollection(
@@ -345,13 +346,11 @@ public final class PushEvaluatorCatalogService {
     private EvaluatorDetail detail(
         UUID projectId,
         EvaluatorProjection projection,
-        boolean canConfigure,
         UsageProjection usage
     ) {
         EvaluatorSummary summary = summary(
             projectId,
             projection,
-            canConfigure,
             usage
         );
         List<RuleMechanism> mechanisms = mechanisms(projection);
@@ -362,7 +361,8 @@ public final class PushEvaluatorCatalogService {
         List<VersionRef> history = projection.versions().stream()
             .map(version -> versionRef(
                 projection.definition(),
-                Optional.of(version)
+                Optional.of(version),
+                projection.promptDefinition()
             ))
             .toList();
         if (history.isEmpty()) {
@@ -398,7 +398,6 @@ public final class PushEvaluatorCatalogService {
     private EvaluatorSummary summary(
         UUID projectId,
         EvaluatorProjection projection,
-        boolean canConfigure,
         UsageProjection usage
     ) {
         StoredEvaluatorDefinition definition = projection.definition();
@@ -416,7 +415,7 @@ public final class PushEvaluatorCatalogService {
             definition.label(),
             definition.description(),
             mechanisms,
-            resultContract(mechanisms),
+            resultContract(projection, mechanisms),
             mechanisms.contains(RuleMechanism.SEMANTIC)
                 ? RuleAuthorityStatus.ADVISORY_ONLY
                 : RuleAuthorityStatus.DECISION_ELIGIBLE,
@@ -425,7 +424,11 @@ public final class PushEvaluatorCatalogService {
                 : MissingContextOutcome.NO_CONTEXT_REQUIRED,
             reference ? PenaltySeverity.HIGH : PenaltySeverity.MEDIUM,
             reference,
-            versionRef(definition, projection.current()),
+            versionRef(
+                definition,
+                projection.current(),
+                projection.promptDefinition()
+            ),
             definition.ownership() == OwnershipKind.PROJECT
                 ? "PROJECT_OWNER" : "PLATFORM_OWNER",
             SourceClauseStatus.RULE_MAPPED,
@@ -440,17 +443,25 @@ public final class PushEvaluatorCatalogService {
     private reactor.core.publisher.Flux<EvaluatorProjection>
     projectedDefinitions(UUID projectId) {
         return definitionCatalog.findAll(projectId)
-            .concatMap(definition -> promptVersions.findCurrent(
+            .concatMap(definition -> Mono.zip(
+                optional(promptVersions.findCurrent(
                     projectId,
                     definition.evaluatorCode()
-                )
-                .map(Optional::of)
-                .defaultIfEmpty(Optional.empty())
-                .map(current -> new EvaluatorProjection(
+                )),
+                optional(promptVersions.findDefinition(
+                    projectId,
+                    definition.evaluatorCode()
+                ))
+            ).map(values -> {
+                Optional<StoredEvaluatorPromptVersion> current =
+                    values.getT1();
+                return new EvaluatorProjection(
                     definition,
                     current.map(List::of).orElseGet(List::of),
-                    current
-                )));
+                    current,
+                    values.getT2()
+                );
+            }));
     }
 
     private Mono<EvaluatorProjection> projection(
@@ -467,19 +478,32 @@ public final class PushEvaluatorCatalogService {
             ))
             .next()
             .switchIfEmpty(Mono.error(notFound()))
-            .flatMap(definition -> promptVersions.findHistory(
+            .flatMap(definition -> Mono.zip(
+                promptVersions.findHistory(projectId, normalized)
+                    .collectList(),
+                optional(promptVersions.findDefinition(
                     projectId,
                     normalized
-                )
-                .collectList()
-                .map(versions -> new EvaluatorProjection(
+                ))
+            ).map(values -> {
+                List<StoredEvaluatorPromptVersion> versions =
+                    values.getT1();
+                return new EvaluatorProjection(
                     definition,
                     versions,
                     versions.stream()
                         .filter(StoredEvaluatorPromptVersion
                             ::current)
-                        .findFirst()
-                )));
+                        .findFirst(),
+                    values.getT2()
+                );
+            }));
+    }
+
+    private static <T> Mono<Optional<T>> optional(Mono<T> source) {
+        return (source == null ? Mono.<T>empty() : source)
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty());
     }
 
     private static String definitionEtag(
@@ -511,7 +535,8 @@ public final class PushEvaluatorCatalogService {
                 .evaluatorCode()))
             .map(value -> definitionDigest(
                 value.definition(),
-                value.current()
+                value.current(),
+                value.promptDefinition()
             ))
             .collect(java.util.stream.Collectors.joining("\n")));
         return new PolicyRef(
@@ -523,9 +548,28 @@ public final class PushEvaluatorCatalogService {
     }
 
     private static ResultContract resultContract(
+        EvaluatorProjection projection,
         List<RuleMechanism> mechanisms
     ) {
         boolean semantic = mechanisms.contains(RuleMechanism.SEMANTIC);
+        var scoreScale = projection.current()
+            .map(StoredEvaluatorPromptVersion::runtimeConfiguration)
+            .map(PushEvaluatorPromptContracts.RuntimeConfiguration::output)
+            .filter(PushEvaluatorPromptContracts.OutputConfiguration::numeric)
+            .map(PushEvaluatorPromptContracts.OutputConfiguration::scoreScale)
+            .orElse(null);
+        if (scoreScale != null) {
+            return new ResultContract(
+                ResultValueKind.NUMERIC,
+                ResultDirection.HIGHER_IS_BETTER,
+                List.of(),
+                SPECIAL_STATES,
+                OutcomeMapping.NUMERIC_LLM_SCORE,
+                true,
+                false,
+                scoreScale
+            );
+        }
         return new ResultContract(
             ResultValueKind.CATEGORICAL,
             ResultDirection.HIGHER_IS_BETTER,
@@ -554,7 +598,8 @@ public final class PushEvaluatorCatalogService {
 
     private static VersionRef versionRef(
         StoredEvaluatorDefinition definition,
-        Optional<StoredEvaluatorPromptVersion> version
+        Optional<StoredEvaluatorPromptVersion> version,
+        Optional<StoredEvaluatorPromptDefinition> promptDefinition
     ) {
         return new VersionRef(
             STORED_LIBRARY_ID,
@@ -566,7 +611,7 @@ public final class PushEvaluatorCatalogService {
                 .orElse(null),
             version.map(StoredEvaluatorPromptVersion::sourceTemplateVersionId)
                 .orElse(null),
-            definitionDigest(definition, version)
+            definitionDigest(definition, version, promptDefinition)
         );
     }
 
@@ -585,8 +630,20 @@ public final class PushEvaluatorCatalogService {
 
     private static String definitionDigest(
         StoredEvaluatorDefinition definition,
-        Optional<StoredEvaluatorPromptVersion> version
+        Optional<StoredEvaluatorPromptVersion> version,
+        Optional<StoredEvaluatorPromptDefinition> promptDefinition
     ) {
+        if (version.isPresent()) {
+            return PushEvaluatorBindingDigest.calculate(
+                definition,
+                promptDefinition.orElseThrow(() ->
+                    new IllegalStateException(
+                        "Stored prompt definition is required for version digest"
+                    )),
+                version.orElseThrow(),
+                Map.of()
+            );
+        }
         String promptIdentity = version
             .map(value -> value.evaluatorVersionId() + "\n"
                 + value.version() + "\n" + value.promptDigest())
@@ -627,12 +684,17 @@ public final class PushEvaluatorCatalogService {
     private record EvaluatorProjection(
         StoredEvaluatorDefinition definition,
         List<StoredEvaluatorPromptVersion> versions,
-        Optional<StoredEvaluatorPromptVersion> current
+        Optional<StoredEvaluatorPromptVersion> current,
+        Optional<StoredEvaluatorPromptDefinition> promptDefinition
     ) {
         private EvaluatorProjection {
             definition = Objects.requireNonNull(definition, "definition");
             versions = List.copyOf(versions);
             current = Objects.requireNonNull(current, "current");
+            promptDefinition = Objects.requireNonNull(
+                promptDefinition,
+                "promptDefinition"
+            );
             UUID currentVersionId = current
                 .map(StoredEvaluatorPromptVersion::evaluatorVersionId)
                 .orElse(null);
@@ -648,7 +710,12 @@ public final class PushEvaluatorCatalogService {
         private EvaluatorProjection withCurrent(
             Optional<StoredEvaluatorPromptVersion> version
         ) {
-            return new EvaluatorProjection(definition, versions, version);
+            return new EvaluatorProjection(
+                definition,
+                versions,
+                version,
+                promptDefinition
+            );
         }
     }
 

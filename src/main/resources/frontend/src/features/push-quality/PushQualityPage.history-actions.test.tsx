@@ -19,6 +19,37 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage history actions and settings', () => {
+  it('keeps created and updated columns free of tooltips', async () => {
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.append(tooltipRoot);
+    renderPage();
+
+    await screen.findByText(
+      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    );
+
+    const historyRow = document.querySelector(
+      `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,
+    );
+    expect(historyRow).toBeTruthy();
+
+    for (const key of ['createdAt', 'updatedAt']) {
+      const cell = historyRow?.querySelector<HTMLElement>(
+        `[data-column-key="${key}"]`,
+      );
+      expect(cell).toBeTruthy();
+      expect(cell?.getAttribute('data-table-cell-tooltip-disabled')).toBe('true');
+      fireEvent.mouseEnter(cell as HTMLElement);
+      expect(cell?.getAttribute('title')).toBeNull();
+    }
+
+    expect(tooltipRoot.textContent).not.toContain('Дата и время создания аудита.');
+    expect(tooltipRoot.textContent).not.toContain(
+      'Дата и время последнего обновления аудита.',
+    );
+  });
+
   it('shows history filters inline between the toolbar and table', async () => {
     renderPage();
 
@@ -233,7 +264,7 @@ describe('PushQualityPage history actions and settings', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Полный повторный расчёт')).toBeTruthy();
+    expect(await screen.findByText('Пересчёт')).toBeTruthy();
     expect(screen.getByText('20000000…0098')).toBeTruthy();
     const rescoreRow = document.querySelector(
       `[data-table-row="true"][data-row-id="${rescoreItem.runId}"]`,
@@ -361,7 +392,8 @@ describe('PushQualityPage history actions and settings', () => {
       name: /0 из 0/,
     });
     fireEvent.click(rangeButton);
-    expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '20 строк' }).className)
+      .toContain('rangeMenuItemSelected');
     fireEvent.click(screen.getByRole('menuitem', { name: '100 строк' }));
 
     await waitFor(() => expect(pushApi.getPushEvaluationRows)
@@ -382,7 +414,7 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const columnSettingsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 11 из 12',
+      name: 'Настройка колонок: 18 из 20',
     });
     const refreshButton = screen.getByRole('button', {
       name: 'Обновить',
@@ -405,7 +437,7 @@ describe('PushQualityPage history actions and settings', () => {
     fireEvent.click(typeCheckbox);
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 12 из 12',
+      name: 'Настройка колонок: 19 из 20',
     })).toBeTruthy();
     const typeHeader = screen.getByRole('columnheader', {
       name: 'Тип',
@@ -431,9 +463,51 @@ describe('PushQualityPage history actions and settings', () => {
       const stored = JSON.parse(
         localStorage.getItem('table-settings-push-quality-history') ?? '{}',
       ) as {
-        columns?: Array<{ key: string; visible: boolean; order: number }>;
+        columns?: Array<{
+          key: string;
+          visible: boolean;
+          order: number;
+          width?: string;
+        }>;
       };
       expect(stored.columns?.find(column => column.key === 'sourceFileType'))
+        .toMatchObject({ visible: true, order: 2 });
+    });
+  });
+
+  it('offers the current project column while keeping it hidden by default', async () => {
+    renderPage();
+
+    const columnSettingsButton = await screen.findByRole('button', {
+      name: 'Настройка колонок: 18 из 20',
+    });
+    expect(screen.queryByRole('columnheader', { name: 'Проект' })).toBeNull();
+
+    fireEvent.click(columnSettingsButton);
+    const settingsDialog = screen.getByRole('dialog', {
+      name: 'Видимость колонок',
+    });
+    const projectCheckbox = within(settingsDialog).getByRole('checkbox', {
+      name: 'Проект',
+    }) as HTMLInputElement;
+    expect(projectCheckbox.checked).toBe(false);
+    fireEvent.click(projectCheckbox);
+
+    expect(await screen.findByRole('button', {
+      name: 'Настройка колонок: 19 из 20',
+    })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Проект' })).toBeTruthy();
+    const historyRow = document.querySelector(
+      `[data-row-id="${historyItem.runId}"]`,
+    );
+    expect(within(historyRow as HTMLElement).getByText(project.name)).toBeTruthy();
+    await waitFor(() => {
+      const stored = JSON.parse(
+        localStorage.getItem('table-settings-push-quality-history') ?? '{}',
+      ) as {
+        columns?: Array<{ key: string; visible: boolean; order: number }>;
+      };
+      expect(stored.columns?.find(column => column.key === 'projectName'))
         .toMatchObject({ visible: true, order: 1 });
     });
   });
@@ -442,7 +516,7 @@ describe('PushQualityPage history actions and settings', () => {
     const firstView = renderPage();
 
     const allColumnsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 11 из 12',
+      name: 'Настройка колонок: 18 из 20',
     });
     fireEvent.click(allColumnsButton);
 
@@ -456,7 +530,7 @@ describe('PushQualityPage history actions and settings', () => {
     fireEvent.click(scoreCheckbox);
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 10 из 12',
+      name: 'Настройка колонок: 17 из 20',
     })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => {
@@ -469,14 +543,14 @@ describe('PushQualityPage history actions and settings', () => {
         columns?: Array<{ key: string; visible: boolean; order: number }>;
       };
       expect(stored.columns?.find(column => column.key === 'totalScore'))
-        .toMatchObject({ visible: false, order: 5 });
+        .toMatchObject({ visible: false, order: 6 });
     });
 
     firstView.unmount();
     renderPage();
 
     const persistedColumnsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 10 из 12',
+      name: 'Настройка колонок: 17 из 20',
     });
     expect(screen.queryByText('91,5')).toBeNull();
     fireEvent.click(persistedColumnsButton);
@@ -495,14 +569,19 @@ describe('PushQualityPage history actions and settings', () => {
     }));
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 11 из 12',
+      name: 'Настройка колонок: 18 из 20',
     })).toBeTruthy();
     expect(await screen.findByText('91,5')).toBeTruthy();
     await waitFor(() => {
       const stored = JSON.parse(
         localStorage.getItem('table-settings-push-quality-history') ?? '{}',
       ) as {
-        columns?: Array<{ key: string; visible: boolean; order: number }>;
+        columns?: Array<{
+          key: string;
+          visible: boolean;
+          order: number;
+          width?: string;
+        }>;
       };
       expect(stored.columns).toEqual(expect.arrayContaining([
         expect.objectContaining({
@@ -511,29 +590,73 @@ describe('PushQualityPage history actions and settings', () => {
           order: 0,
         }),
         expect.objectContaining({
-          key: 'sourceFileType',
+          key: 'projectName',
           visible: false,
           order: 1,
         }),
         expect.objectContaining({
+          key: 'sourceFileType',
+          visible: false,
+          order: 2,
+        }),
+        expect.objectContaining({
           key: 'runType',
           visible: true,
-          order: 2,
+          order: 3,
         }),
         expect.objectContaining({
           key: 'createdAt',
           visible: true,
-          order: 9,
+          order: 17,
         }),
         expect.objectContaining({
           key: 'updatedAt',
           visible: true,
-          order: 10,
+          order: 18,
+        }),
+        expect.objectContaining({
+          key: 'totalRows',
+          visible: true,
+          order: 7,
+        }),
+        expect.objectContaining({
+          key: 'llmCallCount',
+          visible: true,
+          order: 9,
+        }),
+        expect.objectContaining({
+          key: 'durationMillis',
+          visible: true,
+          order: 8,
+        }),
+        expect.objectContaining({
+          key: 'inputTokens',
+          visible: true,
+          order: 12,
+          width: '104px',
+        }),
+        expect.objectContaining({
+          key: 'outputTokens',
+          visible: true,
+          order: 13,
+          width: '104px',
+        }),
+        expect.objectContaining({
+          key: 'inputCostUsd',
+          visible: true,
+          order: 15,
+          width: '96px',
+        }),
+        expect.objectContaining({
+          key: 'outputCostUsd',
+          visible: true,
+          order: 16,
+          width: '96px',
         }),
         expect.objectContaining({
           key: 'totalScore',
           visible: true,
-          order: 5,
+          order: 6,
         }),
       ]));
     });
@@ -543,7 +666,7 @@ describe('PushQualityPage history actions and settings', () => {
     const view = renderPage();
 
     await screen.findByRole('button', {
-      name: 'Настройка колонок: 11 из 12',
+      name: 'Настройка колонок: 18 из 20',
     });
     const scrollArea = view.container.querySelector(
       '[data-storybook-scroll-area="true"]',

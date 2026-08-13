@@ -6,6 +6,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
@@ -218,6 +220,9 @@ public final class PushSemanticOutputValidator {
         ConfigurableEvaluatorTaskInput input,
         PushSemanticTaskOutput output
     ) {
+        if (input.runtimeConfiguration().output().numeric()) {
+            return numericEvaluatorReferences(input, output);
+        }
         ConfigurableEvaluatorOutput typed = requireType(
             output,
             ConfigurableEvaluatorOutput.class
@@ -297,6 +302,57 @@ public final class PushSemanticOutputValidator {
             .toList();
     }
 
+    private static List<ExpectedReference> numericEvaluatorReferences(
+        ConfigurableEvaluatorTaskInput input,
+        PushSemanticTaskOutput output
+    ) {
+        ConfigurableEvaluatorScoreOutput typed = requireType(
+            output,
+            ConfigurableEvaluatorScoreOutput.class
+        );
+        if (!typed.evaluatorGroup().equals(input.evaluatorGroup())) {
+            throw rejected("CONFIGURABLE_EVALUATOR_GROUP_MISMATCH");
+        }
+        if (!typed.evaluatorVersion().equals(input.evaluatorVersion())) {
+            throw rejected("CONFIGURABLE_EVALUATOR_VERSION_MISMATCH");
+        }
+        if (typed.results().size() != input.items().size()) {
+            throw rejected("CONFIGURABLE_EVALUATOR_RESULT_COUNT_MISMATCH");
+        }
+
+        Map<String, ConfigurableEvaluatorScoreResult> actual =
+            new LinkedHashMap<>();
+        typed.results().forEach(result -> {
+            if (actual.put(result.itemRef(), result) != null) {
+                throw rejected("DUPLICATE_EVALUATOR_ITEM_REFERENCE");
+            }
+        });
+
+        var scale = input.runtimeConfiguration().output().scoreScale();
+        return input.items().stream()
+            .map(item -> {
+                var result = actual.get(item.itemRef());
+                if (result == null) {
+                    throw rejected("EVALUATOR_ITEM_REFERENCE_MISMATCH");
+                }
+                if (!result.contentHash().equals(item.contentHash())) {
+                    throw rejected("EVALUATOR_CONTENT_HASH_MISMATCH");
+                }
+                if (!result.ruleCode().equals(item.ruleCode())) {
+                    throw rejected("CONFIGURABLE_EVALUATOR_CODE_MISMATCH");
+                }
+                if (!scale.permits(result.score())) {
+                    throw rejected("CONFIGURABLE_EVALUATOR_SCORE_NOT_ALLOWED");
+                }
+                return new ExpectedReference(
+                    item.itemRef(),
+                    item.contentHash(),
+                    null
+                );
+            })
+            .toList();
+    }
+
     private static List<ExpectedReference> contentReferences(
         ContentTaskInput input,
         PushSemanticTaskOutput output
@@ -327,6 +383,7 @@ public final class PushSemanticOutputValidator {
                     .toList()
             );
             case ConfigurableEvaluatorOutput ignored -> throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
+            case ConfigurableEvaluatorScoreOutput ignored -> throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
             case com.svedentsov.qa.pushquality.domain
                      .PushSemanticOutputContracts.FindingVerifyOutput ignored ->
                 throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");

@@ -464,6 +464,36 @@ class PushProjectDictionaryServiceTest {
         ));
     }
 
+    @Test
+    void keepsDictionaryCapabilitiesVisibleWhenOneEncryptedVersionIsUnreadable() {
+        for (ReferenceType type : ReferenceType.values()) {
+            when(references.findActiveDraft(PROJECT_ID, type))
+                    .thenReturn(Mono.empty());
+            when(references.findLatestPublished(PROJECT_ID, type))
+                    .thenReturn(Mono.empty());
+        }
+        when(references.findLatestPublished(
+                PROJECT_ID,
+                ReferenceType.EDITORIAL_LEXICON
+        )).thenReturn(Mono.error(new IllegalStateException(
+                "Could not decrypt project dictionary"
+        )));
+
+        var states = service.listState(PROJECT_ID).collectList().block();
+
+        assertThat(states).hasSize(ReferenceType.values().length);
+        assertThat(states).filteredOn(state ->
+                        state.type() == ReferenceType.EDITORIAL_LEXICON)
+                .singleElement()
+                .satisfies(state -> {
+                    assertThat(state.editor()).isEqualTo(
+                            ReferenceEditor.CHIPS
+                    );
+                    assertThat(state.draft()).isNull();
+                    assertThat(state.latestPublished()).isNull();
+                });
+    }
+
     private static ProjectDictionaryDraft draft(
             UUID id,
             ReferenceType type,

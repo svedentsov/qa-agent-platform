@@ -828,6 +828,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                 onRowClick={openRow}
                 onAuxClick={openRowInNewTab}
                 getAdditionalContextMenuItems={getRowActionItems}
+                onMoveColumn={moveColumn}
                 pagination={false}
                 routeVerticalWheelToAncestor
                 emptyMessage={searchQuery.trim()

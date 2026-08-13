@@ -14,6 +14,10 @@ import java.util.UUID;
 public final class PushScoreExplanationContracts {
 
     public static final String CONTRACT_VERSION = "push-score-explanation-v1";
+    public static final String NUMERIC_CONTRACT_VERSION =
+        "push-score-explanation-v2";
+    public static final String NUMERIC_BREAKDOWN_VERSION =
+        "push-numeric-score-breakdown-v1";
 
     private PushScoreExplanationContracts() {
     }
@@ -44,7 +48,8 @@ public final class PushScoreExplanationContracts {
         String hardGatePolicyVersion,
         boolean versionsConsistent,
         SemanticUsage semanticUsage,
-        boolean llmTraceAccess
+        boolean llmTraceAccess,
+        NumericScoreBreakdown numericScore
     ) {
 
         public ScoreExplanation {
@@ -81,6 +86,101 @@ public final class PushScoreExplanationContracts {
                 "hardGatePolicyVersion"
             );
             Objects.requireNonNull(semanticUsage, "semanticUsage");
+            if ((NUMERIC_CONTRACT_VERSION.equals(contractVersion))
+                != (numericScore != null)) {
+                throw new IllegalArgumentException(
+                    "numeric score explanation requires the v2 contract"
+                );
+            }
+        }
+    }
+
+    public record NumericScoreBreakdown(
+        String breakdownVersion,
+        String formulaSchemaVersion,
+        String formulaSnapshotVersion,
+        String engineVersion,
+        String formulaDigest,
+        String scoreState,
+        BigDecimal score,
+        BigDecimal displayScore,
+        BigDecimal coverage,
+        BigDecimal expectedWeight,
+        BigDecimal applicableWeight,
+        BigDecimal completedWeight,
+        BigDecimal failedWeight,
+        BigDecimal notApplicableWeight,
+        String bandCode,
+        String missingResultPolicy,
+        BigDecimal minimumCoverage,
+        int totalRowCount,
+        int scoredRowCount,
+        int incompleteRowCount,
+        int unavailableRowCount,
+        List<NumericGroupBreakdown> groups
+    ) {
+
+        public NumericScoreBreakdown {
+            if (!NUMERIC_BREAKDOWN_VERSION.equals(breakdownVersion)) {
+                throw new IllegalArgumentException(
+                    "unsupported numeric score breakdown"
+                );
+            }
+            formulaSchemaVersion = required(
+                formulaSchemaVersion,
+                "formulaSchemaVersion"
+            );
+            formulaSnapshotVersion = required(
+                formulaSnapshotVersion,
+                "formulaSnapshotVersion"
+            );
+            engineVersion = required(engineVersion, "engineVersion");
+            formulaDigest = required(formulaDigest, "formulaDigest");
+            scoreState = required(scoreState, "scoreState");
+            bandCode = nullable(bandCode);
+            missingResultPolicy = required(
+                missingResultPolicy,
+                "missingResultPolicy"
+            );
+            Objects.requireNonNull(minimumCoverage, "minimumCoverage");
+            if (totalRowCount < 1
+                || scoredRowCount < 0
+                || incompleteRowCount < 0
+                || unavailableRowCount < 0) {
+                throw new IllegalArgumentException(
+                    "numeric score counters are invalid"
+                );
+            }
+            groups = List.copyOf(Objects.requireNonNull(groups, "groups"));
+        }
+    }
+
+    public record NumericGroupBreakdown(
+        String groupId,
+        String label,
+        int configuredWeightPercent,
+        BigDecimal effectiveWeight,
+        BigDecimal score,
+        BigDecimal displayScore,
+        BigDecimal weightedContribution,
+        BigDecimal coverage,
+        BigDecimal applicableWeight,
+        BigDecimal completedWeight,
+        BigDecimal failedWeight,
+        BigDecimal notApplicableWeight,
+        int scoredRowCount
+    ) {
+
+        public NumericGroupBreakdown {
+            groupId = required(groupId, "groupId");
+            label = required(label, "label");
+            if (configuredWeightPercent < 1
+                || configuredWeightPercent > 100
+                || scoredRowCount < 0) {
+                throw new IllegalArgumentException(
+                    "numeric group breakdown is invalid"
+                );
+            }
         }
     }
 

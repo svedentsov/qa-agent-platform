@@ -375,9 +375,9 @@ public interface PushEvaluatorPromptVersionPort {
                     "Stored evaluator prompt version must be positive"
                 );
             }
-            if ((version == 1) != (baseVersionId == null)) {
+            if (version == 1 && baseVersionId != null) {
                 throw new IllegalArgumentException(
-                    "Only the first evaluator prompt version may omit a base"
+                    "The first evaluator prompt version cannot have a base"
                 );
             }
             Objects.requireNonNull(artifactId, "artifactId");

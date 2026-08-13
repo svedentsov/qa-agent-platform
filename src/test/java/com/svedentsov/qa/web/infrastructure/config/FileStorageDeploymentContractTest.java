@@ -67,4 +67,23 @@ class FileStorageDeploymentContractTest {
                 "export APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET"
         );
     }
+
+    @Test
+    void pushQualityEncryptionSecretSurvivesBuildDirectoryCleanup() throws IOException {
+        String compose = Files.readString(Path.of("docker-compose.yml"));
+        String initializer = Files.readString(Path.of(
+                "scripts/security/Initialize-PushQualityLocalSecret.ps1"
+        ));
+
+        assertThat(compose).contains(
+                "file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./.secrets/pushquality-storage-encryption-key}"
+        ).doesNotContain(
+                "APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./build/"
+        );
+        assertThat(initializer).contains(
+                "'.secrets\\pushquality-storage-encryption-key'"
+        ).doesNotContain(
+                "'build\\local-secrets\\pushquality-storage-encryption-key'"
+        );
+    }
 }

@@ -32,6 +32,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -132,6 +133,105 @@ class PushEvaluatorPromptContractsTest {
     }
 
     @Test
+    void numericRuntimeOwnsAContinuousAnchoredScaleWithoutOutcomes() {
+        var scale = numericScale();
+        var configuration = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new PushEvaluatorPromptContracts.OutputConfiguration(
+                        PushEvaluatorPromptContracts.OutputConfiguration
+                                .NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        scale
+                ),
+                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
+        );
+
+        assertThat(configuration.output().numeric()).isTrue();
+        assertThat(configuration.output().allowedOutcomes()).isEmpty();
+        assertThat(configuration.output().scoreScale().allowedValues())
+                .isEmpty();
+        assertThat(scale.permits(new BigDecimal("0.5000"))).isTrue();
+        assertThat(scale.permits(new BigDecimal("0.2734"))).isTrue();
+    }
+
+    @Test
+    void binaryRuntimePermitsOnlyTheTwoEndpoints() {
+        var scale = new PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.CURRENT_VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                PushEvaluatorPromptContracts.ScoreScaleMode.BINARY,
+                List.of(BigDecimal.ZERO, BigDecimal.ONE),
+                List.of(
+                        anchor("0", "Не соответствует"),
+                        anchor("1", "Соответствует")
+                )
+        );
+
+        assertThat(scale.permits(BigDecimal.ZERO)).isTrue();
+        assertThat(scale.permits(BigDecimal.ONE)).isTrue();
+        assertThat(scale.permits(new BigDecimal("0.5"))).isFalse();
+    }
+
+    @Test
+    void numericRuntimeFingerprintIncludesEveryReviewedAnchor() {
+        RuntimeConfiguration baseline = numericRuntime(numericScale());
+        var changedScale = new PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.CURRENT_VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                PushEvaluatorPromptContracts.ScoreScaleMode.CONTINUOUS,
+                List.of(),
+                List.of(
+                        anchor("0", "Не соответствует"),
+                        anchor("0.5", "Пограничное соответствие"),
+                        anchor("1", "Соответствует")
+                )
+        );
+
+        assertThat(baseline.requestFingerprintMaterial())
+                .isNotEqualTo(numericRuntime(changedScale)
+                        .requestFingerprintMaterial())
+                .contains("push-evaluator-score-scale-v2")
+                .contains("CONTINUOUS");
+    }
+
+    @Test
+    void numericRuntimeRejectsCategoricalFallbackAndUnanchoredPrecision() {
+        assertThatThrownBy(() -> new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new PushEvaluatorPromptContracts.OutputConfiguration(
+                        PushEvaluatorPromptContracts.OutputConfiguration
+                                .NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        numericScale()
+                ),
+                PushEvaluatorPromptContracts.FailureAction.REVIEW
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("MARK_FAILED");
+
+        assertThatThrownBy(() -> new PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                List.of(
+                        BigDecimal.ZERO,
+                        new BigDecimal("0.33333"),
+                        BigDecimal.ONE
+                ),
+                List.of(
+                        anchor("0", "Низко"),
+                        anchor("0.33333", "Средне"),
+                        anchor("1", "Высоко")
+                )
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("four fractional digits");
+    }
+
+    @Test
     void historyRequiresExactlyOneCurrentVersion() {
         var summary = new EvaluatorPromptVersionSummary(
                 UUID.randomUUID(),
@@ -167,5 +267,48 @@ class PushEvaluatorPromptContractsTest {
                 "push-semantic-model-binding-v1"
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cannot pin");
+    }
+
+    private static PushEvaluatorPromptContracts.ScoreScale numericScale() {
+        return new PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.CURRENT_VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                PushEvaluatorPromptContracts.ScoreScaleMode.CONTINUOUS,
+                List.of(),
+                List.of(
+                        anchor("0", "Не соответствует"),
+                        anchor("0.5", "Частично соответствует"),
+                        anchor("1", "Соответствует")
+                )
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime(
+            PushEvaluatorPromptContracts.ScoreScale scale
+    ) {
+        return new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new PushEvaluatorPromptContracts.OutputConfiguration(
+                        PushEvaluatorPromptContracts.OutputConfiguration
+                                .NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        scale
+                ),
+                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
+        );
+    }
+
+    private static PushEvaluatorPromptContracts.ScoreAnchor anchor(
+            String value,
+            String label
+    ) {
+        return new PushEvaluatorPromptContracts.ScoreAnchor(
+                new BigDecimal(value),
+                label,
+                "Наблюдаемое определение уровня: " + label
+        );
     }
 }

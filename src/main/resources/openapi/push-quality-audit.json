@@ -6000,6 +6000,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "llmCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageLatencyMillis": {
+            "type": "integer",
+            "format": "int64"
+          },
           "durationMillis": {
             "type": "integer",
             "format": "int64"
@@ -6052,6 +6060,8 @@
           "inputTokens",
           "outputTokens",
           "totalTokens",
+          "llmCallCount",
+          "llmAverageLatencyMillis",
           "durationMillis",
           "totalScore",
           "verdict",
@@ -6230,6 +6240,7 @@
           },
           "campaignContext": {
             "type": "string",
+            "maxLength": 2000,
             "nullable": true
           },
           "referenceSnapshotId": {
@@ -6679,7 +6690,8 @@
           "contractVersion": {
             "type": "string",
             "enum": [
-              "push-score-explanation-v1"
+              "push-score-explanation-v1",
+              "push-score-explanation-v2"
             ]
           },
           "runId": {
@@ -6723,7 +6735,8 @@
           "formulaCode": {
             "type": "string",
             "enum": [
-              "AVERAGE_INCLUDED_ROW_SOFT_SCORE"
+              "AVERAGE_INCLUDED_ROW_SOFT_SCORE",
+              "push-weighted-group-score-v1"
             ]
           },
           "roundingScale": {
@@ -6805,6 +6818,10 @@
           },
           "llmTraceAccess": {
             "type": "boolean"
+          },
+          "numericScore": {
+            "$ref": "#/components/schemas/PushNumericScoreBreakdownV1",
+            "nullable": true
           }
         },
         "required": [
@@ -6833,7 +6850,8 @@
           "hardGatePolicyVersion",
           "versionsConsistent",
           "semanticUsage",
-          "llmTraceAccess"
+          "llmTraceAccess",
+          "numericScore"
         ],
         "additionalProperties": false
       },
@@ -7564,6 +7582,7 @@
         "type": "string",
         "enum": [
           "BINARY_DETERMINISTIC_100_0",
+          "NUMERIC_LLM_SCORE",
           "ADVISORY_NO_SCORE",
           "DEFERRED_NO_SCORE"
         ]
@@ -7676,6 +7695,7 @@
             "type": "string",
             "enum": [
               "CATEGORICAL",
+              "NUMERIC",
               "ADVISORY"
             ]
           },
@@ -7709,6 +7729,10 @@
             "enum": [
               false
             ]
+          },
+          "scoreScale": {
+            "$ref": "#/components/schemas/PushEvaluatorScoreScaleV1",
+            "nullable": true
           }
         },
         "required": [
@@ -7718,7 +7742,8 @@
           "specialStates",
           "outcomeMapping",
           "evidenceRequired",
-          "reasoningStored"
+          "reasoningStored",
+          "scoreScale"
         ]
       },
       "PushEvaluatorUsageSummaryV1": {
@@ -8675,7 +8700,8 @@
           "configurationVersion": {
             "type": "string",
             "enum": [
-              "push-configurable-evaluator-runtime-v1"
+              "push-configurable-evaluator-runtime-v1",
+              "push-configurable-evaluator-runtime-v2"
             ]
           },
           "mechanism": {
@@ -8727,6 +8753,7 @@
               "DESCRIPTION",
               "LOCALE",
               "CAMPAIGN_TYPE",
+              "CAMPAIGN_CONTEXT",
               "PROJECT_REFERENCE"
             ]
           },
@@ -8769,12 +8796,12 @@
           "schemaVersion": {
             "type": "string",
             "enum": [
-              "configurable-evaluator-v1"
+              "configurable-evaluator-v1",
+              "configurable-evaluator-score-v2"
             ]
           },
           "allowedOutcomes": {
             "type": "array",
-            "minItems": 1,
             "uniqueItems": true,
             "items": {
               "type": "string",
@@ -8783,11 +8810,13 @@
           },
           "evidenceRequired": {
             "type": "boolean"
+          },
+          "scoreScale": {
+            "$ref": "#/components/schemas/PushEvaluatorScoreScaleV1"
           }
         },
         "required": [
           "schemaVersion",
-          "allowedOutcomes",
           "evidenceRequired"
         ]
       },
@@ -9171,6 +9200,7 @@
             "enum": [
               "NO_VIOLATIONS",
               "VIOLATIONS_FOUND",
+              "SCORED",
               "INCOMPLETE",
               "FAILED",
               "CANCELLED"
@@ -9233,6 +9263,26 @@
           },
           "runHref": {
             "type": "string"
+          },
+          "resultSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-result-envelope-v1",
+              "push-evaluator-result-envelope-v2"
+            ],
+            "nullable": true
+          },
+          "averageScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "scoreCoverage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
           }
         },
         "required": [
@@ -10517,7 +10567,12 @@
               "VIOLATION",
               "NEAR_MISS",
               "EXCEPTION",
-              "MISSING_CONTEXT"
+              "MISSING_CONTEXT",
+              "GOOD",
+              "BAD",
+              "BOUNDARY",
+              "REFERENCE",
+              "MISSING_REFERENCE"
             ]
           },
           "title": {
@@ -10546,7 +10601,8 @@
               "VIOLATION",
               "REVIEW",
               "ABSTAIN"
-            ]
+            ],
+            "nullable": true
           },
           "expectedReasonCodes": {
             "type": "array",
@@ -10568,6 +10624,18 @@
             "items": {
               "$ref": "#/components/schemas/PushEvaluatorTemplateEvidenceV1"
             }
+          },
+          "expectedScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "expectedReason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "nullable": true
           }
         },
         "required": [
@@ -10577,7 +10645,9 @@
           "context",
           "expectedOutcome",
           "expectedReasonCodes",
-          "expectedEvidence"
+          "expectedEvidence",
+          "expectedScore",
+          "expectedReason"
         ]
       },
       "PushEvaluatorTemplateContentV1": {
@@ -10588,7 +10658,8 @@
             "type": "string",
             "enum": [
               "push-evaluator-template-content-v1",
-              "push-evaluator-template-content-v2"
+              "push-evaluator-template-content-v2",
+              "push-evaluator-template-content-v3"
             ]
           },
           "objective": {
@@ -10652,6 +10723,26 @@
               "maxLength": 2000
             }
           },
+          "requiredReferenceTypes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "COUNTRY_POLICY",
+                "HOLIDAY_POLICY",
+                "LEGAL_REFERENCE",
+                "EMOJI_COMPATIBILITY_POLICY",
+                "PRODUCT_CATALOG",
+                "EDITORIAL_LEXICON",
+                "PAIN_WORD_LIST",
+                "BRAND_DICTIONARY",
+                "WORD_REPLACEMENTS",
+                "EXCEPTIONS",
+                "EMOJI_ALLOWLIST"
+              ]
+            }
+          },
           "missingContextOutcome": {
             "type": "string",
             "enum": [
@@ -10671,6 +10762,10 @@
           },
           "rendererConfiguration": {
             "$ref": "#/components/schemas/PushEvaluatorTemplateRendererConfigurationV1",
+            "nullable": true
+          },
+          "numericRubric": {
+            "$ref": "#/components/schemas/PushEvaluatorNumericRubricV1",
             "nullable": true
           }
         },
@@ -11044,10 +11139,14 @@
         "properties": {
           "content": {
             "$ref": "#/components/schemas/PushEvaluatorTemplateContentV1"
+          },
+          "runtimeConfiguration": {
+            "$ref": "#/components/schemas/PushEvaluatorRuntimeConfigurationV1"
           }
         },
         "required": [
-          "content"
+          "content",
+          "runtimeConfiguration"
         ]
       },
       "CreatePushEvaluatorTemplateVersionRequestV1": {
@@ -11147,7 +11246,8 @@
           "configurationVersion": {
             "type": "string",
             "enum": [
-              "push-evaluator-template-renderer-configuration-v1"
+              "push-evaluator-template-renderer-configuration-v1",
+              "push-evaluator-template-renderer-configuration-v2"
             ]
           },
           "promptTemplate": {
@@ -11182,6 +11282,12 @@
           },
           "missingContextDecisions": {
             "$ref": "#/components/schemas/PushEvaluatorTemplateMissingContextDecisionsV1"
+          },
+          "anchorTemplate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "nullable": true
           }
         },
         "required": [
@@ -11192,7 +11298,8 @@
           "exampleTemplate",
           "contextEntryTemplate",
           "evidenceTemplate",
-          "missingContextDecisions"
+          "missingContextDecisions",
+          "anchorTemplate"
         ]
       },
       "ImportPushEvaluatorTemplateVersionRequestV1": {
@@ -11211,6 +11318,427 @@
         },
         "required": [
           "templateVersionId"
+        ]
+      },
+      "PushNumericScoreGroupBreakdownV1": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "configuredWeightPercent": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "effectiveWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "weightedContribution": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "coverage": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "applicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "completedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "failedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "notApplicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "scoredRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "groupId",
+          "label",
+          "configuredWeightPercent",
+          "effectiveWeight",
+          "score",
+          "displayScore",
+          "weightedContribution",
+          "coverage",
+          "applicableWeight",
+          "completedWeight",
+          "failedWeight",
+          "notApplicableWeight",
+          "scoredRowCount"
+        ],
+        "additionalProperties": false
+      },
+      "PushNumericScoreBreakdownV1": {
+        "type": "object",
+        "properties": {
+          "breakdownVersion": {
+            "type": "string",
+            "enum": [
+              "push-numeric-score-breakdown-v1"
+            ]
+          },
+          "formulaSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-v2"
+            ]
+          },
+          "formulaSnapshotVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-snapshot-v1"
+            ]
+          },
+          "engineVersion": {
+            "type": "string",
+            "enum": [
+              "push-weighted-group-score-v1"
+            ]
+          },
+          "formulaDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "scoreState": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "INCOMPLETE",
+              "UNAVAILABLE"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "coverage": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "expectedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "applicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "completedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "failedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "notApplicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "bandCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+            "nullable": true
+          },
+          "missingResultPolicy": {
+            "type": "string",
+            "enum": [
+              "EXCLUDE_WITH_COVERAGE",
+              "NO_SCORE_IF_INCOMPLETE"
+            ]
+          },
+          "minimumCoverage": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "totalRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "scoredRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "incompleteRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unavailableRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushNumericScoreGroupBreakdownV1"
+            }
+          }
+        },
+        "required": [
+          "breakdownVersion",
+          "formulaSchemaVersion",
+          "formulaSnapshotVersion",
+          "engineVersion",
+          "formulaDigest",
+          "scoreState",
+          "score",
+          "displayScore",
+          "coverage",
+          "expectedWeight",
+          "applicableWeight",
+          "completedWeight",
+          "failedWeight",
+          "notApplicableWeight",
+          "bandCode",
+          "missingResultPolicy",
+          "minimumCoverage",
+          "totalRowCount",
+          "scoredRowCount",
+          "incompleteRowCount",
+          "unavailableRowCount",
+          "groups"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorScoreAnchorV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "description"
+        ]
+      },
+      "PushEvaluatorScoreScaleV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scaleVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-score-scale-v1",
+              "push-evaluator-score-scale-v2"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "HIGHER_IS_BETTER"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "BINARY",
+              "CONTINUOUS"
+            ]
+          },
+          "allowedValues": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 21,
+            "uniqueItems": true,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "anchors": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 21,
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorScoreAnchorV1"
+            }
+          }
+        },
+        "required": [
+          "scaleVersion",
+          "direction",
+          "allowedValues",
+          "anchors"
+        ]
+      },
+      "PushEvaluatorNumericRubricV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rubricVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-numeric-rubric-v1"
+            ]
+          },
+          "judgeRole": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "metricDefinition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "allowedInputs": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "minItems": 1
+          },
+          "procedure": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "minItems": 1
+          },
+          "highScoreCriteria": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "minItems": 1
+          },
+          "lowScoreCriteria": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "minItems": 1
+          },
+          "reasonPolicy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "evidencePolicy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "rubricVersion",
+          "judgeRole",
+          "metricDefinition",
+          "allowedInputs",
+          "procedure",
+          "highScoreCriteria",
+          "lowScoreCriteria",
+          "reasonPolicy",
+          "evidencePolicy"
         ]
       }
     }

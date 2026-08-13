@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -34,8 +36,15 @@ public class PostgresPushScoreExplanationRepository
                    run.total_score,
                    run.verdict,
                    run.total_rows,
-                   run.partial_failure_count
+                   run.partial_failure_count,
+                   run.score_formula_result_json,
+                   profile.thresholds_json -> 'scoreFormula'
+                       AS score_formula_json
               FROM push_evaluation_runs run
+              LEFT JOIN push_evaluation_profiles profile
+                ON profile.project_id = run.project_id
+               AND profile.id = run.profile_id
+               AND profile.version = run.profile_version
              WHERE run.project_id = :projectId
                AND run.id = :runId
         ),
@@ -329,8 +338,39 @@ public class PostgresPushScoreExplanationRepository
             integer(row, "completed_attempt_count"),
             longValue(row, "input_tokens"),
             longValue(row, "output_tokens"),
-            longValue(row, "latency_millis")
+            longValue(row, "latency_millis"),
+            jsonObject(
+                row,
+                "score_formula_json",
+                ScoreFormulaSnapshot.class
+            ),
+            jsonObject(
+                row,
+                "score_formula_result_json",
+                AuditScoreSnapshot.class
+            )
         );
+    }
+
+    private <T> T jsonObject(Row row, String column, Class<T> type) {
+        Json encoded = row.get(column, Json.class);
+        if (encoded == null) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(encoded.asString());
+            if (node == null || node.isNull() || !node.isObject()) {
+                throw new IllegalStateException(column + " is not an object");
+            }
+            return objectMapper.treeToValue(node, type);
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Stored numeric score explanation is invalid: " + column,
+                error
+            );
+        }
     }
 
     private Map<String, BigDecimal> decimalMap(Row row, String column) {

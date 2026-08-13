@@ -14,6 +14,8 @@ import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmMes
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmRequestSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmResponseSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.ScoreExplanation;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NumericGroupBreakdown;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NumericScoreBreakdown;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticExchange;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticUsage;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.TraceContentState;
@@ -35,6 +37,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.CONTRACT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_BREAKDOWN_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
 
 /**
@@ -160,7 +164,10 @@ public final class PushScoreExplanationService {
         ScoreAggregate aggregate,
         boolean traceAccess
     ) {
-        BigDecimal recomputed = aggregate.includedRowCount() == 0
+        boolean numeric = aggregate.numericScoreSnapshot() != null;
+        BigDecimal recomputed = numeric
+            ? aggregate.numericScoreSnapshot().displayScore()
+            : aggregate.includedRowCount() == 0
             ? null
             : aggregate.scoreSum().divide(
             BigDecimal.valueOf(aggregate.includedRowCount()),
@@ -181,6 +188,64 @@ public final class PushScoreExplanationService {
             verdict(aggregate, "REVIEW"),
             verdict(aggregate, "BLOCK")
         );
+        List<DimensionBreakdown> dimensions = numeric
+            ? numericDimensions(aggregate)
+            : legacyDimensions(aggregate);
+        NumericScoreBreakdown numericScore = numeric
+            ? numericBreakdown(aggregate)
+            : null;
+        int roundingScale = numeric
+            ? aggregate.scoreFormula().definition().roundingPolicy()
+                .displayScale()
+            : ROUNDING_SCALE;
+        String roundingMode = numeric
+            ? aggregate.scoreFormula().definition().roundingPolicy()
+                .mode().name()
+            : RoundingMode.HALF_UP.name();
+        return new ScoreExplanation(
+            numeric ? NUMERIC_CONTRACT_VERSION : CONTRACT_VERSION,
+            aggregate.runId(),
+            aggregate.projectId(),
+            aggregate.runStatus(),
+            aggregate.storedTotalScore(),
+            recomputed,
+            totalsMatch,
+            aggregate.verdict(),
+            numeric
+                ? aggregate.numericScoreSnapshot().engineVersion()
+                : FORMULA_CODE,
+            roundingScale,
+            roundingMode,
+            aggregate.scoreSum(),
+            aggregate.includedRowCount(),
+            excluded,
+            aggregate.totalRowCount(),
+            aggregate.partialFailureCount(),
+            aggregate.minimumRowScore(),
+            aggregate.maximumRowScore(),
+            verdicts,
+            dimensions,
+            numeric
+                ? aggregate.scoreFormula().definition().schemaVersion()
+                : aggregate.scoreDefinitionVersion(),
+            aggregate.thresholdVersion(),
+            aggregate.hardGatePolicyVersion(),
+            aggregate.versionsConsistent(),
+            new SemanticUsage(
+                aggregate.semanticAttemptCount(),
+                aggregate.completedSemanticAttemptCount(),
+                aggregate.inputTokens(),
+                aggregate.outputTokens(),
+                aggregate.latencyMillis()
+            ),
+            traceAccess,
+            numericScore
+        );
+    }
+
+    private List<DimensionBreakdown> legacyDimensions(
+        ScoreAggregate aggregate
+    ) {
         List<DimensionBreakdown> dimensions = new ArrayList<>();
         Map<String, BigDecimal> dimensionWeights =
             aggregate.dimensionWeights().isEmpty()
@@ -198,39 +263,128 @@ public final class PushScoreExplanationService {
                 contribution(aggregate, weight, average)
             ));
         }
-        return new ScoreExplanation(
-            CONTRACT_VERSION,
-            aggregate.runId(),
-            aggregate.projectId(),
-            aggregate.runStatus(),
-            aggregate.storedTotalScore(),
-            recomputed,
-            totalsMatch,
-            aggregate.verdict(),
-            FORMULA_CODE,
-            ROUNDING_SCALE,
-            RoundingMode.HALF_UP.name(),
-            aggregate.scoreSum(),
-            aggregate.includedRowCount(),
-            excluded,
-            aggregate.totalRowCount(),
-            aggregate.partialFailureCount(),
-            aggregate.minimumRowScore(),
-            aggregate.maximumRowScore(),
-            verdicts,
-            dimensions,
-            aggregate.scoreDefinitionVersion(),
-            aggregate.thresholdVersion(),
-            aggregate.hardGatePolicyVersion(),
-            aggregate.versionsConsistent(),
-            new SemanticUsage(
-                aggregate.semanticAttemptCount(),
-                aggregate.completedSemanticAttemptCount(),
-                aggregate.inputTokens(),
-                aggregate.outputTokens(),
-                aggregate.latencyMillis()
-            ),
-            traceAccess
+        return List.copyOf(dimensions);
+    }
+
+    private static List<DimensionBreakdown> numericDimensions(
+        ScoreAggregate aggregate
+    ) {
+        var formula = aggregate.scoreFormula();
+        var audit = aggregate.numericScoreSnapshot();
+        BigDecimal effectiveTotal = audit.groups().stream()
+            .filter(group -> group.score() != null)
+            .map(group -> formula.definition().groups().stream()
+                .filter(configured -> configured.groupId().equals(
+                    group.groupId()
+                ))
+                .findFirst()
+                .orElseThrow()
+                .weight())
+            .map(BigDecimal::valueOf)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return audit.groups().stream().map(group -> {
+            var configured = formula.definition().groups().stream()
+                .filter(value -> value.groupId().equals(group.groupId()))
+                .findFirst()
+                .orElseThrow();
+            BigDecimal average = group.score() == null
+                ? null
+                : group.score().multiply(BigDecimal.valueOf(100));
+            BigDecimal contribution = average == null
+                || effectiveTotal.signum() == 0
+                ? null
+                : average.multiply(BigDecimal.valueOf(configured.weight()))
+                    .divide(effectiveTotal, ROUNDING_SCALE, RoundingMode.HALF_UP);
+            return new DimensionBreakdown(
+                group.groupId(),
+                BigDecimal.valueOf(configured.weight()),
+                scaled(average),
+                scaled(contribution)
+            );
+        }).toList();
+    }
+
+    private static NumericScoreBreakdown numericBreakdown(
+        ScoreAggregate aggregate
+    ) {
+        var formula = aggregate.scoreFormula();
+        var audit = aggregate.numericScoreSnapshot();
+        BigDecimal effectiveTotal = audit.groups().stream()
+            .filter(group -> group.score() != null)
+            .map(group -> formula.definition().groups().stream()
+                .filter(configured -> configured.groupId().equals(
+                    group.groupId()
+                ))
+                .findFirst()
+                .orElseThrow()
+                .weight())
+            .map(BigDecimal::valueOf)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<NumericGroupBreakdown> groups = audit.groups().stream()
+            .map(group -> {
+                var configured = formula.definition().groups().stream()
+                    .filter(value -> value.groupId().equals(group.groupId()))
+                    .findFirst()
+                    .orElseThrow();
+                BigDecimal effective = group.score() == null
+                    || effectiveTotal.signum() == 0
+                    ? null
+                    : BigDecimal.valueOf(configured.weight()).divide(
+                        effectiveTotal,
+                        12,
+                        RoundingMode.HALF_UP
+                    );
+                BigDecimal weighted = effective == null
+                    ? null
+                    : effective.multiply(group.score());
+                BigDecimal display = group.score() == null
+                    ? null
+                    : group.score().multiply(BigDecimal.valueOf(100))
+                        .setScale(
+                            formula.definition().roundingPolicy()
+                                .displayScale(),
+                            formula.definition().roundingPolicy().javaMode()
+                        );
+                return new NumericGroupBreakdown(
+                    group.groupId(),
+                    configured.label(),
+                    configured.weight(),
+                    effective,
+                    group.score(),
+                    display,
+                    weighted,
+                    group.coverage(),
+                    group.applicableWeight(),
+                    group.completedWeight(),
+                    group.failedWeight(),
+                    group.notApplicableWeight(),
+                    group.scoredRowCount()
+                );
+            })
+            .toList();
+        return new NumericScoreBreakdown(
+            NUMERIC_BREAKDOWN_VERSION,
+            formula.definition().schemaVersion(),
+            formula.snapshotVersion(),
+            audit.engineVersion(),
+            audit.formulaDigest(),
+            audit.state().name(),
+            audit.score(),
+            audit.displayScore(),
+            audit.coverage(),
+            audit.expectedWeight(),
+            audit.applicableWeight(),
+            audit.completedWeight(),
+            audit.failedWeight(),
+            audit.notApplicableWeight(),
+            audit.bandCode(),
+            formula.definition().missingResultPolicy().name(),
+            formula.definition().minimumCoverage(),
+            audit.totalRowCount(),
+            audit.scoredRowCount(),
+            audit.incompleteRowCount(),
+            audit.unavailableRowCount(),
+            groups
         );
     }
 

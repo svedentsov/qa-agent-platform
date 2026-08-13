@@ -51,6 +51,9 @@ describe('TablePagination', () => {
     );
 
     expect(screen.getByText('3 из 68 строк выбрано')).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Изменить количество отображаемых строк: 21–40 из 68 строк показано',
+    })).toBeTruthy();
     expect(screen.getByText('Страница 2 из 4')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();

@@ -14,10 +14,19 @@ import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard.GuardedStructuredOutput;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -65,6 +74,141 @@ public final class PushSemanticTaskOutputDecoder {
             guardedOutput.taskType(),
             guardedOutput.structuredOutput()
         );
+    }
+
+    /**
+     * Decodes the compact provider shape and restores infrastructure binding
+     * from the exact server-owned input. Model-visible JSON never needs to
+     * repeat evaluator ids, hashes, rule codes, or version metadata.
+     */
+    public PushSemanticTaskOutput decodeGuarded(
+        GuardedStructuredOutput guardedOutput,
+        SemanticTaskInput taskInput
+    ) {
+        SemanticTaskInput requiredInput = Objects.requireNonNull(
+            taskInput,
+            "taskInput"
+        );
+        if (requiredInput.taskType()
+            != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
+            return decodeGuarded(guardedOutput);
+        }
+        if (guardedOutput == null) {
+            throw decodingFailure(DecodeViolation.GUARDED_OUTPUT_MISSING);
+        }
+        if (guardedOutput.taskType() != requiredInput.taskType()) {
+            throw decodingFailure(DecodeViolation.TASK_BINDING_MISMATCH);
+        }
+        String structuredOutput = guardedOutput.structuredOutput();
+        if (structuredOutput == null
+            || structuredOutput.length() > MAX_RAW_OUTPUT_LENGTH
+            || structuredOutput.isBlank()) {
+            throw decodingFailure(DecodeViolation.OUTPUT_BOUNDS_INVALID);
+        }
+        ConfigurableEvaluatorTaskInput evaluator =
+            (ConfigurableEvaluatorTaskInput) requiredInput;
+        if (evaluator.runtimeConfiguration().output().numeric()) {
+            return decodeNumericEvaluator(structuredOutput, evaluator);
+        }
+        CompactConfigurableEvaluatorOutput compact;
+        try {
+            compact = STRICT_MAPPER.readValue(
+                structuredOutput,
+                CompactConfigurableEvaluatorOutput.class
+            );
+        } catch (JsonParseException failure) {
+            throw decodingFailure(DecodeViolation.JSON_SYNTAX_INVALID);
+        } catch (JsonMappingException failure) {
+            throw decodingFailure(mappingViolation(failure));
+        } catch (JsonProcessingException failure) {
+            throw decodingFailure(DecodeViolation.JSON_PROCESSING_REJECTED);
+        } catch (IllegalArgumentException failure) {
+            throw decodingFailure(contractViolation(failure));
+        }
+        if (compact.results().size() != evaluator.items().size()) {
+            throw decodingFailure(DecodeViolation.RESULT_BOUNDS_REJECTED);
+        }
+        List<ConfigurableEvaluatorResult> results = java.util.stream.IntStream
+            .range(0, compact.results().size())
+            .mapToObj(index -> {
+                var item = evaluator.items().get(index);
+                var result = compact.results().get(index);
+                return new ConfigurableEvaluatorResult(
+                    item.itemRef(),
+                    item.contentHash(),
+                    item.ruleCode(),
+                    result.outcome(),
+                    result.reasonCode(),
+                    result.evidence(),
+                    result.rationaleCode(),
+                    result.abstainReason()
+                );
+            })
+            .toList();
+        return new ConfigurableEvaluatorOutput(
+            "configurable-evaluator-v1",
+            evaluator.evaluatorGroup(),
+            evaluator.evaluatorVersion(),
+            results
+        );
+    }
+
+    private static ConfigurableEvaluatorScoreOutput decodeNumericEvaluator(
+        String structuredOutput,
+        ConfigurableEvaluatorTaskInput evaluator
+    ) {
+        CompactConfigurableEvaluatorScoreOutput compact;
+        try {
+            compact = STRICT_MAPPER.readValue(
+                structuredOutput,
+                CompactConfigurableEvaluatorScoreOutput.class
+            );
+        } catch (JsonParseException failure) {
+            throw decodingFailure(DecodeViolation.JSON_SYNTAX_INVALID);
+        } catch (JsonMappingException failure) {
+            throw decodingFailure(mappingViolation(failure));
+        } catch (JsonProcessingException failure) {
+            throw decodingFailure(DecodeViolation.JSON_PROCESSING_REJECTED);
+        } catch (IllegalArgumentException failure) {
+            throw decodingFailure(contractViolation(failure));
+        }
+        if (compact.results().size() != evaluator.items().size()) {
+            throw decodingFailure(DecodeViolation.RESULT_BOUNDS_REJECTED);
+        }
+        var scale = evaluator.runtimeConfiguration().output().scoreScale();
+        if (compact.results().stream()
+            .map(CompactConfigurableEvaluatorScoreResult::score)
+            .anyMatch(score -> !scale.permits(score))) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED
+            );
+        }
+        try {
+            List<ConfigurableEvaluatorScoreResult> results =
+                java.util.stream.IntStream
+                    .range(0, compact.results().size())
+                    .mapToObj(index -> {
+                        var item = evaluator.items().get(index);
+                        var result = compact.results().get(index);
+                        return new ConfigurableEvaluatorScoreResult(
+                            item.itemRef(),
+                            item.contentHash(),
+                            item.ruleCode(),
+                            result.score(),
+                            result.reason(),
+                            result.evidence()
+                        );
+                    })
+                    .toList();
+            return new ConfigurableEvaluatorScoreOutput(
+                "configurable-evaluator-score-v2",
+                evaluator.evaluatorGroup(),
+                evaluator.evaluatorVersion(),
+                results
+            );
+        } catch (IllegalArgumentException failure) {
+            throw decodingFailure(contractViolation(failure));
+        }
     }
 
     /**
@@ -266,6 +410,74 @@ public final class PushSemanticTaskOutputDecoder {
             && wrapperMessage.contains(contractMessage);
     }
 
+    private record CompactConfigurableEvaluatorOutput(
+        List<CompactConfigurableEvaluatorResult> results
+    ) {
+        private CompactConfigurableEvaluatorOutput {
+            results = List.copyOf(Objects.requireNonNull(
+                results,
+                "results"
+            ));
+            if (results.isEmpty()
+                || results.size() > 8
+                || results.stream().anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException(
+                    "compact evaluator results exceed their bound"
+                );
+            }
+        }
+    }
+
+    private record CompactConfigurableEvaluatorResult(
+        com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+            .EvaluatorOutcome outcome,
+        com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+            .EvaluatorReasonCode reasonCode,
+        com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+            .EvidenceSpan evidence,
+        com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+            .EvaluatorRationaleCode rationaleCode,
+        com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+            .AbstainReason abstainReason
+    ) {
+        private CompactConfigurableEvaluatorResult {
+            Objects.requireNonNull(outcome, "outcome");
+        }
+    }
+
+    private record CompactConfigurableEvaluatorScoreOutput(
+        List<CompactConfigurableEvaluatorScoreResult> results
+    ) {
+        private CompactConfigurableEvaluatorScoreOutput {
+            results = List.copyOf(Objects.requireNonNull(
+                results,
+                "results"
+            ));
+            if (results.isEmpty()
+                || results.size() > 8
+                || results.stream().anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException(
+                    "compact numeric evaluator results exceed their bound"
+                );
+            }
+        }
+    }
+
+    private record CompactConfigurableEvaluatorScoreResult(
+        BigDecimal score,
+        String reason,
+        List<EvaluatorScoreEvidence> evidence
+    ) {
+        private CompactConfigurableEvaluatorScoreResult {
+            Objects.requireNonNull(score, "score");
+            Objects.requireNonNull(reason, "reason");
+            evidence = List.copyOf(Objects.requireNonNull(
+                evidence,
+                "evidence"
+            ));
+        }
+    }
+
     public enum DecodeViolation {
         GUARDED_OUTPUT_MISSING,
         OUTPUT_BOUNDS_INVALID,
@@ -285,6 +497,7 @@ public final class PushSemanticTaskOutputDecoder {
         TONE_DUPLICATE_CATEGORY_REJECTED,
         TONE_CANDIDATE_BOUNDS_REJECTED,
         EVALUATOR_OUTCOME_PAYLOAD_REJECTED,
+        EVALUATOR_SCORE_NOT_ALLOWED,
         EVALUATOR_FAMILY_CONTRACT_REJECTED,
         EVALUATOR_VERSION_CONTRACT_REJECTED,
         LANGUAGE_ORDINAL_REJECTED,

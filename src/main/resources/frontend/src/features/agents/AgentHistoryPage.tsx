@@ -397,6 +397,7 @@ export const AgentHistoryPage: FC = () => {
                     isLoading={isLoading || !isColumnsLoaded}
                     sortState={sortState}
                     onSort={handleSort}
+                    onMoveColumn={moveColumn}
                     getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                     emptyMessage="Нет записей о запусках агентов"
                   />

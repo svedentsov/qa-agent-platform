@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createPushProfileDraft,
   createPushProfileVersionDraft,
+  previewPushProfileScoreFormula,
   publishPushProjectDictionaryDraft,
   updatePushProfileDraft,
   type PushProfileDraft,
   type PushProfileForm,
+  type PushScoreFormulaDefinition,
   type PushProjectDictionaryVersion,
 } from './pushProfileApi';
 
@@ -54,6 +56,25 @@ const draft = {
   updatedBy: 'owner',
   updatedAt: '2026-08-04T00:00:00Z',
 } satisfies PushProfileDraft;
+
+const scoreFormula = {
+  schemaVersion: 'push-profile-score-formula-v2',
+  reducer: 'WEIGHTED_MEAN',
+  groups: [{ groupId: 'QUALITY', label: 'Качество', weight: 100, order: 0 }],
+  evaluatorWeights: [{
+    evaluatorCode: 'TITLE_LENGTH',
+    evaluatorVersionId: '40000000-0000-4000-8000-000000000001',
+    groupId: 'QUALITY',
+    weight: 100,
+  }],
+  missingResultPolicy: 'EXCLUDE_WITH_COVERAGE',
+  minimumCoverage: 1,
+  displayBands: [{
+    bandCode: 'GOOD', label: 'Хорошо', lowerInclusive: 0,
+    upperExclusive: 1, colorToken: 'quality-good',
+  }],
+  roundingPolicy: { mode: 'HALF_UP', displayScale: 1 },
+} satisfies PushScoreFormulaDefinition;
 
 describe('push profile API v1', () => {
   afterEach(() => {
@@ -133,6 +154,40 @@ describe('push profile API v1', () => {
         method: 'POST',
         headers: expect.objectContaining({
           'Idempotency-Key': 'next-version-key',
+        }),
+      }),
+    );
+  });
+
+  it('previews score formulas through the authenticated backend authority', async () => {
+    const preview = {
+      contractVersion: 'push-score-formula-preview-v1',
+      engineVersion: 'push-weighted-group-score-v1',
+      formulaDigest: 'a'.repeat(64),
+      score: 0.75,
+      displayScore: 75,
+      bandCode: 'GOOD',
+      groups: [],
+      evaluators: [],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(preview));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(previewPushProfileScoreFormula(
+      projectId,
+      scoreFormula,
+      { TITLE_LENGTH: 0.75 },
+    )).resolves.toEqual(preview);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/projects/${projectId}/push-evaluation-profile-score-formula/preview`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          formula: scoreFormula,
+          evaluatorScores: { TITLE_LENGTH: 0.75 },
+        }),
+        headers: expect.objectContaining({
+          'Content-Type': 'application/json',
         }),
       }),
     );

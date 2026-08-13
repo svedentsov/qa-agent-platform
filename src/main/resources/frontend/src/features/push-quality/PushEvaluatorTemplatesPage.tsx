@@ -29,10 +29,12 @@ import {
   type PushEvaluatorTemplateDetailV1,
   type PushEvaluatorTemplateEnvelope,
   type PushEvaluatorTemplateExampleV1,
+  type PushEvaluatorNumericRubricV1,
   type PushEvaluatorTemplatePreviewV1,
   type PushEvaluatorTemplateRendererConfigurationV1,
   type PushEvaluatorTemplateVersionV1,
 } from './pushEvaluatorTemplateApi';
+import type { PushEvaluatorRuntimeConfigurationV1 } from './pushQualityAuditApiContract.generated';
 import { pushErrorText } from './pushQualityLabels';
 import styles from './PushEvaluatorTemplatesPage.module.css';
 
@@ -44,9 +46,11 @@ type TemplateDraft = {
   exclusions: string;
   exceptions: string;
   requiredContext: string;
+  requiredReferenceTypes: string;
   missingContextOutcome: PushEvaluatorTemplateContentV1['missingContextOutcome'];
   examples: PushEvaluatorTemplateExampleV1[];
   rendererConfiguration: PushEvaluatorTemplateRendererConfigurationV1 | null;
+  numericRubric: PushEvaluatorNumericRubricV1 | null;
 };
 
 type TemplateExampleKind = PushEvaluatorTemplateExampleV1['kind'];
@@ -60,6 +64,35 @@ const parseLines = (value: string): string[] => Array.from(new Set(
   value.split(/\r?\n/u).map(item => item.trim()).filter(Boolean),
 ));
 
+type ProjectReferenceType = NonNullable<
+  PushEvaluatorTemplateContentV1['requiredReferenceTypes']
+>[number];
+
+const PROJECT_REFERENCE_TYPES = [
+  'COUNTRY_POLICY',
+  'HOLIDAY_POLICY',
+  'LEGAL_REFERENCE',
+  'EMOJI_COMPATIBILITY_POLICY',
+  'PRODUCT_CATALOG',
+  'EDITORIAL_LEXICON',
+  'PAIN_WORD_LIST',
+  'BRAND_DICTIONARY',
+  'WORD_REPLACEMENTS',
+  'EXCEPTIONS',
+  'EMOJI_ALLOWLIST',
+] as const satisfies readonly ProjectReferenceType[];
+
+const parseReferenceTypes = (value: string): ProjectReferenceType[] => {
+  const values = parseLines(value);
+  const invalid = values.filter(item => !PROJECT_REFERENCE_TYPES.includes(
+    item as ProjectReferenceType,
+  ));
+  if (invalid.length > 0) {
+    throw new Error(`Неизвестные типы проектных справочников: ${invalid.join(', ')}.`);
+  }
+  return values as ProjectReferenceType[];
+};
+
 const draftFrom = (content: PushEvaluatorTemplateContentV1): TemplateDraft => ({
   objective: content.objective,
   applicability: lines(content.applicability),
@@ -68,6 +101,7 @@ const draftFrom = (content: PushEvaluatorTemplateContentV1): TemplateDraft => ({
   exclusions: lines(content.exclusions),
   exceptions: lines(content.exceptions),
   requiredContext: lines(content.requiredContext),
+  requiredReferenceTypes: lines(content.requiredReferenceTypes ?? []),
   missingContextOutcome: content.missingContextOutcome,
   examples: content.examples.map(example => ({
     ...example,
@@ -83,14 +117,28 @@ const draftFrom = (content: PushEvaluatorTemplateContentV1): TemplateDraft => ({
       },
     }
     : null,
+  numericRubric: content.numericRubric
+    ? {
+      ...content.numericRubric,
+      allowedInputs: [...content.numericRubric.allowedInputs],
+      procedure: [...content.numericRubric.procedure],
+      highScoreCriteria: [...content.numericRubric.highScoreCriteria],
+      lowScoreCriteria: [...content.numericRubric.lowScoreCriteria],
+    }
+    : null,
 });
 
 const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
   if (!draft.rendererConfiguration) {
     throw new Error('У исторической версии нет управляемой конфигурации renderer.');
   }
+  if (!draft.numericRubric
+    || draft.rendererConfiguration.configurationVersion
+      !== 'push-evaluator-template-renderer-configuration-v2') {
+    throw new Error('Переведите шаблон на числовую рубрику v3.');
+  }
   return {
-    contentVersion: 'push-evaluator-template-content-v2',
+    contentVersion: 'push-evaluator-template-content-v3',
     objective: draft.objective.trim(),
     applicability: parseLines(draft.applicability),
     violationCriteria: parseLines(draft.violationCriteria),
@@ -98,13 +146,17 @@ const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
     exclusions: parseLines(draft.exclusions),
     exceptions: parseLines(draft.exceptions),
     requiredContext: parseLines(draft.requiredContext),
+    requiredReferenceTypes: parseReferenceTypes(draft.requiredReferenceTypes),
     missingContextOutcome: draft.missingContextOutcome,
     examples: draft.examples.map(example => ({
       ...example,
       title: example.title.trim(),
       description: example.description.trim(),
       context: { ...example.context },
-      expectedReasonCodes: [...example.expectedReasonCodes],
+      expectedReasonCodes: [],
+      expectedOutcome: null,
+      expectedScore: example.expectedScore,
+      expectedReason: example.expectedReason?.trim() ?? null,
       expectedEvidence: example.expectedEvidence.map(evidence => ({
         ...evidence,
         exactExcerpt: evidence.exactExcerpt.trim(),
@@ -121,6 +173,18 @@ const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
       missingContextDecisions: {
         ...draft.rendererConfiguration.missingContextDecisions,
       },
+      anchorTemplate: draft.rendererConfiguration.anchorTemplate?.trim() ?? null,
+    },
+    numericRubric: {
+      ...draft.numericRubric,
+      judgeRole: draft.numericRubric.judgeRole.trim(),
+      metricDefinition: draft.numericRubric.metricDefinition.trim(),
+      allowedInputs: [...draft.numericRubric.allowedInputs],
+      procedure: [...draft.numericRubric.procedure],
+      highScoreCriteria: [...draft.numericRubric.highScoreCriteria],
+      lowScoreCriteria: [...draft.numericRubric.lowScoreCriteria],
+      reasonPolicy: draft.numericRubric.reasonPolicy.trim(),
+      evidencePolicy: draft.numericRubric.evidencePolicy.trim(),
     },
   };
 };
@@ -133,9 +197,11 @@ const emptyDraft: TemplateDraft = {
   exclusions: '',
   exceptions: '',
   requiredContext: '',
+  requiredReferenceTypes: '',
   missingContextOutcome: 'NO_CONTEXT_REQUIRED',
   examples: [],
   rendererConfiguration: null,
+  numericRubric: null,
 };
 
 const EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }> = [
@@ -144,6 +210,14 @@ const EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }>
   { value: 'NEAR_MISS', label: 'Пограничный случай' },
   { value: 'EXCEPTION', label: 'Исключение' },
   { value: 'MISSING_CONTEXT', label: 'Нет контекста' },
+];
+
+const NUMERIC_EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }> = [
+  { value: 'GOOD', label: 'Высокая оценка' },
+  { value: 'BAD', label: 'Низкая оценка' },
+  { value: 'BOUNDARY', label: 'Пограничная оценка' },
+  { value: 'REFERENCE', label: 'Справочный контекст' },
+  { value: 'MISSING_REFERENCE', label: 'Нет справочного контекста' },
 ];
 
 const OUTCOME_OPTIONS: Array<{ value: TemplateExampleOutcome; label: string }> = [
@@ -164,13 +238,154 @@ const REASON_CODE_OPTIONS: Array<{ value: TemplateReasonCode; label: string }> =
 ];
 
 const newExample = (): PushEvaluatorTemplateExampleV1 => ({
-  kind: 'COMPLIANT',
+  kind: 'GOOD',
   title: '',
   description: '',
   context: {},
-  expectedOutcome: 'COMPLIANT',
-  expectedReasonCodes: ['RULE_COMPLIANT'],
+  expectedOutcome: null,
+  expectedReasonCodes: [],
   expectedEvidence: [],
+  expectedScore: 1,
+  expectedReason: '',
+});
+
+const numericExample = (
+  kind: 'GOOD' | 'BAD' | 'BOUNDARY',
+  score: number,
+  source?: PushEvaluatorTemplateExampleV1,
+): PushEvaluatorTemplateExampleV1 => ({
+  kind,
+  title: source?.title ?? '',
+  description: source?.description ?? '',
+  context: { ...(source?.context ?? {}) },
+  expectedOutcome: null,
+  expectedReasonCodes: [],
+  expectedEvidence: (source?.expectedEvidence ?? []).map(evidence => ({ ...evidence })),
+  expectedScore: score,
+  expectedReason: kind === 'GOOD'
+    ? 'Текст полностью соответствует определению метрики.'
+    : kind === 'BAD'
+      ? 'Текст явно не соответствует определению метрики.'
+      : 'Текст находится на содержательной границе между высокой и низкой оценкой.',
+});
+
+const numericExamplesFrom = (
+  examples: PushEvaluatorTemplateExampleV1[],
+): PushEvaluatorTemplateExampleV1[] => [
+  numericExample(
+    'GOOD',
+    1,
+    examples.find(example => example.kind === 'COMPLIANT') ?? examples[0],
+  ),
+  numericExample(
+    'BAD',
+    0,
+    examples.find(example => example.kind === 'VIOLATION') ?? examples[1],
+  ),
+  numericExample(
+    'BOUNDARY',
+    0.5,
+    examples.find(example => example.kind === 'NEAR_MISS') ?? examples[2],
+  ),
+];
+
+const numericRuntimeFrom = (
+  current: PushEvaluatorRuntimeConfigurationV1,
+): PushEvaluatorRuntimeConfigurationV1 => ({
+  configurationVersion: 'push-configurable-evaluator-runtime-v2',
+  mechanism: 'LLM',
+  inputs: current.inputs.map(input => ({ ...input })),
+  output: {
+    schemaVersion: 'configurable-evaluator-score-v2',
+    allowedOutcomes: [],
+    evidenceRequired: true,
+    scoreScale: {
+      scaleVersion: 'push-evaluator-score-scale-v2',
+      direction: 'HIGHER_IS_BETTER',
+      mode: 'CONTINUOUS',
+      allowedValues: [],
+      anchors: [
+        { value: 0, label: 'Не соответствует', description: 'Наблюдаемые признаки полностью противоречат определению метрики.' },
+        { value: 0.25, label: 'Скорее не соответствует', description: 'Преобладают признаки несоответствия, хотя есть отдельные положительные элементы.' },
+        { value: 0.5, label: 'Частично соответствует', description: 'Положительные и отрицательные признаки сбалансированы или случай пограничный.' },
+        { value: 0.75, label: 'Скорее соответствует', description: 'Преобладают признаки соответствия при небольших содержательных отклонениях.' },
+        { value: 1, label: 'Полностью соответствует', description: 'Все наблюдаемые признаки соответствуют определению метрики.' },
+      ],
+    },
+  },
+  failureAction: 'MARK_FAILED',
+});
+
+const defaultNumericRenderer = (
+  current: PushEvaluatorTemplateRendererConfigurationV1,
+): PushEvaluatorTemplateRendererConfigurationV1 => ({
+  ...current,
+  configurationVersion: 'push-evaluator-template-renderer-configuration-v2',
+  promptTemplate: [
+    'Роль оценщика:',
+    '{{judgeRole}}',
+    '',
+    'Выполни только проверку {{evaluatorCode}}.',
+    '',
+    'Определение метрики:',
+    '{{metricDefinition}}',
+    '',
+    'Разрешённые входы:',
+    '{{allowedInputs}}',
+    '',
+    'Применимость:',
+    '{{applicability}}',
+    '',
+    'Процедура оценки:',
+    '{{procedure}}',
+    '',
+    'Признаки высокой оценки:',
+    '{{highScoreCriteria}}',
+    '',
+    'Признаки низкой оценки:',
+    '{{lowScoreCriteria}}',
+    '',
+    'Требования к краткому объяснению:',
+    '{{reasonPolicy}}',
+    '',
+    'Требования к доказательствам:',
+    '{{evidencePolicy}}',
+    '',
+    'Не учитывать:',
+    '{{exclusions}}',
+    '',
+    'Исключения:',
+    '{{exceptions}}',
+    '',
+    'Обязательный контекст:',
+    '{{requiredContext}}',
+    '',
+    'Якорная шкала:',
+    '{{anchors}}',
+    '',
+    'Примеры:',
+    '{{examples}}',
+    '',
+    'Верни только JSON с полями score, reason и evidence. Не возвращай бизнес-статус, verdict, вес или итог аудита.',
+  ].join('\n'),
+  exampleTemplate: '{{kind}}: title="{{title}}"; description="{{description}}"{{context}} → score={{expectedScore}}; reason="{{expectedReason}}"{{evidence}}',
+  anchorTemplate: '{{value}} · {{label}} — {{description}}',
+});
+
+const numericRubricFrom = (draft: TemplateDraft): PushEvaluatorNumericRubricV1 => ({
+  rubricVersion: 'push-evaluator-numeric-rubric-v1',
+  judgeRole: 'Вы — эксперт по оценке качества push-сообщений по одному явно заданному критерию.',
+  metricDefinition: draft.objective.trim(),
+  allowedInputs: ['title', 'description'],
+  procedure: [
+    'Сопоставьте только разрешённые входы с определением метрики и исключениями.',
+    'Выберите ближайший содержательный якорь шкалы.',
+    'Дайте краткое проверяемое объяснение без внутренней цепочки рассуждений.',
+  ],
+  highScoreCriteria: parseLines(draft.compliantCriteria),
+  lowScoreCriteria: parseLines(draft.violationCriteria),
+  reasonPolicy: 'Кратко объясните оценку наблюдаемыми признаками текста; не предлагайте улучшения.',
+  evidencePolicy: 'Цитируйте только точный фрагмент title или description, если он подтверждает оценку; ничего не выдумывайте.',
 });
 
 const versionLabel = (version: PushEvaluatorTemplateDetailV1['versions'][number]): string => {
@@ -203,6 +418,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
   const [selectedVersionId, setSelectedVersionId] = useState(templateVersionId);
   const [version, setVersion] = useState<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1> | null>(null);
   const [draft, setDraft] = useState<TemplateDraft>(emptyDraft);
+  const [runtimeConfiguration, setRuntimeConfiguration] = useState<PushEvaluatorRuntimeConfigurationV1 | null>(null);
   const [preview, setPreview] = useState<PushEvaluatorTemplatePreviewV1 | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -219,6 +435,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     if (!selectedCode) {
       setDetail(null);
       setVersion(null);
+      setRuntimeConfiguration(null);
       return;
     }
     let active = true;
@@ -266,6 +483,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
       if (!active) return;
       setVersion(loaded);
       setDraft(draftFrom(loaded.resource.content));
+      setRuntimeConfiguration(loaded.resource.runtimeConfiguration);
     }).catch(caught => {
       if (active) setError(pushErrorText(caught, 'Не удалось загрузить версию шаблона.'));
     }).finally(() => {
@@ -283,8 +501,9 @@ export const PushEvaluatorTemplateEditor: React.FC<
   ), [preview, version]);
   const draftDirty = useMemo(() => Boolean(
     version?.resource.current
-      && JSON.stringify(draft) !== JSON.stringify(draftFrom(version.resource.content)),
-  ), [draft, version]);
+      && (JSON.stringify(draft) !== JSON.stringify(draftFrom(version.resource.content))
+        || JSON.stringify(runtimeConfiguration) !== JSON.stringify(version.resource.runtimeConfiguration)),
+  ), [draft, runtimeConfiguration, version]);
 
   useEffect(() => {
     onDirtyChange?.(draftDirty);
@@ -329,16 +548,51 @@ export const PushEvaluatorTemplateEditor: React.FC<
       const loadedVersion = await getPushEvaluatorTemplateVersion(code, target);
       setVersion(loadedVersion);
       setDraft(draftFrom(loadedVersion.resource.content));
+      setRuntimeConfiguration(loadedVersion.resource.runtimeConfiguration);
     }
   };
 
   const buildContent = (): PushEvaluatorTemplateContentV1 => {
     const content = contentFrom(draft);
-    if (!content.objective || content.violationCriteria.length === 0
-      || content.compliantCriteria.length === 0) {
-      throw new Error('Заполните цель, критерии нарушения и критерии соответствия.');
+    if (!content.objective || !content.numericRubric
+      || content.numericRubric.allowedInputs.length === 0
+      || content.numericRubric.procedure.length === 0
+      || content.numericRubric.highScoreCriteria.length === 0
+      || content.numericRubric.lowScoreCriteria.length === 0) {
+      throw new Error('Заполните цель, определение метрики, входы, процедуру и критерии числовой оценки.');
+    }
+    if (content.examples.some(example => !example.title || !example.description
+      || example.expectedScore == null || !example.expectedReason)) {
+      throw new Error('Заполните title, description, score и reason каждого числового примера.');
     }
     return content;
+  };
+
+  const requireNumericRuntime = (): PushEvaluatorRuntimeConfigurationV1 => {
+    if (!runtimeConfiguration
+      || runtimeConfiguration.configurationVersion !== 'push-configurable-evaluator-runtime-v2'
+      || runtimeConfiguration.output.schemaVersion !== 'configurable-evaluator-score-v2'
+      || !runtimeConfiguration.output.scoreScale) {
+      throw new Error('Переведите runtime шаблона на числовую шкалу v2.');
+    }
+    return runtimeConfiguration;
+  };
+
+  const convertToNumericRubric = () => {
+    if (!draft.rendererConfiguration || !version) {
+      setError('Для исторической версии без управляемой структуры сначала создайте актуальную v2-версию.');
+      return;
+    }
+    setError('');
+    setPreview(null);
+    setDraft(current => ({
+      ...current,
+      numericRubric: numericRubricFrom(current),
+      rendererConfiguration: defaultNumericRenderer(current.rendererConfiguration!),
+      examples: numericExamplesFrom(current.examples),
+    }));
+    setRuntimeConfiguration(numericRuntimeFrom(version.resource.runtimeConfiguration));
+    setNotice('Создан черновик числовой рубрики v3. Проверьте каждый якорь и заполните три обязательных примера перед сохранением.');
   };
 
   const runPreview = async () => {
@@ -349,6 +603,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     try {
       const loaded = await previewPushEvaluatorTemplate(selectedCode, {
         content: buildContent(),
+        runtimeConfiguration: requireNumericRuntime(),
       });
       setPreview(loaded);
       setNotice(loaded.lintIssues.length === 0
@@ -375,12 +630,13 @@ export const PushEvaluatorTemplateEditor: React.FC<
           baseVersionId: currentVersionId,
           content: buildContent(),
           modelConfiguration: version.resource.modelConfiguration,
-          runtimeConfiguration: version.resource.runtimeConfiguration,
+          runtimeConfiguration: requireNumericRuntime(),
         },
       );
       setSelectedVersionId(created.resource.versionId);
       setVersion(created);
       setDraft(draftFrom(created.resource.content));
+      setRuntimeConfiguration(created.resource.runtimeConfiguration);
       await refreshDetail(selectedCode, created.resource.versionId);
       setPreview(null);
       setNotice(`Создана неизменяемая версия v${created.resource.version}.`);
@@ -499,11 +755,29 @@ export const PushEvaluatorTemplateEditor: React.FC<
                 </div>
               )}
 
+              {!draft.numericRubric && isCurrent && (
+                <div className={styles.historyNotice}>
+                  <div>
+                    <strong>Эта версия возвращает категориальный статус.</strong>{' '}
+                    Для формул с весами нужна числовая rubric v3: score, короткий reason и проверяемое evidence.
+                  </div>
+                  <Button appearance="primary" onClick={convertToNumericRubric} disabled={busy}>
+                    Перевести в числовую рубрику
+                  </Button>
+                </div>
+              )}
+
               <section className={styles.formSection} aria-labelledby="template-rule-heading">
                 <div className={styles.sectionHeading}>
                   <div>
-                    <Text id="template-rule-heading" as="h3" size={500} weight="semibold">Логика решения</Text>
-                    <Text>Опишите одно наблюдаемое правило без технических деталей вызова модели.</Text>
+                    <Text id="template-rule-heading" as="h3" size={500} weight="semibold">
+                      {draft.numericRubric ? 'Критерий оценки' : 'Логика решения'}
+                    </Text>
+                    <Text>
+                      {draft.numericRubric
+                        ? 'Кратко назовите одну измеряемую характеристику; подробная шкала задаётся ниже.'
+                        : 'Опишите одно наблюдаемое правило без технических деталей вызова модели.'}
+                    </Text>
                   </div>
                 </div>
                 <div className={styles.formGrid}>
@@ -517,12 +791,34 @@ export const PushEvaluatorTemplateEditor: React.FC<
                   </Field>
                   <ListField label="Когда применять" value={draft.applicability} readOnly={!isCurrent}
                     onChange={value => setDraft(current => ({ ...current, applicability: value }))} />
-                  <ListField label="Критерии нарушения" value={draft.violationCriteria} readOnly={!isCurrent}
-                    onChange={value => setDraft(current => ({ ...current, violationCriteria: value }))} />
-                  <ListField label="Критерии соответствия" value={draft.compliantCriteria} readOnly={!isCurrent}
-                    onChange={value => setDraft(current => ({ ...current, compliantCriteria: value }))} />
+                  {!draft.numericRubric && (
+                    <>
+                      <ListField label="Критерии нарушения" value={draft.violationCriteria} readOnly={!isCurrent}
+                        onChange={value => setDraft(current => ({ ...current, violationCriteria: value }))} />
+                      <ListField label="Критерии соответствия" value={draft.compliantCriteria} readOnly={!isCurrent}
+                        onChange={value => setDraft(current => ({ ...current, compliantCriteria: value }))} />
+                    </>
+                  )}
                 </div>
               </section>
+
+              {draft.numericRubric && (
+                <>
+                  <NumericRubricEditor
+                    value={draft.numericRubric}
+                    readOnly={!isCurrent}
+                    onChange={numericRubric => setDraft(current => ({
+                      ...current,
+                      numericRubric,
+                    }))}
+                  />
+                  <ScoreScaleEditor
+                    value={runtimeConfiguration}
+                    readOnly={!isCurrent}
+                    onChange={setRuntimeConfiguration}
+                  />
+                </>
+              )}
 
               <section className={styles.formSection} aria-labelledby="template-context-heading">
                 <div className={styles.sectionHeading}>
@@ -538,6 +834,15 @@ export const PushEvaluatorTemplateEditor: React.FC<
                     onChange={value => setDraft(current => ({ ...current, exceptions: value }))} />
                   <ListField label="Обязательный контекст" value={draft.requiredContext} readOnly={!isCurrent}
                     onChange={value => setDraft(current => ({ ...current, requiredContext: value }))} />
+                  <ListField
+                    label="Типы проектных справочников"
+                    value={draft.requiredReferenceTypes}
+                    readOnly={!isCurrent}
+                    onChange={value => setDraft(current => ({
+                      ...current,
+                      requiredReferenceTypes: value,
+                    }))}
+                  />
                   <Field label="Если контекста нет">
                     <Select
                       value={draft.missingContextOutcome}
@@ -559,6 +864,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
 
               <ExamplesEditor
                 value={draft.examples}
+                numeric={Boolean(draft.numericRubric)}
                 readOnly={!isCurrent}
                 onAdd={() => setDraft(current => ({
                   ...current,
@@ -638,12 +944,14 @@ export const PushEvaluatorTemplateEditor: React.FC<
 
 const ExamplesEditor = ({
   value,
+  numeric,
   readOnly,
   onAdd,
   onChange,
   onRemove,
 }: {
   value: PushEvaluatorTemplateExampleV1[];
+  numeric: boolean;
   readOnly: boolean;
   onAdd: () => void;
   onChange: (index: number, value: PushEvaluatorTemplateExampleV1) => void;
@@ -653,7 +961,11 @@ const ExamplesEditor = ({
     <div className={styles.sectionHeading}>
       <div>
         <Text id="template-examples-heading" as="h3" size={500} weight="semibold">Примеры решений</Text>
-        <Text>Покажите модели позитивные, негативные и пограничные случаи без ручного редактирования JSON.</Text>
+        <Text>
+          {numeric
+            ? 'Для рубрики обязательны высокая, низкая и пограничная оценки с коротким reason.'
+            : 'Покажите модели позитивные, негативные и пограничные случаи без ручного редактирования JSON.'}
+        </Text>
       </div>
       <Button icon={<Add20Regular />} onClick={onAdd} disabled={readOnly}>
         Добавить пример
@@ -671,6 +983,7 @@ const ExamplesEditor = ({
             key={`${example.kind}-${index}`}
             index={index}
             value={example}
+            numeric={numeric}
             readOnly={readOnly}
             onChange={next => onChange(index, next)}
             onRemove={() => onRemove(index)}
@@ -680,6 +993,245 @@ const ExamplesEditor = ({
     )}
   </section>
 );
+
+const NumericRubricEditor = ({
+  value,
+  readOnly,
+  onChange,
+}: {
+  value: PushEvaluatorNumericRubricV1;
+  readOnly: boolean;
+  onChange: (value: PushEvaluatorNumericRubricV1) => void;
+}) => {
+  const patch = (next: Partial<PushEvaluatorNumericRubricV1>) => onChange({
+    ...value,
+    ...next,
+  });
+  return (
+    <section className={styles.formSection} aria-labelledby="numeric-rubric-heading">
+      <div className={styles.sectionHeading}>
+        <div>
+          <Text id="numeric-rubric-heading" as="h3" size={500} weight="semibold">
+            Числовая рубрика judge
+          </Text>
+          <Text>
+            Все инструкции ниже сохраняются в immutable-версии шаблона и целиком видны в preview.
+          </Text>
+        </div>
+      </div>
+      <div className={styles.formGrid}>
+        <Field label="Роль оценщика" className={styles.fullWidth}>
+          <Textarea
+            value={value.judgeRole}
+            readOnly={readOnly}
+            resize="vertical"
+            onChange={(_, data) => patch({ judgeRole: data.value })}
+          />
+        </Field>
+        <Field label="Точное определение метрики" className={styles.fullWidth}>
+          <Textarea
+            value={value.metricDefinition}
+            readOnly={readOnly}
+            resize="vertical"
+            onChange={(_, data) => patch({ metricDefinition: data.value })}
+          />
+        </Field>
+        <ListField
+          label="Разрешённые входы"
+          value={lines(value.allowedInputs)}
+          readOnly={readOnly}
+          onChange={next => patch({ allowedInputs: parseLines(next) })}
+        />
+        <ListField
+          label="Процедура оценки"
+          value={lines(value.procedure)}
+          readOnly={readOnly}
+          onChange={next => patch({ procedure: parseLines(next) })}
+        />
+        <ListField
+          label="Признаки высокой оценки"
+          value={lines(value.highScoreCriteria)}
+          readOnly={readOnly}
+          onChange={next => patch({ highScoreCriteria: parseLines(next) })}
+        />
+        <ListField
+          label="Признаки низкой оценки"
+          value={lines(value.lowScoreCriteria)}
+          readOnly={readOnly}
+          onChange={next => patch({ lowScoreCriteria: parseLines(next) })}
+        />
+        <Field label="Требования к объяснению" className={styles.fullWidth}>
+          <Textarea
+            value={value.reasonPolicy}
+            readOnly={readOnly}
+            resize="vertical"
+            onChange={(_, data) => patch({ reasonPolicy: data.value })}
+          />
+        </Field>
+        <Field label="Требования к доказательствам" className={styles.fullWidth}>
+          <Textarea
+            value={value.evidencePolicy}
+            readOnly={readOnly}
+            resize="vertical"
+            onChange={(_, data) => patch({ evidencePolicy: data.value })}
+          />
+        </Field>
+      </div>
+    </section>
+  );
+};
+
+const ScoreScaleEditor = ({
+  value,
+  readOnly,
+  onChange,
+}: {
+  value: PushEvaluatorRuntimeConfigurationV1 | null;
+  readOnly: boolean;
+  onChange: (value: PushEvaluatorRuntimeConfigurationV1) => void;
+}) => {
+  const scale = value?.output.scoreScale;
+  if (!value || !scale) {
+    return (
+      <section className={styles.formSection} aria-labelledby="score-scale-heading">
+        <Text id="score-scale-heading" as="h3" size={500} weight="semibold">Шкала оценки</Text>
+        <div role="alert" className={styles.error}>Числовая runtime-шкала не задана.</div>
+      </section>
+    );
+  }
+  const patchAnchor = (
+    index: number,
+    next: Partial<(typeof scale.anchors)[number]>,
+  ) => {
+    const anchors = scale.anchors.map((anchor, candidateIndex) => (
+      candidateIndex === index ? { ...anchor, ...next } : anchor
+    ));
+    onChange({
+      ...value,
+      output: {
+        ...value.output,
+        scoreScale: {
+          ...scale,
+          anchors,
+          allowedValues: scale.mode === 'BINARY'
+            ? anchors.map(anchor => anchor.value)
+            : [],
+        },
+      },
+    });
+  };
+  const legacyDiscrete = scale.scaleVersion === 'push-evaluator-score-scale-v1';
+  const scaleMode = scale.mode ?? (scale.allowedValues?.length === 2
+    ? 'BINARY'
+    : 'CONTINUOUS');
+  return (
+    <section className={styles.formSection} aria-labelledby="score-scale-heading">
+      <div className={styles.sectionHeading}>
+        <div>
+          <Text id="score-scale-heading" as="h3" size={500} weight="semibold">Шкала и якоря</Text>
+          <Text>
+            Непрерывная шкала принимает любое число от 0 до 1; якоря объясняют
+            смысл диапазона. Бинарная шкала принимает только 0 или 1.
+          </Text>
+        </div>
+      </div>
+      <Field label="Режим шкалы">
+        <Select
+          value={legacyDiscrete ? 'LEGACY_DISCRETE' : scaleMode}
+          disabled={readOnly}
+          onChange={event => {
+            const mode = event.target.value as 'BINARY' | 'CONTINUOUS';
+            const anchors = mode === 'BINARY'
+              ? [
+                { value: 0, label: 'Не соответствует', description: 'Критерий не выполнен.' },
+                { value: 1, label: 'Соответствует', description: 'Критерий выполнен.' },
+              ]
+              : numericRuntimeFrom(value).output.scoreScale!.anchors;
+            onChange({
+              ...value,
+              output: {
+                ...value.output,
+                scoreScale: {
+                  scaleVersion: 'push-evaluator-score-scale-v2',
+                  direction: 'HIGHER_IS_BETTER',
+                  mode,
+                  allowedValues: mode === 'BINARY' ? [0, 1] : [],
+                  anchors,
+                },
+              },
+            });
+          }}
+        >
+          {legacyDiscrete && (
+            <option value="LEGACY_DISCRETE" disabled>Историческая дискретная шкала</option>
+          )}
+          <option value="CONTINUOUS">Непрерывная — любое число 0…1</option>
+          <option value="BINARY">Бинарная — только 0 или 1</option>
+        </Select>
+      </Field>
+      {legacyDiscrete && !readOnly && (
+        <Button
+          onClick={() => {
+            const mode = scale.allowedValues?.length === 2
+              ? 'BINARY'
+              : 'CONTINUOUS';
+            onChange({
+              ...value,
+              output: {
+                ...value.output,
+                scoreScale: {
+                  ...scale,
+                  scaleVersion: 'push-evaluator-score-scale-v2',
+                  mode,
+                  allowedValues: mode === 'BINARY' ? [0, 1] : [],
+                },
+              },
+            });
+          }}
+        >
+          Перевести шкалу в актуальный режим
+        </Button>
+      )}
+      <div className={styles.exampleList}>
+        {scale.anchors.map((anchor, index) => (
+          <div className={styles.exampleCard} key={`${anchor.value}-${index}`}>
+            <div className={styles.formGrid}>
+              <Field label={`Значение якоря ${index + 1}`}>
+                <Input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.0001}
+                  value={String(anchor.value)}
+                  readOnly={readOnly}
+                  onChange={(_, data) => {
+                    const nextValue = Number(data.value);
+                    if (Number.isFinite(nextValue)) patchAnchor(index, { value: nextValue });
+                  }}
+                />
+              </Field>
+              <Field label="Название уровня">
+                <Input
+                  value={anchor.label}
+                  readOnly={readOnly}
+                  onChange={(_, data) => patchAnchor(index, { label: data.value })}
+                />
+              </Field>
+              <Field label="Наблюдаемое описание уровня" className={styles.fullWidth}>
+                <Textarea
+                  value={anchor.description}
+                  readOnly={readOnly}
+                  resize="vertical"
+                  onChange={(_, data) => patchAnchor(index, { description: data.value })}
+                />
+              </Field>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 const RendererConfigurationEditor = ({
   value,
@@ -720,6 +1272,8 @@ const RendererConfigurationEditor = ({
       [key]: decision,
     },
   });
+  const numeric = value.configurationVersion
+    === 'push-evaluator-template-renderer-configuration-v2';
 
   return (
     <section className={styles.formSection} aria-labelledby="template-renderer-heading">
@@ -735,7 +1289,9 @@ const RendererConfigurationEditor = ({
       </div>
       <Field
         label="Шаблон полного промпта"
-        hint="Обязательные placeholders: evaluatorCode, objective, applicability, violationCriteria, compliantCriteria, exclusions, exceptions, requiredContext, missingContextDecision, examples."
+        hint={numeric
+          ? 'Placeholders: evaluatorCode, judgeRole, metricDefinition, allowedInputs, applicability, procedure, highScoreCriteria, lowScoreCriteria, reasonPolicy, evidencePolicy, exclusions, exceptions, requiredContext, anchors, examples.'
+          : 'Placeholders: evaluatorCode, objective, applicability, violationCriteria, compliantCriteria, exclusions, exceptions, requiredContext, missingContextDecision, examples.'}
       >
         <Textarea
           value={value.promptTemplate}
@@ -764,7 +1320,9 @@ const RendererConfigurationEditor = ({
           </Field>
           <Field
             label="Шаблон примера"
-            hint="Placeholders: kind, title, description, context, expectedOutcome, reasonCodes, evidence."
+            hint={numeric
+              ? 'Placeholders: kind, title, description, context, expectedScore, expectedReason, evidence.'
+              : 'Placeholders: kind, title, description, context, expectedOutcome, reasonCodes, evidence.'}
             className={styles.fullWidth}
           >
             <Textarea
@@ -774,6 +1332,19 @@ const RendererConfigurationEditor = ({
               onChange={(_, data) => patch({ exampleTemplate: data.value })}
             />
           </Field>
+          {numeric && (
+            <Field
+              label="Шаблон якоря"
+              hint="Placeholders: value, label, description."
+              className={styles.fullWidth}
+            >
+              <Input
+                value={value.anchorTemplate ?? ''}
+                readOnly={readOnly}
+                onChange={(_, data) => patch({ anchorTemplate: data.value })}
+              />
+            </Field>
+          )}
           <Field label="Строка контекста" hint="Placeholders: key, value">
             <Input
               value={value.contextEntryTemplate}
@@ -788,41 +1359,41 @@ const RendererConfigurationEditor = ({
               onChange={(_, data) => patch({ evidenceTemplate: data.value })}
             />
           </Field>
-          <Field label="Контекст не требуется">
+          {!numeric && <Field label="Контекст не требуется">
             <Input
               value={value.missingContextDecisions.noContextRequired}
               readOnly={readOnly}
               onChange={(_, data) => patchDecision('noContextRequired', data.value)}
             />
-          </Field>
-          <Field label="Не применимо">
+          </Field>}
+          {!numeric && <Field label="Не применимо">
             <Input
               value={value.missingContextDecisions.notApplicable}
               readOnly={readOnly}
               onChange={(_, data) => patchDecision('notApplicable', data.value)}
             />
-          </Field>
-          <Field label="Ручная проверка">
+          </Field>}
+          {!numeric && <Field label="Ручная проверка">
             <Input
               value={value.missingContextDecisions.review}
               readOnly={readOnly}
               onChange={(_, data) => patchDecision('review', data.value)}
             />
-          </Field>
-          <Field label="Проверка фактов">
+          </Field>}
+          {!numeric && <Field label="Проверка фактов">
             <Input
               value={value.missingContextDecisions.reviewFactCheck}
               readOnly={readOnly}
               onChange={(_, data) => patchDecision('reviewFactCheck', data.value)}
             />
-          </Field>
-          <Field label="Отложенное решение">
+          </Field>}
+          {!numeric && <Field label="Отложенное решение">
             <Input
               value={value.missingContextDecisions.deferred}
               readOnly={readOnly}
               onChange={(_, data) => patchDecision('deferred', data.value)}
             />
-          </Field>
+          </Field>}
         </div>
       </details>
     </section>
@@ -832,12 +1403,14 @@ const RendererConfigurationEditor = ({
 const ExampleCard = ({
   index,
   value,
+  numeric,
   readOnly,
   onChange,
   onRemove,
 }: {
   index: number;
   value: PushEvaluatorTemplateExampleV1;
+  numeric: boolean;
   readOnly: boolean;
   onChange: (value: PushEvaluatorTemplateExampleV1) => void;
   onRemove: () => void;
@@ -891,37 +1464,67 @@ const ExampleCard = ({
             disabled={readOnly}
             onChange={event => patch({ kind: event.target.value as TemplateExampleKind })}
           >
-            {EXAMPLE_KIND_OPTIONS.map(option => (
+            {(numeric ? NUMERIC_EXAMPLE_KIND_OPTIONS : EXAMPLE_KIND_OPTIONS).map(option => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Ожидаемый результат">
-          <Select
-            value={value.expectedOutcome}
-            disabled={readOnly}
-            onChange={event => patch({ expectedOutcome: event.target.value as TemplateExampleOutcome })}
-          >
-            {OUTCOME_OPTIONS.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Причина решения">
-          <Select
-            value={value.expectedReasonCodes[0] ?? ''}
-            disabled={readOnly}
-            onChange={event => patch({
-              expectedReasonCodes: event.target.value
-                ? [event.target.value as TemplateReasonCode] : [],
-            })}
-          >
-            <option value="">Без reason code</option>
-            {REASON_CODE_OPTIONS.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
-        </Field>
+        {numeric ? (
+          <>
+            <Field label="Ожидаемый score">
+              <Input
+                type="number"
+                min={0}
+                max={1}
+                step={0.0001}
+                value={value.expectedScore == null ? '' : String(value.expectedScore)}
+                readOnly={readOnly}
+                onChange={(_, data) => patch({
+                  expectedScore: data.value === '' ? null : Number(data.value),
+                  expectedOutcome: null,
+                  expectedReasonCodes: [],
+                })}
+              />
+            </Field>
+            <Field label="Ожидаемое объяснение" className={styles.fullWidth}>
+              <Textarea
+                value={value.expectedReason ?? ''}
+                readOnly={readOnly}
+                resize="vertical"
+                onChange={(_, data) => patch({ expectedReason: data.value })}
+              />
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="Ожидаемый результат">
+              <Select
+                value={value.expectedOutcome ?? ''}
+                disabled={readOnly}
+                onChange={event => patch({ expectedOutcome: event.target.value as TemplateExampleOutcome })}
+              >
+                {OUTCOME_OPTIONS.map(option => (
+                  <option key={option.value ?? 'none'} value={option.value ?? ''}>{option.label}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Причина решения">
+              <Select
+                value={value.expectedReasonCodes[0] ?? ''}
+                disabled={readOnly}
+                onChange={event => patch({
+                  expectedReasonCodes: event.target.value
+                    ? [event.target.value as TemplateReasonCode] : [],
+                })}
+              >
+                <option value="">Без reason code</option>
+                {REASON_CODE_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        )}
         <Field label="Заголовок" className={styles.fullWidth}>
           <Input
             value={value.title}

@@ -370,8 +370,9 @@ export const KnowledgeBasePage: FC = () => {
                                     onDownloadItems={handleBulkDownload}
                                     onReindexItems={handleBulkReindex}
                                     onBulkDelete={handleBulkDelete}
-                                    allColumns={tableColumns}
-                                    areColumnSettingsLoaded={areColumnSettingsLoaded}
+                                  allColumns={tableColumns}
+                                  areColumnSettingsLoaded={areColumnSettingsLoaded}
+                                  onMoveColumn={moveColumn}
                                 />
                             </div>
 

@@ -401,6 +401,7 @@ export const PromptsPage: React.FC = () => {
                                     onCategoryClick={handleCategoryClick}
                                     columns={promptColumns}
                                     isColumnsLoaded={arePromptColumnsLoaded}
+                                    onMoveColumn={moveColumn}
                                 />
                             )
                         )}

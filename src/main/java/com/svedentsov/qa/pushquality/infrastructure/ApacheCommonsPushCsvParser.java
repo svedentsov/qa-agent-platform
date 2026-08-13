@@ -427,7 +427,6 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             }
             try {
                 if (!records.hasNext()) {
-                    terminal = true;
                     if (rowCount == 0) {
                         sink.error(contract(
                             "CSV_EMPTY",

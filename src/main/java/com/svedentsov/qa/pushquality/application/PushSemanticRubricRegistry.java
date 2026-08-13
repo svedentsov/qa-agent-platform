@@ -34,8 +34,20 @@ public final class PushSemanticRubricRegistry {
         ForbiddenCapability.POLICY_LOOKUP,
         ForbiddenCapability.INVENTED_FACT
     );
+    private static final List<ForbiddenCapability> NUMERIC_FORBIDDEN = List.of(
+        ForbiddenCapability.SEVERITY,
+        ForbiddenCapability.HARD_GATE,
+        ForbiddenCapability.ROW_VERDICT,
+        ForbiddenCapability.BATCH_VERDICT,
+        ForbiddenCapability.TOOL_CALL,
+        ForbiddenCapability.CHAIN_OF_THOUGHT,
+        ForbiddenCapability.SELF_REPORTED_CONFIDENCE,
+        ForbiddenCapability.POLICY_LOOKUP,
+        ForbiddenCapability.INVENTED_FACT
+    );
 
     private final Map<SemanticTaskType, RubricDefinition> definitions;
+    private final RubricDefinition numericEvaluatorDefinition;
     private final RubricRegistrySnapshot snapshot;
 
     public PushSemanticRubricRegistry() {
@@ -123,6 +135,21 @@ public final class PushSemanticRubricRegistry {
             ),
             "b25e17bd9ad5782dc18bf400af6e8792287f792cd9ca94b4e91ed9bba029d2e9"
         ));
+        numericEvaluatorDefinition = RubricDefinition.create(
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            "configurable-evaluator-score-prompt-v1",
+            "configurable-evaluator-score-rubric-v1",
+            "configurable-evaluator-score-v2",
+            List.of(
+                "EVALUATOR_SCORE",
+                "SCORE_REASON",
+                "CONTENT_FIELD",
+                "EXACT_QUOTE",
+                "QUOTE_OCCURRENCE"
+            ),
+            NUMERIC_FORBIDDEN,
+            "02f65fcaa0c7ea400945301b34f10f8e6965c02c46a49bd0463e36e41b1ff10f"
+        );
         definitions = Map.copyOf(values);
         snapshot = RubricRegistrySnapshot.create(List.copyOf(values.values()));
     }
@@ -141,6 +168,10 @@ public final class PushSemanticRubricRegistry {
 
     public RubricRegistrySnapshot snapshot() {
         return snapshot;
+    }
+
+    public RubricDefinition requireNumericEvaluator() {
+        return numericEvaluatorDefinition;
     }
 
     private static RubricDefinition definition(

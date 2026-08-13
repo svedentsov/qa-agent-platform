@@ -78,7 +78,8 @@ public final class PushEvaluationWorkContracts {
         Double totalScore,
         String verdict,
         String reasonCode,
-        Map<String, Object> metadata
+        Map<String, Object> metadata,
+        PushNumericScoringContracts.AuditScoreSnapshot scoreSnapshot
     ) {
 
         public StageOutcome {
@@ -103,6 +104,29 @@ public final class PushEvaluationWorkContracts {
             metadata = Map.copyOf(metadata == null ? Map.of() : metadata);
         }
 
+        public StageOutcome(
+            int checkpointRowNumber,
+            int totalRows,
+            int processedRows,
+            int partialFailureCount,
+            Double totalScore,
+            String verdict,
+            String reasonCode,
+            Map<String, Object> metadata
+        ) {
+            this(
+                checkpointRowNumber,
+                totalRows,
+                processedRows,
+                partialFailureCount,
+                totalScore,
+                verdict,
+                reasonCode,
+                metadata,
+                null
+            );
+        }
+
         public static StageOutcome progressed(
             int checkpointRowNumber,
             int totalRows,
@@ -118,7 +142,8 @@ public final class PushEvaluationWorkContracts {
                 null,
                 null,
                 reasonCode,
-                Map.of()
+                Map.of(),
+                null
             );
         }
     }

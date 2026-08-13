@@ -292,6 +292,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                     .then(enqueueAgentOpsPublication(
                         job,
                         nextStatus,
+                        outcome,
                         transitionedAt
                     ))
                     .then(updateJobForSuccess(
@@ -570,7 +571,11 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                        processed_rows = :processedRows,
                        partial_failure_count = :partialFailureCount,
                        total_score = COALESCE(:totalScore, total_score),
-                        verdict = COALESCE(:verdict, verdict),
+                       verdict = COALESCE(:verdict, verdict),
+                       score_formula_result_json = COALESCE(
+                           CAST(:scoreFormulaResult AS jsonb),
+                           score_formula_result_json
+                       ),
                         decision_version = CASE
                             WHEN :terminal THEN decision_version + 1
                             ELSE decision_version
@@ -639,15 +644,21 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
         spec = outcome.verdict() == null
             ? spec.bindNull("verdict", String.class)
             : spec.bind("verdict", outcome.verdict());
+        spec = outcome.scoreSnapshot() == null
+            ? spec.bindNull("scoreFormulaResult", String.class)
+            : spec.bind("scoreFormulaResult", json(outcome.scoreSnapshot()));
         return spec.fetch().rowsUpdated();
     }
 
     private Mono<Void> enqueueAgentOpsPublication(
         ClaimedJob job,
         RunStatus nextStatus,
+        StageOutcome outcome,
         Instant transitionedAt
     ) {
-        if (nextStatus != RunStatus.COMPLETED) {
+        if (nextStatus != RunStatus.COMPLETED
+            || outcome.totalScore() == null
+            || outcome.verdict() == null) {
             return Mono.empty();
         }
         return database.sql("""
@@ -858,15 +869,6 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
             return number.intValue();
         }
         throw new IllegalStateException("Required Push Quality worker counter is missing");
-    }
-
-    private static long longNumber(Object value) {
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        throw new IllegalStateException(
-            "Required Push Quality worker counter is missing"
-        );
     }
 
     private static Instant instant(Object value) {

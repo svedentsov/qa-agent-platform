@@ -12,6 +12,8 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
         .MutationMetadata;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
+        .MakeDraftDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
         .RestoreDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
         .StoredEvaluatorDefinition;
@@ -110,11 +112,36 @@ class PostgresPushEvaluatorDefinitionRepositoryTest {
                     """);
             apply(connection);
             statement.execute("""
+                    ALTER TABLE push_evaluator_definitions
+                    DROP CONSTRAINT chk_push_evaluator_definition_lifecycle,
+                    ADD CONSTRAINT chk_push_evaluator_definition_lifecycle
+                    CHECK (
+                        lifecycle_state IN ('DRAFT', 'ACTIVE', 'ARCHIVED')
+                        AND (restore_state IS NULL OR restore_state = ANY (
+                            ARRAY['DRAFT'::VARCHAR, 'ACTIVE'::VARCHAR]
+                        ))
+                        AND (
+                            (lifecycle_state = 'ARCHIVED'
+                                AND restore_state IS NOT NULL
+                                AND archived_by IS NOT NULL
+                                AND archived_at IS NOT NULL
+                                AND archive_reason IS NOT NULL
+                                AND btrim(archive_reason) <> '')
+                            OR
+                            (lifecycle_state <> 'ARCHIVED'
+                                AND restore_state IS NULL
+                                AND archived_by IS NULL
+                                AND archived_at IS NULL
+                                AND archive_reason IS NULL)
+                        )
+                    )
+                    """);
+            statement.execute("""
                     ALTER TABLE push_evaluator_definition_events
                     DROP CONSTRAINT chk_push_evaluator_definition_event_type,
                     ADD CONSTRAINT chk_push_evaluator_definition_event_type
                     CHECK (event_type IN (
-                        'CREATED', 'METADATA_UPDATED', 'ACTIVATED',
+                        'CREATED', 'METADATA_UPDATED', 'ACTIVATED', 'MADE_DRAFT',
                         'ARCHIVED', 'RESTORED', 'DELETED', 'DELETE_REJECTED'
                     ))
                     """);
@@ -325,6 +352,61 @@ class PostgresPushEvaluatorDefinitionRepositoryTest {
         assertThat(active.lifecycleState()).isEqualTo(LifecycleState.ACTIVE);
         assertThat(active.definitionRevision()).isEqualTo(2);
         assertThat(eventCount()).isEqualTo(2);
+    }
+
+    @Test
+    void quarantinesOnlyAnActivePackagedDefinition() throws Exception {
+        StoredEvaluatorDefinition packagedDraft = new StoredEvaluatorDefinition(
+                PROJECT_ID,
+                CODE,
+                "TONE_OF_VOICE",
+                OwnershipKind.PACKAGED,
+                LifecycleState.DRAFT,
+                null,
+                "Проверка",
+                "Проверка с обязательным справочником.",
+                1,
+                false,
+                false,
+                "test",
+                NOW,
+                "test",
+                NOW,
+                null,
+                null,
+                null
+        );
+        repository.create(new CreateDefinitionCommand(
+                packagedDraft,
+                metadata("create", "quarantine-create-request")
+        )).block();
+        try (Connection connection = jdbc()) {
+            insertActivationPrompt(connection, true);
+        }
+        StoredEvaluatorDefinition active = repository.activate(
+                new ActivateDefinitionCommand(
+                        PROJECT_ID,
+                        CODE,
+                        1,
+                        ACTIVATION_VERSION_ID,
+                        metadata("activate", "quarantine-activate-request")
+                )
+        ).block();
+
+        StoredEvaluatorDefinition quarantined = repository.makeDraft(
+                new MakeDraftDefinitionCommand(
+                        PROJECT_ID,
+                        CODE,
+                        active.definitionRevision(),
+                        metadata("quarantine", "quarantine-request")
+                )
+        ).block();
+
+        assertThat(quarantined).isNotNull();
+        assertThat(quarantined.lifecycleState())
+                .isEqualTo(LifecycleState.DRAFT);
+        assertThat(quarantined.definitionRevision()).isEqualTo(3);
+        assertThat(eventCount()).isEqualTo(3);
     }
 
     @Test

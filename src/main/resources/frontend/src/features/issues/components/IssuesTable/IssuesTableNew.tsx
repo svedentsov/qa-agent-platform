@@ -7,6 +7,7 @@ import {
   useTableSettings,
   useTableSelection,
   CHECKBOX_COLUMN_WIDTH,
+  DATE_TIME_COLUMN_WIDTH,
   SortState,
   TitleCell,
   DateCell,
@@ -48,8 +49,8 @@ export const ISSUE_DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
   { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 5 },
   { key: 'assignee', label: 'Исполнитель', width: '130px', sortable: true, visible: true, order: 6 },
   { key: 'comments', label: 'Комментарии', width: '100px', sortable: true, visible: false, order: 7 },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: false, order: 8 },
-  { key: 'updatedAt', label: 'Обновлен', width: '120px', sortable: true, visible: true, order: 9 },
+  { key: 'createdAt', label: 'Создан', width: DATE_TIME_COLUMN_WIDTH, sortable: true, visible: false, order: 8 },
+  { key: 'updatedAt', label: 'Обновлен', width: DATE_TIME_COLUMN_WIDTH, sortable: true, visible: true, order: 9 },
   { key: 'author', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
 ];
 

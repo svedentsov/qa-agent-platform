@@ -11,7 +11,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.Semantic
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ToneVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ValidatedFindingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.VerificationCandidate;
 
 import java.util.LinkedHashMap;
@@ -62,8 +61,14 @@ public final class PushSemanticTaskInputFingerprint {
         value.put(
             "items",
             evaluator.items().stream()
-                .map(PushSemanticTaskInputFingerprint
-                    ::configurableEvaluatorItem)
+                .map(item -> configurableEvaluatorItem(
+                    item,
+                    evaluator.runtimeConfiguration().inputs().stream()
+                        .anyMatch(input -> input.source()
+                            == com.svedentsov.qa.pushquality.domain
+                            .PushEvaluatorPromptContracts.InputSource
+                            .CAMPAIGN_CONTEXT)
+                ))
                 .toList()
         );
         value.put("evaluatorGroup", evaluator.evaluatorGroup().name());
@@ -77,10 +82,14 @@ public final class PushSemanticTaskInputFingerprint {
     }
 
     private static Map<String, Object> configurableEvaluatorItem(
-        ConfigurableEvaluatorItem ruleItem
+        ConfigurableEvaluatorItem ruleItem,
+        boolean includeCampaignContext
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
-        value.put("content", item(ruleItem.content()));
+        value.put(
+            "content",
+            item(ruleItem.content(), includeCampaignContext)
+        );
         value.put("contentHash", ruleItem.contentHash());
         value.put(
             "evidenceWindows",
@@ -100,8 +109,18 @@ public final class PushSemanticTaskInputFingerprint {
     }
 
     private static Map<String, Object> item(SemanticContentItem item) {
+        return item(item, false);
+    }
+
+    private static Map<String, Object> item(
+        SemanticContentItem item,
+        boolean includeCampaignContext
+    ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("campaignType", item.campaignType());
+        if (includeCampaignContext && item.campaignContext() != null) {
+            value.put("campaignContext", item.campaignContext());
+        }
         value.put("contentHash", item.contentHash());
         value.put("description", item.description());
         value.put("deterministicSignals", item.deterministicSignals());
@@ -197,23 +216,6 @@ public final class PushSemanticTaskInputFingerprint {
         value.put("contentHash", candidate.contentHash());
         value.put("evidence", evidence(candidate.evidence()));
         value.put("itemRef", candidate.itemRef());
-        return value;
-    }
-
-    private static Map<String, Object> finding(
-        ValidatedFindingInput finding
-    ) {
-        Map<String, Object> value = new LinkedHashMap<>();
-        value.put("candidateRef", finding.candidateRef());
-        value.put("contentHash", finding.contentHash());
-        value.put("evidence", evidence(finding.evidence()));
-        value.put("findingRef", finding.findingRef());
-        value.put("itemRef", finding.itemRef());
-        value.put(
-            "referenceEvidenceAvailable",
-            finding.referenceEvidenceAvailable()
-        );
-        value.put("ruleCode", finding.ruleCode());
         return value;
     }
 

@@ -4,6 +4,8 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
     .StoredEvaluatorDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
+    .StoredEvaluatorPromptDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
     .StoredEvaluatorPromptVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
     .LifecycleState;
@@ -11,6 +13,13 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
     .OwnershipKind;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
     .RuleMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts
+    .ResultValueKind;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
+    .OutcomeMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+    .SemanticTaskType;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,8 +29,10 @@ import reactor.core.publisher.Mono;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -78,6 +89,13 @@ class PushEvaluatorCatalogServiceTest {
             PROJECT_ID,
             "PROJECT_SENTIMENT_CHECK"
         )).thenReturn(Flux.just(customVersion));
+        when(promptVersions.findDefinition(
+            PROJECT_ID,
+            "PROJECT_SENTIMENT_CHECK"
+        )).thenReturn(Mono.just(promptDefinition(
+            "PROJECT_SENTIMENT_CHECK",
+            CUSTOM_VERSION_ID
+        )));
         when(promptVersions.findCurrent(
             PROJECT_ID,
             "SYSTEM_LENGTH_CHECK"
@@ -159,9 +177,55 @@ class PushEvaluatorCatalogServiceTest {
                     .containsExactly(RuleMechanism.SEMANTIC);
                 assertThat(item.versionRef().evaluatorVersionId())
                     .isEqualTo(CUSTOM_VERSION_ID);
+                assertThat(item.versionRef().definitionDigest())
+                    .isEqualTo(PushEvaluatorBindingDigest.calculate(
+                        stored(
+                            "PROJECT_SENTIMENT_CHECK",
+                            "CUSTOM_FAMILY",
+                            OwnershipKind.PROJECT,
+                            LifecycleState.ACTIVE,
+                            "digest fixture"
+                        ),
+                        promptDefinition(
+                            "PROJECT_SENTIMENT_CHECK",
+                            CUSTOM_VERSION_ID
+                        ),
+                        version(
+                            "PROJECT_SENTIMENT_CHECK",
+                            CUSTOM_VERSION_ID,
+                            3,
+                            true
+                        ),
+                        Map.of()
+                    ));
+                assertThat(item.resultContract().valueKind())
+                    .isEqualTo(ResultValueKind.NUMERIC);
+                assertThat(item.resultContract().outcomeMapping())
+                    .isEqualTo(OutcomeMapping.NUMERIC_LLM_SCORE);
+                assertThat(item.resultContract().scoreScale().anchors())
+                    .extracting(PushEvaluatorPromptContracts.ScoreAnchor::value)
+                    .containsExactly(BigDecimal.ZERO, BigDecimal.ONE);
             });
         verify(projectAuthorizer).requireProjectAccess(PROJECT_ID);
         verify(permissions).require(PUSH_QUALITY_PROFILE_READ);
+    }
+
+    @Test
+    void listDoesNotDisappearWhenOptionalPermissionDecisionIsEmpty() {
+        when(permissions.can(anyString())).thenReturn(Mono.empty());
+
+        var catalog = service.list(
+            PROJECT_ID,
+            PushEvaluatorCatalogQuery.defaults()
+        ).block();
+
+        assertThat(catalog).isNotNull();
+        assertThat(catalog.items())
+            .extracting(item -> item.evaluatorCode())
+            .containsExactly(
+                "PROJECT_SENTIMENT_CHECK",
+                "SYSTEM_LENGTH_CHECK"
+            );
     }
 
     @Test
@@ -312,8 +376,62 @@ class PushEvaluatorCatalogServiceTest {
         when(value.evaluatorVersionId()).thenReturn(versionId);
         when(value.version()).thenReturn(version);
         when(value.promptDigest()).thenReturn(DIGEST);
+        when(value.runtimeConfiguration()).thenReturn(numericRuntime());
         when(value.current()).thenReturn(current);
         return value;
+    }
+
+    private static StoredEvaluatorPromptDefinition promptDefinition(
+        String code,
+        UUID versionId
+    ) {
+        return new StoredEvaluatorPromptDefinition(
+            PROJECT_ID,
+            code,
+            "CUSTOM_FAMILY",
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            1,
+            versionId,
+            versionId,
+            "seed",
+            NOW,
+            "seed",
+            NOW
+        );
+    }
+
+    private static PushEvaluatorPromptContracts.RuntimeConfiguration
+    numericRuntime() {
+        var scale = new PushEvaluatorPromptContracts.ScoreScale(
+            PushEvaluatorPromptContracts.ScoreScale.VERSION,
+            PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+            List.of(BigDecimal.ZERO, BigDecimal.ONE),
+            List.of(
+                new PushEvaluatorPromptContracts.ScoreAnchor(
+                    BigDecimal.ZERO,
+                    "Не соответствует",
+                    "Критерий явно не выполнен."
+                ),
+                new PushEvaluatorPromptContracts.ScoreAnchor(
+                    BigDecimal.ONE,
+                    "Соответствует",
+                    "Критерий выполнен полностью."
+                )
+            )
+        );
+        return new PushEvaluatorPromptContracts.RuntimeConfiguration(
+            PushEvaluatorPromptContracts.RuntimeConfiguration.NUMERIC_VERSION,
+            PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+            PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new PushEvaluatorPromptContracts.OutputConfiguration(
+                PushEvaluatorPromptContracts.OutputConfiguration
+                    .NUMERIC_SCHEMA_VERSION,
+                java.util.Set.of(),
+                true,
+                scale
+            ),
+            PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
+        );
     }
 
     private static StoredEvaluatorDefinition stored(

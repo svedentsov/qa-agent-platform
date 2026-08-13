@@ -35,7 +35,8 @@ public record PushSemanticEvaluationRequest(
     SemanticCachePolicy semanticCachePolicy,
     EvaluationSubjectType evaluationSubjectType,
     UUID evaluationSubjectId,
-    ProfileRuntimeSnapshot profileRuntime
+    ProfileRuntimeSnapshot profileRuntime,
+    String campaignContext
 ) {
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
@@ -67,6 +68,11 @@ public record PushSemanticEvaluationRequest(
             "evaluationSubjectType"
         );
         Objects.requireNonNull(evaluationSubjectId, "evaluationSubjectId");
+        campaignContext = boundedNullable(
+            campaignContext,
+            "campaignContext",
+            2_000
+        );
     }
 
     public static PushSemanticEvaluationRequest forRowRevision(
@@ -78,6 +84,14 @@ public record PushSemanticEvaluationRequest(
     public static PushSemanticEvaluationRequest forRowRevision(
         ClaimedJob job,
         ProfileRuntimeSnapshot profileRuntime
+    ) {
+        return forRowRevision(job, profileRuntime, null);
+    }
+
+    public static PushSemanticEvaluationRequest forRowRevision(
+        ClaimedJob job,
+        ProfileRuntimeSnapshot profileRuntime,
+        String campaignContext
     ) {
         ClaimedJob required = Objects.requireNonNull(job, "job");
         return new PushSemanticEvaluationRequest(
@@ -101,7 +115,57 @@ public record PushSemanticEvaluationRequest(
             required.resource().semanticCachePolicy(),
             EvaluationSubjectType.ROW_REVISION,
             required.resource().rowEvaluationId(),
-            profileRuntime
+            profileRuntime,
+            campaignContext
+        );
+    }
+
+    public PushSemanticEvaluationRequest(
+        UUID projectId,
+        UUID sourceRunId,
+        UUID sourceRowId,
+        UUID rowEvaluationId,
+        UUID contentRevisionId,
+        String contentHash,
+        int profileVersion,
+        String configFingerprint,
+        String promptVersion,
+        String rubricVersion,
+        String modelCapabilityProfileVersion,
+        String modelFingerprint,
+        UUID approvalId,
+        String campaignType,
+        String locale,
+        String platformProfileVersion,
+        Instant retentionDeadline,
+        SemanticCachePolicy semanticCachePolicy,
+        EvaluationSubjectType evaluationSubjectType,
+        UUID evaluationSubjectId,
+        ProfileRuntimeSnapshot profileRuntime
+    ) {
+        this(
+            projectId,
+            sourceRunId,
+            sourceRowId,
+            rowEvaluationId,
+            contentRevisionId,
+            contentHash,
+            profileVersion,
+            configFingerprint,
+            promptVersion,
+            rubricVersion,
+            modelCapabilityProfileVersion,
+            modelFingerprint,
+            approvalId,
+            campaignType,
+            locale,
+            platformProfileVersion,
+            retentionDeadline,
+            semanticCachePolicy,
+            evaluationSubjectType,
+            evaluationSubjectId,
+            profileRuntime,
+            null
         );
     }
 
@@ -148,6 +212,7 @@ public record PushSemanticEvaluationRequest(
             semanticCachePolicy,
             evaluationSubjectType,
             evaluationSubjectId,
+            null,
             null
         );
     }
@@ -165,5 +230,22 @@ public record PushSemanticEvaluationRequest(
             throw new IllegalArgumentException(name + " is required");
         }
         return value;
+    }
+
+    private static String boundedNullable(
+        String value,
+        String name,
+        int maxLength
+    ) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.codePointCount(0, normalized.length()) > maxLength) {
+            throw new IllegalArgumentException(
+                name + " exceeds " + maxLength + " characters"
+            );
+        }
+        return normalized;
     }
 }

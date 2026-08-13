@@ -50,6 +50,7 @@ import reactor.test.StepVerifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -463,6 +464,17 @@ class RagApplicationServiceTest {
         );
         AtomicBoolean saveSubscribed = new AtomicBoolean(false);
         AcceptedUserTurn acceptedTurn = stubAcceptedTurn(session, request);
+        SourceCitation legacyCitation = new SourceCitation(
+                "Legacy indexed page",
+                "Grounded excerpt",
+                Map.of(
+                        "version_id", 5,
+                        "source_version", 5,
+                        "index_version_id", 5
+                ),
+                "kb::page:p0:c0",
+                1.0f
+        );
 
         RagApplicationService service = newService(new RagFastRouteMetrics(new SimpleMeterRegistry()));
 
@@ -482,11 +494,15 @@ class RagApplicationServiceTest {
         )).thenReturn(Flux.just(
                 new StreamingResponsePart.Content("Hello "),
                 new StreamingResponsePart.Content("world"),
-                new StreamingResponsePart.Sources(List.of(), List.of(), "final prompt"),
+                new StreamingResponsePart.Sources(List.of(legacyCitation), List.of(), "final prompt"),
                 new StreamingResponsePart.Statistics("test-model", 12, 1_000L, 12.0, true)
         ));
         when(responseProcessor.extractFinalAnswer("Hello world")).thenReturn("Hello world");
-        when(responseProcessor.stabilizeFinalAnswerFromSources("Hello world", List.of(), "question")).thenReturn("Hello world");
+        when(responseProcessor.stabilizeFinalAnswerFromSources(
+                "Hello world",
+                List.of(legacyCitation),
+                "question"
+        )).thenReturn("Hello world");
         when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation -> {
             SaveTurnCommand command = invocation.getArgument(0);
             return Mono.deferContextual(context -> {
@@ -506,7 +522,11 @@ class RagApplicationServiceTest {
                         && content.text().equals("Hello "))
                 .expectNextMatches(part -> part instanceof AssistantStreamEvent.Content content
                         && content.text().equals("world"))
-                .expectNextMatches(part -> part instanceof AssistantStreamEvent.Sources)
+                .expectNextMatches(part -> part instanceof AssistantStreamEvent.Sources sources
+                        && sources.sources().size() == 1
+                        && !sources.sources().getFirst().metadata().containsKey("version_id")
+                        && sources.sources().getFirst().metadata().get("source_version").equals(5)
+                        && sources.sources().getFirst().metadata().get("index_version_id").equals(5))
                 .expectNextMatches(part -> part instanceof AssistantStreamEvent.Statistics stats
                         && stats.model().equals("test-model"))
                 .expectNextMatches(part -> part instanceof AssistantStreamEvent.Done)
@@ -518,7 +538,7 @@ class RagApplicationServiceTest {
                 taskId,
                 "Hello world",
                 "final prompt",
-                List.of()
+                List.of(legacyCitation)
         );
         assertThat(saved.assistant().modelUsage()).isEqualTo(new ModelUsage(
                 "test-model",

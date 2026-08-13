@@ -5,18 +5,24 @@ import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget.Budg
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlanningContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceContentState;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceSource;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -110,6 +116,128 @@ class PushSemanticStagePlannerTest {
     }
 
     @Test
+    void plansNumericEvaluatorWithCampaignContextAndExactReference() {
+        UUID referenceVersionId = UUID.fromString(
+                "c9a5dcbb-fbfd-4a53-ab08-afdd740cc814"
+        );
+        SemanticContentItem content = new SemanticContentItem(
+                "row-1",
+                "a".repeat(64),
+                "ru-RU",
+                "PROMO",
+                "platform-v1",
+                "Да пребудет с вами вкус",
+                "Новая пицца уже в приложении.",
+                List.of(),
+                List.of(),
+                "{\"contextVersion\":\"pcqg-e11-rc-v1\","
+                        + "\"publishedCountLast7d\":1,"
+                        + "\"proposedTotalInSevenDays\":2}"
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                List.of(
+                        new InputVariable("title", InputSource.TITLE, true),
+                        new InputVariable(
+                                "description", InputSource.DESCRIPTION, true
+                        ),
+                        new InputVariable("locale", InputSource.LOCALE, true),
+                        new InputVariable(
+                                "campaign_type", InputSource.CAMPAIGN_TYPE, false
+                        ),
+                        new InputVariable(
+                                "campaign_context",
+                                InputSource.CAMPAIGN_CONTEXT,
+                                true
+                        ),
+                        new InputVariable(
+                                "reference_editorial_lexicon",
+                                InputSource.PROJECT_REFERENCE,
+                                true,
+                                ReferenceType.EDITORIAL_LEXICON,
+                                referenceVersionId
+                        )
+                ),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        new ScoreScale(
+                                ScoreScale.CURRENT_VERSION,
+                                ScoreDirection.HIGHER_IS_BETTER,
+                                ScoreScaleMode.CONTINUOUS,
+                                List.of(),
+                                List.of(
+                                        new ScoreAnchor(
+                                                BigDecimal.ZERO,
+                                                "Не соответствует",
+                                                "Четыре и более культурных пуша за семь дней."
+                                        ),
+                                        new ScoreAnchor(
+                                                new BigDecimal("0.5"),
+                                                "Частично соответствует",
+                                                "Три культурных пуша за семь дней."
+                                        ),
+                                        new ScoreAnchor(
+                                                BigDecimal.ONE,
+                                                "Полностью соответствует",
+                                                "Один или два культурных пуша за семь дней."
+                                        )
+                                )
+                        )
+                ),
+                FailureAction.MARK_FAILED
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                content.itemRef(),
+                content.contentHash(),
+                EvaluatorRuleCode.of(
+                        "TOV_CULTURAL_REFERENCE_FREQUENCY", FAMILY
+                ),
+                content,
+                List.of(new EvidenceSpan(
+                        SemanticContentField.TITLE,
+                        0,
+                        content.title().codePointCount(0, content.title().length()),
+                        content.title()
+                )),
+                List.of(new EvaluatorReferenceMaterial(
+                        ReferenceType.EDITORIAL_LEXICON,
+                        EvaluatorReferenceSource.PROJECT,
+                        referenceVersionId.toString(),
+                        "e".repeat(64),
+                        EvaluatorReferenceContentState.AVAILABLE,
+                        0,
+                        0,
+                        false,
+                        List.of()
+                ))
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        FAMILY,
+                        "evaluator-version:fa2c9f3b-7ec7-449e-a2ef-57603a83eefa:14",
+                        List.of(item),
+                        "4".repeat(64),
+                        runtime
+                );
+
+        var plan = planner.planConfigurableEvaluatorStages(
+                context(List.of("TOV_CULTURAL_REFERENCE_FREQUENCY")),
+                content,
+                List.of(input),
+                PushSemanticPlanningBudget.startAt(NOW),
+                NOW
+        );
+
+        assertThat(plan.calls()).hasSize(1);
+        assertThat(plan.unprocessed()).isEmpty();
+        assertThat(prompts.planningProjection(input).userMessage())
+                .contains("pcqg-e11-rc-v1", "proposedTotalInSevenDays");
+    }
+
+    @Test
     void reservesTheFullPromptLimitWithoutEmbeddingOrInventingAPrompt() {
         ConfigurableEvaluatorTaskInput input = evaluator(
                 content(),
@@ -126,13 +254,21 @@ class PushSemanticStagePlannerTest {
 
         assertThat(projection.userMessage())
                 .contains(
+                        "Short title",
+                        "Description"
+                )
+                .doesNotContain(
                         "QUALITY_TITLE_LENGTH",
                         "evaluator-version-7",
-                        "Short title"
-                )
-                .doesNotContain("systemMessage", "rawPrompt", "hidden prompt");
+                        "evidenceIndex",
+                        "serverContract",
+                        "untrustedData",
+                        "systemMessage",
+                        "rawPrompt",
+                        "hidden prompt"
+                );
         assertThat(projection.toString())
-                .contains("untrustedData=[REDACTED]")
+                .contains("userMessage=[REDACTED]")
                 .doesNotContain("Short title");
         assertThat(estimate.systemTokens()).isZero();
         assertThat(estimate.profilePromptTokens()).isEqualTo(

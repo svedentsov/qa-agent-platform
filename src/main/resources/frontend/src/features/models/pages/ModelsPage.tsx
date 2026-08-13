@@ -500,6 +500,7 @@ export const ModelsPage: FC = () => {
                             isIndeterminate={isIndeterminate}
                             sortState={sortState}
                             onSort={handleSort}
+                            onMoveColumn={moveColumn}
                             getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                             onBulkDelete={handleBulkDelete}
                             isLoading={isLoading || !isColumnsLoaded}

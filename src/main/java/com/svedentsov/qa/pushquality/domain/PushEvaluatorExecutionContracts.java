@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.domain;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +22,7 @@ public final class PushEvaluatorExecutionContracts {
     public enum OutcomeState {
         NO_VIOLATIONS,
         VIOLATIONS_FOUND,
+        SCORED,
         INCOMPLETE,
         FAILED,
         CANCELLED
@@ -57,8 +59,77 @@ public final class PushEvaluatorExecutionContracts {
         Instant startedAt,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         Instant completedAt,
-        String runHref
+        String runHref,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String resultSchemaVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BigDecimal averageScore,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BigDecimal scoreCoverage
     ) {
+
+        public ExecutionSummary(
+            UUID projectId,
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            UUID runId,
+            UUID profileId,
+            UUID profileFamilyId,
+            String profileName,
+            int profileVersion,
+            String familyCode,
+            List<String> mechanisms,
+            String runStatus,
+            String sourceState,
+            OutcomeState outcomeState,
+            String runVerdict,
+            int totalRows,
+            int processedRows,
+            int findingCount,
+            int semanticAttemptCount,
+            int inputTokens,
+            int outputTokens,
+            long latencyMillis,
+            UUID latestSemanticAttemptId,
+            boolean sharedSemanticTrace,
+            Instant startedAt,
+            Instant completedAt,
+            String runHref
+        ) {
+            this(
+                projectId,
+                evaluatorCode,
+                evaluatorVersionId,
+                evaluatorVersion,
+                runId,
+                profileId,
+                profileFamilyId,
+                profileName,
+                profileVersion,
+                familyCode,
+                mechanisms,
+                runStatus,
+                sourceState,
+                outcomeState,
+                runVerdict,
+                totalRows,
+                processedRows,
+                findingCount,
+                semanticAttemptCount,
+                inputTokens,
+                outputTokens,
+                latencyMillis,
+                latestSemanticAttemptId,
+                sharedSemanticTrace,
+                startedAt,
+                completedAt,
+                runHref,
+                null,
+                null,
+                null
+            );
+        }
 
         public ExecutionSummary {
             Objects.requireNonNull(projectId, "projectId");
@@ -91,6 +162,31 @@ public final class PushEvaluatorExecutionContracts {
             }
             Objects.requireNonNull(startedAt, "startedAt");
             runHref = required(runHref, "runHref");
+            if (resultSchemaVersion != null) {
+                resultSchemaVersion = required(
+                    resultSchemaVersion,
+                    "resultSchemaVersion"
+                );
+            }
+            averageScore = optionalFraction(
+                averageScore,
+                "averageScore"
+            );
+            scoreCoverage = optionalFraction(
+                scoreCoverage,
+                "scoreCoverage"
+            );
+            boolean numeric = "push-evaluator-result-envelope-v2".equals(
+                resultSchemaVersion
+            );
+            if (!numeric && (averageScore != null || scoreCoverage != null)
+                || outcomeState == OutcomeState.SCORED
+                    && (!numeric || averageScore == null
+                        || scoreCoverage == null)) {
+                throw new IllegalArgumentException(
+                    "Numeric execution history fields are inconsistent"
+                );
+            }
         }
     }
 
@@ -268,6 +364,24 @@ public final class PushEvaluatorExecutionContracts {
         String normalized = value.trim();
         if (normalized.isEmpty()) {
             throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return normalized;
+    }
+
+    private static BigDecimal optionalFraction(
+        BigDecimal value,
+        String field
+    ) {
+        if (value == null) {
+            return null;
+        }
+        BigDecimal normalized = value.stripTrailingZeros();
+        if (normalized.compareTo(BigDecimal.ZERO) < 0
+            || normalized.compareTo(BigDecimal.ONE) > 0
+            || Math.max(normalized.scale(), 0) > 6) {
+            throw new IllegalArgumentException(
+                field + " must be within [0, 1]"
+            );
         }
         return normalized;
     }

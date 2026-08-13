@@ -1016,6 +1016,10 @@ label.search:focus-within {
   background: var(--colorPaletteGreenForeground1);
 }
 
+.outcome[data-outcome='scored'] {
+  background: var(--colorBrandForeground1);
+}
+
 .evaluatorRow[data-selected='true'] {
   background: var(--colorNeutralBackground1Selected);
 }

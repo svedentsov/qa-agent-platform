@@ -6,9 +6,14 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRunti
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.EvaluationApplicability;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticFamilyStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorApplicability;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorExecutionStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 
 import java.math.BigDecimal;
@@ -74,22 +79,81 @@ final class PushEvaluatorResultEnvelopeProjector {
             return unavailable(binding, "EVALUATOR_MECHANISM_NOT_CONFIGURED");
         }
         if (materialized.status() == SemanticFamilyStatus.NOT_CALLED) {
-            return unavailable(binding, "EVALUATOR_NOT_CALLED");
+            return unavailable(
+                binding,
+                "EVALUATOR_NOT_CALLED",
+                EvaluatorExecutionStatus.NOT_CALLED
+            );
         }
         if (materialized.status() != SemanticFamilyStatus.COMPLETED) {
-            return failed(binding, switch (materialized.status()) {
-                case TIMED_OUT -> "EVALUATOR_EXECUTION_TIMED_OUT";
-                case INVALID_OUTPUT -> "EVALUATOR_OUTPUT_INVALID";
-                case FAILED -> "EVALUATOR_EXECUTION_FAILED";
-                case NOT_CALLED -> "EVALUATOR_NOT_CALLED";
+            return switch (materialized.status()) {
+                case TIMED_OUT -> failed(
+                    binding,
+                    "EVALUATOR_EXECUTION_TIMED_OUT",
+                    EvaluatorExecutionStatus.TIMED_OUT
+                );
+                case INVALID_OUTPUT -> failed(
+                    binding,
+                    "EVALUATOR_OUTPUT_INVALID",
+                    EvaluatorExecutionStatus.INVALID_RESPONSE
+                );
+                case FAILED -> failed(
+                    binding,
+                    "EVALUATOR_EXECUTION_FAILED",
+                    EvaluatorExecutionStatus.MODEL_ERROR
+                );
+                case NOT_CALLED -> unavailable(
+                    binding,
+                    "EVALUATOR_NOT_CALLED",
+                    EvaluatorExecutionStatus.NOT_CALLED
+                );
                 case COMPLETED -> throw new IllegalStateException(
                     "completed result handled above"
                 );
-            });
+            };
         }
-        ConfigurableEvaluatorResult result = materialized.result();
+        ConfigurableEvaluatorScoreResult numericResult =
+            materialized.numericResult();
+        if (numericResult != null) {
+            BigDecimal normalized = numericResult.score()
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(3, RoundingMode.HALF_UP);
+            return new EvaluatorResultEnvelope(
+                binding.evaluatorCode(),
+                binding.evaluatorVersionId(),
+                binding.evaluatorVersion(),
+                binding.definitionDigest(),
+                binding.familyCode(),
+                binding.taskType(),
+                EvaluatorResultStatus.COMPLETED,
+                true,
+                EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION,
+                null,
+                "EVALUATOR_SCORE_AVAILABLE",
+                normalized,
+                null,
+                null,
+                execution.semantic().authority().name(),
+                numericResult.score(),
+                numericResult.reason(),
+                numericResult.evidence(),
+                binding.executionConfiguration().output()
+                    .scoreScale().scaleVersion(),
+                EvaluatorApplicability.APPLICABLE,
+                EvaluatorExecutionStatus.COMPLETED,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+        ConfigurableEvaluatorResult result = materialized.categoricalResult();
         if (result == null) {
-            return failed(binding, "EVALUATOR_OUTPUT_RESULT_MISSING");
+            return failed(
+                binding,
+                "EVALUATOR_OUTPUT_RESULT_MISSING",
+                EvaluatorExecutionStatus.INVALID_RESPONSE
+            );
         }
         String summary = result.reasonCode() == null
             ? result.outcome().name()
@@ -128,17 +192,27 @@ final class PushEvaluatorResultEnvelopeProjector {
         }
         Map<String, MaterializedRule> results = new LinkedHashMap<>();
         execution.semantic().families().forEach(family -> {
-            Map<String, ConfigurableEvaluatorResult> output =
+            Map<String, ConfigurableEvaluatorResult> categorical =
                 new LinkedHashMap<>();
-            if (family.output() != null) {
-                family.output().results().forEach(result -> output.put(
-                    result.ruleCode().name(),
-                    result
+            Map<String, ConfigurableEvaluatorScoreResult> numeric =
+                new LinkedHashMap<>();
+            if (family.output() instanceof ConfigurableEvaluatorOutput output) {
+                output.results().forEach(result -> categorical.put(
+                    result.ruleCode().name(), result
+                ));
+            } else if (family.output()
+                instanceof ConfigurableEvaluatorScoreOutput output) {
+                output.results().forEach(result -> numeric.put(
+                    result.ruleCode().name(), result
                 ));
             }
             family.ruleStatuses().forEach((rule, status) -> results.put(
                 rule.name(),
-                new MaterializedRule(status, output.get(rule.name()))
+                new MaterializedRule(
+                    status,
+                    categorical.get(rule.name()),
+                    numeric.get(rule.name())
+                )
             ));
         });
         return Map.copyOf(results);
@@ -157,13 +231,27 @@ final class PushEvaluatorResultEnvelopeProjector {
             null,
             null,
             null,
-            NOT_APPLICABLE_AUTHORITY
+            NOT_APPLICABLE_AUTHORITY,
+            EvaluatorApplicability.NOT_APPLICABLE,
+            EvaluatorExecutionStatus.NOT_CALLED
         );
     }
 
     private static EvaluatorResultEnvelope unavailable(
         EvaluatorBinding binding,
         String summaryCode
+    ) {
+        return unavailable(
+            binding,
+            summaryCode,
+            EvaluatorExecutionStatus.NOT_CALLED
+        );
+    }
+
+    private static EvaluatorResultEnvelope unavailable(
+        EvaluatorBinding binding,
+        String summaryCode,
+        EvaluatorExecutionStatus executionStatus
     ) {
         return envelope(
             binding,
@@ -174,13 +262,16 @@ final class PushEvaluatorResultEnvelopeProjector {
             null,
             null,
             null,
-            NOT_AVAILABLE_AUTHORITY
+            NOT_AVAILABLE_AUTHORITY,
+            EvaluatorApplicability.APPLICABLE,
+            executionStatus
         );
     }
 
     private static EvaluatorResultEnvelope failed(
         EvaluatorBinding binding,
-        String summaryCode
+        String summaryCode,
+        EvaluatorExecutionStatus executionStatus
     ) {
         return envelope(
             binding,
@@ -191,7 +282,9 @@ final class PushEvaluatorResultEnvelopeProjector {
             null,
             null,
             null,
-            NOT_AVAILABLE_AUTHORITY
+            NOT_AVAILABLE_AUTHORITY,
+            EvaluatorApplicability.APPLICABLE,
+            executionStatus
         );
     }
 
@@ -206,6 +299,39 @@ final class PushEvaluatorResultEnvelopeProjector {
         BigDecimal penaltyContribution,
         String decisionAuthority
     ) {
+        return envelope(
+            binding,
+            status,
+            applicable,
+            outcomeCode,
+            summaryCode,
+            score,
+            scoreContribution,
+            penaltyContribution,
+            decisionAuthority,
+            applicable
+                ? EvaluatorApplicability.APPLICABLE
+                : EvaluatorApplicability.NOT_APPLICABLE,
+            status == EvaluatorResultStatus.COMPLETED
+                || status == EvaluatorResultStatus.ABSTAINED
+                ? EvaluatorExecutionStatus.COMPLETED
+                : EvaluatorExecutionStatus.NOT_CALLED
+        );
+    }
+
+    private static EvaluatorResultEnvelope envelope(
+        EvaluatorBinding binding,
+        EvaluatorResultStatus status,
+        boolean applicable,
+        String outcomeCode,
+        String summaryCode,
+        BigDecimal score,
+        BigDecimal scoreContribution,
+        BigDecimal penaltyContribution,
+        String decisionAuthority,
+        EvaluatorApplicability applicability,
+        EvaluatorExecutionStatus executionStatus
+    ) {
         return new EvaluatorResultEnvelope(
             binding.evaluatorCode(),
             binding.evaluatorVersionId(),
@@ -215,13 +341,25 @@ final class PushEvaluatorResultEnvelopeProjector {
             binding.taskType(),
             status,
             applicable,
-            EvaluatorResultEnvelope.RESULT_SCHEMA_VERSION,
+            binding.executionConfiguration().output().numeric()
+                ? EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION
+                : EvaluatorResultEnvelope.RESULT_SCHEMA_VERSION,
             outcomeCode,
             summaryCode,
             score,
             scoreContribution,
             penaltyContribution,
-            decisionAuthority
+            decisionAuthority,
+            null,
+            null,
+            List.of(),
+            null,
+            applicability,
+            executionStatus,
+            null,
+            null,
+            null,
+            null
         );
     }
 
@@ -238,6 +376,12 @@ final class PushEvaluatorResultEnvelopeProjector {
     private static List<EvaluatorResultEnvelope> withEqualContributions(
         List<EvaluatorResultEnvelope> results
     ) {
+        if (results.stream().anyMatch(result ->
+            EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION.equals(
+                result.resultSchemaVersion()
+            ))) {
+            return List.copyOf(results);
+        }
         long scored = results.stream()
             .filter(result -> result.status()
                 == EvaluatorResultStatus.COMPLETED)
@@ -282,7 +426,15 @@ final class PushEvaluatorResultEnvelopeProjector {
 
     private record MaterializedRule(
         SemanticFamilyStatus status,
-        ConfigurableEvaluatorResult result
+        ConfigurableEvaluatorResult categoricalResult,
+        ConfigurableEvaluatorScoreResult numericResult
     ) {
+        private MaterializedRule {
+            if (categoricalResult != null && numericResult != null) {
+                throw new IllegalArgumentException(
+                    "Evaluator result cannot be categorical and numeric"
+                );
+            }
+        }
     }
 }

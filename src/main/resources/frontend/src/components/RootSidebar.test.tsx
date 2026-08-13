@@ -311,4 +311,16 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();
   });
+
+  it('marks the design system as the active global section', () => {
+    window.history.pushState({}, '', '/design-system');
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    expect(screen.getByRole('button', { name: 'Дизайн-система' }).getAttribute('aria-current')).toBe('page');
+  });
 });

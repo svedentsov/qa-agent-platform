@@ -120,14 +120,28 @@ public final class PushEvaluatorTemplateService {
 
     public Mono<TemplatePreview> preview(
         String evaluatorCode,
-        TemplateContent content
+        TemplateContent content,
+        RuntimeConfiguration runtimeConfiguration
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(content, "content");
+        requireSupportedRuntime(runtimeConfiguration);
         return authorize().then(Mono.fromSupplier(() -> compile(
             code,
-            content
+            content,
+            runtimeConfiguration
         )).map(CompiledTemplate::preview));
+    }
+
+    public Mono<TemplatePreview> preview(
+        String evaluatorCode,
+        TemplateContent content
+    ) {
+        return preview(
+            evaluatorCode,
+            content,
+            RuntimeConfiguration.DEFAULT_LLM
+        );
     }
 
     public Mono<TemplateDetail> createDefinition(
@@ -176,7 +190,11 @@ public final class PushEvaluatorTemplateService {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(modelConfiguration, "modelConfiguration");
         requireSupportedRuntime(runtimeConfiguration);
-        CompiledTemplate compiled = compile(code, content);
+        CompiledTemplate compiled = compile(
+            code,
+            content,
+            runtimeConfiguration
+        );
         if (compiled.hasErrors()) {
             return Mono.error(new PushQualityFailure(
                 UNPROCESSABLE_ENTITY,
@@ -299,9 +317,14 @@ public final class PushEvaluatorTemplateService {
 
     private CompiledTemplate compile(
         String evaluatorCode,
-        TemplateContent content
+        TemplateContent content,
+        RuntimeConfiguration runtimeConfiguration
     ) {
-        String prompt = renderer.render(evaluatorCode, content);
+        String prompt = renderer.render(
+            evaluatorCode,
+            content,
+            runtimeConfiguration
+        );
         List<EvaluatorPromptSlotLintIssue> lint = compiler.lint(prompt);
         byte[] encoded = compiler.encode(prompt);
         try {

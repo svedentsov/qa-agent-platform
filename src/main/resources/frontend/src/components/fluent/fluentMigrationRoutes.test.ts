@@ -5,6 +5,7 @@ describe('Fluent migration route scope', () => {
   it.each([
     '/schedule',
     '/schedule/failures',
+    '/design-system',
     '/agentops/metrics-hub',
     '/agents/example/testbench',
     '/ai-agent-testing/scenarios',

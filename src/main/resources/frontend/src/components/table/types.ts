@@ -4,6 +4,9 @@ import type { ContextMenuItem } from '../menu/molecules';
 
 export const DEFAULT_TABLE_PAGE_SIZE = 50;
 export const TABLE_PAGE_SIZE_OPTIONS = [50, 100, 200];
+export const DATE_COLUMN_WIDTH = '104px';
+export const DATE_TIME_COLUMN_WIDTH = '152px';
+export const TIME_COLUMN_WIDTH = '80px';
 
 export interface SortState {
   field: string;
@@ -27,6 +30,10 @@ export interface ColumnDef<T = unknown> {
   hideable?: boolean;
   align?: 'left' | 'center' | 'right';
   hideSortIcon?: boolean;
+  /** Disable the shared full-cell tooltip for this column. */
+  cellTooltip?: boolean;
+  /** Resolve a sortable primitive when the displayed value is computed. */
+  sortValue?: (item: T) => string | number | null | undefined;
   render?: (item: T, column: ColumnDef<T>) => React.ReactNode;
   renderHeader?: (column: ColumnDef<T>) => React.ReactNode;
 }
@@ -83,6 +90,7 @@ export interface TableHeaderProps<T = unknown> {
   onSort?: (field: string) => void;
   sortState?: SortState;
   renderColumnSettings?: () => React.ReactNode;
+  onReorderColumns?: (activeKey: string, overKey: string) => void;
 }
 
 export interface TableRowProps<T = unknown> {
@@ -173,6 +181,8 @@ export interface DataTableProps<T = unknown> {
   isIndeterminate?: boolean;
   sortState?: SortState;
   onSort?: (field: string) => void;
+  /** Reorder ordinary columns by dragging their headers. */
+  onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
   renderActions?: (item: T) => React.ReactNode;
   renderColumnSettings?: () => React.ReactNode;
   columnSettings?: {

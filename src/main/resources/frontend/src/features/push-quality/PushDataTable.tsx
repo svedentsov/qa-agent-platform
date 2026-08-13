@@ -118,6 +118,7 @@ export const PushDataTable = <T,>({
         } ${onRowClick ? styles.pushDataTableInteractive : ''} ${className}`}
         compact={compact}
         columns={displayedColumns}
+        onMoveColumn={configurable ? moveColumn : undefined}
         onRowClick={onRowClick}
         pagination={pagination === false
           ? false

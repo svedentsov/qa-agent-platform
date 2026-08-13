@@ -103,6 +103,8 @@ export type PushEvaluationHistoryItemV1 = {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  llmCallCount: number;
+  llmAverageLatencyMillis: number;
   durationMillis: number;
   totalScore: number | null;
   verdict: string | null;
@@ -258,7 +260,7 @@ export type PushScoreSemanticUsageV1 = {
 };
 
 export type PushScoreExplanationV1 = {
-  contractVersion: "push-score-explanation-v1";
+  contractVersion: "push-score-explanation-v1" | "push-score-explanation-v2";
   runId: string;
   projectId: string;
   runStatus: PushRunStatusV1;
@@ -266,7 +268,7 @@ export type PushScoreExplanationV1 = {
   recomputedTotalScore: number | null;
   totalsMatch: boolean;
   verdict: "PASS" | "WARN" | "REVIEW" | "BLOCK" | null;
-  formulaCode: "AVERAGE_INCLUDED_ROW_SOFT_SCORE";
+  formulaCode: "AVERAGE_INCLUDED_ROW_SOFT_SCORE" | "push-weighted-group-score-v1";
   roundingScale: number;
   roundingMode: "HALF_UP";
   scoreSum: number;
@@ -284,6 +286,7 @@ export type PushScoreExplanationV1 = {
   versionsConsistent: boolean;
   semanticUsage: PushScoreSemanticUsageV1;
   llmTraceAccess: boolean;
+  numericScore: PushNumericScoreBreakdownV1 | null;
 };
 
 export type PushSemanticTaskTypeV1 = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE" | "FINDING_VERIFY";
@@ -472,7 +475,7 @@ export type PushEvaluatorApplicabilityV1 = "ALWAYS" | "BOTH_PARTS_PRESENT" | "CA
 
 export type PushEvaluatorMissingContextOutcomeV1 = "NO_CONTEXT_REQUIRED" | "NOT_APPLICABLE" | "REVIEW" | "REVIEW_FACT_CHECK" | "DEFERRED";
 
-export type PushEvaluatorOutcomeMappingV1 = "BINARY_DETERMINISTIC_100_0" | "ADVISORY_NO_SCORE" | "DEFERRED_NO_SCORE";
+export type PushEvaluatorOutcomeMappingV1 = "BINARY_DETERMINISTIC_100_0" | "NUMERIC_LLM_SCORE" | "ADVISORY_NO_SCORE" | "DEFERRED_NO_SCORE";
 
 export type PushEvaluatorPenaltySeverityV1 = "LOW" | "MEDIUM" | "HIGH";
 
@@ -498,13 +501,14 @@ export type PushEvaluatorVersionRefV1 = {
 };
 
 export type PushEvaluatorResultContractV1 = {
-  valueKind: "CATEGORICAL" | "ADVISORY";
+  valueKind: "CATEGORICAL" | "NUMERIC" | "ADVISORY";
   direction: "HIGHER_IS_BETTER" | "NEUTRAL";
   categories: Array<string>;
   specialStates: Array<string>;
   outcomeMapping: PushEvaluatorOutcomeMappingV1;
   evidenceRequired: boolean;
   reasoningStored: false;
+  scoreScale: PushEvaluatorScoreScaleV1 | null;
 };
 
 export type PushEvaluatorUsageSummaryV1 = {
@@ -714,7 +718,7 @@ export type UpdatePushEvaluatorPromptVersionRequestV1 = {
 };
 
 export type PushEvaluatorRuntimeConfigurationV1 = {
-  configurationVersion: "push-configurable-evaluator-runtime-v1";
+  configurationVersion: "push-configurable-evaluator-runtime-v1" | "push-configurable-evaluator-runtime-v2";
   mechanism: "LLM" | "DETERMINISTIC";
   inputs: Array<PushEvaluatorInputVariableV1>;
   output: PushEvaluatorOutputConfigurationV1;
@@ -723,16 +727,17 @@ export type PushEvaluatorRuntimeConfigurationV1 = {
 
 export type PushEvaluatorInputVariableV1 = {
   name: string;
-  source: "TITLE" | "DESCRIPTION" | "LOCALE" | "CAMPAIGN_TYPE" | "PROJECT_REFERENCE";
+  source: "TITLE" | "DESCRIPTION" | "LOCALE" | "CAMPAIGN_TYPE" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
   required: boolean;
   referenceType?: "COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST";
   referenceVersionId?: string;
 };
 
 export type PushEvaluatorOutputConfigurationV1 = {
-  schemaVersion: "configurable-evaluator-v1";
-  allowedOutcomes: Array<string>;
+  schemaVersion: "configurable-evaluator-v1" | "configurable-evaluator-score-v2";
+  allowedOutcomes?: Array<string>;
   evidenceRequired: boolean;
+  scoreScale?: PushEvaluatorScoreScaleV1;
 };
 
 export type PushEvaluatorDefinitionOwnershipV1 = "PACKAGED" | "PROJECT";
@@ -819,7 +824,7 @@ export type PushEvaluatorExecutionSummaryV1 = {
   mechanisms: Array<string>;
   runStatus: "VALIDATING" | "EVALUATING" | "AGGREGATING" | "COMPLETED" | "FAILED" | "CANCELLED";
   sourceState: "AVAILABLE" | "EXPIRED" | "DELETED";
-  outcomeState: "NO_VIOLATIONS" | "VIOLATIONS_FOUND" | "INCOMPLETE" | "FAILED" | "CANCELLED";
+  outcomeState: "NO_VIOLATIONS" | "VIOLATIONS_FOUND" | "SCORED" | "INCOMPLETE" | "FAILED" | "CANCELLED";
   runVerdict?: "PASS" | "REVIEW" | "BLOCK" | null;
   totalRows: number;
   processedRows: number;
@@ -833,6 +838,9 @@ export type PushEvaluatorExecutionSummaryV1 = {
   startedAt: string;
   completedAt?: string | null;
   runHref: string;
+  resultSchemaVersion?: "push-evaluator-result-envelope-v1" | "push-evaluator-result-envelope-v2" | null;
+  averageScore?: number | null;
+  scoreCoverage?: number | null;
 };
 
 export type PushEvaluatorExecutionPageV1 = {
@@ -1111,19 +1119,21 @@ export type PushEvaluatorTemplateEvidenceV1 = {
 };
 
 export type PushEvaluatorTemplateExampleV1 = {
-  kind: "COMPLIANT" | "VIOLATION" | "NEAR_MISS" | "EXCEPTION" | "MISSING_CONTEXT";
+  kind: "COMPLIANT" | "VIOLATION" | "NEAR_MISS" | "EXCEPTION" | "MISSING_CONTEXT" | "GOOD" | "BAD" | "BOUNDARY" | "REFERENCE" | "MISSING_REFERENCE";
   title: string;
   description: string;
   context: {
   [key: string]: string;
 };
-  expectedOutcome: "COMPLIANT" | "MINOR_DEVIATION" | "MAJOR_DEVIATION" | "VIOLATION" | "REVIEW" | "ABSTAIN";
+  expectedOutcome: "COMPLIANT" | "MINOR_DEVIATION" | "MAJOR_DEVIATION" | "VIOLATION" | "REVIEW" | "ABSTAIN" | null;
   expectedReasonCodes: Array<"RULE_COMPLIANT" | "MINOR_DEVIATION_OBSERVED" | "MAJOR_DEVIATION_OBSERVED" | "RULE_VIOLATION_OBSERVED" | "MANUAL_REVIEW_REQUIRED">;
   expectedEvidence: Array<PushEvaluatorTemplateEvidenceV1>;
+  expectedScore: number | null;
+  expectedReason: string | null;
 };
 
 export type PushEvaluatorTemplateContentV1 = {
-  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2";
+  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2" | "push-evaluator-template-content-v3";
   objective: string;
   applicability: Array<string>;
   violationCriteria: Array<string>;
@@ -1131,9 +1141,11 @@ export type PushEvaluatorTemplateContentV1 = {
   exclusions: Array<string>;
   exceptions: Array<string>;
   requiredContext: Array<string>;
+  requiredReferenceTypes?: Array<"COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST">;
   missingContextOutcome: "NO_CONTEXT_REQUIRED" | "NOT_APPLICABLE" | "REVIEW" | "REVIEW_FACT_CHECK" | "DEFERRED";
   examples: Array<PushEvaluatorTemplateExampleV1>;
   rendererConfiguration?: PushEvaluatorTemplateRendererConfigurationV1 | null;
+  numericRubric?: PushEvaluatorNumericRubricV1 | null;
 };
 
 export type PushEvaluatorTemplateDefinitionSummaryV1 = {
@@ -1213,6 +1225,7 @@ export type CreatePushEvaluatorTemplateRequestV1 = {
 
 export type PreviewPushEvaluatorTemplateRequestV1 = {
   content: PushEvaluatorTemplateContentV1;
+  runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
 };
 
 export type CreatePushEvaluatorTemplateVersionRequestV1 = {
@@ -1239,7 +1252,7 @@ export type PushEvaluatorTemplateMissingContextDecisionsV1 = {
 };
 
 export type PushEvaluatorTemplateRendererConfigurationV1 = {
-  configurationVersion: "push-evaluator-template-renderer-configuration-v1";
+  configurationVersion: "push-evaluator-template-renderer-configuration-v1" | "push-evaluator-template-renderer-configuration-v2";
   promptTemplate: string;
   listItemTemplate: string;
   emptyListText: string;
@@ -1247,11 +1260,79 @@ export type PushEvaluatorTemplateRendererConfigurationV1 = {
   contextEntryTemplate: string;
   evidenceTemplate: string;
   missingContextDecisions: PushEvaluatorTemplateMissingContextDecisionsV1;
+  anchorTemplate: string | null;
 };
 
 export type ImportPushEvaluatorTemplateVersionRequestV1 = {
   templateVersionId: string;
   baseEvaluatorVersionId?: string | null;
+};
+
+export type PushNumericScoreGroupBreakdownV1 = {
+  groupId: string;
+  label: string;
+  configuredWeightPercent: number;
+  effectiveWeight: number | null;
+  score: number | null;
+  displayScore: number | null;
+  weightedContribution: number | null;
+  coverage: number | null;
+  applicableWeight: number;
+  completedWeight: number;
+  failedWeight: number;
+  notApplicableWeight: number;
+  scoredRowCount: number;
+};
+
+export type PushNumericScoreBreakdownV1 = {
+  breakdownVersion: "push-numeric-score-breakdown-v1";
+  formulaSchemaVersion: "push-profile-score-formula-v2";
+  formulaSnapshotVersion: "push-profile-score-formula-snapshot-v1";
+  engineVersion: "push-weighted-group-score-v1";
+  formulaDigest: string;
+  scoreState: "COMPLETE" | "INCOMPLETE" | "UNAVAILABLE";
+  score: number | null;
+  displayScore: number | null;
+  coverage: number | null;
+  expectedWeight: number;
+  applicableWeight: number;
+  completedWeight: number;
+  failedWeight: number;
+  notApplicableWeight: number;
+  bandCode: string | null;
+  missingResultPolicy: "EXCLUDE_WITH_COVERAGE" | "NO_SCORE_IF_INCOMPLETE";
+  minimumCoverage: number;
+  totalRowCount: number;
+  scoredRowCount: number;
+  incompleteRowCount: number;
+  unavailableRowCount: number;
+  groups: Array<PushNumericScoreGroupBreakdownV1>;
+};
+
+export type PushEvaluatorScoreAnchorV1 = {
+  value: number;
+  label: string;
+  description: string;
+};
+
+export type PushEvaluatorScoreScaleV1 = {
+  scaleVersion: "push-evaluator-score-scale-v1" | "push-evaluator-score-scale-v2";
+  direction: "HIGHER_IS_BETTER";
+  mode?: "BINARY" | "CONTINUOUS";
+  allowedValues: Array<number>;
+  anchors: Array<PushEvaluatorScoreAnchorV1>;
+};
+
+export type PushEvaluatorNumericRubricV1 = {
+  rubricVersion: "push-evaluator-numeric-rubric-v1";
+  judgeRole: string;
+  metricDefinition: string;
+  allowedInputs: Array<string>;
+  procedure: Array<string>;
+  highScoreCriteria: Array<string>;
+  lowScoreCriteria: Array<string>;
+  reasonPolicy: string;
+  evidencePolicy: string;
 };
 
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {

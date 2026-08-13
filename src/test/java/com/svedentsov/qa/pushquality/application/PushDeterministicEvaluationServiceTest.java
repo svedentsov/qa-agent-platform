@@ -283,7 +283,9 @@ class PushDeterministicEvaluationServiceTest {
                         "android-v1",
                         STARTED_AT.plus(Duration.ofDays(7)),
                         SemanticCachePolicy.ALLOW_REUSE,
-                        versions
+                        versions,
+                        null,
+                        "{\"proposedTotalInSevenDays\":\"2\"}"
                 )
         );
         List<RowSource> rows = List.of(new RowSource(
@@ -350,6 +352,8 @@ class PushDeterministicEvaluationServiceTest {
         assertThat(request.evaluationSubjectId()).isEqualTo(runId);
         assertThat(request.rowEvaluationId())
                 .isNotEqualTo(request.evaluationSubjectId());
+        assertThat(request.campaignContext())
+                .isEqualTo("{\"proposedTotalInSevenDays\":\"2\"}");
     }
 
     @Test

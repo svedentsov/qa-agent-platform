@@ -7,6 +7,8 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort
         .StoredEvaluatorDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
+        .StoredEvaluatorPromptDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
         .StoredEvaluatorPromptVersion;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorUsagePort;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
@@ -14,6 +16,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .OwnershipKind;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+        .SemanticTaskType;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +30,7 @@ import reactor.core.publisher.Mono;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,10 +77,52 @@ class PushEvaluatorCatalogControllerTest {
         when(version.version()).thenReturn(1);
         when(version.promptDigest()).thenReturn("a".repeat(64));
         when(version.current()).thenReturn(true);
+        PushEvaluatorPromptContracts.RuntimeConfiguration runtime = mock(
+                PushEvaluatorPromptContracts.RuntimeConfiguration.class
+        );
+        PushEvaluatorPromptContracts.OutputConfiguration output = mock(
+                PushEvaluatorPromptContracts.OutputConfiguration.class
+        );
+        when(version.runtimeConfiguration()).thenReturn(runtime);
+        when(runtime.output()).thenReturn(output);
+        when(output.numeric()).thenReturn(true);
+        when(output.scoreScale()).thenReturn(new
+                PushEvaluatorPromptContracts.ScoreScale(
+                PushEvaluatorPromptContracts.ScoreScale.CURRENT_VERSION,
+                PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                PushEvaluatorPromptContracts.ScoreScaleMode.BINARY,
+                List.of(BigDecimal.ZERO, BigDecimal.ONE),
+                List.of(
+                        new PushEvaluatorPromptContracts.ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Не соответствует",
+                                "Критерий явно не выполнен."
+                        ),
+                        new PushEvaluatorPromptContracts.ScoreAnchor(
+                                BigDecimal.ONE,
+                                "Соответствует",
+                                "Критерий полностью выполнен."
+                        )
+                )
+        ));
         when(versions.findCurrent(PROJECT_ID, "CUSTOM_CHECK"))
                 .thenReturn(Mono.just(version));
         when(versions.findHistory(PROJECT_ID, "CUSTOM_CHECK"))
                 .thenReturn(Flux.just(version));
+        when(versions.findDefinition(PROJECT_ID, "CUSTOM_CHECK"))
+                .thenReturn(Mono.just(new StoredEvaluatorPromptDefinition(
+                        PROJECT_ID,
+                        "CUSTOM_CHECK",
+                        "CUSTOM_FAMILY",
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        1,
+                        VERSION_ID,
+                        VERSION_ID,
+                        "user-id",
+                        NOW,
+                        "user-id",
+                        NOW
+                )));
         PushEvaluatorDefinitionCatalogPort definitions = projectId ->
                 Flux.just(new StoredEvaluatorDefinition(
                         PROJECT_ID,
@@ -142,7 +190,9 @@ class PushEvaluatorCatalogControllerTest {
                 .jsonPath("$.items[0].policyGroup").doesNotExist()
                 .jsonPath("$.items[0].profileGroup").doesNotExist()
                 .jsonPath("$.items[0].versionRef.evaluatorVersionId")
-                .isEqualTo(VERSION_ID.toString());
+                .isEqualTo(VERSION_ID.toString())
+                .jsonPath("$.items[0].resultContract.scoreScale.mode")
+                .isEqualTo("BINARY");
     }
 
     @Test

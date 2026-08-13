@@ -378,7 +378,6 @@ public class PostgresPushEvaluationCommandRepository
                     .flatMap(count -> count == 0
                         ? expireWithoutEvaluation(
                         command,
-                        run,
                         idempotencyHash,
                         admissionTime
                     )
@@ -390,7 +389,6 @@ public class PostgresPushEvaluationCommandRepository
 
     private Mono<CommandResult> expireWithoutEvaluation(
         ExpireDraft command,
-        LockedRun run,
         String idempotencyHash,
         Instant admissionTime
     ) {

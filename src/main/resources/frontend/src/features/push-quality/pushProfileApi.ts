@@ -8,6 +8,9 @@ import type {
   PushProfileForm as GeneratedPushProfileForm,
   PushProfileOperationCode as GeneratedPushProfileOperationCode,
   PushProfileScope as GeneratedPushProfileScope,
+  PushScoreFormulaDefinition as GeneratedPushScoreFormulaDefinition,
+  PushScoreFormulaPreview as GeneratedPushScoreFormulaPreview,
+  PushScoreFormulaSnapshot as GeneratedPushScoreFormulaSnapshot,
   PushProfileValidationIssue as GeneratedPushProfileValidationIssue,
   PushProfileVersion as GeneratedPushProfileVersion,
   PushProfileVersionDetail as GeneratedPushProfileVersionDetail,
@@ -31,6 +34,9 @@ export type PushProfileReferenceType = PushProjectDictionaryType;
 export type PushProfileScope = GeneratedPushProfileScope;
 export type PushProfileEvaluatorBinding = GeneratedPushProfileEvaluatorBinding;
 export type PushProfileForm = GeneratedPushProfileForm;
+export type PushScoreFormulaDefinition = GeneratedPushScoreFormulaDefinition;
+export type PushScoreFormulaPreview = GeneratedPushScoreFormulaPreview;
+export type PushScoreFormulaSnapshot = GeneratedPushScoreFormulaSnapshot;
 export type PushProfileCatalog = GeneratedPushProfileCatalog;
 export type PushProfileOperationCode = GeneratedPushProfileOperationCode;
 export type PushProfileCapabilities = GeneratedPushProfileCapabilities;
@@ -241,6 +247,18 @@ export const updatePushProfileDraft = async (
     etag: response.etag ?? draftEtag(response.data.revision),
   };
 };
+
+export const previewPushProfileScoreFormula = async (
+  projectId: string,
+  formula: PushScoreFormulaDefinition,
+  evaluatorScores: Record<string, number>,
+): Promise<PushScoreFormulaPreview> => (await request<PushScoreFormulaPreview>(
+  `${profileBase(projectId)}/push-evaluation-profile-score-formula/preview`,
+  {
+    method: 'POST',
+    body: JSON.stringify({ formula, evaluatorScores }),
+  },
+)).data;
 
 const profileDraftCommand = async (
   operation: 'validate' | 'abandon',

@@ -33,6 +33,8 @@ public interface PushEvaluatorDefinitionPort
 
     Mono<StoredEvaluatorDefinition> activate(ActivateDefinitionCommand command);
 
+    Mono<StoredEvaluatorDefinition> makeDraft(MakeDraftDefinitionCommand command);
+
     Mono<StoredEvaluatorDefinition> archive(ArchiveDefinitionCommand command);
 
     Mono<StoredEvaluatorDefinition> restore(RestoreDefinitionCommand command);
@@ -192,6 +194,29 @@ public interface PushEvaluatorDefinitionPort
                 );
             }
             Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
+            Objects.requireNonNull(metadata, "metadata");
+        }
+    }
+
+    /**
+     * Fail-closed transition used when an active packaged evaluator loses the
+     * exact runtime prerequisites declared by its production template.
+     */
+    record MakeDraftDefinitionCommand(
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        MutationMetadata metadata
+    ) {
+
+        public MakeDraftDefinitionCommand {
+            Objects.requireNonNull(projectId, "projectId");
+            Objects.requireNonNull(evaluatorCode, "evaluatorCode");
+            if (expectedRevision < 1) {
+                throw new IllegalArgumentException(
+                    "Expected revision must be positive"
+                );
+            }
             Objects.requireNonNull(metadata, "metadata");
         }
     }

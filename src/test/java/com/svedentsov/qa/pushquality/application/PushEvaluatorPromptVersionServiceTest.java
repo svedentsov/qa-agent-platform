@@ -17,6 +17,8 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .StoredTemplateDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+        .TemplateContent;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
@@ -46,6 +48,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
@@ -169,6 +172,14 @@ class PushEvaluatorPromptVersionServiceTest {
 
     @Test
     void historyContainsOnlyPersistedVersions() {
+        PushEvaluatorSeedProvisioner seeds = mock(
+                PushEvaluatorSeedProvisioner.class
+        );
+        when(seeds.ensure(PROJECT_ID)).thenReturn(Mono.error(
+                new IllegalStateException("seed reconciliation unavailable")
+        ));
+        service.setSeedProvisioner(seeds);
+
         var history = service.history(PROJECT_ID, EVALUATOR_CODE).block();
 
         assertThat(history).isNotNull();
@@ -180,6 +191,43 @@ class PushEvaluatorPromptVersionServiceTest {
                     PromptVersionLabel.LATEST,
                     PromptVersionLabel.PRODUCTION
             );
+        });
+        verify(seeds, never()).ensure(any());
+    }
+
+    @Test
+    void historyAcceptsANumericRootWhoseLegacyBaseWasPurged() {
+        StoredEvaluatorPromptVersion retainedRoot =
+                new StoredEvaluatorPromptVersion(
+                        PROJECT_ID,
+                        EVALUATOR_CODE,
+                        2,
+                        VERSION_1,
+                        10,
+                        null,
+                        ARTIFACT_1,
+                        storedV1.storedArtifact(),
+                        storedV1.protection(),
+                        storedV1.qualityState(),
+                        storedV1.lintIssues(),
+                        storedV1.modelBinding(),
+                        storedV1.modelConfiguration(),
+                        storedV1.runtimeConfiguration(),
+                        storedV1.requestFingerprint(),
+                        true,
+                        true,
+                        storedV1.createdBy(),
+                        storedV1.createdAt()
+                );
+        when(versions.findHistory(PROJECT_ID, EVALUATOR_CODE))
+                .thenReturn(Flux.just(retainedRoot));
+
+        var history = service.history(PROJECT_ID, EVALUATOR_CODE).block();
+
+        assertThat(history).isNotNull();
+        assertThat(history.versions()).singleElement().satisfies(version -> {
+            assertThat(version.version()).isEqualTo(10);
+            assertThat(version.baseVersionId()).isNull();
         });
     }
 
@@ -305,6 +353,13 @@ class PushEvaluatorPromptVersionServiceTest {
 
     @Test
     void importsOneExactProductionTemplateAsANewImmutableProjectVersion() {
+        PushEvaluatorSeedProvisioner seeds = mock(
+                PushEvaluatorSeedProvisioner.class
+        );
+        when(seeds.ensure(PROJECT_ID)).thenReturn(Mono.error(
+                new IllegalStateException("seed reconciliation unavailable")
+        ));
+        service.setSeedProvisioner(seeds);
         UUID templateVersionId = UUID.fromString(
                 "50000000-0000-0000-0000-000000000006"
         );
@@ -322,7 +377,10 @@ class PushEvaluatorPromptVersionServiceTest {
                 StoredTemplateDefinition.class
         );
         StoredTemplateVersion template = mock(StoredTemplateVersion.class);
+        TemplateContent templateContent = mock(TemplateContent.class);
         when(template.definition()).thenReturn(templateDefinition);
+        when(template.content()).thenReturn(templateContent);
+        when(templateContent.requiredReferenceTypes()).thenReturn(Set.of());
         when(templateDefinition.familyCode()).thenReturn("STYLE");
         when(templateDefinition.lifecycleState())
                 .thenReturn(LifecycleState.ACTIVE);
@@ -413,6 +471,11 @@ class PushEvaluatorPromptVersionServiceTest {
         assertThat(command.getValue().sourceTemplateVersionId())
                 .isEqualTo(templateVersionId);
         assertThat(command.getValue().modelBinding()).isEqualTo(modelBinding());
+        verify(artifacts, never()).read(
+                storedV1.coordinate(),
+                storedV1.storedArtifact()
+        );
+        verify(seeds, never()).ensure(any());
     }
 
     @Test

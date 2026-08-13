@@ -23,6 +23,7 @@ export type V2EvaluatorOutcome =
   | 'ABSTAIN';
 
 export type V2EvaluatorCategory =
+  | 'scored'
   | 'violation'
   | 'review'
   | 'abstain'
@@ -37,13 +38,35 @@ export type V2EvaluatorResult = {
   taskType: string;
   status: V2EvaluatorStatus;
   applicable: boolean;
-  resultSchemaVersion: 'push-evaluator-result-envelope-v1';
+  resultSchemaVersion:
+    | 'push-evaluator-result-envelope-v1'
+    | 'push-evaluator-result-envelope-v2';
   outcomeCode: V2EvaluatorOutcome | null;
   safeSummaryCode: string;
   score: number | null;
   scoreContribution: number | null;
   penaltyContribution: number | null;
   decisionAuthority: string;
+  rawScore: number | null;
+  reason: string | null;
+  evidence: Array<{
+    field: string;
+    quote: string;
+    occurrence: number;
+  }>;
+  scoreScaleVersion: string | null;
+  applicability: 'APPLICABLE' | 'NOT_APPLICABLE';
+  executionStatus:
+    | 'COMPLETED'
+    | 'NOT_CALLED'
+    | 'TIMED_OUT'
+    | 'MODEL_ERROR'
+    | 'INVALID_RESPONSE'
+    | 'CANCELLED';
+  scoreGroupId: string | null;
+  configuredFormulaWeight: number | null;
+  effectiveFormulaWeight: number | null;
+  weightedFormulaContribution: number | null;
 };
 
 export type V2EvaluatorCounts = Record<V2EvaluatorCategory, number> & {
@@ -81,6 +104,7 @@ export type V2VerdictPresentation = {
 };
 
 export const V2_EVALUATOR_CATEGORY_ORDER: readonly V2EvaluatorCategory[] = [
+  'scored',
   'violation',
   'review',
   'abstain',
@@ -91,6 +115,7 @@ export const V2_EVALUATOR_CATEGORY_LABELS: Record<
 V2EvaluatorCategory,
 string
 > = {
+  scored: 'Числовая оценка',
   violation: 'Нарушения',
   review: 'Требуют проверки',
   abstain: 'Без решения',
@@ -117,6 +142,26 @@ const EVALUATOR_OUTCOMES = new Set<V2EvaluatorOutcome>([
 const CATEGORY_PRIORITY = new Map(
   V2_EVALUATOR_CATEGORY_ORDER.map((category, index) => [category, index]),
 );
+
+const nullableFraction = (value: unknown): number | null | undefined => {
+  if (value == null) return null;
+  return typeof value === 'number'
+    && Number.isFinite(value)
+    && value >= 0
+    && value <= 1
+    ? value
+    : undefined;
+};
+
+const nullableBoundedText = (
+  value: unknown,
+  maximumCodePoints: number,
+): string | null | undefined => {
+  if (value == null) return null;
+  if (typeof value !== 'string' || !value.trim()
+    || [...value].length > maximumCodePoints) return undefined;
+  return value;
+};
 
 const OUTCOME_PRIORITY: Record<V2EvaluatorOutcome, number> = {
   VIOLATION: 0,
@@ -180,7 +225,8 @@ const parseV2EvaluatorResult = (
     || typeof item.status !== 'string'
     || !EVALUATOR_STATUSES.has(item.status as V2EvaluatorStatus)
     || typeof item.applicable !== 'boolean'
-    || item.resultSchemaVersion !== 'push-evaluator-result-envelope-v1'
+    || (item.resultSchemaVersion !== 'push-evaluator-result-envelope-v1'
+      && item.resultSchemaVersion !== 'push-evaluator-result-envelope-v2')
     || !isBoundedCode(item.safeSummaryCode)
     || !isBoundedCode(item.decisionAuthority)) {
     return null;
@@ -215,6 +261,81 @@ const parseV2EvaluatorResult = (
     if (status !== 'ABSTAINED' && outcomeCode !== null) return null;
   }
 
+  const numeric = item.resultSchemaVersion
+    === 'push-evaluator-result-envelope-v2';
+  const rawScore = nullableFraction(item.rawScore);
+  const reason = nullableBoundedText(item.reason, 1_000);
+  const scoreScaleVersion = item.scoreScaleVersion == null
+    ? null
+    : isBoundedCode(item.scoreScaleVersion, /^[a-z][a-z0-9-]{0,159}$/)
+      ? item.scoreScaleVersion
+      : undefined;
+  const applicability = item.applicability == null
+    ? item.applicable ? 'APPLICABLE' : 'NOT_APPLICABLE'
+    : item.applicability === 'APPLICABLE'
+      || item.applicability === 'NOT_APPLICABLE'
+      ? item.applicability
+      : undefined;
+  const executionStatus = item.executionStatus == null
+    ? status === 'COMPLETED' || status === 'ABSTAINED'
+      ? 'COMPLETED'
+      : status === 'SKIPPED' ? 'NOT_CALLED' : 'MODEL_ERROR'
+    : typeof item.executionStatus === 'string'
+      && new Set([
+        'COMPLETED', 'NOT_CALLED', 'TIMED_OUT', 'MODEL_ERROR',
+        'INVALID_RESPONSE', 'CANCELLED',
+      ]).has(item.executionStatus)
+      ? item.executionStatus as V2EvaluatorResult['executionStatus']
+      : undefined;
+  const scoreGroupId = item.scoreGroupId == null
+    ? null
+    : isBoundedCode(item.scoreGroupId) ? item.scoreGroupId : undefined;
+  const configuredFormulaWeight = nullableFraction(item.configuredFormulaWeight);
+  const effectiveFormulaWeight = nullableFraction(item.effectiveFormulaWeight);
+  const weightedFormulaContribution = nullableFraction(item.weightedFormulaContribution);
+  const evidence = item.evidence == null
+    ? []
+    : Array.isArray(item.evidence) && item.evidence.length <= 4
+    ? item.evidence.flatMap(candidate => {
+      const record = asRecord(candidate);
+      if (!record
+        || (record.field !== 'TITLE' && record.field !== 'DESCRIPTION')
+        || typeof record.quote !== 'string'
+        || !record.quote
+        || [...record.quote].length > 1_024
+        || typeof record.occurrence !== 'number'
+        || !Number.isInteger(record.occurrence)
+        || record.occurrence < 1
+        || record.occurrence > 32) return [];
+      return [{
+        field: record.field,
+        quote: record.quote,
+        occurrence: record.occurrence,
+      }];
+    })
+    : undefined;
+  if (rawScore === undefined || reason === undefined
+    || scoreScaleVersion === undefined || applicability === undefined
+    || executionStatus === undefined || scoreGroupId === undefined
+    || configuredFormulaWeight === undefined
+    || effectiveFormulaWeight === undefined
+    || weightedFormulaContribution === undefined
+    || evidence === undefined) return null;
+  if (numeric && (outcomeCode !== null
+    || status === 'COMPLETED' && (
+      rawScore === null || reason === null || scoreScaleVersion === null
+      || executionStatus !== 'COMPLETED'
+    )
+    || status !== 'COMPLETED' && (
+      rawScore !== null || reason !== null || evidence.length > 0
+      || scoreScaleVersion !== null
+    ))) return null;
+  if (!numeric && (rawScore !== null || reason !== null
+    || evidence.length > 0 || scoreScaleVersion !== null
+    || scoreGroupId !== null || configuredFormulaWeight !== null
+    || effectiveFormulaWeight !== null
+    || weightedFormulaContribution !== null)) return null;
+
   return {
     evaluatorCode: item.evaluatorCode,
     evaluatorVersionId: item.evaluatorVersionId,
@@ -231,6 +352,16 @@ const parseV2EvaluatorResult = (
     scoreContribution,
     penaltyContribution,
     decisionAuthority: item.decisionAuthority,
+    rawScore,
+    reason,
+    evidence,
+    scoreScaleVersion,
+    applicability,
+    executionStatus,
+    scoreGroupId,
+    configuredFormulaWeight,
+    effectiveFormulaWeight,
+    weightedFormulaContribution,
   };
 };
 
@@ -259,6 +390,8 @@ export const parseV2EvaluatorResults = (
 export const v2EvaluatorCategory = (
   result: V2EvaluatorResult,
 ): V2EvaluatorCategory => {
+  if (result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+    && result.status === 'COMPLETED') return 'scored';
   if (result.status === 'ABSTAINED'
     || result.status === 'SKIPPED'
     || result.outcomeCode === 'ABSTAIN') {
@@ -277,7 +410,8 @@ export const v2EvaluatorCategory = (
 export const v2EvaluatorNeedsAttention = (
   result: V2EvaluatorResult,
 ): boolean => result.status !== 'SKIPPED'
-  && v2EvaluatorCategory(result) !== 'compliant';
+  && v2EvaluatorCategory(result) !== 'compliant'
+  && v2EvaluatorCategory(result) !== 'scored';
 
 export const countV2EvaluatorCategories = (
   results: readonly V2EvaluatorResult[],
@@ -285,6 +419,7 @@ export const countV2EvaluatorCategories = (
   const counts: V2EvaluatorCounts = {
     total: results.length,
     attention: 0,
+    scored: 0,
     violation: 0,
     review: 0,
     abstain: 0,
@@ -307,6 +442,13 @@ export const sortV2EvaluatorResults = (
   const statusDelta = STATUS_PRIORITY[left.status]
     - STATUS_PRIORITY[right.status];
   if (statusDelta !== 0) return statusDelta;
+
+  if (left.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+    && right.resultSchemaVersion === 'push-evaluator-result-envelope-v2') {
+    const scoreDelta = (left.rawScore ?? Number.POSITIVE_INFINITY)
+      - (right.rawScore ?? Number.POSITIVE_INFINITY);
+    if (scoreDelta !== 0) return scoreDelta;
+  }
 
   const outcomeDelta = (left.outcomeCode
     ? OUTCOME_PRIORITY[left.outcomeCode]
@@ -361,7 +503,12 @@ export const pairV2EvaluatorsWithStages = (
 
 export const v2EvaluatorOutcomeLabel = (
   result: V2EvaluatorResult,
-): string => result.outcomeCode
+): string => result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+  && result.rawScore !== null
+  ? `Оценка ${(result.rawScore * 100).toLocaleString('ru-RU', {
+    maximumFractionDigits: 1,
+  })} из 100`
+  : result.outcomeCode
   ? pushMachineValueLabel(result.outcomeCode)
   : v2EvaluatorStatusLabel(result);
 
@@ -378,6 +525,7 @@ export const v2EvaluatorStatusLabel = (
 export const v2EvaluatorSummary = (
   result: V2EvaluatorResult,
 ): string => {
+  if (result.reason) return result.reason;
   const summary = pushReasonLabel(result.safeSummaryCode);
   return summary === 'Диагностическая причина'
     ? v2EvaluatorOutcomeLabel(result)
@@ -389,7 +537,9 @@ export const v2EvaluatorScore = (result: V2EvaluatorResult): string => {
     return 'Не участвует';
   }
   if (result.score === null) return 'Не рассчитан';
-  return formatV2Metric(result.score);
+  return result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
+    ? `${formatV2Metric(result.score)} / 100`
+    : formatV2Metric(result.score);
 };
 
 export const formatV2Metric = (value: number | null): string => (

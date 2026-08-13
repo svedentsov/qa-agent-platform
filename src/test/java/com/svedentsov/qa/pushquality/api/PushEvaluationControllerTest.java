@@ -397,6 +397,8 @@ class PushEvaluationControllerTest {
                                 3,
                                  1200,
                                  642,
+                                 3,
+                                 1_500,
                                  9_000,
                                  82.25,
                                 com.svedentsov.qa.pushquality.domain
@@ -437,6 +439,10 @@ class PushEvaluationControllerTest {
                 .isEqualTo(642)
                 .jsonPath("$.items[0].totalTokens")
                 .isEqualTo(1842)
+                .jsonPath("$.items[0].llmCallCount")
+                .isEqualTo(3)
+                .jsonPath("$.items[0].llmAverageLatencyMillis")
+                .isEqualTo(1500)
                 .jsonPath("$.items[0].durationMillis")
                 .isEqualTo(9000)
                 .jsonPath("$.items[0].resultUrl")

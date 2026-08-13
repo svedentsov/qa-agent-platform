@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
 
@@ -57,7 +57,7 @@ public final class PushEvaluatorScoringContracts {
         EvaluatorRuleGroup family,
         List<EvaluatorRuleCode> expectedRuleCodes,
         SemanticFamilyStatus status,
-        ConfigurableEvaluatorOutput output,
+        ConfigurableEvaluatorTaskOutput output,
         Map<EvaluatorRuleCode, SemanticFamilyStatus> ruleStatuses
     ) {
 
@@ -98,15 +98,13 @@ public final class PushEvaluatorScoringContracts {
             if (status == SemanticFamilyStatus.COMPLETED) {
                 if (output == null
                     || !output.evaluatorGroup().equals(requiredFamily)
-                    || output.results().stream().anyMatch(result ->
-                    !requiredRules.contains(result.ruleCode()))) {
+                    || output.resultRuleCodes().stream().anyMatch(rule ->
+                    !requiredRules.contains(rule))) {
                     throw new IllegalArgumentException(
                         "completed evaluator output is invalid"
                     );
                 }
-                List<EvaluatorRuleCode> actual = output.results().stream()
-                    .map(result -> result.ruleCode())
-                    .toList();
+                List<EvaluatorRuleCode> actual = output.resultRuleCodes();
                 if (actual.size() != Set.copyOf(actual).size()) {
                     throw new IllegalArgumentException(
                         "one evaluation cannot repeat an evaluator"
@@ -126,7 +124,7 @@ public final class PushEvaluatorScoringContracts {
             EvaluatorRuleGroup family,
             List<EvaluatorRuleCode> expectedRuleCodes,
             SemanticFamilyStatus status,
-            ConfigurableEvaluatorOutput output
+            ConfigurableEvaluatorTaskOutput output
         ) {
             this(
                 family,
@@ -139,7 +137,7 @@ public final class PushEvaluatorScoringContracts {
 
         public static SemanticFamilyObservation completed(
             List<EvaluatorRuleCode> expectedRuleCodes,
-            ConfigurableEvaluatorOutput output
+            ConfigurableEvaluatorTaskOutput output
         ) {
             Objects.requireNonNull(output, "output");
             return new SemanticFamilyObservation(
@@ -154,12 +152,11 @@ public final class PushEvaluatorScoringContracts {
         defaultRuleStatuses(
             List<EvaluatorRuleCode> expectedRuleCodes,
             SemanticFamilyStatus status,
-            ConfigurableEvaluatorOutput output
+            ConfigurableEvaluatorTaskOutput output
         ) {
             Set<EvaluatorRuleCode> completed = output == null
                 ? Set.of()
-                : output.results().stream()
-                .map(result -> result.ruleCode())
+                : output.resultRuleCodes().stream()
                 .collect(Collectors.toUnmodifiableSet());
             return Objects.requireNonNull(
                     expectedRuleCodes,

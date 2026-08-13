@@ -101,5 +101,8 @@ final class PushEvaluationDisplayMetricsProjection {
         if (!semantic.evaluatorResults().isEmpty()) {
             display.put("evaluatorResults", semantic.evaluatorResults());
         }
+        if (semantic.scoreSnapshot() != null) {
+            display.put("scoreFormulaResult", semantic.scoreSnapshot());
+        }
     }
 }

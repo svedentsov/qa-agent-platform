@@ -17,6 +17,7 @@ import { ChevronLeft20Regular, ChevronRight20Regular } from '@fluentui/react-ico
 import { AppPageState } from './AppPageState';
 import styles from './AppFluent.module.css';
 import { cspClassName } from '../../security/cspDynamicStyles';
+import { applyTableCellTooltip } from '../table/cellTooltip';
 
 export interface AppDataGridColumn<T> {
   columnId: string;
@@ -214,6 +215,7 @@ export const AppDataGrid = <T,>({
                     <DataGridCell
                       key={String(columnId)}
                       className={getColumnClassName(columnId)}
+                      onMouseEnter={(event) => applyTableCellTooltip(event.currentTarget)}
                       data-label={typeof columns.find((column) => column.columnId === columnId)?.label === 'string'
                         ? columns.find((column) => column.columnId === columnId)?.label as string
                         : undefined}

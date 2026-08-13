@@ -8,6 +8,9 @@ import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.StageP
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.FamilyExpectation;
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.Selection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.AbstainReason;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
@@ -348,7 +351,7 @@ public final class PushConfigurableEvaluatorExecutionService {
         );
     }
 
-    private Mono<ConfigurableEvaluatorOutput> validate(
+    private Mono<ConfigurableEvaluatorTaskOutput> validate(
         ConfigurableEvaluatorTaskInput input,
         PushSemanticStageReceipt receipt
     ) {
@@ -365,19 +368,21 @@ public final class PushConfigurableEvaluatorExecutionService {
                 output
             ))
             .map(grounding::validate)
-            .map(grounded -> (ConfigurableEvaluatorOutput)
+            .map(grounded -> (ConfigurableEvaluatorTaskOutput)
                 grounded.validated().output())
-            .map(output -> PushConfigurableEvaluatorResultNormalizer.normalize(
-                input,
-                output
-            ));
+            .map(output -> output instanceof ConfigurableEvaluatorOutput categorical
+                ? PushConfigurableEvaluatorResultNormalizer.normalize(
+                    input,
+                    categorical
+                )
+                : output);
     }
 
     private static SemanticFamilyObservation combine(
         FamilyExpectation expectation,
         List<RuleResult> ruleResults
     ) {
-        List<ConfigurableEvaluatorOutput> completed = ruleResults.stream()
+        List<ConfigurableEvaluatorTaskOutput> completed = ruleResults.stream()
             .filter(result -> result.status()
                 == SemanticFamilyStatus.COMPLETED)
             .map(RuleResult::output)
@@ -388,17 +393,48 @@ public final class PushConfigurableEvaluatorExecutionService {
                 representativeFailure(ruleResults)
             );
         }
-        ConfigurableEvaluatorOutput first = completed.getFirst();
-        List<com.svedentsov.qa.pushquality.domain
-            .PushSemanticOutputContracts.ConfigurableEvaluatorResult>
-            combinedResults = new ArrayList<>();
-        completed.forEach(output -> combinedResults.addAll(output.results()));
-        ConfigurableEvaluatorOutput combined = new ConfigurableEvaluatorOutput(
-            first.schemaVersion(),
-            expectation.family(),
-            first.evaluatorVersion(),
-            combinedResults
-        );
+        ConfigurableEvaluatorTaskOutput first = completed.getFirst();
+        ConfigurableEvaluatorTaskOutput combined;
+        if (first instanceof ConfigurableEvaluatorOutput) {
+            List<com.svedentsov.qa.pushquality.domain
+                .PushSemanticOutputContracts.ConfigurableEvaluatorResult>
+                combinedResults = new ArrayList<>();
+            completed.forEach(output -> {
+                if (!(output instanceof ConfigurableEvaluatorOutput categorical)) {
+                    throw new IllegalArgumentException(
+                        "Evaluator family cannot mix output contracts"
+                    );
+                }
+                combinedResults.addAll(categorical.results());
+            });
+            combined = new ConfigurableEvaluatorOutput(
+                first.schemaVersion(),
+                expectation.family(),
+                first.evaluatorVersion(),
+                combinedResults
+            );
+        } else if (first instanceof ConfigurableEvaluatorScoreOutput) {
+            List<ConfigurableEvaluatorScoreResult> combinedResults =
+                new ArrayList<>();
+            completed.forEach(output -> {
+                if (!(output instanceof ConfigurableEvaluatorScoreOutput numeric)) {
+                    throw new IllegalArgumentException(
+                        "Evaluator family cannot mix output contracts"
+                    );
+                }
+                combinedResults.addAll(numeric.results());
+            });
+            combined = new ConfigurableEvaluatorScoreOutput(
+                first.schemaVersion(),
+                expectation.family(),
+                first.evaluatorVersion(),
+                combinedResults
+            );
+        } else {
+            throw new IllegalArgumentException(
+                "Unsupported configurable evaluator output contract"
+            );
+        }
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             SemanticFamilyStatus> ruleStatuses = ruleResults.stream()
@@ -463,7 +499,7 @@ public final class PushConfigurableEvaluatorExecutionService {
         com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode ruleCode,
         SemanticFamilyStatus status,
-        ConfigurableEvaluatorOutput output
+        ConfigurableEvaluatorTaskOutput output
     ) {
 
         private RuleResult {

@@ -14,6 +14,9 @@ final class PushEvaluatorResultExportProjection {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_RESULTS = 1_000;
+    private static final int MAX_EVIDENCE = 4;
+    private static final int MAX_REASON_LENGTH = 1_000;
+    private static final int MAX_QUOTE_LENGTH = 1_024;
     private static final List<String> TEXT_FIELDS = List.of(
         "evaluatorCode",
         "evaluatorVersionId",
@@ -24,13 +27,22 @@ final class PushEvaluatorResultExportProjection {
         "resultSchemaVersion",
         "outcomeCode",
         "safeSummaryCode",
-        "decisionAuthority"
+        "decisionAuthority",
+        "reason",
+        "scoreScaleVersion",
+        "applicability",
+        "executionStatus",
+        "scoreGroupId"
     );
     private static final List<String> NUMBER_FIELDS = List.of(
         "evaluatorVersion",
         "score",
         "scoreContribution",
-        "penaltyContribution"
+        "penaltyContribution",
+        "rawScore",
+        "configuredFormulaWeight",
+        "effectiveFormulaWeight",
+        "weightedFormulaContribution"
     );
 
     private PushEvaluatorResultExportProjection() {
@@ -73,7 +85,68 @@ final class PushEvaluatorResultExportProjection {
         copy(source, target, TEXT_FIELDS, ScalarType.TEXT);
         copy(source, target, NUMBER_FIELDS, ScalarType.NUMBER);
         copy(source, target, List.of("applicable"), ScalarType.BOOLEAN);
+        validateBoundedText(target, "reason", MAX_REASON_LENGTH);
+        projectEvidence(source, target);
         return target;
+    }
+
+    private static void projectEvidence(JsonNode source, ObjectNode target) {
+        JsonNode evidence = source.get("evidence");
+        if (evidence == null) {
+            return;
+        }
+        if (evidence.isNull()) {
+            target.set("evidence", evidence.deepCopy());
+            return;
+        }
+        if (!evidence.isArray() || evidence.size() > MAX_EVIDENCE) {
+            throw new IllegalArgumentException(
+                "Evaluator export evidence must be a bounded array"
+            );
+        }
+        ArrayNode safe = JSON.createArrayNode();
+        for (JsonNode item : evidence) {
+            if (!item.isObject()) {
+                throw new IllegalArgumentException(
+                    "Evaluator export evidence must be an object"
+                );
+            }
+            ObjectNode projected = JSON.createObjectNode();
+            copy(
+                item,
+                projected,
+                List.of("field", "quote"),
+                ScalarType.TEXT
+            );
+            copy(
+                item,
+                projected,
+                List.of("occurrence"),
+                ScalarType.NUMBER
+            );
+            validateBoundedText(projected, "field", 32);
+            validateBoundedText(projected, "quote", MAX_QUOTE_LENGTH);
+            safe.add(projected);
+        }
+        target.set("evidence", safe);
+    }
+
+    private static void validateBoundedText(
+        ObjectNode node,
+        String field,
+        int maximumLength
+    ) {
+        JsonNode value = node.get(field);
+        if (value != null && !value.isNull()
+            && (value.textValue().isBlank()
+                || value.textValue().codePointCount(
+                    0,
+                    value.textValue().length()
+                ) > maximumLength)) {
+            throw new IllegalArgumentException(
+                "Evaluator export field exceeds its bound: " + field
+            );
+        }
     }
 
     private static void copy(

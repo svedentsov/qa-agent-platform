@@ -63,11 +63,18 @@ class PushSemanticProviderRequestFactoryTest {
                 .isEqualTo(VISIBLE_PROMPT);
         assertThat(secured.promptEnvelope().userMessage())
                 .contains(
+                        "private-title-sentinel",
+                        "private-description-sentinel"
+                )
+                .doesNotContain(
                         "QUALITY_TITLE_LENGTH",
                         "evaluator-version-7",
-                        "private-title-sentinel"
-                )
-                .doesNotContain("hidden prompt", "built-in evaluator rule");
+                        "evidenceIndex",
+                        "serverContract",
+                        "untrustedData",
+                        "hidden prompt",
+                        "built-in evaluator rule"
+                );
         assertThat(secured.requestOptions().provider())
                 .isEqualTo(LlmProvider.OLLAMA);
         assertThat(secured.requestOptions().modelName())
@@ -90,7 +97,7 @@ class PushSemanticProviderRequestFactoryTest {
         assertThat(secured.promptEnvelope().responseSchemaDigest())
                 .isEqualTo(expectedSchema.schemaDigest());
         assertThat(secured.requestOptions().structuredOutputSchema().name())
-                .isEqualTo("push_configurable_evaluator_content_shape_v1");
+                .isEqualTo("push_configurable_evaluator_content_shape_v2");
         assertThat(secured.toString())
                 .doesNotContain("private-title-sentinel", VISIBLE_PROMPT);
     }

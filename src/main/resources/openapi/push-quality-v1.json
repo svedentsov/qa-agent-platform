@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "QA Agent Platform Push Content Offline Quality Gate API",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "description": "Versioned Run, Row, Export, Metrics and Profile Builder HTTP contract.",
     "x-push-quality-contract-version": 1
   },
@@ -817,6 +817,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PushProfileDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profile-score-formula/preview": {
+      "post": {
+        "operationId": "previewPushProfileScoreFormula",
+        "tags": [
+          "Push Quality Profile Builder"
+        ],
+        "summary": "previewPushProfileScoreFormula",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPushScoreFormulaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushScoreFormulaPreview"
                 }
               }
             }
@@ -4339,6 +4409,410 @@
         ],
         "additionalProperties": false
       },
+      "PushScoreGroup": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 99
+          }
+        },
+        "required": [
+          "groupId",
+          "label",
+          "weight",
+          "order"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorScoreWeight": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
+          },
+          "evaluatorVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorVersionId",
+          "groupId",
+          "weight"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreDisplayBand": {
+        "type": "object",
+        "properties": {
+          "bandCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "lowerInclusive": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "upperExclusive": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "colorToken": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "bandCode",
+          "label",
+          "lowerInclusive",
+          "upperExclusive",
+          "colorToken"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreRoundingPolicy": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "HALF_UP"
+            ]
+          },
+          "displayScale": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "mode",
+          "displayScale"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreFormulaDefinition": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-v2"
+            ]
+          },
+          "reducer": {
+            "type": "string",
+            "enum": [
+              "WEIGHTED_MEAN"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/PushScoreGroup"
+            }
+          },
+          "evaluatorWeights": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 120,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorScoreWeight"
+            }
+          },
+          "missingResultPolicy": {
+            "type": "string",
+            "enum": [
+              "EXCLUDE_WITH_COVERAGE",
+              "NO_SCORE_IF_INCOMPLETE"
+            ]
+          },
+          "minimumCoverage": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "displayBands": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/PushScoreDisplayBand"
+            }
+          },
+          "roundingPolicy": {
+            "$ref": "#/components/schemas/PushScoreRoundingPolicy"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "reducer",
+          "groups",
+          "evaluatorWeights",
+          "missingResultPolicy",
+          "minimumCoverage",
+          "displayBands",
+          "roundingPolicy"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreFormulaSnapshot": {
+        "type": "object",
+        "properties": {
+          "snapshotVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-snapshot-v1"
+            ]
+          },
+          "engineVersion": {
+            "type": "string",
+            "enum": [
+              "push-weighted-group-score-v1"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/PushScoreFormulaDefinition"
+          },
+          "formulaDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "snapshotVersion",
+          "engineVersion",
+          "definition",
+          "formulaDigest"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewPushScoreFormulaRequest": {
+        "type": "object",
+        "properties": {
+          "formula": {
+            "$ref": "#/components/schemas/PushScoreFormulaDefinition"
+          },
+          "evaluatorScores": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 120,
+            "additionalProperties": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "required": [
+          "formula",
+          "evaluatorScores"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreFormulaPreviewGroup": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "configuredWeight": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "weightedContribution": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "groupId",
+          "label",
+          "configuredWeight",
+          "score",
+          "displayScore",
+          "weightedContribution"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreFormulaPreviewEvaluator": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
+          },
+          "evaluatorVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "rawScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "effectiveWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "weightedContribution": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorVersionId",
+          "groupId",
+          "rawScore",
+          "effectiveWeight",
+          "weightedContribution"
+        ],
+        "additionalProperties": false
+      },
+      "PushScoreFormulaPreview": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-score-formula-preview-v1"
+            ]
+          },
+          "engineVersion": {
+            "type": "string",
+            "enum": [
+              "push-weighted-group-score-v1"
+            ]
+          },
+          "formulaDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "bandCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/PushScoreFormulaPreviewGroup"
+            }
+          },
+          "evaluators": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 120,
+            "items": {
+              "$ref": "#/components/schemas/PushScoreFormulaPreviewEvaluator"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "engineVersion",
+          "formulaDigest",
+          "score",
+          "displayScore",
+          "bandCode",
+          "groups",
+          "evaluators"
+        ],
+        "additionalProperties": false
+      },
       "PushProfileForm": {
         "type": "object",
         "properties": {
@@ -4372,6 +4846,9 @@
             "items": {
               "$ref": "#/components/schemas/PushProfileEvaluatorBinding"
             }
+          },
+          "scoreFormula": {
+            "$ref": "#/components/schemas/PushScoreFormulaDefinition"
           }
         },
         "required": [
@@ -4847,7 +5324,7 @@
               "type": "integer",
               "format": "int32",
               "minimum": 1,
-              "maximum": 1
+              "maximum": 100
             }
           },
           "rowThreshold": {
@@ -4867,6 +5344,9 @@
             "enum": [
               "SHOW"
             ]
+          },
+          "scoreFormula": {
+            "$ref": "#/components/schemas/PushScoreFormulaSnapshot"
           }
         },
         "required": [
@@ -5044,6 +5524,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "llmCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageLatencyMillis": {
+            "type": "integer",
+            "format": "int64"
+          },
           "durationMillis": {
             "type": "integer",
             "format": "int64"
@@ -5096,6 +5584,8 @@
           "inputTokens",
           "outputTokens",
           "totalTokens",
+          "llmCallCount",
+          "llmAverageLatencyMillis",
           "durationMillis",
           "totalScore",
           "verdict",
@@ -5531,6 +6021,7 @@
           },
           "campaignContext": {
             "type": "string",
+            "maxLength": 2000,
             "nullable": true
           },
           "referenceSnapshotId": {
@@ -6031,13 +6522,275 @@
         ],
         "additionalProperties": false
       },
+      "PushNumericScoreGroupBreakdown": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "configuredWeightPercent": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "effectiveWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "weightedContribution": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "coverage": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "applicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "completedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "failedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "notApplicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "scoredRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "groupId",
+          "label",
+          "configuredWeightPercent",
+          "effectiveWeight",
+          "score",
+          "displayScore",
+          "weightedContribution",
+          "coverage",
+          "applicableWeight",
+          "completedWeight",
+          "failedWeight",
+          "notApplicableWeight",
+          "scoredRowCount"
+        ],
+        "additionalProperties": false
+      },
+      "PushNumericScoreBreakdown": {
+        "type": "object",
+        "properties": {
+          "breakdownVersion": {
+            "type": "string",
+            "enum": [
+              "push-numeric-score-breakdown-v1"
+            ]
+          },
+          "formulaSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-v2"
+            ]
+          },
+          "formulaSnapshotVersion": {
+            "type": "string",
+            "enum": [
+              "push-profile-score-formula-snapshot-v1"
+            ]
+          },
+          "engineVersion": {
+            "type": "string",
+            "enum": [
+              "push-weighted-group-score-v1"
+            ]
+          },
+          "formulaDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "scoreState": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "INCOMPLETE",
+              "UNAVAILABLE"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "displayScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "coverage": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "expectedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "applicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "completedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "failedWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "notApplicableWeight": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "bandCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+            "nullable": true
+          },
+          "missingResultPolicy": {
+            "type": "string",
+            "enum": [
+              "EXCLUDE_WITH_COVERAGE",
+              "NO_SCORE_IF_INCOMPLETE"
+            ]
+          },
+          "minimumCoverage": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "totalRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "scoredRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "incompleteRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unavailableRowCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushNumericScoreGroupBreakdown"
+            }
+          }
+        },
+        "required": [
+          "breakdownVersion",
+          "formulaSchemaVersion",
+          "formulaSnapshotVersion",
+          "engineVersion",
+          "formulaDigest",
+          "scoreState",
+          "score",
+          "displayScore",
+          "coverage",
+          "expectedWeight",
+          "applicableWeight",
+          "completedWeight",
+          "failedWeight",
+          "notApplicableWeight",
+          "bandCode",
+          "missingResultPolicy",
+          "minimumCoverage",
+          "totalRowCount",
+          "scoredRowCount",
+          "incompleteRowCount",
+          "unavailableRowCount",
+          "groups"
+        ],
+        "additionalProperties": false
+      },
       "PushScoreExplanation": {
         "type": "object",
         "properties": {
           "contractVersion": {
             "type": "string",
             "enum": [
-              "push-score-explanation-v1"
+              "push-score-explanation-v1",
+              "push-score-explanation-v2"
             ]
           },
           "runId": {
@@ -6081,7 +6834,8 @@
           "formulaCode": {
             "type": "string",
             "enum": [
-              "AVERAGE_INCLUDED_ROW_SOFT_SCORE"
+              "AVERAGE_INCLUDED_ROW_SOFT_SCORE",
+              "push-weighted-group-score-v1"
             ]
           },
           "roundingScale": {
@@ -6163,6 +6917,10 @@
           },
           "llmTraceAccess": {
             "type": "boolean"
+          },
+          "numericScore": {
+            "$ref": "#/components/schemas/PushNumericScoreBreakdown",
+            "nullable": true
           }
         },
         "required": [
@@ -6191,7 +6949,8 @@
           "hardGatePolicyVersion",
           "versionsConsistent",
           "semanticUsage",
-          "llmTraceAccess"
+          "llmTraceAccess",
+          "numericScore"
         ],
         "additionalProperties": false
       },

@@ -103,6 +103,7 @@ public final class PushEvaluatorPolicyContracts {
 
     public enum OutcomeMapping {
         BINARY_DETERMINISTIC_100_0,
+        NUMERIC_LLM_SCORE,
         ADVISORY_NO_SCORE,
         DEFERRED_NO_SCORE
     }

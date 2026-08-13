@@ -9,6 +9,18 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .BatchFacts;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayBand;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayRoundingMode;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.EvaluatorWeight;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.GroupScore;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.MissingResultPolicy;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.Reducer;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RoundingPolicy;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreGroup;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
         .ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
@@ -142,6 +154,88 @@ class PushBatchAggregationServiceTest {
     }
 
     @Test
+    void numericBatchPublishesTypedAuditScoreAndCellCoverage() {
+        when(semanticClustering.ensureCompleted(job(
+                RunStatus.AGGREGATING
+        ))).thenReturn(Mono.just(outcome(
+                ClusteringStatus.NOT_CONFIGURED,
+                null
+        )));
+        ScoreFormulaSnapshot formula = formula();
+        when(repository.loadBatchFacts(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(new BatchFacts(
+                        List.of(
+                                new BatchRow(
+                                        UUID.randomUUID(),
+                                        new BigDecimal("90"),
+                                        Verdict.PASS,
+                                        rowScore("0.9", "1", "0")
+                                ),
+                                new BatchRow(
+                                        UUID.randomUUID(),
+                                        new BigDecimal("80"),
+                                        Verdict.PASS,
+                                        rowScore("0.8", "0.5", "0.5")
+                                )
+                        ),
+                        0,
+                        0,
+                        formula
+                )));
+
+        StepVerifier.create(service.process(job(RunStatus.AGGREGATING)))
+                .assertNext(result -> {
+                    assertThat(result.totalScore())
+                            .isEqualTo(85.0);
+                    assertThat(result.verdict()).isEqualTo("PASS");
+                    assertThat(result.scoreSnapshot()).isNotNull();
+                    assertThat(result.scoreSnapshot().score())
+                            .isEqualByComparingTo("0.85");
+                    assertThat(result.scoreSnapshot().coverage())
+                            .isEqualByComparingTo("0.75");
+                    assertThat(result.scoreSnapshot().failedWeight())
+                            .isEqualByComparingTo("0.25");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void unavailableNumericRowCompletesAuditWithoutInventingAScore() {
+        when(semanticClustering.ensureCompleted(job(
+                RunStatus.AGGREGATING
+        ))).thenReturn(Mono.just(outcome(
+                ClusteringStatus.NOT_CONFIGURED,
+                null
+        )));
+        when(repository.loadBatchFacts(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(new BatchFacts(
+                        List.of(new BatchRow(
+                                UUID.randomUUID(),
+                                new BigDecimal("100"),
+                                Verdict.REVIEW,
+                                unavailableRowScore()
+                        )),
+                        1,
+                        0,
+                        formula()
+                )));
+
+        StepVerifier.create(service.process(job(RunStatus.AGGREGATING)))
+                .assertNext(result -> {
+                    assertThat(result.totalScore()).isNull();
+                    assertThat(result.verdict()).isEqualTo("REVIEW");
+                    assertThat(result.partialFailureCount()).isEqualTo(1);
+                    assertThat(result.scoreSnapshot()).isNotNull();
+                    assertThat(result.scoreSnapshot().state())
+                            .isEqualTo(ScoreState.UNAVAILABLE);
+                    assertThat(result.scoreSnapshot().score()).isNull();
+                    assertThat(result.scoreSnapshot().coverage())
+                            .isEqualByComparingTo(BigDecimal.ZERO);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void clusteringFailureCountIsClampedToBatchSize() {
         when(semanticClustering.ensureCompleted(job(
                 RunStatus.AGGREGATING
@@ -245,6 +339,107 @@ class PushBatchAggregationServiceTest {
                         )
                 ),
                 partialFailureCount
+        );
+    }
+
+    private static ScoreFormulaSnapshot formula() {
+        return new ScoreFormulaSnapshot(
+                "push-profile-score-formula-snapshot-v1",
+                "push-weighted-group-score-v1",
+                new ScoreFormulaDefinition(
+                        "push-profile-score-formula-v2",
+                        Reducer.WEIGHTED_MEAN,
+                        List.of(new ScoreGroup(
+                                "QUALITY", "Quality", 100, 0
+                        )),
+                        List.of(new EvaluatorWeight(
+                                "CHECK_QUALITY",
+                                UUID.fromString(
+                                        "00000000-0000-0000-0000-000000000011"
+                                ),
+                                "QUALITY",
+                                100
+                        )),
+                        MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+                        new BigDecimal("0.5"),
+                        List.of(new DisplayBand(
+                                "GOOD", "Good", BigDecimal.ZERO,
+                                BigDecimal.ONE, "quality-good"
+                        )),
+                        new RoundingPolicy(
+                                DisplayRoundingMode.HALF_UP,
+                                1
+                        )
+                ),
+                "f".repeat(64)
+        );
+    }
+
+    private static RowScoreSnapshot rowScore(
+            String score,
+            String coverage,
+            String failed
+    ) {
+        BigDecimal completed = new BigDecimal(coverage);
+        BigDecimal failedWeight = new BigDecimal(failed);
+        return new RowScoreSnapshot(
+                "push-row-score-formula-result-v1",
+                "push-weighted-group-score-v1",
+                "f".repeat(64),
+                completed.compareTo(new BigDecimal("0.5")) >= 0
+                        ? ScoreState.COMPLETE
+                        : ScoreState.INCOMPLETE,
+                new BigDecimal(score),
+                completed,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                completed,
+                failedWeight,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                new BigDecimal(score).multiply(BigDecimal.valueOf(100)),
+                "GOOD",
+                List.of(new GroupScore(
+                        "QUALITY",
+                        100,
+                        new BigDecimal(score),
+                        completed,
+                        BigDecimal.ONE,
+                        completed,
+                        failedWeight,
+                        BigDecimal.ZERO
+                )),
+                List.of()
+        );
+    }
+
+    private static RowScoreSnapshot unavailableRowScore() {
+        return new RowScoreSnapshot(
+                "push-row-score-formula-result-v1",
+                "push-weighted-group-score-v1",
+                "f".repeat(64),
+                ScoreState.UNAVAILABLE,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                null,
+                null,
+                List.of(new GroupScore(
+                        "QUALITY",
+                        100,
+                        null,
+                        BigDecimal.ZERO,
+                        BigDecimal.ONE,
+                        BigDecimal.ZERO,
+                        BigDecimal.ONE,
+                        BigDecimal.ZERO
+                )),
+                List.of()
         );
     }
 

@@ -68,6 +68,7 @@ public final class PushEvaluatorPromptContracts {
         DESCRIPTION,
         LOCALE,
         CAMPAIGN_TYPE,
+        CAMPAIGN_CONTEXT,
         PROJECT_REFERENCE
     }
 
@@ -119,37 +120,250 @@ public final class PushEvaluatorPromptContracts {
         }
     }
 
+    public enum ScoreDirection {
+        HIGHER_IS_BETTER
+    }
+
+    /**
+     * Interpretation of the numeric interval owned by one evaluator version.
+     * Binary scales accept only the two endpoints. Continuous scales accept
+     * every contract-precision decimal inside the interval; their anchors are
+     * semantic guides, not an enum of permitted model outputs.
+     */
+    public enum ScoreScaleMode {
+        BINARY,
+        CONTINUOUS
+    }
+
+    /**
+     * One visible semantic anchor of an evaluator-owned numeric scale.
+     */
+    public record ScoreAnchor(
+        BigDecimal value,
+        String label,
+        String description
+    ) {
+        public ScoreAnchor {
+            value = normalizedScore(value, "anchor value");
+            label = bounded(label, "anchor label", 120).strip();
+            description = bounded(
+                description,
+                "anchor description",
+                2_000
+            ).strip();
+        }
+    }
+
+    /**
+     * Immutable evaluator-owned scale. Historical v1 scales retain their
+     * exact discrete allowlist. Forward v2 scales explicitly distinguish
+     * binary endpoints from a continuous interval while keeping reviewed
+     * anchors as interpretation guidance.
+     */
+    public record ScoreScale(
+        String scaleVersion,
+        ScoreDirection direction,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        ScoreScaleMode mode,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        List<BigDecimal> allowedValues,
+        List<ScoreAnchor> anchors
+    ) {
+        public static final String LEGACY_VERSION =
+            "push-evaluator-score-scale-v1";
+        /** Compatibility alias used by historical v1 constructors. */
+        public static final String VERSION = LEGACY_VERSION;
+        public static final String CURRENT_VERSION =
+            "push-evaluator-score-scale-v2";
+
+        /**
+         * Compatibility constructor for immutable historical v1 payloads and
+         * their existing Java fixtures.
+         */
+        public ScoreScale(
+            String scaleVersion,
+            ScoreDirection direction,
+            List<BigDecimal> allowedValues,
+            List<ScoreAnchor> anchors
+        ) {
+            this(scaleVersion, direction, null, allowedValues, anchors);
+        }
+
+        public ScoreScale {
+            if (!LEGACY_VERSION.equals(scaleVersion)
+                && !CURRENT_VERSION.equals(scaleVersion)) {
+                throw new IllegalArgumentException(
+                    "Evaluator score scale version is unsupported"
+                );
+            }
+            direction = Objects.requireNonNull(direction, "direction");
+            if (direction != ScoreDirection.HIGHER_IS_BETTER) {
+                throw new IllegalArgumentException(
+                    "Evaluator score direction must be higher-is-better"
+                );
+            }
+            allowedValues = List.copyOf(allowedValues == null
+                ? List.of()
+                : allowedValues).stream().map(value -> normalizedScore(
+                    value,
+                    "allowed score"
+                )).toList();
+            anchors = List.copyOf(Objects.requireNonNull(
+                anchors,
+                "anchors"
+            ));
+            validateOrderedEndpoints(anchors.stream()
+                .map(ScoreAnchor::value)
+                .toList(), "Evaluator anchors");
+
+            if (LEGACY_VERSION.equals(scaleVersion)) {
+                if (mode != null) {
+                    throw new IllegalArgumentException(
+                        "Historical evaluator scale cannot declare a mode"
+                    );
+                }
+                validateOrderedEndpoints(
+                    allowedValues,
+                    "Evaluator allowed scores"
+                );
+                if (anchors.size() != allowedValues.size()
+                    || !anchors.stream().map(ScoreAnchor::value).toList()
+                    .equals(allowedValues)) {
+                    throw new IllegalArgumentException(
+                        "Every historical score must have one ordered anchor"
+                    );
+                }
+            } else if (mode == ScoreScaleMode.BINARY) {
+                if (!allowedValues.equals(List.of(
+                    BigDecimal.ZERO,
+                    BigDecimal.ONE
+                )) || anchors.size() != 2
+                    || !anchors.stream().map(ScoreAnchor::value).toList()
+                    .equals(allowedValues)) {
+                    throw new IllegalArgumentException(
+                        "Binary evaluator scale must contain only anchored 0 and 1"
+                    );
+                }
+            } else if (mode == ScoreScaleMode.CONTINUOUS) {
+                if (!allowedValues.isEmpty() || anchors.size() < 3) {
+                    throw new IllegalArgumentException(
+                        "Continuous evaluator scale uses at least three guidance anchors and no allowlist"
+                    );
+                }
+            } else {
+                throw new IllegalArgumentException(
+                    "Forward evaluator score scale mode is required"
+                );
+            }
+        }
+
+        public boolean permits(BigDecimal score) {
+            BigDecimal normalized = normalizedScore(score, "score");
+            return mode == ScoreScaleMode.CONTINUOUS
+                || allowedValues.contains(normalized);
+        }
+
+        public boolean continuous() {
+            return mode == ScoreScaleMode.CONTINUOUS;
+        }
+
+        private static void validateOrderedEndpoints(
+            List<BigDecimal> values,
+            String label
+        ) {
+            if (values.size() < 2 || values.size() > 21
+                || values.getFirst().compareTo(BigDecimal.ZERO) != 0
+                || values.getLast().compareTo(BigDecimal.ONE) != 0
+                || values.stream().distinct().count() != values.size()) {
+                throw new IllegalArgumentException(label + " are invalid");
+            }
+            for (int index = 1; index < values.size(); index++) {
+                if (values.get(index - 1).compareTo(values.get(index)) >= 0) {
+                    throw new IllegalArgumentException(
+                        label + " must be strictly ordered"
+                    );
+                }
+            }
+        }
+    }
+
     public record OutputConfiguration(
         String schemaVersion,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
         Set<String> allowedOutcomes,
-        boolean evidenceRequired
+        boolean evidenceRequired,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        ScoreScale scoreScale
     ) {
+        public static final String CATEGORICAL_SCHEMA_VERSION =
+            "configurable-evaluator-v1";
+        public static final String NUMERIC_SCHEMA_VERSION =
+            "configurable-evaluator-score-v2";
+
+        public OutputConfiguration(
+            String schemaVersion,
+            Set<String> allowedOutcomes,
+            boolean evidenceRequired
+        ) {
+            this(
+                schemaVersion,
+                allowedOutcomes,
+                evidenceRequired,
+                null
+            );
+        }
+
         public OutputConfiguration {
             schemaVersion = bounded(
                 schemaVersion,
                 "schemaVersion",
                 80
             );
-            allowedOutcomes = Set.copyOf(Objects.requireNonNull(
-                allowedOutcomes,
-                "allowedOutcomes"
-            ));
-            if (allowedOutcomes.isEmpty()
+            allowedOutcomes = allowedOutcomes == null
+                ? Set.of()
+                : Set.copyOf(allowedOutcomes);
+            boolean categorical = CATEGORICAL_SCHEMA_VERSION.equals(
+                schemaVersion
+            );
+            boolean numeric = NUMERIC_SCHEMA_VERSION.equals(schemaVersion);
+            if (!categorical && !numeric) {
+                throw new IllegalArgumentException(
+                    "Evaluator output schema version is unsupported"
+                );
+            }
+            if (categorical && (allowedOutcomes.isEmpty()
                 || allowedOutcomes.stream().anyMatch(value ->
-                value == null
-                    || !value.matches("[A-Z][A-Z0-9_]{0,63}"))
+                    value == null
+                        || !value.matches("[A-Z][A-Z0-9_]{0,63}"))
                 || !Set.of(
-                "COMPLIANT",
-                "MINOR_DEVIATION",
-                "MAJOR_DEVIATION",
-                "VIOLATION",
-                "REVIEW",
-                "ABSTAIN"
-            ).containsAll(allowedOutcomes)) {
+                    "COMPLIANT",
+                    "MINOR_DEVIATION",
+                    "MAJOR_DEVIATION",
+                    "VIOLATION",
+                    "REVIEW",
+                    "ABSTAIN"
+                ).containsAll(allowedOutcomes))) {
                 throw new IllegalArgumentException(
                     "Evaluator output outcomes are invalid"
                 );
             }
+            if (categorical && scoreScale != null
+                || numeric && (!allowedOutcomes.isEmpty()
+                    || scoreScale == null)) {
+                throw new IllegalArgumentException(
+                    "Evaluator output configuration mixes categorical and numeric contracts"
+                );
+            }
+        }
+
+        @JsonIgnore
+        public boolean categorical() {
+            return CATEGORICAL_SCHEMA_VERSION.equals(schemaVersion);
+        }
+
+        @JsonIgnore
+        public boolean numeric() {
+            return NUMERIC_SCHEMA_VERSION.equals(schemaVersion);
         }
     }
 
@@ -166,6 +380,8 @@ public final class PushEvaluatorPromptContracts {
         FailureAction failureAction
     ) {
         public static final String VERSION = "push-configurable-evaluator-runtime-v1";
+        public static final String NUMERIC_VERSION =
+            "push-configurable-evaluator-runtime-v2";
         public static final RuntimeConfiguration DEFAULT_LLM =
             new RuntimeConfiguration(
                 VERSION,
@@ -212,7 +428,8 @@ public final class PushEvaluatorPromptContracts {
             );
 
         public RuntimeConfiguration {
-            if (!VERSION.equals(configurationVersion)) {
+            if (!VERSION.equals(configurationVersion)
+                && !NUMERIC_VERSION.equals(configurationVersion)) {
                 throw new IllegalArgumentException(
                     "Evaluator runtime configuration version is unsupported"
                 );
@@ -231,6 +448,19 @@ public final class PushEvaluatorPromptContracts {
                 failureAction,
                 "failureAction"
             );
+            if (VERSION.equals(configurationVersion)
+                != output.categorical()) {
+                throw new IllegalArgumentException(
+                    "Evaluator runtime and output contract versions do not match"
+                );
+            }
+            if (output.numeric()
+                && (mechanism != ExecutionMechanism.LLM
+                    || failureAction != FailureAction.MARK_FAILED)) {
+                throw new IllegalArgumentException(
+                    "Numeric evaluator runtime must use LLM and MARK_FAILED"
+                );
+            }
             if (failureAction == FailureAction.REVIEW
                 && !output.allowedOutcomes().contains("REVIEW")
                 || failureAction == FailureAction.ABSTAIN
@@ -245,6 +475,84 @@ public final class PushEvaluatorPromptContracts {
             return inputs.stream().collect(java.util.stream.Collectors
                 .toUnmodifiableMap(InputVariable::name, InputVariable::source));
         }
+
+        /**
+         * Stable material for mutation idempotency. The categorical layout is
+         * intentionally retained for historical commands; exact reference
+         * coordinates and numeric score anchors extend it only when present.
+         */
+        @JsonIgnore
+        public String requestFingerprintMaterial() {
+            String inputMaterial = inputs.stream().map(input -> {
+                String legacyIdentity = input.name() + ":"
+                    + input.source().name() + ":" + input.required();
+                if (input.referenceType() == null
+                    && input.referenceVersionId() == null) {
+                    return legacyIdentity;
+                }
+                return legacyIdentity + ":"
+                    + Objects.toString(input.referenceType(), "-") + ":"
+                    + Objects.toString(input.referenceVersionId(), "-");
+            }).collect(java.util.stream.Collectors.joining(","));
+            String outcomes = output.allowedOutcomes().stream()
+                .sorted()
+                .collect(java.util.stream.Collectors.joining(","));
+            String base = configurationVersion + "|" + mechanism.name()
+                + "|" + inputMaterial + "|" + output.schemaVersion()
+                + "|" + outcomes + "|" + output.evidenceRequired() + "|"
+                + failureAction.name();
+            ScoreScale scale = output.scoreScale();
+            if (scale == null) {
+                return base;
+            }
+            StringBuilder canonicalScale = new StringBuilder(base)
+                .append("|scale=")
+                .append(scale.scaleVersion()).append('|')
+                .append(scale.direction().name()).append('|');
+            if (scale.mode() != null) {
+                canonicalScale.append(scale.mode().name()).append('|');
+            }
+            canonicalScale.append(scale.allowedValues().size()).append('|');
+            scale.allowedValues().forEach(value -> appendFingerprintPart(
+                canonicalScale,
+                value.toPlainString()
+            ));
+            canonicalScale.append(scale.anchors().size()).append('|');
+            scale.anchors().forEach(anchor -> {
+                appendFingerprintPart(
+                    canonicalScale,
+                    anchor.value().toPlainString()
+                );
+                appendFingerprintPart(canonicalScale, anchor.label());
+                appendFingerprintPart(canonicalScale, anchor.description());
+            });
+            return canonicalScale.toString();
+        }
+
+        private static void appendFingerprintPart(
+            StringBuilder target,
+            String value
+        ) {
+            target.append(value.length()).append(':').append(value).append('|');
+        }
+    }
+
+    private static BigDecimal normalizedScore(
+        BigDecimal value,
+        String field
+    ) {
+        BigDecimal required = Objects.requireNonNull(value, field)
+            .stripTrailingZeros();
+        if (required.compareTo(BigDecimal.ZERO) < 0
+            || required.compareTo(BigDecimal.ONE) > 0
+            || Math.max(required.scale(), 0) > 4) {
+            throw new IllegalArgumentException(
+                field + " must be a decimal within [0, 1] with at most four fractional digits"
+            );
+        }
+        return required.scale() < 0
+            ? required.setScale(0)
+            : required;
     }
 
     /**

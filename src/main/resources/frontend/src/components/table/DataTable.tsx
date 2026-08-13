@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  type ColumnDef,
   DataTableProps,
   DEFAULT_TABLE_PAGE_SIZE,
   TABLE_PAGE_SIZE_OPTIONS,
@@ -13,6 +14,10 @@ import { TablePagination } from './molecules/TablePagination';
 import { TableToolbarButton } from '../table-toolbar';
 import { type SelectionRect, useDragSelection } from './hooks/useDragSelection';
 import { StorybookScrollArea } from '../scroll/organisms/StorybookScrollArea';
+import {
+  getOrderedDataColumnKeys,
+  reorderColumnKeys,
+} from './columnOrder';
 import styles from './styles/Table.module.css';
 
 const extractMinTrackWidth = (width: string): number => {
@@ -114,6 +119,7 @@ export const DataTable = <T,>({
   isIndeterminate: externalIsIndeterminate,
   sortState,
   onSort,
+  onMoveColumn,
   renderActions,
   renderColumnSettings,
   columnSettings,
@@ -140,6 +146,68 @@ export const DataTable = <T,>({
     : requestedInitialPageSize;
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const controlledMoveColumn = onMoveColumn ?? columnSettings?.onMoveColumn;
+  const sourceDataColumnOrder = useMemo(
+    () => getOrderedDataColumnKeys(columns),
+    [columns],
+  );
+  const sourceDataColumnOrderSignature = sourceDataColumnOrder.join('\u0001');
+  const [localDataColumnOrder, setLocalDataColumnOrder] = useState<string[]>(
+    sourceDataColumnOrder,
+  );
+
+  useEffect(() => {
+    if (!controlledMoveColumn) {
+      setLocalDataColumnOrder(
+        sourceDataColumnOrderSignature
+          ? sourceDataColumnOrderSignature.split('\u0001')
+          : [],
+      );
+    }
+  }, [controlledMoveColumn, sourceDataColumnOrderSignature]);
+
+  const renderedColumns = useMemo(() => {
+    if (controlledMoveColumn) return columns;
+
+    const columnsByKey = new Map(columns.map(column => [column.key, column]));
+    const dataColumnKeys = [
+      ...localDataColumnOrder.filter(key => columnsByKey.has(key)),
+      ...sourceDataColumnOrder.filter(key => !localDataColumnOrder.includes(key)),
+    ];
+    const checkboxColumns = columns.filter(column => column.key === 'checkbox');
+    const actionColumns = columns.filter(column => column.key === 'actions');
+    const otherColumns = dataColumnKeys
+      .map(key => columnsByKey.get(key))
+      .filter((column): column is ColumnDef<T> => Boolean(column));
+
+    return [...checkboxColumns, ...otherColumns, ...actionColumns]
+      .map((column, index) => ({ ...column, order: index }));
+  }, [
+    columns,
+    controlledMoveColumn,
+    localDataColumnOrder,
+    sourceDataColumnOrder,
+  ]);
+
+  const handleReorderColumns = useCallback((activeKey: string, overKey: string) => {
+    if (activeKey === overKey) return;
+
+    if (!controlledMoveColumn) {
+      setLocalDataColumnOrder(current => reorderColumnKeys(current, activeKey, overKey));
+      return;
+    }
+
+    const orderedKeys = getOrderedDataColumnKeys(columns);
+    const activeIndex = orderedKeys.indexOf(activeKey);
+    const overIndex = orderedKeys.indexOf(overKey);
+    if (activeIndex === -1 || overIndex === -1) return;
+
+    const direction = activeIndex < overIndex ? 'down' : 'up';
+    const moveCount = Math.abs(activeIndex - overIndex);
+    for (let index = 0; index < moveCount; index += 1) {
+      controlledMoveColumn(activeKey, direction);
+    }
+  }, [columns, controlledMoveColumn]);
 
   // Ref для контейнера таблицы (для вычисления координат рамки)
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -173,9 +241,21 @@ export const DataTable = <T,>({
   const sortedData = useMemo(() => {
     if (!activeSortState.field) return data;
 
+    const activeColumn = columns.find(
+      column => column.key === activeSortState.field,
+    );
+
     return [...data].sort((a, b) => {
-      const valA = (a as Record<string, unknown>)[activeSortState.field];
-      const valB = (b as Record<string, unknown>)[activeSortState.field];
+      const valA = activeColumn?.sortValue
+        ? activeColumn.sortValue(a)
+        : (a as Record<string, unknown>)[activeSortState.field];
+      const valB = activeColumn?.sortValue
+        ? activeColumn.sortValue(b)
+        : (b as Record<string, unknown>)[activeSortState.field];
+
+      if (valA == null && valB == null) return 0;
+      if (valA == null) return 1;
+      if (valB == null) return -1;
 
       if (typeof valA === 'string' && typeof valB === 'string') {
         const dateA = Date.parse(valA);
@@ -196,7 +276,7 @@ export const DataTable = <T,>({
 
       return 0;
     });
-  }, [data, activeSortState]);
+  }, [activeSortState, columns, data]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(sortedData.length / pageSize)),
@@ -430,7 +510,7 @@ export const DataTable = <T,>({
   }, [onAuxClick]);
 
   const gridTemplateColumns = useMemo(() => {
-    const safeColumns = columns ?? [];
+    const safeColumns = renderedColumns ?? [];
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
@@ -445,16 +525,16 @@ export const DataTable = <T,>({
         ? stretchTrackWidth(col.width)
         : col.width
     )).join(' ');
-  }, [columns]);
+  }, [renderedColumns]);
 
   const minTableWidth = useMemo(() => {
-    const safeColumns = columns ?? [];
+    const safeColumns = renderedColumns ?? [];
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
     const total = visibleColumns.reduce((sum, col) => sum + extractMinTrackWidth(col.width), 0);
     return total > 0 ? `${Math.ceil(total)}px` : '100%';
-  }, [columns]);
+  }, [renderedColumns]);
 
   // The scroll viewport already gives both grids `min-width: 100%`.
   // Keep the explicit width definite so long cell content cannot make the
@@ -624,7 +704,7 @@ export const DataTable = <T,>({
         onMouseMove={handleMouseMove}
       >
         <TableHeader
-          columns={columns}
+          columns={renderedColumns}
           gridTemplateColumns={gridTemplateColumns}
           minTableWidth={tableWidth}
           isAllSelected={paginationEnabled ? pageIsAllSelected : isAllSelected}
@@ -633,6 +713,7 @@ export const DataTable = <T,>({
           onSort={onSort ? handleSort : undefined}
           sortState={activeSortState}
           renderColumnSettings={renderColumnSettings}
+          onReorderColumns={handleReorderColumns}
         />
 
         {/* Generation Row */}
@@ -650,7 +731,7 @@ export const DataTable = <T,>({
               <TableRow
                 key={itemId}
                 item={item}
-                columns={columns}
+                columns={renderedColumns}
                 gridTemplateColumns={gridTemplateColumns}
                 isSelected={selectedIds?.has(itemId)}
                 onRowClick={onRowClick}

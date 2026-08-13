@@ -235,9 +235,20 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 "[user]",
                 "private-title-sentinel",
                 "private-description-sentinel"
+        ).doesNotContain(
+                "serverContract",
+                "untrustedData",
+                "evidenceIndex",
+                "itemRef",
+                "contentHash",
+                "ruleCode"
         );
         assertThat(exchange.getValue().responseText())
-                .contains("configurable-evaluator-v1")
+                .contains("\"outcome\":\"COMPLIANT\"")
+                .doesNotContain("configurable-evaluator-v1")
+                .doesNotContain("itemRef")
+                .doesNotContain("contentHash")
+                .doesNotContain("ruleCode")
                 .doesNotContain("private-reasoning-sentinel");
         ArgumentCaptor<ValidatedSemanticStageResultWrite> write =
                 ArgumentCaptor.forClass(
@@ -275,7 +286,7 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
     }
 
     @Test
-    void sendsTheExactRunBoundProfileInstructionInsideTheServerEnvelope() {
+    void sendsTheExactRunBoundProfileInstructionAsTheSystemMessage() {
         ConfigurableEvaluatorTaskInput input = configurableInput();
         PushSemanticBatchAccess access = access(input);
         PushSemanticExecutionApprovalPort approvalPort =
@@ -494,7 +505,13 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         assertThat(envelope.userMessage())
                 .contains("private-title-sentinel")
                 .contains("private-description-sentinel")
-                .doesNotContain("EVALUATOR_PROMPT_MARKER");
+                .doesNotContain("EVALUATOR_PROMPT_MARKER")
+                .doesNotContain("serverContract")
+                .doesNotContain("untrustedData")
+                .doesNotContain("evidenceIndex")
+                .doesNotContain("itemRef")
+                .doesNotContain("contentHash")
+                .doesNotContain("ruleCode");
         assertThat(envelope.profileInstruction().promptDigest())
                 .isEqualTo(promptDigest);
         assertThat(secured.getValue().taskType())
@@ -599,8 +616,9 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         when(provider.execute(any(SecuredRequest.class)))
                 .thenReturn(Mono.just(
                         rawConfigurableProviderEnvelope().replace(
-                        "configurable-evaluator-v1",
-                        "unsupported-output-v1"
+                        "{\\\"results\\\"",
+                        "{\\\"unsupported-output-v1\\\":true,"
+                            + "\\\"results\\\""
                 )));
         PushSemanticExecutionApprovalGuard approvalGuard =
                 new PushSemanticExecutionApprovalGuard(approvalPort);
@@ -1190,7 +1208,7 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                   "created_at":"2026-07-29T04:00:30Z",
                   "message":{
                     "role":"assistant",
-                    "content":"{\\"schemaVersion\\":\\"configurable-evaluator-v1\\",\\"evaluatorGroup\\":\\"BRAND_LANGUAGE\\",\\"evaluatorVersion\\":\\"configured-language-clarity-v7\\",\\"results\\":[{\\"itemRef\\":\\"item-1\\",\\"contentHash\\":\\"%s\\",\\"ruleCode\\":\\"CHECK_LANGUAGE_CLARITY\\",\\"outcome\\":\\"COMPLIANT\\",\\"reasonCode\\":\\"RULE_COMPLIANT\\",\\"evidence\\":null,\\"rationaleCode\\":null,\\"abstainReason\\":null}]}",
+                    "content":"{\\"results\\":[{\\"outcome\\":\\"COMPLIANT\\",\\"reasonCode\\":\\"RULE_COMPLIANT\\",\\"evidence\\":null,\\"rationaleCode\\":null,\\"abstainReason\\":null}]}",
                     "thinking":"private-reasoning-sentinel"
                   },
                   "done_reason":"stop",
@@ -1202,7 +1220,7 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                   "eval_count":3,
                   "eval_duration":4
                 }
-                """.formatted(CONTENT_HASH);
+                """;
     }
 
     private static PushSemanticTaskContractRegistry taskContracts() {
