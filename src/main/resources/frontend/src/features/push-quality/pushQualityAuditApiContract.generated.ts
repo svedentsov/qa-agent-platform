@@ -498,7 +498,6 @@ export type PushEvaluatorVersionRefV1 = {
   policyDigest: string;
   evaluatorCode: string;
   evaluatorVersionId: string | null;
-  sourceTemplateVersionId: string | null;
   definitionDigest: string;
 };
 
@@ -532,7 +531,6 @@ export type PushEvaluatorActionV1 = {
 
 export type PushEvaluatorSummaryV1 = {
   evaluatorCode: string;
-  definitionOwnership: PushEvaluatorDefinitionOwnershipV1;
   lifecycleState: PushEvaluatorDefinitionLifecycleStateV1;
   definitionRevision: number;
   definitionEtag: string;
@@ -626,7 +624,7 @@ export type PushEvaluatorDetailV1 = {
 };
 
 export type PushEvaluatorCapabilityV1 = {
-  code: "READ_LIBRARY" | "VIEW_EVALUATOR_DETAIL" | "VIEW_EVALUATOR_USAGE" | "VIEW_RAW_EVALUATOR_PROMPT" | "CONFIGURE_EVALUATOR_IN_PROFILE" | "CREATE_EVALUATOR" | "EDIT_EVALUATOR" | "ARCHIVE_EVALUATOR" | "RESTORE_EVALUATOR" | "DELETE_EVALUATOR";
+  code: "READ_LIBRARY" | "VIEW_EVALUATOR_DETAIL" | "VIEW_EVALUATOR_USAGE" | "VIEW_RAW_EVALUATOR_PROMPT" | "CONFIGURE_EVALUATOR_IN_PROFILE";
   allowed: boolean;
   requiredPermission: string;
   reasonCode: string;
@@ -665,61 +663,6 @@ export type PushEvaluatorPromptModelBindingV1 = {
   bindingVersion: string;
 };
 
-export type PushEvaluatorPromptVersionSummaryV1 = {
-  evaluatorVersionId: string;
-  version: number;
-  baseVersionId: string | null;
-  sourceTemplateVersionId: string | null;
-  promptDigest: string;
-  qualityState: "NEEDS_CHECK" | "DEVELOPMENT_PASSED" | "CALIBRATED";
-  modelBinding: PushEvaluatorPromptModelBindingV1;
-  modelConfiguration: PushEvaluatorPromptModelConfigurationV1;
-  labels: Array<PushEvaluatorPromptVersionLabelV1>;
-  current: boolean;
-  createdBy: string;
-  createdAt: string;
-};
-
-export type PushEvaluatorPromptVersionHistoryV1 = {
-  contractVersion: "push-evaluator-prompt-contract-v2";
-  projectId: string;
-  evaluatorCode: string;
-  definitionRevision: number;
-  versions: Array<PushEvaluatorPromptVersionSummaryV1>;
-};
-
-export type PushEvaluatorPromptVersionV1 = {
-  contractVersion: "push-evaluator-prompt-contract-v2";
-  projectId: string;
-  evaluatorCode: string;
-  familyCode: string;
-  taskType: "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE";
-  definitionRevision: number;
-  evaluatorVersionId: string;
-  version: number;
-  baseVersionId: string | null;
-  sourceTemplateVersionId: string | null;
-  promptTemplate: string;
-  promptDigest: string;
-  qualityState: "NEEDS_CHECK" | "DEVELOPMENT_PASSED" | "CALIBRATED";
-  lintIssues: Array<PushProfilePromptLintIssue>;
-  protection: PushProfilePromptProtection;
-  modelBinding: PushEvaluatorPromptModelBindingV1;
-  modelConfiguration: PushEvaluatorPromptModelConfigurationV1;
-  runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
-  labels: Array<PushEvaluatorPromptVersionLabelV1>;
-  current: boolean;
-  createdBy: string;
-  createdAt: string;
-};
-
-export type UpdatePushEvaluatorPromptVersionRequestV1 = {
-  promptTemplate: string;
-  modelBinding: PushEvaluatorPromptModelBindingV1;
-  modelConfiguration?: PushEvaluatorPromptModelConfigurationV1;
-  runtimeConfiguration?: PushEvaluatorRuntimeConfigurationV1;
-};
-
 export type PushEvaluatorRuntimeConfigurationV1 = {
   configurationVersion: "push-configurable-evaluator-runtime-v1" | "push-configurable-evaluator-runtime-v2";
   mechanism: "LLM" | "DETERMINISTIC";
@@ -744,75 +687,7 @@ export type PushEvaluatorOutputConfigurationV1 = {
   scoreScale?: PushEvaluatorScoreScaleV1;
 };
 
-export type PushEvaluatorDefinitionOwnershipV1 = "PACKAGED" | "PROJECT";
-
 export type PushEvaluatorDefinitionLifecycleStateV1 = "DRAFT" | "ACTIVE" | "ARCHIVED";
-
-export type PushEvaluatorDefinitionActionV1 = {
-  code: "EDIT_METADATA" | "ACTIVATE" | "ARCHIVE" | "RESTORE" | "DELETE";
-  allowed: boolean;
-  reasonCode: string;
-};
-
-export type PushEvaluatorDeletionBlockersV1 = {
-  packaged: boolean;
-  notDraft: boolean;
-  hasPromptDefinition: boolean;
-  everBound: boolean;
-  everExecuted: boolean;
-  usageProjectionUnavailable: boolean;
-  activeDraftCount: number;
-  publishedProfileCount: number;
-  historicalPublishedProfileCount: number;
-};
-
-export type PushEvaluatorDefinitionV1 = {
-  contractVersion: "push-evaluator-definition-lifecycle-v1";
-  projectId: string;
-  evaluatorCode: string;
-  familyCode: string;
-  ownership: PushEvaluatorDefinitionOwnershipV1;
-  lifecycleState: PushEvaluatorDefinitionLifecycleStateV1;
-  restoreState?: PushEvaluatorDefinitionLifecycleStateV1 | null;
-  label: string;
-  description: string;
-  definitionRevision: number;
-  etag: string;
-  deletionBlockers: PushEvaluatorDeletionBlockersV1;
-  actions: Array<PushEvaluatorDefinitionActionV1>;
-  createdBy: string;
-  createdAt: string;
-  updatedBy: string;
-  updatedAt: string;
-  archivedBy?: string | null;
-  archivedAt?: string | null;
-  archiveReason?: string | null;
-};
-
-export type CreatePushEvaluatorDefinitionRequestV1 = {
-  evaluatorCode: string;
-  familyCode: string;
-  label: string;
-  description: string;
-};
-
-export type UpdatePushEvaluatorDefinitionRequestV1 = {
-  label: string;
-  description: string;
-};
-
-export type PushEvaluatorDefinitionReasonRequestV1 = {
-  reason: string;
-};
-
-export type PushEvaluatorDefinitionDeletionV1 = {
-  contractVersion: "push-evaluator-definition-lifecycle-v1";
-  projectId: string;
-  evaluatorCode: string;
-  deleted: true;
-  eventId: string;
-  occurredAt: string;
-};
 
 export type PushEvaluatorExecutionSummaryV1 = {
   projectId: string;
@@ -1072,10 +947,6 @@ export type PushEvaluatorPromptModelConfigurationV1 = {
 
 export type PushEvaluatorPromptVersionLabelV1 = "LATEST" | "PRODUCTION";
 
-export type MovePushEvaluatorPromptVersionLabelRequestV1 = {
-  versionId: string;
-};
-
 export type PushEvaluatorExecutionFindingV1 = {
   findingId: string;
   severity: string;
@@ -1267,11 +1138,6 @@ export type PushEvaluatorTemplateRendererConfigurationV1 = {
   anchorTemplate: string | null;
 };
 
-export type ImportPushEvaluatorTemplateVersionRequestV1 = {
-  templateVersionId: string;
-  baseEvaluatorVersionId?: string | null;
-};
-
 export type PushNumericScoreGroupBreakdownV1 = {
   groupId: string;
   label: string;
@@ -1351,18 +1217,6 @@ export type PushEvaluatorApplicabilityPolicyV1 = {
 };
 
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {
-  "activatePushEvaluatorDefinition": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/activate",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
-  "archivePushEvaluatorDefinition": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/archive",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
   "cancelPushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/cancel",
@@ -1381,27 +1235,9 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
-  "createInitialPushEvaluatorPromptVersion": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/prompt",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
   "createPushCorrectedExportV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/exports",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
-  "createPushEvaluatorDefinition": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
-  "createPushEvaluatorPromptVersion": {
-    "method": "PUT",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/prompt",
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
@@ -1416,12 +1252,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "path": "/api/v1/push-evaluations/{runId}",
     "requestMediaType": null,
     "responseMediaType": null
-  },
-  "deletePushEvaluatorDefinition": {
-    "method": "DELETE",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
   },
   "downloadPushAnnotatedExportV1": {
     "method": "GET",
@@ -1483,21 +1313,9 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
-  "getPushEvaluatorDefinition": {
-    "method": "GET",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/definition",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
   "getPushEvaluatorExecution": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions/{runId}",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
-  "getPushEvaluatorPromptVersion": {
-    "method": "GET",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/prompt",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1543,12 +1361,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
-  "importPushEvaluatorTemplateVersion": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
   "listPushEvaluationHistoryV1": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluations",
@@ -1567,12 +1379,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
-  "listPushEvaluatorPromptVersions": {
-    "method": "GET",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
   "listPushEvaluators": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluators",
@@ -1585,12 +1391,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
-  "movePushEvaluatorPromptVersionLabel": {
-    "method": "PUT",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/labels/{label}",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
   "pausePushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/pause",
@@ -1600,12 +1400,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "rescorePushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/rescore",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
-  "restorePushEvaluatorDefinition": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/restore",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1636,12 +1430,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "startPushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/start",
-    "requestMediaType": "application/json",
-    "responseMediaType": "application/json"
-  },
-  "updatePushEvaluatorDefinition": {
-    "method": "PATCH",
-    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}",
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },

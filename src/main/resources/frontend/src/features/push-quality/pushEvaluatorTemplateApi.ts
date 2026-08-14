@@ -32,7 +32,7 @@ export type PushEvaluatorTemplateEnvelope<T> = {
   etag: string;
 };
 
-const BASE = '/api/v1/push-evaluator-templates';
+const BASE = '/api/v1/push-evaluators';
 
 const readErrorPayload = async (response: Response): Promise<unknown> => {
   const text = await response.text();
@@ -52,7 +52,7 @@ const errorMessage = (payload: unknown, status: number): string => {
       if (typeof candidate === 'string' && candidate) return candidate;
     }
   }
-  return `Не удалось выполнить операцию с шаблоном: HTTP ${status}`;
+  return `Не удалось выполнить операцию с глобальной проверкой: HTTP ${status}`;
 };
 
 const request = async <T>(

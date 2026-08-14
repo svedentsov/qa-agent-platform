@@ -7,7 +7,7 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.Store
 import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorUsagePort;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
 import com.svedentsov.qa.shared.security.RequestIdentity;

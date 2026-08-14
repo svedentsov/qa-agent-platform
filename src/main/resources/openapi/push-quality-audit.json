@@ -16,6 +16,9 @@
   ],
   "tags": [
     {
+      "name": "Push Evaluator Templates"
+    },
+    {
       "name": "Push Quality Runs V1"
     },
     {
@@ -34,7 +37,7 @@
       "name": "Push Evaluator Library"
     },
     {
-      "name": "Push Evaluator Templates"
+      "name": "Push Evaluator Global Catalog"
     },
     {
       "name": "Push Quality Project Dictionaries"
@@ -2911,547 +2914,6 @@
         }
       }
     },
-    "/api/v1/push-evaluator-templates": {
-      "get": {
-        "operationId": "listPushEvaluatorTemplates",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateCatalogV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createPushEvaluatorTemplate",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePushEvaluatorTemplateRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}": {
-      "get": {
-        "operationId": "getPushEvaluatorTemplate",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}/versions/{versionId}": {
-      "get": {
-        "operationId": "getPushEvaluatorTemplateVersion",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}/preview": {
-      "post": {
-        "operationId": "previewPushEvaluatorTemplate",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreviewPushEvaluatorTemplateRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplatePreviewV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}/versions": {
-      "post": {
-        "operationId": "createPushEvaluatorTemplateVersion",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePushEvaluatorTemplateVersionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}/labels/{label}": {
-      "put": {
-        "operationId": "movePushEvaluatorTemplateLabel",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "label",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/PushEvaluatorPromptVersionLabelV1"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MovePushEvaluatorTemplateLabelRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/push-evaluator-templates/{evaluatorCode}/activate": {
-      "post": {
-        "operationId": "activatePushEvaluatorTemplate",
-        "tags": [
-          "Push Evaluator Templates"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActivatePushEvaluatorTemplateRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
     "/api/v1/push-evaluations/{runId}/pause": {
       "post": {
         "operationId": "pausePushEvaluationV1",
@@ -3716,79 +3178,6 @@
             "$ref": "#/components/responses/PushQualityError"
           }
         }
-      },
-      "post": {
-        "operationId": "createPushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePushEvaluatorDefinitionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
       }
     },
     "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}": {
@@ -3812,470 +3201,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PushEvaluatorDetailV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "patch": {
-        "operationId": "updatePushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePushEvaluatorDefinitionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deletePushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          },
-          {
-            "name": "reason",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 500
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionDeletionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/definition": {
-      "get": {
-        "operationId": "getPushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/archive": {
-      "post": {
-        "operationId": "archivePushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PushEvaluatorDefinitionReasonRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/activate": {
-      "post": {
-        "operationId": "activatePushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/restore": {
-      "post": {
-        "operationId": "restorePushEvaluatorDefinition",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorDefinitionV1"
                 }
               }
             }
@@ -4512,480 +3437,6 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions": {
-      "get": {
-        "operationId": "listPushEvaluatorPromptVersions",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionHistoryV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/prompt": {
-      "get": {
-        "operationId": "getPushEvaluatorPromptVersion",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "put": {
-        "operationId": "createPushEvaluatorPromptVersion",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePushEvaluatorPromptVersionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/prompt": {
-      "post": {
-        "operationId": "createInitialPushEvaluatorPromptVersion",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePushEvaluatorPromptVersionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports": {
-      "post": {
-        "operationId": "importPushEvaluatorTemplateVersion",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 200
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportPushEvaluatorTemplateVersionRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/labels/{label}": {
-      "put": {
-        "operationId": "movePushEvaluatorPromptVersionLabel",
-        "tags": [
-          "Push Evaluator Library"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/EvaluatorCode"
-          },
-          {
-            "name": "label",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/PushEvaluatorPromptVersionLabelV1"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MovePushEvaluatorPromptVersionLabelRequestV1"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionHistoryV1"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
     "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/usages": {
       "get": {
         "operationId": "getPushEvaluatorUsages",
@@ -5123,6 +3574,547 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PushEvaluatorCapabilitiesV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators": {
+      "get": {
+        "operationId": "listGlobalPushEvaluators",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateCatalogV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePushEvaluatorTemplateRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}": {
+      "get": {
+        "operationId": "getGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}/versions/{versionId}": {
+      "get": {
+        "operationId": "getGlobalPushEvaluatorVersion",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateVersionV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}/preview": {
+      "post": {
+        "operationId": "previewGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPushEvaluatorTemplateRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplatePreviewV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}/versions": {
+      "post": {
+        "operationId": "createGlobalPushEvaluatorVersion",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePushEvaluatorTemplateVersionRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateVersionV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}/labels/{label}": {
+      "put": {
+        "operationId": "moveGlobalPushEvaluatorLabel",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PushEvaluatorPromptVersionLabelV1"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePushEvaluatorTemplateLabelRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluators/{evaluatorCode}/activate": {
+      "post": {
+        "operationId": "activateGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivatePushEvaluatorTemplateRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTemplateDetailV1"
                 }
               }
             }
@@ -7677,11 +6669,6 @@
             "format": "uuid",
             "nullable": true
           },
-          "sourceTemplateVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "definitionDigest": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
@@ -7693,7 +6680,6 @@
           "policyDigest",
           "evaluatorCode",
           "evaluatorVersionId",
-          "sourceTemplateVersionId",
           "definitionDigest"
         ]
       },
@@ -7835,9 +6821,6 @@
             "type": "string",
             "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
           },
-          "definitionOwnership": {
-            "$ref": "#/components/schemas/PushEvaluatorDefinitionOwnershipV1"
-          },
           "lifecycleState": {
             "$ref": "#/components/schemas/PushEvaluatorDefinitionLifecycleStateV1"
           },
@@ -7925,7 +6908,6 @@
         },
         "required": [
           "evaluatorCode",
-          "definitionOwnership",
           "lifecycleState",
           "definitionRevision",
           "definitionEtag",
@@ -8276,12 +7258,7 @@
               "VIEW_EVALUATOR_DETAIL",
               "VIEW_EVALUATOR_USAGE",
               "VIEW_RAW_EVALUATOR_PROMPT",
-              "CONFIGURE_EVALUATOR_IN_PROFILE",
-              "CREATE_EVALUATOR",
-              "EDIT_EVALUATOR",
-              "ARCHIVE_EVALUATOR",
-              "RESTORE_EVALUATOR",
-              "DELETE_EVALUATOR"
+              "CONFIGURE_EVALUATOR_IN_PROFILE"
             ]
           },
           "allowed": {
@@ -8452,277 +7429,6 @@
           "bindingVersion"
         ]
       },
-      "PushEvaluatorPromptVersionSummaryV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "evaluatorVersionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "baseVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "sourceTemplateVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "promptDigest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "qualityState": {
-            "type": "string",
-            "enum": [
-              "NEEDS_CHECK",
-              "DEVELOPMENT_PASSED",
-              "CALIBRATED"
-            ]
-          },
-          "modelBinding": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelBindingV1"
-          },
-          "modelConfiguration": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelConfigurationV1"
-          },
-          "labels": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "$ref": "#/components/schemas/PushEvaluatorPromptVersionLabelV1"
-            }
-          },
-          "current": {
-            "type": "boolean"
-          },
-          "createdBy": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "evaluatorVersionId",
-          "version",
-          "baseVersionId",
-          "sourceTemplateVersionId",
-          "promptDigest",
-          "qualityState",
-          "modelBinding",
-          "modelConfiguration",
-          "labels",
-          "current",
-          "createdBy",
-          "createdAt"
-        ]
-      },
-      "PushEvaluatorPromptVersionHistoryV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "contractVersion": {
-            "type": "string",
-            "enum": [
-              "push-evaluator-prompt-contract-v2"
-            ]
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "evaluatorCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
-          },
-          "definitionRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "versions": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "$ref": "#/components/schemas/PushEvaluatorPromptVersionSummaryV1"
-            }
-          }
-        },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "evaluatorCode",
-          "definitionRevision",
-          "versions"
-        ]
-      },
-      "PushEvaluatorPromptVersionV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "contractVersion": {
-            "type": "string",
-            "enum": [
-              "push-evaluator-prompt-contract-v2"
-            ]
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "evaluatorCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
-          },
-          "familyCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
-          },
-          "taskType": {
-            "type": "string",
-            "enum": [
-              "CLAIM_EXTRACT",
-              "LANGUAGE_RELATION_EVALUATE",
-              "TONE_SAFETY_CLASSIFY",
-              "FINDING_VERIFY",
-              "CONFIGURABLE_EVALUATOR_EXECUTE"
-            ]
-          },
-          "definitionRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "evaluatorVersionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "baseVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "sourceTemplateVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "promptTemplate": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4000
-          },
-          "promptDigest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "qualityState": {
-            "type": "string",
-            "enum": [
-              "NEEDS_CHECK",
-              "DEVELOPMENT_PASSED",
-              "CALIBRATED"
-            ]
-          },
-          "lintIssues": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePromptLintIssue"
-            }
-          },
-          "protection": {
-            "$ref": "#/components/schemas/PushProfilePromptProtection"
-          },
-          "modelBinding": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelBindingV1"
-          },
-          "modelConfiguration": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelConfigurationV1"
-          },
-          "runtimeConfiguration": {
-            "$ref": "#/components/schemas/PushEvaluatorRuntimeConfigurationV1"
-          },
-          "labels": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "$ref": "#/components/schemas/PushEvaluatorPromptVersionLabelV1"
-            }
-          },
-          "current": {
-            "type": "boolean"
-          },
-          "createdBy": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "evaluatorCode",
-          "familyCode",
-          "taskType",
-          "definitionRevision",
-          "evaluatorVersionId",
-          "version",
-          "baseVersionId",
-          "sourceTemplateVersionId",
-          "promptTemplate",
-          "promptDigest",
-          "qualityState",
-          "lintIssues",
-          "protection",
-          "modelBinding",
-          "modelConfiguration",
-          "runtimeConfiguration",
-          "labels",
-          "current",
-          "createdBy",
-          "createdAt"
-        ]
-      },
-      "UpdatePushEvaluatorPromptVersionRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "promptTemplate": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4000
-          },
-          "modelBinding": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelBindingV1"
-          },
-          "modelConfiguration": {
-            "$ref": "#/components/schemas/PushEvaluatorPromptModelConfigurationV1"
-          },
-          "runtimeConfiguration": {
-            "$ref": "#/components/schemas/PushEvaluatorRuntimeConfigurationV1"
-          }
-        },
-        "required": [
-          "promptTemplate",
-          "modelBinding"
-        ]
-      },
       "PushEvaluatorRuntimeConfigurationV1": {
         "type": "object",
         "additionalProperties": false,
@@ -8853,309 +7559,12 @@
           "evidenceRequired"
         ]
       },
-      "PushEvaluatorDefinitionOwnershipV1": {
-        "type": "string",
-        "enum": [
-          "PACKAGED",
-          "PROJECT"
-        ]
-      },
       "PushEvaluatorDefinitionLifecycleStateV1": {
         "type": "string",
         "enum": [
           "DRAFT",
           "ACTIVE",
           "ARCHIVED"
-        ]
-      },
-      "PushEvaluatorDefinitionActionV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "EDIT_METADATA",
-              "ACTIVATE",
-              "ARCHIVE",
-              "RESTORE",
-              "DELETE"
-            ]
-          },
-          "allowed": {
-            "type": "boolean"
-          },
-          "reasonCode": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "allowed",
-          "reasonCode"
-        ]
-      },
-      "PushEvaluatorDeletionBlockersV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "packaged": {
-            "type": "boolean"
-          },
-          "notDraft": {
-            "type": "boolean"
-          },
-          "hasPromptDefinition": {
-            "type": "boolean"
-          },
-          "everBound": {
-            "type": "boolean"
-          },
-          "everExecuted": {
-            "type": "boolean"
-          },
-          "usageProjectionUnavailable": {
-            "type": "boolean"
-          },
-          "activeDraftCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "publishedProfileCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "historicalPublishedProfileCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "packaged",
-          "notDraft",
-          "hasPromptDefinition",
-          "everBound",
-          "everExecuted",
-          "usageProjectionUnavailable",
-          "activeDraftCount",
-          "publishedProfileCount",
-          "historicalPublishedProfileCount"
-        ]
-      },
-      "PushEvaluatorDefinitionV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "contractVersion": {
-            "type": "string",
-            "enum": [
-              "push-evaluator-definition-lifecycle-v1"
-            ]
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "evaluatorCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
-          },
-          "familyCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
-          },
-          "ownership": {
-            "$ref": "#/components/schemas/PushEvaluatorDefinitionOwnershipV1"
-          },
-          "lifecycleState": {
-            "$ref": "#/components/schemas/PushEvaluatorDefinitionLifecycleStateV1"
-          },
-          "restoreState": {
-            "$ref": "#/components/schemas/PushEvaluatorDefinitionLifecycleStateV1",
-            "nullable": true
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 2000
-          },
-          "definitionRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "etag": {
-            "type": "string"
-          },
-          "deletionBlockers": {
-            "$ref": "#/components/schemas/PushEvaluatorDeletionBlockersV1"
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushEvaluatorDefinitionActionV1"
-            }
-          },
-          "createdBy": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedBy": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "archivedBy": {
-            "type": "string",
-            "maxLength": 255,
-            "nullable": true
-          },
-          "archivedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "archiveReason": {
-            "type": "string",
-            "maxLength": 500,
-            "nullable": true
-          }
-        },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "evaluatorCode",
-          "familyCode",
-          "ownership",
-          "lifecycleState",
-          "label",
-          "description",
-          "definitionRevision",
-          "etag",
-          "deletionBlockers",
-          "actions",
-          "createdBy",
-          "createdAt",
-          "updatedBy",
-          "updatedAt"
-        ]
-      },
-      "CreatePushEvaluatorDefinitionRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "evaluatorCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{1,119}$",
-            "maxLength": 120
-          },
-          "familyCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{1,79}$",
-            "maxLength": 80
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "evaluatorCode",
-          "familyCode",
-          "label",
-          "description"
-        ]
-      },
-      "UpdatePushEvaluatorDefinitionRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "label",
-          "description"
-        ]
-      },
-      "PushEvaluatorDefinitionReasonRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "PushEvaluatorDefinitionDeletionV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "contractVersion": {
-            "type": "string",
-            "enum": [
-              "push-evaluator-definition-lifecycle-v1"
-            ]
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "evaluatorCode": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9_]{1,79}$"
-          },
-          "deleted": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "eventId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "occurredAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "contractVersion",
-          "projectId",
-          "evaluatorCode",
-          "deleted",
-          "eventId",
-          "occurredAt"
         ]
       },
       "PushEvaluatorExecutionSummaryV1": {
@@ -10403,19 +8812,6 @@
           "PRODUCTION"
         ]
       },
-      "MovePushEvaluatorPromptVersionLabelRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "versionId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "versionId"
-        ]
-      },
       "PushEvaluatorExecutionFindingV1": {
         "type": "object",
         "additionalProperties": false,
@@ -11333,24 +9729,6 @@
           "evidenceTemplate",
           "missingContextDecisions",
           "anchorTemplate"
-        ]
-      },
-      "ImportPushEvaluatorTemplateVersionRequestV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "templateVersionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "baseEvaluatorVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": [
-          "templateVersionId"
         ]
       },
       "PushNumericScoreGroupBreakdownV1": {

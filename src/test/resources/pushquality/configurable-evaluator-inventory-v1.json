@@ -31,7 +31,7 @@
       "requiredSymbols": [
         "public enum ExecutionMechanism",
         "public record RuntimeConfiguration(",
-        "public record EvaluatorPromptVersionView("
+        "public record ScoreScale("
       ]
     },
     {
@@ -110,7 +110,7 @@
       "path": "src/main/resources/openapi/push-evaluator-profile-v1.json",
       "requiredSymbols": [
         "PushEvaluatorProfileV1RequestedBinding",
-        "Exact immutable evaluator version selected by the profile.",
+        "Exact immutable global evaluator version selected by the profile.",
         "PushEvaluatorProfileV1EvaluatorBinding"
       ]
     },
@@ -129,9 +129,9 @@
       "layer": "FRONTEND",
       "path": "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
       "requiredSymbols": [
-        "catalog.data?.items",
-        "catalog.data?.facets.families",
-        "catalog.data?.facets.mechanisms"
+        "listPushEvaluatorTemplates",
+        "catalog.data?.templates",
+        "PushEvaluatorTemplateEditor"
       ]
     },
     {

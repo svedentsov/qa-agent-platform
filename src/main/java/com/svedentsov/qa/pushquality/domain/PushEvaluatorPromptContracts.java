@@ -2,26 +2,20 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Project-scoped evaluator-owned prompt contracts.
+ * Runtime prompt contracts owned by immutable global evaluator versions.
  *
- * <p>A profile may pin an exact evaluator version, but never owns or mutates
- * the prompt material represented here.</p>
+ * <p>A project profile only pins an exact global version and project-scoped
+ * reference inputs. It never owns, copies, or mutates prompt material.</p>
  */
 public final class PushEvaluatorPromptContracts {
 
-    public static final String CONTRACT_VERSION = "push-evaluator-prompt-contract-v2";
     private static final Pattern RULE_CODE = Pattern.compile(
         "[A-Z][A-Z0-9_]{1,119}"
     );
@@ -754,242 +748,6 @@ public final class PushEvaluatorPromptContracts {
             } else {
                 modelRef = bounded(modelRef, "modelRef", 200);
             }
-        }
-    }
-
-    /**
-     * Safe history row; raw prompt material is deliberately absent.
-     */
-    public record EvaluatorPromptVersionSummary(
-        UUID evaluatorVersionId,
-        int version,
-        UUID baseVersionId,
-        UUID sourceTemplateVersionId,
-        String promptDigest,
-        PromptQualityState qualityState,
-        ModelBinding modelBinding,
-        ModelConfiguration modelConfiguration,
-        Set<PromptVersionLabel> labels,
-        boolean current,
-        String createdBy,
-        Instant createdAt
-    ) {
-
-        public EvaluatorPromptVersionSummary {
-            Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
-            positive(version, "version");
-            promptDigest = hash(promptDigest, "promptDigest");
-            qualityState = Objects.requireNonNull(
-                qualityState,
-                "qualityState"
-            );
-            modelBinding = Objects.requireNonNull(
-                modelBinding,
-                "modelBinding"
-            );
-            modelConfiguration = Objects.requireNonNull(
-                modelConfiguration,
-                "modelConfiguration"
-            );
-            labels = Set.copyOf(Objects.requireNonNull(labels, "labels"));
-            if (current != labels.contains(PromptVersionLabel.LATEST)) {
-                throw new IllegalArgumentException(
-                    "LATEST label and current flag must match"
-                );
-            }
-            createdBy = bounded(createdBy, "createdBy", 255);
-            createdAt = Objects.requireNonNull(createdAt, "createdAt");
-        }
-
-        public EvaluatorPromptVersionSummary(
-            UUID evaluatorVersionId,
-            int version,
-            UUID baseVersionId,
-            String promptDigest,
-            PromptQualityState qualityState,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            Set<PromptVersionLabel> labels,
-            boolean current,
-            String createdBy,
-            Instant createdAt
-        ) {
-            this(
-                evaluatorVersionId, version, baseVersionId, null,
-                promptDigest, qualityState, modelBinding,
-                modelConfiguration, labels, current, createdBy, createdAt
-            );
-        }
-
-        public EvaluatorPromptVersionSummary(
-            UUID evaluatorVersionId,
-            int version,
-            UUID baseVersionId,
-            String promptDigest,
-            PromptQualityState qualityState,
-            ModelBinding modelBinding,
-            boolean current,
-            String createdBy,
-            Instant createdAt
-        ) {
-            this(
-                evaluatorVersionId, version, baseVersionId, null,
-                promptDigest, qualityState, modelBinding,
-                ModelConfiguration.DEFAULT,
-                current ? Set.of(
-                    PromptVersionLabel.LATEST,
-                    PromptVersionLabel.PRODUCTION
-                ) : Set.of(), current, createdBy, createdAt
-            );
-        }
-    }
-
-    /**
-     * Current or historical exact evaluator prompt version.
-     *
-     * <p>The ETag fences the mutable definition pointer. Saving edited text
-     * creates another immutable version and increments that revision.</p>
-     */
-    public record EvaluatorPromptVersionView(
-        String contractVersion,
-        UUID projectId,
-        String evaluatorCode,
-        String familyCode,
-        SemanticTaskType taskType,
-        long definitionRevision,
-        UUID evaluatorVersionId,
-        int version,
-        UUID baseVersionId,
-        UUID sourceTemplateVersionId,
-        String promptTemplate,
-        String promptDigest,
-        PromptQualityState qualityState,
-        List<EvaluatorPromptSlotLintIssue> lintIssues,
-        PromptProtection protection,
-        ModelBinding modelBinding,
-        ModelConfiguration modelConfiguration,
-        RuntimeConfiguration runtimeConfiguration,
-        Set<PromptVersionLabel> labels,
-        boolean current,
-        String createdBy,
-        Instant createdAt
-    ) {
-
-        public EvaluatorPromptVersionView {
-            contractVersion = bounded(
-                contractVersion,
-                "contractVersion",
-                80
-            );
-            if (!CONTRACT_VERSION.equals(contractVersion)) {
-                throw new IllegalArgumentException(
-                    "Evaluator prompt contract version is unsupported"
-                );
-            }
-            Objects.requireNonNull(projectId, "projectId");
-            evaluatorCode = PushEvaluatorPromptContracts.evaluatorCode(
-                evaluatorCode
-            );
-            familyCode = bounded(familyCode, "familyCode", 80)
-                .toUpperCase(java.util.Locale.ROOT);
-            if (!familyCode.matches("[A-Z][A-Z0-9_]{1,79}")) {
-                throw new IllegalArgumentException(
-                    "Evaluator prompt family is invalid"
-                );
-            }
-            taskType = Objects.requireNonNull(taskType, "taskType");
-            positive(definitionRevision, "definitionRevision");
-            Objects.requireNonNull(
-                evaluatorVersionId,
-                "evaluatorVersionId"
-            );
-            positive(version, "version");
-            promptTemplate = bounded(
-                promptTemplate,
-                "promptTemplate",
-                4_000
-            );
-            promptDigest = hash(promptDigest, "promptDigest");
-            qualityState = Objects.requireNonNull(
-                qualityState,
-                "qualityState"
-            );
-            lintIssues = List.copyOf(Objects.requireNonNull(
-                lintIssues,
-                "lintIssues"
-            ));
-            protection = Objects.requireNonNull(protection, "protection");
-            modelBinding = Objects.requireNonNull(
-                modelBinding,
-                "modelBinding"
-            );
-            modelConfiguration = Objects.requireNonNull(
-                modelConfiguration,
-                "modelConfiguration"
-            );
-            runtimeConfiguration = Objects.requireNonNull(
-                runtimeConfiguration,
-                "runtimeConfiguration"
-            );
-            labels = Set.copyOf(Objects.requireNonNull(labels, "labels"));
-            if (current != labels.contains(PromptVersionLabel.LATEST)) {
-                throw new IllegalArgumentException(
-                    "LATEST label and current flag must match"
-                );
-            }
-            createdBy = bounded(createdBy, "createdBy", 255);
-            createdAt = Objects.requireNonNull(createdAt, "createdAt");
-        }
-
-        @JsonIgnore
-        public String etag() {
-            return "\"push-evaluator-" + evaluatorCode
-                + "-" + definitionRevision + "\"";
-        }
-    }
-
-    public record EvaluatorPromptVersionHistory(
-        String contractVersion,
-        UUID projectId,
-        String evaluatorCode,
-        long definitionRevision,
-        List<EvaluatorPromptVersionSummary> versions
-    ) {
-
-        public EvaluatorPromptVersionHistory {
-            contractVersion = bounded(
-                contractVersion,
-                "contractVersion",
-                80
-            );
-            if (!CONTRACT_VERSION.equals(contractVersion)) {
-                throw new IllegalArgumentException(
-                    "Evaluator prompt contract version is unsupported"
-                );
-            }
-            Objects.requireNonNull(projectId, "projectId");
-            evaluatorCode = PushEvaluatorPromptContracts.evaluatorCode(
-                evaluatorCode
-            );
-            positive(definitionRevision, "definitionRevision");
-            versions = List.copyOf(Objects.requireNonNull(
-                versions,
-                "versions"
-            ));
-            if (versions.isEmpty()
-                || versions.stream().filter(
-                EvaluatorPromptVersionSummary::current
-            ).count() != 1) {
-                throw new IllegalArgumentException(
-                    "Evaluator prompt history must have one current version"
-                );
-            }
-        }
-
-        @JsonIgnore
-        public String etag() {
-            return "\"push-evaluator-" + evaluatorCode
-                + "-" + definitionRevision + "\"";
         }
     }
 

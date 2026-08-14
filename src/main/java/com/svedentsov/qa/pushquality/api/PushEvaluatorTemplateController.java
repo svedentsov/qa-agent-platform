@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplateService;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
@@ -37,11 +37,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Administrative API for global evaluator prompt templates.
+ * Administrative API for the one global evaluator catalog.
  */
 @RestController
-@RequestMapping("/api/v1/push-evaluator-templates")
-@Tag(name = "Push Evaluator Templates")
+@RequestMapping("/api/v1/push-evaluators")
+@Tag(name = "Push Evaluator Global Catalog")
 public final class PushEvaluatorTemplateController {
 
     private final PushEvaluatorTemplateService service;
@@ -52,7 +52,7 @@ public final class PushEvaluatorTemplateController {
         this.service = Objects.requireNonNull(service, "service");
     }
 
-    @Operation(operationId = "listPushEvaluatorTemplates")
+    @Operation(operationId = "listGlobalPushEvaluators")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<TemplateCatalog>> catalog() {
         return service.catalog().map(value -> ResponseEntity.ok()
@@ -60,7 +60,7 @@ public final class PushEvaluatorTemplateController {
             .body(value));
     }
 
-    @Operation(operationId = "createPushEvaluatorTemplate")
+    @Operation(operationId = "createGlobalPushEvaluator")
     @PostMapping(
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
@@ -83,7 +83,7 @@ public final class PushEvaluatorTemplateController {
             .map(value -> detailResponse(HttpStatus.CREATED, value));
     }
 
-    @Operation(operationId = "getPushEvaluatorTemplate")
+    @Operation(operationId = "getGlobalPushEvaluator")
     @GetMapping(
         value = "/{evaluatorCode}",
         produces = MediaType.APPLICATION_JSON_VALUE
@@ -95,7 +95,7 @@ public final class PushEvaluatorTemplateController {
             .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
-    @Operation(operationId = "getPushEvaluatorTemplateVersion")
+    @Operation(operationId = "getGlobalPushEvaluatorVersion")
     @GetMapping(
         value = "/{evaluatorCode}/versions/{versionId}",
         produces = MediaType.APPLICATION_JSON_VALUE
@@ -108,7 +108,7 @@ public final class PushEvaluatorTemplateController {
             .map(PushEvaluatorTemplateController::versionResponse);
     }
 
-    @Operation(operationId = "previewPushEvaluatorTemplate")
+    @Operation(operationId = "previewGlobalPushEvaluator")
     @PostMapping(
         value = "/{evaluatorCode}/preview",
         consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -128,7 +128,7 @@ public final class PushEvaluatorTemplateController {
                 .body(value));
     }
 
-    @Operation(operationId = "createPushEvaluatorTemplateVersion")
+    @Operation(operationId = "createGlobalPushEvaluatorVersion")
     @PostMapping(
         value = "/{evaluatorCode}/versions",
         consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -161,7 +161,7 @@ public final class PushEvaluatorTemplateController {
                 .body(value));
     }
 
-    @Operation(operationId = "movePushEvaluatorTemplateLabel")
+    @Operation(operationId = "moveGlobalPushEvaluatorLabel")
     @PutMapping(
         value = "/{evaluatorCode}/labels/{label}",
         consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -185,7 +185,7 @@ public final class PushEvaluatorTemplateController {
             .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
-    @Operation(operationId = "activatePushEvaluatorTemplate")
+    @Operation(operationId = "activateGlobalPushEvaluator")
     @PostMapping(
         value = "/{evaluatorCode}/activate",
         consumes = MediaType.APPLICATION_JSON_VALUE,

@@ -3,11 +3,6 @@ import type {
   QueryKey,
 } from '@tanstack/react-query';
 import type { NavigationPreparationRequest } from '../../hooks/useRouter';
-import { useUserStore } from '../../state/useUserStore';
-import {
-  canUseAdminControlPlane,
-  PERMISSIONS,
-} from '../iam/permissions/permissionSelectors';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { matchPushQualityRowNextRoute } from './pushQualityRowNextRoute';
 import { matchPushQualityRowRoute } from './pushQualityRowRoute';
@@ -438,123 +433,28 @@ const preparePersonalization = async (
 
 const prepareEvaluatorLibrary = async (
   queryClient: QueryClient,
-  route: PushQualityPreparedRoute,
-  projectId: string,
+  _route: PushQualityPreparedRoute,
+  _projectId: string,
 ): Promise<void> => {
-  if (!projectId) return;
-  const [api, templateApi, keys] = await Promise.all([
-    import('./pushEvaluatorApi'),
-    import('./pushEvaluatorTemplateApi'),
-    import('./pushQualityQueryKeys'),
-  ]);
-  const filters = {
-    lifecycle: 'CURRENT' as const,
-    sort: 'POLICY_ORDER' as const,
-    limit: 100,
-  };
-  const catalog = await ensureQuery(
+  const templateApi = await import('./pushEvaluatorTemplateApi');
+  await ensureQuery(
     queryClient,
-    keys.pushQualityKeys.evaluatorCatalog(projectId, filters),
-    () => api.listPushEvaluators(projectId, filters),
+    ['push-quality', 'global-evaluator-catalog'],
+    templateApi.listPushEvaluatorTemplates,
   );
-  const work: Array<Promise<unknown>> = [ensureQuery(
-    queryClient,
-    keys.pushQualityKeys.evaluatorCapabilities(projectId),
-    () => api.getPushEvaluatorCapabilities(projectId),
-  )];
-  const canManageTemplates = canUseAdminControlPlane(
-    useUserStore.getState().user,
-    PERMISSIONS.PUSH_QUALITY_PROMPT_EDIT,
-  );
-  if (canManageTemplates) {
-    work.push(ensureQuery(
-      queryClient,
-      ['push-evaluator-template-catalog'],
-      templateApi.listPushEvaluatorTemplates,
-    ));
-  }
-  const selectedCode = new URLSearchParams(route.search).get('peek') ?? '';
-  const selectedEvaluator = catalog?.items.find(
-    item => item.evaluatorCode === selectedCode,
-  );
-  if (selectedEvaluator) {
-    const requestedVersion = new URLSearchParams(route.search)
-      .get('policyVersion') ?? '';
-    work.push(
-      ensureQuery(
-        queryClient,
-        keys.pushQualityKeys.evaluatorDetail(
-          projectId,
-          selectedCode,
-          requestedVersion || 'current',
-        ),
-        () => requestedVersion
-          ? api.getPushEvaluatorVersion(projectId, selectedCode, requestedVersion)
-          : api.getPushEvaluator(projectId, selectedCode),
-      ),
-      ensureQuery(
-        queryClient,
-        keys.pushQualityKeys.evaluatorDefinition(projectId, selectedCode),
-        () => api.getPushEvaluatorDefinition(projectId, selectedCode),
-      ),
-      ensureQuery(
-        queryClient,
-        keys.pushQualityKeys.evaluatorUsage(projectId, selectedCode),
-        () => api.getPushEvaluatorUsages(projectId, selectedCode),
-      ),
-    );
-    if (canManageTemplates) {
-      work.push(ensureQuery(
-        queryClient,
-        keys.pushQualityKeys.evaluatorPromptVersions(projectId, selectedCode),
-        () => api.listPushEvaluatorPromptVersions(projectId, selectedCode),
-      ));
-    }
-  }
-  await Promise.all(work);
 };
 
 const prepareEvaluatorDetail = async (
   queryClient: QueryClient,
-  projectId: string,
-  evaluatorCode: string,
+  _projectId: string,
+  _evaluatorCode: string,
 ): Promise<void> => {
-  if (!projectId || !evaluatorCode) return;
-  const [api, keys] = await Promise.all([
-    import('./pushEvaluatorApi'),
-    import('./pushQualityQueryKeys'),
-  ]);
-  await Promise.all([
-    ensureQuery(
-      queryClient,
-      keys.pushQualityKeys.evaluatorDetail(projectId, evaluatorCode, 'current'),
-      () => api.getPushEvaluator(projectId, evaluatorCode),
-    ),
-    ensureQuery(
-      queryClient,
-      keys.pushQualityKeys.evaluatorCapabilities(projectId),
-      () => api.getPushEvaluatorCapabilities(projectId),
-    ),
-    ensureQuery(
-      queryClient,
-      keys.pushQualityKeys.evaluatorDefinition(projectId, evaluatorCode),
-      () => api.getPushEvaluatorDefinition(projectId, evaluatorCode),
-    ),
-    ensureQuery(
-      queryClient,
-      keys.pushQualityKeys.evaluatorUsage(projectId, evaluatorCode),
-      () => api.getPushEvaluatorUsages(projectId, evaluatorCode),
-    ),
-    ensureQuery(
-      queryClient,
-      keys.pushQualityKeys.evaluatorExecutions(projectId, evaluatorCode, {
-        limit: 100,
-      }),
-      () => api.listPushEvaluatorExecutions(projectId, evaluatorCode, {
-        limit: 100,
-      }),
-    ),
-  ]);
+  const templateApi = await import('./pushEvaluatorTemplateApi');
+  await ensureQuery(
+    queryClient,
+    ['push-quality', 'global-evaluator-catalog'],
+    templateApi.listPushEvaluatorTemplates,
+  );
 };
 
 const prepareAudits = async (

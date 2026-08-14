@@ -163,10 +163,8 @@ class PushProfileApiContractArchitectureTest {
         OpenAPI openApi = parsedV1();
         Schema<?> summary = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorSummaryV1");
-        Schema<?> prompt = openApi.getComponents().getSchemas()
-                .get("PushEvaluatorPromptVersionV1");
-        Schema<?> definition = openApi.getComponents().getSchemas()
-                .get("PushEvaluatorDefinitionV1");
+        Schema<?> globalVersion = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorTemplateVersionV1");
         Schema<?> facets = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorFacetsV1");
         Schema<?> capability = openApi.getComponents().getSchemas()
@@ -178,18 +176,21 @@ class PushProfileApiContractArchitectureTest {
                 .getPattern()).isEqualTo("^[A-Z][A-Z0-9_]{0,119}$");
         assertThat(summary.getProperties().get("familyCode").getEnum())
                 .isNull();
-        assertThat(prompt.getProperties().get("familyCode").getEnum())
+        assertThat(globalVersion.getProperties().get("familyCode").getEnum())
                 .isNull();
-        assertThat(prompt.getProperties().get("taskType").getEnum())
-                .containsExactly(
-                        "CLAIM_EXTRACT",
-                        "LANGUAGE_RELATION_EVALUATE",
-                        "TONE_SAFETY_CLASSIFY",
-                        "FINDING_VERIFY",
-                        "CONFIGURABLE_EVALUATOR_EXECUTE"
+        assertThat(globalVersion.getProperties())
+                .containsKeys(
+                        "versionId",
+                        "baseVersionId",
+                        "content",
+                        "compiledPrompt",
+                        "runtimeConfiguration"
+                )
+                .doesNotContainKeys(
+                        "projectId",
+                        "sourceTemplateVersionId",
+                        "ownership"
                 );
-        assertThat(definition.getProperties().get("familyCode"))
-                .isNotNull();
         assertThat(evaluatorCode.getPattern())
                 .isEqualTo("^[A-Z][A-Z0-9_]{1,119}$");
         assertThat(summary.getProperties()).doesNotContainKeys(
@@ -197,8 +198,6 @@ class PushProfileApiContractArchitectureTest {
                 "policyGroup",
                 "profileGroup"
         );
-        assertThat(definition.getProperties())
-                .doesNotContainKey("implementationKey");
         assertThat(facets.getProperties()).containsKey("families")
                 .doesNotContainKeys("policyGroups", "profileGroups");
         assertThat(summary.getProperties())
@@ -208,44 +207,39 @@ class PushProfileApiContractArchitectureTest {
         assertThat(((Schema<?>) capability.getProperties().get("code"))
                 .getEnum().stream().map(String::valueOf).toList())
                 .doesNotContain("RUN_EVALUATOR_DEVELOPMENT_CHECK");
-        assertThat(((Schema<?>) definition.getProperties().get(
-                "evaluatorCode"
-        )).getPattern()).isEqualTo("^[A-Z][A-Z0-9_]{0,119}$");
+        assertThat(openApi.getComponents().getSchemas()).doesNotContainKeys(
+                "PushEvaluatorPromptVersionV1",
+                "PushEvaluatorDefinitionV1",
+                "PushEvaluatorDefinitionOwnershipV1"
+        );
         assertThat(openApi.getPaths().keySet()).contains(
-                "/api/v1/projects/{projectId}/push-evaluators/"
-                        + "{evaluatorCode}/prompt",
-                "/api/v1/projects/{projectId}/push-evaluators/"
-                        + "{evaluatorCode}/activate",
-                "/api/v1/projects/{projectId}/push-evaluators/"
-                        + "{evaluatorCode}/template-imports"
+                "/api/v1/push-evaluators",
+                "/api/v1/push-evaluators/{evaluatorCode}",
+                "/api/v1/push-evaluators/{evaluatorCode}/versions/"
+                        + "{versionId}"
         );
     }
 
     @Test
-    void evaluatorTemplateImportPinsExactImmutableVersionsAndProvenance() {
+    void evaluatorTemplateImportAndProjectAuthoringAreAbsent() {
         OpenAPI openApi = parsedV1();
-        Schema<?> request = openApi.getComponents().getSchemas()
-                .get("ImportPushEvaluatorTemplateVersionRequestV1");
-        Schema<?> promptVersion = openApi.getComponents().getSchemas()
-                .get("PushEvaluatorPromptVersionV1");
         Schema<?> versionRef = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorVersionRefV1");
-        String path = "/api/v1/projects/{projectId}/push-evaluators/"
-                + "{evaluatorCode}/template-imports";
 
-        assertThat(request.getAdditionalProperties()).isEqualTo(false);
-        assertThat(request.getRequired()).containsExactly("templateVersionId");
-        assertThat(request.getProperties())
-                .containsKeys("templateVersionId", "baseEvaluatorVersionId");
-        assertThat(promptVersion.getRequired())
-                .contains("sourceTemplateVersionId");
         assertThat(versionRef.getRequired())
-                .contains("sourceTemplateVersionId");
-        assertThat(openApi.getPaths().get(path).getPost().getOperationId())
-                .isEqualTo("importPushEvaluatorTemplateVersion");
-        assertThat(openApi.getPaths().get(path).getPost().getParameters())
-                .extracting(parameter -> parameter.getName())
-                .contains("If-Match", "Idempotency-Key");
+                .contains("evaluatorVersionId", "policyVersion")
+                .doesNotContain("sourceTemplateVersionId");
+        assertThat(openApi.getPaths().keySet()).noneMatch(path ->
+                path.contains("/template-imports")
+                        || path.contains("/projects/{projectId}/push-evaluators/")
+                        && (path.endsWith("/{evaluatorCode}/prompt")
+                        || path.endsWith("/{evaluatorCode}/activate"))
+        );
+        assertThat(openApi.getComponents().getSchemas()).doesNotContainKeys(
+                "ImportPushEvaluatorTemplateVersionRequestV1",
+                "CreatePushEvaluatorDefinitionRequestV1",
+                "UpdatePushEvaluatorDefinitionRequestV1"
+        );
     }
 
     @Test
@@ -475,9 +469,8 @@ class PushProfileApiContractArchitectureTest {
     private static List<Class<?>> evaluatorV1Controllers() {
         return List.of(
                 PushEvaluatorCatalogController.class,
-                PushEvaluatorDefinitionController.class,
                 PushEvaluatorExecutionHistoryController.class,
-                PushEvaluatorPromptVersionController.class
+                PushEvaluatorTemplateController.class
         );
     }
 
@@ -487,25 +480,29 @@ class PushProfileApiContractArchitectureTest {
             Method method
     ) {
         if (method.isAnnotationPresent(GetMapping.class)) {
-            paths.add(prefix + method.getAnnotation(GetMapping.class)
-                    .value()[0]);
+            paths.add(prefix + firstPath(
+                    method.getAnnotation(GetMapping.class).value()));
         }
         if (method.isAnnotationPresent(PostMapping.class)) {
-            paths.add(prefix + method.getAnnotation(PostMapping.class)
-                    .value()[0]);
+            paths.add(prefix + firstPath(
+                    method.getAnnotation(PostMapping.class).value()));
         }
         if (method.isAnnotationPresent(PatchMapping.class)) {
-            paths.add(prefix + method.getAnnotation(PatchMapping.class)
-                    .value()[0]);
+            paths.add(prefix + firstPath(
+                    method.getAnnotation(PatchMapping.class).value()));
         }
         if (method.isAnnotationPresent(PutMapping.class)) {
-            paths.add(prefix + method.getAnnotation(PutMapping.class)
-                    .value()[0]);
+            paths.add(prefix + firstPath(
+                    method.getAnnotation(PutMapping.class).value()));
         }
         if (method.isAnnotationPresent(DeleteMapping.class)) {
-            paths.add(prefix + method.getAnnotation(DeleteMapping.class)
-                    .value()[0]);
+            paths.add(prefix + firstPath(
+                    method.getAnnotation(DeleteMapping.class).value()));
         }
+    }
+
+    private static String firstPath(String[] values) {
+        return values.length == 0 ? "" : values[0];
     }
 
     private static List<String> enumValues(Schema<?> schema) {

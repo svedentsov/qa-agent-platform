@@ -100,7 +100,8 @@ class PushConfigurableEvaluatorArchitectureTest {
         assertThat(fieldNames(requested.path("properties")))
             .containsExactlyInAnyOrder(
                 "evaluatorCode",
-                "evaluatorVersionId"
+                "evaluatorVersionId",
+                "referenceBindings"
             );
         assertThat(requested.at("/properties/evaluatorCode/type").asText())
             .isEqualTo("string");
@@ -271,11 +272,16 @@ class PushConfigurableEvaluatorArchitectureTest {
             )
             .doesNotContain("const CHECK_TYPES", "TOV_");
         assertThat(libraryWorkspace).contains(
-                "catalog.data?.items",
-                "catalog.data?.facets.families",
-                "catalog.data?.facets.mechanisms"
+                "listPushEvaluatorTemplates",
+                "catalog.data?.templates",
+                "PushEvaluatorTemplateEditor"
             )
-            .doesNotContain("const TOV", "TOV_");
+            .doesNotContain(
+                "const TOV",
+                "TOV_",
+                "listPushEvaluatorPromptVersions",
+                "sourceTemplateVersionId"
+            );
     }
 
     @Test
@@ -422,8 +428,31 @@ class PushConfigurableEvaluatorArchitectureTest {
             "bootstrap/ru-v1/tov-visible-text-clause-catalog-ru-v1.json"
         )).doesNotExist();
 
-        String provisioner = read(application.resolve(
+        assertThat(application.resolve(
             "PushEvaluatorSeedProvisioner.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorDefinitionService.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorPromptVersionService.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorDefinitionPort.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorPromptVersionPort.java"
+        )).doesNotExist();
+        assertThat(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/infrastructure/"
+                + "PostgresPushEvaluatorDefinitionRepository.java"
+        )).doesNotExist();
+        assertThat(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/infrastructure/"
+                + "PostgresPushEvaluatorPromptVersionRepository.java"
+        )).doesNotExist();
+        String globalPromptResolver = read(application.resolve(
+            "PushGlobalEvaluatorPromptMaterialResolver.java"
         ));
         assertThat(application.resolve(
             "PushProfilePromptCompiler.java"
@@ -469,15 +498,15 @@ class PushConfigurableEvaluatorArchitectureTest {
                 + "configuration.sql"
         ));
 
-        assertThat(provisioner).contains(
-                "templates.listDefinitions()",
-                ".findProduction(",
-                "sourceTemplateVersionId"
+        assertThat(globalPromptResolver)
+            .contains(
+                "evaluators.findVersion(code, evaluatorVersionId)",
+                "global-evaluator-version:"
             )
             .doesNotContain(
-                "PushSemanticRulePromptCardRegistry",
-                "PushEvaluatorSeedCatalog",
-                "builtInPrompt"
+                "sourceTemplateVersionId",
+                "PushEvaluatorSeedProvisioner",
+                "findProduction("
             );
         assertThat(promptLint)
             .contains("Server-owned structural and security lint")

@@ -28,8 +28,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageR
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageKind;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.VersionRef;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.OwnershipKind;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Applicability;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.MissingContextOutcome;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.OutcomeMapping;
@@ -378,7 +377,6 @@ public final class PushEvaluatorCatalogService {
         boolean reference = !requiredReferences.isEmpty();
         return new EvaluatorSummary(
             definition.evaluatorCode(),
-            OwnershipKind.PACKAGED,
             definition.lifecycleState(),
             definition.definitionRevision(),
             definitionEtag(definition),
@@ -555,7 +553,6 @@ public final class PushEvaluatorCatalogService {
             definition.evaluatorCode(),
             version.map(StoredTemplateVersion::versionId)
                 .orElse(null),
-            null,
             definitionDigest(definition, version)
         );
     }

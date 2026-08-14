@@ -9,7 +9,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .EvaluatorPromptLineage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;

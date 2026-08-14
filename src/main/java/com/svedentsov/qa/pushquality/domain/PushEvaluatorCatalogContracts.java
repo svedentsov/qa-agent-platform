@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.OwnershipKind;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Applicability;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.MissingContextOutcome;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.OutcomeMapping;
@@ -86,7 +85,6 @@ public final class PushEvaluatorCatalogContracts {
         String policyDigest,
         String evaluatorCode,
         UUID evaluatorVersionId,
-        UUID sourceTemplateVersionId,
         String definitionDigest
     ) {
 
@@ -288,7 +286,6 @@ public final class PushEvaluatorCatalogContracts {
 
     public record EvaluatorSummary(
         String evaluatorCode,
-        OwnershipKind definitionOwnership,
         LifecycleState lifecycleState,
         long definitionRevision,
         String definitionEtag,
@@ -312,10 +309,6 @@ public final class PushEvaluatorCatalogContracts {
 
         public EvaluatorSummary {
             evaluatorCode = machineCode(evaluatorCode, "evaluatorCode");
-            definitionOwnership = Objects.requireNonNull(
-                definitionOwnership,
-                "definitionOwnership"
-            );
             lifecycleState = Objects.requireNonNull(
                 lifecycleState,
                 "lifecycleState"

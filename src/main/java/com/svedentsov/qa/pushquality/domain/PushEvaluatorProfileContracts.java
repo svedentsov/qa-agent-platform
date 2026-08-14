@@ -153,8 +153,8 @@ public final class PushEvaluatorProfileContracts {
 
     /**
      * Raw-text-free composite prompt identity for a configurable evaluator plan.
-     * The actual prompt bytes remain evaluator-owned and
-     * are read only across the encrypted evaluator-artifact boundary.  This
+     * The actual prompt text remains owned by the exact immutable global
+     * evaluator version and is never copied into project storage. This
      * record pins the complete selected evaluator set and the digest of the
      * material compiled from those exact versions.
      */

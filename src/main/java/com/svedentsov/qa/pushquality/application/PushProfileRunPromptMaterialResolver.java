@@ -139,7 +139,7 @@ public final class PushProfileRunPromptMaterialResolver {
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
             )
-            .map(PushEvaluatorPromptMaterialResolver
+            .map(PushGlobalEvaluatorPromptMaterialResolver
                 .ResolvedEvaluatorPrompt::instruction);
     }
 

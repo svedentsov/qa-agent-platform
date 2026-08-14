@@ -32,11 +32,6 @@ const passwordPath = resolve(
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const promptPasswordPath = resolve(
-  repositoryRoot,
-  '.secrets',
-  'push-quality-e2e-user-b-password',
-);
 const adminPasswordPath = resolve(
   repositoryRoot,
   '.secrets',
@@ -63,8 +58,6 @@ type EvaluatorSummary = {
   versionRef: { evaluatorVersionId: string | null };
 };
 
-let createdLifecycleEvaluator: EvaluatorSummary | null = null;
-
 type EvaluatorCatalog = {
   contractVersion: string;
   items: EvaluatorSummary[];
@@ -75,15 +68,6 @@ type EvaluatorTemplateCatalog = {
     evaluatorCode: string;
     productionVersionId: string | null;
   }>;
-};
-
-type ImportedEvaluatorPromptVersion = {
-  evaluatorVersionId: string;
-  version: number;
-  definitionRevision: number;
-  sourceTemplateVersionId: string;
-  promptTemplate: string;
-  promptDigest: string;
 };
 
 const escapeRegExp = (value: string): string => (
@@ -150,37 +134,34 @@ const semanticEvaluator = async (
   return selected;
 };
 
-const openEvaluatorPeek = async (
+const openEvaluatorEditor = async (
   page: Page,
   evaluator: EvaluatorSummary,
 ): Promise<void> => {
   await page.getByRole('searchbox', { name: 'Поиск проверок' })
     .fill(evaluator.evaluatorCode);
-  const table = page.getByRole('table', { name: 'Проверки' });
-  const row = table.getByRole('row').filter({
+  const item = page.getByRole('button').filter({
     has: page.getByText(evaluator.evaluatorCode, { exact: true }),
   });
-  await expect(row).toHaveCount(1);
-  const focusCell = row.locator('[role="cell"][tabindex="0"]');
-  await focusCell.focus();
+  await expect(item).toHaveCount(1);
+  await item.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(
     `(?:\\?|&)peek=${escapeRegExp(evaluator.evaluatorCode)}(?:&|$)`,
   ));
-  await expect(page.getByRole('dialog', { name: evaluator.label })).toBeVisible();
+  await expect(page.getByRole('region', {
+    name: 'Редактор глобальной проверки',
+  })).toBeVisible();
 };
 
-const evaluatorPromptResponse = (
+const evaluatorTemplateVersionResponse = (
   response: Response,
-  scopedProjectId: string,
   evaluatorCode: string,
 ): boolean => {
-  const prefix = `/api/v1/projects/${scopedProjectId}/push-evaluators/`
-    + `${encodeURIComponent(evaluatorCode)}/versions/`;
-  const path = new URL(response.url()).pathname;
-  return response.request().method() === 'PUT'
-    && path.startsWith(prefix)
-    && path.endsWith('/prompt');
+  const path = `/api/v1/push-evaluators/`
+    + `${encodeURIComponent(evaluatorCode)}/versions`;
+  return response.request().method() === 'POST'
+    && new URL(response.url()).pathname === path;
 };
 
 async function waitForPushAuditCompletion(
@@ -230,32 +211,27 @@ test.skip(
   'Set PUSH_QUALITY_E2E_ENABLED=true after provisioning the 8080 contour.',
 );
 
-test('the v1 evaluator library navigates to a generic detail and persists a prompt version', async ({
+test('the global evaluator catalog persists one immutable global version chain', async ({
   page,
   baseURL,
 }) => {
   expect(baseURL).toBe(expectedBaseUrl);
   expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
-  await login(page, 'pcqg-e2e-user-b', promptPasswordPath);
+  await login(page, 'pcqg-e2e-admin', adminPasswordPath);
   const evaluator = await semanticEvaluator(page, promptProjectId);
 
   await page.goto(
     `/ai-agent-testing/push-quality/evaluators?projectId=${promptProjectId}`,
   );
-  await expect(page.getByRole('table', { name: 'Проверки' })).toBeVisible();
-  await openEvaluatorPeek(page, evaluator);
-
-  const peek = page.getByRole('dialog', { name: evaluator.label });
-  await expect(peek).toContainText(evaluator.evaluatorCode);
-  await expect(peek).not.toContainText(/chain.of.thought|provider payload/i);
-  await expect(page.getByRole('button', {
-    name: 'Открыть слой в новой вкладке',
-  })).toBeVisible();
-
-  const prompt = page.getByRole('textbox', {
-    name: 'Prompt выбранной проверки',
+  await openEvaluatorEditor(page, evaluator);
+  const editor = page.getByRole('region', {
+    name: 'Редактор глобальной проверки',
   });
-  await expect(prompt).toBeVisible();
+  await expect(editor).toContainText(evaluator.evaluatorCode);
+  await expect(editor).not.toContainText(/chain.of.thought|provider payload/i);
+
+  const objective = page.getByRole('textbox', { name: 'Цель проверки' });
+  await expect(objective).toBeVisible();
   const profileMutations: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
@@ -267,93 +243,69 @@ test('the v1 evaluator library navigates to a generic detail and persists a prom
     }
   });
 
-  const originalPrompt = (await prompt.inputValue()).replace(
-    /(?:\n\nE2E generic prompt round-trip \d+\.)+$/u,
+  const originalObjective = (await objective.inputValue()).replace(
+    /(?:\n\nE2E global catalog round-trip \d+\.)+$/u,
     '',
   );
-  const marker = `\n\nE2E generic prompt round-trip ${Date.now()}.`;
-  const expectedPrompt = `${originalPrompt}${marker}`;
-  await prompt.fill(expectedPrompt);
+  const marker = `\n\nE2E global catalog round-trip ${Date.now()}.`;
+  const expectedObjective = `${originalObjective}${marker}`;
+  await objective.fill(expectedObjective);
 
   const saveResponse = page.waitForResponse(response => (
-    evaluatorPromptResponse(response, promptProjectId, evaluator.evaluatorCode)
+    evaluatorTemplateVersionResponse(response, evaluator.evaluatorCode)
   ));
   await page.getByRole('button', {
-    name: 'Сохранить как новую версию',
+    name: 'Создать новую версию',
   }).click();
   const saved = await saveResponse;
   expect(saved.status()).toBe(201);
   expect(saved.request().postDataJSON()).toMatchObject({
-    promptTemplate: expectedPrompt,
+    content: { objective: expectedObjective },
+    runtimeConfiguration: {
+      configurationVersion: 'push-configurable-evaluator-runtime-v2',
+    },
   });
-  expect(saved.request().postDataJSON()).toHaveProperty('runtimeConfiguration');
-  expect(saved.request().postDataJSON()).not.toHaveProperty('rawPrompt');
-  await expect(peek).toContainText('Создана неизменяемая версия');
+  expect(saved.request().postDataJSON()).not.toHaveProperty('projectId');
+  await expect(editor).toContainText('Создана неизменяемая версия');
   expect(profileMutations).toEqual([]);
 
   await page.reload();
-  await expect(page.getByRole('dialog', { name: evaluator.label })).toBeVisible();
-  const reloadedPrompt = page.getByRole('textbox', {
-    name: 'Prompt выбранной проверки',
+  await expect(page.getByRole('region', {
+    name: 'Редактор глобальной проверки',
+  })).toBeVisible();
+  const reloadedObjective = page.getByRole('textbox', {
+    name: 'Цель проверки',
   });
-  await expect(reloadedPrompt).toHaveValue(expectedPrompt);
+  await expect(reloadedObjective).toHaveValue(expectedObjective);
 
-  await reloadedPrompt.fill(originalPrompt);
+  await reloadedObjective.fill(originalObjective);
   const restoreResponse = page.waitForResponse(response => (
-    evaluatorPromptResponse(response, promptProjectId, evaluator.evaluatorCode)
+    evaluatorTemplateVersionResponse(response, evaluator.evaluatorCode)
   ));
   await page.getByRole('button', {
-    name: 'Сохранить как новую версию',
+    name: 'Создать новую версию',
   }).click();
   expect((await restoreResponse).status()).toBe(201);
-  await expect(page.getByRole('dialog', { name: evaluator.label }))
+  await expect(page.getByRole('region', { name: 'Редактор глобальной проверки' }))
     .toContainText('Создана неизменяемая версия');
   expect(profileMutations).toEqual([]);
-
-  await page.goto(
-    `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(
-      evaluator.evaluatorCode,
-    )}?projectId=${promptProjectId}`,
-  );
-  await expect(page.getByRole('heading', {
-    name: evaluator.label,
-    level: 1,
-  })).toBeVisible();
-  await page.getByRole('button', { name: 'В библиотеку' }).click();
-  await expect(page).toHaveURL(
-    `/ai-agent-testing/push-quality/evaluators?projectId=${promptProjectId}`,
-  );
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('the generic evaluator peek preserves keyboard focus, narrow layout and a11y', async ({
+test('the global evaluator catalog supports keyboard selection, narrow layout and a11y', async ({
   page,
 }) => {
   expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, 'pcqg-e2e-user-b', promptPasswordPath);
+  await login(page, 'pcqg-e2e-admin', adminPasswordPath);
   const evaluator = await semanticEvaluator(page, promptProjectId);
   await page.goto(
     `/ai-agent-testing/push-quality/evaluators?projectId=${promptProjectId}`,
   );
 
-  const projectPanelToggle = page.getByRole('button', {
-    name: 'Скрыть список проектов',
-  });
-  await expect(projectPanelToggle).toBeVisible();
-  await projectPanelToggle.click();
-  await expect(page.locator('[data-sidebar-layout-content="true"]')).toBeVisible();
-  await openEvaluatorPeek(page, evaluator);
-
-  const peek = page.getByRole('dialog', { name: evaluator.label });
-  await expect(page.getByRole('button', { name: 'Закрыть панель' })).toBeFocused();
-  await expect(peek).toHaveCSS('width', '390px');
-  await expect.poll(async () => (
-    Math.round((await peek.boundingBox())?.x ?? -1)
-  )).toBe(0);
-  await expect.poll(async () => (
-    Math.round((await peek.boundingBox())?.width ?? -1)
-  )).toBe(390);
+  await openEvaluatorEditor(page, evaluator);
+  await expect(page.getByRole('region', {
+    name: 'Редактор глобальной проверки',
+  })).toBeVisible();
 
   const accessibility = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
@@ -365,155 +317,6 @@ test('the generic evaluator peek preserves keyboard focus, narrow layout and a11
     document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
   ))).toBe(false);
 
-  const evaluatorRow = page.getByRole('table', { name: 'Проверки' })
-    .getByRole('row').filter({
-      has: page.getByText(evaluator.evaluatorCode, { exact: true }),
-    });
-  const evaluatorFocusCell = evaluatorRow.locator('[role="cell"][tabindex="0"]');
-  await page.keyboard.press('Escape');
-  await expect(peek).toBeHidden();
-  await expect(page).not.toHaveURL(/(?:\?|&)peek=/);
-  await expect(evaluatorFocusCell).toBeFocused();
-});
-
-test('a project evaluator uses the generic v1 definition lifecycle', async ({
-  page,
-  baseURL,
-}) => {
-  expect(baseURL).toBe(expectedBaseUrl);
-  expect(evaluatorLifecycleProjectId).toMatch(/^[0-9a-f-]{36}$/i);
-  await login(page, 'pcqg-e2e-user-a', passwordPath);
-  const suffix = Date.now().toString(36).toUpperCase();
-  const evaluatorCode = `CUSTOM_E2E_${suffix}`;
-  const familyCode = `CUSTOM_FAMILY_${suffix}`;
-  const initialLabel = `E2E проверка ${suffix}`;
-  const updatedLabel = `E2E проверка обновлена ${suffix}`;
-
-  await page.goto(
-    `/ai-agent-testing/push-quality/evaluators?projectId=${evaluatorLifecycleProjectId}`,
-  );
-  await page.getByRole('button', { name: 'Создать проверку' }).click();
-  await page.getByRole('textbox', { name: 'Код проверки' }).fill(evaluatorCode);
-  await page.getByRole('textbox', { name: 'Категория проверки' }).fill(familyCode);
-  await page.getByRole('textbox', { name: 'Название' }).fill(initialLabel);
-  await page.getByRole('textbox', { name: 'Описание' }).fill(
-    'Временная проектная проверка для production-like E2E жизненного цикла.',
-  );
-
-  const createResponse = page.waitForResponse(response => (
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators`
-  ));
-  await page.getByRole('button', { name: 'Создать', exact: true }).click();
-  const createdResponse = await createResponse;
-  expect(createdResponse.status()).toBe(201);
-  expect(await createdResponse.json()).toMatchObject({
-    evaluatorCode,
-    familyCode,
-    lifecycleState: 'DRAFT',
-  });
-  expect(await createdResponse.request().postDataJSON()).not
-    .toHaveProperty('implementationKey');
-  await expect(page).toHaveURL(new RegExp(`peek=${evaluatorCode}`));
-  const peek = page.getByRole('dialog').filter({
-    has: page.getByText(evaluatorCode, { exact: true }),
-  });
-  await expect(peek).toContainText('Черновик');
-  await expect(peek).toContainText(familyCode);
-
-  await peek.getByRole('textbox', { name: 'Название проверки' }).fill(updatedLabel);
-  await peek.getByRole('textbox', { name: 'Описание проверки' }).fill(
-    'Обновлённое описание временной проектной проверки для E2E.',
-  );
-  const updateResponse = page.waitForResponse(response => (
-    response.request().method() === 'PATCH'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators/${evaluatorCode}`
-  ));
-  await peek.getByRole('button', { name: 'Сохранить настройки' }).click();
-  expect((await updateResponse).status()).toBe(200);
-  await expect(peek).toContainText(updatedLabel);
-
-  const initialPrompt = [
-    `Проверь только уважительность текста для категории ${familyCode}.`,
-    'Верни COMPLIANT, если заголовок и описание нейтрально сообщают о статусе заказа и благодарят получателя.',
-    'Верни VIOLATION, если текст обвиняет получателя, унижает его способности или требует «исправляться».',
-    'Не смягчай прямое обвинение до MINOR_DEVIATION и не додумывай отсутствующий контекст.',
-    'Проверь {{title}} и {{description}}.',
-  ].join('\n');
-  await peek.getByRole('textbox', {
-    name: 'Prompt выбранной проверки',
-  }).fill(initialPrompt);
-  const firstVersionResponse = page.waitForResponse(response => (
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators/${evaluatorCode}/prompt`
-  ));
-  await peek.getByRole('button', { name: 'Сохранить первую версию' }).click();
-  const firstVersion = await firstVersionResponse;
-  expect(firstVersion.status()).toBe(201);
-  expect(firstVersion.request().postDataJSON()).toMatchObject({
-    promptTemplate: initialPrompt,
-    runtimeConfiguration: { mechanism: 'LLM' },
-  });
-  expect(await firstVersion.json()).toMatchObject({
-    evaluatorCode,
-    familyCode,
-    version: 1,
-    promptTemplate: initialPrompt,
-  });
-
-  const activateResponse = page.waitForResponse(response => (
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators/${evaluatorCode}/activate`
-  ));
-  await peek.getByRole('button', { name: 'Активировать' }).click();
-  expect((await activateResponse).status()).toBe(200);
-  await expect(peek).toContainText('Активна');
-
-  await peek.getByRole('button', { name: 'В архив' }).click();
-  await page.getByRole('textbox', { name: 'Причина' }).fill(
-    'Проверка временно выведена из новых bindings после E2E.',
-  );
-  const archiveResponse = page.waitForResponse(response => (
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators/${evaluatorCode}/archive`
-  ));
-  await page.getByRole('button', { name: 'Архивировать', exact: true }).click();
-  expect((await archiveResponse).status()).toBe(200);
-  await expect(peek).toContainText('В архиве');
-  await expect(peek.getByRole('button', { name: 'Восстановить' })).toBeVisible();
-
-  await peek.getByRole('button', { name: 'Восстановить' }).click();
-  const restoreConfirmation = page.getByRole('alertdialog', {
-    name: 'Восстановить проверку?',
-  });
-  await expect(restoreConfirmation).toBeVisible();
-  const restoreResponse = page.waitForResponse(response => (
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-      === `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators/${evaluatorCode}/restore`
-  ));
-  await restoreConfirmation.getByRole('button', {
-    name: 'Восстановить', exact: true,
-  }).click();
-  expect((await restoreResponse).status()).toBe(200);
-  await expect(peek).toContainText('Активна');
-
-  const activeCatalog = await apiJson<EvaluatorCatalog>(
-    page,
-    `/api/v1/projects/${evaluatorLifecycleProjectId}/push-evaluators`
-      + `?lifecycle=ACTIVE&familyCode=${familyCode}&limit=100&offset=0`,
-  );
-  createdLifecycleEvaluator = activeCatalog.items.find(item => (
-    item.evaluatorCode === evaluatorCode && item.familyCode === familyCode
-  )) ?? null;
-  expect(createdLifecycleEvaluator).not.toBeNull();
-  expect(createdLifecycleEvaluator?.versionRef.evaluatorVersionId)
-    .toMatch(/^[0-9a-f-]{36}$/i);
 });
 
 test('a generic profile publishes, becomes default, runs and exposes exact v1 history', async ({
@@ -525,14 +328,12 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   const scopedProjectId = evaluatorLifecycleProjectId;
   const evaluatorCode = 'TOV_FRIENDLY_TONE';
 
-  // Start the evidence chain with one explicit import from the exact
-  // production template. Re-importing the same immutable template is
-  // intentional: every run remains self-contained and proves that a new
-  // project version is pinned without mutating older profile bindings.
+  // Start with the one global production version. The project catalog is a
+  // read-only contextual projection and must expose that exact same ID.
   await login(page, 'pcqg-e2e-admin', adminPasswordPath);
   const templateCatalog = await apiJson<EvaluatorTemplateCatalog>(
     page,
-    '/api/v1/push-evaluator-templates',
+    '/api/v1/push-evaluators',
   );
   const productionTemplate = templateCatalog.templates.find(template => (
     template.evaluatorCode === evaluatorCode
@@ -540,81 +341,16 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   if (!productionTemplate?.productionVersionId) {
     throw new Error(`${evaluatorCode} has no production template version`);
   }
-  const projectCatalogBeforeImport = await apiJson<EvaluatorCatalog>(
+  const projectCatalog = await apiJson<EvaluatorCatalog>(
     page,
     `/api/v1/projects/${scopedProjectId}/push-evaluators`
       + '?lifecycle=ACTIVE&limit=100&offset=0',
   );
-  const evaluatorBeforeImport = projectCatalogBeforeImport.items.find(item => (
+  const globalProjection = projectCatalog.items.find(item => (
     item.evaluatorCode === evaluatorCode
   ));
-  const baseEvaluatorVersionId = evaluatorBeforeImport?.versionRef.evaluatorVersionId;
-  if (!baseEvaluatorVersionId) {
-    throw new Error(`${evaluatorCode} has no current project prompt version`);
-  }
-  const promptHistoryPath = `/api/v1/projects/${scopedProjectId}`
-    + `/push-evaluators/${encodeURIComponent(evaluatorCode)}/versions`;
-  const promptHistoryResponse = await page.evaluate(async (path) => {
-    const response = await fetch(path, {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-    return {
-      status: response.status,
-      etag: response.headers.get('etag'),
-      body: await response.text(),
-    };
-  }, promptHistoryPath);
-  if (promptHistoryResponse.status !== 200) {
-    throw new Error(
-      `GET ${promptHistoryPath} failed: ${promptHistoryResponse.status} ${promptHistoryResponse.body}`,
-    );
-  }
-  const promptHistory = JSON.parse(promptHistoryResponse.body) as {
-    definitionRevision: number;
-  };
-  const importPath = `/api/v1/projects/${scopedProjectId}`
-    + `/push-evaluators/${encodeURIComponent(evaluatorCode)}/template-imports`;
-  const importedResponse = await page.evaluate(async ({
-    path,
-    etag,
-    templateVersionId,
-    baseVersionId,
-    idempotencyKey,
-  }) => {
-    const response = await fetch(path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'If-Match': etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: JSON.stringify({
-        templateVersionId,
-        baseEvaluatorVersionId: baseVersionId,
-      }),
-    });
-    return { status: response.status, body: await response.text() };
-  }, {
-    path: importPath,
-    etag: promptHistoryResponse.etag
-      ?? `"push-evaluator-${evaluatorCode}-${promptHistory.definitionRevision}"`,
-    templateVersionId: productionTemplate.productionVersionId,
-    baseVersionId: baseEvaluatorVersionId,
-    idempotencyKey: `e2e-template-import-${crypto.randomUUID()}`,
-  });
-  if (importedResponse.status !== 201) {
-    throw new Error(
-      `POST ${importPath} failed: ${importedResponse.status} ${importedResponse.body}`,
-    );
-  }
-  const imported = JSON.parse(importedResponse.body) as ImportedEvaluatorPromptVersion;
-  expect(imported.evaluatorVersionId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(imported.sourceTemplateVersionId).toBe(productionTemplate.productionVersionId);
-  expect(imported.promptDigest).toMatch(/^[0-9a-f]{64}$/i);
-  expect(imported.promptTemplate.length).toBeGreaterThan(100);
+  expect(globalProjection?.versionRef.evaluatorVersionId)
+    .toBe(productionTemplate.productionVersionId);
 
   await page.context().clearCookies();
   const password = await login(page, 'pcqg-e2e-user-a', passwordPath);
@@ -628,7 +364,7 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   ));
   if (!evaluator) throw new Error(`${evaluatorCode} is not active`);
   const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
-  expect(evaluatorVersionId).toBe(imported.evaluatorVersionId);
+  expect(evaluatorVersionId).toBe(productionTemplate.productionVersionId);
   const profileName = `E2E generic evaluator ${Date.now()}`;
 
   await page.goto(

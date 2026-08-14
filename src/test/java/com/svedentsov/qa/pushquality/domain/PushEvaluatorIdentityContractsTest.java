@@ -9,20 +9,20 @@ class PushEvaluatorIdentityContractsTest {
 
     @Test
     void acceptsStableNonToneOfVoiceEvaluatorIdentity() {
-        assertThat(PushEvaluatorDefinitionContracts.evaluatorCode(
+        assertThat(PushGlobalEvaluatorContracts.evaluatorCode(
                 "CLAIM_EXTRACT"
         )).isEqualTo("CLAIM_EXTRACT");
-        assertThat(PushEvaluatorDefinitionContracts.evaluatorCode(
+        assertThat(PushGlobalEvaluatorContracts.evaluatorCode(
                 "TOV_FRIENDLY_TONE"
         )).isEqualTo("TOV_FRIENDLY_TONE");
     }
 
     @Test
     void continuesToRejectUnsafeOrAmbiguousIdentity() {
-        assertThatThrownBy(() -> PushEvaluatorDefinitionContracts
+        assertThatThrownBy(() -> PushGlobalEvaluatorContracts
                 .evaluatorCode("claim-extract"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> PushEvaluatorDefinitionContracts
+        assertThatThrownBy(() -> PushGlobalEvaluatorContracts
                 .evaluatorCode("A"))
                 .isInstanceOf(IllegalArgumentException.class);
     }

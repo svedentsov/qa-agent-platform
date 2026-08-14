@@ -9,7 +9,7 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .CreateTemplateDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .MoveTemplateLabelCommand;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
         .MissingContextOutcome;

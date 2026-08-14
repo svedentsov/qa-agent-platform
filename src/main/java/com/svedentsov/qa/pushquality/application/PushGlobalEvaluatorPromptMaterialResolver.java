@@ -1,9 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptMaterialResolver.ResolvedEvaluatorPrompt;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBindingMode;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -81,5 +82,73 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
                     )
                 );
             });
+    }
+
+    /** Exact immutable material resolved from the single global chain. */
+    public record ResolvedEvaluatorPrompt(
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        String promptDigest,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        ProfileTaskInstruction instruction
+    ) {
+        public ResolvedEvaluatorPrompt {
+            Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
+            if (evaluatorVersion < 1) {
+                throw new IllegalArgumentException(
+                    "Evaluator version must be positive"
+                );
+            }
+            Objects.requireNonNull(modelBinding, "modelBinding");
+            Objects.requireNonNull(modelConfiguration, "modelConfiguration");
+            Objects.requireNonNull(runtimeConfiguration, "runtimeConfiguration");
+            Objects.requireNonNull(instruction, "instruction");
+        }
+
+        public ResolvedEvaluatorPrompt(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String promptDigest,
+            ModelBinding modelBinding,
+            ModelConfiguration modelConfiguration,
+            ProfileTaskInstruction instruction
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                evaluatorVersion,
+                promptDigest,
+                modelBinding,
+                modelConfiguration,
+                RuntimeConfiguration.DEFAULT_LLM,
+                instruction
+            );
+        }
+
+        public ResolvedEvaluatorPrompt(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String promptDigest,
+            ModelBinding modelBinding,
+            ProfileTaskInstruction instruction
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                evaluatorVersion,
+                promptDigest,
+                modelBinding,
+                instruction == null
+                    ? ModelConfiguration.DEFAULT
+                    : instruction.modelConfiguration(),
+                RuntimeConfiguration.DEFAULT_LLM,
+                instruction
+            );
+        }
     }
 }

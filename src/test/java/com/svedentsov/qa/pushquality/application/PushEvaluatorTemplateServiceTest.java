@@ -12,7 +12,7 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .StoredTemplateDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
         .StoredTemplateVersion;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
         .MissingContextOutcome;

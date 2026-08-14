@@ -72,8 +72,8 @@ import {
   type PushProjectDictionaryType,
 } from './pushProfileApi';
 import {
+  getPushEvaluator,
   listPushEvaluators,
-  listPushEvaluatorPromptVersions,
   type PushEvaluatorSummaryV1,
 } from './pushEvaluatorApi';
 import {
@@ -705,18 +705,24 @@ const DraftEvaluatorVersionSelect = ({
   onChange: (value: string) => void;
 }) => {
   const history = useQuery({
-    queryKey: ['push-quality', 'profile-draft-evaluator-versions', projectId, evaluator.evaluatorCode],
-    queryFn: () => listPushEvaluatorPromptVersions(projectId, evaluator.evaluatorCode),
+    queryKey: [
+      'push-quality',
+      'profile-draft-global-evaluator-versions',
+      projectId,
+      evaluator.evaluatorCode,
+    ],
+    queryFn: () => getPushEvaluator(projectId, evaluator.evaluatorCode),
     enabled: Boolean(evaluator.versionRef.evaluatorVersionId),
     retry: false,
     ...pushIdentityQuery,
   });
-  const versions = history.data?.resource.versions ?? [];
+  const versions = history.data?.versionHistory ?? [];
 
   useEffect(() => {
     if (value || versions.length === 0) return;
-    const preferred = versions.find(version => version.labels.includes('PRODUCTION'))
-      ?? versions.find(version => version.current)
+    const preferred = versions.find(version => (
+      version.evaluatorVersionId === evaluator.versionRef.evaluatorVersionId
+    ))
       ?? versions[0];
     if (preferred) onChange(preferred.evaluatorVersionId);
   }, [onChange, value, versions]);
@@ -734,9 +740,10 @@ const DraftEvaluatorVersionSelect = ({
       <option value="">Выберите точную версию</option>
       {versions.map(version => (
         <option key={version.evaluatorVersionId} value={version.evaluatorVersionId}>
-          Версия {version.version}
-          {version.labels.includes('PRODUCTION') ? ' · рабочая' : ''}
-          {version.labels.includes('LATEST') ? ' · самая новая' : ''}
+          {version.policyVersion}
+          {version.evaluatorVersionId === evaluator.versionRef.evaluatorVersionId
+            ? ' · текущая глобальная'
+            : ''}
         </option>
       ))}
     </select>

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptMaterialResolver.ResolvedEvaluatorPrompt;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPromptMaterialResolver.ResolvedEvaluatorPrompt;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;

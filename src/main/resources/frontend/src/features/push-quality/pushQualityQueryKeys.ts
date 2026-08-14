@@ -40,26 +40,8 @@ export const pushQualityKeys = {
   evaluatorUsage: (projectId: string, evaluatorCode: string) => (
     ['push-evaluator-usage', projectId, evaluatorCode] as const
   ),
-  evaluatorDefinition: (projectId: string, evaluatorCode: string) => (
-    ['push-evaluator-definition', projectId, evaluatorCode] as const
-  ),
   evaluatorCapabilities: (projectId: string) => (
     ['push-evaluator-capabilities', projectId] as const
-  ),
-  evaluatorPromptVersions: (projectId: string, evaluatorCode: string) => (
-    ['push-evaluator-prompt-versions', projectId, evaluatorCode] as const
-  ),
-  evaluatorPromptVersion: (
-    projectId: string,
-    evaluatorCode: string,
-    versionId: string,
-  ) => (
-    [
-      'push-evaluator-prompt-version',
-      projectId,
-      evaluatorCode,
-      versionId,
-    ] as const
   ),
   evaluatorExecutions: (
     projectId: string,

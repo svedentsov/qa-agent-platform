@@ -135,7 +135,7 @@ const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
   if (!draft.numericRubric
     || draft.rendererConfiguration.configurationVersion
       !== 'push-evaluator-template-renderer-configuration-v2') {
-    throw new Error('Переведите шаблон на числовую рубрику v3.');
+    throw new Error('Переведите проверку на числовую рубрику v3.');
   }
   return {
     contentVersion: 'push-evaluator-template-content-v3',
@@ -456,7 +456,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
       setSelectedVersionId(nextVersionId);
       onTemplateVersionChange?.(nextVersionId);
     }).catch(caught => {
-      if (active) setError(pushErrorText(caught, 'Не удалось открыть шаблон.'));
+      if (active) setError(pushErrorText(caught, 'Не удалось открыть глобальную проверку.'));
     }).finally(() => {
       if (active) setLoadingDetail(false);
     });
@@ -485,7 +485,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
       setDraft(draftFrom(loaded.resource.content));
       setRuntimeConfiguration(loaded.resource.runtimeConfiguration);
     }).catch(caught => {
-      if (active) setError(pushErrorText(caught, 'Не удалось загрузить версию шаблона.'));
+      if (active) setError(pushErrorText(caught, 'Не удалось загрузить версию проверки.'));
     }).finally(() => {
       if (active) setLoadingDetail(false);
     });
@@ -513,7 +513,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
   const canLeaveDraft = async (): Promise<boolean> => (
     !draftDirty || confirmAction({
       title: 'Закрыть без сохранения?',
-      message: 'Есть несохранённые изменения шаблона. Закрыть их без сохранения?',
+      message: 'Есть несохранённые изменения проверки. Закрыть их без сохранения?',
       confirmLabel: 'Закрыть без сохранения',
       cancelLabel: 'Продолжить редактирование',
       tone: 'warning',
@@ -573,7 +573,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
       || runtimeConfiguration.configurationVersion !== 'push-configurable-evaluator-runtime-v2'
       || runtimeConfiguration.output.schemaVersion !== 'configurable-evaluator-score-v2'
       || !runtimeConfiguration.output.scoreScale) {
-      throw new Error('Переведите runtime шаблона на числовую шкалу v2.');
+      throw new Error('Переведите runtime проверки на числовую шкалу v2.');
     }
     return runtimeConfiguration;
   };
@@ -641,7 +641,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
       setPreview(null);
       setNotice(`Создана неизменяемая версия v${created.resource.version}.`);
     } catch (caught) {
-      setError(pushErrorText(caught, 'Не удалось создать версию шаблона.'));
+      setError(pushErrorText(caught, 'Не удалось создать версию глобальной проверки.'));
     } finally {
       setBusy(false);
     }
@@ -680,9 +680,9 @@ export const PushEvaluatorTemplateEditor: React.FC<
         { versionId: version.resource.versionId },
       );
       await refreshDetail(selectedCode, version.resource.versionId);
-      setNotice('Шаблон активирован для создания новых проектных проверок.');
+      setNotice('Глобальная проверка активирована и доступна для подключения в профили.');
     } catch (caught) {
-      setError(pushErrorText(caught, 'Не удалось активировать шаблон.'));
+      setError(pushErrorText(caught, 'Не удалось активировать глобальную проверку.'));
     } finally {
       setBusy(false);
     }
@@ -710,17 +710,17 @@ export const PushEvaluatorTemplateEditor: React.FC<
   return (
     <section
       className={`${styles.editor} ${styles.embeddedEditor}`}
-      aria-label="Редактор шаблона проверки"
-      data-push-evaluator-template-editor="true"
+      aria-label="Редактор глобальной проверки"
+      data-push-global-evaluator-editor="true"
     >
           {error && <div role="alert" className={styles.error}>{error}</div>}
           {notice && <div role="status" className={styles.notice}>{notice}</div>}
           {!selectedCode ? (
-            <AppPageState kind="empty" title="Выберите шаблон" />
+            <AppPageState kind="empty" title="Выберите проверку" />
           ) : loadingDetail && !version ? (
             <AppPageState kind="loading" title="Загружаем версию…" />
           ) : !detail || !version ? (
-            <AppPageState kind="error" title="Версия шаблона недоступна" />
+            <AppPageState kind="error" title="Версия проверки недоступна" />
           ) : (
             <>
               <div className={styles.editorHeader}>
@@ -895,7 +895,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
                 </Button>
                 {detail.resource.definition.lifecycleState === 'DRAFT' && (
                   <Button appearance="primary" onClick={() => { void activateTemplate(); }} disabled={busy || !canActivate}>
-                    Активировать шаблон
+                    Активировать проверку
                   </Button>
                 )}
               </div>
@@ -1015,7 +1015,7 @@ const NumericRubricEditor = ({
             Числовая рубрика judge
           </Text>
           <Text>
-            Все инструкции ниже сохраняются в immutable-версии шаблона и целиком видны в preview.
+            Все инструкции ниже сохраняются в immutable-версии проверки и целиком видны в preview.
           </Text>
         </div>
       </div>

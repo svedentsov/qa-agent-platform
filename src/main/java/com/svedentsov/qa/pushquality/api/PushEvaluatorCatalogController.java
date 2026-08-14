@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Read-only project-scoped evaluator discovery API.
+ * Project-context read-only projection of the global evaluator catalog.
  */
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}")

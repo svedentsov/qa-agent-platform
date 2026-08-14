@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Compiles schema-evaluator exact packaged evaluator pins; no latest-version fallback.
+ * Compiles exact immutable global evaluator pins; no latest-version fallback.
  */
 @Component
 public final class PushEvaluatorProfilePublicationCompiler {

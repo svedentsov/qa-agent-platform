@@ -34,7 +34,6 @@ const mocks = vi.hoisted(() => ({
   updateReferenceDraft: vi.fn(),
   publishReferenceDraft: vi.fn(),
   listEvaluators: vi.fn(),
-  listPromptVersions: vi.fn(),
   getPublication: vi.fn(),
   getDefault: vi.fn(),
   publish: vi.fn(),
@@ -71,7 +70,6 @@ vi.mock('./pushProfileApi', () => ({
 
 vi.mock('./pushEvaluatorApi', () => ({
   listPushEvaluators: mocks.listEvaluators,
-  listPushEvaluatorPromptVersions: mocks.listPromptVersions,
 }));
 
 vi.mock('./pushEvaluatorProfileV1Api', () => ({
@@ -252,19 +250,6 @@ describe('PushProfileWorkspace', () => {
     mocks.listReferenceVersions.mockResolvedValue([]);
     mocks.listVersions.mockResolvedValue([]);
     mocks.listEvaluators.mockResolvedValue(evaluatorCatalog);
-    mocks.listPromptVersions.mockImplementation((
-      requestedProjectId: string,
-      evaluatorCode: string,
-    ) => Promise.resolve({
-      resource: {
-        contractVersion: 'push-evaluator-prompt-contract-v2',
-        projectId: requestedProjectId,
-        evaluatorCode,
-        definitionRevision: 1,
-        versions: [],
-      },
-      etag: `"push-evaluator-${evaluatorCode}-1"`,
-    }));
     mocks.getPublication.mockRejectedValue({ status: 404 });
     mocks.getDefault.mockRejectedValue({ status: 404 });
     mocks.previewFormula.mockImplementation((

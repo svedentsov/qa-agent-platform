@@ -7,6 +7,161 @@
   overflow: hidden;
 }
 
+.globalCreatePanel {
+  margin: 8px 16px 0;
+  padding: 16px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground1);
+}
+
+.globalCreatePanel h2,
+.globalCreatePanel p {
+  margin-top: 0;
+}
+
+.globalCreateGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.globalCreateGrid > :last-child {
+  grid-column: 1 / -1;
+}
+
+.globalCreateActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.globalCatalogLayout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+  padding: 8px 16px;
+  gap: 8px;
+}
+
+.globalCatalogList,
+.globalCatalogEditor {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground1);
+}
+
+.globalCatalogList {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.globalCatalogToolbar {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.globalCatalogToolbar span {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.globalCatalogItems {
+  overflow: auto;
+  padding: 8px;
+}
+
+.globalCatalogItem,
+.globalCatalogItemSelected {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.globalCatalogItem:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.globalCatalogItemSelected {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+}
+
+.globalCatalogItem code,
+.globalCatalogItemSelected code,
+.globalCatalogItem span,
+.globalCatalogItemSelected span {
+  overflow: hidden;
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.globalCatalogEditor {
+  overflow: auto;
+}
+
+.globalCatalogEmpty,
+.globalCatalogReadOnly {
+  padding: 24px;
+}
+
+.globalCatalogReadOnly dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.globalCatalogReadOnly dl > div {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--colorNeutralBackground2);
+}
+
+.globalCatalogReadOnly dt {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.globalCatalogReadOnly dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.globalError {
+  color: var(--colorPaletteRedForeground1);
+}
+
+@media (max-width: 900px) {
+  .globalCatalogLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .globalCreateGrid,
+  .globalCatalogReadOnly dl {
+    grid-template-columns: 1fr;
+  }
+
+  .globalCreateGrid > :last-child {
+    grid-column: auto;
+  }
+}
+
 .workspace :global([data-suppress-restored-focus-ring='true']:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
