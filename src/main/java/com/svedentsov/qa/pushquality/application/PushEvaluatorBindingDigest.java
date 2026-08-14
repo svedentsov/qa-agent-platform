@@ -6,6 +6,10 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
     .StoredEvaluatorPromptDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
     .StoredEvaluatorPromptVersion;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+    .StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -46,6 +50,34 @@ final class PushEvaluatorBindingDigest {
         } catch (Exception error) {
             throw new IllegalStateException(
                 "Could not digest evaluator binding",
+                error
+            );
+        }
+    }
+
+    static String calculate(
+        StoredTemplateVersion version,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
+        Objects.requireNonNull(version, "version");
+        Objects.requireNonNull(runtimeConfiguration, "runtimeConfiguration");
+        try {
+            String value = "push-global-evaluator-profile-binding-v1\n"
+                + version.definition().evaluatorCode() + '\n'
+                + version.definition().familyCode() + '\n'
+                + SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE.name()
+                + '\n'
+                + version.definition().definitionRevision() + '\n'
+                + version.versionId() + '\n'
+                + version.version() + '\n'
+                + version.promptDigest() + '\n'
+                + runtimeConfiguration;
+            return HexFormat.of().formatHex(MessageDigest
+                .getInstance("SHA-256")
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Could not digest global evaluator binding",
                 error
             );
         }

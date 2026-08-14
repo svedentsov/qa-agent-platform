@@ -1,13 +1,14 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.VersionStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Autowired;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -18,16 +19,17 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/**
- * Resolves only exact, persisted evaluator versions selected by a profile.
- */
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+
+/** Resolves only exact immutable versions from the global evaluator catalog. */
 @Component
 public final class PushEvaluatorProfileBindingResolver {
 
     public record RequestedBinding(
         String evaluatorCode,
         UUID evaluatorVersionId,
-        Map<String, String> variableMapping
+        Map<String, String> variableMapping,
+        Map<ReferenceType, UUID> referenceBindings
     ) {
         public RequestedBinding {
             if (evaluatorCode == null || evaluatorCode.isBlank()) {
@@ -48,39 +50,49 @@ public final class PushEvaluatorProfileBindingResolver {
                     "Evaluator variables belong to the evaluator version"
                 );
             }
+            referenceBindings = referenceBindings == null
+                ? Map.of()
+                : Map.copyOf(referenceBindings);
+            if (referenceBindings.entrySet().stream().anyMatch(entry ->
+                entry.getKey() == null || entry.getValue() == null)) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference bindings are invalid"
+                );
+            }
         }
 
         public RequestedBinding(
             String evaluatorCode,
             UUID evaluatorVersionId
         ) {
-            this(evaluatorCode, evaluatorVersionId, Map.of());
+            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of());
+        }
+
+        public RequestedBinding(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            Map<String, String> variableMapping
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                variableMapping,
+                Map.of()
+            );
         }
     }
 
-    private final PushEvaluatorPromptVersionPort promptVersions;
-    private final PushEvaluatorDefinitionPort definitions;
-    private PushEvaluatorSeedProvisioner seedProvisioner;
+    private final PushEvaluatorTemplatePort evaluators;
+    private final PushProjectDictionaryPort dictionaries;
 
     public PushEvaluatorProfileBindingResolver(
-        PushEvaluatorPromptVersionPort promptVersions,
-        PushEvaluatorDefinitionPort definitions
+        PushEvaluatorTemplatePort evaluators,
+        PushProjectDictionaryPort dictionaries
     ) {
-        this.promptVersions = Objects.requireNonNull(
-            promptVersions,
-            "promptVersions"
-        );
-        this.definitions = Objects.requireNonNull(
-            definitions,
-            "definitions"
-        );
-    }
-
-    @Autowired
-    void setSeedProvisioner(PushEvaluatorSeedProvisioner seedProvisioner) {
-        this.seedProvisioner = Objects.requireNonNull(
-            seedProvisioner,
-            "seedProvisioner"
+        this.evaluators = Objects.requireNonNull(evaluators, "evaluators");
+        this.dictionaries = Objects.requireNonNull(
+            dictionaries,
+            "dictionaries"
         );
     }
 
@@ -102,64 +114,66 @@ public final class PushEvaluatorProfileBindingResolver {
                 "PROFILE_EVALUATOR_EVALUATORS_REQUIRED"
             ));
         }
-        return ensureSeeded(projectId).thenMany(Flux.fromIterable(requested)
-                .concatMap(binding -> resolveExact(projectId, binding))
-            )
+        return Flux.fromIterable(requested)
+            .concatMap(binding -> resolveExact(projectId, binding))
             .collectList()
             .map(List::copyOf);
-    }
-
-    private Mono<Void> ensureSeeded(UUID projectId) {
-        return seedProvisioner == null
-            ? Mono.empty()
-            : seedProvisioner.ensure(projectId);
     }
 
     private Mono<EvaluatorBinding> resolveExact(
         UUID projectId,
         RequestedBinding requested
     ) {
-        return definitions.find(projectId, requested.evaluatorCode())
-            .filter(definition -> definition.lifecycleState()
-                == LifecycleState.ACTIVE)
-            .switchIfEmpty(missingDefinition())
-            .flatMap(definition -> Mono.zip(
-                promptVersions.findDefinition(
-                        projectId,
-                        requested.evaluatorCode()
-                    )
-                    .switchIfEmpty(missingDefinition()),
-                promptVersions.findVersion(
-                        projectId,
-                        requested.evaluatorCode(),
-                        requested.evaluatorVersionId()
-                    )
-                    .switchIfEmpty(missingVersion())
-            ).map(values -> binding(
-                definition,
-                values.getT1(),
-                values.getT2()
-            )));
+        return evaluators.findVersion(
+                requested.evaluatorCode(),
+                requested.evaluatorVersionId()
+            )
+            .filter(version -> requested.evaluatorCode().equals(
+                version.definition().evaluatorCode()
+            ))
+            .switchIfEmpty(missingVersion())
+            .flatMap(version -> {
+                if (version.definition().lifecycleState()
+                    != LifecycleState.ACTIVE) {
+                    return missingDefinition();
+                }
+                RuntimeConfiguration runtime =
+                    PushGlobalEvaluatorBindingConfiguration.bind(
+                        version,
+                        requested.referenceBindings()
+                    );
+                return validateReferences(
+                    projectId,
+                    requested.referenceBindings()
+                ).thenReturn(binding(version, runtime));
+            });
+    }
+
+    private Mono<Void> validateReferences(
+        UUID projectId,
+        Map<ReferenceType, UUID> references
+    ) {
+        return Flux.fromIterable(references.entrySet())
+            .concatMap(entry -> dictionaries.findPublished(
+                    projectId,
+                    entry.getKey(),
+                    entry.getValue()
+                )
+                .filter(version -> projectId.equals(version.projectId())
+                    && entry.getKey() == version.type()
+                    && entry.getValue().equals(version.id())
+                    && version.status() == VersionStatus.PUBLISHED)
+                .switchIfEmpty(Mono.error(new PushQualityFailure(
+                    PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                    "PROFILE_EVALUATOR_REFERENCE_VERSION_UNAVAILABLE"
+                ))))
+            .then();
     }
 
     private static EvaluatorBinding binding(
-        PushEvaluatorDefinitionPort.StoredEvaluatorDefinition definition,
-        StoredEvaluatorPromptDefinition promptDefinition,
-        StoredEvaluatorPromptVersion version
+        StoredTemplateVersion version,
+        RuntimeConfiguration runtime
     ) {
-        if (!definition.projectId().equals(promptDefinition.projectId())
-            || !definition.evaluatorCode().equals(
-            promptDefinition.evaluatorCode()
-        ) || !definition.projectId().equals(version.projectId())
-            || !definition.evaluatorCode().equals(
-            version.evaluatorCode()
-        )) {
-            throw new PushQualityFailure(
-                PushQualityFailure.FailureKind.CONFLICT,
-                "PROFILE_EVALUATOR_VERSION_PROJECT_MISMATCH"
-            );
-        }
-        var runtime = version.runtimeConfiguration();
         if (runtime.mechanism() == ExecutionMechanism.LLM
             && (!runtime.output().numeric()
                 || runtime.output().scoreScale() == null
@@ -174,19 +188,14 @@ public final class PushEvaluatorProfileBindingResolver {
         }
         Map<String, String> mapping = Map.of();
         return new EvaluatorBinding(
-            definition.evaluatorCode(),
-            definition.familyCode(),
-            promptDefinition.taskType(),
-            version.evaluatorVersionId(),
+            version.definition().evaluatorCode(),
+            version.definition().familyCode(),
+            CONFIGURABLE_EVALUATOR_EXECUTE,
+            version.versionId(),
             version.version(),
-            PushEvaluatorBindingDigest.calculate(
-                definition,
-                promptDefinition,
-                version,
-                mapping
-            ),
+            PushEvaluatorBindingDigest.calculate(version, runtime),
             mapping,
-            "evaluator-version:" + version.evaluatorVersionId()
+            "global-evaluator-version:" + version.versionId()
                 + ":" + version.version(),
             version.promptDigest(),
             runtime

@@ -4405,6 +4405,14 @@
           "evaluatorVersionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "referenceBindings": {
+            "type": "object",
+            "description": "Exact project dictionary version UUID by required reference type.",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [

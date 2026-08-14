@@ -179,7 +179,9 @@ public class PushProfilePublicationLifecycleService {
                                 .RequestedBinding(
                             selection.evaluatorCode(),
                             selection
-                                .evaluatorVersionId()
+                                .evaluatorVersionId(),
+                            java.util.Map.of(),
+                            selection.referenceBindings()
                         ))
                         .toList();
                     return evaluatorVersions.resolve(
@@ -189,36 +191,67 @@ public class PushProfilePublicationLifecycleService {
                     ).map(versions -> compiler.compile(
                         draft,
                         versions
-                    )).flatMap(snapshot -> lifecycle.publish(
-                        new PublishProfileCommand(
-                            projectId,
-                            draftId,
-                            expectedRevision,
-                            snapshot,
-                            keyHash,
-                            PushProfilePublicationCompiler
-                                .fingerprint(
-                                    "PUBLISH_PROFILE",
-                                    projectId.toString(),
-                                    draftId.toString(),
-                                    Long.toString(
-                                        expectedRevision
-                                    ),
-                                    snapshot
-                                        .snapshotFingerprint()
-                                ),
-                            actor(identity),
-                            clock.instant()
+                    )).onErrorMap(
+                        IllegalStateException.class,
+                        error -> invalidGlobalPublicationStage(
+                            "PROFILE_GLOBAL_BINDING_RESOLUTION_INVALID",
+                            error
                         )
-                    )).flatMap(version -> evaluatorPublications
+                    ).flatMap(snapshot -> lifecycle.publish(
+                            new PublishProfileCommand(
+                                projectId,
+                                draftId,
+                                expectedRevision,
+                                snapshot,
+                                keyHash,
+                                PushProfilePublicationCompiler
+                                    .fingerprint(
+                                        "PUBLISH_PROFILE",
+                                        projectId.toString(),
+                                        draftId.toString(),
+                                        Long.toString(
+                                            expectedRevision
+                                        ),
+                                        snapshot
+                                            .snapshotFingerprint()
+                                    ),
+                                actor(identity),
+                                clock.instant()
+                            )
+                        ).onErrorMap(
+                            IllegalStateException.class,
+                            error -> invalidGlobalPublicationStage(
+                                "PROFILE_GLOBAL_SNAPSHOT_PERSISTENCE_INVALID",
+                                error
+                            )
+                        )
+                    ).flatMap(version -> evaluatorPublications
                         .publishBindings(
                             projectId,
                             version.profileId(),
                             version.version(),
                             requestedBindings
                         )
+                        .onErrorMap(
+                            IllegalStateException.class,
+                            error -> invalidGlobalPublicationStage(
+                                "PROFILE_GLOBAL_EVALUATOR_PUBLICATION_INVALID",
+                                error
+                            )
+                        )
                         .thenReturn(version));
                 }));
+    }
+
+    private static PushQualityFailure invalidGlobalPublicationStage(
+        String code,
+        IllegalStateException error
+    ) {
+        return new PushQualityFailure(
+            FailureKind.UNPROCESSABLE_ENTITY,
+            code,
+            error
+        );
     }
 
     @Transactional

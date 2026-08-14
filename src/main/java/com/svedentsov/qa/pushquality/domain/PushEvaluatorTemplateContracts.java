@@ -337,7 +337,7 @@ public final class PushEvaluatorTemplateContracts {
                     "Unsupported evaluator template renderer configuration"
                 );
             }
-            promptTemplate = renderTemplate(
+            promptTemplate = renderPromptTemplate(
                 promptTemplate,
                 "promptTemplate",
                 12_000,
@@ -915,6 +915,38 @@ public final class PushEvaluatorTemplateContracts {
             );
         }
         return normalized;
+    }
+
+    /**
+     * The visible prompt may either use the complete documented composition
+     * contract or be a literal prompt authored in the global editor. Partial
+     * placeholder sets stay forbidden because they silently hide configured
+     * rubric sections.
+     */
+    private static String renderPromptTemplate(
+        String value,
+        String field,
+        int maximum,
+        Set<String> documentedPlaceholders
+    ) {
+        if (!bounded(value, maximum)) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+        java.util.regex.Matcher matcher = PLACEHOLDER.matcher(value);
+        java.util.Set<String> actual = new java.util.HashSet<>();
+        while (matcher.find()) {
+            actual.add(matcher.group(1));
+        }
+        String withoutKnownPlaceholders = PLACEHOLDER.matcher(value)
+            .replaceAll("");
+        if ((!actual.isEmpty() && !actual.equals(documentedPlaceholders))
+            || withoutKnownPlaceholders.contains("{{")
+            || withoutKnownPlaceholders.contains("}}")) {
+            throw new IllegalArgumentException(
+                field + " must be literal or contain all documented placeholders"
+            );
+        }
+        return value;
     }
 
     private static String hash(String value, String field) {

@@ -20,14 +20,14 @@ public final class PushProfileRunPromptMaterialResolver {
     private final PushProfileRunPromptPort runs;
     private final PushEvaluatorPromptLineageCompiler
         evaluatorMaterialsByPublication;
-    private final PushEvaluatorPromptMaterialResolver evaluatorMaterials;
+    private final PushGlobalEvaluatorPromptMaterialResolver evaluatorMaterials;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PushProfileRunPromptMaterialResolver(
         PushProfileRunPromptPort runs,
         PushEvaluatorPromptLineageCompiler
             evaluatorMaterialsByPublication,
-        PushEvaluatorPromptMaterialResolver evaluatorMaterials
+        PushGlobalEvaluatorPromptMaterialResolver evaluatorMaterials
     ) {
         this.runs = Objects.requireNonNull(runs, "runs");
         this.evaluatorMaterialsByPublication = Objects.requireNonNull(
@@ -136,7 +136,6 @@ public final class PushProfileRunPromptMaterialResolver {
         }
         var binding = matches.getFirst();
         return evaluatorMaterials.resolve(
-                access.projectId(),
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
             )

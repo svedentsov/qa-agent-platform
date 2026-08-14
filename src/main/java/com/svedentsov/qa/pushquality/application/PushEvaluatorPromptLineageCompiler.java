@@ -26,11 +26,11 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
 @Component
 public final class PushEvaluatorPromptLineageCompiler {
 
-    private final PushEvaluatorPromptMaterialResolver prompts;
+    private final PushGlobalEvaluatorPromptMaterialResolver prompts;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PushEvaluatorPromptLineageCompiler(
-        PushEvaluatorPromptMaterialResolver prompts
+        PushGlobalEvaluatorPromptMaterialResolver prompts
     ) {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
     }
@@ -107,7 +107,6 @@ public final class PushEvaluatorPromptLineageCompiler {
         }
         return Flux.fromIterable(configurable)
             .concatMap(binding -> prompts.resolve(
-                    project,
                     binding.evaluatorCode(),
                     binding.evaluatorVersionId()
                 )

@@ -1,27 +1,24 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
-        .StoredEvaluatorPromptDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
-        .StoredEvaluatorPromptVersion;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
-        .LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.VersionStatus;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -39,261 +36,241 @@ import static org.mockito.Mockito.when;
 class PushEvaluatorProfileBindingResolverTest {
 
     private static final UUID PROJECT_ID = UUID.fromString(
-            "10000000-0000-0000-0000-000000000001"
-    );
-    private static final UUID OTHER_PROJECT_ID = UUID.fromString(
-            "20000000-0000-0000-0000-000000000001"
+        "10000000-0000-0000-0000-000000000001"
     );
     private static final UUID VERSION_ID = UUID.fromString(
-            "10000000-0000-0000-0000-000000000002"
+        "10000000-0000-0000-0000-000000000002"
+    );
+    private static final UUID REFERENCE_ID = UUID.fromString(
+        "10000000-0000-0000-0000-000000000003"
     );
     private static final String CODE = "TOV_FRIENDLY_TONE";
 
     @Test
-    void resolvesOnlyTheExactStoredVersionPinnedByTheProfile() {
-        Fixture fixture = fixture(LifecycleState.ACTIVE);
-        StoredEvaluatorPromptVersion exact = version(PROJECT_ID, CODE);
-        when(fixture.prompts.findVersion(PROJECT_ID, CODE, VERSION_ID))
-                .thenReturn(Mono.just(exact));
-
-        StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE))
-                ))
-                .assertNext(bindings -> {
-                    assertThat(bindings).hasSize(1);
-                    var binding = bindings.getFirst();
-                    assertThat(binding.evaluatorCode()).isEqualTo(CODE);
-                    assertThat(binding.taskType()).isEqualTo(
-                            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
-                    );
-                    assertThat(binding.evaluatorVersionId())
-                            .isEqualTo(VERSION_ID);
-                    assertThat(binding.evaluatorVersion()).isEqualTo(2);
-                    assertThat(binding.promptVersion()).isEqualTo(
-                            "evaluator-version:" + VERSION_ID + ":2"
-                    );
-                    assertThat(binding.promptDigest())
-                            .isEqualTo("a".repeat(64));
-                    assertThat(binding.executionConfiguration())
-                            .isEqualTo(numericRuntime());
-                    assertThat(binding.definitionDigest())
-                            .matches("[0-9a-f]{64}");
-                })
-                .verifyComplete();
-
-        verify(fixture.prompts).findVersion(PROJECT_ID, CODE, VERSION_ID);
-        verify(fixture.prompts, never()).findCurrent(PROJECT_ID, CODE);
-    }
-
-    @Test
-    void rejectsAnArchivedDefinitionBeforeReadingPromptStorage() {
-        Fixture fixture = fixture(LifecycleState.ARCHIVED);
-
-        StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE))
-                ))
-                .expectErrorSatisfies(error -> assertFailure(
-                        error,
-                        PushQualityFailure.FailureKind.NOT_FOUND,
-                        "PROFILE_EVALUATOR_EVALUATOR_DEFINITION_NOT_FOUND"
-                ))
-                .verify();
-
-        verifyNoInteractions(fixture.prompts);
-    }
-
-    @Test
-    void requiresTheExactStoredVersionAndDoesNotFallBackToCurrent() {
-        Fixture fixture = fixture(LifecycleState.ACTIVE);
-        when(fixture.prompts.findVersion(PROJECT_ID, CODE, VERSION_ID))
-                .thenReturn(Mono.empty());
-
-        StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE))
-                ))
-                .expectErrorSatisfies(error -> assertFailure(
-                        error,
-                        PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
-                        "PROFILE_EVALUATOR_EVALUATOR_VERSION_REQUIRED"
-                ))
-                .verify();
-
-        verify(fixture.prompts, never()).findCurrent(PROJECT_ID, CODE);
-    }
-
-    @Test
-    void rejectsAStoredVersionFromAnotherProject() {
-        Fixture fixture = fixture(LifecycleState.ACTIVE);
-        StoredEvaluatorPromptVersion foreign = version(
-                OTHER_PROJECT_ID,
-                CODE
+    void resolvesOnlyTheExactGlobalVersionPinnedByTheProfile() {
+        Fixture fixture = fixture(
+            LifecycleState.ACTIVE,
+            numericRuntime(),
+            Set.of()
         );
-        when(fixture.prompts.findVersion(PROJECT_ID, CODE, VERSION_ID))
-                .thenReturn(Mono.just(foreign));
 
         StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE))
-                ))
-                .expectErrorSatisfies(error -> assertFailure(
-                        error,
-                        PushQualityFailure.FailureKind.CONFLICT,
-                        "PROFILE_EVALUATOR_VERSION_PROJECT_MISMATCH"
-                ))
-                .verify();
+                PROJECT_ID,
+                List.of(request(Map.of()))
+            ))
+            .assertNext(bindings -> {
+                assertThat(bindings).hasSize(1);
+                var binding = bindings.getFirst();
+                assertThat(binding.evaluatorCode()).isEqualTo(CODE);
+                assertThat(binding.evaluatorVersionId())
+                    .isEqualTo(VERSION_ID);
+                assertThat(binding.evaluatorVersion()).isEqualTo(22);
+                assertThat(binding.promptVersion()).isEqualTo(
+                    "global-evaluator-version:" + VERSION_ID + ":22"
+                );
+                assertThat(binding.executionConfiguration())
+                    .isEqualTo(numericRuntime());
+                assertThat(binding.definitionDigest())
+                    .matches("[0-9a-f]{64}");
+            })
+            .verifyComplete();
+
+        verify(fixture.evaluators).findVersion(CODE, VERSION_ID);
+        verifyNoInteractions(fixture.dictionaries);
     }
 
     @Test
-    void rejectsDuplicateEvaluatorCodes() {
-        Fixture fixture = fixture(LifecycleState.ACTIVE);
+    void rejectsInactiveGlobalDefinition() {
+        Fixture fixture = fixture(
+            LifecycleState.DRAFT,
+            numericRuntime(),
+            Set.of()
+        );
 
         StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE), request(CODE))
-                ))
-                .expectErrorSatisfies(error -> assertFailure(
-                        error,
-                        PushQualityFailure.FailureKind.BAD_REQUEST,
-                        "PROFILE_EVALUATOR_EVALUATORS_REQUIRED"
-                ))
-                .verify();
+                PROJECT_ID,
+                List.of(request(Map.of()))
+            ))
+            .expectErrorSatisfies(error -> assertFailure(
+                error,
+                PushQualityFailure.FailureKind.NOT_FOUND,
+                "PROFILE_EVALUATOR_EVALUATOR_DEFINITION_NOT_FOUND"
+            ))
+            .verify();
+        verifyNoInteractions(fixture.dictionaries);
+    }
 
-        verifyNoInteractions(fixture.prompts);
+    @Test
+    void doesNotFallBackWhenExactGlobalVersionIsMissing() {
+        PushEvaluatorTemplatePort evaluators = mock(
+            PushEvaluatorTemplatePort.class
+        );
+        PushProjectDictionaryPort dictionaries = mock(
+            PushProjectDictionaryPort.class
+        );
+        when(evaluators.findVersion(CODE, VERSION_ID))
+            .thenReturn(Mono.empty());
+        var resolver = new PushEvaluatorProfileBindingResolver(
+            evaluators,
+            dictionaries
+        );
+
+        StepVerifier.create(resolver.resolveRequested(
+                PROJECT_ID,
+                List.of(request(Map.of()))
+            ))
+            .expectErrorSatisfies(error -> assertFailure(
+                error,
+                PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_EVALUATOR_EVALUATOR_VERSION_REQUIRED"
+            ))
+            .verify();
+        verifyNoInteractions(dictionaries);
+    }
+
+    @Test
+    void validatesAndEmbedsExactProjectReferenceFromProfileBinding() {
+        Fixture fixture = fixture(
+            LifecycleState.ACTIVE,
+            numericRuntime(),
+            Set.of(ReferenceType.PRODUCT_CATALOG)
+        );
+        PublishedProjectDictionaryVersion reference = mock(
+            PublishedProjectDictionaryVersion.class
+        );
+        when(reference.projectId()).thenReturn(PROJECT_ID);
+        when(reference.id()).thenReturn(REFERENCE_ID);
+        when(reference.type()).thenReturn(ReferenceType.PRODUCT_CATALOG);
+        when(reference.status()).thenReturn(VersionStatus.PUBLISHED);
+        when(fixture.dictionaries.findPublished(
+            PROJECT_ID,
+            ReferenceType.PRODUCT_CATALOG,
+            REFERENCE_ID
+        )).thenReturn(Mono.just(reference));
+
+        StepVerifier.create(fixture.resolver.resolveRequested(
+                PROJECT_ID,
+                List.of(request(Map.of(
+                    ReferenceType.PRODUCT_CATALOG,
+                    REFERENCE_ID
+                )))
+            ))
+            .assertNext(bindings -> assertThat(bindings.getFirst()
+                .executionConfiguration().inputs())
+                .anySatisfy(input -> {
+                    assertThat(input.name())
+                        .isEqualTo("reference_product_catalog");
+                    assertThat(input.referenceVersionId())
+                        .isEqualTo(REFERENCE_ID);
+                }))
+            .verifyComplete();
+    }
+
+    @Test
+    void rejectsCategoricalLlmVersionForNewProfile() {
+        Fixture fixture = fixture(
+            LifecycleState.ACTIVE,
+            RuntimeConfiguration.DEFAULT_LLM,
+            Set.of()
+        );
+
+        StepVerifier.create(fixture.resolver.resolveRequested(
+                PROJECT_ID,
+                List.of(request(Map.of()))
+            ))
+            .expectErrorSatisfies(error -> assertFailure(
+                error,
+                PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_EVALUATOR_NUMERIC_V2_REQUIRED"
+            ))
+            .verify();
     }
 
     @Test
     void rejectsProfileOwnedVariableOverrides() {
         assertThatThrownBy(() -> new PushEvaluatorProfileBindingResolver
-                .RequestedBinding(CODE, VERSION_ID, Map.of("locale", "ru")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Evaluator variables belong to the evaluator version");
+            .RequestedBinding(CODE, VERSION_ID, Map.of("locale", "ru")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Evaluator variables belong to the evaluator version");
     }
 
-    @Test
-    void rejectsCategoricalLlmVersionForANewProfile() {
-        Fixture fixture = fixture(LifecycleState.ACTIVE);
-        StoredEvaluatorPromptVersion categorical = version(
-                PROJECT_ID,
-                CODE,
-                RuntimeConfiguration.DEFAULT_LLM
-        );
-        when(fixture.prompts.findVersion(PROJECT_ID, CODE, VERSION_ID))
-                .thenReturn(Mono.just(categorical));
-
-        StepVerifier.create(fixture.resolver.resolveRequested(
-                        PROJECT_ID,
-                        List.of(request(CODE))
-                ))
-                .expectErrorSatisfies(error -> assertFailure(
-                        error,
-                        PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
-                        "PROFILE_EVALUATOR_NUMERIC_V2_REQUIRED"
-                ))
-                .verify();
-    }
-
-    private static Fixture fixture(LifecycleState lifecycleState) {
-        PushEvaluatorPromptVersionPort prompts = mock(
-                PushEvaluatorPromptVersionPort.class
-        );
-        PushEvaluatorDefinitionPort definitions = mock(
-                PushEvaluatorDefinitionPort.class
-        );
-        var stored = mock(
-                PushEvaluatorDefinitionPort.StoredEvaluatorDefinition.class
-        );
-        when(stored.projectId()).thenReturn(PROJECT_ID);
-        when(stored.evaluatorCode()).thenReturn(CODE);
-        when(stored.familyCode()).thenReturn("TONE_OF_VOICE");
-        when(stored.definitionRevision()).thenReturn(3L);
-        when(stored.lifecycleState()).thenReturn(lifecycleState);
-        when(definitions.find(PROJECT_ID, CODE)).thenReturn(Mono.just(stored));
-        when(prompts.findDefinition(PROJECT_ID, CODE)).thenReturn(Mono.just(
-                new StoredEvaluatorPromptDefinition(
-                        PROJECT_ID,
-                        CODE,
-                        "TONE_OF_VOICE",
-                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                        3,
-                        VERSION_ID,
-                        "tester",
-                        Instant.EPOCH,
-                        "tester",
-                        Instant.EPOCH
-                )
-        ));
-        return new Fixture(
-                prompts,
-                new PushEvaluatorProfileBindingResolver(prompts, definitions)
-        );
-    }
-
-    private static StoredEvaluatorPromptVersion version(
-            UUID projectId,
-            String code
+    private static Fixture fixture(
+        LifecycleState lifecycle,
+        RuntimeConfiguration runtime,
+        Set<ReferenceType> requiredReferences
     ) {
-        return version(projectId, code, numericRuntime());
-    }
-
-    private static StoredEvaluatorPromptVersion version(
-            UUID projectId,
-            String code,
-            RuntimeConfiguration runtime
-    ) {
-        StoredEvaluatorPromptVersion version = mock(
-                StoredEvaluatorPromptVersion.class
+        PushEvaluatorTemplatePort evaluators = mock(
+            PushEvaluatorTemplatePort.class
         );
-        when(version.projectId()).thenReturn(projectId);
-        when(version.evaluatorCode()).thenReturn(code);
-        when(version.evaluatorVersionId()).thenReturn(VERSION_ID);
-        when(version.version()).thenReturn(2);
+        PushProjectDictionaryPort dictionaries = mock(
+            PushProjectDictionaryPort.class
+        );
+        StoredTemplateDefinition definition = mock(
+            StoredTemplateDefinition.class
+        );
+        when(definition.evaluatorCode()).thenReturn(CODE);
+        when(definition.familyCode()).thenReturn("TONE_OF_VOICE");
+        when(definition.lifecycleState()).thenReturn(lifecycle);
+        when(definition.definitionRevision()).thenReturn(7L);
+        TemplateContent content = mock(TemplateContent.class);
+        when(content.requiredReferenceTypes()).thenReturn(requiredReferences);
+        StoredTemplateVersion version = mock(StoredTemplateVersion.class);
+        when(version.definition()).thenReturn(definition);
+        when(version.versionId()).thenReturn(VERSION_ID);
+        when(version.version()).thenReturn(22);
         when(version.promptDigest()).thenReturn("a".repeat(64));
         when(version.runtimeConfiguration()).thenReturn(runtime);
-        return version;
+        when(version.content()).thenReturn(content);
+        when(evaluators.findVersion(CODE, VERSION_ID))
+            .thenReturn(Mono.just(version));
+        return new Fixture(
+            evaluators,
+            dictionaries,
+            new PushEvaluatorProfileBindingResolver(evaluators, dictionaries)
+        );
     }
 
-    private static RuntimeConfiguration numericRuntime() {
-        var scale = new ScoreScale(
-                ScoreScale.CURRENT_VERSION,
-                ScoreDirection.HIGHER_IS_BETTER,
-                ScoreScaleMode.CONTINUOUS,
-                List.of(),
-                List.of(
-                        new ScoreAnchor(BigDecimal.ZERO, "Низко", "Критерий не выполнен"),
-                        new ScoreAnchor(new BigDecimal("0.5"), "Частично", "Критерий выполнен частично"),
-                        new ScoreAnchor(BigDecimal.ONE, "Высоко", "Критерий выполнен")
-                )
+    static RuntimeConfiguration numericRuntime() {
+        ScoreScale scale = new ScoreScale(
+            ScoreScale.CURRENT_VERSION,
+            ScoreDirection.HIGHER_IS_BETTER,
+            ScoreScaleMode.CONTINUOUS,
+            List.of(),
+            List.of(
+                new ScoreAnchor(BigDecimal.ZERO, "Low", "Not met"),
+                new ScoreAnchor(new BigDecimal("0.5"), "Partial", "Partial"),
+                new ScoreAnchor(BigDecimal.ONE, "High", "Met")
+            )
         );
         return new RuntimeConfiguration(
-                RuntimeConfiguration.NUMERIC_VERSION,
-                ExecutionMechanism.LLM,
-                RuntimeConfiguration.DEFAULT_LLM.inputs(),
-                new OutputConfiguration(
-                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
-                        Set.of(),
-                        false,
-                        scale
-                ),
-                FailureAction.MARK_FAILED
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                false,
+                scale
+            ),
+            FailureAction.MARK_FAILED
         );
     }
 
     private static PushEvaluatorProfileBindingResolver.RequestedBinding request(
-            String code
+        Map<ReferenceType, UUID> references
     ) {
         return new PushEvaluatorProfileBindingResolver.RequestedBinding(
-                code,
-                VERSION_ID
+            CODE,
+            VERSION_ID,
+            Map.of(),
+            references
         );
     }
 
     private static void assertFailure(
-            Throwable error,
-            PushQualityFailure.FailureKind kind,
-            String message
+        Throwable error,
+        PushQualityFailure.FailureKind kind,
+        String message
     ) {
         assertThat(error).isInstanceOf(PushQualityFailure.class);
         PushQualityFailure failure = (PushQualityFailure) error;
@@ -302,8 +279,9 @@ class PushEvaluatorProfileBindingResolverTest {
     }
 
     private record Fixture(
-            PushEvaluatorPromptVersionPort prompts,
-            PushEvaluatorProfileBindingResolver resolver
+        PushEvaluatorTemplatePort evaluators,
+        PushProjectDictionaryPort dictionaries,
+        PushEvaluatorProfileBindingResolver resolver
     ) {
     }
 }

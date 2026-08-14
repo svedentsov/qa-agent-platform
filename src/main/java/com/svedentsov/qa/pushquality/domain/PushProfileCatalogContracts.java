@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -243,7 +244,8 @@ public final class PushProfileCatalogContracts {
      */
     public record EvaluatorSelection(
         String evaluatorCode,
-        UUID evaluatorVersionId
+        UUID evaluatorVersionId,
+        Map<ReferenceType, UUID> referenceBindings
     ) implements StrictJsonInput {
 
         public EvaluatorSelection {
@@ -252,6 +254,22 @@ public final class PushProfileCatalogContracts {
                 evaluatorVersionId,
                 "evaluatorVersionId"
             );
+            referenceBindings = referenceBindings == null
+                ? Map.of()
+                : Map.copyOf(referenceBindings);
+            if (referenceBindings.entrySet().stream().anyMatch(entry ->
+                entry.getKey() == null || entry.getValue() == null)) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference bindings are invalid"
+                );
+            }
+        }
+
+        public EvaluatorSelection(
+            String evaluatorCode,
+            UUID evaluatorVersionId
+        ) {
+            this(evaluatorCode, evaluatorVersionId, Map.of());
         }
     }
 

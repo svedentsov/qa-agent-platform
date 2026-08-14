@@ -546,6 +546,7 @@ export type PushEvaluatorSummaryV1 = {
   missingContextOutcome: PushEvaluatorMissingContextOutcomeV1;
   severity: PushEvaluatorPenaltySeverityV1;
   referenceRequired: boolean;
+  requiredReferenceTypes: Array<"COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST">;
   versionRef: PushEvaluatorVersionRefV1;
   maintainer: string;
   sourceStatus: PushEvaluatorSourceStatusV1;

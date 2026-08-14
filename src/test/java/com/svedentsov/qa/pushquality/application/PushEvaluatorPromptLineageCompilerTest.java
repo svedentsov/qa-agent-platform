@@ -42,15 +42,14 @@ class PushEvaluatorPromptLineageCompilerTest {
 
     @Test
     void capturesSemanticPromptOnlyFromThePinnedEvaluatorVersion() {
-        PushEvaluatorPromptMaterialResolver prompts = mock(
-                PushEvaluatorPromptMaterialResolver.class
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+                PushGlobalEvaluatorPromptMaterialResolver.class
         );
         PushEvaluatorPromptLineageCompiler compiler =
                 new PushEvaluatorPromptLineageCompiler(prompts);
         EvaluatorBinding binding = binding("QUALITY_FRIENDLY_TONE", VERSION_ID);
         ProfileTaskInstruction instruction = instruction();
         when(prompts.resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         )).thenReturn(Mono.just(new ResolvedEvaluatorPrompt(
@@ -75,7 +74,6 @@ class PushEvaluatorPromptLineageCompilerTest {
         );
         assertThat(lineage.matchesBindings(List.of(binding))).isTrue();
         verify(prompts).resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         );
@@ -83,8 +81,8 @@ class PushEvaluatorPromptLineageCompilerTest {
 
     @Test
     void emitsOnlyANonExecutableMarkerForANonLlmEvaluator() {
-        PushEvaluatorPromptMaterialResolver prompts = mock(
-                PushEvaluatorPromptMaterialResolver.class
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+                PushGlobalEvaluatorPromptMaterialResolver.class
         );
         PushEvaluatorPromptLineageCompiler compiler =
                 new PushEvaluatorPromptLineageCompiler(prompts);
@@ -93,7 +91,6 @@ class PushEvaluatorPromptLineageCompilerTest {
                 VERSION_ID
         );
         when(prompts.resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         )).thenReturn(Mono.just(resolved(
@@ -108,7 +105,6 @@ class PushEvaluatorPromptLineageCompilerTest {
         assertThat(lineage.semanticMaterialRequired()).isFalse();
         assertThat(lineage.matchesBindings(List.of(binding))).isTrue();
         verify(prompts).resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         );
@@ -116,8 +112,8 @@ class PushEvaluatorPromptLineageCompilerTest {
 
     @Test
     void emitsNonExecutableMarkerForAnotherNonLlmEvaluator() {
-        PushEvaluatorPromptMaterialResolver prompts = mock(
-                PushEvaluatorPromptMaterialResolver.class
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+                PushGlobalEvaluatorPromptMaterialResolver.class
         );
         PushEvaluatorPromptLineageCompiler compiler =
                 new PushEvaluatorPromptLineageCompiler(prompts);
@@ -126,7 +122,6 @@ class PushEvaluatorPromptLineageCompilerTest {
                 VERSION_ID
         );
         when(prompts.resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         )).thenReturn(Mono.just(resolved(
@@ -140,7 +135,6 @@ class PushEvaluatorPromptLineageCompilerTest {
         assertThat(lineage).isNotNull();
         assertThat(lineage.semanticMaterialRequired()).isFalse();
         verify(prompts).resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         );
@@ -148,8 +142,8 @@ class PushEvaluatorPromptLineageCompilerTest {
 
     @Test
     void acceptsOneVisiblePromptWithoutAHiddenUserPrompt() {
-        PushEvaluatorPromptMaterialResolver prompts = mock(
-                PushEvaluatorPromptMaterialResolver.class
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+                PushGlobalEvaluatorPromptMaterialResolver.class
         );
         PushEvaluatorPromptLineageCompiler compiler =
                 new PushEvaluatorPromptLineageCompiler(prompts);
@@ -172,7 +166,6 @@ class PushEvaluatorPromptLineageCompilerTest {
         );
         String immutableSourceDigest = "b".repeat(64);
         when(prompts.resolve(
-                PROJECT_ID,
                 binding.evaluatorCode(),
                 binding.evaluatorVersionId()
         )).thenReturn(Mono.just(new ResolvedEvaluatorPrompt(
@@ -198,8 +191,8 @@ class PushEvaluatorPromptLineageCompilerTest {
 
     @Test
     void capturesSeparatelyConfiguredEvaluatorsWithoutRequiringOneModelConfig() {
-        PushEvaluatorPromptMaterialResolver prompts = mock(
-                PushEvaluatorPromptMaterialResolver.class
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+                PushGlobalEvaluatorPromptMaterialResolver.class
         );
         PushEvaluatorPromptLineageCompiler compiler =
                 new PushEvaluatorPromptLineageCompiler(prompts);
@@ -232,10 +225,9 @@ class PushEvaluatorPromptLineageCompilerTest {
                 concise,
                 conciseInstruction
         );
-        when(prompts.resolve(PROJECT_ID, friendly.evaluatorCode(), VERSION_ID))
+        when(prompts.resolve(friendly.evaluatorCode(), VERSION_ID))
                 .thenReturn(Mono.just(friendlyPrompt));
         when(prompts.resolve(
-                PROJECT_ID,
                 concise.evaluatorCode(),
                 conciseVersion
         )).thenReturn(Mono.just(concisePrompt));

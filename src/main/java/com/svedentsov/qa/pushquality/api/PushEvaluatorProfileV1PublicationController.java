@@ -30,6 +30,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -71,7 +72,9 @@ public class PushEvaluatorProfileV1PublicationController {
                 .map(binding -> new PushEvaluatorProfileBindingResolver
                     .RequestedBinding(
                     binding.evaluatorCode(),
-                    binding.evaluatorVersionId()
+                    binding.evaluatorVersionId(),
+                    Map.of(),
+                    binding.referenceBindings()
                 ))
                 .toList();
         return service.publishBindings(
@@ -160,8 +163,23 @@ public class PushEvaluatorProfileV1PublicationController {
      */
     public record EvaluatorBindingRequest(
         @NotBlank String evaluatorCode,
-        @NotNull UUID evaluatorVersionId
+        @NotNull UUID evaluatorVersionId,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushProfileCatalogContracts.ReferenceType, UUID>
+            referenceBindings
     ) implements StrictJsonInput {
+        public EvaluatorBindingRequest {
+            referenceBindings = referenceBindings == null
+                ? Map.of()
+                : Map.copyOf(referenceBindings);
+        }
+
+        public EvaluatorBindingRequest(
+            String evaluatorCode,
+            UUID evaluatorVersionId
+        ) {
+            this(evaluatorCode, evaluatorVersionId, Map.of());
+        }
     }
 
     public record DefaultRequest(

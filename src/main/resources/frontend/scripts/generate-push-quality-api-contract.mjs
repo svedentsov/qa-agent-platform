@@ -808,6 +808,11 @@ const schemas = {
       type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,119}$',
     },
     evaluatorVersionId: uuid(),
+    referenceBindings: {
+      type: 'object',
+      description: 'Exact project dictionary version UUID by required reference type.',
+      additionalProperties: uuid(),
+    },
   }, ['evaluatorCode', 'evaluatorVersionId']),
   PushScoreGroup: object({
     groupId: { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$' },

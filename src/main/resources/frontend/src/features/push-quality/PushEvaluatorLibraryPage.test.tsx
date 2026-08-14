@@ -447,7 +447,7 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(redirected.get('templateVersionId')).toBe(templateVersionId);
     });
 
-    it('shows the exact production-template relationship and imports it as a new project version', async () => {
+    it('uses one global configuration and exposes no project import surface', async () => {
         const currentVersionId = '61000000-0000-0000-0000-000000000001';
         const oldTemplateVersionId = '62000000-0000-0000-0000-000000000001';
         const productionTemplateVersionId = '62000000-0000-0000-0000-000000000002';
@@ -510,34 +510,17 @@ describe('PushEvaluatorLibraryPage', () => {
         </>);
 
         const evaluatorTable = await screen.findByRole('table', {name: 'Проверки'});
-        expect(within(evaluatorTable).getByRole('columnheader', {name: 'Шаблон'}))
-            .toBeTruthy();
-        expect(within(evaluatorTable).getByText('Доступно обновление')).toBeTruthy();
-
+        expect(within(evaluatorTable).queryByRole('columnheader', {name: 'Шаблон'}))
+            .toBeNull();
         await openEvaluatorDrawer(summary.label);
-        const templateRelation = await screen.findByRole('region', {
-            name: 'Связь с глобальным шаблоном',
-        });
-        expect(templateRelation.textContent).toContain(oldTemplateVersionId);
-        fireEvent.click(screen.getByRole('button', {
+        expect(await screen.findByRole('tab', {name: 'Настройка проверки'}))
+            .toBeTruthy();
+        expect(screen.queryByText('Связь с глобальным шаблоном')).toBeNull();
+        expect(screen.queryByRole('button', {
             name: 'Создать проектную версию из production-шаблона',
-        }));
-        const confirmation = await screen.findByRole('alertdialog', {
-            name: 'Создать проектную версию из шаблона?',
-        });
-        expect(confirmation.textContent).toContain('Текущий профиль не изменится');
-        fireEvent.click(within(confirmation).getByRole('button', {name: 'Создать версию'}));
-
-        await waitFor(() => expect(mocks.importTemplateVersion).toHaveBeenCalledWith(
-            projectId,
-            summary.evaluatorCode,
-            projectPromptEtag,
-            'key-import-template-version',
-            {
-                templateVersionId: productionTemplateVersionId,
-                baseEvaluatorVersionId: currentVersionId,
-            },
-        ));
+        })).toBeNull();
+        expect(mocks.listPromptVersions).not.toHaveBeenCalled();
+        expect(mocks.importTemplateVersion).not.toHaveBeenCalled();
     });
 
     it('shows a template-only check in the unified catalog without project fallback', async () => {
@@ -583,8 +566,7 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(gridBeforeDrawer).toContain('minmax(260px, 1.6fr)');
         expect(gridBeforeDrawer).toContain('minmax(176px, 1.25fr)');
         expect(gridBeforeDrawer).toContain('minmax(128px, 0.9fr)');
-        expect(gridBeforeDrawer).toContain('minmax(136px, 0.85fr)');
-        expect(gridBeforeDrawer).toContain('104px 148px 124px 128px');
+        expect(gridBeforeDrawer).toContain('104px 148px 124px');
         expect(within(evaluatorTable).getAllByRole('link', {name: summary.label}))
             .toHaveLength(1);
         const templateOnlyLink = within(evaluatorTable).getByRole('link', {
@@ -592,7 +574,7 @@ describe('PushEvaluatorLibraryPage', () => {
         });
         expect(templateOnlyLink.getAttribute('href')).toBe(
             `/ai-agent-testing/push-quality/evaluators?projectId=${projectId}`
-            + `&scope=templates&peek=${templateOnlyCode}`,
+            + `&peek=${templateOnlyCode}`,
         );
 
         const cell = templateOnlyLink.closest('[role="cell"]');
@@ -613,7 +595,7 @@ describe('PushEvaluatorLibraryPage', () => {
             .toBe(gridBeforeDrawer);
         expect(screen.getByLabelText('Параметры шаблона проверки')).toBeTruthy();
         expect(within(templateDialog).getByRole('tab', {
-            name: 'Шаблон для новых проектов',
+            name: 'Настройка проверки',
         }))
             .toBeTruthy();
         expect(within(templateDialog).queryByRole('tab', {name: 'В проекте'}))
@@ -627,7 +609,6 @@ describe('PushEvaluatorLibraryPage', () => {
             templateVersionId,
         );
         expect(mocks.getEvaluator).not.toHaveBeenCalledWith(projectId, templateOnlyCode);
-        expect(window.location.search).toContain('scope=templates');
         expect(window.location.search).toContain(`peek=${templateOnlyCode}`);
     });
 
@@ -657,7 +638,8 @@ describe('PushEvaluatorLibraryPage', () => {
             .toBeTruthy();
         const evaluatorLink = screen.getByRole('link', {name: 'Длина заголовка'});
         expect(evaluatorLink.getAttribute('href')).toBe(
-            `/ai-agent-testing/push-quality/evaluators/TOV_TITLE_LENGTH?projectId=${projectId}`,
+            `/ai-agent-testing/push-quality/evaluators?projectId=${projectId}`
+            + '&peek=TOV_TITLE_LENGTH',
         );
         await openEvaluatorDrawer('Длина заголовка');
 
@@ -848,32 +830,11 @@ describe('PushEvaluatorLibraryPage', () => {
         ]));
         expect(codeHeader.getAttribute('aria-sort')).toBe('descending');
 
-        const templateHeader = within(table).getByRole('columnheader', {
-            name: 'Шаблон',
-        });
-        fireEvent.click(within(templateHeader).getByRole('button', {
-            name: 'Шаблон',
-        }));
-        await waitFor(() => expect(rowLabels()).toEqual([
-            'Яблочная проверка',
-            'Альфа-проверка',
-        ]));
-        expect(templateHeader.getAttribute('aria-sort')).toBe('ascending');
-
-        fireEvent.click(within(templateHeader).getByRole('button', {
-            name: 'Шаблон',
-        }));
-        await waitFor(() => expect(rowLabels()).toEqual([
-            'Альфа-проверка',
-            'Яблочная проверка',
-        ]));
-        expect(templateHeader.getAttribute('aria-sort')).toBe('descending');
-
         const projectStatusHeader = within(table).getByRole('columnheader', {
-            name: 'Статус проекта',
+            name: 'Статус',
         });
         fireEvent.click(within(projectStatusHeader).getByRole('button', {
-            name: 'Статус проекта',
+            name: 'Статус',
         }));
         await waitFor(() => expect(rowLabels()).toEqual([
             'Яблочная проверка',
@@ -882,7 +843,7 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(projectStatusHeader.getAttribute('aria-sort')).toBe('ascending');
 
         fireEvent.click(within(projectStatusHeader).getByRole('button', {
-            name: 'Статус проекта',
+            name: 'Статус',
         }));
         await waitFor(() => expect(rowLabels()).toEqual([
             'Альфа-проверка',
@@ -890,26 +851,8 @@ describe('PushEvaluatorLibraryPage', () => {
         ]));
         expect(projectStatusHeader.getAttribute('aria-sort')).toBe('descending');
 
-        const templateStatusHeader = within(table).getByRole('columnheader', {
-            name: 'Статус шаблона',
-        });
-        fireEvent.click(within(templateStatusHeader).getByRole('button', {
-            name: 'Статус шаблона',
-        }));
-        await waitFor(() => expect(rowLabels()).toEqual([
-            'Яблочная проверка',
-            'Альфа-проверка',
-        ]));
-        expect(templateStatusHeader.getAttribute('aria-sort')).toBe('ascending');
-
-        fireEvent.click(within(templateStatusHeader).getByRole('button', {
-            name: 'Статус шаблона',
-        }));
-        await waitFor(() => expect(rowLabels()).toEqual([
-            'Альфа-проверка',
-            'Яблочная проверка',
-        ]));
-        expect(templateStatusHeader.getAttribute('aria-sort')).toBe('descending');
+        expect(within(table).queryByRole('columnheader', {name: 'Статус шаблона'}))
+            .toBeNull();
     });
 
     it('filters an unknown family by its exact server value', async () => {
@@ -930,6 +873,19 @@ describe('PushEvaluatorLibraryPage', () => {
     });
 
     it('moves the open details panel with ArrowUp and ArrowDown outside form fields', async () => {
+        useUserStore.setState({
+            user: {
+                id: 'admin',
+                name: 'Admin',
+                email: 'admin@example.test',
+                initials: 'AD',
+                roles: ['ADMIN'],
+                permissions: ['PUSH_QUALITY_PROMPT_EDIT'],
+            },
+            status: 'authenticated',
+            authIssue: null,
+            isAuthenticated: true,
+        });
         const secondSummary = {
             ...summary,
             evaluatorCode: 'TOV_SUBTITLE_LENGTH_STANDARD',
@@ -941,6 +897,20 @@ describe('PushEvaluatorLibraryPage', () => {
                 definitionDigest: 'e'.repeat(64),
             },
         };
+        mocks.listTemplates.mockResolvedValue({
+            contractVersion: 'push-evaluator-template-contract-v1',
+            templates: [summary, secondSummary].map(item => ({
+                evaluatorCode: item.evaluatorCode,
+                familyCode: item.familyCode,
+                label: item.label,
+                description: item.description,
+                lifecycleState: 'ACTIVE',
+                definitionRevision: 4,
+                currentVersionId: '62000000-0000-0000-0000-000000000002',
+                productionVersionId: '62000000-0000-0000-0000-000000000002',
+                updatedAt: '2026-08-11T08:00:00Z',
+            })),
+        });
         const firstDetail = await mocks.getEvaluator();
         mocks.listEvaluators.mockResolvedValue({
             ...catalog,
@@ -973,8 +943,9 @@ describe('PushEvaluatorLibraryPage', () => {
         const {container} = renderPushQualityTest(<PushEvaluatorLibraryPage/>);
         await openEvaluatorDrawer(summary.label);
         expect(await screen.findByRole('dialog', {name: summary.label})).toBeTruthy();
-        expect(container.querySelector('#push-evaluator-section-definition')).toBeTruthy();
-        expect(container.querySelector('#push-evaluator-section-executions')).toBeTruthy();
+        expect(document.querySelector('#push-evaluator-section-template')).toBeTruthy();
+        expect(document.querySelector('#push-evaluator-section-definition')).toBeNull();
+        expect(document.querySelector('#push-evaluator-section-executions')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('tab', {name: 'Запуски'}));
         expect(scrollIntoView).toHaveBeenCalledWith({behavior: 'smooth', block: 'start'});
@@ -999,11 +970,11 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(screen.getByRole('tab', {name: 'Запуски'}).getAttribute('aria-selected'))
             .toBe('true');
 
-        fireEvent.click(screen.getByRole('tab', {name: 'В проекте'}));
+        fireEvent.click(screen.getByRole('tab', {name: 'Настройка проверки'}));
         fireEvent.keyDown(document, {key: 'ArrowDown'});
         expect(await screen.findByRole('dialog', {name: secondSummary.label})).toBeTruthy();
         expect(screen.getByRole('tab', {
-            name: 'В проекте',
+            name: 'Настройка проверки',
         }).getAttribute('aria-selected')).toBe('true');
     });
 
@@ -1371,7 +1342,7 @@ describe('PushEvaluatorLibraryPage', () => {
         });
     });
 
-    it('creates a project check with an open custom family and no hidden template', async () => {
+    it('does not expose project-scoped evaluator creation', async () => {
         mocks.getCapabilities.mockResolvedValue({
             projectId,
             contractVersion: 'push-evaluator-catalog-api-v1',
@@ -1406,37 +1377,12 @@ describe('PushEvaluatorLibraryPage', () => {
         });
 
         renderPushQualityTest(<PushEvaluatorLibraryPage/>);
-        fireEvent.click(await screen.findByRole('button', {name: 'Создать проверку'}));
-        fireEvent.change(screen.getByRole('textbox', {name: /Код проверки/}), {
-            target: {value: 'CUSTOM_BRAND_PROMISE'},
-        });
-        fireEvent.change(screen.getByRole('textbox', {name: 'Категория проверки'}), {
-            target: {value: 'CUSTOM_FAMILY_E2E'},
-        });
-        fireEvent.change(screen.getByRole('textbox', {name: 'Название'}), {
-            target: {value: 'Обещания бренда'},
-        });
-        fireEvent.change(screen.getByRole('textbox', {name: 'Описание'}), {
-            target: {value: 'Проверяет обещания бренда.'},
-        });
-        const createButton = screen.getByRole('button', {name: 'Создать'});
-        await waitFor(() => expect((createButton as HTMLButtonElement).disabled)
-            .toBe(false));
-        fireEvent.click(createButton);
-
-        await waitFor(() => expect(mocks.createDefinition).toHaveBeenCalledWith(
-            projectId,
-            'key-create-definition',
-            {
-                evaluatorCode: 'CUSTOM_BRAND_PROMISE',
-                familyCode: 'CUSTOM_FAMILY_E2E',
-                label: 'Обещания бренда',
-                description: 'Проверяет обещания бренда.',
-            },
-        ));
+        await screen.findByRole('table', {name: 'Проверки'});
+        expect(screen.queryByRole('button', {name: 'Создать проверку'})).toBeNull();
+        expect(mocks.createDefinition).not.toHaveBeenCalled();
     });
 
-    it('closes the evaluator details layer before opening the creation dialog', async () => {
+    it('keeps project creation unavailable while global details are open', async () => {
         mocks.getCapabilities.mockResolvedValue({
             projectId,
             contractVersion: 'push-evaluator-catalog-api-v1',
@@ -1453,13 +1399,9 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(await screen.findByRole('dialog')).toBeTruthy();
         expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
-        fireEvent.click(screen.getByRole('button', {name: 'Создать проверку'}));
-
-        expect(await screen.findByRole('dialog', {
-            name: 'Создать проверку',
-        })).toBeTruthy();
+        expect(screen.queryByRole('button', {name: 'Создать проверку'})).toBeNull();
         expect(screen.getAllByRole('dialog')).toHaveLength(1);
-        expect(window.location.search).not.toContain('peek=');
+        expect(window.location.search).toContain('peek=');
     });
 
     it('saves an evaluator-owned prompt version without creating a profile draft', async () => {

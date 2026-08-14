@@ -18,7 +18,7 @@ import {
   Save20Regular,
   Warning20Regular,
 } from '@fluentui/react-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../../api';
@@ -53,6 +53,7 @@ import {
   createPushProfileVersionDraft,
   createPushProfileIdempotencyKey,
   getPushProfileDraft,
+  listPushProjectDictionaryVersions,
   makeDefaultPushProfileVersion,
   publishPushProfileDraft,
   previewPushProfileScoreFormula,
@@ -68,6 +69,7 @@ import {
   type PushProfileFamily,
   type PushProfileVersion,
   type PushProfileVersionDetail,
+  type PushProjectDictionaryType,
 } from './pushProfileApi';
 import {
   listPushEvaluators,
@@ -1110,6 +1112,25 @@ const EvaluatorConfigurationPanel = ({
     enabled: Boolean(projectId),
     ...pushIdentityQuery,
   });
+  const requiredReferenceTypes = useMemo(() => Array.from(new Set(
+    (evaluators.data?.items ?? []).flatMap(evaluator => (
+      evaluator.requiredReferenceTypes ?? []
+    )),
+  )).sort(), [evaluators.data?.items]);
+  const referenceVersionQueries = useQueries({
+    queries: requiredReferenceTypes.map(type => ({
+      queryKey: pushProfileKeys.dictionaryVersions(projectId, type),
+      queryFn: () => listPushProjectDictionaryVersions(
+        projectId,
+        type as PushProjectDictionaryType,
+      ),
+      enabled: Boolean(projectId),
+    })),
+  });
+  const referenceVersions = new Map(requiredReferenceTypes.map((type, index) => [
+    type,
+    referenceVersionQueries[index]?.data ?? [],
+  ]));
   const selected = new Map(form.evaluatorBindings.map(binding => [
     binding.evaluatorCode,
     binding.evaluatorVersionId,
@@ -1122,6 +1143,12 @@ const EvaluatorConfigurationPanel = ({
         ? [...current.evaluatorBindings, {
           evaluatorCode: evaluator.evaluatorCode,
           evaluatorVersionId,
+          referenceBindings: Object.fromEntries(
+            (evaluator.requiredReferenceTypes ?? []).flatMap(type => {
+              const latest = referenceVersions.get(type)?.[0];
+              return latest ? [[type, latest.id]] : [];
+            }),
+          ),
         }]
         : current.evaluatorBindings.filter(binding => (
           binding.evaluatorCode !== evaluator.evaluatorCode
@@ -1151,7 +1178,66 @@ const EvaluatorConfigurationPanel = ({
       };
     });
   };
+  const setReferenceVersion = (
+    evaluatorCode: string,
+    type: string,
+    referenceVersionId: string,
+  ) => update(current => ({
+    ...current,
+    evaluatorBindings: current.evaluatorBindings.map(binding => (
+      binding.evaluatorCode === evaluatorCode
+        ? {
+          ...binding,
+          referenceBindings: {
+            ...(binding.referenceBindings ?? {}),
+            [type]: referenceVersionId,
+          },
+        }
+        : binding
+    )),
+  }));
   const columns: ColumnDef<PushEvaluatorSummaryV1>[] = [
+    {
+      key: 'references', label: 'Справочники', width: 'minmax(220px, 1.4fr)',
+      sortable: false, visible: true, order: 4,
+      render: evaluator => {
+        if ((evaluator.requiredReferenceTypes ?? []).length === 0) {
+          return <Text size={200}>Не требуются</Text>;
+        }
+        const binding = form.evaluatorBindings.find(item => (
+          item.evaluatorCode === evaluator.evaluatorCode
+        ));
+        if (!binding) return <Text size={200}>После выбора проверки</Text>;
+        return (
+          <div className={styles.evaluatorReferenceBindings}>
+            {(evaluator.requiredReferenceTypes ?? []).map(type => {
+              const versions = referenceVersions.get(type) ?? [];
+              return (
+                <label key={type}>
+                  <span>{type}</span>
+                  <select
+                    aria-label={`${evaluator.label}: ${type}`}
+                    value={binding.referenceBindings?.[type] ?? ''}
+                    onChange={event => setReferenceVersion(
+                      evaluator.evaluatorCode,
+                      type,
+                      event.target.value,
+                    )}
+                  >
+                    <option value="">Выберите версию</option>
+                    {versions.map(version => (
+                      <option key={version.id} value={version.id}>
+                        v{version.version} · {version.id.slice(0, 8)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        );
+      },
+    },
     {
       key: 'selected', label: 'Выбрана', width: CHECKBOX_COLUMN_WIDTH,
       sortable: false, visible: true, order: 0, align: 'center',

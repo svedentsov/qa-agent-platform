@@ -8,6 +8,7 @@ export type PublishPushEvaluatorProfileV1Request = {
 export type PushEvaluatorProfileV1RequestedBinding = {
   evaluatorCode: string;
   evaluatorVersionId: string;
+  referenceBindings?: Record<string, string>;
 };
 
 export type PushEvaluatorProfileV1EvaluatorBinding = {

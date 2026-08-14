@@ -155,6 +155,28 @@ class PushEvaluatorTemplateRendererTest {
     }
 
     @Test
+    void rendersACompleteLiteralPromptFromTheGlobalConfiguration() {
+        RendererConfiguration base = rendererConfiguration();
+        RendererConfiguration configured = new RendererConfiguration(
+                base.configurationVersion(),
+                "РџСЂРѕРІРµСЂСЊ С‚РѕР»СЊРєРѕ title Рё description. Р’РµСЂРЅРё СЃС‚СЂРѕРіРёР№ JSON.",
+                base.listItemTemplate(),
+                base.emptyListText(),
+                base.exampleTemplate(),
+                base.contextEntryTemplate(),
+                base.evidenceTemplate(),
+                base.missingContextDecisions()
+        );
+
+        assertThat(new PushEvaluatorTemplateRenderer().render(
+                "QUALITY_LITERAL_PROMPT",
+                content(CONTENT_VERSION, configured)
+        )).isEqualTo(
+                "РџСЂРѕРІРµСЂСЊ С‚РѕР»СЊРєРѕ title Рё description. Р’РµСЂРЅРё СЃС‚СЂРѕРіРёР№ JSON."
+        );
+    }
+
+    @Test
     void rendersStoredNumericRubricAnchorsAndExamplesWithoutBusinessStatuses() {
         String rendered = new PushEvaluatorTemplateRenderer().render(
                 "QUALITY_RELEVANCE",

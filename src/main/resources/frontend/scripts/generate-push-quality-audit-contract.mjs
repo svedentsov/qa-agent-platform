@@ -552,6 +552,10 @@ const installEvaluatorSchemas = v1 => {
             missingContextOutcome: ref('PushEvaluatorMissingContextOutcomeV1'),
             severity: ref('PushEvaluatorPenaltySeverityV1'),
             referenceRequired: {type: 'boolean'},
+            requiredReferenceTypes: {
+                type: 'array',
+                items: enumSchema(PROJECT_DICTIONARY_TYPES),
+            },
             versionRef: ref('PushEvaluatorVersionRefV1'),
             maintainer: {type: 'string'},
             sourceStatus: ref('PushEvaluatorSourceStatusV1'),

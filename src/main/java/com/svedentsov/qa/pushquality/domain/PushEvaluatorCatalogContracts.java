@@ -10,6 +10,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Referen
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleAuthorityStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.SourceClauseStatus;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 
 import java.time.Instant;
 import java.util.List;
@@ -301,6 +302,7 @@ public final class PushEvaluatorCatalogContracts {
         MissingContextOutcome missingContextOutcome,
         PenaltySeverity severity,
         boolean referenceRequired,
+        List<ReferenceType> requiredReferenceTypes,
         VersionRef versionRef,
         String maintainer,
         SourceClauseStatus sourceStatus,
@@ -342,6 +344,15 @@ public final class PushEvaluatorCatalogContracts {
                 "missingContextOutcome"
             );
             severity = Objects.requireNonNull(severity, "severity");
+            requiredReferenceTypes = List.copyOf(Objects.requireNonNull(
+                requiredReferenceTypes,
+                "requiredReferenceTypes"
+            ));
+            if (referenceRequired != !requiredReferenceTypes.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference requirement is inconsistent"
+                );
+            }
             versionRef = Objects.requireNonNull(versionRef, "versionRef");
             maintainer = required(maintainer, "maintainer");
             sourceStatus = Objects.requireNonNull(

@@ -91,6 +91,9 @@ export type PushProfileContentAllowances = {
 export type PushProfileEvaluatorBinding = {
   evaluatorCode: string;
   evaluatorVersionId: string;
+  referenceBindings?: {
+  [key: string]: string;
+};
 };
 
 export type PushScoreGroup = {

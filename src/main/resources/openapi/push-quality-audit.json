@@ -7884,6 +7884,25 @@
           "referenceRequired": {
             "type": "boolean"
           },
+          "requiredReferenceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "COUNTRY_POLICY",
+                "HOLIDAY_POLICY",
+                "LEGAL_REFERENCE",
+                "EMOJI_COMPATIBILITY_POLICY",
+                "PRODUCT_CATALOG",
+                "EDITORIAL_LEXICON",
+                "PAIN_WORD_LIST",
+                "BRAND_DICTIONARY",
+                "WORD_REPLACEMENTS",
+                "EXCEPTIONS",
+                "EMOJI_ALLOWLIST"
+              ]
+            }
+          },
           "versionRef": {
             "$ref": "#/components/schemas/PushEvaluatorVersionRefV1"
           },
@@ -7920,6 +7939,7 @@
           "missingContextOutcome",
           "severity",
           "referenceRequired",
+          "requiredReferenceTypes",
           "versionRef",
           "maintainer",
           "sourceStatus",

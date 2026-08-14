@@ -520,6 +520,28 @@
   color: hsl(var(--muted-foreground));
 }
 
+.evaluatorReferenceBindings {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.evaluatorReferenceBindings label {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.evaluatorReferenceBindings select {
+  min-width: 0;
+  height: 30px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
 .checkboxGroup,
 .allowances,
 .groupSelector,

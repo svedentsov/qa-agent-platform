@@ -124,7 +124,12 @@
         "required": ["evaluatorCode", "evaluatorVersionId"],
         "properties": {
           "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,119}$" },
-          "evaluatorVersionId": { "type": "string", "format": "uuid", "description": "Exact immutable evaluator version selected by the profile." }
+          "evaluatorVersionId": { "type": "string", "format": "uuid", "description": "Exact immutable global evaluator version selected by the profile." },
+          "referenceBindings": {
+            "type": "object",
+            "description": "Exact project dictionary version UUID by required reference type. The prompt and required types remain global; only these project-owned pins belong to the profile.",
+            "additionalProperties": { "type": "string", "format": "uuid" }
+          }
         }
       },
       "PushEvaluatorProfileV1EvaluatorBinding": {
