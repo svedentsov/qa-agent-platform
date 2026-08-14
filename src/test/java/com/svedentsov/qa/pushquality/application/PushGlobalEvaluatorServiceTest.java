@@ -2,16 +2,16 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .ActivateTemplateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .AppendTemplateVersionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .MoveTemplateLabelCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .ActivateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .AppendGlobalEvaluatorVersionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .MoveGlobalEvaluatorLabelCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
@@ -25,7 +25,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .PromptVersionLabel;
+        .GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -36,12 +36,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ScoreScaleMode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .MissingContextDecisions;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .RendererConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-        .TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorContent;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,11 +60,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+        .PushGlobalEvaluatorContracts.RENDERER_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.definitionEtag;
+        .PushGlobalEvaluatorContracts.definitionEtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -73,7 +73,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class PushEvaluatorTemplateServiceTest {
+class PushGlobalEvaluatorServiceTest {
 
     private static final String CODE = "QUALITY_VISIBLE_TEMPLATE";
     private static final Instant NOW =
@@ -82,15 +82,15 @@ class PushEvaluatorTemplateServiceTest {
 
     private PermissionDecisionService permissions;
     private SecurityContextAccessor security;
-    private PushEvaluatorTemplatePort templates;
+    private PushGlobalEvaluatorPort templates;
     private PushEvaluatorPromptCompiler compiler;
-    private PushEvaluatorTemplateService service;
+    private PushGlobalEvaluatorService service;
 
     @BeforeEach
     void setUp() {
         permissions = mock(PermissionDecisionService.class);
         security = mock(SecurityContextAccessor.class);
-        templates = mock(PushEvaluatorTemplatePort.class);
+        templates = mock(PushGlobalEvaluatorPort.class);
         compiler = mock(PushEvaluatorPromptCompiler.class);
         when(permissions.requireAdminControlPlane(anyString()))
                 .thenReturn(Mono.empty());
@@ -110,11 +110,11 @@ class PushEvaluatorTemplateServiceTest {
                         StandardCharsets.UTF_8
                 ));
         when(compiler.digest(any(byte[].class))).thenReturn(PROMPT_DIGEST);
-        service = new PushEvaluatorTemplateService(
+        service = new PushGlobalEvaluatorService(
                 permissions,
                 security,
                 templates,
-                new PushEvaluatorTemplateRenderer(),
+                new PushGlobalEvaluatorRenderer(),
                 compiler,
                 new ObjectMapper().findAndRegisterModules(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
@@ -123,7 +123,7 @@ class PushEvaluatorTemplateServiceTest {
 
     @Test
     void previewRendersOnlyTheExplicitStructuredBusinessContent() {
-        TemplateContent content = content();
+        GlobalEvaluatorContent content = content();
         var preview = service.preview(CODE, content).block();
 
         assertThat(preview).isNotNull();
@@ -143,14 +143,14 @@ class PushEvaluatorTemplateServiceTest {
     @Test
     void createsAnImmutableVersionWithExactVisibleContentAndActor() {
         when(templates.appendVersion(any())).thenAnswer(invocation -> {
-            AppendTemplateVersionCommand command = invocation.getArgument(0);
-            StoredTemplateDefinition definition = definition(
+            AppendGlobalEvaluatorVersionCommand command = invocation.getArgument(0);
+            StoredGlobalEvaluatorDefinition definition = definition(
                     LifecycleState.DRAFT,
                     2,
                     command.versionId(),
                     null
             );
-            return Mono.just(new StoredTemplateVersion(
+            return Mono.just(new StoredGlobalEvaluatorVersion(
                     definition,
                     command.versionId(),
                     1,
@@ -187,8 +187,8 @@ class PushEvaluatorTemplateServiceTest {
         assertThat(view.compiledPrompt())
                 .contains("Найди непонятное выражение.");
 
-        ArgumentCaptor<AppendTemplateVersionCommand> command =
-                ArgumentCaptor.forClass(AppendTemplateVersionCommand.class);
+        ArgumentCaptor<AppendGlobalEvaluatorVersionCommand> command =
+                ArgumentCaptor.forClass(AppendGlobalEvaluatorVersionCommand.class);
         verify(templates).appendVersion(command.capture());
         assertThat(command.getValue().expectedDefinitionRevision())
                 .isEqualTo(1);
@@ -202,19 +202,19 @@ class PushEvaluatorTemplateServiceTest {
     @Test
     void publicationAndActivationUseExactVersionAndRevision() {
         UUID versionId = UUID.randomUUID();
-        StoredTemplateDefinition production = definition(
+        StoredGlobalEvaluatorDefinition production = definition(
                 LifecycleState.DRAFT,
                 3,
                 versionId,
                 versionId
         );
-        StoredTemplateDefinition active = definition(
+        StoredGlobalEvaluatorDefinition active = definition(
                 LifecycleState.ACTIVE,
                 4,
                 versionId,
                 versionId
         );
-        StoredTemplateVersion stored = storedVersion(production, versionId);
+        StoredGlobalEvaluatorVersion stored = storedVersion(production, versionId);
 
         when(templates.moveLabel(any())).thenReturn(Mono.just(production));
         when(templates.activate(any())).thenReturn(Mono.just(active));
@@ -224,7 +224,7 @@ class PushEvaluatorTemplateServiceTest {
 
         var published = service.moveLabel(
                 CODE,
-                PromptVersionLabel.PRODUCTION,
+                GlobalEvaluatorVersionLabel.PRODUCTION,
                 versionId,
                 definitionEtag(CODE, 2)
         ).block();
@@ -239,15 +239,15 @@ class PushEvaluatorTemplateServiceTest {
         assertThat(activated.definition().lifecycleState())
                 .isEqualTo(LifecycleState.ACTIVE);
 
-        ArgumentCaptor<MoveTemplateLabelCommand> label =
-                ArgumentCaptor.forClass(MoveTemplateLabelCommand.class);
+        ArgumentCaptor<MoveGlobalEvaluatorLabelCommand> label =
+                ArgumentCaptor.forClass(MoveGlobalEvaluatorLabelCommand.class);
         verify(templates).moveLabel(label.capture());
         assertThat(label.getValue().expectedDefinitionRevision()).isEqualTo(2);
         assertThat(label.getValue().versionId()).isEqualTo(versionId);
 
-        ArgumentCaptor<ActivateTemplateDefinitionCommand> activation =
+        ArgumentCaptor<ActivateGlobalEvaluatorDefinitionCommand> activation =
                 ArgumentCaptor.forClass(
-                        ActivateTemplateDefinitionCommand.class
+                        ActivateGlobalEvaluatorDefinitionCommand.class
                 );
         verify(templates).activate(activation.capture());
         assertThat(activation.getValue().expectedDefinitionRevision())
@@ -258,13 +258,13 @@ class PushEvaluatorTemplateServiceTest {
     @Test
     void readsNumericLineageRootRetainedAfterLegacyPurge() {
         UUID versionId = UUID.randomUUID();
-        StoredTemplateDefinition definition = definition(
+        StoredGlobalEvaluatorDefinition definition = definition(
                 LifecycleState.ACTIVE,
                 7,
                 versionId,
                 versionId
         );
-        StoredTemplateVersion retainedRoot = new StoredTemplateVersion(
+        StoredGlobalEvaluatorVersion retainedRoot = new StoredGlobalEvaluatorVersion(
                 definition,
                 versionId,
                 7,
@@ -308,7 +308,7 @@ class PushEvaluatorTemplateServiceTest {
                 ModelConfiguration.DEFAULT,
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC
         )).isInstanceOf(PushQualityFailure.class)
-                .hasMessage("PUSH_EVALUATOR_TEMPLATE_LLM_REQUIRED");
+                .hasMessage("PUSH_GLOBAL_EVALUATOR_LLM_REQUIRED");
 
         assertThatThrownBy(() -> service.createVersion(
                 CODE,
@@ -322,13 +322,13 @@ class PushEvaluatorTemplateServiceTest {
                 .hasMessage("IF_MATCH_REQUIRED");
     }
 
-    private static StoredTemplateDefinition definition(
+    private static StoredGlobalEvaluatorDefinition definition(
             LifecycleState lifecycle,
             long revision,
             UUID current,
             UUID production
     ) {
-        return new StoredTemplateDefinition(
+        return new StoredGlobalEvaluatorDefinition(
                 CODE,
                 "CONTENT_QUALITY",
                 "Видимый шаблон",
@@ -344,11 +344,11 @@ class PushEvaluatorTemplateServiceTest {
         );
     }
 
-    private static StoredTemplateVersion storedVersion(
-            StoredTemplateDefinition definition,
+    private static StoredGlobalEvaluatorVersion storedVersion(
+            StoredGlobalEvaluatorDefinition definition,
             UUID versionId
     ) {
-        return new StoredTemplateVersion(
+        return new StoredGlobalEvaluatorVersion(
                 definition,
                 versionId,
                 1,
@@ -404,8 +404,8 @@ class PushEvaluatorTemplateServiceTest {
         );
     }
 
-    private static TemplateContent content() {
-        return new TemplateContent(
+    private static GlobalEvaluatorContent content() {
+        return new GlobalEvaluatorContent(
                 CONTENT_VERSION,
                 "Найди непонятное выражение.",
                 List.of("Проверка применима к заголовку и содержимому."),

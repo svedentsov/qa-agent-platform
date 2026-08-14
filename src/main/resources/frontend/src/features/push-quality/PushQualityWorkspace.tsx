@@ -52,7 +52,7 @@ import {
   listPushEvaluators,
   type PushEvaluatorFilters,
 } from './pushEvaluatorApi';
-import { listPushEvaluatorTemplates } from './pushEvaluatorTemplateApi';
+import { listGlobalPushEvaluators } from './pushGlobalEvaluatorApi';
 import { PushDataTable } from './PushDataTable';
 import type {
   PushColumnMapping,
@@ -275,9 +275,9 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
     enabled: Boolean(evaluatorPlan?.bindings.length),
     ...pushIdentityQuery,
   });
-  const evaluatorTemplateCatalog = useQuery({
+  const evaluatorGlobalEvaluatorCatalog = useQuery({
     queryKey: ['push-evaluator-template-catalog'],
-    queryFn: listPushEvaluatorTemplates,
+    queryFn: listGlobalPushEvaluators,
     enabled: Boolean(evaluatorPlan?.bindings.length),
     ...pushIdentityQuery,
   });
@@ -288,15 +288,15 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
         labels.set(item.evaluatorCode, item.label);
       }
     }
-    for (const template of evaluatorTemplateCatalog.data?.templates ?? []) {
-      if (template.label && template.label !== template.evaluatorCode) {
-        labels.set(template.evaluatorCode, template.label);
+    for (const evaluator of evaluatorGlobalEvaluatorCatalog.data?.evaluators ?? []) {
+      if (evaluator.label && evaluator.label !== evaluator.evaluatorCode) {
+        labels.set(evaluator.evaluatorCode, evaluator.label);
       }
     }
     return labels;
   }, [
     evaluatorCatalog.data?.items,
-    evaluatorTemplateCatalog.data?.templates,
+    evaluatorGlobalEvaluatorCatalog.data?.evaluators,
   ]);
   const profileHref = evaluatorPlan
     ? `/ai-agent-testing/push-quality/profiles/${evaluatorPlan.profileFamilyId}`
@@ -1095,7 +1095,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     if (initialRunId) navigate('/ai-agent-testing/push-quality/audits');
   };
 
-  const selectRunTab = useCallback((nextTab: SelectedRunTab) => {
+  const selectRunTab = useCallback((
+    nextTab: SelectedRunTab,
+    navigationTarget?: string,
+  ) => {
     selectedRunTabRef.current = nextTab;
     pendingRunTabScroll.current = nextTab;
     setSelectedRunTab(nextTab);
@@ -1104,7 +1107,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     const parameters = new URLSearchParams(window.location.search);
     parameters.delete('view');
     const query = parameters.toString();
-    navigate(`/ai-agent-testing/push-quality/${encodeURIComponent(
+    navigate(navigationTarget ?? `/ai-agent-testing/push-quality/${encodeURIComponent(
       initialRunId,
     )}${query ? `?${query}` : ''}#${runSectionId(nextTab)}`);
     window.requestAnimationFrame(() => {
@@ -1934,7 +1937,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 sourceState={run.sourceState}
                 expectedTotalChecks={run.evaluatorPlan?.bindings.length}
                 view="unified"
-                onOpenFindings={() => selectRunTab('sourceRows')}
+                onOpenFindings={(target) => selectRunTab('sourceRows', target)}
                 sourceRowsSectionId={runSectionId('sourceRows')}
               />
           )}

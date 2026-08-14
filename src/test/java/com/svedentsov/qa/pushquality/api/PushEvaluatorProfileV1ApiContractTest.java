@@ -61,7 +61,11 @@ class PushEvaluatorProfileV1ApiContractTest {
         assertThat(requestedBinding.getRequired())
                 .containsExactly("evaluatorCode", "evaluatorVersionId");
         assertThat(requestedBinding.getProperties())
-                .containsOnlyKeys("evaluatorCode", "evaluatorVersionId");
+                .containsOnlyKeys(
+                        "evaluatorCode",
+                        "evaluatorVersionId",
+                        "referenceBindings"
+                );
         assertThat(openApi.getComponents().getSchemas()
                 .get("PushEvaluatorProfileV1Publication")
                 .getAdditionalProperties()).isEqualTo(false);

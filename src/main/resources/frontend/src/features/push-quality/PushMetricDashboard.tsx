@@ -56,7 +56,7 @@ type Props = {
     sourceState: string;
     expectedTotalChecks?: number;
     view?: 'all' | 'metrics' | 'findings' | 'sourceRows' | 'unified';
-    onOpenFindings?: () => void;
+    onOpenFindings?: (target: string) => void;
     onSnapshotContextChange?: (
         context: PushMetricSnapshotContext | null,
     ) => void;
@@ -757,12 +757,26 @@ export const PushMetricDashboard: React.FC<Props> = ({
         key: string,
     ) => {
         focusResultsAfterDrilldown.current = true;
-        setFilters({
+        const nextFilters = {
             ...filters,
             [filter]: filter === 'outlier' ? 'true' : key,
-        });
-        onOpenFindings?.();
-    }, [filters, onOpenFindings, setFilters]);
+        };
+        if (onOpenFindings) {
+            const anchor = sourceRowsSectionId ? `#${sourceRowsSectionId}` : '';
+            onOpenFindings(
+                `${pathname}${filtersToSearch(search, nextFilters)}${anchor}`,
+            );
+            return;
+        }
+        setFilters(nextFilters);
+    }, [
+        filters,
+        onOpenFindings,
+        pathname,
+        search,
+        setFilters,
+        sourceRowsSectionId,
+    ]);
     const drilldown = useCallback((
         definition: PushMetricPresentationDefinition,
         key: string,

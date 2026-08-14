@@ -16,11 +16,12 @@ const CHECK_ONLY = process.argv.includes('--check');
 const AUDIT_DESCRIPTION =
     'Version-isolated audit run, row, score and LLM trace resources are included.';
 const AUDIT_BASE_DESCRIPTION =
-    'Typed configurable evaluator catalog, definition and prompt lifecycle, project dictionaries, immutable profile publication and version history.';
+    'Typed global configurable evaluator catalog with immutable version chains, project dictionaries, immutable profile publication and version history.';
 const RETIRED_TONE_OF_VOICE_TAG =
     'Push Quality Profile Tone of Voice Evaluation';
 const EVALUATOR_TAG = 'Push Evaluator Library';
-const EVALUATOR_TEMPLATE_TAG = 'Push Evaluator Global Catalog';
+const GLOBAL_EVALUATOR_TAG = 'Push Evaluator Global Catalog';
+const RETIRED_GLOBAL_EVALUATOR_TAG = 'Push Evaluator Templates';
 const PROJECT_DICTIONARY_TAG = 'Push Quality Project Dictionaries';
 const PROJECT_DICTIONARY_TYPES = [
     'COUNTRY_POLICY',
@@ -267,7 +268,7 @@ const installEvaluatorSchemas = v1 => {
         PushEvaluatorSourceStatusV1: enumSchema([
             'RULE_MAPPED', 'ADVISORY_ONLY', 'DEFERRED', 'CONFLICT', 'SOURCE_GAP',
         ]),
-        PushEvaluatorDefinitionLifecycleStateV1: enumSchema([
+        PushGlobalEvaluatorLifecycleStateV1: enumSchema([
             'DRAFT', 'ACTIVE', 'ARCHIVED',
         ]),
         PushEvaluatorReferenceVersionFieldV1: enumSchema([
@@ -390,7 +391,7 @@ const installEvaluatorSchemas = v1 => {
             'output',
             'failureAction',
         ]),
-        PushEvaluatorPromptVersionLabelV1: enumSchema(['LATEST', 'PRODUCTION']),
+        PushGlobalEvaluatorVersionLabelV1: enumSchema(['LATEST', 'PRODUCTION']),
         PushEvaluatorResultContractV1: objectSchema({
             valueKind: enumSchema(['CATEGORICAL', 'NUMERIC', 'ADVISORY']),
             direction: enumSchema(['HIGHER_IS_BETTER', 'NEUTRAL']),
@@ -436,7 +437,7 @@ const installEvaluatorSchemas = v1 => {
         }),
         PushEvaluatorSummaryV1: objectSchema({
             evaluatorCode: {type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,119}$'},
-            lifecycleState: ref('PushEvaluatorDefinitionLifecycleStateV1'),
+            lifecycleState: ref('PushGlobalEvaluatorLifecycleStateV1'),
             definitionRevision: {type: 'integer', format: 'int64', minimum: 1},
             definitionEtag: {type: 'string'},
             familyCode: {type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$'},
@@ -683,7 +684,7 @@ const installEvaluatorSchemas = v1 => {
 
 };
 
-const installEvaluatorTemplateSchemas = v1 => {
+const installGlobalEvaluatorSchemas = v1 => {
     const target = v1.components.schemas;
     const enumSchema = values => ({type: 'string', enum: values});
     const objectSchema = (properties, required = Object.keys(properties)) => ({
@@ -703,14 +704,14 @@ const installEvaluatorTemplateSchemas = v1 => {
     };
 
     Object.assign(target, {
-        PushEvaluatorTemplateLifecycleV1: enumSchema([
+        PushGlobalEvaluatorLifecycleStateV1: enumSchema([
             'DRAFT', 'ACTIVE', 'ARCHIVED',
         ]),
-        PushEvaluatorTemplateEvidenceV1: objectSchema({
+        PushGlobalEvaluatorEvidenceV1: objectSchema({
             field: enumSchema(['title', 'description']),
             exactExcerpt: {type: 'string', minLength: 1, maxLength: 512},
         }),
-        PushEvaluatorTemplateExampleV1: objectSchema({
+        PushGlobalEvaluatorExampleV1: objectSchema({
             kind: enumSchema([
                 'COMPLIANT', 'VIOLATION', 'NEAR_MISS', 'EXCEPTION',
                 'MISSING_CONTEXT', 'GOOD', 'BAD', 'BOUNDARY',
@@ -736,7 +737,7 @@ const installEvaluatorTemplateSchemas = v1 => {
             },
             expectedEvidence: {
                 type: 'array', maxItems: 2,
-                items: ref('PushEvaluatorTemplateEvidenceV1'),
+                items: ref('PushGlobalEvaluatorEvidenceV1'),
             },
             expectedScore: {
                 type: 'number', minimum: 0, maximum: 1, nullable: true,
@@ -756,14 +757,14 @@ const installEvaluatorTemplateSchemas = v1 => {
             reasonPolicy: {type: 'string', minLength: 1, maxLength: 1_000},
             evidencePolicy: {type: 'string', minLength: 1, maxLength: 1_000},
         }),
-        PushEvaluatorTemplateMissingContextDecisionsV1: objectSchema({
+        PushGlobalEvaluatorMissingContextDecisionsV1: objectSchema({
             noContextRequired: {type: 'string', minLength: 1, maxLength: 1_000},
             notApplicable: {type: 'string', minLength: 1, maxLength: 1_000},
             review: {type: 'string', minLength: 1, maxLength: 1_000},
             reviewFactCheck: {type: 'string', minLength: 1, maxLength: 1_000},
             deferred: {type: 'string', minLength: 1, maxLength: 1_000},
         }),
-        PushEvaluatorTemplateRendererConfigurationV1: objectSchema({
+        PushGlobalEvaluatorRendererConfigurationV1: objectSchema({
             configurationVersion: enumSchema([
                 'push-evaluator-template-renderer-configuration-v1',
                 'push-evaluator-template-renderer-configuration-v2',
@@ -775,13 +776,13 @@ const installEvaluatorTemplateSchemas = v1 => {
             contextEntryTemplate: {type: 'string', minLength: 1, maxLength: 1_000},
             evidenceTemplate: {type: 'string', minLength: 1, maxLength: 1_000},
             missingContextDecisions: ref(
-                'PushEvaluatorTemplateMissingContextDecisionsV1',
+                'PushGlobalEvaluatorMissingContextDecisionsV1',
             ),
             anchorTemplate: {
                 type: 'string', minLength: 1, maxLength: 1_000, nullable: true,
             },
         }),
-        PushEvaluatorTemplateContentV1: objectSchema({
+        PushGlobalEvaluatorContentV1: objectSchema({
             contentVersion: enumSchema([
                 'push-evaluator-template-content-v1',
                 'push-evaluator-template-content-v2',
@@ -805,10 +806,10 @@ const installEvaluatorTemplateSchemas = v1 => {
             ]),
             examples: {
                 type: 'array', maxItems: 8,
-                items: ref('PushEvaluatorTemplateExampleV1'),
+                items: ref('PushGlobalEvaluatorExampleV1'),
             },
             rendererConfiguration: {
-                ...ref('PushEvaluatorTemplateRendererConfigurationV1'),
+                ...ref('PushGlobalEvaluatorRendererConfigurationV1'),
                 nullable: true,
             },
             numericRubric: {
@@ -827,7 +828,7 @@ const installEvaluatorTemplateSchemas = v1 => {
             'missingContextOutcome',
             'examples',
         ]),
-        PushEvaluatorTemplateDefinitionSummaryV1: objectSchema({
+        PushGlobalEvaluatorDefinitionSummaryV1: objectSchema({
             evaluatorCode: {
                 type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,119}$',
             },
@@ -836,13 +837,13 @@ const installEvaluatorTemplateSchemas = v1 => {
             },
             label: {type: 'string', minLength: 1, maxLength: 200},
             description: {type: 'string', minLength: 1, maxLength: 2_000},
-            lifecycleState: ref('PushEvaluatorTemplateLifecycleV1'),
+            lifecycleState: ref('PushGlobalEvaluatorLifecycleStateV1'),
             definitionRevision: {type: 'integer', format: 'int64', minimum: 1},
             currentVersionId: nullableUuid,
             productionVersionId: nullableUuid,
             updatedAt: instant,
         }),
-        PushEvaluatorTemplateVersionSummaryV1: objectSchema({
+        PushGlobalEvaluatorVersionSummaryV1: objectSchema({
             versionId: uuid,
             version: {type: 'integer', minimum: 1},
             baseVersionId: nullableUuid,
@@ -853,8 +854,8 @@ const installEvaluatorTemplateSchemas = v1 => {
             createdBy: {type: 'string', minLength: 1, maxLength: 255},
             createdAt: instant,
         }),
-        PushEvaluatorTemplateVersionV1: objectSchema({
-            contractVersion: enumSchema(['push-evaluator-template-contract-v1']),
+        PushGlobalEvaluatorVersionV1: objectSchema({
+            contractVersion: enumSchema(['push-global-evaluator-contract-v1']),
             evaluatorCode: {
                 type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,119}$',
             },
@@ -863,12 +864,12 @@ const installEvaluatorTemplateSchemas = v1 => {
             },
             label: {type: 'string', minLength: 1, maxLength: 200},
             description: {type: 'string', minLength: 1, maxLength: 2_000},
-            lifecycleState: ref('PushEvaluatorTemplateLifecycleV1'),
+            lifecycleState: ref('PushGlobalEvaluatorLifecycleStateV1'),
             definitionRevision: {type: 'integer', format: 'int64', minimum: 1},
             versionId: uuid,
             version: {type: 'integer', minimum: 1},
             baseVersionId: nullableUuid,
-            content: ref('PushEvaluatorTemplateContentV1'),
+            content: ref('PushGlobalEvaluatorContentV1'),
             compiledPrompt: {type: 'string', minLength: 1, maxLength: 16_384},
             contentDigest: digest,
             promptDigest: digest,
@@ -883,24 +884,24 @@ const installEvaluatorTemplateSchemas = v1 => {
             createdBy: {type: 'string', minLength: 1, maxLength: 255},
             createdAt: instant,
         }),
-        PushEvaluatorTemplateDetailV1: objectSchema({
-            contractVersion: enumSchema(['push-evaluator-template-contract-v1']),
-            definition: ref('PushEvaluatorTemplateDefinitionSummaryV1'),
+        PushGlobalEvaluatorDetailV1: objectSchema({
+            contractVersion: enumSchema(['push-global-evaluator-contract-v1']),
+            definition: ref('PushGlobalEvaluatorDefinitionSummaryV1'),
             versions: {
                 type: 'array', maxItems: 10_000,
-                items: ref('PushEvaluatorTemplateVersionSummaryV1'),
+                items: ref('PushGlobalEvaluatorVersionSummaryV1'),
             },
         }),
-        PushEvaluatorTemplateCatalogV1: objectSchema({
-            contractVersion: enumSchema(['push-evaluator-template-contract-v1']),
-            templates: {
+        PushGlobalEvaluatorCatalogV1: objectSchema({
+            contractVersion: enumSchema(['push-global-evaluator-contract-v1']),
+            evaluators: {
                 type: 'array', maxItems: 10_000,
-                items: ref('PushEvaluatorTemplateDefinitionSummaryV1'),
+                items: ref('PushGlobalEvaluatorDefinitionSummaryV1'),
             },
         }),
-        PushEvaluatorTemplatePreviewV1: objectSchema({
-            contractVersion: enumSchema(['push-evaluator-template-contract-v1']),
-            content: ref('PushEvaluatorTemplateContentV1'),
+        PushGlobalEvaluatorPreviewV1: objectSchema({
+            contractVersion: enumSchema(['push-global-evaluator-contract-v1']),
+            content: ref('PushGlobalEvaluatorContentV1'),
             compiledPrompt: {type: 'string', minLength: 1, maxLength: 16_384},
             contentDigest: digest,
             promptDigest: digest,
@@ -909,7 +910,7 @@ const installEvaluatorTemplateSchemas = v1 => {
                 items: ref('PushProfileV1PromptLintIssue'),
             },
         }),
-        CreatePushEvaluatorTemplateRequestV1: objectSchema({
+        CreatePushGlobalEvaluatorRequestV1: objectSchema({
             evaluatorCode: {
                 type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,119}$',
             },
@@ -919,20 +920,20 @@ const installEvaluatorTemplateSchemas = v1 => {
             label: {type: 'string', minLength: 1, maxLength: 200},
             description: {type: 'string', minLength: 1, maxLength: 2_000},
         }),
-        PreviewPushEvaluatorTemplateRequestV1: objectSchema({
-            content: ref('PushEvaluatorTemplateContentV1'),
+        PreviewPushGlobalEvaluatorRequestV1: objectSchema({
+            content: ref('PushGlobalEvaluatorContentV1'),
             runtimeConfiguration: ref('PushEvaluatorRuntimeConfigurationV1'),
         }),
-        CreatePushEvaluatorTemplateVersionRequestV1: objectSchema({
+        CreatePushGlobalEvaluatorVersionRequestV1: objectSchema({
             baseVersionId: nullableUuid,
-            content: ref('PushEvaluatorTemplateContentV1'),
+            content: ref('PushGlobalEvaluatorContentV1'),
             modelConfiguration: ref('PushEvaluatorPromptModelConfigurationV1'),
             runtimeConfiguration: ref('PushEvaluatorRuntimeConfigurationV1'),
         }),
-        MovePushEvaluatorTemplateLabelRequestV1: objectSchema({
+        MovePushGlobalEvaluatorLabelRequestV1: objectSchema({
             versionId: uuid,
         }),
-        ActivatePushEvaluatorTemplateRequestV1: objectSchema({
+        ActivatePushGlobalEvaluatorRequestV1: objectSchema({
             versionId: uuid,
         }),
     });
@@ -1107,7 +1108,7 @@ const installEvaluatorPaths = v1 => {
     });
 };
 
-const installEvaluatorTemplatePaths = v1 => {
+const installGlobalEvaluatorPaths = v1 => {
     const evaluatorCode = pathRef('EvaluatorCode');
     const versionId = parameter(
         'versionId',
@@ -1118,7 +1119,7 @@ const installEvaluatorTemplatePaths = v1 => {
     const label = parameter(
         'label',
         'path',
-        ref('PushEvaluatorPromptVersionLabelV1'),
+        ref('PushGlobalEvaluatorVersionLabelV1'),
         true,
     );
     const ifMatch = parameter(
@@ -1138,69 +1139,69 @@ const installEvaluatorTemplatePaths = v1 => {
         '/api/v1/push-evaluators': {
             get: operation({
                 operationId: 'listGlobalPushEvaluators',
-                tag: EVALUATOR_TEMPLATE_TAG,
-                response: ref('PushEvaluatorTemplateCatalogV1'),
+                tag: GLOBAL_EVALUATOR_TAG,
+                response: ref('PushGlobalEvaluatorCatalogV1'),
             }),
             post: operation({
                 operationId: 'createGlobalPushEvaluator',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [idempotency],
-                request: ref('CreatePushEvaluatorTemplateRequestV1'),
-                response: ref('PushEvaluatorTemplateDetailV1'),
+                request: ref('CreatePushGlobalEvaluatorRequestV1'),
+                response: ref('PushGlobalEvaluatorDetailV1'),
                 status: '201',
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}': {
             get: operation({
                 operationId: 'getGlobalPushEvaluator',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode],
-                response: ref('PushEvaluatorTemplateDetailV1'),
+                response: ref('PushGlobalEvaluatorDetailV1'),
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/versions/{versionId}': {
             get: operation({
                 operationId: 'getGlobalPushEvaluatorVersion',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode, versionId],
-                response: ref('PushEvaluatorTemplateVersionV1'),
+                response: ref('PushGlobalEvaluatorVersionV1'),
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/preview': {
             post: operation({
                 operationId: 'previewGlobalPushEvaluator',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode],
-                request: ref('PreviewPushEvaluatorTemplateRequestV1'),
-                response: ref('PushEvaluatorTemplatePreviewV1'),
+                request: ref('PreviewPushGlobalEvaluatorRequestV1'),
+                response: ref('PushGlobalEvaluatorPreviewV1'),
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/versions': {
             post: operation({
                 operationId: 'createGlobalPushEvaluatorVersion',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode, ifMatch, idempotency],
-                request: ref('CreatePushEvaluatorTemplateVersionRequestV1'),
-                response: ref('PushEvaluatorTemplateVersionV1'),
+                request: ref('CreatePushGlobalEvaluatorVersionRequestV1'),
+                response: ref('PushGlobalEvaluatorVersionV1'),
                 status: '201',
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/labels/{label}': {
             put: operation({
                 operationId: 'moveGlobalPushEvaluatorLabel',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode, label, ifMatch],
-                request: ref('MovePushEvaluatorTemplateLabelRequestV1'),
-                response: ref('PushEvaluatorTemplateDetailV1'),
+                request: ref('MovePushGlobalEvaluatorLabelRequestV1'),
+                response: ref('PushGlobalEvaluatorDetailV1'),
             }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/activate': {
             post: operation({
                 operationId: 'activateGlobalPushEvaluator',
-                tag: EVALUATOR_TEMPLATE_TAG,
+                tag: GLOBAL_EVALUATOR_TAG,
                 parameters: [evaluatorCode, ifMatch],
-                request: ref('ActivatePushEvaluatorTemplateRequestV1'),
-                response: ref('PushEvaluatorTemplateDetailV1'),
+                request: ref('ActivatePushGlobalEvaluatorRequestV1'),
+                response: ref('PushGlobalEvaluatorDetailV1'),
             }),
         },
     });
@@ -1974,7 +1975,8 @@ const main = async () => {
     audit.tags = [
         ...audit.tags.filter(tag => !AUDIT_TAGS.has(tag.name)
             && tag.name !== EVALUATOR_TAG
-            && tag.name !== EVALUATOR_TEMPLATE_TAG
+            && tag.name !== GLOBAL_EVALUATOR_TAG
+            && tag.name !== RETIRED_GLOBAL_EVALUATOR_TAG
             && tag.name !== PROJECT_DICTIONARY_TAG
             && tag.name !== LEGACY_EVALUATOR_TAG
             && tag.name !== RETIRED_TONE_OF_VOICE_TAG),
@@ -1984,7 +1986,7 @@ const main = async () => {
         {name: 'Push Quality Exports V1'},
         {name: 'Push Quality Metrics V1'},
         {name: EVALUATOR_TAG},
-        {name: EVALUATOR_TEMPLATE_TAG},
+        {name: GLOBAL_EVALUATOR_TAG},
         {name: PROJECT_DICTIONARY_TAG},
     ];
     // The original audit document may carry generated names from before the
@@ -1993,10 +1995,18 @@ const main = async () => {
     Object.keys(audit.components.schemas)
         .filter(name => name.startsWith('PushV4EvaluatorPlan'))
         .forEach(name => delete audit.components.schemas[name]);
+    [
+        'PushEvaluatorDefinitionLifecycleStateV1',
+        'PushEvaluatorPromptVersionLabelV1',
+        'PushGlobalEvaluatorLifecycleV1',
+    ].forEach(name => delete audit.components.schemas[name]);
+    Object.keys(audit.components.schemas)
+        .filter(name => name.startsWith('PushEvaluatorTemplate'))
+        .forEach(name => delete audit.components.schemas[name]);
     installProfileSchemaCompatibilityAliases(audit);
     installAuditSchemas(v1, audit);
     installEvaluatorSchemas(audit);
-    installEvaluatorTemplateSchemas(audit);
+    installGlobalEvaluatorSchemas(audit);
     installProjectDictionaryMetadata(audit);
     installParameters(audit);
     moveProfileBuilderPathsToV1(audit);
@@ -2022,7 +2032,7 @@ const main = async () => {
             || path === '/api/v1/projects/{projectId}/push-evaluator-capabilities')
         .forEach(path => delete audit.paths[path]);
     installEvaluatorPaths(audit);
-    installEvaluatorTemplatePaths(audit);
+    installGlobalEvaluatorPaths(audit);
     installProjectDictionaryPaths(audit);
     canonicalizeProfileSchemaNames(audit);
     removeRetiredPublicSurface(audit);

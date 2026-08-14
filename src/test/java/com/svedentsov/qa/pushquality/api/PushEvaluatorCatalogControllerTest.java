@@ -2,14 +2,14 @@ package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorCatalogService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorUsagePort;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +49,8 @@ class PushEvaluatorCatalogControllerTest {
         PermissionDecisionService permissions = mock(
             PermissionDecisionService.class
         );
-        PushEvaluatorTemplatePort evaluators = mock(
-            PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort evaluators = mock(
+            PushGlobalEvaluatorPort.class
         );
         when(authorizer.requireProjectAccess(PROJECT_ID))
             .thenReturn(Mono.just(mock(RequestIdentity.class)));
@@ -58,7 +58,7 @@ class PushEvaluatorCatalogControllerTest {
             .thenReturn(Mono.empty());
         when(permissions.can(anyString())).thenReturn(Mono.just(true));
 
-        StoredTemplateDefinition definition = new StoredTemplateDefinition(
+        StoredGlobalEvaluatorDefinition definition = new StoredGlobalEvaluatorDefinition(
             "CUSTOM_CHECK",
             "CUSTOM_FAMILY",
             "Project quality",
@@ -72,7 +72,7 @@ class PushEvaluatorCatalogControllerTest {
             "admin",
             NOW
         );
-        StoredTemplateVersion version = mock(StoredTemplateVersion.class);
+        StoredGlobalEvaluatorVersion version = mock(StoredGlobalEvaluatorVersion.class);
         when(version.definition()).thenReturn(definition);
         when(version.versionId()).thenReturn(VERSION_ID);
         when(version.version()).thenReturn(1);
@@ -85,7 +85,7 @@ class PushEvaluatorCatalogControllerTest {
             PushEvaluatorPromptContracts.OutputConfiguration.class
         );
         when(version.runtimeConfiguration()).thenReturn(runtime);
-        TemplateContent content = mock(TemplateContent.class);
+        GlobalEvaluatorContent content = mock(GlobalEvaluatorContent.class);
         when(content.requiredReferenceTypes()).thenReturn(java.util.Set.of());
         when(version.content()).thenReturn(content);
         when(runtime.output()).thenReturn(output);

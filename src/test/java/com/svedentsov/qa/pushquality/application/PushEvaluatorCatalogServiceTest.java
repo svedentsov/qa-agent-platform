@@ -1,14 +1,14 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.OutcomeMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.ResultValueKind;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,31 +43,31 @@ class PushEvaluatorCatalogServiceTest {
 
     private PushProjectScopeAuthorizer projectAuthorizer;
     private PermissionDecisionService permissions;
-    private PushEvaluatorTemplatePort evaluators;
+    private PushGlobalEvaluatorPort evaluators;
     private PushEvaluatorCatalogService service;
 
     @BeforeEach
     void setUp() {
         projectAuthorizer = mock(PushProjectScopeAuthorizer.class);
         permissions = mock(PermissionDecisionService.class);
-        evaluators = mock(PushEvaluatorTemplatePort.class);
+        evaluators = mock(PushGlobalEvaluatorPort.class);
         when(projectAuthorizer.requireProjectAccess(PROJECT_ID))
             .thenReturn(Mono.just(identity()));
         when(permissions.require(PUSH_QUALITY_PROFILE_READ))
             .thenReturn(Mono.empty());
         when(permissions.can(anyString())).thenReturn(Mono.just(true));
 
-        StoredTemplateDefinition active = definition(
+        StoredGlobalEvaluatorDefinition active = definition(
             "GLOBAL_SENTIMENT_CHECK",
             LifecycleState.ACTIVE,
             VERSION_ID
         );
-        StoredTemplateDefinition draft = definition(
+        StoredGlobalEvaluatorDefinition draft = definition(
             "GLOBAL_DRAFT_CHECK",
             LifecycleState.DRAFT,
             null
         );
-        StoredTemplateVersion version = version(active);
+        StoredGlobalEvaluatorVersion version = version(active);
         when(evaluators.listDefinitions()).thenReturn(Flux.just(active, draft));
         when(evaluators.findDefinition("GLOBAL_SENTIMENT_CHECK"))
             .thenReturn(Mono.just(active));
@@ -139,12 +139,12 @@ class PushEvaluatorCatalogServiceTest {
             .hasMessage("PUSH_EVALUATOR_VERSION_NOT_FOUND");
     }
 
-    private static StoredTemplateDefinition definition(
+    private static StoredGlobalEvaluatorDefinition definition(
         String code,
         LifecycleState state,
         UUID currentVersionId
     ) {
-        return new StoredTemplateDefinition(
+        return new StoredGlobalEvaluatorDefinition(
             code,
             "CONTENT_QUALITY",
             code,
@@ -160,10 +160,10 @@ class PushEvaluatorCatalogServiceTest {
         );
     }
 
-    private static StoredTemplateVersion version(
-        StoredTemplateDefinition definition
+    private static StoredGlobalEvaluatorVersion version(
+        StoredGlobalEvaluatorDefinition definition
     ) {
-        StoredTemplateVersion version = mock(StoredTemplateVersion.class);
+        StoredGlobalEvaluatorVersion version = mock(StoredGlobalEvaluatorVersion.class);
         when(version.definition()).thenReturn(definition);
         when(version.versionId()).thenReturn(VERSION_ID);
         when(version.version()).thenReturn(22);
@@ -171,7 +171,7 @@ class PushEvaluatorCatalogServiceTest {
         when(version.runtimeConfiguration()).thenReturn(
             PushEvaluatorProfileBindingResolverTest.numericRuntime()
         );
-        TemplateContent content = mock(TemplateContent.class);
+        GlobalEvaluatorContent content = mock(GlobalEvaluatorContent.class);
         when(content.requiredReferenceTypes()).thenReturn(java.util.Set.of());
         when(version.content()).thenReturn(content);
         when(version.current()).thenReturn(true);

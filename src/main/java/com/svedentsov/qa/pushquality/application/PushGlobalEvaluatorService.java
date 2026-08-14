@@ -3,25 +3,25 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.ActivateTemplateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.AppendTemplateVersionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.CreateTemplateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.MoveTemplateLabelCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.ActivateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.AppendGlobalEvaluatorVersionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.CreateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.MoveGlobalEvaluatorLabelCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateCatalog;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateDefinitionSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateDetail;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplatePreview;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateVersionSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateVersionView;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorCatalog;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDefinitionSummary;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDetail;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorPreview;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionSummary;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionView;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
@@ -47,32 +47,32 @@ import static com.svedentsov.qa.pushquality.application.PushQualityFailure.Failu
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_REQUIRED;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.CONTRACT_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.evaluatorCode;
+import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.CONTRACT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.evaluatorCode;
 
 /**
- * Administrative lifecycle for global evaluator prompt templates.
+ * Administrative lifecycle for global evaluators and immutable prompt versions.
  */
 @Service
-public final class PushEvaluatorTemplateService {
+public final class PushGlobalEvaluatorService {
 
     private static final Pattern ETAG = Pattern.compile(
-        "\"push-evaluator-template-([A-Z][A-Z0-9_]{1,119})"
+        "\"push-global-evaluator-([A-Z][A-Z0-9_]{1,119})"
             + "-([1-9][0-9]*)\""
     );
     private final PermissionDecisionService permissions;
     private final SecurityContextAccessor security;
-    private final PushEvaluatorTemplatePort templates;
-    private final PushEvaluatorTemplateRenderer renderer;
+    private final PushGlobalEvaluatorPort evaluators;
+    private final PushGlobalEvaluatorRenderer renderer;
     private final PushEvaluatorPromptCompiler compiler;
     private final ObjectMapper canonicalJson;
     private final Clock clock;
 
-    public PushEvaluatorTemplateService(
+    public PushGlobalEvaluatorService(
         PermissionDecisionService permissions,
         SecurityContextAccessor security,
-        PushEvaluatorTemplatePort templates,
-        PushEvaluatorTemplateRenderer renderer,
+        PushGlobalEvaluatorPort evaluators,
+        PushGlobalEvaluatorRenderer renderer,
         PushEvaluatorPromptCompiler compiler,
         ObjectMapper objectMapper,
         Clock clock
@@ -82,7 +82,7 @@ public final class PushEvaluatorTemplateService {
             "permissions"
         );
         this.security = Objects.requireNonNull(security, "security");
-        this.templates = Objects.requireNonNull(templates, "templates");
+        this.evaluators = Objects.requireNonNull(evaluators, "evaluators");
         this.renderer = Objects.requireNonNull(renderer, "renderer");
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.canonicalJson = Objects.requireNonNull(
@@ -92,35 +92,35 @@ public final class PushEvaluatorTemplateService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    public Mono<TemplateCatalog> catalog() {
-        return authorize().then(templates.listDefinitions()
-            .map(PushEvaluatorTemplateService::summary)
+    public Mono<GlobalEvaluatorCatalog> catalog() {
+        return authorize().then(evaluators.listDefinitions()
+            .map(PushGlobalEvaluatorService::summary)
             .collectList()
-            .map(values -> new TemplateCatalog(
+            .map(values -> new GlobalEvaluatorCatalog(
                 CONTRACT_VERSION,
                 values
             )));
     }
 
-    public Mono<TemplateDetail> detail(String evaluatorCode) {
+    public Mono<GlobalEvaluatorDetail> detail(String evaluatorCode) {
         String code = evaluatorCode(evaluatorCode);
         return authorize().then(detailAuthorized(code));
     }
 
-    public Mono<TemplateVersionView> version(
+    public Mono<GlobalEvaluatorVersionView> version(
         String evaluatorCode,
         UUID versionId
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(versionId, "versionId");
-        return authorize().then(templates.findVersion(code, versionId)
-            .map(PushEvaluatorTemplateService::view)
+        return authorize().then(evaluators.findVersion(code, versionId)
+            .map(PushGlobalEvaluatorService::view)
             .switchIfEmpty(notFound()));
     }
 
-    public Mono<TemplatePreview> preview(
+    public Mono<GlobalEvaluatorPreview> preview(
         String evaluatorCode,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         RuntimeConfiguration runtimeConfiguration
     ) {
         String code = evaluatorCode(evaluatorCode);
@@ -130,12 +130,12 @@ public final class PushEvaluatorTemplateService {
             code,
             content,
             runtimeConfiguration
-        )).map(CompiledTemplate::preview));
+        )).map(CompiledGlobalEvaluator::preview));
     }
 
-    public Mono<TemplatePreview> preview(
+    public Mono<GlobalEvaluatorPreview> preview(
         String evaluatorCode,
-        TemplateContent content
+        GlobalEvaluatorContent content
     ) {
         return preview(
             evaluatorCode,
@@ -144,7 +144,7 @@ public final class PushEvaluatorTemplateService {
         );
     }
 
-    public Mono<TemplateDetail> createDefinition(
+    public Mono<GlobalEvaluatorDetail> createDefinition(
         String evaluatorCode,
         String familyCode,
         String label,
@@ -156,12 +156,12 @@ public final class PushEvaluatorTemplateService {
         String keyHash = idempotencyHash(idempotencyKey);
         Instant now = clock.instant();
         String requestFingerprint = hash(
-            "create-template\n" + code + "\n" + familyCode + "\n"
+            "create-global-evaluator\n" + code + "\n" + familyCode + "\n"
                 + label + "\n" + description + "\n"
                 + lifecycleState
         );
-        return authorizedIdentity().flatMap(identity -> templates
-                .createDefinition(new CreateTemplateDefinitionCommand(
+        return authorizedIdentity().flatMap(identity -> evaluators
+                .createDefinition(new CreateGlobalEvaluatorDefinitionCommand(
                     code,
                     familyCode,
                     label,
@@ -175,12 +175,12 @@ public final class PushEvaluatorTemplateService {
             .then(detailAuthorized(code));
     }
 
-    public Mono<TemplateVersionView> createVersion(
+    public Mono<GlobalEvaluatorVersionView> createVersion(
         String evaluatorCode,
         UUID baseVersionId,
         String ifMatch,
         String idempotencyKey,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration
     ) {
@@ -190,7 +190,7 @@ public final class PushEvaluatorTemplateService {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(modelConfiguration, "modelConfiguration");
         requireSupportedRuntime(runtimeConfiguration);
-        CompiledTemplate compiled = compile(
+        CompiledGlobalEvaluator compiled = compile(
             code,
             content,
             runtimeConfiguration
@@ -198,7 +198,7 @@ public final class PushEvaluatorTemplateService {
         if (compiled.hasErrors()) {
             return Mono.error(new PushQualityFailure(
                 UNPROCESSABLE_ENTITY,
-                "PUSH_EVALUATOR_TEMPLATE_LINT_FAILED"
+                "PUSH_GLOBAL_EVALUATOR_LINT_FAILED"
             ));
         }
         String requestFingerprint = fingerprint(
@@ -210,8 +210,8 @@ public final class PushEvaluatorTemplateService {
             runtimeConfiguration
         );
         Instant now = clock.instant();
-        return authorizedIdentity().flatMap(identity -> templates
-                .appendVersion(new AppendTemplateVersionCommand(
+        return authorizedIdentity().flatMap(identity -> evaluators
+                .appendVersion(new AppendGlobalEvaluatorVersionCommand(
                     code,
                     revision,
                     baseVersionId,
@@ -228,16 +228,16 @@ public final class PushEvaluatorTemplateService {
                     keyHash,
                     requestFingerprint
                 )))
-            .map(PushEvaluatorTemplateService::view)
+            .map(PushGlobalEvaluatorService::view)
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 CONFLICT,
-                "PUSH_EVALUATOR_TEMPLATE_VERSION_NOT_CREATED"
+                "PUSH_GLOBAL_EVALUATOR_VERSION_NOT_CREATED"
             )));
     }
 
-    public Mono<TemplateDetail> moveLabel(
+    public Mono<GlobalEvaluatorDetail> moveLabel(
         String evaluatorCode,
-        PromptVersionLabel label,
+        GlobalEvaluatorVersionLabel label,
         UUID versionId,
         String ifMatch
     ) {
@@ -246,8 +246,8 @@ public final class PushEvaluatorTemplateService {
         Objects.requireNonNull(label, "label");
         Objects.requireNonNull(versionId, "versionId");
         Instant now = clock.instant();
-        return authorizedIdentity().flatMap(identity -> templates.moveLabel(
-                new MoveTemplateLabelCommand(
+        return authorizedIdentity().flatMap(identity -> evaluators.moveLabel(
+                new MoveGlobalEvaluatorLabelCommand(
                     code,
                     revision,
                     label,
@@ -258,12 +258,12 @@ public final class PushEvaluatorTemplateService {
             ))
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PRECONDITION_FAILED,
-                "PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
             )))
             .then(detailAuthorized(code));
     }
 
-    public Mono<TemplateDetail> activate(
+    public Mono<GlobalEvaluatorDetail> activate(
         String evaluatorCode,
         UUID versionId,
         String ifMatch
@@ -272,8 +272,8 @@ public final class PushEvaluatorTemplateService {
         long revision = revision(code, ifMatch);
         Objects.requireNonNull(versionId, "versionId");
         Instant now = clock.instant();
-        return authorizedIdentity().flatMap(identity -> templates.activate(
-                new ActivateTemplateDefinitionCommand(
+        return authorizedIdentity().flatMap(identity -> evaluators.activate(
+                new ActivateGlobalEvaluatorDefinitionCommand(
                     code,
                     revision,
                     versionId,
@@ -283,17 +283,17 @@ public final class PushEvaluatorTemplateService {
             ))
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PRECONDITION_FAILED,
-                "PUSH_EVALUATOR_TEMPLATE_ACTIVATION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_ACTIVATION_CONFLICT"
             )))
             .then(detailAuthorized(code));
     }
 
-    private Mono<TemplateDetail> detailAuthorized(String code) {
-        return templates.findDefinition(code)
-            .flatMap(definition -> templates.findHistory(code)
-                .map(PushEvaluatorTemplateService::versionSummary)
+    private Mono<GlobalEvaluatorDetail> detailAuthorized(String code) {
+        return evaluators.findDefinition(code)
+            .flatMap(definition -> evaluators.findHistory(code)
+                .map(PushGlobalEvaluatorService::versionSummary)
                 .collectList()
-                .map(history -> new TemplateDetail(
+                .map(history -> new GlobalEvaluatorDetail(
                     CONTRACT_VERSION,
                     summary(definition),
                     history
@@ -311,13 +311,13 @@ public final class PushEvaluatorTemplateService {
         return authorize().then(security.getCurrentTrustedIdentity())
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
-                "PUSH_EVALUATOR_TEMPLATE_TRUSTED_ACTOR_REQUIRED"
+                "PUSH_GLOBAL_EVALUATOR_TRUSTED_ACTOR_REQUIRED"
             )));
     }
 
-    private CompiledTemplate compile(
+    private CompiledGlobalEvaluator compile(
         String evaluatorCode,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         RuntimeConfiguration runtimeConfiguration
     ) {
         String prompt = renderer.render(
@@ -328,7 +328,7 @@ public final class PushEvaluatorTemplateService {
         List<EvaluatorPromptSlotLintIssue> lint = compiler.lint(prompt);
         byte[] encoded = compiler.encode(prompt);
         try {
-            return new CompiledTemplate(
+            return new CompiledGlobalEvaluator(
                 content,
                 prompt,
                 hash(canonicalBytes(content)),
@@ -344,7 +344,7 @@ public final class PushEvaluatorTemplateService {
         String evaluatorCode,
         UUID baseVersionId,
         long revision,
-        CompiledTemplate compiled,
+        CompiledGlobalEvaluator compiled,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration
     ) {
@@ -364,7 +364,7 @@ public final class PushEvaluatorTemplateService {
             return canonicalJson.writeValueAsBytes(value);
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Evaluator template cannot be canonicalized",
+                "Global evaluator cannot be canonicalized",
                 error
             );
         }
@@ -377,15 +377,15 @@ public final class PushEvaluatorTemplateService {
         if (runtimeConfiguration.mechanism() != ExecutionMechanism.LLM) {
             throw new PushQualityFailure(
                 UNPROCESSABLE_ENTITY,
-                "PUSH_EVALUATOR_TEMPLATE_LLM_REQUIRED"
+                "PUSH_GLOBAL_EVALUATOR_LLM_REQUIRED"
             );
         }
     }
 
-    private static TemplateDefinitionSummary summary(
-        StoredTemplateDefinition value
+    private static GlobalEvaluatorDefinitionSummary summary(
+        StoredGlobalEvaluatorDefinition value
     ) {
-        return new TemplateDefinitionSummary(
+        return new GlobalEvaluatorDefinitionSummary(
             value.evaluatorCode(),
             value.familyCode(),
             value.label(),
@@ -398,10 +398,10 @@ public final class PushEvaluatorTemplateService {
         );
     }
 
-    private static TemplateVersionSummary versionSummary(
-        StoredTemplateVersion value
+    private static GlobalEvaluatorVersionSummary versionSummary(
+        StoredGlobalEvaluatorVersion value
     ) {
-        return new TemplateVersionSummary(
+        return new GlobalEvaluatorVersionSummary(
             value.versionId(),
             value.version(),
             value.baseVersionId(),
@@ -414,9 +414,9 @@ public final class PushEvaluatorTemplateService {
         );
     }
 
-    private static TemplateVersionView view(StoredTemplateVersion value) {
-        StoredTemplateDefinition definition = value.definition();
-        return new TemplateVersionView(
+    private static GlobalEvaluatorVersionView view(StoredGlobalEvaluatorVersion value) {
+        StoredGlobalEvaluatorDefinition definition = value.definition();
+        return new GlobalEvaluatorVersionView(
             CONTRACT_VERSION,
             definition.evaluatorCode(),
             definition.familyCode(),
@@ -449,7 +449,7 @@ public final class PushEvaluatorTemplateService {
         if (actor == null || actor.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
-                "PUSH_EVALUATOR_TEMPLATE_TRUSTED_ACTOR_REQUIRED"
+                "PUSH_GLOBAL_EVALUATOR_TRUSTED_ACTOR_REQUIRED"
             );
         }
         return actor;
@@ -487,7 +487,7 @@ public final class PushEvaluatorTemplateService {
                 "IDEMPOTENCY_KEY_REQUIRED"
             );
         }
-        return hash("push-evaluator-template-idempotency\n" + value.strip());
+        return hash("push-global-evaluator-idempotency\n" + value.strip());
     }
 
     private static String hash(String value) {
@@ -501,7 +501,7 @@ public final class PushEvaluatorTemplateService {
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Evaluator template digest is unavailable",
+                "Global evaluator digest is unavailable",
                 error
             );
         }
@@ -510,18 +510,18 @@ public final class PushEvaluatorTemplateService {
     private static <T> Mono<T> notFound() {
         return Mono.error(new PushQualityFailure(
             NOT_FOUND,
-            "PUSH_EVALUATOR_TEMPLATE_NOT_FOUND"
+            "PUSH_GLOBAL_EVALUATOR_NOT_FOUND"
         ));
     }
 
-    private record CompiledTemplate(
-        TemplateContent content,
+    private record CompiledGlobalEvaluator(
+        GlobalEvaluatorContent content,
         String prompt,
         String contentDigest,
         String promptDigest,
         List<EvaluatorPromptSlotLintIssue> lintIssues
     ) {
-        private CompiledTemplate {
+        private CompiledGlobalEvaluator {
             Objects.requireNonNull(content, "content");
             Objects.requireNonNull(prompt, "prompt");
             Objects.requireNonNull(contentDigest, "contentDigest");
@@ -534,8 +534,8 @@ public final class PushEvaluatorTemplateService {
                 issue.severity() == IssueSeverity.ERROR);
         }
 
-        private TemplatePreview preview() {
-            return new TemplatePreview(
+        private GlobalEvaluatorPreview preview() {
+            return new GlobalEvaluatorPreview(
                 CONTRACT_VERSION,
                 content,
                 prompt,

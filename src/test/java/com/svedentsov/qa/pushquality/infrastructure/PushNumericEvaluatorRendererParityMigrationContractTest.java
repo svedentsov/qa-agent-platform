@@ -5,10 +5,10 @@ import com.knuddels.jtokkit.api.EncodingType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptLintValidator;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplateRenderer;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorRenderer;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -45,8 +45,8 @@ class PushNumericEvaluatorRendererParityMigrationContractTest {
         JsonNode rows = mapper.readTree(
             migration.substring(start + START.length(), end)
         );
-        PushEvaluatorTemplateRenderer renderer =
-            new PushEvaluatorTemplateRenderer();
+        PushGlobalEvaluatorRenderer renderer =
+            new PushGlobalEvaluatorRenderer();
         PushEvaluatorPromptLintValidator lint =
             new PushEvaluatorPromptLintValidator();
         var encoding = Encodings.newDefaultEncodingRegistry()
@@ -58,9 +58,9 @@ class PushNumericEvaluatorRendererParityMigrationContractTest {
         assertThat(rows.size()).isEqualTo(51);
         for (JsonNode row : rows) {
             String code = row.required("evaluatorCode").asText();
-            TemplateContent content = mapper.treeToValue(
+            GlobalEvaluatorContent content = mapper.treeToValue(
                 row.required("content"),
-                TemplateContent.class
+                GlobalEvaluatorContent.class
             );
             RuntimeConfiguration runtime = mapper.treeToValue(
                 row.required("runtimeConfiguration"),

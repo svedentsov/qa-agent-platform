@@ -436,11 +436,11 @@ const prepareEvaluatorLibrary = async (
   _route: PushQualityPreparedRoute,
   _projectId: string,
 ): Promise<void> => {
-  const templateApi = await import('./pushEvaluatorTemplateApi');
+  const globalEvaluatorApi = await import('./pushGlobalEvaluatorApi');
   await ensureQuery(
     queryClient,
     ['push-quality', 'global-evaluator-catalog'],
-    templateApi.listPushEvaluatorTemplates,
+    globalEvaluatorApi.listGlobalPushEvaluators,
   );
 };
 
@@ -449,11 +449,11 @@ const prepareEvaluatorDetail = async (
   _projectId: string,
   _evaluatorCode: string,
 ): Promise<void> => {
-  const templateApi = await import('./pushEvaluatorTemplateApi');
+  const globalEvaluatorApi = await import('./pushGlobalEvaluatorApi');
   await ensureQuery(
     queryClient,
     ['push-quality', 'global-evaluator-catalog'],
-    templateApi.listPushEvaluatorTemplates,
+    globalEvaluatorApi.listGlobalPushEvaluators,
   );
 };
 
@@ -463,12 +463,12 @@ const prepareAudits = async (
   projectId: string,
   projects: PushProject[],
 ): Promise<void> => {
-  const [api, keys, contract, evaluatorApi, templateApi] = await Promise.all([
+  const [api, keys, contract, evaluatorApi, globalEvaluatorApi] = await Promise.all([
     import('./api'),
     import('./pushQualityQueryKeys'),
     import('./pushQualityApiContract.generated'),
     import('./pushEvaluatorApi'),
-    import('./pushEvaluatorTemplateApi'),
+    import('./pushGlobalEvaluatorApi'),
   ]);
   if (route.kind === 'run' && route.runId) {
     const run = await ensureQuery(
@@ -506,7 +506,7 @@ const prepareAudits = async (
           ensureQuery(
             queryClient,
             ['push-evaluator-template-catalog'],
-            templateApi.listPushEvaluatorTemplates,
+            globalEvaluatorApi.listGlobalPushEvaluators,
           ),
         );
       }

@@ -2,14 +2,14 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -28,11 +28,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * PostgreSQL owner for global immutable evaluator template versions.
+ * PostgreSQL owner for global immutable evaluator versions.
  */
 @Repository
-public class PostgresPushEvaluatorTemplateRepository
-    implements PushEvaluatorTemplatePort {
+public class PostgresPushGlobalEvaluatorRepository
+    implements PushGlobalEvaluatorPort {
 
     private static final TypeReference<List<EvaluatorPromptSlotLintIssue>>
         LINT_ISSUES = new TypeReference<>() {
@@ -70,7 +70,7 @@ public class PostgresPushEvaluatorTemplateRepository
     private final ObjectMapper objectMapper;
     private final TransactionalOperator transactions;
 
-    public PostgresPushEvaluatorTemplateRepository(
+    public PostgresPushGlobalEvaluatorRepository(
         DatabaseClient database,
         ObjectMapper objectMapper,
         ReactiveTransactionManager transactionManager
@@ -86,7 +86,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Flux<StoredTemplateDefinition> listDefinitions() {
+    public Flux<StoredGlobalEvaluatorDefinition> listDefinitions() {
         return database.sql("""
                 SELECT evaluator_code, family_code, label, description,
                        lifecycle_state, definition_revision,
@@ -100,7 +100,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateDefinition> findDefinition(
+    public Mono<StoredGlobalEvaluatorDefinition> findDefinition(
         String evaluatorCode
     ) {
         return database.sql("""
@@ -117,7 +117,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Flux<StoredTemplateVersion> findHistory(String evaluatorCode) {
+    public Flux<StoredGlobalEvaluatorVersion> findHistory(String evaluatorCode) {
         return versionQuery("""
             WHERE definition.evaluator_code = :evaluatorCode
             ORDER BY version.version_number DESC
@@ -125,7 +125,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateVersion> findVersion(
+    public Mono<StoredGlobalEvaluatorVersion> findVersion(
         String evaluatorCode,
         UUID versionId
     ) {
@@ -136,7 +136,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateVersion> findProduction(String evaluatorCode) {
+    public Mono<StoredGlobalEvaluatorVersion> findProduction(String evaluatorCode) {
         return versionQuery("""
             WHERE definition.evaluator_code = :evaluatorCode
               AND version.id = definition.production_version_id
@@ -144,10 +144,10 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateDefinition> createDefinition(
-        CreateTemplateDefinitionCommand command
+    public Mono<StoredGlobalEvaluatorDefinition> createDefinition(
+        CreateGlobalEvaluatorDefinitionCommand command
     ) {
-        Mono<StoredTemplateDefinition> operation = advisoryLock(
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
             "definition:" + command.idempotencyKeyHash()
         ).then(replayDefinition(command))
             .switchIfEmpty(insertDefinition(command));
@@ -155,10 +155,10 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateVersion> appendVersion(
-        AppendTemplateVersionCommand command
+    public Mono<StoredGlobalEvaluatorVersion> appendVersion(
+        AppendGlobalEvaluatorVersionCommand command
     ) {
-        Mono<StoredTemplateVersion> operation = advisoryLock(
+        Mono<StoredGlobalEvaluatorVersion> operation = advisoryLock(
             "version:" + command.evaluatorCode() + ":"
                 + command.idempotencyKeyHash()
         ).then(replayVersion(command))
@@ -182,10 +182,10 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateDefinition> moveLabel(
-        MoveTemplateLabelCommand command
+    public Mono<StoredGlobalEvaluatorDefinition> moveLabel(
+        MoveGlobalEvaluatorLabelCommand command
     ) {
-        Mono<StoredTemplateDefinition> operation = advisoryLock(
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
             "label:" + command.evaluatorCode()
         ).then(lockDefinition(command.evaluatorCode())
             .switchIfEmpty(notFound())
@@ -206,10 +206,10 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     @Override
-    public Mono<StoredTemplateDefinition> activate(
-        ActivateTemplateDefinitionCommand command
+    public Mono<StoredGlobalEvaluatorDefinition> activate(
+        ActivateGlobalEvaluatorDefinitionCommand command
     ) {
-        Mono<StoredTemplateDefinition> operation = advisoryLock(
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
             "activate:" + command.evaluatorCode()
         ).then(lockDefinition(command.evaluatorCode())
             .switchIfEmpty(notFound())
@@ -224,8 +224,8 @@ public class PostgresPushEvaluatorTemplateRepository
         return transactions.transactional(operation);
     }
 
-    private Mono<StoredTemplateDefinition> replayDefinition(
-        CreateTemplateDefinitionCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> replayDefinition(
+        CreateGlobalEvaluatorDefinitionCommand command
     ) {
         return database.sql("""
                 SELECT evaluator_code, request_fingerprint
@@ -248,8 +248,8 @@ public class PostgresPushEvaluatorTemplateRepository
             });
     }
 
-    private Mono<StoredTemplateDefinition> insertDefinition(
-        CreateTemplateDefinitionCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> insertDefinition(
+        CreateGlobalEvaluatorDefinitionCommand command
     ) {
         return database.sql("""
                 INSERT INTO push_evaluator_template_definitions (
@@ -279,11 +279,11 @@ public class PostgresPushEvaluatorTemplateRepository
             .map((row, metadata) -> text(row, "evaluator_code"))
             .one()
             .flatMap(this::findDefinition)
-            .switchIfEmpty(conflict("PUSH_EVALUATOR_TEMPLATE_EXISTS"));
+            .switchIfEmpty(conflict("PUSH_GLOBAL_EVALUATOR_EXISTS"));
     }
 
-    private Mono<StoredTemplateVersion> replayVersion(
-        AppendTemplateVersionCommand command
+    private Mono<StoredGlobalEvaluatorVersion> replayVersion(
+        AppendGlobalEvaluatorVersionCommand command
     ) {
         return database.sql("""
                 SELECT id, request_fingerprint
@@ -311,7 +311,7 @@ public class PostgresPushEvaluatorTemplateRepository
             });
     }
 
-    private Mono<StoredTemplateDefinition> lockDefinition(String code) {
+    private Mono<StoredGlobalEvaluatorDefinition> lockDefinition(String code) {
         return database.sql("""
                 SELECT evaluator_code, family_code, label, description,
                        lifecycle_state, definition_revision,
@@ -326,39 +326,39 @@ public class PostgresPushEvaluatorTemplateRepository
             .one();
     }
 
-    private Mono<StoredTemplateDefinition> validateAppend(
-        StoredTemplateDefinition definition,
-        AppendTemplateVersionCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> validateAppend(
+        StoredGlobalEvaluatorDefinition definition,
+        AppendGlobalEvaluatorVersionCommand command
     ) {
         if (definition.definitionRevision()
             != command.expectedDefinitionRevision()) {
-            return precondition("PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT");
+            return precondition("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
         }
         UUID current = definition.currentVersionId();
         if (!Objects.equals(current, command.baseVersionId())) {
-            return precondition("PUSH_EVALUATOR_TEMPLATE_BASE_CONFLICT");
+            return precondition("PUSH_GLOBAL_EVALUATOR_BASE_CONFLICT");
         }
         return Mono.just(definition);
     }
 
-    private Mono<StoredTemplateDefinition> validateLabelMove(
-        StoredTemplateDefinition definition,
-        MoveTemplateLabelCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> validateLabelMove(
+        StoredGlobalEvaluatorDefinition definition,
+        MoveGlobalEvaluatorLabelCommand command
     ) {
         if (definition.definitionRevision()
             != command.expectedDefinitionRevision()) {
-            return precondition("PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT");
+            return precondition("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
         }
         return Mono.just(definition);
     }
 
-    private Mono<StoredTemplateDefinition> validateActivation(
-        StoredTemplateDefinition definition,
-        ActivateTemplateDefinitionCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> validateActivation(
+        StoredGlobalEvaluatorDefinition definition,
+        ActivateGlobalEvaluatorDefinitionCommand command
     ) {
         if (definition.definitionRevision()
             != command.expectedDefinitionRevision()) {
-            return precondition("PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT");
+            return precondition("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
         }
         if (!Objects.equals(
             definition.currentVersionId(),
@@ -368,12 +368,12 @@ public class PostgresPushEvaluatorTemplateRepository
             command.versionId()
         )) {
             return precondition(
-                "PUSH_EVALUATOR_TEMPLATE_ACTIVATION_VERSION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_ACTIVATION_VERSION_CONFLICT"
             );
         }
         if (definition.lifecycleState() != LifecycleState.DRAFT
             && definition.lifecycleState() != LifecycleState.ACTIVE) {
-            return conflict("PUSH_EVALUATOR_TEMPLATE_NOT_ACTIVATABLE");
+            return conflict("PUSH_GLOBAL_EVALUATOR_NOT_ACTIVATABLE");
         }
         return Mono.just(definition);
     }
@@ -390,7 +390,7 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     private Mono<Void> insertVersion(
-        AppendTemplateVersionCommand command,
+        AppendGlobalEvaluatorVersionCommand command,
         int version
     ) {
         GenericExecuteSpec sql = database.sql("""
@@ -437,7 +437,7 @@ public class PostgresPushEvaluatorTemplateRepository
         return sql.fetch().rowsUpdated().then();
     }
 
-    private Mono<Void> moveCurrent(AppendTemplateVersionCommand command) {
+    private Mono<Void> moveCurrent(AppendGlobalEvaluatorVersionCommand command) {
         return database.sql("""
                 UPDATE push_evaluator_template_definitions
                    SET current_version_id = :versionId,
@@ -456,7 +456,7 @@ public class PostgresPushEvaluatorTemplateRepository
             .rowsUpdated()
             .filter(count -> count == 1)
             .switchIfEmpty(precondition(
-                "PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
             ))
             .then();
     }
@@ -479,8 +479,8 @@ public class PostgresPushEvaluatorTemplateRepository
     }
 
     private boolean labelAlreadyPoints(
-        StoredTemplateDefinition definition,
-        MoveTemplateLabelCommand command
+        StoredGlobalEvaluatorDefinition definition,
+        MoveGlobalEvaluatorLabelCommand command
     ) {
         return switch (command.label()) {
             case LATEST -> Objects.equals(
@@ -494,10 +494,10 @@ public class PostgresPushEvaluatorTemplateRepository
         };
     }
 
-    private Mono<StoredTemplateDefinition> updateLabel(
-        MoveTemplateLabelCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> updateLabel(
+        MoveGlobalEvaluatorLabelCommand command
     ) {
-        String pointer = command.label() == PromptVersionLabel.LATEST
+        String pointer = command.label() == GlobalEvaluatorVersionLabel.LATEST
             ? "current_version_id" : "production_version_id";
         return database.sql("""
                 UPDATE push_evaluator_template_definitions
@@ -521,12 +521,12 @@ public class PostgresPushEvaluatorTemplateRepository
             .map((row, metadata) -> definition(row))
             .one()
             .switchIfEmpty(precondition(
-                "PUSH_EVALUATOR_TEMPLATE_REVISION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
             ));
     }
 
-    private Mono<StoredTemplateDefinition> updateActivation(
-        ActivateTemplateDefinitionCommand command
+    private Mono<StoredGlobalEvaluatorDefinition> updateActivation(
+        ActivateGlobalEvaluatorDefinitionCommand command
     ) {
         return database.sql("""
                 UPDATE push_evaluator_template_definitions
@@ -556,11 +556,11 @@ public class PostgresPushEvaluatorTemplateRepository
             .map((row, metadata) -> definition(row))
             .one()
             .switchIfEmpty(precondition(
-                "PUSH_EVALUATOR_TEMPLATE_ACTIVATION_CONFLICT"
+                "PUSH_GLOBAL_EVALUATOR_ACTIVATION_CONFLICT"
             ));
     }
 
-    private Flux<StoredTemplateVersion> versionQuery(
+    private Flux<StoredGlobalEvaluatorVersion> versionQuery(
         String predicate,
         String evaluatorCode,
         UUID versionId
@@ -580,8 +580,8 @@ public class PostgresPushEvaluatorTemplateRepository
         return sql.map((row, metadata) -> version(row)).all();
     }
 
-    private StoredTemplateDefinition definition(Row row) {
-        return new StoredTemplateDefinition(
+    private StoredGlobalEvaluatorDefinition definition(Row row) {
+        return new StoredGlobalEvaluatorDefinition(
             text(row, "evaluator_code"),
             text(row, "family_code"),
             text(row, "label"),
@@ -597,8 +597,8 @@ public class PostgresPushEvaluatorTemplateRepository
         );
     }
 
-    private StoredTemplateVersion version(Row row) {
-        StoredTemplateDefinition definition = new StoredTemplateDefinition(
+    private StoredGlobalEvaluatorVersion version(Row row) {
+        StoredGlobalEvaluatorDefinition definition = new StoredGlobalEvaluatorDefinition(
             text(row, "evaluator_code"),
             text(row, "family_code"),
             text(row, "label"),
@@ -612,12 +612,12 @@ public class PostgresPushEvaluatorTemplateRepository
             text(row, "updated_by"),
             instant(row, "updated_at")
         );
-        return new StoredTemplateVersion(
+        return new StoredGlobalEvaluatorVersion(
             definition,
             uuid(row, "template_version_id"),
             requiredNumber(row, "version_number"),
             optionalUuid(row, "base_version_id"),
-            read(row, "content_json", TemplateContent.class),
+            read(row, "content_json", GlobalEvaluatorContent.class),
             text(row, "compiled_prompt"),
             text(row, "content_digest"),
             text(row, "prompt_digest"),
@@ -645,7 +645,7 @@ public class PostgresPushEvaluatorTemplateRepository
                     hashtextextended(:scope, 0)
                 )
                 """)
-            .bind("scope", "push-evaluator-template:" + scope)
+            .bind("scope", "push-global-evaluator:" + scope)
             .fetch()
             .all()
             .then();
@@ -656,7 +656,7 @@ public class PostgresPushEvaluatorTemplateRepository
             return Json.of(objectMapper.writeValueAsString(value));
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Evaluator template JSON cannot be written",
+                "Global evaluator JSON cannot be written",
                 error
             );
         }
@@ -667,7 +667,7 @@ public class PostgresPushEvaluatorTemplateRepository
             return objectMapper.readValue(jsonText(row, column), type);
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Evaluator template JSON cannot be read: " + column,
+                "Global evaluator JSON cannot be read: " + column,
                 error
             );
         }
@@ -682,7 +682,7 @@ public class PostgresPushEvaluatorTemplateRepository
             return objectMapper.readValue(jsonText(row, column), type);
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Evaluator template JSON cannot be read: " + column,
+                "Global evaluator JSON cannot be read: " + column,
                 error
             );
         }
@@ -779,7 +779,7 @@ public class PostgresPushEvaluatorTemplateRepository
     private static <T> Mono<T> notFound() {
         return Mono.error(new PushQualityFailure(
             PushQualityFailure.FailureKind.NOT_FOUND,
-            "PUSH_EVALUATOR_TEMPLATE_NOT_FOUND"
+            "PUSH_GLOBAL_EVALUATOR_NOT_FOUND"
         ));
     }
 

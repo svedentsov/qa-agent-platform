@@ -1,33 +1,33 @@
 import { ApiError, buildIdentityHeaders } from '../../api';
 import type {
-  ActivatePushEvaluatorTemplateRequestV1,
-  CreatePushEvaluatorTemplateRequestV1,
-  CreatePushEvaluatorTemplateVersionRequestV1,
-  MovePushEvaluatorTemplateLabelRequestV1,
-  PreviewPushEvaluatorTemplateRequestV1,
-  PushEvaluatorPromptVersionLabelV1,
-  PushEvaluatorTemplateCatalogV1,
-  PushEvaluatorTemplateDetailV1,
-  PushEvaluatorTemplatePreviewV1,
-  PushEvaluatorTemplateVersionV1,
+  ActivatePushGlobalEvaluatorRequestV1,
+  CreatePushGlobalEvaluatorRequestV1,
+  CreatePushGlobalEvaluatorVersionRequestV1,
+  MovePushGlobalEvaluatorLabelRequestV1,
+  PreviewPushGlobalEvaluatorRequestV1,
+  PushGlobalEvaluatorVersionLabelV1,
+  PushGlobalEvaluatorCatalogV1,
+  PushGlobalEvaluatorDetailV1,
+  PushGlobalEvaluatorPreviewV1,
+  PushGlobalEvaluatorVersionV1,
 } from './pushQualityAuditApiContract.generated';
 
 export type {
-  CreatePushEvaluatorTemplateRequestV1,
-  CreatePushEvaluatorTemplateVersionRequestV1,
-  PushEvaluatorTemplateCatalogV1,
-  PushEvaluatorTemplateContentV1,
-  PushEvaluatorTemplateDefinitionSummaryV1,
-  PushEvaluatorTemplateDetailV1,
-  PushEvaluatorTemplateExampleV1,
+  CreatePushGlobalEvaluatorRequestV1,
+  CreatePushGlobalEvaluatorVersionRequestV1,
+  PushGlobalEvaluatorCatalogV1,
+  PushGlobalEvaluatorContentV1,
+  PushGlobalEvaluatorDefinitionSummaryV1,
+  PushGlobalEvaluatorDetailV1,
+  PushGlobalEvaluatorExampleV1,
   PushEvaluatorNumericRubricV1,
-  PushEvaluatorTemplatePreviewV1,
-  PushEvaluatorTemplateRendererConfigurationV1,
-  PushEvaluatorTemplateVersionSummaryV1,
-  PushEvaluatorTemplateVersionV1,
+  PushGlobalEvaluatorPreviewV1,
+  PushGlobalEvaluatorRendererConfigurationV1,
+  PushGlobalEvaluatorVersionSummaryV1,
+  PushGlobalEvaluatorVersionV1,
 } from './pushQualityAuditApiContract.generated';
 
-export type PushEvaluatorTemplateEnvelope<T> = {
+export type PushGlobalEvaluatorEnvelope<T> = {
   resource: T;
   etag: string;
 };
@@ -93,24 +93,24 @@ const codePath = (evaluatorCode: string): string => (
 const fallbackEtag = (
   evaluatorCode: string,
   definitionRevision: number,
-): string => `"push-evaluator-template-${evaluatorCode}-${definitionRevision}"`;
+): string => `"push-global-evaluator-${evaluatorCode}-${definitionRevision}"`;
 
-export const createPushEvaluatorTemplateIdempotencyKey = (
+export const createGlobalPushEvaluatorIdempotencyKey = (
   operation: string,
 ): string => {
   const suffix = globalThis.crypto?.randomUUID?.()
     ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return `push-evaluator-template-${operation}-${suffix}`;
+  return `push-global-evaluator-${operation}-${suffix}`;
 };
 
-export const listPushEvaluatorTemplates = (): Promise<PushEvaluatorTemplateCatalogV1> => (
+export const listGlobalPushEvaluators = (): Promise<PushGlobalEvaluatorCatalogV1> => (
   get(BASE)
 );
 
-export const getPushEvaluatorTemplate = async (
+export const getGlobalPushEvaluator = async (
   evaluatorCode: string,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1>> => {
-  const response = await request<PushEvaluatorTemplateDetailV1>(codePath(evaluatorCode));
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1>> => {
+  const response = await request<PushGlobalEvaluatorDetailV1>(codePath(evaluatorCode));
   return {
     resource: response.data,
     etag: response.etag ?? fallbackEtag(
@@ -120,11 +120,11 @@ export const getPushEvaluatorTemplate = async (
   };
 };
 
-export const getPushEvaluatorTemplateVersion = async (
+export const getGlobalPushEvaluatorVersion = async (
   evaluatorCode: string,
   versionId: string,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1>> => {
-  const response = await request<PushEvaluatorTemplateVersionV1>(
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1>> => {
+  const response = await request<PushGlobalEvaluatorVersionV1>(
     `${codePath(evaluatorCode)}/versions/${encodeURIComponent(versionId)}`,
   );
   return {
@@ -136,29 +136,29 @@ export const getPushEvaluatorTemplateVersion = async (
   };
 };
 
-export const previewPushEvaluatorTemplate = (
+export const previewGlobalPushEvaluator = (
   evaluatorCode: string,
-  body: PreviewPushEvaluatorTemplateRequestV1,
-): Promise<PushEvaluatorTemplatePreviewV1> => getPreview(
+  body: PreviewPushGlobalEvaluatorRequestV1,
+): Promise<PushGlobalEvaluatorPreviewV1> => getPreview(
   `${codePath(evaluatorCode)}/preview`,
   body,
 );
 
 const getPreview = async (
   path: string,
-  body: PreviewPushEvaluatorTemplateRequestV1,
-): Promise<PushEvaluatorTemplatePreviewV1> => (
-  await request<PushEvaluatorTemplatePreviewV1>(path, {
+  body: PreviewPushGlobalEvaluatorRequestV1,
+): Promise<PushGlobalEvaluatorPreviewV1> => (
+  await request<PushGlobalEvaluatorPreviewV1>(path, {
     method: 'POST',
     body: JSON.stringify(body),
   })
 ).data;
 
-export const createPushEvaluatorTemplate = async (
-  body: CreatePushEvaluatorTemplateRequestV1,
+export const createGlobalPushEvaluator = async (
+  body: CreatePushGlobalEvaluatorRequestV1,
   idempotencyKey: string,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1>> => {
-  const response = await request<PushEvaluatorTemplateDetailV1>(BASE, {
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1>> => {
+  const response = await request<PushGlobalEvaluatorDetailV1>(BASE, {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(body),
@@ -172,13 +172,13 @@ export const createPushEvaluatorTemplate = async (
   };
 };
 
-export const createPushEvaluatorTemplateVersion = async (
+export const createGlobalPushEvaluatorVersion = async (
   evaluatorCode: string,
   etag: string,
   idempotencyKey: string,
-  body: CreatePushEvaluatorTemplateVersionRequestV1,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1>> => {
-  const response = await request<PushEvaluatorTemplateVersionV1>(
+  body: CreatePushGlobalEvaluatorVersionRequestV1,
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1>> => {
+  const response = await request<PushGlobalEvaluatorVersionV1>(
     `${codePath(evaluatorCode)}/versions`,
     {
       method: 'POST',
@@ -198,13 +198,13 @@ export const createPushEvaluatorTemplateVersion = async (
   };
 };
 
-export const movePushEvaluatorTemplateLabel = async (
+export const moveGlobalPushEvaluatorLabel = async (
   evaluatorCode: string,
-  label: PushEvaluatorPromptVersionLabelV1,
+  label: PushGlobalEvaluatorVersionLabelV1,
   etag: string,
-  body: MovePushEvaluatorTemplateLabelRequestV1,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1>> => {
-  const response = await request<PushEvaluatorTemplateDetailV1>(
+  body: MovePushGlobalEvaluatorLabelRequestV1,
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1>> => {
+  const response = await request<PushGlobalEvaluatorDetailV1>(
     `${codePath(evaluatorCode)}/labels/${encodeURIComponent(label)}`,
     {
       method: 'PUT',
@@ -221,12 +221,12 @@ export const movePushEvaluatorTemplateLabel = async (
   };
 };
 
-export const activatePushEvaluatorTemplate = async (
+export const activateGlobalPushEvaluator = async (
   evaluatorCode: string,
   etag: string,
-  body: ActivatePushEvaluatorTemplateRequestV1,
-): Promise<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1>> => {
-  const response = await request<PushEvaluatorTemplateDetailV1>(
+  body: ActivatePushGlobalEvaluatorRequestV1,
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1>> => {
+  const response = await request<PushGlobalEvaluatorDetailV1>(
     `${codePath(evaluatorCode)}/activate`,
     {
       method: 'POST',

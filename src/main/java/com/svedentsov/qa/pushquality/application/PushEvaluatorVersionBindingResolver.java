@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBindingMode;
@@ -23,10 +23,10 @@ import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MO
 @Service
 public final class PushEvaluatorVersionBindingResolver {
 
-    private final PushEvaluatorTemplatePort evaluators;
+    private final PushGlobalEvaluatorPort evaluators;
 
     public PushEvaluatorVersionBindingResolver(
-        PushEvaluatorTemplatePort evaluators
+        PushGlobalEvaluatorPort evaluators
     ) {
         this.evaluators = Objects.requireNonNull(evaluators, "evaluators");
     }
@@ -82,7 +82,7 @@ public final class PushEvaluatorVersionBindingResolver {
 
     private static Mono<EvaluatorVersionBinding> validate(
         EvaluatorSelection selection,
-        StoredTemplateVersion version
+        StoredGlobalEvaluatorVersion version
     ) {
         if (version.definition().lifecycleState()
             != LifecycleState.ACTIVE) {

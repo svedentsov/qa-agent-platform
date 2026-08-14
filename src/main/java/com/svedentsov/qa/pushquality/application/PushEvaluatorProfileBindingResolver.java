@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
@@ -82,11 +82,11 @@ public final class PushEvaluatorProfileBindingResolver {
         }
     }
 
-    private final PushEvaluatorTemplatePort evaluators;
+    private final PushGlobalEvaluatorPort evaluators;
     private final PushProjectDictionaryPort dictionaries;
 
     public PushEvaluatorProfileBindingResolver(
-        PushEvaluatorTemplatePort evaluators,
+        PushGlobalEvaluatorPort evaluators,
         PushProjectDictionaryPort dictionaries
     ) {
         this.evaluators = Objects.requireNonNull(evaluators, "evaluators");
@@ -171,7 +171,7 @@ public final class PushEvaluatorProfileBindingResolver {
     }
 
     private static EvaluatorBinding binding(
-        StoredTemplateVersion version,
+        StoredGlobalEvaluatorVersion version,
         RuntimeConfiguration runtime
     ) {
         if (runtime.mechanism() == ExecutionMechanism.LLM

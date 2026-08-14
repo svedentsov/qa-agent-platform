@@ -1,14 +1,14 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .ActivateTemplateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .AppendTemplateVersionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .CreateTemplateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-        .MoveTemplateLabelCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .ActivateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .AppendGlobalEvaluatorVersionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .CreateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .MoveGlobalEvaluatorLabelCommand;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
@@ -16,15 +16,15 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .PromptVersionLabel;
+        .GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .MissingContextDecisions;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .RendererConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-        .TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorContent;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -47,18 +47,18 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+        .PushGlobalEvaluatorContracts.RENDERER_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.NUMERIC_CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.NUMERIC_CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
+        .PushGlobalEvaluatorContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("push-quality-postgres")
-class PostgresPushEvaluatorTemplateRepositoryTest {
+class PostgresPushGlobalEvaluatorRepositoryTest {
 
     private static final String CODE = "QUALITY_ADMIN_TEMPLATE";
     private static final Instant NOW =
@@ -69,7 +69,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                     .withUsername("qa")
                     .withPassword("qa");
 
-    private static PostgresPushEvaluatorTemplateRepository repository;
+    private static PostgresPushGlobalEvaluatorRepository repository;
 
     @BeforeAll
     static void prepareDatabase() throws Exception {
@@ -115,7 +115,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                         + POSTGRES.getMappedPort(5432) + "/"
                         + POSTGRES.getDatabaseName()
         );
-        repository = new PostgresPushEvaluatorTemplateRepository(
+        repository = new PostgresPushGlobalEvaluatorRepository(
                 DatabaseClient.create(connectionFactory),
                 new ObjectMapper().findAndRegisterModules(),
                 new R2dbcTransactionManager(connectionFactory)
@@ -130,7 +130,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
     @Test
     void remainsProxyCompatibleForTransactionalSpringRepository() {
         assertThat(Modifier.isFinal(
-                PostgresPushEvaluatorTemplateRepository.class.getModifiers()
+                PostgresPushGlobalEvaluatorRepository.class.getModifiers()
         )).isFalse();
     }
 
@@ -167,13 +167,13 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                             .extracting("kind")
                             .containsExactlyInAnyOrder(
                                     com.svedentsov.qa.pushquality.domain
-                                            .PushEvaluatorTemplateContracts
+                                            .PushGlobalEvaluatorContracts
                                             .ExampleKind.GOOD,
                                     com.svedentsov.qa.pushquality.domain
-                                            .PushEvaluatorTemplateContracts
+                                            .PushGlobalEvaluatorContracts
                                             .ExampleKind.BAD,
                                     com.svedentsov.qa.pushquality.domain
-                                            .PushEvaluatorTemplateContracts
+                                            .PushGlobalEvaluatorContracts
                                             .ExampleKind.BOUNDARY
                             );
                     assertThat(value.runtimeConfiguration()
@@ -203,7 +203,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                 """)).isEqualTo(51);
 
         var definition = repository.createDefinition(
-                new CreateTemplateDefinitionCommand(
+                new CreateGlobalEvaluatorDefinitionCommand(
                         CODE,
                         "CONTENT_QUALITY",
                         "Административная проверка",
@@ -222,7 +222,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
         assertThat(definition.currentVersionId()).isNull();
 
         UUID versionOneId = id("template-v1");
-        var versionOne = repository.appendVersion(new AppendTemplateVersionCommand(
+        var versionOne = repository.appendVersion(new AppendGlobalEvaluatorVersionCommand(
                 CODE,
                 1,
                 null,
@@ -246,10 +246,10 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
         assertThat(versionOne.production()).isFalse();
         assertThat(versionOne.definition().definitionRevision()).isEqualTo(2);
 
-        var production = repository.moveLabel(new MoveTemplateLabelCommand(
+        var production = repository.moveLabel(new MoveGlobalEvaluatorLabelCommand(
                 CODE,
                 2,
-                PromptVersionLabel.PRODUCTION,
+                GlobalEvaluatorVersionLabel.PRODUCTION,
                 versionOneId,
                 "admin",
                 NOW.plusSeconds(2)
@@ -257,7 +257,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
         assertThat(production.productionVersionId()).isEqualTo(versionOneId);
         assertThat(production.definitionRevision()).isEqualTo(3);
 
-        var active = repository.activate(new ActivateTemplateDefinitionCommand(
+        var active = repository.activate(new ActivateGlobalEvaluatorDefinitionCommand(
                 CODE,
                 3,
                 versionOneId,
@@ -268,7 +268,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
         assertThat(active.definitionRevision()).isEqualTo(4);
 
         UUID versionTwoId = id("template-v2");
-        var versionTwo = repository.appendVersion(new AppendTemplateVersionCommand(
+        var versionTwo = repository.appendVersion(new AppendGlobalEvaluatorVersionCommand(
                 CODE,
                 4,
                 versionOneId,
@@ -295,7 +295,7 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                 .containsExactly(2, 1);
 
         var versionReplay = repository.appendVersion(
-                new AppendTemplateVersionCommand(
+                new AppendGlobalEvaluatorVersionCommand(
                         CODE,
                         4,
                         versionOneId,
@@ -326,8 +326,8 @@ class PostgresPushEvaluatorTemplateRepositoryTest {
                 ).isEqualTo("23514"));
     }
 
-    private static TemplateContent content(String objective) {
-        return new TemplateContent(
+    private static GlobalEvaluatorContent content(String objective) {
+        return new GlobalEvaluatorContent(
                 CONTENT_VERSION,
                 objective,
                 List.of("Всегда"),

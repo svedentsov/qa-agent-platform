@@ -23,12 +23,12 @@ public final class PushEvaluatorProfileRuntimeSelector {
 
     private final PushEvaluatorProfilePublicationPort publications;
     private final PushEvaluatorProfileDefaultPort defaults;
-    private final PushEvaluatorTemplatePort globalEvaluators;
+    private final PushGlobalEvaluatorPort globalEvaluators;
 
     public PushEvaluatorProfileRuntimeSelector(
         PushEvaluatorProfilePublicationPort publications,
         PushEvaluatorProfileDefaultPort defaults,
-        PushEvaluatorTemplatePort globalEvaluators
+        PushGlobalEvaluatorPort globalEvaluators
     ) {
         this.publications = Objects.requireNonNull(
             publications,

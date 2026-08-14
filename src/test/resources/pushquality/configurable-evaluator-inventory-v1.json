@@ -14,6 +14,56 @@
       ]
     },
     {
+      "id": "single-global-evaluator-domain",
+      "layer": "DOMAIN",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/domain/PushGlobalEvaluatorContracts.java",
+      "requiredSymbols": [
+        "public record GlobalEvaluatorVersionView(",
+        "public record GlobalEvaluatorCatalog(",
+        "List<GlobalEvaluatorDefinitionSummary> evaluators"
+      ]
+    },
+    {
+      "id": "single-global-evaluator-port",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushGlobalEvaluatorPort.java",
+      "requiredSymbols": [
+        "public interface PushGlobalEvaluatorPort",
+        "Mono<StoredGlobalEvaluatorDefinition> findDefinition(",
+        "Mono<StoredGlobalEvaluatorVersion> findVersion("
+      ]
+    },
+    {
+      "id": "single-global-evaluator-lifecycle",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushGlobalEvaluatorService.java",
+      "requiredSymbols": [
+        "public final class PushGlobalEvaluatorService",
+        "public Mono<GlobalEvaluatorCatalog> catalog()",
+        "public Mono<GlobalEvaluatorVersionView> createVersion("
+      ]
+    },
+    {
+      "id": "single-global-evaluator-api",
+      "layer": "API",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/api/PushGlobalEvaluatorController.java",
+      "requiredSymbols": [
+        "@RequestMapping(\"/api/v1/push-evaluators\")",
+        "public final class PushGlobalEvaluatorController",
+        "PushGlobalEvaluatorService service"
+      ]
+    },
+    {
+      "id": "single-global-evaluator-storage",
+      "layer": "INFRASTRUCTURE",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/infrastructure/PostgresPushGlobalEvaluatorRepository.java",
+      "requiredSymbols": [
+        "public class PostgresPushGlobalEvaluatorRepository",
+        "push_evaluator_template_definitions",
+        "push_evaluator_template_versions"
+      ]
+    },
+    {
       "id": "immutable-evaluator-profile",
       "layer": "DOMAIN",
       "path": "src/main/java/com/svedentsov/qa/pushquality/domain/PushEvaluatorProfileContracts.java",
@@ -129,9 +179,9 @@
       "layer": "FRONTEND",
       "path": "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
       "requiredSymbols": [
-        "listPushEvaluatorTemplates",
-        "catalog.data?.templates",
-        "PushEvaluatorTemplateEditor"
+        "listGlobalPushEvaluators",
+        "catalog.data?.evaluators",
+        "PushGlobalEvaluatorEditor"
       ]
     },
     {
@@ -151,6 +201,9 @@
     "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorSelector.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushSemanticStagePlanner.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushGlobalEvaluatorService.java",
+    "src/main/java/com/svedentsov/qa/pushquality/api/PushGlobalEvaluatorController.java",
+    "src/main/java/com/svedentsov/qa/pushquality/infrastructure/PostgresPushGlobalEvaluatorRepository.java",
     "src/main/java/com/svedentsov/qa/pushquality/api/PushEvaluatorProfileV1PublicationController.java"
   ],
   "guardedFrontendPaths": [

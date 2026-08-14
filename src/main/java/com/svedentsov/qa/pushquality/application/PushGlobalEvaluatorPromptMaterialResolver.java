@@ -19,11 +19,11 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
 @Component
 public final class PushGlobalEvaluatorPromptMaterialResolver {
 
-    private final PushEvaluatorTemplatePort evaluators;
+    private final PushGlobalEvaluatorPort evaluators;
     private final PushEvaluatorPromptCompiler compiler;
 
     public PushGlobalEvaluatorPromptMaterialResolver(
-        PushEvaluatorTemplatePort evaluators,
+        PushGlobalEvaluatorPort evaluators,
         PushEvaluatorPromptCompiler compiler
     ) {
         this.evaluators = Objects.requireNonNull(evaluators, "evaluators");

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
@@ -25,10 +25,10 @@ final class PushGlobalEvaluatorBindingConfiguration {
     }
 
     static RuntimeConfiguration bind(
-        StoredTemplateVersion version,
+        StoredGlobalEvaluatorVersion version,
         Map<ReferenceType, UUID> referenceBindings
     ) {
-        StoredTemplateVersion stored = Objects.requireNonNull(
+        StoredGlobalEvaluatorVersion stored = Objects.requireNonNull(
             version,
             "version"
         );

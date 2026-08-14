@@ -2,10 +2,10 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -16,40 +16,40 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Durable global evaluator-template definitions and immutable versions.
+ * Durable global evaluator definitions and immutable versions.
  */
-public interface PushEvaluatorTemplatePort {
+public interface PushGlobalEvaluatorPort {
 
-    Flux<StoredTemplateDefinition> listDefinitions();
+    Flux<StoredGlobalEvaluatorDefinition> listDefinitions();
 
-    Mono<StoredTemplateDefinition> findDefinition(String evaluatorCode);
+    Mono<StoredGlobalEvaluatorDefinition> findDefinition(String evaluatorCode);
 
-    Flux<StoredTemplateVersion> findHistory(String evaluatorCode);
+    Flux<StoredGlobalEvaluatorVersion> findHistory(String evaluatorCode);
 
-    Mono<StoredTemplateVersion> findVersion(
+    Mono<StoredGlobalEvaluatorVersion> findVersion(
         String evaluatorCode,
         UUID versionId
     );
 
-    Mono<StoredTemplateVersion> findProduction(String evaluatorCode);
+    Mono<StoredGlobalEvaluatorVersion> findProduction(String evaluatorCode);
 
-    Mono<StoredTemplateDefinition> createDefinition(
-        CreateTemplateDefinitionCommand command
+    Mono<StoredGlobalEvaluatorDefinition> createDefinition(
+        CreateGlobalEvaluatorDefinitionCommand command
     );
 
-    Mono<StoredTemplateVersion> appendVersion(
-        AppendTemplateVersionCommand command
+    Mono<StoredGlobalEvaluatorVersion> appendVersion(
+        AppendGlobalEvaluatorVersionCommand command
     );
 
-    Mono<StoredTemplateDefinition> moveLabel(
-        MoveTemplateLabelCommand command
+    Mono<StoredGlobalEvaluatorDefinition> moveLabel(
+        MoveGlobalEvaluatorLabelCommand command
     );
 
-    Mono<StoredTemplateDefinition> activate(
-        ActivateTemplateDefinitionCommand command
+    Mono<StoredGlobalEvaluatorDefinition> activate(
+        ActivateGlobalEvaluatorDefinitionCommand command
     );
 
-    record StoredTemplateDefinition(
+    record StoredGlobalEvaluatorDefinition(
         String evaluatorCode,
         String familyCode,
         String label,
@@ -63,13 +63,13 @@ public interface PushEvaluatorTemplatePort {
         String updatedBy,
         Instant updatedAt
     ) {
-        public StoredTemplateDefinition {
+        public StoredGlobalEvaluatorDefinition {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.evaluatorCode(
+                .PushGlobalEvaluatorContracts.evaluatorCode(
                     evaluatorCode
                 );
             familyCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.familyCode(familyCode);
+                .PushGlobalEvaluatorContracts.familyCode(familyCode);
             required(label, "label", 200);
             required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
@@ -84,12 +84,12 @@ public interface PushEvaluatorTemplatePort {
         }
     }
 
-    record StoredTemplateVersion(
-        StoredTemplateDefinition definition,
+    record StoredGlobalEvaluatorVersion(
+        StoredGlobalEvaluatorDefinition definition,
         UUID versionId,
         int version,
         UUID baseVersionId,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         String compiledPrompt,
         String contentDigest,
         String promptDigest,
@@ -101,7 +101,7 @@ public interface PushEvaluatorTemplatePort {
         String createdBy,
         Instant createdAt
     ) {
-        public StoredTemplateVersion {
+        public StoredGlobalEvaluatorVersion {
             definition = Objects.requireNonNull(definition, "definition");
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
@@ -133,7 +133,7 @@ public interface PushEvaluatorTemplatePort {
         }
     }
 
-    record CreateTemplateDefinitionCommand(
+    record CreateGlobalEvaluatorDefinitionCommand(
         String evaluatorCode,
         String familyCode,
         String label,
@@ -144,13 +144,13 @@ public interface PushEvaluatorTemplatePort {
         String idempotencyKeyHash,
         String requestFingerprint
     ) {
-        public CreateTemplateDefinitionCommand {
+        public CreateGlobalEvaluatorDefinitionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.evaluatorCode(
+                .PushGlobalEvaluatorContracts.evaluatorCode(
                     evaluatorCode
                 );
             familyCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.familyCode(familyCode);
+                .PushGlobalEvaluatorContracts.familyCode(familyCode);
             required(label, "label", 200);
             required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
@@ -159,7 +159,7 @@ public interface PushEvaluatorTemplatePort {
             );
             if (lifecycleState != LifecycleState.DRAFT) {
                 throw new IllegalArgumentException(
-                    "New evaluator template definition must be DRAFT"
+                    "New global evaluator definition must be DRAFT"
                 );
             }
             required(actorId, "actorId", 255);
@@ -169,12 +169,12 @@ public interface PushEvaluatorTemplatePort {
         }
     }
 
-    record AppendTemplateVersionCommand(
+    record AppendGlobalEvaluatorVersionCommand(
         String evaluatorCode,
         long expectedDefinitionRevision,
         UUID baseVersionId,
         UUID versionId,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         String compiledPrompt,
         String contentDigest,
         String promptDigest,
@@ -186,9 +186,9 @@ public interface PushEvaluatorTemplatePort {
         String idempotencyKeyHash,
         String requestFingerprint
     ) {
-        public AppendTemplateVersionCommand {
+        public AppendGlobalEvaluatorVersionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.evaluatorCode(
+                .PushGlobalEvaluatorContracts.evaluatorCode(
                     evaluatorCode
                 );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
@@ -216,17 +216,17 @@ public interface PushEvaluatorTemplatePort {
         }
     }
 
-    record MoveTemplateLabelCommand(
+    record MoveGlobalEvaluatorLabelCommand(
         String evaluatorCode,
         long expectedDefinitionRevision,
-        PromptVersionLabel label,
+        GlobalEvaluatorVersionLabel label,
         UUID versionId,
         String actorId,
         Instant occurredAt
     ) {
-        public MoveTemplateLabelCommand {
+        public MoveGlobalEvaluatorLabelCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.evaluatorCode(
+                .PushGlobalEvaluatorContracts.evaluatorCode(
                     evaluatorCode
                 );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
@@ -237,16 +237,16 @@ public interface PushEvaluatorTemplatePort {
         }
     }
 
-    record ActivateTemplateDefinitionCommand(
+    record ActivateGlobalEvaluatorDefinitionCommand(
         String evaluatorCode,
         long expectedDefinitionRevision,
         UUID versionId,
         String actorId,
         Instant occurredAt
     ) {
-        public ActivateTemplateDefinitionCommand {
+        public ActivateGlobalEvaluatorDefinitionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorTemplateContracts.evaluatorCode(
+                .PushGlobalEvaluatorContracts.evaluatorCode(
                     evaluatorCode
                 );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");

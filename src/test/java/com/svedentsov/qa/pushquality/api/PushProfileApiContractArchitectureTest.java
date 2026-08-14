@@ -164,7 +164,7 @@ class PushProfileApiContractArchitectureTest {
         Schema<?> summary = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorSummaryV1");
         Schema<?> globalVersion = openApi.getComponents().getSchemas()
-                .get("PushEvaluatorTemplateVersionV1");
+                .get("PushGlobalEvaluatorVersionV1");
         Schema<?> facets = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorFacetsV1");
         Schema<?> capability = openApi.getComponents().getSchemas()
@@ -236,7 +236,7 @@ class PushProfileApiContractArchitectureTest {
                         || path.endsWith("/{evaluatorCode}/activate"))
         );
         assertThat(openApi.getComponents().getSchemas()).doesNotContainKeys(
-                "ImportPushEvaluatorTemplateVersionRequestV1",
+                "ImportPushGlobalEvaluatorVersionRequestV1",
                 "CreatePushEvaluatorDefinitionRequestV1",
                 "UpdatePushEvaluatorDefinitionRequestV1"
         );
@@ -470,7 +470,7 @@ class PushProfileApiContractArchitectureTest {
         return List.of(
                 PushEvaluatorCatalogController.class,
                 PushEvaluatorExecutionHistoryController.class,
-                PushEvaluatorTemplateController.class
+                PushGlobalEvaluatorController.class
         );
     }
 

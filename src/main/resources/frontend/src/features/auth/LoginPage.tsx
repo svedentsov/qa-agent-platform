@@ -98,7 +98,8 @@ export const LoginPage = () => {
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const initialFocusApplied = useRef(false);
-  const returnTo = useMemo(() => safeReturnTo(search), [search]);
+  const initialReturnTo = useRef(safeReturnTo(search));
+  const returnTo = initialReturnTo.current;
   const reason = useMemo(() => authReason(search), [search]);
   const copy: LoginCopy = LOGIN_COPY.ru;
 

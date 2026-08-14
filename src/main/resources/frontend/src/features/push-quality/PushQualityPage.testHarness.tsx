@@ -9,7 +9,7 @@ import { useTestCasesStore } from '../tms/useTestCasesStore';
 import * as testCaseApi from '../tms/api/testCaseApi';
 import * as pushApi from './api';
 import * as pushEvaluatorApi from './pushEvaluatorApi';
-import * as pushEvaluatorTemplateApi from './pushEvaluatorTemplateApi';
+import * as pushGlobalEvaluatorApi from './pushGlobalEvaluatorApi';
 import { PushQualityPage } from './PushQualityPage';
 import type {
   PushEvaluationHistoryItem,
@@ -82,9 +82,9 @@ vi.mock('./pushEvaluatorApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./pushEvaluatorApi')>()),
   listPushEvaluators: vi.fn(),
 }));
-vi.mock('./pushEvaluatorTemplateApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./pushEvaluatorTemplateApi')>()),
-  listPushEvaluatorTemplates: vi.fn(),
+vi.mock('./pushGlobalEvaluatorApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./pushGlobalEvaluatorApi')>()),
+  listGlobalPushEvaluators: vi.fn(),
 }));
 
 const project = {
@@ -478,13 +478,13 @@ beforeEach(() => {
       label: 'TOV_TITLE_LENGTH',
     }],
   } as Awaited<ReturnType<typeof pushEvaluatorApi.listPushEvaluators>>);
-  vi.mocked(pushEvaluatorTemplateApi.listPushEvaluatorTemplates).mockResolvedValue({
-    templates: [{
+  vi.mocked(pushGlobalEvaluatorApi.listGlobalPushEvaluators).mockResolvedValue({
+    evaluators: [{
       evaluatorCode: 'TOV_TITLE_LENGTH',
       label: 'Длина заголовка',
     }],
   } as Awaited<ReturnType<
-    typeof pushEvaluatorTemplateApi.listPushEvaluatorTemplates
+    typeof pushGlobalEvaluatorApi.listGlobalPushEvaluators
   >>);
   vi.mocked(testCaseApi.getProjects).mockImplementation(async () => (
     await pushApi.listPushEvaluationProjects()

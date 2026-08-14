@@ -1,8 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.Capability;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.CapabilityCode;
@@ -96,7 +96,7 @@ public final class PushEvaluatorCatalogService {
     private final PushProjectScopeAuthorizer projectAuthorizer;
     private final PermissionDecisionService permissions;
     private final PushEvaluatorUsagePort usagePort;
-    private final PushEvaluatorTemplatePort evaluators;
+    private final PushGlobalEvaluatorPort evaluators;
     private final Clock clock;
 
     @Autowired
@@ -104,7 +104,7 @@ public final class PushEvaluatorCatalogService {
         PushProjectScopeAuthorizer projectAuthorizer,
         PermissionDecisionService permissions,
         PushEvaluatorUsagePort usagePort,
-        PushEvaluatorTemplatePort evaluators
+        PushGlobalEvaluatorPort evaluators
     ) {
         this(
             projectAuthorizer,
@@ -119,7 +119,7 @@ public final class PushEvaluatorCatalogService {
         PushProjectScopeAuthorizer projectAuthorizer,
         PermissionDecisionService permissions,
         PushEvaluatorUsagePort usagePort,
-        PushEvaluatorTemplatePort evaluators,
+        PushGlobalEvaluatorPort evaluators,
         Clock clock
     ) {
         this.projectAuthorizer = Objects.requireNonNull(
@@ -184,7 +184,7 @@ public final class PushEvaluatorCatalogService {
                 .flatMap(projection -> usage(projectId)
                     .defaultIfEmpty(UsageProjection.unavailable())
                     .map(projectUsage -> {
-                Optional<StoredTemplateVersion> requested =
+                Optional<StoredGlobalEvaluatorVersion> requested =
                     projection.versions().stream()
                         .filter(version -> versionRefVersion(
                             version
@@ -365,12 +365,12 @@ public final class PushEvaluatorCatalogService {
         EvaluatorProjection projection,
         UsageProjection usage
     ) {
-        StoredTemplateDefinition definition = projection.definition();
+        StoredGlobalEvaluatorDefinition definition = projection.definition();
         List<RuleMechanism> mechanisms = mechanisms(projection);
         List<com.svedentsov.qa.pushquality.domain
             .PushProfileCatalogContracts.ReferenceType> requiredReferences =
             projection.current()
-                .map(StoredTemplateVersion::content)
+                .map(StoredGlobalEvaluatorVersion::content)
                 .map(content -> content.requiredReferenceTypes().stream()
                     .toList())
                 .orElseGet(List::of);
@@ -442,7 +442,7 @@ public final class PushEvaluatorCatalogService {
                     definition,
                     versions,
                     versions.stream()
-                        .filter(StoredTemplateVersion::current)
+                        .filter(StoredGlobalEvaluatorVersion::current)
                         .findFirst()
                 );
             }));
@@ -455,7 +455,7 @@ public final class PushEvaluatorCatalogService {
     }
 
     private static String definitionEtag(
-        StoredTemplateDefinition definition
+        StoredGlobalEvaluatorDefinition definition
     ) {
         return "\"push-evaluator-definition-"
             + definition.evaluatorCode() + "-"
@@ -500,7 +500,7 @@ public final class PushEvaluatorCatalogService {
     ) {
         boolean semantic = mechanisms.contains(RuleMechanism.SEMANTIC);
         var scoreScale = projection.current()
-            .map(StoredTemplateVersion::runtimeConfiguration)
+            .map(StoredGlobalEvaluatorVersion::runtimeConfiguration)
             .map(PushEvaluatorPromptContracts.RuntimeConfiguration::output)
             .filter(PushEvaluatorPromptContracts.OutputConfiguration::numeric)
             .map(PushEvaluatorPromptContracts.OutputConfiguration::scoreScale)
@@ -542,8 +542,8 @@ public final class PushEvaluatorCatalogService {
     }
 
     private static VersionRef versionRef(
-        StoredTemplateDefinition definition,
-        Optional<StoredTemplateVersion> version
+        StoredGlobalEvaluatorDefinition definition,
+        Optional<StoredGlobalEvaluatorVersion> version
     ) {
         return new VersionRef(
             STORED_LIBRARY_ID,
@@ -551,31 +551,31 @@ public final class PushEvaluatorCatalogService {
                 .orElseGet(() -> definitionVersion(definition)),
             STORED_LIBRARY_DIGEST,
             definition.evaluatorCode(),
-            version.map(StoredTemplateVersion::versionId)
+            version.map(StoredGlobalEvaluatorVersion::versionId)
                 .orElse(null),
             definitionDigest(definition, version)
         );
     }
 
     private static String versionRefVersion(
-        StoredTemplateVersion version
+        StoredGlobalEvaluatorVersion version
     ) {
         return "stored-evaluator-version-" + version.version();
     }
 
     private static String definitionVersion(
-        StoredTemplateDefinition definition
+        StoredGlobalEvaluatorDefinition definition
     ) {
         return "stored-definition-revision-"
             + definition.definitionRevision();
     }
 
     private static String definitionDigest(
-        StoredTemplateDefinition definition,
-        Optional<StoredTemplateVersion> version
+        StoredGlobalEvaluatorDefinition definition,
+        Optional<StoredGlobalEvaluatorVersion> version
     ) {
         if (version.isPresent()) {
-            StoredTemplateVersion stored = version.orElseThrow();
+            StoredGlobalEvaluatorVersion stored = version.orElseThrow();
             return PushEvaluatorBindingDigest.calculate(
                 stored,
                 stored.runtimeConfiguration()
@@ -618,16 +618,16 @@ public final class PushEvaluatorCatalogService {
     }
 
     private record EvaluatorProjection(
-        StoredTemplateDefinition definition,
-        List<StoredTemplateVersion> versions,
-        Optional<StoredTemplateVersion> current
+        StoredGlobalEvaluatorDefinition definition,
+        List<StoredGlobalEvaluatorVersion> versions,
+        Optional<StoredGlobalEvaluatorVersion> current
     ) {
         private EvaluatorProjection {
             definition = Objects.requireNonNull(definition, "definition");
             versions = List.copyOf(versions);
             current = Objects.requireNonNull(current, "current");
             UUID currentVersionId = current
-                .map(StoredTemplateVersion::versionId)
+                .map(StoredGlobalEvaluatorVersion::versionId)
                 .orElse(null);
             if (currentVersionId != null
                 && versions.stream().noneMatch(version ->
@@ -639,7 +639,7 @@ public final class PushEvaluatorCatalogService {
         }
 
         private EvaluatorProjection withCurrent(
-            Optional<StoredTemplateVersion> version
+            Optional<StoredGlobalEvaluatorVersion> version
         ) {
             return new EvaluatorProjection(
                 definition,

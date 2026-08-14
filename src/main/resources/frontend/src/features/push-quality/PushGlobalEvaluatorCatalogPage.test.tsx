@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmationDialogHost } from '../../components/confirmation';
-import { PushEvaluatorTemplateEditor } from './PushEvaluatorTemplatesPage';
+import { PushGlobalEvaluatorEditor } from './PushGlobalEvaluatorCatalogPage';
 import type {
-  PushEvaluatorTemplateContentV1,
-  PushEvaluatorTemplateDetailV1,
-  PushEvaluatorTemplateEnvelope,
-  PushEvaluatorTemplateVersionV1,
-} from './pushEvaluatorTemplateApi';
+  PushGlobalEvaluatorContentV1,
+  PushGlobalEvaluatorDetailV1,
+  PushGlobalEvaluatorEnvelope,
+  PushGlobalEvaluatorVersionV1,
+} from './pushGlobalEvaluatorApi';
 
 const mocks = vi.hoisted(() => ({
   detail: vi.fn(),
@@ -18,19 +18,19 @@ const mocks = vi.hoisted(() => ({
   activate: vi.fn(),
 }));
 
-vi.mock('./pushEvaluatorTemplateApi', () => ({
-  getPushEvaluatorTemplate: mocks.detail,
-  getPushEvaluatorTemplateVersion: mocks.version,
-  previewPushEvaluatorTemplate: mocks.preview,
-  createPushEvaluatorTemplateVersion: mocks.createVersion,
-  movePushEvaluatorTemplateLabel: mocks.moveLabel,
-  activatePushEvaluatorTemplate: mocks.activate,
-  createPushEvaluatorTemplateIdempotencyKey: (operation: string) => `test-${operation}`,
+vi.mock('./pushGlobalEvaluatorApi', () => ({
+  getGlobalPushEvaluator: mocks.detail,
+  getGlobalPushEvaluatorVersion: mocks.version,
+  previewGlobalPushEvaluator: mocks.preview,
+  createGlobalPushEvaluatorVersion: mocks.createVersion,
+  moveGlobalPushEvaluatorLabel: mocks.moveLabel,
+  activateGlobalPushEvaluator: mocks.activate,
+  createGlobalPushEvaluatorIdempotencyKey: (operation: string) => `test-${operation}`,
 }));
 
 const timestamp = '2026-08-10T12:00:00Z';
 
-const content = (objective: string): PushEvaluatorTemplateContentV1 => ({
+const content = (objective: string): PushGlobalEvaluatorContentV1 => ({
   contentVersion: 'push-evaluator-template-content-v2',
   objective,
   applicability: ['APPLICABLE'],
@@ -120,10 +120,10 @@ const definition = (evaluatorCode: string, versionId: string) => ({
 const detail = (
   evaluatorCode: string,
   versionId: string,
-): PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1> => ({
-  etag: `"push-evaluator-template-${evaluatorCode}-1"`,
+): PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1> => ({
+  etag: `"push-global-evaluator-${evaluatorCode}-1"`,
   resource: {
-    contractVersion: 'push-evaluator-template-contract-v1',
+    contractVersion: 'push-global-evaluator-contract-v1',
     definition: definition(evaluatorCode, versionId),
     versions: [{
       versionId,
@@ -147,10 +147,10 @@ const version = (
     current?: boolean;
     production?: boolean;
   } = {},
-): PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1> => ({
-  etag: `"push-evaluator-template-${evaluatorCode}-1"`,
+): PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1> => ({
+  etag: `"push-global-evaluator-${evaluatorCode}-1"`,
   resource: {
-    contractVersion: 'push-evaluator-template-contract-v1',
+    contractVersion: 'push-global-evaluator-contract-v1',
     evaluatorCode,
     familyCode: 'CONTENT',
     label: `Шаблон ${evaluatorCode}`,
@@ -189,24 +189,24 @@ const version = (
 
 const renderEditor = (
   evaluatorCode = 'CHECK_A',
-  templateVersionId = '10000000-0000-4000-8000-000000000001',
+  evaluatorVersionId = '10000000-0000-4000-8000-000000000001',
   callbacks: {
-    onTemplateVersionChange?: (versionId: string) => void;
+    onEvaluatorVersionChange?: (versionId: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
-    onTemplateChanged?: () => void;
+    onEvaluatorChanged?: () => void;
   } = {},
 ) => render(
   <>
     <ConfirmationDialogHost />
-    <PushEvaluatorTemplateEditor
+    <PushGlobalEvaluatorEditor
       evaluatorCode={evaluatorCode}
-      templateVersionId={templateVersionId}
+      evaluatorVersionId={evaluatorVersionId}
       {...callbacks}
     />
   </>,
 );
 
-describe('PushEvaluatorTemplatesPage', () => {
+describe('PushGlobalEvaluatorCatalogPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.detail.mockImplementation(async (evaluatorCode: string) => (
@@ -225,10 +225,10 @@ describe('PushEvaluatorTemplatesPage', () => {
       return version(evaluatorCode, versionId);
     });
     mocks.preview.mockImplementation(async (_code: string, request: {
-      content: PushEvaluatorTemplateContentV1;
-      runtimeConfiguration: PushEvaluatorTemplateVersionV1['runtimeConfiguration'];
+      content: PushGlobalEvaluatorContentV1;
+      runtimeConfiguration: PushGlobalEvaluatorVersionV1['runtimeConfiguration'];
     }) => ({
-      contractVersion: 'push-evaluator-template-contract-v1',
+      contractVersion: 'push-global-evaluator-contract-v1',
       content: request.content,
       compiledPrompt: `Preview: ${request.content.objective}`,
       contentDigest: 'c'.repeat(64),
@@ -246,9 +246,9 @@ describe('PushEvaluatorTemplatesPage', () => {
     view.rerender(
       <>
         <ConfirmationDialogHost />
-        <PushEvaluatorTemplateEditor
+        <PushGlobalEvaluatorEditor
           evaluatorCode="CHECK_B"
-          templateVersionId="20000000-0000-4000-8000-000000000002"
+          evaluatorVersionId="20000000-0000-4000-8000-000000000002"
         />
       </>,
     );
@@ -266,22 +266,22 @@ describe('PushEvaluatorTemplatesPage', () => {
   });
 
   it('нормализует неизвестную координату на точную текущую версию', async () => {
-    const onTemplateVersionChange = vi.fn();
+    const onEvaluatorVersionChange = vi.fn();
     renderEditor(
       'CHECK_A',
       '90000000-0000-4000-8000-000000000009',
-      { onTemplateVersionChange },
+      { onEvaluatorVersionChange },
     );
     await screen.findByDisplayValue('Цель CHECK_A');
 
-    await waitFor(() => expect(onTemplateVersionChange).toHaveBeenCalledWith(
+    await waitFor(() => expect(onEvaluatorVersionChange).toHaveBeenCalledWith(
       '10000000-0000-4000-8000-000000000001',
     ));
     expect(mocks.version).toHaveBeenCalledWith(
       'CHECK_A',
       '10000000-0000-4000-8000-000000000001',
     );
-    expect(screen.getByRole('region', { name: 'Редактор шаблона проверки' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Редактор глобальной проверки' })).toBeTruthy();
     expect(screen.queryByText('CHECK_B', { exact: true })).toBeNull();
   });
 

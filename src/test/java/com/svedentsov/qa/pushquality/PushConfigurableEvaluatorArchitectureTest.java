@@ -272,9 +272,9 @@ class PushConfigurableEvaluatorArchitectureTest {
             )
             .doesNotContain("const CHECK_TYPES", "TOV_");
         assertThat(libraryWorkspace).contains(
-                "listPushEvaluatorTemplates",
-                "catalog.data?.templates",
-                "PushEvaluatorTemplateEditor"
+                "listGlobalPushEvaluators",
+                "catalog.data?.evaluators",
+                "PushGlobalEvaluatorEditor"
             )
             .doesNotContain(
                 "const TOV",
@@ -363,7 +363,7 @@ class PushConfigurableEvaluatorArchitectureTest {
         );
 
         assertThat(tests.resolve(
-            "PushEvaluatorTemplateTestFixtures.java"
+            "PushGlobalEvaluatorTestFixtures.java"
         )).doesNotExist();
         assertThat(tests.resolve(
             "domain/PushEvaluatorPromptCompilerFixture.java"
@@ -383,7 +383,7 @@ class PushConfigurableEvaluatorArchitectureTest {
                     .as("fixture must not own evaluator prompt data %s", fixture)
                     .doesNotContain(
                         "new RendererConfiguration(",
-                        "PushEvaluatorTemplateContracts.RendererConfiguration"
+                        "PushGlobalEvaluatorContracts.RendererConfiguration"
                     );
             }
         }
@@ -486,7 +486,7 @@ class PushConfigurableEvaluatorArchitectureTest {
             "PushSemanticRubricContracts.java"
         ));
         String renderer = read(application.resolve(
-            "PushEvaluatorTemplateRenderer.java"
+            "PushGlobalEvaluatorRenderer.java"
         ));
         String templateStorageMigration = read(Path.of(
             "src/main/resources/db/migration/"

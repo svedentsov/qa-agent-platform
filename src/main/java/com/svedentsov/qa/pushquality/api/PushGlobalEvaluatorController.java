@@ -1,15 +1,15 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplateService;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorService;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateCatalog;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateDetail;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplatePreview;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateVersionView;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorCatalog;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDetail;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorPreview;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionView;
 import com.svedentsov.qa.pushquality.domain.StrictJsonInput;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,19 +42,19 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/push-evaluators")
 @Tag(name = "Push Evaluator Global Catalog")
-public final class PushEvaluatorTemplateController {
+public final class PushGlobalEvaluatorController {
 
-    private final PushEvaluatorTemplateService service;
+    private final PushGlobalEvaluatorService service;
 
-    public PushEvaluatorTemplateController(
-        PushEvaluatorTemplateService service
+    public PushGlobalEvaluatorController(
+        PushGlobalEvaluatorService service
     ) {
         this.service = Objects.requireNonNull(service, "service");
     }
 
     @Operation(operationId = "listGlobalPushEvaluators")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<TemplateCatalog>> catalog() {
+    public Mono<ResponseEntity<GlobalEvaluatorCatalog>> catalog() {
         return service.catalog().map(value -> ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
             .body(value));
@@ -65,12 +65,12 @@ public final class PushEvaluatorTemplateController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateDetail>> create(
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> create(
         @RequestHeader(
             value = "Idempotency-Key",
             required = false
         ) String idempotencyKey,
-        @Valid @RequestBody CreateTemplateRequest request
+        @Valid @RequestBody CreateGlobalEvaluatorRequest request
     ) {
         return service.createDefinition(
                 request.evaluatorCode(),
@@ -88,7 +88,7 @@ public final class PushEvaluatorTemplateController {
         value = "/{evaluatorCode}",
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateDetail>> detail(
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> detail(
         @PathVariable String evaluatorCode
     ) {
         return service.detail(evaluatorCode)
@@ -100,12 +100,12 @@ public final class PushEvaluatorTemplateController {
         value = "/{evaluatorCode}/versions/{versionId}",
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateVersionView>> version(
+    public Mono<ResponseEntity<GlobalEvaluatorVersionView>> version(
         @PathVariable String evaluatorCode,
         @PathVariable UUID versionId
     ) {
         return service.version(evaluatorCode, versionId)
-            .map(PushEvaluatorTemplateController::versionResponse);
+            .map(PushGlobalEvaluatorController::versionResponse);
     }
 
     @Operation(operationId = "previewGlobalPushEvaluator")
@@ -114,9 +114,9 @@ public final class PushEvaluatorTemplateController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplatePreview>> preview(
+    public Mono<ResponseEntity<GlobalEvaluatorPreview>> preview(
         @PathVariable String evaluatorCode,
-        @Valid @RequestBody PreviewTemplateRequest request
+        @Valid @RequestBody PreviewGlobalEvaluatorRequest request
     ) {
         return service.preview(
                 evaluatorCode,
@@ -134,7 +134,7 @@ public final class PushEvaluatorTemplateController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateVersionView>> createVersion(
+    public Mono<ResponseEntity<GlobalEvaluatorVersionView>> createVersion(
         @PathVariable String evaluatorCode,
         @RequestHeader(
             value = HttpHeaders.IF_MATCH,
@@ -144,7 +144,7 @@ public final class PushEvaluatorTemplateController {
             value = "Idempotency-Key",
             required = false
         ) String idempotencyKey,
-        @Valid @RequestBody CreateTemplateVersionRequest request
+        @Valid @RequestBody CreateGlobalEvaluatorVersionRequest request
     ) {
         return service.createVersion(
                 evaluatorCode,
@@ -167,14 +167,14 @@ public final class PushEvaluatorTemplateController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateDetail>> moveLabel(
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> moveLabel(
         @PathVariable String evaluatorCode,
-        @PathVariable PromptVersionLabel label,
+        @PathVariable GlobalEvaluatorVersionLabel label,
         @RequestHeader(
             value = HttpHeaders.IF_MATCH,
             required = false
         ) String ifMatch,
-        @Valid @RequestBody MoveTemplateLabelRequest request
+        @Valid @RequestBody MoveGlobalEvaluatorLabelRequest request
     ) {
         return service.moveLabel(
                 evaluatorCode,
@@ -191,13 +191,13 @@ public final class PushEvaluatorTemplateController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<TemplateDetail>> activate(
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> activate(
         @PathVariable String evaluatorCode,
         @RequestHeader(
             value = HttpHeaders.IF_MATCH,
             required = false
         ) String ifMatch,
-        @Valid @RequestBody ActivateTemplateRequest request
+        @Valid @RequestBody ActivateGlobalEvaluatorRequest request
     ) {
         return service.activate(
                 evaluatorCode,
@@ -207,9 +207,9 @@ public final class PushEvaluatorTemplateController {
             .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
-    private static ResponseEntity<TemplateDetail> detailResponse(
+    private static ResponseEntity<GlobalEvaluatorDetail> detailResponse(
         HttpStatus status,
-        TemplateDetail value
+        GlobalEvaluatorDetail value
     ) {
         return ResponseEntity.status(status)
             .cacheControl(CacheControl.noStore())
@@ -217,8 +217,8 @@ public final class PushEvaluatorTemplateController {
             .body(value);
     }
 
-    private static ResponseEntity<TemplateVersionView> versionResponse(
-        TemplateVersionView value
+    private static ResponseEntity<GlobalEvaluatorVersionView> versionResponse(
+        GlobalEvaluatorVersionView value
     ) {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
@@ -226,7 +226,7 @@ public final class PushEvaluatorTemplateController {
             .body(value);
     }
 
-    public record CreateTemplateRequest(
+    public record CreateGlobalEvaluatorRequest(
         @NotBlank @Size(max = 120) String evaluatorCode,
         @NotBlank @Size(max = 80) String familyCode,
         @NotBlank @Size(max = 200) String label,
@@ -234,28 +234,28 @@ public final class PushEvaluatorTemplateController {
     ) implements StrictJsonInput {
     }
 
-    public record PreviewTemplateRequest(
-        @NotNull @Valid TemplateContent content,
+    public record PreviewGlobalEvaluatorRequest(
+        @NotNull @Valid GlobalEvaluatorContent content,
         @Valid RuntimeConfiguration runtimeConfiguration
     ) implements StrictJsonInput {
-        public PreviewTemplateRequest {
+        public PreviewGlobalEvaluatorRequest {
             runtimeConfiguration = runtimeConfiguration == null
                 ? RuntimeConfiguration.DEFAULT_LLM
                 : runtimeConfiguration;
         }
 
-        public PreviewTemplateRequest(TemplateContent content) {
+        public PreviewGlobalEvaluatorRequest(GlobalEvaluatorContent content) {
             this(content, RuntimeConfiguration.DEFAULT_LLM);
         }
     }
 
-    public record CreateTemplateVersionRequest(
+    public record CreateGlobalEvaluatorVersionRequest(
         UUID baseVersionId,
-        @NotNull @Valid TemplateContent content,
+        @NotNull @Valid GlobalEvaluatorContent content,
         @Valid ModelConfiguration modelConfiguration,
         @Valid RuntimeConfiguration runtimeConfiguration
     ) implements StrictJsonInput {
-        public CreateTemplateVersionRequest {
+        public CreateGlobalEvaluatorVersionRequest {
             modelConfiguration = modelConfiguration == null
                 ? ModelConfiguration.DEFAULT
                 : modelConfiguration;
@@ -265,12 +265,12 @@ public final class PushEvaluatorTemplateController {
         }
     }
 
-    public record MoveTemplateLabelRequest(
+    public record MoveGlobalEvaluatorLabelRequest(
         @NotNull UUID versionId
     ) implements StrictJsonInput {
     }
 
-    public record ActivateTemplateRequest(
+    public record ActivateGlobalEvaluatorRequest(
         @NotNull UUID versionId
     ) implements StrictJsonInput {
     }

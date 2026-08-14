@@ -32,7 +32,7 @@ public final class PushEvaluatorPromptContracts {
     /**
      * Stable pointers used by the prompt editor; profile publications pin IDs.
      */
-    public enum PromptVersionLabel {
+    public enum GlobalEvaluatorVersionLabel {
         LATEST,
         PRODUCTION
     }

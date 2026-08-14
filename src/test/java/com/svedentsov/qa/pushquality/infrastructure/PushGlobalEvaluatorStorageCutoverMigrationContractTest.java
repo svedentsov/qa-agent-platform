@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Tag("push-quality-architecture")
+@Tag("push-quality-migration-contract")
 class PushGlobalEvaluatorStorageCutoverMigrationContractTest {
 
     private static final Path MIGRATION = Path.of(

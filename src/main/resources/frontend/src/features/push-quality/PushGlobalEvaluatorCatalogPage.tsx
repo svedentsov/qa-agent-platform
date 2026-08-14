@@ -18,27 +18,27 @@ import { diffLines } from 'diff';
 import { confirmAction } from '../../components/confirmation';
 import { AppPageState, AppStatusBadge } from '../../components/fluent';
 import {
-  activatePushEvaluatorTemplate,
-  createPushEvaluatorTemplateIdempotencyKey,
-  createPushEvaluatorTemplateVersion,
-  getPushEvaluatorTemplate,
-  getPushEvaluatorTemplateVersion,
-  movePushEvaluatorTemplateLabel,
-  previewPushEvaluatorTemplate,
-  type PushEvaluatorTemplateContentV1,
-  type PushEvaluatorTemplateDetailV1,
-  type PushEvaluatorTemplateEnvelope,
-  type PushEvaluatorTemplateExampleV1,
+  activateGlobalPushEvaluator,
+  createGlobalPushEvaluatorIdempotencyKey,
+  createGlobalPushEvaluatorVersion,
+  getGlobalPushEvaluator,
+  getGlobalPushEvaluatorVersion,
+  moveGlobalPushEvaluatorLabel,
+  previewGlobalPushEvaluator,
+  type PushGlobalEvaluatorContentV1,
+  type PushGlobalEvaluatorDetailV1,
+  type PushGlobalEvaluatorEnvelope,
+  type PushGlobalEvaluatorExampleV1,
   type PushEvaluatorNumericRubricV1,
-  type PushEvaluatorTemplatePreviewV1,
-  type PushEvaluatorTemplateRendererConfigurationV1,
-  type PushEvaluatorTemplateVersionV1,
-} from './pushEvaluatorTemplateApi';
+  type PushGlobalEvaluatorPreviewV1,
+  type PushGlobalEvaluatorRendererConfigurationV1,
+  type PushGlobalEvaluatorVersionV1,
+} from './pushGlobalEvaluatorApi';
 import type { PushEvaluatorRuntimeConfigurationV1 } from './pushQualityAuditApiContract.generated';
 import { pushErrorText } from './pushQualityLabels';
-import styles from './PushEvaluatorTemplatesPage.module.css';
+import styles from './PushGlobalEvaluatorCatalogPage.module.css';
 
-type TemplateDraft = {
+type GlobalEvaluatorDraft = {
   objective: string;
   applicability: string;
   violationCriteria: string;
@@ -47,16 +47,16 @@ type TemplateDraft = {
   exceptions: string;
   requiredContext: string;
   requiredReferenceTypes: string;
-  missingContextOutcome: PushEvaluatorTemplateContentV1['missingContextOutcome'];
-  examples: PushEvaluatorTemplateExampleV1[];
-  rendererConfiguration: PushEvaluatorTemplateRendererConfigurationV1 | null;
+  missingContextOutcome: PushGlobalEvaluatorContentV1['missingContextOutcome'];
+  examples: PushGlobalEvaluatorExampleV1[];
+  rendererConfiguration: PushGlobalEvaluatorRendererConfigurationV1 | null;
   numericRubric: PushEvaluatorNumericRubricV1 | null;
 };
 
-type TemplateExampleKind = PushEvaluatorTemplateExampleV1['kind'];
-type TemplateExampleOutcome = PushEvaluatorTemplateExampleV1['expectedOutcome'];
-type TemplateReasonCode = PushEvaluatorTemplateExampleV1['expectedReasonCodes'][number];
-type TemplateEvidence = PushEvaluatorTemplateExampleV1['expectedEvidence'][number];
+type GlobalEvaluatorExampleKind = PushGlobalEvaluatorExampleV1['kind'];
+type GlobalEvaluatorExampleOutcome = PushGlobalEvaluatorExampleV1['expectedOutcome'];
+type GlobalEvaluatorReasonCode = PushGlobalEvaluatorExampleV1['expectedReasonCodes'][number];
+type GlobalEvaluatorEvidence = PushGlobalEvaluatorExampleV1['expectedEvidence'][number];
 
 const lines = (values: string[]): string => values.join('\n');
 
@@ -65,7 +65,7 @@ const parseLines = (value: string): string[] => Array.from(new Set(
 ));
 
 type ProjectReferenceType = NonNullable<
-  PushEvaluatorTemplateContentV1['requiredReferenceTypes']
+  PushGlobalEvaluatorContentV1['requiredReferenceTypes']
 >[number];
 
 const PROJECT_REFERENCE_TYPES = [
@@ -93,7 +93,7 @@ const parseReferenceTypes = (value: string): ProjectReferenceType[] => {
   return values as ProjectReferenceType[];
 };
 
-const draftFrom = (content: PushEvaluatorTemplateContentV1): TemplateDraft => ({
+const draftFrom = (content: PushGlobalEvaluatorContentV1): GlobalEvaluatorDraft => ({
   objective: content.objective,
   applicability: lines(content.applicability),
   violationCriteria: lines(content.violationCriteria),
@@ -128,7 +128,7 @@ const draftFrom = (content: PushEvaluatorTemplateContentV1): TemplateDraft => ({
     : null,
 });
 
-const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
+const contentFrom = (draft: GlobalEvaluatorDraft): PushGlobalEvaluatorContentV1 => {
   if (!draft.rendererConfiguration) {
     throw new Error('У исторической версии нет управляемой конфигурации renderer.');
   }
@@ -189,7 +189,7 @@ const contentFrom = (draft: TemplateDraft): PushEvaluatorTemplateContentV1 => {
   };
 };
 
-const emptyDraft: TemplateDraft = {
+const emptyDraft: GlobalEvaluatorDraft = {
   objective: '',
   applicability: '',
   violationCriteria: '',
@@ -204,7 +204,7 @@ const emptyDraft: TemplateDraft = {
   numericRubric: null,
 };
 
-const EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }> = [
+const EXAMPLE_KIND_OPTIONS: Array<{ value: GlobalEvaluatorExampleKind; label: string }> = [
   { value: 'COMPLIANT', label: 'Соответствие' },
   { value: 'VIOLATION', label: 'Нарушение' },
   { value: 'NEAR_MISS', label: 'Пограничный случай' },
@@ -212,7 +212,7 @@ const EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }>
   { value: 'MISSING_CONTEXT', label: 'Нет контекста' },
 ];
 
-const NUMERIC_EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: string }> = [
+const NUMERIC_EXAMPLE_KIND_OPTIONS: Array<{ value: GlobalEvaluatorExampleKind; label: string }> = [
   { value: 'GOOD', label: 'Высокая оценка' },
   { value: 'BAD', label: 'Низкая оценка' },
   { value: 'BOUNDARY', label: 'Пограничная оценка' },
@@ -220,7 +220,7 @@ const NUMERIC_EXAMPLE_KIND_OPTIONS: Array<{ value: TemplateExampleKind; label: s
   { value: 'MISSING_REFERENCE', label: 'Нет справочного контекста' },
 ];
 
-const OUTCOME_OPTIONS: Array<{ value: TemplateExampleOutcome; label: string }> = [
+const OUTCOME_OPTIONS: Array<{ value: GlobalEvaluatorExampleOutcome; label: string }> = [
   { value: 'COMPLIANT', label: 'Соответствие' },
   { value: 'MINOR_DEVIATION', label: 'Небольшое отклонение' },
   { value: 'MAJOR_DEVIATION', label: 'Существенное отклонение' },
@@ -229,7 +229,7 @@ const OUTCOME_OPTIONS: Array<{ value: TemplateExampleOutcome; label: string }> =
   { value: 'ABSTAIN', label: 'Недостаточно данных' },
 ];
 
-const REASON_CODE_OPTIONS: Array<{ value: TemplateReasonCode; label: string }> = [
+const REASON_CODE_OPTIONS: Array<{ value: GlobalEvaluatorReasonCode; label: string }> = [
   { value: 'RULE_COMPLIANT', label: 'Правило соблюдено' },
   { value: 'MINOR_DEVIATION_OBSERVED', label: 'Небольшое отклонение' },
   { value: 'MAJOR_DEVIATION_OBSERVED', label: 'Существенное отклонение' },
@@ -237,7 +237,7 @@ const REASON_CODE_OPTIONS: Array<{ value: TemplateReasonCode; label: string }> =
   { value: 'MANUAL_REVIEW_REQUIRED', label: 'Нужна ручная проверка' },
 ];
 
-const newExample = (): PushEvaluatorTemplateExampleV1 => ({
+const newExample = (): PushGlobalEvaluatorExampleV1 => ({
   kind: 'GOOD',
   title: '',
   description: '',
@@ -252,8 +252,8 @@ const newExample = (): PushEvaluatorTemplateExampleV1 => ({
 const numericExample = (
   kind: 'GOOD' | 'BAD' | 'BOUNDARY',
   score: number,
-  source?: PushEvaluatorTemplateExampleV1,
-): PushEvaluatorTemplateExampleV1 => ({
+  source?: PushGlobalEvaluatorExampleV1,
+): PushGlobalEvaluatorExampleV1 => ({
   kind,
   title: source?.title ?? '',
   description: source?.description ?? '',
@@ -270,8 +270,8 @@ const numericExample = (
 });
 
 const numericExamplesFrom = (
-  examples: PushEvaluatorTemplateExampleV1[],
-): PushEvaluatorTemplateExampleV1[] => [
+  examples: PushGlobalEvaluatorExampleV1[],
+): PushGlobalEvaluatorExampleV1[] => [
   numericExample(
     'GOOD',
     1,
@@ -317,8 +317,8 @@ const numericRuntimeFrom = (
 });
 
 const defaultNumericRenderer = (
-  current: PushEvaluatorTemplateRendererConfigurationV1,
-): PushEvaluatorTemplateRendererConfigurationV1 => ({
+  current: PushGlobalEvaluatorRendererConfigurationV1,
+): PushGlobalEvaluatorRendererConfigurationV1 => ({
   ...current,
   configurationVersion: 'push-evaluator-template-renderer-configuration-v2',
   promptTemplate: [
@@ -372,7 +372,7 @@ const defaultNumericRenderer = (
   anchorTemplate: '{{value}} · {{label}} — {{description}}',
 });
 
-const numericRubricFrom = (draft: TemplateDraft): PushEvaluatorNumericRubricV1 => ({
+const numericRubricFrom = (draft: GlobalEvaluatorDraft): PushEvaluatorNumericRubricV1 => ({
   rubricVersion: 'push-evaluator-numeric-rubric-v1',
   judgeRole: 'Вы — эксперт по оценке качества push-сообщений по одному явно заданному критерию.',
   metricDefinition: draft.objective.trim(),
@@ -388,7 +388,7 @@ const numericRubricFrom = (draft: TemplateDraft): PushEvaluatorNumericRubricV1 =
   evidencePolicy: 'Цитируйте только точный фрагмент title или description, если он подтверждает оценку; ничего не выдумывайте.',
 });
 
-const versionLabel = (version: PushEvaluatorTemplateDetailV1['versions'][number]): string => {
+const versionLabel = (version: PushGlobalEvaluatorDetailV1['versions'][number]): string => {
   const labels = [
     version.current ? 'текущая' : '',
     version.production ? 'production' : '',
@@ -396,40 +396,40 @@ const versionLabel = (version: PushEvaluatorTemplateDetailV1['versions'][number]
   return `v${version.version}${labels ? ` · ${labels}` : ''}`;
 };
 
-export type PushEvaluatorTemplateEditorProps = {
+export type PushGlobalEvaluatorEditorProps = {
   evaluatorCode: string;
-  templateVersionId?: string;
-  onTemplateVersionChange?: (versionId: string) => void;
+  evaluatorVersionId?: string;
+  onEvaluatorVersionChange?: (versionId: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
-  onTemplateChanged?: () => void;
+  onEvaluatorChanged?: () => void;
 };
 
-export const PushEvaluatorTemplateEditor: React.FC<
-  PushEvaluatorTemplateEditorProps
+export const PushGlobalEvaluatorEditor: React.FC<
+  PushGlobalEvaluatorEditorProps
 > = ({
   evaluatorCode,
-  templateVersionId = '',
-  onTemplateVersionChange,
+  evaluatorVersionId = '',
+  onEvaluatorVersionChange,
   onDirtyChange,
-  onTemplateChanged,
+  onEvaluatorChanged,
 }) => {
   const selectedCode = evaluatorCode;
-  const [detail, setDetail] = useState<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1> | null>(null);
-  const [selectedVersionId, setSelectedVersionId] = useState(templateVersionId);
-  const [version, setVersion] = useState<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1> | null>(null);
-  const [draft, setDraft] = useState<TemplateDraft>(emptyDraft);
+  const [detail, setDetail] = useState<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1> | null>(null);
+  const [selectedVersionId, setSelectedVersionId] = useState(evaluatorVersionId);
+  const [version, setVersion] = useState<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1> | null>(null);
+  const [draft, setDraft] = useState<GlobalEvaluatorDraft>(emptyDraft);
   const [runtimeConfiguration, setRuntimeConfiguration] = useState<PushEvaluatorRuntimeConfigurationV1 | null>(null);
-  const [preview, setPreview] = useState<PushEvaluatorTemplatePreviewV1 | null>(null);
+  const [preview, setPreview] = useState<PushGlobalEvaluatorPreviewV1 | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    if (templateVersionId && templateVersionId !== selectedVersionId) {
-      setSelectedVersionId(templateVersionId);
+    if (evaluatorVersionId && evaluatorVersionId !== selectedVersionId) {
+      setSelectedVersionId(evaluatorVersionId);
     }
-  }, [templateVersionId]);
+  }, [evaluatorVersionId]);
 
   useEffect(() => {
     if (!selectedCode) {
@@ -443,18 +443,18 @@ export const PushEvaluatorTemplateEditor: React.FC<
     setError('');
     setNotice('');
     setPreview(null);
-    void getPushEvaluatorTemplate(selectedCode).then(loaded => {
+    void getGlobalPushEvaluator(selectedCode).then(loaded => {
       if (!active) return;
       setDetail(loaded);
       const requestedBelongs = loaded.resource.versions.some(
-        item => item.versionId === templateVersionId,
+        item => item.versionId === evaluatorVersionId,
       );
-      const nextVersionId = (requestedBelongs ? templateVersionId : '')
+      const nextVersionId = (requestedBelongs ? evaluatorVersionId : '')
         || loaded.resource.definition.currentVersionId
         || loaded.resource.versions[0]?.versionId
         || '';
       setSelectedVersionId(nextVersionId);
-      onTemplateVersionChange?.(nextVersionId);
+      onEvaluatorVersionChange?.(nextVersionId);
     }).catch(caught => {
       if (active) setError(pushErrorText(caught, 'Не удалось открыть глобальную проверку.'));
     }).finally(() => {
@@ -463,7 +463,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     return () => {
       active = false;
     };
-  }, [onTemplateVersionChange, selectedCode, templateVersionId]);
+  }, [onEvaluatorVersionChange, selectedCode, evaluatorVersionId]);
 
   useEffect(() => {
     const selectedVersionBelongsToDetail = Boolean(
@@ -479,7 +479,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     let active = true;
     setLoadingDetail(true);
     setPreview(null);
-    void getPushEvaluatorTemplateVersion(selectedCode, selectedVersionId).then(loaded => {
+    void getGlobalPushEvaluatorVersion(selectedCode, selectedVersionId).then(loaded => {
       if (!active) return;
       setVersion(loaded);
       setDraft(draftFrom(loaded.resource.content));
@@ -523,7 +523,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
   const selectVersion = async (versionId: string) => {
     if (versionId === selectedVersionId || !await canLeaveDraft()) return;
     setSelectedVersionId(versionId);
-    onTemplateVersionChange?.(versionId);
+    onEvaluatorVersionChange?.(versionId);
   };
 
   const currentVersionId = detail?.resource.definition.currentVersionId ?? null;
@@ -539,20 +539,20 @@ export const PushEvaluatorTemplateEditor: React.FC<
     code: string,
     nextVersionId = selectedVersionId,
   ) => {
-    const loaded = await getPushEvaluatorTemplate(code);
+    const loaded = await getGlobalPushEvaluator(code);
     setDetail(loaded);
-    onTemplateChanged?.();
+    onEvaluatorChanged?.();
     const target = nextVersionId || loaded.resource.definition.currentVersionId || '';
     setSelectedVersionId(target);
     if (target) {
-      const loadedVersion = await getPushEvaluatorTemplateVersion(code, target);
+      const loadedVersion = await getGlobalPushEvaluatorVersion(code, target);
       setVersion(loadedVersion);
       setDraft(draftFrom(loadedVersion.resource.content));
       setRuntimeConfiguration(loadedVersion.resource.runtimeConfiguration);
     }
   };
 
-  const buildContent = (): PushEvaluatorTemplateContentV1 => {
+  const buildContent = (): PushGlobalEvaluatorContentV1 => {
     const content = contentFrom(draft);
     if (!content.objective || !content.numericRubric
       || content.numericRubric.allowedInputs.length === 0
@@ -601,7 +601,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     setError('');
     setNotice('');
     try {
-      const loaded = await previewPushEvaluatorTemplate(selectedCode, {
+      const loaded = await previewGlobalPushEvaluator(selectedCode, {
         content: buildContent(),
         runtimeConfiguration: requireNumericRuntime(),
       });
@@ -622,10 +622,10 @@ export const PushEvaluatorTemplateEditor: React.FC<
     setError('');
     setNotice('');
     try {
-      const created = await createPushEvaluatorTemplateVersion(
+      const created = await createGlobalPushEvaluatorVersion(
         selectedCode,
         detail.etag,
-        createPushEvaluatorTemplateIdempotencyKey(`${selectedCode.toLowerCase()}-version`),
+        createGlobalPushEvaluatorIdempotencyKey(`${selectedCode.toLowerCase()}-version`),
         {
           baseVersionId: currentVersionId,
           content: buildContent(),
@@ -653,7 +653,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
     setError('');
     setNotice('');
     try {
-      await movePushEvaluatorTemplateLabel(
+      await moveGlobalPushEvaluatorLabel(
         selectedCode,
         'PRODUCTION',
         detail.etag,
@@ -668,13 +668,13 @@ export const PushEvaluatorTemplateEditor: React.FC<
     }
   };
 
-  const activateTemplate = async () => {
+  const activateEvaluator = async () => {
     if (!selectedCode || !detail || !version || !canActivate || busy) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await activatePushEvaluatorTemplate(
+      await activateGlobalPushEvaluator(
         selectedCode,
         detail.etag,
         { versionId: version.resource.versionId },
@@ -690,7 +690,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
 
   const updateExample = (
     index: number,
-    next: PushEvaluatorTemplateExampleV1,
+    next: PushGlobalEvaluatorExampleV1,
   ) => {
     setDraft(current => ({
       ...current,
@@ -767,10 +767,10 @@ export const PushEvaluatorTemplateEditor: React.FC<
                 </div>
               )}
 
-              <section className={styles.formSection} aria-labelledby="template-rule-heading">
+              <section className={styles.formSection} aria-labelledby="global-evaluator-rule-heading">
                 <div className={styles.sectionHeading}>
                   <div>
-                    <Text id="template-rule-heading" as="h3" size={500} weight="semibold">
+                    <Text id="global-evaluator-rule-heading" as="h3" size={500} weight="semibold">
                       {draft.numericRubric ? 'Критерий оценки' : 'Логика решения'}
                     </Text>
                     <Text>
@@ -820,10 +820,10 @@ export const PushEvaluatorTemplateEditor: React.FC<
                 </>
               )}
 
-              <section className={styles.formSection} aria-labelledby="template-context-heading">
+              <section className={styles.formSection} aria-labelledby="global-evaluator-context-heading">
                 <div className={styles.sectionHeading}>
                   <div>
-                    <Text id="template-context-heading" as="h3" size={500} weight="semibold">Контекст и границы</Text>
+                    <Text id="global-evaluator-context-heading" as="h3" size={500} weight="semibold">Контекст и границы</Text>
                     <Text>Зафиксируйте исключения и поведение при отсутствии обязательных данных.</Text>
                   </div>
                 </div>
@@ -849,7 +849,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
                       disabled={!isCurrent}
                       onChange={event => setDraft(current => ({
                         ...current,
-                        missingContextOutcome: event.target.value as TemplateDraft['missingContextOutcome'],
+                        missingContextOutcome: event.target.value as GlobalEvaluatorDraft['missingContextOutcome'],
                       }))}
                     >
                       <option value="NO_CONTEXT_REQUIRED">Контекст не нужен</option>
@@ -894,7 +894,7 @@ export const PushEvaluatorTemplateEditor: React.FC<
                   Сделать production
                 </Button>
                 {detail.resource.definition.lifecycleState === 'DRAFT' && (
-                  <Button appearance="primary" onClick={() => { void activateTemplate(); }} disabled={busy || !canActivate}>
+                  <Button appearance="primary" onClick={() => { void activateEvaluator(); }} disabled={busy || !canActivate}>
                     Активировать проверку
                   </Button>
                 )}
@@ -950,17 +950,17 @@ const ExamplesEditor = ({
   onChange,
   onRemove,
 }: {
-  value: PushEvaluatorTemplateExampleV1[];
+  value: PushGlobalEvaluatorExampleV1[];
   numeric: boolean;
   readOnly: boolean;
   onAdd: () => void;
-  onChange: (index: number, value: PushEvaluatorTemplateExampleV1) => void;
+  onChange: (index: number, value: PushGlobalEvaluatorExampleV1) => void;
   onRemove: (index: number) => void;
 }) => (
-  <section className={styles.formSection} aria-labelledby="template-examples-heading">
+  <section className={styles.formSection} aria-labelledby="global-evaluator-examples-heading">
     <div className={styles.sectionHeading}>
       <div>
-        <Text id="template-examples-heading" as="h3" size={500} weight="semibold">Примеры решений</Text>
+        <Text id="global-evaluator-examples-heading" as="h3" size={500} weight="semibold">Примеры решений</Text>
         <Text>
           {numeric
             ? 'Для рубрики обязательны высокая, низкая и пограничная оценки с коротким reason.'
@@ -1238,16 +1238,16 @@ const RendererConfigurationEditor = ({
   readOnly,
   onChange,
 }: {
-  value: PushEvaluatorTemplateRendererConfigurationV1 | null;
+  value: PushGlobalEvaluatorRendererConfigurationV1 | null;
   readOnly: boolean;
-  onChange: (value: PushEvaluatorTemplateRendererConfigurationV1) => void;
+  onChange: (value: PushGlobalEvaluatorRendererConfigurationV1) => void;
 }) => {
   if (!value) {
     return (
-      <section className={styles.formSection} aria-labelledby="template-renderer-heading">
+      <section className={styles.formSection} aria-labelledby="global-evaluator-renderer-heading">
         <div className={styles.sectionHeading}>
           <div>
-            <Text id="template-renderer-heading" as="h3" size={500} weight="semibold">
+            <Text id="global-evaluator-renderer-heading" as="h3" size={500} weight="semibold">
               Структура промпта
             </Text>
             <Text>
@@ -1259,12 +1259,12 @@ const RendererConfigurationEditor = ({
     );
   }
 
-  const patch = (next: Partial<PushEvaluatorTemplateRendererConfigurationV1>) => onChange({
+  const patch = (next: Partial<PushGlobalEvaluatorRendererConfigurationV1>) => onChange({
     ...value,
     ...next,
   });
   const patchDecision = (
-    key: keyof PushEvaluatorTemplateRendererConfigurationV1['missingContextDecisions'],
+    key: keyof PushGlobalEvaluatorRendererConfigurationV1['missingContextDecisions'],
     decision: string,
   ) => patch({
     missingContextDecisions: {
@@ -1276,10 +1276,10 @@ const RendererConfigurationEditor = ({
     === 'push-evaluator-template-renderer-configuration-v2';
 
   return (
-    <section className={styles.formSection} aria-labelledby="template-renderer-heading">
+    <section className={styles.formSection} aria-labelledby="global-evaluator-renderer-heading">
       <div className={styles.sectionHeading}>
         <div>
-          <Text id="template-renderer-heading" as="h3" size={500} weight="semibold">
+          <Text id="global-evaluator-renderer-heading" as="h3" size={500} weight="semibold">
             Структура промпта
           </Text>
           <Text>
@@ -1409,13 +1409,13 @@ const ExampleCard = ({
   onRemove,
 }: {
   index: number;
-  value: PushEvaluatorTemplateExampleV1;
+  value: PushGlobalEvaluatorExampleV1;
   numeric: boolean;
   readOnly: boolean;
-  onChange: (value: PushEvaluatorTemplateExampleV1) => void;
+  onChange: (value: PushGlobalEvaluatorExampleV1) => void;
   onRemove: () => void;
 }) => {
-  const patch = (next: Partial<PushEvaluatorTemplateExampleV1>) => onChange({
+  const patch = (next: Partial<PushGlobalEvaluatorExampleV1>) => onChange({
     ...value,
     ...next,
   });
@@ -1434,7 +1434,7 @@ const ExampleCard = ({
 
   const updateEvidence = (
     evidenceIndex: number,
-    next: TemplateEvidence,
+    next: GlobalEvaluatorEvidence,
   ) => patch({
     expectedEvidence: value.expectedEvidence.map((evidence, candidateIndex) => (
       candidateIndex === evidenceIndex ? next : evidence
@@ -1462,7 +1462,7 @@ const ExampleCard = ({
           <Select
             value={value.kind}
             disabled={readOnly}
-            onChange={event => patch({ kind: event.target.value as TemplateExampleKind })}
+            onChange={event => patch({ kind: event.target.value as GlobalEvaluatorExampleKind })}
           >
             {(numeric ? NUMERIC_EXAMPLE_KIND_OPTIONS : EXAMPLE_KIND_OPTIONS).map(option => (
               <option key={option.value} value={option.value}>{option.label}</option>
@@ -1501,7 +1501,7 @@ const ExampleCard = ({
               <Select
                 value={value.expectedOutcome ?? ''}
                 disabled={readOnly}
-                onChange={event => patch({ expectedOutcome: event.target.value as TemplateExampleOutcome })}
+                onChange={event => patch({ expectedOutcome: event.target.value as GlobalEvaluatorExampleOutcome })}
               >
                 {OUTCOME_OPTIONS.map(option => (
                   <option key={option.value ?? 'none'} value={option.value ?? ''}>{option.label}</option>
@@ -1514,7 +1514,7 @@ const ExampleCard = ({
                 disabled={readOnly}
                 onChange={event => patch({
                   expectedReasonCodes: event.target.value
-                    ? [event.target.value as TemplateReasonCode] : [],
+                    ? [event.target.value as GlobalEvaluatorReasonCode] : [],
                 })}
               >
                 <option value="">Без reason code</option>
@@ -1602,7 +1602,7 @@ const ExampleCard = ({
               disabled={readOnly}
               onChange={event => updateEvidence(evidenceIndex, {
                 ...evidence,
-                field: event.target.value as TemplateEvidence['field'],
+                field: event.target.value as GlobalEvaluatorEvidence['field'],
               })}
             >
               <option value="title">Заголовок</option>
@@ -1670,4 +1670,4 @@ const ListField = ({
   </Field>
 );
 
-export default PushEvaluatorTemplateEditor;
+export default PushGlobalEvaluatorEditor;

@@ -52,8 +52,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorTemplatePort globalEvaluators = mock(
-                PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort globalEvaluators = mock(
+                PushGlobalEvaluatorPort.class
         );
         PublishedProfile source = sourceProfile();
         UUID evaluatorVersionId = UUID.fromString(
@@ -145,8 +145,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorTemplatePort globalEvaluators = mock(
-                PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort globalEvaluators = mock(
+                PushGlobalEvaluatorPort.class
         );
         PublishedProfile source = sourceProfile();
         UUID evaluatorVersionId = UUID.fromString(
@@ -223,8 +223,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorTemplatePort globalEvaluators = mock(
-                PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort globalEvaluators = mock(
+                PushGlobalEvaluatorPort.class
         );
         UUID evaluatorVersionId = UUID.fromString(
                 "10000000-0000-0000-0000-000000000001"
@@ -323,15 +323,15 @@ class PushEvaluatorProfileRuntimeSelectorTest {
     }
 
     private static void mockGlobalVersion(
-        PushEvaluatorTemplatePort globalEvaluators,
+        PushGlobalEvaluatorPort globalEvaluators,
         UUID evaluatorVersionId,
         LifecycleState state
     ) {
         var definition = mock(
-            PushEvaluatorTemplatePort.StoredTemplateDefinition.class
+            PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition.class
         );
         var version = mock(
-            PushEvaluatorTemplatePort.StoredTemplateVersion.class
+            PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion.class
         );
         when(definition.evaluatorCode()).thenReturn("TOV_TITLE_LENGTH");
         when(definition.lifecycleState()).thenReturn(state);

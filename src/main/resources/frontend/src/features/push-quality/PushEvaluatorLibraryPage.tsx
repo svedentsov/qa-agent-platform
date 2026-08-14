@@ -23,9 +23,9 @@ export const PushEvaluatorLibraryPage: React.FC = () => {
       const next = new URLSearchParams();
       if (projectId) next.set('projectId', projectId);
       const evaluatorCode = params.get('peek');
-      const versionId = params.get('templateVersionId');
+      const versionId = params.get('evaluatorVersionId');
       if (evaluatorCode) next.set('peek', evaluatorCode);
-      if (versionId) next.set('templateVersionId', versionId);
+      if (versionId) next.set('evaluatorVersionId', versionId);
       replace(`/ai-agent-testing/push-quality/evaluators?${next}`);
     }
   }, [legacyTemplateRoute, params, projectId, replace]);

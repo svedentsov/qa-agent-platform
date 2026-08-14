@@ -1,8 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.RendererConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateExample;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.RendererConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorExample;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
 
@@ -18,25 +18,25 @@ import java.util.LinkedHashMap;
  * This class deliberately contains no business prompt wording.
  */
 @Component
-public final class PushEvaluatorTemplateRenderer {
+public final class PushGlobalEvaluatorRenderer {
 
     public static final String VERSION = "push-evaluator-template-renderer-v2";
 
-    public String render(String evaluatorCode, TemplateContent content) {
+    public String render(String evaluatorCode, GlobalEvaluatorContent content) {
         return render(evaluatorCode, content, null);
     }
 
     public String render(
         String evaluatorCode,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         RuntimeConfiguration runtimeConfiguration
     ) {
         String code = com.svedentsov.qa.pushquality.domain
-            .PushEvaluatorTemplateContracts.evaluatorCode(evaluatorCode);
+            .PushGlobalEvaluatorContracts.evaluatorCode(evaluatorCode);
         Objects.requireNonNull(content, "content");
         if (!content.renderable()) {
             throw new IllegalArgumentException(
-                "Evaluator template content has no stored renderer configuration"
+                "Global evaluator content has no stored renderer configuration"
             );
         }
         RendererConfiguration configuration = content.rendererConfiguration();
@@ -47,7 +47,7 @@ public final class PushEvaluatorTemplateRenderer {
                 configuration,
                 Objects.requireNonNull(
                     runtimeConfiguration,
-                    "numeric template runtimeConfiguration"
+                    "numeric evaluator runtimeConfiguration"
                 )
             );
         }
@@ -84,7 +84,7 @@ public final class PushEvaluatorTemplateRenderer {
 
     private static String renderNumeric(
         String evaluatorCode,
-        TemplateContent content,
+        GlobalEvaluatorContent content,
         RendererConfiguration configuration,
         RuntimeConfiguration runtimeConfiguration
     ) {
@@ -93,7 +93,7 @@ public final class PushEvaluatorTemplateRenderer {
             runtimeConfiguration.configurationVersion()
         ) || scoreScale == null) {
             throw new IllegalArgumentException(
-                "Numeric template requires an anchored numeric runtime"
+                "Numeric evaluator requires an anchored numeric runtime"
             );
         }
         var rubric = content.numericRubric();
@@ -157,7 +157,7 @@ public final class PushEvaluatorTemplateRenderer {
 
     private static String examples(
         RendererConfiguration configuration,
-        List<TemplateExample> values
+        List<GlobalEvaluatorExample> values
     ) {
         if (values.isEmpty()) {
             return configuration.emptyListText();
@@ -183,7 +183,7 @@ public final class PushEvaluatorTemplateRenderer {
 
     private static String example(
         RendererConfiguration configuration,
-        TemplateExample example
+        GlobalEvaluatorExample example
     ) {
         String context = exampleContext(configuration, example.context());
         String evidence = example.expectedEvidence().isEmpty()

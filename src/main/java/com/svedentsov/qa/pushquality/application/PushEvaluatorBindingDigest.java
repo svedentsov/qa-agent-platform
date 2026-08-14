@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
-    .StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+    .StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
@@ -17,7 +17,7 @@ final class PushEvaluatorBindingDigest {
     }
 
     static String calculate(
-        StoredTemplateVersion version,
+        StoredGlobalEvaluatorVersion version,
         RuntimeConfiguration runtimeConfiguration
     ) {
         Objects.requireNonNull(version, "version");

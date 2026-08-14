@@ -12,12 +12,12 @@ import { useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { listPushEvaluationProjects } from './api';
 import {
-  createPushEvaluatorTemplate,
-  createPushEvaluatorTemplateIdempotencyKey,
-  listPushEvaluatorTemplates,
-  type PushEvaluatorTemplateDefinitionSummaryV1,
-} from './pushEvaluatorTemplateApi';
-import { PushEvaluatorTemplateEditor } from './PushEvaluatorTemplatesPage';
+  createGlobalPushEvaluator,
+  createGlobalPushEvaluatorIdempotencyKey,
+  listGlobalPushEvaluators,
+  type PushGlobalEvaluatorDefinitionSummaryV1,
+} from './pushGlobalEvaluatorApi';
+import { PushGlobalEvaluatorEditor } from './PushGlobalEvaluatorCatalogPage';
 import { pushErrorText } from './pushQualityLabels';
 import {
   pushIdentityQuery,
@@ -49,20 +49,20 @@ const normalizedCode = (value: string): string => value
 const selectedHref = (
   projectId: string,
   evaluatorCode = '',
-  templateVersionId = '',
+  evaluatorVersionId = '',
 ): string => {
   const parameters = new URLSearchParams();
   if (projectId) parameters.set('projectId', projectId);
   if (evaluatorCode) parameters.set('peek', evaluatorCode);
-  if (templateVersionId) {
-    parameters.set('templateVersionId', templateVersionId);
+  if (evaluatorVersionId) {
+    parameters.set('evaluatorVersionId', evaluatorVersionId);
   }
   const query = parameters.toString();
   return `/ai-agent-testing/push-quality/evaluators${query ? `?${query}` : ''}`;
 };
 
 const matches = (
-  item: PushEvaluatorTemplateDefinitionSummaryV1,
+  item: PushGlobalEvaluatorDefinitionSummaryV1,
   query: string,
 ): boolean => {
   const needle = query.trim().toLocaleLowerCase('ru-RU');
@@ -87,7 +87,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
   const parameters = useMemo(() => new URLSearchParams(search), [search]);
   const requestedProjectId = parameters.get('projectId') ?? '';
   const selectedCode = parameters.get('peek') ?? '';
-  const selectedVersionId = parameters.get('templateVersionId') ?? '';
+  const selectedVersionId = parameters.get('evaluatorVersionId') ?? '';
   const [projectId, setProjectId] = useState(
     requestedProjectId || storedProjectId || '',
   );
@@ -106,7 +106,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
   });
   const catalog = useQuery({
     queryKey: ['push-quality', 'global-evaluator-catalog'],
-    queryFn: listPushEvaluatorTemplates,
+    queryFn: listGlobalPushEvaluators,
     ...pushIdentityQuery,
   });
 
@@ -135,15 +135,15 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
   ]);
 
   const items = useMemo(
-    () => (catalog.data?.templates ?? [])
+    () => (catalog.data?.evaluators ?? [])
       .filter(item => matches(item, query))
       .sort((left, right) => left.label.localeCompare(
         right.label,
         'ru-RU',
       )),
-    [catalog.data?.templates, query],
+    [catalog.data?.evaluators, query],
   );
-  const selected = (catalog.data?.templates ?? []).find(
+  const selected = (catalog.data?.evaluators ?? []).find(
     item => item.evaluatorCode === selectedCode,
   ) ?? null;
 
@@ -153,7 +153,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     navigate(selectedHref(next, selectedCode, selectedVersionId));
   };
 
-  const select = (item: PushEvaluatorTemplateDefinitionSummaryV1) => {
+  const select = (item: PushGlobalEvaluatorDefinitionSummaryV1) => {
     navigate(selectedHref(
       projectId,
       item.evaluatorCode,
@@ -166,14 +166,14 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     setCreateError('');
     try {
       const evaluatorCode = normalizedCode(createDraft.evaluatorCode);
-      await createPushEvaluatorTemplate(
+      await createGlobalPushEvaluator(
         {
           evaluatorCode,
           familyCode: normalizedCode(createDraft.familyCode),
           label: createDraft.label.trim(),
           description: createDraft.description.trim(),
         },
-        createPushEvaluatorTemplateIdempotencyKey('create-global-evaluator'),
+        createGlobalPushEvaluatorIdempotencyKey('create-global-evaluator'),
       );
       await queryClient.invalidateQueries({
         queryKey: ['push-quality', 'global-evaluator-catalog'],
@@ -277,7 +277,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
               value={query}
               onChange={(_, data) => setQuery(data.value)}
             />
-            <span>{items.length} из {catalog.data?.templates.length ?? 0}</span>
+            <span>{items.length} из {catalog.data?.evaluators.length ?? 0}</span>
           </div>
           {catalog.isLoading && <Spinner label="Загружаем каталог…" />}
           {catalog.isError && (
@@ -314,10 +314,10 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
             </div>
           )}
           {selected && canManageGlobalCatalog && (
-            <PushEvaluatorTemplateEditor
+            <PushGlobalEvaluatorEditor
               evaluatorCode={selected.evaluatorCode}
-              templateVersionId={selectedVersionId}
-              onTemplateVersionChange={versionId => {
+              evaluatorVersionId={selectedVersionId}
+              onEvaluatorVersionChange={versionId => {
                 if (versionId !== selectedVersionId) {
                   replace(selectedHref(
                     projectId,
@@ -326,7 +326,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
                   ));
                 }
               }}
-              onTemplateChanged={() => {
+              onEvaluatorChanged={() => {
                 void queryClient.invalidateQueries({
                   queryKey: ['push-quality', 'global-evaluator-catalog'],
                 });

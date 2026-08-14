@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
@@ -11,7 +11,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAn
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.VersionStatus;
@@ -102,8 +102,8 @@ class PushEvaluatorProfileBindingResolverTest {
 
     @Test
     void doesNotFallBackWhenExactGlobalVersionIsMissing() {
-        PushEvaluatorTemplatePort evaluators = mock(
-            PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort evaluators = mock(
+            PushGlobalEvaluatorPort.class
         );
         PushProjectDictionaryPort dictionaries = mock(
             PushProjectDictionaryPort.class
@@ -199,22 +199,22 @@ class PushEvaluatorProfileBindingResolverTest {
         RuntimeConfiguration runtime,
         Set<ReferenceType> requiredReferences
     ) {
-        PushEvaluatorTemplatePort evaluators = mock(
-            PushEvaluatorTemplatePort.class
+        PushGlobalEvaluatorPort evaluators = mock(
+            PushGlobalEvaluatorPort.class
         );
         PushProjectDictionaryPort dictionaries = mock(
             PushProjectDictionaryPort.class
         );
-        StoredTemplateDefinition definition = mock(
-            StoredTemplateDefinition.class
+        StoredGlobalEvaluatorDefinition definition = mock(
+            StoredGlobalEvaluatorDefinition.class
         );
         when(definition.evaluatorCode()).thenReturn(CODE);
         when(definition.familyCode()).thenReturn("TONE_OF_VOICE");
         when(definition.lifecycleState()).thenReturn(lifecycle);
         when(definition.definitionRevision()).thenReturn(7L);
-        TemplateContent content = mock(TemplateContent.class);
+        GlobalEvaluatorContent content = mock(GlobalEvaluatorContent.class);
         when(content.requiredReferenceTypes()).thenReturn(requiredReferences);
-        StoredTemplateVersion version = mock(StoredTemplateVersion.class);
+        StoredGlobalEvaluatorVersion version = mock(StoredGlobalEvaluatorVersion.class);
         when(version.definition()).thenReturn(definition);
         when(version.versionId()).thenReturn(VERSION_ID);
         when(version.version()).thenReturn(22);
@@ -279,7 +279,7 @@ class PushEvaluatorProfileBindingResolverTest {
     }
 
     private record Fixture(
-        PushEvaluatorTemplatePort evaluators,
+        PushGlobalEvaluatorPort evaluators,
         PushProjectDictionaryPort dictionaries,
         PushEvaluatorProfileBindingResolver resolver
     ) {

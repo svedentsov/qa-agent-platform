@@ -1,8 +1,8 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-    .TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+    .GlobalEvaluatorContent;
 import org.junit.jupiter.api.Test;
 
 import static com.svedentsov.qa.pushquality.domain
@@ -11,7 +11,7 @@ import static com.svedentsov.qa.pushquality.domain
     .PushProfileCatalogContracts.ReferenceType.PRODUCT_CATALOG;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PushEvaluatorTemplateContentReferenceTypesTest {
+class PushGlobalEvaluatorContentReferenceTypesTest {
 
     private final ObjectMapper mapper = new ObjectMapper()
         .findAndRegisterModules();
@@ -19,7 +19,7 @@ class PushEvaluatorTemplateContentReferenceTypesTest {
     @Test
     void missingReferenceMetadataIsBackwardCompatibleAndNormalizesToEmpty()
         throws Exception {
-        TemplateContent content = mapper.readValue("""
+        GlobalEvaluatorContent content = mapper.readValue("""
             {
               "contentVersion": "push-evaluator-template-content-v1",
               "objective": "Проверь сообщение.",
@@ -34,7 +34,7 @@ class PushEvaluatorTemplateContentReferenceTypesTest {
               "rendererConfiguration": null,
               "numericRubric": null
             }
-            """, TemplateContent.class);
+            """, GlobalEvaluatorContent.class);
 
         assertThat(content.requiredReferenceTypes()).isEmpty();
     }
@@ -42,7 +42,7 @@ class PushEvaluatorTemplateContentReferenceTypesTest {
     @Test
     void referenceMetadataIsTypedDistinctAndSerializedInEnumOrder()
         throws Exception {
-        TemplateContent content = mapper.readValue("""
+        GlobalEvaluatorContent content = mapper.readValue("""
             {
               "contentVersion": "push-evaluator-template-content-v1",
               "objective": "Проверь сообщение.",
@@ -61,7 +61,7 @@ class PushEvaluatorTemplateContentReferenceTypesTest {
               "rendererConfiguration": null,
               "numericRubric": null
             }
-            """, TemplateContent.class);
+            """, GlobalEvaluatorContent.class);
 
         assertThat(content.requiredReferenceTypes())
             .containsExactly(EDITORIAL_LEXICON, PRODUCT_CATALOG);

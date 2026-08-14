@@ -323,40 +323,22 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void headAllowsShippedPackagedEvaluatorsToRemainDraft() throws SQLException {
+    void headHasNoProjectScopedEvaluatorStorage() throws SQLException {
         try (Connection connection = postgres.createConnection("")) {
-            connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
-                statement.executeUpdate("""
-                        INSERT INTO push_evaluator_definitions (
-                            project_id, evaluator_code, family_code,
-                            ownership_kind, lifecycle_state, restore_state,
-                            label, description, definition_revision,
-                            ever_bound, ever_executed,
-                            created_by, created_at, updated_by, updated_at,
-                            archived_by, archived_at, archive_reason
-                        ) VALUES (
-                            '%s', 'PACKAGED_DRAFT_MIGRATION_PROBE', 'FORMAT',
-                            'PACKAGED', 'DRAFT', NULL,
-                            'Packaged draft probe',
-                            'Verifies clean-rollout seed lifecycle compatibility.',
-                            1, FALSE, FALSE,
-                            'migration-test', now(), 'migration-test', now(),
-                            NULL, NULL, NULL
-                        )
-                        """.formatted(PROJECT_ID));
-
                 assertThat(scalar(statement, """
                         SELECT count(*)
-                          FROM push_evaluator_definitions
-                         WHERE project_id = '%s'
-                           AND evaluator_code =
-                               'PACKAGED_DRAFT_MIGRATION_PROBE'
-                           AND ownership_kind = 'PACKAGED'
-                           AND lifecycle_state = 'DRAFT'
-                        """.formatted(PROJECT_ID))).isEqualTo(1);
-            } finally {
-                connection.rollback();
+                          FROM unnest(ARRAY[
+                              'push_evaluator_definitions',
+                              'push_evaluator_definition_events',
+                              'push_evaluator_prompt_definitions',
+                              'push_evaluator_prompt_versions',
+                              'push_evaluator_prompt_artifacts'
+                          ]) relation_name
+                         WHERE to_regclass(
+                             'public.' || relation_name
+                         ) IS NOT NULL
+                        """)).isZero();
             }
         }
     }
@@ -1002,19 +984,13 @@ class PushQualityMigrationPostgresTest {
                        AND table_name LIKE 'push\\_%' ESCAPE '\\'
                        AND lower(column_name) LIKE '%calibrat%'
                     """)).isZero();
-            assertThat(scalar(statement, """
-                    SELECT count(*)
-                      FROM push_evaluator_definitions
-                     WHERE project_id = '%s'
-                       AND evaluator_code = '%s'
-                    """.formatted(PROJECT_ID, RETAINED_EVALUATOR_CODE)))
-                    .isZero();
-            assertThat(scalar(statement, """
-                    SELECT count(*)
-                      FROM push_evaluator_prompt_versions
-                     WHERE id = '%s'
-                    """.formatted(RETAINED_PROMPT_VERSION_ID)))
-                    .isZero();
+            assertThat(text(statement, """
+                    SELECT to_regclass('public.push_evaluator_definitions')
+                           IS NULL
+                           AND to_regclass(
+                               'public.push_evaluator_prompt_versions'
+                           ) IS NULL
+                    """)).isEqualTo("t");
             assertThat(scalar(statement, """
                     SELECT legacy_evaluator_definitions_deleted
                       FROM push_numeric_cutover_purge_manifests
@@ -1064,6 +1040,20 @@ class PushQualityMigrationPostgresTest {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
             connection.setAutoCommit(false);
+            String globalEvaluatorCode = text(statement, """
+                    SELECT evaluator_code
+                      FROM push_evaluator_template_definitions
+                     WHERE lifecycle_state = 'ACTIVE'
+                       AND current_version_id IS NOT NULL
+                       AND current_version_id = production_version_id
+                     ORDER BY evaluator_code
+                     LIMIT 1
+                    """);
+            String globalEvaluatorVersionId = text(statement, """
+                    SELECT current_version_id::TEXT
+                      FROM push_evaluator_template_definitions
+                     WHERE evaluator_code = '%s'
+                    """.formatted(globalEvaluatorCode));
             statement.executeUpdate("""
                     INSERT INTO push_evaluation_profile_families (
                         id, project_id, stable_key, display_name, description,
@@ -1125,8 +1115,10 @@ class PushQualityMigrationPostgresTest {
                             'snapshotFingerprint', repeat('b', 64),
                             'resolvedEvaluators', jsonb_build_array(
                                 jsonb_build_object(
-                                    'evaluatorCode', 'MIGRATION_NUMERIC',
-                                    'versionBinding', '{}'::jsonb
+                                    'evaluatorCode', '%s',
+                                    'versionBinding', jsonb_build_object(
+                                        'evaluatorVersionId', '%s'
+                                    )
                                 )
                             ),
                             'score', jsonb_build_object(
@@ -1143,6 +1135,8 @@ class PushQualityMigrationPostgresTest {
                     profileId,
                     familyId,
                     digest,
+                    globalEvaluatorCode,
+                    globalEvaluatorVersionId,
                     digest,
                     numericFormula
             ));

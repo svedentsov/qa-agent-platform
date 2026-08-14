@@ -63,8 +63,8 @@ type EvaluatorCatalog = {
   items: EvaluatorSummary[];
 };
 
-type EvaluatorTemplateCatalog = {
-  templates: Array<{
+type EvaluatorGlobalEvaluatorCatalog = {
+  evaluators: Array<{
     evaluatorCode: string;
     productionVersionId: string | null;
   }>;
@@ -154,7 +154,7 @@ const openEvaluatorEditor = async (
   })).toBeVisible();
 };
 
-const evaluatorTemplateVersionResponse = (
+const globalEvaluatorVersionResponse = (
   response: Response,
   evaluatorCode: string,
 ): boolean => {
@@ -252,7 +252,7 @@ test('the global evaluator catalog persists one immutable global version chain',
   await objective.fill(expectedObjective);
 
   const saveResponse = page.waitForResponse(response => (
-    evaluatorTemplateVersionResponse(response, evaluator.evaluatorCode)
+    globalEvaluatorVersionResponse(response, evaluator.evaluatorCode)
   ));
   await page.getByRole('button', {
     name: 'Создать новую версию',
@@ -280,7 +280,7 @@ test('the global evaluator catalog persists one immutable global version chain',
 
   await reloadedObjective.fill(originalObjective);
   const restoreResponse = page.waitForResponse(response => (
-    evaluatorTemplateVersionResponse(response, evaluator.evaluatorCode)
+    globalEvaluatorVersionResponse(response, evaluator.evaluatorCode)
   ));
   await page.getByRole('button', {
     name: 'Создать новую версию',
@@ -331,15 +331,15 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   // Start with the one global production version. The project catalog is a
   // read-only contextual projection and must expose that exact same ID.
   await login(page, 'pcqg-e2e-admin', adminPasswordPath);
-  const templateCatalog = await apiJson<EvaluatorTemplateCatalog>(
+  const globalCatalog = await apiJson<EvaluatorGlobalEvaluatorCatalog>(
     page,
     '/api/v1/push-evaluators',
   );
-  const productionTemplate = templateCatalog.templates.find(template => (
-    template.evaluatorCode === evaluatorCode
+  const productionEvaluator = globalCatalog.evaluators.find(evaluator => (
+    evaluator.evaluatorCode === evaluatorCode
   ));
-  if (!productionTemplate?.productionVersionId) {
-    throw new Error(`${evaluatorCode} has no production template version`);
+  if (!productionEvaluator?.productionVersionId) {
+    throw new Error(`${evaluatorCode} has no production global version`);
   }
   const projectCatalog = await apiJson<EvaluatorCatalog>(
     page,
@@ -350,7 +350,7 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
     item.evaluatorCode === evaluatorCode
   ));
   expect(globalProjection?.versionRef.evaluatorVersionId)
-    .toBe(productionTemplate.productionVersionId);
+    .toBe(productionEvaluator.productionVersionId);
 
   await page.context().clearCookies();
   const password = await login(page, 'pcqg-e2e-user-a', passwordPath);
@@ -364,7 +364,7 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   ));
   if (!evaluator) throw new Error(`${evaluatorCode} is not active`);
   const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
-  expect(evaluatorVersionId).toBe(productionTemplate.productionVersionId);
+  expect(evaluatorVersionId).toBe(productionEvaluator.productionVersionId);
   const profileName = `E2E generic evaluator ${Date.now()}`;
 
   await page.goto(

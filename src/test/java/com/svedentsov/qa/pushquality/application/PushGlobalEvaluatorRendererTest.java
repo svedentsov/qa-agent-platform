@@ -2,20 +2,20 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
         .MissingContextOutcome;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .ExampleKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .MissingContextDecisions;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .NumericRubric;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .RendererConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-        .TemplateContent;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-        .TemplateEvidence;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
-        .TemplateExample;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorEvidence;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorExample;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -44,25 +44,25 @@ import java.util.Set;
 import java.math.BigDecimal;
 
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.LEGACY_CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.LEGACY_CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+        .PushGlobalEvaluatorContracts.RENDERER_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.NUMERIC_CONTENT_VERSION;
+        .PushGlobalEvaluatorContracts.NUMERIC_CONTENT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
+        .PushGlobalEvaluatorContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorTemplateContracts.NUMERIC_RUBRIC_VERSION;
+        .PushGlobalEvaluatorContracts.NUMERIC_RUBRIC_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class PushEvaluatorTemplateRendererTest {
+class PushGlobalEvaluatorRendererTest {
 
     @Test
     void rendersStoredStructureContextAndEvidenceDeterministically() {
-        var content = new TemplateContent(
+        var content = new GlobalEvaluatorContent(
                 CONTENT_VERSION,
                 "objective-value",
                 List.of("applicability-value"),
@@ -72,7 +72,7 @@ class PushEvaluatorTemplateRendererTest {
                 List.of(),
                 List.of("required-context-value"),
                 MissingContextOutcome.NOT_APPLICABLE,
-                List.of(new TemplateExample(
+                List.of(new GlobalEvaluatorExample(
                         ExampleKind.VIOLATION,
                         "title-value",
                         "description-value",
@@ -83,7 +83,7 @@ class PushEvaluatorTemplateRendererTest {
                         EvaluatorOutcome.VIOLATION,
                         List.of(EvaluatorReasonCode
                                 .RULE_VIOLATION_OBSERVED),
-                        List.of(new TemplateEvidence(
+                        List.of(new GlobalEvaluatorEvidence(
                                 SemanticContentField.TITLE,
                                 "evidence-value"
                         ))
@@ -91,7 +91,7 @@ class PushEvaluatorTemplateRendererTest {
                 rendererConfiguration()
         );
 
-        String rendered = new PushEvaluatorTemplateRenderer().render(
+        String rendered = new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_TERM_EXPLANATION",
                 content
         );
@@ -124,14 +124,14 @@ class PushEvaluatorTemplateRendererTest {
                 base.missingContextDecisions()
         );
 
-        assertThat(new PushEvaluatorTemplateRenderer().render(
+        assertThat(new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_VISIBLE_CONFIGURATION",
                 content(CONTENT_VERSION, configured)
         )).startsWith("BEGIN QUALITY_VISIBLE_CONFIGURATION")
                 .endsWith("END")
                 .doesNotContain("built-in");
 
-        assertThatThrownBy(() -> new PushEvaluatorTemplateRenderer().render(
+        assertThatThrownBy(() -> new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_VISIBLE_CONFIGURATION",
                 content(LEGACY_CONTENT_VERSION, null)
         )).isInstanceOf(IllegalArgumentException.class)
@@ -168,7 +168,7 @@ class PushEvaluatorTemplateRendererTest {
                 base.missingContextDecisions()
         );
 
-        assertThat(new PushEvaluatorTemplateRenderer().render(
+        assertThat(new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_LITERAL_PROMPT",
                 content(CONTENT_VERSION, configured)
         )).isEqualTo(
@@ -178,7 +178,7 @@ class PushEvaluatorTemplateRendererTest {
 
     @Test
     void rendersStoredNumericRubricAnchorsAndExamplesWithoutBusinessStatuses() {
-        String rendered = new PushEvaluatorTemplateRenderer().render(
+        String rendered = new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_RELEVANCE",
                 numericContent(),
                 numericRuntime()
@@ -206,7 +206,7 @@ class PushEvaluatorTemplateRendererTest {
 
     @Test
     void numericContentRequiresGoodBadAndBoundaryScoreExamples() {
-        assertThatThrownBy(() -> new TemplateContent(
+        assertThatThrownBy(() -> new GlobalEvaluatorContent(
                 NUMERIC_CONTENT_VERSION,
                 "Числовая релевантность",
                 List.of(),
@@ -223,11 +223,11 @@ class PushEvaluatorTemplateRendererTest {
                 .hasMessageContaining("good, bad and boundary");
     }
 
-    private static TemplateContent content(
+    private static GlobalEvaluatorContent content(
             String contentVersion,
             RendererConfiguration configuration
     ) {
-        return new TemplateContent(
+        return new GlobalEvaluatorContent(
                 contentVersion,
                 "objective-value",
                 List.of(),
@@ -266,8 +266,8 @@ class PushEvaluatorTemplateRendererTest {
         );
     }
 
-    private static TemplateContent numericContent() {
-        return new TemplateContent(
+    private static GlobalEvaluatorContent numericContent() {
+        return new GlobalEvaluatorContent(
                 NUMERIC_CONTENT_VERSION,
                 "Оцени релевантность.",
                 List.of("Проверка применима к любому непустому сообщению."),
@@ -301,7 +301,7 @@ class PushEvaluatorTemplateRendererTest {
         );
     }
 
-    private static TemplateExample numericExample(
+    private static GlobalEvaluatorExample numericExample(
             ExampleKind kind,
             String score,
             String reason
@@ -316,7 +316,7 @@ class PushEvaluatorTemplateRendererTest {
             case BAD -> "Прогноз погоды";
             default -> "Есть и посторонняя тема";
         };
-        return new TemplateExample(
+        return new GlobalEvaluatorExample(
                 kind,
                 title,
                 description,

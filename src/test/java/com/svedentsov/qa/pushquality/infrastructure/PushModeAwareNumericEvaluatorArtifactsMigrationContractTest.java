@@ -7,12 +7,12 @@ import com.knuddels.jtokkit.api.Encoding;
 import com.knuddels.jtokkit.api.EncodingType;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptCompiler;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptLintValidator;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplateRenderer;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorRenderer;
 import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry;
 import com.svedentsov.qa.pushquality.application.PushSemanticRubricRegistry;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts.TemplateContent;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -122,7 +122,7 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
                 new PushSemanticOutputSchemaRegistry()
             )
         );
-        var renderer = new PushEvaluatorTemplateRenderer();
+        var renderer = new PushGlobalEvaluatorRenderer();
 
         for (JsonNode template : templates) {
             String code = template.required("evaluatorCode").asText();
@@ -183,7 +183,7 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
                 .noneMatch(issue -> issue.severity() == IssueSeverity.ERROR);
             assertThat(renderer.render(
                 code,
-                MAPPER.treeToValue(content, TemplateContent.class),
+                MAPPER.treeToValue(content, GlobalEvaluatorContent.class),
                 MAPPER.treeToValue(runtime, RuntimeConfiguration.class)
             )).as(code).isEqualTo(prompt);
             assertThat(MODEL_OWNED_OUTCOME_VOCABULARY.matcher(prompt).find())
