@@ -97,6 +97,9 @@ class PushProfilePublicationCompilerTest {
 
         assertThat(restored).isEqualTo(publication);
         assertThat(compiler.valid(restored)).isTrue();
+        assertThat(compiler.validStoredSnapshot(
+            mapper.valueToTree(publication)
+        )).isTrue();
     }
 
     @Test
@@ -156,6 +159,9 @@ class PushProfilePublicationCompilerTest {
         );
         assertThat(restored).isEqualTo(publication);
         assertThat(compiler.valid(restored)).isTrue();
+        assertThat(compiler.validStoredSnapshot(
+            mapper.valueToTree(publication)
+        )).isTrue();
     }
 
     @Test

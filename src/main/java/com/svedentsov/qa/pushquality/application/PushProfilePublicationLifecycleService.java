@@ -9,6 +9,8 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.Prof
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -31,6 +33,10 @@ import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PRO
  */
 @Service
 public class PushProfilePublicationLifecycleService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+        PushProfilePublicationLifecycleService.class
+    );
 
     private static final Pattern DRAFT_ETAG = Pattern.compile(
         "\"push-profile-draft-v1-([1-9][0-9]*)\""
@@ -247,9 +253,27 @@ public class PushProfilePublicationLifecycleService {
         String code,
         IllegalStateException error
     ) {
+        String diagnosticCode = code;
+        String message = error.getMessage();
+        if (message != null && message.startsWith(
+            "Compiled profile snapshot cannot survive JSON storage: "
+        )) {
+            String failure = message.substring(
+                message.lastIndexOf(':') + 1
+            ).trim();
+            if (failure.matches("[A-Z][A-Z0-9_]{0,99}")) {
+                diagnosticCode = code + '_' + failure;
+            }
+        }
+        LOGGER.warn(
+            "Global profile publication failed at stage {}: {}",
+            diagnosticCode,
+            error.getMessage(),
+            error
+        );
         return new PushQualityFailure(
             FailureKind.UNPROCESSABLE_ENTITY,
-            code,
+            diagnosticCode,
             error
         );
     }

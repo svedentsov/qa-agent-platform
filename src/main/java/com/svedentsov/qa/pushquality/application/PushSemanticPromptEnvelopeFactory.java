@@ -1022,7 +1022,10 @@ public final class PushSemanticPromptEnvelopeFactory {
             String exactDigest = rawSha256(rawInstruction);
             boolean evaluatorLineageDigest = versionBinding.startsWith(
                 "evaluator-set:"
-            ) || versionBinding.startsWith("evaluator-version:");
+            ) || versionBinding.startsWith("evaluator-version:")
+                || versionBinding.startsWith(
+                    "global-evaluator-version:"
+                );
             if (promptDigest == null
                 || !promptDigest.matches("[0-9a-f]{64}")
                 || (!promptDigest.equals(exactDigest)

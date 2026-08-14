@@ -459,6 +459,16 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 );
         assertThat(evaluatorInstruction.promptDigest())
                 .isEqualTo("0".repeat(64));
+
+        ProfileTaskInstruction globalEvaluatorInstruction =
+                new ProfileTaskInstruction(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        "global-evaluator-version:10000000-0000-0000-0000-000000000001:2",
+                        rawInstruction,
+                        "1".repeat(64)
+                );
+        assertThat(globalEvaluatorInstruction.promptDigest())
+                .isEqualTo("1".repeat(64));
     }
 
     @Test

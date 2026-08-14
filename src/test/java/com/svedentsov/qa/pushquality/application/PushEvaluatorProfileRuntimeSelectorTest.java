@@ -11,11 +11,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .EvaluatorPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
-        .OwnershipKind;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
@@ -55,8 +52,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorDefinitionPort definitions = mock(
-                PushEvaluatorDefinitionPort.class
+        PushEvaluatorTemplatePort globalEvaluators = mock(
+                PushEvaluatorTemplatePort.class
         );
         PublishedProfile source = sourceProfile();
         UUID evaluatorVersionId = UUID.fromString(
@@ -109,14 +106,15 @@ class PushEvaluatorProfileRuntimeSelectorTest {
                         NOW
                 ))
         );
-        when(definitions.findAll(PROJECT_ID)).thenReturn(Flux.just(
-                definition(LifecycleState.ACTIVE)
-        ));
+        mockGlobalVersion(
+                globalEvaluators, evaluatorVersionId,
+                LifecycleState.ACTIVE
+        );
 
         StepVerifier.create(new PushEvaluatorProfileRuntimeSelector(
                         publications,
                         defaults,
-                        definitions
+                        globalEvaluators
                 ).selected(PROJECT_ID, PROFILE_ID))
                 .assertNext(selected -> {
                     assertThat(selected.id()).isEqualTo(publicationId);
@@ -147,8 +145,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorDefinitionPort definitions = mock(
-                PushEvaluatorDefinitionPort.class
+        PushEvaluatorTemplatePort globalEvaluators = mock(
+                PushEvaluatorTemplatePort.class
         );
         PublishedProfile source = sourceProfile();
         UUID evaluatorVersionId = UUID.fromString(
@@ -201,14 +199,15 @@ class PushEvaluatorProfileRuntimeSelectorTest {
                         NOW
                 ))
         );
-        when(definitions.findAll(PROJECT_ID)).thenReturn(Flux.just(
-                definition(LifecycleState.DRAFT)
-        ));
+        mockGlobalVersion(
+                globalEvaluators, evaluatorVersionId,
+                LifecycleState.DRAFT
+        );
 
         var selector = new PushEvaluatorProfileRuntimeSelector(
                 publications,
                 defaults,
-                definitions
+                globalEvaluators
         );
         StepVerifier.create(selector.selected(PROJECT_ID, PROFILE_ID))
                 .verifyComplete();
@@ -224,8 +223,8 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         PushEvaluatorProfileDefaultPort defaults = mock(
                 PushEvaluatorProfileDefaultPort.class
         );
-        PushEvaluatorDefinitionPort definitions = mock(
-                PushEvaluatorDefinitionPort.class
+        PushEvaluatorTemplatePort globalEvaluators = mock(
+                PushEvaluatorTemplatePort.class
         );
         UUID evaluatorVersionId = UUID.fromString(
                 "10000000-0000-0000-0000-000000000001"
@@ -271,12 +270,13 @@ class PushEvaluatorProfileRuntimeSelectorTest {
                         publicationId, publication, "test", NOW
                 ))
         );
-        when(definitions.findAll(PROJECT_ID)).thenReturn(Flux.just(
-                definition(LifecycleState.ACTIVE)
-        ));
+        mockGlobalVersion(
+                globalEvaluators, evaluatorVersionId,
+                LifecycleState.ACTIVE
+        );
 
         var selector = new PushEvaluatorProfileRuntimeSelector(
-                publications, defaults, definitions
+                publications, defaults, globalEvaluators
         );
         StepVerifier.create(selector.selected(PROJECT_ID, PROFILE_ID))
                 .verifyComplete();
@@ -322,28 +322,24 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         );
     }
 
-    private static PushEvaluatorDefinitionPort.StoredEvaluatorDefinition
-    definition(LifecycleState state) {
-        return new PushEvaluatorDefinitionPort.StoredEvaluatorDefinition(
-                PROJECT_ID,
-                "TOV_TITLE_LENGTH",
-                "TONE_OF_VOICE",
-                OwnershipKind.PACKAGED,
-                state,
-                null,
-                "Длина заголовка",
-                "Проверка длины заголовка",
-                1,
-                true,
-                false,
-                "test",
-                NOW,
-                "test",
-                NOW,
-                null,
-                null,
-                null
+    private static void mockGlobalVersion(
+        PushEvaluatorTemplatePort globalEvaluators,
+        UUID evaluatorVersionId,
+        LifecycleState state
+    ) {
+        var definition = mock(
+            PushEvaluatorTemplatePort.StoredTemplateDefinition.class
         );
+        var version = mock(
+            PushEvaluatorTemplatePort.StoredTemplateVersion.class
+        );
+        when(definition.evaluatorCode()).thenReturn("TOV_TITLE_LENGTH");
+        when(definition.lifecycleState()).thenReturn(state);
+        when(version.definition()).thenReturn(definition);
+        when(globalEvaluators.findVersion(
+            "TOV_TITLE_LENGTH",
+            evaluatorVersionId
+        )).thenReturn(Mono.just(version));
     }
 
     private static PublishedProfile sourceProfile() {

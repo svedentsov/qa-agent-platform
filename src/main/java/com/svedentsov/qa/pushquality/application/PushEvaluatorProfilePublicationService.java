@@ -179,26 +179,52 @@ public final class PushEvaluatorProfilePublicationService {
                 "PROFILE_EVALUATOR_PROFILE_VERSION_MISMATCH"
             ));
         }
+        final RuntimeConfiguration runtime;
         try {
-            RuntimeConfiguration runtime = RuntimeConfiguration.from(profile);
-            return evaluatorPrompts.capture(projectId, resolved)
-                .map(runtime::withEvaluatorPromptLineage)
-                .defaultIfEmpty(runtime)
-                .map(pinned -> compiler.compileBindings(
-                    projectId,
-                    profileId,
-                    profileVersion,
-                    resolved,
-                    pinned,
-                    clock.instant()
-                ));
+            runtime = RuntimeConfiguration.from(profile);
         } catch (IllegalArgumentException error) {
             return Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
-                "PROFILE_EVALUATOR_RUNTIME_CONFIGURATION_INVALID",
+                "PROFILE_EVALUATOR_BASE_RUNTIME_INVALID",
                 error
             ));
         }
+        return evaluatorPrompts.capture(projectId, resolved)
+            .onErrorMap(
+                IllegalArgumentException.class,
+                error -> invalidPublicationStage(
+                    "PROFILE_EVALUATOR_PROMPT_LINEAGE_INVALID",
+                    error
+                )
+            )
+            .map(lineage -> {
+                try {
+                    return runtime.withEvaluatorPromptLineage(lineage);
+                } catch (IllegalArgumentException error) {
+                    throw invalidPublicationStage(
+                        "PROFILE_EVALUATOR_PINNED_RUNTIME_INVALID",
+                        error
+                    );
+                }
+            })
+            .defaultIfEmpty(runtime)
+            .map(pinned -> {
+                try {
+                    return compiler.compileBindings(
+                        projectId,
+                        profileId,
+                        profileVersion,
+                        resolved,
+                        pinned,
+                        clock.instant()
+                    );
+                } catch (IllegalArgumentException error) {
+                    throw invalidPublicationStage(
+                        "PROFILE_EVALUATOR_PUBLICATION_PLAN_INVALID",
+                        error
+                    );
+                }
+            });
     }
 
     public Mono<StoredPublication> find(

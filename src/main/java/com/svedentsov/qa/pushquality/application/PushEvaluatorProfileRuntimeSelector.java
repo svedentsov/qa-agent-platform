@@ -5,12 +5,11 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.Lif
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Resolves the selected immutable evaluator publication.
@@ -24,19 +23,22 @@ public final class PushEvaluatorProfileRuntimeSelector {
 
     private final PushEvaluatorProfilePublicationPort publications;
     private final PushEvaluatorProfileDefaultPort defaults;
-    private final PushEvaluatorDefinitionPort definitions;
+    private final PushEvaluatorTemplatePort globalEvaluators;
 
     public PushEvaluatorProfileRuntimeSelector(
         PushEvaluatorProfilePublicationPort publications,
         PushEvaluatorProfileDefaultPort defaults,
-        PushEvaluatorDefinitionPort definitions
+        PushEvaluatorTemplatePort globalEvaluators
     ) {
         this.publications = Objects.requireNonNull(
             publications,
             "publications"
         );
         this.defaults = Objects.requireNonNull(defaults, "defaults");
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
+        this.globalEvaluators = Objects.requireNonNull(
+            globalEvaluators,
+            "globalEvaluators"
+        );
     }
 
     public Mono<StoredPublication> selected(
@@ -92,18 +94,20 @@ public final class PushEvaluatorProfileRuntimeSelector {
             || stored.publication().bindings().isEmpty()) {
             return Mono.empty();
         }
-        UUID projectId = stored.publication().projectId();
-        Set<String> requiredCodes = stored.publication().bindings().stream()
-            .map(binding -> binding.evaluatorCode())
-            .collect(Collectors.toUnmodifiableSet());
-        return definitions.findAll(projectId)
-            .filter(definition -> definition.lifecycleState()
-                == LifecycleState.ACTIVE)
-            .map(definition -> definition.evaluatorCode())
-            .filter(requiredCodes::contains)
-            .distinct()
+        return Flux.fromIterable(stored.publication().bindings())
+            .concatMap(binding -> globalEvaluators.findVersion(
+                    binding.evaluatorCode(),
+                    binding.evaluatorVersionId()
+                )
+                .filter(version -> binding.evaluatorCode().equals(
+                    version.definition().evaluatorCode()
+                ))
+                .filter(version -> version.definition().lifecycleState()
+                    == LifecycleState.ACTIVE)
+            )
             .count()
-            .flatMap(activeCount -> activeCount == requiredCodes.size()
+            .flatMap(activeCount -> activeCount
+                == stored.publication().bindings().size()
                 ? Mono.just(stored)
                 : Mono.empty());
     }

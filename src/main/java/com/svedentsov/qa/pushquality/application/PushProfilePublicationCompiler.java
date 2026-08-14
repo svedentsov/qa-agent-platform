@@ -124,7 +124,7 @@ public final class PushProfilePublicationCompiler {
         unsigned.put("policy", policyBinding);
         unsigned.put("score", score);
         unsigned.put("resolvedEvaluators", resolvedEvaluators);
-        return new PublicationSnapshot(
+        PublicationSnapshot snapshot = new PublicationSnapshot(
             SNAPSHOT_VERSION,
             FORM_SCHEMA_VERSION,
             PROFILE_SCHEMA_VERSION,
@@ -133,8 +133,10 @@ public final class PushProfilePublicationCompiler {
             policyBinding,
             score,
             resolvedEvaluators,
-            digest(unsigned)
+            persistedDigest(unsigned)
         );
+        assertStoredSnapshotRoundTrip(snapshot);
+        return snapshot;
     }
 
     public boolean valid(PublicationSnapshot snapshot) {
@@ -153,7 +155,9 @@ public final class PushProfilePublicationCompiler {
         unsigned.put("resolvedEvaluators", required.resolvedEvaluators());
         return validator.fingerprint(required.form()).equals(
             required.formFingerprint()
-        ) && digest(unsigned).equals(required.snapshotFingerprint());
+        ) && persistedDigest(unsigned).equals(
+            required.snapshotFingerprint()
+        );
     }
 
     /**
@@ -163,8 +167,59 @@ public final class PushProfilePublicationCompiler {
      * still rejecting any modified byte-level JSON meaning.
      */
     public boolean validStoredSnapshot(JsonNode storedSnapshot) {
+        return storedSnapshotValidationFailure(storedSnapshot) == null;
+    }
+
+    private void assertStoredSnapshotRoundTrip(
+        PublicationSnapshot snapshot
+    ) {
+        JsonNode stored = canonicalMapper.valueToTree(snapshot);
+        String failure = storedSnapshotValidationFailure(stored);
+        if (failure != null) {
+            if ("SNAPSHOT_FINGERPRINT_MISMATCH".equals(failure)) {
+                failure += '_' + firstRoundTripMismatch(
+                    snapshot,
+                    stored
+                );
+            }
+            throw new IllegalStateException(
+                "Compiled profile snapshot cannot survive JSON storage: "
+                    + failure
+            );
+        }
+    }
+
+    private String firstRoundTripMismatch(
+        PublicationSnapshot snapshot,
+        JsonNode stored
+    ) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("snapshotVersion", snapshot.snapshotVersion());
+        values.put("formSchemaVersion", snapshot.formSchemaVersion());
+        values.put("profileSchemaVersion", snapshot.profileSchemaVersion());
+        values.put("form", snapshot.form());
+        values.put("formFingerprint", snapshot.formFingerprint());
+        values.put("policy", snapshot.policy());
+        values.put("score", snapshot.score());
+        values.put("resolvedEvaluators", snapshot.resolvedEvaluators());
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            JsonNode roundTrip = stored.get(entry.getKey());
+            if (roundTrip == null || !digest(entry.getValue()).equals(
+                digest(canonicalTree(roundTrip))
+            )) {
+                return entry.getKey().toUpperCase(
+                    java.util.Locale.ROOT
+                );
+            }
+        }
+        return "OBJECT_ORDER";
+    }
+
+    private String storedSnapshotValidationFailure(
+        JsonNode storedSnapshot
+    ) {
         if (storedSnapshot == null || !storedSnapshot.isObject()) {
-            return false;
+            return "INVALID_SHAPE";
         }
         try {
             JsonNode formNode = storedSnapshot.get("form");
@@ -179,7 +234,7 @@ public final class PushProfilePublicationCompiler {
                 || !formFingerprintNode.isTextual()
                 || snapshotFingerprintNode == null
                 || !snapshotFingerprintNode.isTextual()) {
-                return false;
+                return "REQUIRED_FIELDS_MISSING";
             }
             var form = canonicalMapper.treeToValue(
                 formNode,
@@ -189,15 +244,16 @@ public final class PushProfilePublicationCompiler {
             if (!validator.fingerprint(form).equals(
                 formFingerprintNode.textValue()
             )) {
-                return false;
+                return "FORM_FINGERPRINT_MISMATCH";
             }
             ObjectNode unsigned = ((ObjectNode) storedSnapshot).deepCopy();
             unsigned.remove("snapshotFingerprint");
             return digest(canonicalTree(unsigned)).equals(
                 snapshotFingerprintNode.textValue()
-            );
-        } catch (Exception ignored) {
-            return false;
+            ) ? null : "SNAPSHOT_FINGERPRINT_MISMATCH";
+        } catch (Exception error) {
+            return "DESERIALIZATION_FAILED_"
+                + error.getClass().getSimpleName();
         }
     }
 
@@ -442,6 +498,10 @@ public final class PushProfilePublicationCompiler {
                 error
             );
         }
+    }
+
+    private String persistedDigest(Object value) {
+        return digest(canonicalTree(canonicalMapper.valueToTree(value)));
     }
 
     private JsonNode canonicalTree(JsonNode value) {
