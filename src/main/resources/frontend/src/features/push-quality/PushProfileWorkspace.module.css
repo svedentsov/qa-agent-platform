@@ -74,7 +74,7 @@
 }
 
 .draftView > .panel > :not(.panelHeading) {
-  margin-inline-start: 39px;
+  margin-inline-start: 0;
 }
 
 .draftView .panelHeading {
@@ -633,6 +633,89 @@
 .formulaBands {
   display: grid;
   gap: 10px;
+}
+
+.formulaLabBuilder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.formulaLabBuilder > :not(.formulaResultPanel) {
+  grid-column: 1;
+}
+
+.formulaOverview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.formulaOverview article {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--muted) / .2);
+}
+
+.formulaOverview span,
+.formulaOverview small,
+.formulaResultScore span,
+.formulaResultScore small,
+.formulaResultGroup small {
+  color: hsl(var(--muted-foreground));
+}
+
+.formulaOverview strong {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.formulaResultPanel {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 7;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.formulaResultScore {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.formulaResultScore strong {
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: -.035em;
+}
+
+.formulaResultGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.formulaResultGroup small {
+  grid-column: 1 / -1;
 }
 
 .formulaGroupHeader {
@@ -1265,6 +1348,20 @@
     grid-template-columns: repeat(2, minmax(180px, 1fr));
   }
 
+  .formulaLabBuilder {
+    grid-template-columns: 1fr;
+  }
+
+  .formulaLabBuilder > :not(.formulaResultPanel),
+  .formulaResultPanel {
+    grid-column: 1;
+  }
+
+  .formulaResultPanel {
+    position: static;
+    grid-row: auto;
+  }
+
   .readonlyEvaluationGrid article:nth-child(3n) {
     border-right: 1px solid hsl(var(--border-subtle));
   }
@@ -1284,6 +1381,10 @@
 }
 
 @media (max-width: 720px) {
+  .formulaOverview {
+    grid-template-columns: 1fr;
+  }
+
   .formulaGroupHeader,
   .formulaMember,
   .formulaBand {

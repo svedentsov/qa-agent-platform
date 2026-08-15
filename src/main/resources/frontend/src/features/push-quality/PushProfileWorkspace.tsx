@@ -101,6 +101,7 @@ const PUSH_PROFILE_DRAFT_ACTIONS_ID = 'push-profile-draft-navigation-actions';
 const PUSH_PROFILE_DRAFT_SECTIONS = [
   { id: 'identity', label: 'Название и применение', panelId: 'profile-draft-section-identity' },
   { id: 'evaluators', label: 'Проверки', panelId: 'profile-draft-section-evaluators' },
+  { id: 'formula', label: 'Формула оценки', panelId: 'profile-draft-section-formula' },
   { id: 'publication', label: 'Публикация', panelId: 'profile-draft-section-publication' },
 ] as const;
 
@@ -824,7 +825,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
     formula.evaluatorWeights.filter(weight => weight.groupId === group.groupId).length > 1
   ));
   return (
-    <section className={styles.subPanel} aria-labelledby="score-formula-title">
+    <section className={`${styles.subPanel} ${styles.formulaLabBuilder}`} aria-labelledby="score-formula-title">
       <div className={styles.formulaHeading}>
         <div>
           <h4 id="score-formula-title">Числовая формула</h4>
@@ -903,6 +904,24 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
         >
           Добавить группу
         </Button>
+      </div>
+
+      <div className={styles.formulaOverview} aria-label="Сводка формулы">
+        <article>
+          <span>Групп</span>
+          <strong>{formula.groups.length}</strong>
+          <small>Суммарный вес {groupWeightTotal}%</small>
+        </article>
+        <article>
+          <span>Проверок</span>
+          <strong>{formula.evaluatorWeights.length}</strong>
+          <small>Все проверки закреплены за группами</small>
+        </article>
+        <article>
+          <span>Минимальное покрытие</span>
+          <strong>{Math.round(formula.minimumCoverage * 100)}%</strong>
+          <small>Ошибки не подменяются нулевой оценкой</small>
+        </article>
       </div>
 
       <div className={styles.formulaGroups}>
@@ -1050,8 +1069,33 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
         ))}
       </div>
 
-      <details className={styles.formulaPreview} open>
-        <summary>Предпросмотр формулы и примера</summary>
+      <aside className={styles.formulaResultPanel} aria-label="Результат формулы">
+        <div className={styles.formulaResultScore}>
+          <span>Предпросмотр результата</span>
+          <strong>{preview.data ? preview.data.displayScore : '—'}</strong>
+          <small>из 100 · {preview.data?.bandCode ?? 'ожидаем корректную конфигурацию'}</small>
+        </div>
+        {preview.isFetching && <Spinner size="tiny" label="Пересчитываем на сервере…" />}
+        {!previewInputValid && (
+          <Text role="status">Исправьте веса: в каждой группе и между группами сумма должна быть 100%.</Text>
+        )}
+        {preview.isError && (
+          <MessageBar intent="error">
+            <MessageBarBody>{pushProfileErrorMessage(preview.error)}</MessageBarBody>
+          </MessageBar>
+        )}
+        {preview.data?.groups.map(group => (
+          <div className={styles.formulaResultGroup} key={group.groupId}>
+            <span>{group.label}</span>
+            <strong>{group.displayScore}</strong>
+            <small>Вклад {(group.weightedContribution * 100).toFixed(formula.roundingPolicy.displayScale)}</small>
+          </div>
+        ))}
+        {preview.data && <Text size={100}>Расчёт выполнен backend · {preview.data.engineVersion}</Text>}
+      </aside>
+
+      <details className={styles.formulaPreview}>
+        <summary>Тестовые значения и техническая формула</summary>
         <div className={styles.formulaExample}>
           {formula.evaluatorWeights.map(weight => (
             <Field key={weight.evaluatorCode} label={`Оценка ${weight.evaluatorCode}, 0–1`}>
@@ -1303,7 +1347,6 @@ const EvaluatorConfigurationPanel = ({
       ) : evaluators.isError ? (
         <MessageBar intent="error"><MessageBarBody>{pushProfileErrorMessage(evaluators.error)}</MessageBarBody></MessageBar>
       ) : (
-        <>
           <PushDataTable
             ariaLabel="Проверки профиля"
             tableId="push-profile-draft-evaluators"
@@ -1317,16 +1360,24 @@ const EvaluatorConfigurationPanel = ({
             getItemId={evaluator => evaluator.evaluatorCode}
             emptyMessage="Активных проверок пока нет."
           />
-          <ScoreFormulaBuilder
-            projectId={projectId}
-            form={form}
-            update={update}
-          />
-        </>
       )}
     </section>
   );
 };
+
+const ProfileFormulaPanel = ({ projectId, form, update }: {
+  projectId: string;
+  form: PushProfileForm;
+  update: FormUpdater;
+}) => (
+  <section id="profile-draft-section-formula" className={styles.panel} aria-labelledby="profile-formula-title">
+    <div className={styles.panelHeading}>
+      <div><span>3</span><h3 id="profile-formula-title">Формула оценки</h3></div>
+      <p>Соберите проверки в группы, задайте веса и сразу проверьте итог на сервере.</p>
+    </div>
+    <ScoreFormulaBuilder projectId={projectId} form={form} update={update} />
+  </section>
+);
 
 const DraftValidationPanel = ({ draft, localErrors }: {
   draft: PushProfileDraft;
@@ -1334,7 +1385,7 @@ const DraftValidationPanel = ({ draft, localErrors }: {
 }) => (
   <section id="profile-draft-section-publication" className={styles.panel} aria-labelledby="profile-validation-title">
     <div className={styles.panelHeading}>
-      <div><span>3</span><h3 id="profile-validation-title">Проверка и публикация</h3></div>
+      <div><span>4</span><h3 id="profile-validation-title">Проверка и публикация</h3></div>
       <p>Сервер повторно проверит форму и неизменяемые контракты.</p>
     </div>
     <div className={styles.validationStatus} data-state={draft.validationState}>
@@ -1649,6 +1700,7 @@ const PushProfileDraftView = ({
         form={form}
         update={update}
       />
+      <ProfileFormulaPanel projectId={projectId} form={form} update={update} />
       <DraftValidationPanel draft={draft} localErrors={localErrors} />
 
       <footer className={styles.draftStatusFooter}>

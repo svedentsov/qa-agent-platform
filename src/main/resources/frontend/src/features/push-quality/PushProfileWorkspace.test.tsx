@@ -406,7 +406,7 @@ describe('PushProfileWorkspace', () => {
     renderPushQualityTest(<PushProfileBuilderPage />);
 
     expect(await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–50 из 51 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-50 из 51',
     })).toBeTruthy();
     expect(within(screen.getByRole('table', {
       name: 'Профили проверок',
@@ -475,11 +475,12 @@ describe('PushProfileWorkspace', () => {
     const draftNavigation = screen.getByRole('navigation', {
       name: 'Разделы черновика профиля',
     });
-    expect(within(draftNavigation).getAllByRole('tab')).toHaveLength(3);
+    expect(within(draftNavigation).getAllByRole('tab')).toHaveLength(4);
     expect(within(draftNavigation).queryByRole('tab', { name: 'Оценки' })).toBeNull();
     for (const [name, panelId] of [
       ['Название и применение', 'profile-draft-section-identity'],
       ['Проверки', 'profile-draft-section-evaluators'],
+      ['Формула оценки', 'profile-draft-section-formula'],
       ['Публикация', 'profile-draft-section-publication'],
     ] as const) {
       expect(document.getElementById(panelId)).toBeTruthy();
@@ -493,7 +494,8 @@ describe('PushProfileWorkspace', () => {
     for (const [heading, number] of [
       ['Название и применение', '1'],
       ['Проверки', '2'],
-      ['Проверка и публикация', '3'],
+      ['Формула оценки', '3'],
+      ['Проверка и публикация', '4'],
     ] as const) {
       expect(screen.getByRole('heading', { name: heading })
         .parentElement?.querySelector('span')?.textContent).toBe(number);
