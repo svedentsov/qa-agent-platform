@@ -398,8 +398,6 @@ public final class PushSemanticStageRuntimeCoordinator {
                  OUT_OF_MEMORY,
                  CONTEXT_OVERFLOW,
                  TRUNCATED_OUTPUT,
-                 SCHEMA_OUTPUT_INVALID,
-                 MISSING_RESULT,
                  UNKNOWN_RUNTIME_FAILURE -> true;
             default -> false;
         };

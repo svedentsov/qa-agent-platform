@@ -347,7 +347,7 @@ class PushSemanticTaskOutputDecoderTest {
         String compact = """
             {"results":[{
               "score":0.6375,
-              "reason":"The criterion is met only partially.",
+              "reason":"Критерий выполнен только частично.",
               "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
             }]}
             """;
@@ -371,13 +371,55 @@ class PushSemanticTaskOutputDecoderTest {
             assertThat(result.ruleCode().name()).isEqualTo("QUALITY_FRIENDLY");
             assertThat(result.score()).isEqualByComparingTo("0.6375");
             assertThat(result.reason())
-                .isEqualTo("The criterion is met only partially.");
+                .isEqualTo("Критерий выполнен только частично.");
             assertThat(result.evidence()).singleElement().satisfies(evidence -> {
                 assertThat(evidence.field()).isEqualTo(SemanticContentField.TITLE);
                 assertThat(evidence.quote()).isEqualTo("Bad");
                 assertThat(evidence.occurrence()).isEqualTo(1);
             });
         });
+    }
+
+    @Test
+    void rejectsNumericEvaluatorReasonWithoutRussianExplanation() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(), instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(), null, List.of(), null, false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(), instruction.modelConfiguration()
+                )
+            )
+        );
+        String invalid = """
+            {"results":[{"score":0.75,"reason":"Mostly compliant.","evidence":[]}]}
+            """;
+
+        assertThatThrownBy(() -> decoder.decodeGuarded(
+            responseGuard.inspectPinnedOllama(
+                request,
+                rawEnvelope(invalid)
+            ),
+            input
+        )).isInstanceOfSatisfying(
+            DecodeRejectedException.class,
+            failure -> assertThat(failure.violation()).isEqualTo(
+                DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+            )
+        );
     }
 
     @Test

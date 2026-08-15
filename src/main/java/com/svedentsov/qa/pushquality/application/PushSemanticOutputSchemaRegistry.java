@@ -515,7 +515,7 @@ public final class PushSemanticOutputSchemaRegistry {
                 "contentHash", sha256(),
                 "ruleCode", machineCode(120),
                 "score", decimal(0, 1),
-                "reason", string(1, 1_000),
+                "reason", russianReason(),
                 "evidence", array(scoreEvidence(), 0, 4)
             ),
             "itemRef",
@@ -584,7 +584,7 @@ public final class PushSemanticOutputSchemaRegistry {
                 ? boundedScore()
                 : decimalEnum(scale.allowedValues())
         );
-        properties.put("reason", string(1, 1_000));
+        properties.put("reason", russianReason());
         properties.put("evidence", array(scoreEvidence(), 0, 4));
         return object(
             properties,
@@ -957,6 +957,16 @@ public final class PushSemanticOutputSchemaRegistry {
             "type", "string",
             "minLength", minimum,
             "maxLength", maximum
+        );
+    }
+
+    private static Map<String, Object> russianReason() {
+        return Map.of(
+            "type", "string",
+            "minLength", 1,
+            "maxLength", 1_000,
+            "description",
+            PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
         );
     }
 

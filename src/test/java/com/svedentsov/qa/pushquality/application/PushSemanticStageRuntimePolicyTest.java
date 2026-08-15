@@ -387,6 +387,54 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
+    void invalidModelOutputDoesNotOpenProviderCircuit() {
+        PushSemanticCircuitBreaker breaker =
+                new PushSemanticCircuitBreaker();
+        CircuitKey key = new CircuitKey(hash(7), hash(8));
+
+        for (int index = 0;
+             index < PushSemanticCircuitBreaker.FAILURE_THRESHOLD;
+             index++) {
+            InMemoryAttemptPort port = new InMemoryAttemptPort();
+            PushSemanticStageRuntimeCoordinator coordinator = coordinator(
+                    port,
+                    breaker
+            );
+            PushSemanticStageAttempt queued = attemptForCircuit(index);
+            var started = coordinator.queueAndStart(
+                    queued,
+                    reservation(queued),
+                    key,
+                    NOW.plusSeconds(index)
+            ).block();
+
+            assertThat(started).isNotNull();
+            assertThat(started.disposition()).isEqualTo(
+                    PushSemanticStageRuntimeCoordinator.StartDisposition
+                            .STARTED
+            );
+            coordinator.completeFailure(
+                    started.startedAttempt(),
+                    FailureReason.SCHEMA_OUTPUT_INVALID,
+                    100,
+                    20,
+                    false,
+                    NOW.plusSeconds(index).plusMillis(50)
+            ).block();
+        }
+
+        assertThat(breaker.snapshot(key).state())
+                .isEqualTo(CircuitState.CLOSED);
+        assertThat(breaker.snapshot(key).consecutiveFailuresInWindow())
+                .isZero();
+        assertThat(breaker.acquire(
+                key,
+                new UUID(0L, 99L),
+                NOW.plusSeconds(30)
+        ).permitted()).isTrue();
+    }
+
+    @Test
     void coordinatorTerminalizesInterruptedAttemptWithoutLostPermit() {
         InMemoryAttemptPort port = new InMemoryAttemptPort();
         PushSemanticStageRuntimeCoordinator coordinator = coordinator(
@@ -601,6 +649,21 @@ class PushSemanticStageRuntimePolicyTest {
                 hash(4),
                 versions(),
                 hash(5),
+                NOW
+        );
+    }
+
+    private static PushSemanticStageAttempt attemptForCircuit(int index) {
+        return PushSemanticStageAttempt.queued(
+                new UUID(10L, index + 1L),
+                new UUID(20L, index + 1L),
+                new UUID(30L, index + 1L),
+                SemanticTaskType.CLAIM_EXTRACT,
+                null,
+                1,
+                hash(4),
+                versions(),
+                hash(100 + index),
                 NOW
         );
     }

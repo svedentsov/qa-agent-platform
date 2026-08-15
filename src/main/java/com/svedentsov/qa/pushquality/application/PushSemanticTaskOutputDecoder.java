@@ -187,6 +187,12 @@ public final class PushSemanticTaskOutputDecoder {
         } catch (IllegalArgumentException failure) {
             throw decodingFailure(DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED);
         }
+        if (compact.results().stream().anyMatch(result ->
+            !PushEvaluatorReasonLanguagePolicy.isRussian(result.reason()))) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+            );
+        }
         try {
             List<ConfigurableEvaluatorScoreResult> results =
                 java.util.stream.IntStream
@@ -502,6 +508,7 @@ public final class PushSemanticTaskOutputDecoder {
         TONE_CANDIDATE_BOUNDS_REJECTED,
         EVALUATOR_OUTCOME_PAYLOAD_REJECTED,
         EVALUATOR_SCORE_NOT_ALLOWED,
+        EVALUATOR_REASON_LANGUAGE_REJECTED,
         EVALUATOR_FAMILY_CONTRACT_REJECTED,
         EVALUATOR_VERSION_CONTRACT_REJECTED,
         LANGUAGE_ORDINAL_REJECTED,

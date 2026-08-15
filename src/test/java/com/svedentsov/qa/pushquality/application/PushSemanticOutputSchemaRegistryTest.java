@@ -148,6 +148,13 @@ class PushSemanticOutputSchemaRegistryTest {
             .containsEntry("maximum", 1)
             .containsEntry("multipleOf", new BigDecimal("0.0001"))
             .doesNotContainKey("enum");
+        assertThat(resultProperties.get("reason"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .doesNotContainKey("pattern")
+            .containsEntry(
+                "description",
+                PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
+            );
         assertThat(mapper.writeValueAsString(schema))
             .doesNotContain("outcome")
             .doesNotContain("reasonCode")
@@ -162,6 +169,10 @@ class PushSemanticOutputSchemaRegistryTest {
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
             {"results":[{"score":0.6375,"reason":"Между якорями",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.6375,"reason":"The score is partial.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
