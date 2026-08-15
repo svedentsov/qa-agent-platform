@@ -240,6 +240,10 @@ const versionDetail = (): PushProfileVersionDetail => ({
 describe('PushProfileWorkspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
     useTestCasesStore.getState().setSelectedProjectId(projectId);
     mocks.listProjects.mockResolvedValue([{ id: projectId, name: 'Проект' }]);
     mocks.getCatalog.mockResolvedValue(catalog);
@@ -285,6 +289,7 @@ describe('PushProfileWorkspace', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     window.history.replaceState({}, '', '/');
   });
 
@@ -510,6 +515,21 @@ describe('PushProfileWorkspace', () => {
     expect(screen.queryByRole('heading', { name: 'Правила Tone of Voice' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Быстрая проверка|Полная калибровка/i })).toBeNull();
     expect(screen.getByText(/выберите проверки и их точные версии/i)).toBeTruthy();
+  });
+
+  it('realigns a formula deep link after evaluator content has loaded', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}#profile-draft-section-formula`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    await screen.findByRole('heading', { name: 'Формула оценки' });
+    await waitFor(() => expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'auto',
+      block: 'start',
+    }));
   });
 
   it('builds and saves a typed numeric score formula with exact evaluator pins', async () => {

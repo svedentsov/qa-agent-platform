@@ -19,7 +19,7 @@ import {
   Warning20Regular,
 } from '@fluentui/react-icons';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../../api';
 import { confirmAction } from '@/components/confirmation/confirmAction';
@@ -1152,10 +1152,12 @@ const EvaluatorConfigurationPanel = ({
   projectId,
   form,
   update,
+  onContentReady,
 }: {
   projectId: string;
   form: PushProfileForm;
   update: FormUpdater;
+  onContentReady?: () => void;
 }) => {
   const evaluators = useQuery({
     queryKey: pushQualityKeys.evaluatorCatalog(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
@@ -1178,6 +1180,13 @@ const EvaluatorConfigurationPanel = ({
       enabled: Boolean(projectId),
     })),
   });
+  const referenceVersionsLoading = referenceVersionQueries.some(query => query.isLoading);
+
+  useEffect(() => {
+    if (evaluators.isLoading || referenceVersionsLoading) return;
+    onContentReady?.();
+  }, [evaluators.isLoading, onContentReady, referenceVersionsLoading]);
+
   const referenceVersions = new Map(requiredReferenceTypes.map((type, index) => [
     type,
     referenceVersionQueries[index]?.data ?? [],
@@ -1459,16 +1468,42 @@ const PushProfileDraftView = ({
     setEtag(resources.draft.data.etag);
   }, [resources.draft.data, formDirty]);
 
-  useEffect(() => {
-    if (!draft?.id || !window.location.hash) return;
+  const alignDeepLinkedSection = useCallback((behavior: ScrollBehavior = 'auto') => {
+    if (!window.location.hash) return;
     const panelId = window.location.hash.replace(/^#/, '');
     window.requestAnimationFrame(() => {
       document.getElementById(panelId)?.scrollIntoView?.({
-        behavior: 'smooth',
+        behavior,
         block: 'start',
       });
     });
-  }, [draft?.id]);
+  }, []);
+
+  useEffect(() => {
+    if (!draft?.id) return;
+    alignDeepLinkedSection('smooth');
+
+    const evaluatorPanel = document.getElementById('profile-draft-section-evaluators');
+    if (!evaluatorPanel || typeof ResizeObserver === 'undefined') return undefined;
+
+    let settleTimer: number | undefined;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => alignDeepLinkedSection(), 120);
+    });
+    observer.observe(evaluatorPanel);
+
+    const stopTimer = window.setTimeout(() => {
+      observer.disconnect();
+      alignDeepLinkedSection();
+    }, 5_000);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(settleTimer);
+      window.clearTimeout(stopTimer);
+    };
+  }, [alignDeepLinkedSection, draft?.id]);
 
   const update: FormUpdater = (updater) => {
     setForm((current) => current ? updater(current) : current);
@@ -1699,6 +1734,7 @@ const PushProfileDraftView = ({
         projectId={projectId}
         form={form}
         update={update}
+        onContentReady={alignDeepLinkedSection}
       />
       <ProfileFormulaPanel projectId={projectId} form={form} update={update} />
       <DraftValidationPanel draft={draft} localErrors={localErrors} />

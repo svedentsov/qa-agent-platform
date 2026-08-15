@@ -503,6 +503,14 @@
   border-radius: 0;
 }
 
+.evaluatorTable [data-table-row="true"] > div {
+  height: auto;
+  min-height: 52px;
+  padding-block: 6px;
+  overflow: visible;
+  white-space: normal;
+}
+
 .evaluatorNameCell {
   display: grid;
   min-width: 0;
