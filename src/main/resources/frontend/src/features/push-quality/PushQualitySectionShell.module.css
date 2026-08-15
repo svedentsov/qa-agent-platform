@@ -332,28 +332,6 @@
   .shell[data-push-quality-layout='detail-first'][data-sidebar-layout-sidebar-visible='true'] .content {
     display: none;
   }
-}
-
-@container push-quality-shell (max-width: 720px) {
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs ol,
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child,
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs h1,
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs button {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:not(:last-child) {
-    display: none;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child {
-    flex: 1 1 auto;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child::before {
-    display: none;
-  }
 
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationRow {
     height: auto;
@@ -404,6 +382,29 @@
   }
 }
 
+@container push-quality-shell (max-width: 720px) {
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs ol,
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child,
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs h1,
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs button {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:not(:last-child) {
+    display: none;
+  }
+
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child {
+    flex: 1 1 auto;
+  }
+
+  .shell[data-push-quality-layout='detail-first'] .breadcrumbs li:last-child::before {
+    display: none;
+  }
+
+}
+
 @container push-quality-shell (max-width: 480px) {
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationRow {
     align-items: stretch;
@@ -417,11 +418,14 @@
   }
 
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions {
+    display: grid;
+    grid-template-columns: 1fr;
     justify-content: flex-start;
     margin-left: 0;
   }
 
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions > * {
+    width: 100%;
     max-width: 100%;
   }
 }

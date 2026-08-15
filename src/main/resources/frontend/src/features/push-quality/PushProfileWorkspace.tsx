@@ -2177,6 +2177,7 @@ export const PushProfileWorkspace: React.FC = () => {
   return (
     <PushQualitySectionShell
       activeSection="profiles"
+      layout={isCatalog ? 'standard' : 'detail-first'}
       title="Профили проверки"
       projectId={projectId}
       onProjectChange={onProjectChange}

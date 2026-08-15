@@ -449,6 +449,9 @@ describe('PushProfileWorkspace', () => {
     window.history.replaceState({}, '', `/ai-agent-testing/push-quality/profiles/new?projectId=${projectId}`);
     renderPushQualityTest(<PushProfileBuilderPage />);
 
+    expect(document.querySelector('[data-push-quality-layout]')
+      ?.getAttribute('data-push-quality-layout')).toBe('detail-first');
+
     fireEvent.click(await screen.findByRole('button', { name: 'Создать рекомендуемый черновик' }));
     await waitFor(() => expect(window.location.pathname).toBe(
       `/ai-agent-testing/push-quality/profiles/drafts/${draftId}`,
@@ -475,6 +478,8 @@ describe('PushProfileWorkspace', () => {
     const draftNavigation = screen.getByRole('navigation', {
       name: 'Разделы черновика профиля',
     });
+    expect(draftNavigation.closest('[data-push-quality-layout]')
+      ?.getAttribute('data-push-quality-layout')).toBe('detail-first');
     expect(within(draftNavigation).getAllByRole('tab')).toHaveLength(4);
     expect(within(draftNavigation).queryByRole('tab', { name: 'Оценки' })).toBeNull();
     for (const [name, panelId] of [
@@ -632,6 +637,8 @@ describe('PushProfileWorkspace', () => {
     const sectionNavigation = screen.getByRole('navigation', {
       name: 'Разделы аудита push-контента',
     });
+    expect(sectionNavigation.closest('[data-push-quality-layout]')
+      ?.getAttribute('data-push-quality-layout')).toBe('detail-first');
     expect(sectionNavigation.parentElement?.contains(backButton)).toBe(true);
     expect(screen.getByText('Сохранённая конфигурация · только чтение')
       .closest('header')?.contains(backButton)).toBe(false);

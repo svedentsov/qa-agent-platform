@@ -1332,7 +1332,7 @@
   align-items: end;
 }
 
-@media (max-width: 980px) {
+@container push-quality-shell (max-width: 980px) {
   .formGrid,
   .twoColumnSettings,
   .promptGrid,
@@ -1380,7 +1380,7 @@
 
 }
 
-@media (max-width: 720px) {
+@container push-quality-shell (max-width: 720px) {
   .formulaOverview {
     grid-template-columns: 1fr;
   }
@@ -1394,9 +1394,20 @@
   .hero,
   .editorHeader,
   .panelHeading,
+  .formulaHeading,
   .draftStatusFooter {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .weightSummary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .weightSummary button {
+    width: 100%;
+    margin-left: 0;
   }
 
   .panelHeading > p {
