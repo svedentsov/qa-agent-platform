@@ -737,16 +737,32 @@ export const PushGlobalEvaluatorEditor: React.FC<
                     <span>revision {detail.resource.definition.definitionRevision}</span>
                   </div>
                 </div>
-                <Field label="Версия">
-                  <Select
-                    value={selectedVersionId}
-                    onChange={event => { void selectVersion(event.target.value); }}
+                <div className={styles.versionSelector}>
+                  <Field label="Версия">
+                    <Select
+                      value={selectedVersionId}
+                      onChange={event => { void selectVersion(event.target.value); }}
+                    >
+                      {detail.resource.versions.map(item => (
+                        <option key={item.versionId} value={item.versionId}>{versionLabel(item)}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <dl
+                    className={styles.versionIdentity}
+                    role="group"
+                    aria-label="Идентификаторы глобальной версии"
                   >
-                    {detail.resource.versions.map(item => (
-                      <option key={item.versionId} value={item.versionId}>{versionLabel(item)}</option>
-                    ))}
-                  </Select>
-                </Field>
+                    <div>
+                      <dt>Global version UUID</dt>
+                      <dd><code>{version.resource.versionId}</code></dd>
+                    </div>
+                    <div>
+                      <dt>Prompt digest</dt>
+                      <dd><code>{version.resource.promptDigest}</code></dd>
+                    </div>
+                  </dl>
+                </div>
               </div>
 
               {!isCurrent && (

@@ -285,6 +285,18 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
     expect(screen.queryByText('CHECK_B', { exact: true })).toBeNull();
   });
 
+  it('показывает точный UUID и digest выбранной глобальной версии', async () => {
+    const versionId = '10000000-0000-4000-8000-000000000001';
+    renderEditor('CHECK_A', versionId);
+
+    await screen.findByDisplayValue('Цель CHECK_A');
+    const identity = screen.getByRole('group', {
+      name: 'Идентификаторы глобальной версии',
+    });
+    expect(identity.textContent).toContain(versionId);
+    expect(identity.textContent).toContain('b'.repeat(64));
+  });
+
   it('не теряет изменённый шаблон при выборе исторической версии', async () => {
     const currentId = '10000000-0000-4000-8000-000000000001';
     const historicalId = '10000000-0000-4000-8000-000000000009';
