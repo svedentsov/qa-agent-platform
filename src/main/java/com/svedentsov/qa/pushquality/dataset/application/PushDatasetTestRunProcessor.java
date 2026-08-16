@@ -1,0 +1,238 @@
+package com.svedentsov.qa.pushquality.dataset.application;
+
+import com.svedentsov.qa.pushquality.dataset.application.PushDatasetPort.QualityExample;
+import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunPort.*;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetContracts.*;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetQualityContracts.Prediction;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.*;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public final class PushDatasetTestRunProcessor {
+
+    private static final Duration PREPARATION_TIMEOUT = Duration.ofMinutes(5);
+    private final PushDatasetTestRunPort runs;
+    private final PushDatasetQualityCalculator calculator;
+    private final Clock clock;
+
+    public PushDatasetTestRunProcessor(
+        PushDatasetTestRunPort runs,
+        PushDatasetQualityCalculator calculator,
+        Clock clock
+    ) {
+        this.runs = Objects.requireNonNull(runs, "runs");
+        this.calculator = Objects.requireNonNull(calculator, "calculator");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public Mono<Boolean> processNext() {
+        return runs.findActiveRuns(1).next()
+            .flatMap(this::process)
+            .defaultIfEmpty(false);
+    }
+
+    Mono<Boolean> process(TestRun run) {
+        if (run.status() == RunStatus.PREPARING) {
+            if (run.updatedAt().plus(PREPARATION_TIMEOUT).isAfter(clock.instant())) {
+                return Mono.just(false);
+            }
+            return runs.failRun(
+                    run.projectId(), run.id(), run.revision(),
+                    "PUSH_DATASET_TEST_RUN_PREPARATION_TIMED_OUT",
+                    clock.instant()
+                )
+                .flatMap(this::refreshSuite)
+                .thenReturn(true);
+        }
+        if (run.operationalRunId() == null) {
+            return runs.failRun(
+                    run.projectId(), run.id(), run.revision(),
+                    "PUSH_DATASET_OPERATIONAL_RUN_MISSING", clock.instant()
+                )
+                .flatMap(this::refreshSuite)
+                .thenReturn(true);
+        }
+        return runs.loadOperationalRun(run.operationalRunId())
+            .flatMap(operational -> terminal(operational.status())
+                ? finalizeRun(run, operational)
+                : Mono.just(false))
+            .switchIfEmpty(runs.failRun(
+                    run.projectId(), run.id(), run.revision(),
+                    "PUSH_DATASET_OPERATIONAL_RUN_NOT_FOUND", clock.instant()
+                )
+                .flatMap(this::refreshSuite)
+                .thenReturn(true));
+    }
+
+    private Mono<Boolean> finalizeRun(
+        TestRun run, OperationalRunSnapshot operational
+    ) {
+        return Mono.zip(
+                runs.loadRevisionItems(run.datasetRevisionId()).collectList(),
+                runs.loadOperationalItems(run.operationalRunId()).collectList()
+            )
+            .flatMap(parts -> complete(
+                run, operational, parts.getT1(), parts.getT2()
+            ));
+    }
+
+    private Mono<Boolean> complete(
+        TestRun run,
+        OperationalRunSnapshot operational,
+        List<RevisionItemSnapshot> snapshots,
+        List<OperationalItemResult> results
+    ) {
+        Map<UUID, OperationalItemResult> byItem = results.stream()
+            .collect(Collectors.toMap(
+                OperationalItemResult::itemId, value -> value,
+                (left, right) -> left, LinkedHashMap::new
+            ));
+        Set<String> evaluatorCodes = new TreeSet<>();
+        snapshots.forEach(snapshot -> evaluatorCodes.addAll(
+            snapshot.oracle().evaluatorExpectations().keySet()
+        ));
+        results.forEach(result -> result.evaluators().forEach(
+            output -> evaluatorCodes.add(output.evaluatorCode())
+        ));
+        if (evaluatorCodes.isEmpty()) {
+            return runs.failRun(
+                    run.projectId(), run.id(), run.revision(),
+                    "PUSH_DATASET_NO_EVALUATOR_RESULTS", clock.instant()
+                )
+                .flatMap(this::refreshSuite)
+                .thenReturn(true);
+        }
+
+        Map<String, List<Prediction>> predictions = new LinkedHashMap<>();
+        evaluatorCodes.forEach(code -> predictions.put(code, new ArrayList<>()));
+        List<CompletedItem> completedItems = new ArrayList<>();
+        int failedItems = 0;
+        Instant completedAt = Optional.ofNullable(operational.completedAt())
+            .orElseGet(clock::instant);
+
+        for (RevisionItemSnapshot snapshot : snapshots) {
+            OperationalItemResult result = byItem.get(snapshot.itemId());
+            Map<String, Prediction> itemPredictions = new LinkedHashMap<>();
+            Map<String, com.svedentsov.qa.pushquality.dataset.domain
+                .PushDatasetQualityContracts.QualityMetrics> itemQuality =
+                new LinkedHashMap<>();
+            boolean failed = result == null
+                || result.evaluators().isEmpty()
+                || "FAILED".equals(result.semanticState());
+            if (failed) failedItems++;
+            for (String code : evaluatorCodes) {
+                EvaluatorOutput output = result == null ? null
+                    : result.evaluators().stream()
+                        .filter(candidate -> code.equals(candidate.evaluatorCode()))
+                        .findFirst().orElse(null);
+                Prediction prediction = prediction(snapshot.itemId(), output);
+                predictions.get(code).add(prediction);
+                itemPredictions.put(code, prediction);
+                itemQuality.put(code, calculator.calculate(
+                    run.purpose(), examples(List.of(snapshot), code),
+                    List.of(prediction)
+                ).metrics());
+            }
+            completedItems.add(new CompletedItem(
+                snapshot.itemId(), snapshot.ordinal(),
+                failed ? ItemStatus.FAILED : ItemStatus.COMPLETED,
+                Map.copyOf(itemPredictions),
+                Map.copyOf(itemQuality),
+                failed ? safeError(result) : null,
+                result != null && result.completedAt() != null
+                    ? result.completedAt() : completedAt
+            ));
+        }
+
+        Map<String, com.svedentsov.qa.pushquality.dataset.domain
+            .PushDatasetQualityContracts.QualityMetrics> metrics =
+            new LinkedHashMap<>();
+        evaluatorCodes.forEach(code -> metrics.put(code, calculator.calculate(
+            run.purpose(), examples(snapshots, code), predictions.get(code)
+        ).metrics()));
+        int completed = snapshots.size() - failedItems;
+        RunMetrics aggregate = new RunMetrics(completed, failedItems, metrics);
+        RunStatus status = failedItems > 0
+            || "FAILED".equals(operational.status())
+            || "CANCELLED".equals(operational.status())
+            ? RunStatus.PARTIAL : RunStatus.COMPLETED;
+        return runs.completeRun(new CompleteRunCommand(
+                run.projectId(), run.id(), run.revision(), status,
+                aggregate, completedItems, completedAt
+            ))
+            .flatMap(this::refreshSuite)
+            .thenReturn(true);
+    }
+
+    private Mono<TestRun> refreshSuite(TestRun run) {
+        if (run.suiteId() == null) return Mono.just(run);
+        return runs.refreshSuite(run.projectId(), run.suiteId(), clock.instant())
+            .thenReturn(run);
+    }
+
+    private static List<QualityExample> examples(
+        List<RevisionItemSnapshot> snapshots, String evaluatorCode
+    ) {
+        return snapshots.stream().map(snapshot -> {
+            EvaluatorExpectation expectation = snapshot.oracle()
+                .evaluatorExpectations().get(evaluatorCode);
+            return new QualityExample(
+                snapshot.itemId(),
+                expectation == null
+                    ? snapshot.oracle().overallVerdict()
+                    : expectation.decision(),
+                expectation == null ? null : expectation.minimumScore(),
+                expectation == null ? null : expectation.maximumScore(),
+                expectation == null ? List.of() : expectation.findingCodes()
+            );
+        }).toList();
+    }
+
+    private static Prediction prediction(UUID itemId, EvaluatorOutput output) {
+        if (output == null) {
+            return new Prediction(itemId, Decision.ABSTAIN, null, List.of());
+        }
+        Decision decision = decision(output);
+        return new Prediction(
+            itemId, decision, output.score(), output.findingCodes()
+        );
+    }
+
+    private static Decision decision(EvaluatorOutput output) {
+        if (!"COMPLETED".equals(output.status())) {
+            return Decision.ABSTAIN;
+        }
+        if (output.outcomeCode() == null) {
+            // Numeric-v2 results intentionally have no fabricated categorical
+            // verdict. Score-range quality remains authoritative.
+            return Decision.ABSTAIN;
+        }
+        return switch (output.outcomeCode()) {
+            case "PASS", "COMPLIANT", "GOOD", "NOT_APPLICABLE" -> Decision.PASS;
+            case "WARN", "NEAR_MISS" -> Decision.WARN;
+            case "REVIEW", "MISSING_CONTEXT" -> Decision.REVIEW;
+            case "BLOCK", "VIOLATION", "BAD" -> Decision.BLOCK;
+            default -> Decision.ABSTAIN;
+        };
+    }
+
+    private static String safeError(OperationalItemResult result) {
+        if (result == null) return "PUSH_DATASET_OPERATIONAL_ITEM_MISSING";
+        if (result.failureCode() != null
+            && result.failureCode().matches("[A-Z][A-Z0-9_]{2,119}")) {
+            return result.failureCode();
+        }
+        return "PUSH_DATASET_EVALUATOR_ITEM_FAILED";
+    }
+
+    private static boolean terminal(String status) {
+        return Set.of("COMPLETED", "FAILED", "CANCELLED").contains(status);
+    }
+}
