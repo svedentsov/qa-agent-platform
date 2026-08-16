@@ -37,7 +37,7 @@ import java.util.Set;
 public final class PushSemanticOutputSchemaRegistry {
 
     public static final String CONFIGURABLE_EVALUATOR_SCOPED_SCHEMA_VERSION =
-        "push-configurable-evaluator-scoped-provider-schema-v2";
+        "push-configurable-evaluator-scoped-provider-schema-v3";
 
     private static final String JSON_SCHEMA_DIALECT =
         "https://json-schema.org/draft/2020-12/schema";
@@ -566,7 +566,9 @@ public final class PushSemanticOutputSchemaRegistry {
             Map.of(
                 "results", tupleArray(input.items().stream()
                     .map(item -> compactConfigurableEvaluatorScoreResult(
-                        scale
+                        scale,
+                        input.runtimeConfiguration().output()
+                            .evidenceRequired()
                     ))
                     .toList())
             ),
@@ -575,23 +577,61 @@ public final class PushSemanticOutputSchemaRegistry {
     }
 
     private static Map<String, Object> compactConfigurableEvaluatorScoreResult(
-        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale
+        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale,
+        boolean evidenceRequired
+    ) {
+        Map<String, Object> score = scale.continuous()
+            ? boundedScore()
+            : decimalEnum(scale.allowedValues());
+        if (!evidenceRequired) {
+            return configurableEvaluatorScoreResultVariant(score, 0);
+        }
+        return variants(
+            configurableEvaluatorScoreResultVariant(
+                constant(java.math.BigDecimal.ONE),
+                0
+            ),
+            configurableEvaluatorScoreResultVariant(
+                nonPerfectScore(scale),
+                1
+            )
+        );
+    }
+
+    private static Map<String, Object>
+    configurableEvaluatorScoreResultVariant(
+        Map<String, Object> score,
+        int minimumEvidence
     ) {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put(
-            "score",
-            scale.continuous()
-                ? boundedScore()
-                : decimalEnum(scale.allowedValues())
-        );
+        properties.put("score", score);
         properties.put("reason", russianReason());
-        properties.put("evidence", array(scoreEvidence(), 0, 4));
+        properties.put(
+            "evidence",
+            array(scoreEvidence(), minimumEvidence, 4)
+        );
         return object(
             properties,
             "score",
             "reason",
             "evidence"
         );
+    }
+
+    private static Map<String, Object> nonPerfectScore(
+        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale
+    ) {
+        if (scale.continuous()) {
+            return Map.of(
+                "type", "number",
+                "minimum", 0,
+                "maximum", new java.math.BigDecimal("0.9999"),
+                "multipleOf", new java.math.BigDecimal("0.0001")
+            );
+        }
+        return decimalEnum(scale.allowedValues().stream()
+            .filter(value -> value.compareTo(java.math.BigDecimal.ONE) < 0)
+            .toList());
     }
 
     /**

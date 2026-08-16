@@ -19,12 +19,12 @@ import java.util.UUID;
  * version. Prompt text, rubric and required reference types stay global; only
  * exact project dictionary UUIDs belong to the profile publication.
  */
-final class PushGlobalEvaluatorBindingConfiguration {
+public final class PushGlobalEvaluatorBindingConfiguration {
 
     private PushGlobalEvaluatorBindingConfiguration() {
     }
 
-    static RuntimeConfiguration bind(
+    public static RuntimeConfiguration bind(
         StoredGlobalEvaluatorVersion version,
         Map<ReferenceType, UUID> referenceBindings
     ) {
@@ -58,21 +58,25 @@ final class PushGlobalEvaluatorBindingConfiguration {
             .sorted(Map.Entry.comparingByKey(
                 Comparator.comparing(ReferenceType::name)
             ))
-            .forEach(entry -> inputs.add(new InputVariable(
-                "reference_" + entry.getKey().name()
-                    .toLowerCase(Locale.ROOT),
-                InputSource.PROJECT_REFERENCE,
-                true,
-                entry.getKey(),
-                entry.getValue()
-            )));
+            .forEach(entry -> {
+                String inputName = "reference_" + entry.getKey().name()
+                    .toLowerCase(Locale.ROOT);
+                inputs.add(new InputVariable(
+                    inputName,
+                    InputSource.PROJECT_REFERENCE,
+                    true,
+                    entry.getKey(),
+                    entry.getValue()
+                ));
+            });
         return new RuntimeConfiguration(
             runtime.configurationVersion(),
             runtime.mechanism(),
             inputs,
             runtime.output(),
             runtime.failureAction(),
-            runtime.applicabilityPolicy()
+            runtime.applicabilityPolicy(),
+            runtime.deterministicConfiguration()
         );
     }
 }

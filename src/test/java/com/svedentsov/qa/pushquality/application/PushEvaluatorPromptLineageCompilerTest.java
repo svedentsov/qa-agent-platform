@@ -305,13 +305,15 @@ class PushEvaluatorPromptLineageCompilerTest {
                         "model-binding-v1"
                 ),
                 instruction.modelConfiguration(),
-                new RuntimeConfiguration(
-                        RuntimeConfiguration.VERSION,
-                        mechanism,
-                        defaults.inputs(),
-                        defaults.output(),
-                        defaults.failureAction()
-                ),
+                mechanism == ExecutionMechanism.DETERMINISTIC
+                        ? RuntimeConfiguration.DEFAULT_DETERMINISTIC
+                        : new RuntimeConfiguration(
+                                RuntimeConfiguration.VERSION,
+                                mechanism,
+                                defaults.inputs(),
+                                defaults.output(),
+                                defaults.failureAction()
+                        ),
                 instruction
         );
     }

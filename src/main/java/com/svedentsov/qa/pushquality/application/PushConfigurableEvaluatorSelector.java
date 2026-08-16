@@ -72,17 +72,6 @@ public final class PushConfigurableEvaluatorSelector {
                 == CONFIGURABLE_EVALUATOR_EXECUTE)
             .sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))
             .toList();
-        bindings.stream()
-            .filter(binding -> binding.executionConfiguration().mechanism()
-                != ExecutionMechanism.LLM)
-            .findFirst()
-            .ifPresent(binding -> {
-                throw new IllegalArgumentException(
-                    "Configurable evaluator "
-                        + binding.evaluatorCode()
-                        + " must use the LLM mechanism"
-                );
-            });
         Set<String> enabledCodes = bindings.stream()
             .map(EvaluatorBinding::evaluatorCode)
             .collect(Collectors.toUnmodifiableSet());
@@ -164,6 +153,21 @@ public final class PushConfigurableEvaluatorSelector {
         SemanticContentItem content,
         PushEvaluatorProjectReferenceResolver.ResolvedReferences references
     ) {
+        boolean requiredReferenceUnavailable = configuration.inputs().stream()
+            .filter(input -> input.required()
+                && input.source() == InputSource.PROJECT_REFERENCE)
+            .map(input -> references.materials().get(
+                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                    input.referenceType(),
+                    input.referenceVersionId()
+                )
+            ))
+            .anyMatch(material -> material == null
+                || material.contentState()
+                != EvaluatorReferenceContentState.AVAILABLE);
+        if (requiredReferenceUnavailable) {
+            return false;
+        }
         if (configuration.applicabilityPolicy() == null) {
             return true;
         }
@@ -194,10 +198,18 @@ public final class PushConfigurableEvaluatorSelector {
                     input.referenceVersionId()
                 )
             );
-            return condition.operator() == ApplicabilityOperator.PRESENT
-                && material != null
+            return material != null
                 && material.contentState()
-                == EvaluatorReferenceContentState.AVAILABLE;
+                == EvaluatorReferenceContentState.AVAILABLE
+                && switch (condition.operator()) {
+                    case PRESENT -> true;
+                    // A reference match narrows the material exposed to the
+                    // evaluator; it must not suppress the evaluator itself.
+                    // No match is a valid, scoreable observation (usually a
+                    // fully compliant result), not NOT_APPLICABLE.
+                    case MATCHED -> true;
+                    case EQUALS, ONE_OF -> false;
+                };
         }
         String value = switch (input.source()) {
             case TITLE -> content.title();
@@ -211,6 +223,7 @@ public final class PushConfigurableEvaluatorSelector {
         };
         return switch (condition.operator()) {
             case PRESENT -> value != null && !value.isBlank();
+            case MATCHED -> false;
             case EQUALS -> Objects.equals(
                 value,
                 condition.values().getFirst()

@@ -16,6 +16,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Configur
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticAuthority;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticEvaluation;
@@ -52,6 +53,7 @@ public final class PushConfigurableEvaluatorExecutionService {
     private final PushSemanticStageResultReadPort results;
     private final PushSemanticOutputValidator outputs;
     private final PushEvidenceGroundingValidator grounding;
+    private final PushConfigurableEvaluatorDeterministicEngine deterministic;
     private final Clock clock;
 
     @Autowired
@@ -60,7 +62,8 @@ public final class PushConfigurableEvaluatorExecutionService {
         PushSemanticStageAttemptExecutor attempts,
         PushSemanticStageResultReadPort results,
         PushSemanticOutputValidator outputs,
-        PushEvidenceGroundingValidator grounding
+        PushEvidenceGroundingValidator grounding,
+        PushConfigurableEvaluatorDeterministicEngine deterministic
     ) {
         this(
             planner,
@@ -68,6 +71,7 @@ public final class PushConfigurableEvaluatorExecutionService {
             results,
             outputs,
             grounding,
+            deterministic,
             Clock.systemUTC()
         );
     }
@@ -78,6 +82,7 @@ public final class PushConfigurableEvaluatorExecutionService {
         PushSemanticStageResultReadPort results,
         PushSemanticOutputValidator outputs,
         PushEvidenceGroundingValidator grounding,
+        PushConfigurableEvaluatorDeterministicEngine deterministic,
         Clock clock
     ) {
         this.planner = Objects.requireNonNull(planner, "planner");
@@ -85,6 +90,10 @@ public final class PushConfigurableEvaluatorExecutionService {
         this.results = Objects.requireNonNull(results, "results");
         this.outputs = Objects.requireNonNull(outputs, "outputs");
         this.grounding = Objects.requireNonNull(grounding, "grounding");
+        this.deterministic = Objects.requireNonNull(
+            deterministic,
+            "deterministic"
+        );
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -131,12 +140,27 @@ public final class PushConfigurableEvaluatorExecutionService {
             ));
         }
 
+        List<ConfigurableEvaluatorTaskInput> modelCalls = selected.calls()
+            .stream()
+            .filter(call -> call.runtimeConfiguration().mechanism()
+                == ExecutionMechanism.LLM)
+            .toList();
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            ConfigurableEvaluatorTaskOutput> deterministicOutputs =
+            selected.calls().stream()
+                .filter(call -> call.runtimeConfiguration().mechanism()
+                    == ExecutionMechanism.DETERMINISTIC)
+                .collect(Collectors.toUnmodifiableMap(
+                    call -> call.items().getFirst().ruleCode(),
+                    deterministic::evaluate
+                ));
         StagePlan plan = planner.planConfigurableEvaluatorStages(
             PushConfigurableEvaluatorExecutionContext.planningContext(
                 evaluation
             ),
             evaluation.item(),
-            selected.calls(),
+            modelCalls,
             requiredBudget,
             clock.instant()
         );
@@ -146,6 +170,7 @@ public final class PushConfigurableEvaluatorExecutionService {
                 plan,
                 List.of(),
                 null,
+                deterministicOutputs,
                 exactAuthority
             );
         }
@@ -158,6 +183,7 @@ public final class PushConfigurableEvaluatorExecutionService {
                 plan,
                 receipts,
                 null,
+                deterministicOutputs,
                 exactAuthority
             )))
             .onErrorResume(error -> {
@@ -170,6 +196,7 @@ public final class PushConfigurableEvaluatorExecutionService {
                     plan,
                     List.of(),
                     SemanticFamilyStatus.FAILED,
+                    deterministicOutputs,
                     exactAuthority
                 );
             });
@@ -193,6 +220,9 @@ public final class PushConfigurableEvaluatorExecutionService {
         StagePlan plan,
         List<PushSemanticStageReceipt> receipts,
         SemanticFamilyStatus materializationFailure,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            ConfigurableEvaluatorTaskOutput> deterministicOutputs,
         SemanticAuthority authority
     ) {
         Map<com.svedentsov.qa.pushquality.domain
@@ -226,7 +256,8 @@ public final class PushConfigurableEvaluatorExecutionService {
                 expectation,
                 planned,
                 receiptsByRule,
-                materializationFailure
+                materializationFailure,
+                deterministicOutputs
             ))
             .collectList()
             .map(observations -> new EvaluationResult(
@@ -247,7 +278,10 @@ public final class PushConfigurableEvaluatorExecutionService {
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             PushSemanticStageReceipt> receiptsByFamily,
-        SemanticFamilyStatus materializationFailure
+        SemanticFamilyStatus materializationFailure,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            ConfigurableEvaluatorTaskOutput> deterministicOutputs
     ) {
         if (!expectation.callable()) {
             return Mono.just(incomplete(
@@ -260,7 +294,8 @@ public final class PushConfigurableEvaluatorExecutionService {
                 ruleCode,
                 planned.get(ruleCode),
                 receiptsByFamily.get(ruleCode),
-                materializationFailure
+                materializationFailure,
+                deterministicOutputs.get(ruleCode)
             ))
             .collectList()
             .map(results -> combine(expectation, results));
@@ -271,8 +306,16 @@ public final class PushConfigurableEvaluatorExecutionService {
             .PushSemanticOutputContracts.EvaluatorRuleCode ruleCode,
         PlannedCall call,
         PushSemanticStageReceipt receipt,
-        SemanticFamilyStatus materializationFailure
+        SemanticFamilyStatus materializationFailure,
+        ConfigurableEvaluatorTaskOutput deterministicOutput
     ) {
+        if (deterministicOutput != null) {
+            return Mono.just(new RuleResult(
+                ruleCode,
+                SemanticFamilyStatus.COMPLETED,
+                deterministicOutput
+            ));
+        }
         if (call == null) {
             return Mono.just(new RuleResult(
                 ruleCode,

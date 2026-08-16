@@ -39,7 +39,6 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -117,19 +116,30 @@ class PushEvaluatorProjectReferenceResolverTest {
     }
 
     @Test
-    void missingExactPublishedVersionFailsWithoutFallback() {
+    void missingExactPublishedVersionIsExplicitlyUnavailableWithoutFallback() {
         when(dictionaries.findPublished(
                 PROJECT_ID,
                 ReferenceType.BRAND_DICTIONARY,
                 VERSION_ID
         )).thenReturn(Mono.empty());
 
-        assertThatThrownBy(() -> resolver.resolve(
+        var resolved = resolver.resolve(
                 PROJECT_ID,
                 publication(),
                 content("Brand0")
-        ).block()).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Exact published project dictionary");
+        ).block();
+
+        assertThat(resolved).isNotNull();
+        assertThat(resolved.materials().values()).singleElement()
+                .satisfies(material -> {
+                    assertThat(material.contentState()).isEqualTo(
+                            com.svedentsov.qa.pushquality.domain
+                                    .PushSemanticPromptContracts
+                                    .EvaluatorReferenceContentState.UNAVAILABLE
+                    );
+                    assertThat(material.matchedEntryCount()).isZero();
+                    assertThat(material.entries()).isEmpty();
+                });
 
         verify(dictionaries, never()).findLatestPublished(
                 PROJECT_ID,

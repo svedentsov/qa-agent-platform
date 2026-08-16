@@ -251,13 +251,16 @@ class PushQualityBoundedContextArchitectureTest {
                 .doesNotContain("PushSemanticRemediationStageOrchestrator");
         assertThat(selector)
                 .contains("exactPublication.bindings().stream()")
-                .contains("binding.executionConfiguration().mechanism()")
+                .contains("binding.executionConfiguration()")
                 .contains("selectedEvaluators.forEach(selected ->")
                 .contains("List.of(item(")
                 .contains(
                         "One evaluator call must contain exactly one check"
                 );
         assertThat(execution)
+                .contains("== ExecutionMechanism.LLM")
+                .contains("== ExecutionMechanism.DETERMINISTIC")
+                .contains("deterministic::evaluate")
                 .contains("planner.planConfigurableEvaluatorStages(")
                 .contains("Flux.range(0,")
                 .contains(".concatMap(index -> attempts.execute(")

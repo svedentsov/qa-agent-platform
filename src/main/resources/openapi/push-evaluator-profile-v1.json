@@ -156,7 +156,8 @@
           "inputs": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushEvaluatorRuntimeInputV1" } },
           "output": { "$ref": "#/components/schemas/PushEvaluatorRuntimeOutputV1" },
           "failureAction": { "type": "string", "enum": ["MARK_FAILED", "REVIEW", "ABSTAIN"] },
-          "applicabilityPolicy": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityPolicyV1" }
+            "applicabilityPolicy": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityPolicyV1" },
+            "deterministicConfiguration": { "$ref": "#/components/schemas/PushEvaluatorDeterministicConfigurationV1" }
         }
       },
       "PushEvaluatorApplicabilityConditionV1": {
@@ -164,7 +165,7 @@
         "required": ["inputName", "operator", "values"],
         "properties": {
           "inputName": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-          "operator": { "type": "string", "enum": ["PRESENT", "EQUALS", "ONE_OF"] },
+            "operator": { "type": "string", "enum": ["PRESENT", "MATCHED", "EQUALS", "ONE_OF"] },
           "values": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "maxLength": 2000 } }
         }
       },
@@ -174,6 +175,15 @@
         "properties": {
           "policyVersion": { "type": "string", "enum": ["push-evaluator-applicability-v1"] },
           "conditions": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityConditionV1" } }
+        }
+      },
+      "PushEvaluatorDeterministicConfigurationV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["configurationVersion", "algorithm", "parameters"],
+        "properties": {
+          "configurationVersion": { "type": "string", "enum": ["push-deterministic-evaluator-v1"] },
+          "algorithm": { "type": "string", "enum": ["AGE_MARKER_ABSENT", "MAX_EMOJI_COUNT", "EMOJI_SPACING", "FLAG_EMOJI_ABSENT", "KEYCAP_DIGIT_ABSENT", "QUESTION_MARK_ABSENT", "RAW_EXTERNAL_LINK_ABSENT", "DESCRIPTION_NOT_SHORTER_THAN_TITLE", "TITLE_CODE_POINT_LIMIT", "DESCRIPTION_CODE_POINT_LINEAR_LIMIT"] },
+          "parameters": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 10000 } }
         }
       },
       "PushEvaluatorRuntimeInputV1": {

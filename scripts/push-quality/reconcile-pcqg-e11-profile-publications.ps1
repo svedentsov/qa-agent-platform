@@ -6,6 +6,7 @@ param(
     [string]$PreviousDefaultsPath =
         '.codex-tmp\pcqg-e11\pre-v604-profile-defaults.json',
     [string]$TargetProjectId,
+    [string]$TargetFamilyId,
     [switch]$PublishPrunedDefault,
     [switch]$Execute
 )
@@ -317,14 +318,18 @@ function Test-ModeAwareNumericPrompt($PromptView) {
     $runtime = $PromptView.runtimeConfiguration
     $scale = $runtime.output.scoreScale
     if (-not [bool]$PromptView.current -or
-        @($PromptView.labels) -notcontains 'LATEST' -or
-        @($PromptView.labels) -notcontains 'PRODUCTION' -or
+        -not [bool]$PromptView.production -or
         [string]$runtime.configurationVersion -ne
             'push-configurable-evaluator-runtime-v2' -or
-        [string]$runtime.mechanism -ne 'LLM' -or
+        [string]$runtime.mechanism -notin @('LLM', 'DETERMINISTIC') -or
         [string]$runtime.output.schemaVersion -ne
             'configurable-evaluator-score-v2' -or
         [string]$scale.scaleVersion -ne 'push-evaluator-score-scale-v2') {
+        return $false
+    }
+    if ([string]$runtime.mechanism -eq 'DETERMINISTIC' -and
+        [string]$runtime.deterministicConfiguration.configurationVersion -ne
+            'push-deterministic-evaluator-v1') {
         return $false
     }
     if ([string]$scale.mode -eq 'BINARY') {
@@ -348,7 +353,7 @@ function Current-BindingMap([string]$ProjectId) {
         if ([string]$item.resultContract.valueKind -eq 'NUMERIC') {
             $encodedCode = [Uri]::EscapeDataString($code)
             $prompt = (Invoke-Api -Method GET -Path (
-                "/api/v1/projects/$ProjectId/push-evaluators/$encodedCode/versions/$versionId/prompt"
+                "/api/v1/push-evaluators/$encodedCode/versions/$versionId"
             )).Body
         }
         $map[$code] = [pscustomobject]@{
@@ -439,7 +444,9 @@ foreach ($project in @($projects | Sort-Object id)) {
         $familyOffset += $familyPage.Count
     } while ($familyPage.Count -eq 200)
     foreach ($family in @($families | Where-Object {
-        $null -ne $_.latestVersion
+        $null -ne $_.latestVersion -and
+        ([string]::IsNullOrWhiteSpace($TargetFamilyId) -or
+            [string]$_.profileFamilyId -eq $TargetFamilyId)
     } | Sort-Object profileFamilyId)) {
         $familyId = [string]$family.profileFamilyId
         $wasDefault = [bool]$family.defaultProfile -or
@@ -475,10 +482,18 @@ foreach ($project in @($projects | Sort-Object id)) {
                 $unavailableReasons += "NOT_MODE_AWARE_V2:$code"
                 continue
             }
-            $newBindings += [ordered]@{
+            $newBinding = [ordered]@{
                 evaluatorCode = $code
                 evaluatorVersionId = [string]$current.evaluatorVersionId
             }
+            $referenceBindings = $binding.PSObject.Properties[
+                'referenceBindings'
+            ]
+            if ($null -ne $referenceBindings) {
+                $newBinding.referenceBindings = Copy-Json `
+                    $referenceBindings.Value
+            }
+            $newBindings += $newBinding
             $bindingLineage += [ordered]@{
                 evaluatorCode = $code
                 oldEvaluatorVersionId = [string]$binding.evaluatorVersionId
@@ -674,12 +689,14 @@ foreach ($plan in $plans) {
         if ($actual.Count -ne 1 -or
             [string]$actual[0].evaluatorVersionId -ne
                 [string]$expected.newEvaluatorVersionId -or
-            [string]$actual[0].definitionDigest -ne
-                [string]$expected.definitionDigest -or
             [string]$actual[0].promptDigest -ne
                 [string]$expected.promptDigest) {
             throw "Published evaluator lineage mismatch for $projectId/$familyId/$($expected.evaluatorCode)."
         }
+        # definitionDigest also binds exact project-owned reference UUIDs and
+        # therefore intentionally differs from the global catalog projection.
+        # Persist the publication-owned digest as the lineage authority.
+        $expected.definitionDigest = [string]$actual[0].definitionDigest
     }
     if ($plan.wasDefault) {
         $published = Invoke-Api `

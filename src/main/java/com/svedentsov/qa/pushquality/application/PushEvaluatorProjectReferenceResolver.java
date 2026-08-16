@@ -73,13 +73,14 @@ public final class PushEvaluatorProjectReferenceResolver {
                     key.type(),
                     key.versionId()
                 )
-                .switchIfEmpty(Mono.error(new IllegalStateException(
-                    "Exact published project dictionary is missing"
-                )))
                 .map(version -> Map.entry(
                     key,
                     material(project, key, version, searchable)
-                )))
+                ))
+                .switchIfEmpty(Mono.just(Map.entry(
+                    key,
+                    unavailable(key)
+                ))))
             .collect(
                 LinkedHashMap<ReferenceKey,
                     EvaluatorReferenceMaterial>::new,
@@ -89,6 +90,20 @@ public final class PushEvaluatorProjectReferenceResolver {
                 )
             )
             .map(ResolvedReferences::new);
+    }
+
+    private static EvaluatorReferenceMaterial unavailable(ReferenceKey key) {
+        return new EvaluatorReferenceMaterial(
+            key.type(),
+            EvaluatorReferenceSource.PROJECT,
+            key.versionId().toString(),
+            "0".repeat(64),
+            EvaluatorReferenceContentState.UNAVAILABLE,
+            0,
+            0,
+            false,
+            List.of()
+        );
     }
 
     private static EvaluatorReferenceMaterial material(

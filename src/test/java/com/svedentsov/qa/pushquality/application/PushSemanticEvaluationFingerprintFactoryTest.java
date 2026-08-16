@@ -101,6 +101,12 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                 .containsEntry(
                         FingerprintComponent.STREAM_ENABLED,
                         "false"
+                )
+                .containsEntry(
+                        FingerprintComponent.OUTPUT_VALIDATOR_VERSION,
+                        PushSemanticOutputValidator.fingerprintVersion(
+                                baselineInput.taskType()
+                        )
                 );
 
         assertThat(factory.create(

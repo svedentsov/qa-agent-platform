@@ -11,12 +11,12 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /** Single authority for the immutable digest pinned by profiles. */
-final class PushEvaluatorBindingDigest {
+public final class PushEvaluatorBindingDigest {
 
     private PushEvaluatorBindingDigest() {
     }
 
-    static String calculate(
+    public static String calculate(
         StoredGlobalEvaluatorVersion version,
         RuntimeConfiguration runtimeConfiguration
     ) {

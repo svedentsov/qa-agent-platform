@@ -73,6 +73,7 @@ public final class PushEvaluatorPromptContracts {
      */
     public enum ApplicabilityOperator {
         PRESENT,
+        MATCHED,
         EQUALS,
         ONE_OF
     }
@@ -98,7 +99,8 @@ public final class PushEvaluatorPromptContracts {
                 .map(value -> bounded(value, "applicability value", 2_000))
                 .toList();
             if (values.size() != Set.copyOf(values).size()
-                || operator == ApplicabilityOperator.PRESENT
+                || (operator == ApplicabilityOperator.PRESENT
+                    || operator == ApplicabilityOperator.MATCHED)
                 && !values.isEmpty()
                 || operator == ApplicabilityOperator.EQUALS
                 && values.size() != 1
@@ -205,6 +207,65 @@ public final class PushEvaluatorPromptContracts {
     public enum ScoreScaleMode {
         BINARY,
         CONTINUOUS
+    }
+
+    /**
+     * Trusted algorithms available to immutable deterministic evaluator
+     * versions. The algorithm is versioned data; evaluator codes are never
+     * interpreted by the runtime.
+     */
+    public enum DeterministicEvaluatorAlgorithm {
+        AGE_MARKER_ABSENT,
+        MAX_EMOJI_COUNT,
+        EMOJI_SPACING,
+        FLAG_EMOJI_ABSENT,
+        KEYCAP_DIGIT_ABSENT,
+        QUESTION_MARK_ABSENT,
+        RAW_EXTERNAL_LINK_ABSENT,
+        DESCRIPTION_NOT_SHORTER_THAN_TITLE,
+        TITLE_CODE_POINT_LIMIT,
+        DESCRIPTION_CODE_POINT_LINEAR_LIMIT
+    }
+
+    public record DeterministicConfiguration(
+        String configurationVersion,
+        DeterministicEvaluatorAlgorithm algorithm,
+        Map<String, Integer> parameters
+    ) {
+        public static final String VERSION =
+            "push-deterministic-evaluator-v1";
+
+        public DeterministicConfiguration {
+            if (!VERSION.equals(configurationVersion)) {
+                throw new IllegalArgumentException(
+                    "Deterministic evaluator configuration version is unsupported"
+                );
+            }
+            algorithm = Objects.requireNonNull(algorithm, "algorithm");
+            parameters = Map.copyOf(parameters == null
+                ? Map.of() : parameters);
+            if (parameters.size() > 8 || parameters.entrySet().stream()
+                .anyMatch(entry -> entry.getKey() == null
+                    || !entry.getKey().matches("[a-z][a-zA-Z0-9]{0,63}")
+                    || entry.getValue() == null
+                    || entry.getValue() < 0
+                    || entry.getValue() > 10_000)) {
+                throw new IllegalArgumentException(
+                    "Deterministic evaluator parameters are invalid"
+                );
+            }
+        }
+
+        public int requiredParameter(String name) {
+            Integer value = parameters.get(name);
+            if (value == null) {
+                throw new IllegalArgumentException(
+                    "Required deterministic evaluator parameter is missing: "
+                        + name
+                );
+            }
+            return value;
+        }
     }
 
     /**
@@ -451,7 +512,9 @@ public final class PushEvaluatorPromptContracts {
         OutputConfiguration output,
         FailureAction failureAction,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        ApplicabilityPolicy applicabilityPolicy
+        ApplicabilityPolicy applicabilityPolicy,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        DeterministicConfiguration deterministicConfiguration
     ) {
         public static final String VERSION = "push-configurable-evaluator-runtime-v1";
         public static final String NUMERIC_VERSION =
@@ -495,13 +558,59 @@ public final class PushEvaluatorPromptContracts {
             );
         public static final RuntimeConfiguration DEFAULT_DETERMINISTIC =
             new RuntimeConfiguration(
-                VERSION,
+                NUMERIC_VERSION,
                 ExecutionMechanism.DETERMINISTIC,
                 DEFAULT_LLM.inputs(),
-                DEFAULT_LLM.output(),
+                new OutputConfiguration(
+                    OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                    Set.of(),
+                    true,
+                    new ScoreScale(
+                        ScoreScale.CURRENT_VERSION,
+                        ScoreDirection.HIGHER_IS_BETTER,
+                        ScoreScaleMode.BINARY,
+                        List.of(BigDecimal.ZERO, BigDecimal.ONE),
+                        List.of(
+                            new ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Не соответствует",
+                                "Наблюдаемый текст нарушает бинарное правило."
+                            ),
+                            new ScoreAnchor(
+                                BigDecimal.ONE,
+                                "Соответствует",
+                                "Наблюдаемый текст соответствует бинарному правилу."
+                            )
+                        )
+                    )
+                ),
                 FailureAction.MARK_FAILED,
+                null,
+                new DeterministicConfiguration(
+                    DeterministicConfiguration.VERSION,
+                    DeterministicEvaluatorAlgorithm.QUESTION_MARK_ABSENT,
+                    Map.of()
+                )
+            );
+
+        public RuntimeConfiguration(
+            String configurationVersion,
+            ExecutionMechanism mechanism,
+            List<InputVariable> inputs,
+            OutputConfiguration output,
+            FailureAction failureAction,
+            ApplicabilityPolicy applicabilityPolicy
+        ) {
+            this(
+                configurationVersion,
+                mechanism,
+                inputs,
+                output,
+                failureAction,
+                applicabilityPolicy,
                 null
             );
+        }
 
         /**
          * Compatibility constructor for versions created before executable
@@ -520,6 +629,7 @@ public final class PushEvaluatorPromptContracts {
                 inputs,
                 output,
                 failureAction,
+                null,
                 null
             );
         }
@@ -552,10 +662,18 @@ public final class PushEvaluatorPromptContracts {
                 );
             }
             if (output.numeric()
-                && (mechanism != ExecutionMechanism.LLM
-                    || failureAction != FailureAction.MARK_FAILED)) {
+                && failureAction != FailureAction.MARK_FAILED) {
                 throw new IllegalArgumentException(
-                    "Numeric evaluator runtime must use LLM and MARK_FAILED"
+                    "Numeric evaluator runtime must use MARK_FAILED"
+                );
+            }
+            if (mechanism == ExecutionMechanism.DETERMINISTIC
+                && (!output.numeric()
+                    || deterministicConfiguration == null)
+                || mechanism == ExecutionMechanism.LLM
+                && deterministicConfiguration != null) {
+                throw new IllegalArgumentException(
+                    "Deterministic evaluator configuration must match the execution mechanism"
                 );
             }
             if (failureAction == FailureAction.REVIEW
@@ -582,9 +700,18 @@ public final class PushEvaluatorPromptContracts {
                     }
                     if (input.source() == InputSource.PROJECT_REFERENCE
                         && condition.operator()
-                        != ApplicabilityOperator.PRESENT) {
+                        != ApplicabilityOperator.PRESENT
+                        && condition.operator()
+                        != ApplicabilityOperator.MATCHED) {
                         throw new IllegalArgumentException(
-                            "Project reference applicability supports PRESENT only"
+                            "Project reference applicability supports PRESENT or MATCHED only"
+                        );
+                    }
+                    if (input.source() != InputSource.PROJECT_REFERENCE
+                        && condition.operator()
+                        == ApplicabilityOperator.MATCHED) {
+                        throw new IllegalArgumentException(
+                            "MATCHED applicability requires a project reference"
                         );
                     }
                 });
@@ -663,6 +790,26 @@ public final class PushEvaluatorPromptContracts {
                     condition.values().forEach(value ->
                         appendFingerprintPart(canonical, value));
                 });
+            }
+            if (deterministicConfiguration != null) {
+                canonical.append("|deterministic=");
+                appendFingerprintPart(
+                    canonical,
+                    deterministicConfiguration.configurationVersion()
+                );
+                appendFingerprintPart(
+                    canonical,
+                    deterministicConfiguration.algorithm().name()
+                );
+                deterministicConfiguration.parameters().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .forEach(entry -> {
+                        appendFingerprintPart(canonical, entry.getKey());
+                        appendFingerprintPart(
+                            canonical,
+                            Integer.toString(entry.getValue())
+                        );
+                    });
             }
             return canonical.toString();
         }

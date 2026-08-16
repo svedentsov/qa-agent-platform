@@ -155,14 +155,17 @@ class PushEvaluatorProfileBindingResolverTest {
                     REFERENCE_ID
                 )))
             ))
-            .assertNext(bindings -> assertThat(bindings.getFirst()
-                .executionConfiguration().inputs())
-                .anySatisfy(input -> {
+            .assertNext(bindings -> {
+                RuntimeConfiguration bound = bindings.getFirst()
+                    .executionConfiguration();
+                assertThat(bound.inputs()).anySatisfy(input -> {
                     assertThat(input.name())
                         .isEqualTo("reference_product_catalog");
                     assertThat(input.referenceVersionId())
                         .isEqualTo(REFERENCE_ID);
-                }))
+                });
+                assertThat(bound.applicabilityPolicy()).isNull();
+            })
             .verifyComplete();
     }
 

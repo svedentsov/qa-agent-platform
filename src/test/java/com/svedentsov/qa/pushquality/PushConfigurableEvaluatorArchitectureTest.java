@@ -224,6 +224,34 @@ class PushConfigurableEvaluatorArchitectureTest {
     }
 
     @Test
+    void projectReferencesDoNotImplicitlySuppressEvaluatorCalls()
+        throws IOException {
+        String bindingConfiguration = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushGlobalEvaluatorBindingConfiguration.java"
+        ));
+        String selector = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushConfigurableEvaluatorSelector.java"
+        ));
+
+        assertThat(bindingConfiguration)
+            .contains(
+                "InputSource.PROJECT_REFERENCE",
+                "runtime.applicabilityPolicy()"
+            )
+            .doesNotContain(
+                "ApplicabilityOperator.MATCHED",
+                "referenceConditions"
+            );
+        assertThat(selector).contains(
+            "requiredReferenceUnavailable",
+            "case MATCHED -> true",
+            ".allMatch(condition -> matches("
+        );
+    }
+
+    @Test
     void genericRuntimeAndMetadataUiCannotAddLegacyFamilyBranches()
         throws IOException {
         JsonNode inventory = inventory();

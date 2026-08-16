@@ -7464,6 +7464,9 @@
           },
           "applicabilityPolicy": {
             "$ref": "#/components/schemas/PushEvaluatorApplicabilityPolicyV1"
+          },
+          "deterministicConfiguration": {
+            "$ref": "#/components/schemas/PushEvaluatorDeterministicConfigurationV1"
           }
         },
         "required": [
@@ -10138,6 +10141,7 @@
             "type": "string",
             "enum": [
               "PRESENT",
+              "MATCHED",
               "EQUALS",
               "ONE_OF"
             ]
@@ -10195,6 +10199,46 @@
         "enum": [
           "LATEST",
           "PRODUCTION"
+        ]
+      },
+      "PushEvaluatorDeterministicConfigurationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "configurationVersion": {
+            "type": "string",
+            "enum": [
+              "push-deterministic-evaluator-v1"
+            ]
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "AGE_MARKER_ABSENT",
+              "MAX_EMOJI_COUNT",
+              "EMOJI_SPACING",
+              "FLAG_EMOJI_ABSENT",
+              "KEYCAP_DIGIT_ABSENT",
+              "QUESTION_MARK_ABSENT",
+              "RAW_EXTERNAL_LINK_ABSENT",
+              "DESCRIPTION_NOT_SHORTER_THAN_TITLE",
+              "TITLE_CODE_POINT_LIMIT",
+              "DESCRIPTION_CODE_POINT_LINEAR_LIMIT"
+            ]
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "required": [
+          "configurationVersion",
+          "algorithm",
+          "parameters"
         ]
       }
     }

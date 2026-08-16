@@ -72,7 +72,7 @@ class PushSemanticEvidenceCanonicalizerTest {
             new PushSemanticEvidenceCanonicalizer();
 
     @Test
-    void restoresExactNumericQuotesAfterCaseAndOuterWhitespaceDrift() {
+    void preservesNumericQuotesAfterCaseAndOuterWhitespaceDrift() {
         SemanticContentItem content = item(
                 "content-score",
                 "Молоко кончилось? 🍮",
@@ -111,19 +111,7 @@ class PushSemanticEvidenceCanonicalizerTest {
                         output
                 );
 
-        assertThat(canonical.results().getFirst().evidence())
-                .containsExactly(
-                        new EvaluatorScoreEvidence(
-                                SemanticContentField.TITLE,
-                                "Молоко",
-                                1
-                        ),
-                        new EvaluatorScoreEvidence(
-                                SemanticContentField.DESCRIPTION,
-                                "Привезём свежее",
-                                1
-                        )
-                );
+        assertThat(canonical).isSameAs(output);
     }
 
     @Test
@@ -161,7 +149,7 @@ class PushSemanticEvidenceCanonicalizerTest {
     }
 
     @Test
-    void restoresExactNumericQuoteAfterTypographicDashDrift() {
+    void preservesNumericQuoteAfterTypographicDashDrift() {
         SemanticContentItem content = item(
                 "content-dash",
                 "Miau-signal accepted",
@@ -194,13 +182,13 @@ class PushSemanticEvidenceCanonicalizerTest {
         assertThat(canonical.results().getFirst().evidence())
                 .containsExactly(new EvaluatorScoreEvidence(
                         SemanticContentField.TITLE,
-                        "Miau-signal accepted",
+                        "Miau\u2011signal accepted",
                         1
                 ));
     }
 
     @Test
-    void restoresExactNumericQuoteAfterWhitespaceAdjacentToCommaDrift() {
+    void preservesNumericQuoteAfterWhitespaceAdjacentToCommaDrift() {
         SemanticContentItem content = item(
                 "content-punctuation-space",
                 "Protein selection",
@@ -233,7 +221,7 @@ class PushSemanticEvidenceCanonicalizerTest {
         assertThat(canonical.results().getFirst().evidence())
                 .containsExactly(new EvaluatorScoreEvidence(
                         SemanticContentField.DESCRIPTION,
-                        "fat-free,protein drinks",
+                        "fat-free, protein drinks",
                         1
                 ));
     }

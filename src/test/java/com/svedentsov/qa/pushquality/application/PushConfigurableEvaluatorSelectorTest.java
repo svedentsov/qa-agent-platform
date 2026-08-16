@@ -47,7 +47,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushConfigurableEvaluatorSelectorTest {
 
@@ -118,7 +117,7 @@ class PushConfigurableEvaluatorSelectorTest {
     }
 
     @Test
-    void rejectsAnExactConfigurableBindingThatDoesNotUseLlm() {
+    void keepsAnExactDeterministicBindingWithoutChangingItsMechanism() {
         EvaluatorBinding deterministic = binding(
                 "CHECK_FACTS",
                 "FACTS",
@@ -126,12 +125,14 @@ class PushConfigurableEvaluatorSelectorTest {
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC
         );
 
-        assertThatThrownBy(() -> selector.select(
+        var selection = selector.select(
                 publication(List.of(deterministic)),
                 content("ru-RU")
-        )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("CHECK_FACTS")
-                .hasMessageContaining("LLM mechanism");
+        );
+
+        assertThat(selection.calls()).singleElement().satisfies(call ->
+                assertThat(call.runtimeConfiguration().mechanism())
+                        .isEqualTo(ExecutionMechanism.DETERMINISTIC));
     }
 
     @Test
@@ -195,6 +196,138 @@ class PushConfigurableEvaluatorSelectorTest {
                     assertThat(value.versionRef())
                             .isEqualTo(exceptionsVersionId.toString());
         });
+    }
+
+    @Test
+    void exactReferenceWithoutContentMatchStillRunsTheEvaluator() {
+        UUID versionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000003"
+        );
+        EvaluatorBinding binding = binding(
+                "CHECK_REFERENCE_MATCH",
+                "GENERAL",
+                4,
+                runtimeWithMatchedReference(versionId)
+        );
+        var key = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.BRAND_DICTIONARY,
+                versionId
+        );
+
+        var noMatch = selector.select(
+                publication(List.of(binding)),
+                content("ru-RU"),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(key, material(
+                                ReferenceType.BRAND_DICTIONARY,
+                                versionId
+                        ))
+                )
+        );
+
+        assertThat(noMatch.applicabilityFor("CHECK_REFERENCE_MATCH"))
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(noMatch.calls()).singleElement().satisfies(call ->
+                assertThat(call.items().getFirst().referenceMaterials())
+                        .singleElement()
+                        .satisfies(reference ->
+                                assertThat(reference.matchPresent()).isFalse()));
+
+        var matched = selector.select(
+                publication(List.of(binding)),
+                content("ru-RU"),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(key, matchedMaterial(versionId))
+                )
+        );
+
+        assertThat(matched.applicabilityFor("CHECK_REFERENCE_MATCH"))
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(matched.calls()).hasSize(1);
+    }
+
+    @Test
+    void requiredExactReferenceWithoutAnExplicitMatchPolicyStillRuns() {
+        UUID versionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000004"
+        );
+        EvaluatorBinding binding = binding(
+                "CHECK_REFERENCE_CONTEXT",
+                "GENERAL",
+                5,
+                runtimeWithReference(
+                        "brand_dictionary",
+                        ReferenceType.BRAND_DICTIONARY,
+                        versionId
+                )
+        );
+        var key = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.BRAND_DICTIONARY,
+                versionId
+        );
+
+        var selection = selector.select(
+                publication(List.of(binding)),
+                content("ru-RU"),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(key, material(
+                                ReferenceType.BRAND_DICTIONARY,
+                                versionId
+                        ))
+                )
+        );
+
+        assertThat(selection.applicabilityFor("CHECK_REFERENCE_CONTEXT"))
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(selection.calls()).singleElement().satisfies(call ->
+                assertThat(call.items().getFirst().referenceMaterials())
+                        .singleElement()
+                        .satisfies(reference -> {
+                            assertThat(reference.contentState())
+                                    .isEqualTo(EvaluatorReferenceContentState.AVAILABLE);
+                            assertThat(reference.matchPresent()).isFalse();
+                        }));
+    }
+
+    @Test
+    void unavailableRequiredReferenceStillFailsClosedBeforeModelCall() {
+        UUID versionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000005"
+        );
+        EvaluatorBinding binding = binding(
+                "CHECK_REFERENCE_UNAVAILABLE",
+                "GENERAL",
+                6,
+                runtimeWithMatchedReference(versionId)
+        );
+        var key = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.BRAND_DICTIONARY,
+                versionId
+        );
+        var unavailable = new EvaluatorReferenceMaterial(
+                ReferenceType.BRAND_DICTIONARY,
+                EvaluatorReferenceSource.PROJECT,
+                versionId.toString(),
+                "0".repeat(64),
+                EvaluatorReferenceContentState.UNAVAILABLE,
+                0,
+                0,
+                false,
+                List.of()
+        );
+
+        var selection = selector.select(
+                publication(List.of(binding)),
+                content("ru-RU"),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(key, unavailable)
+                )
+        );
+
+        assertThat(selection.applicabilityFor(
+                "CHECK_REFERENCE_UNAVAILABLE"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.calls()).isEmpty();
     }
 
     @Test
@@ -360,6 +493,31 @@ class PushConfigurableEvaluatorSelectorTest {
         );
     }
 
+    private static RuntimeConfiguration runtimeWithMatchedReference(
+            UUID versionId
+    ) {
+        RuntimeConfiguration defaults = runtimeWithReference(
+                "brand_dictionary",
+                ReferenceType.BRAND_DICTIONARY,
+                versionId
+        );
+        return new RuntimeConfiguration(
+                defaults.configurationVersion(),
+                defaults.mechanism(),
+                defaults.inputs(),
+                defaults.output(),
+                defaults.failureAction(),
+                new ApplicabilityPolicy(
+                        ApplicabilityPolicy.VERSION,
+                        List.of(new ApplicabilityCondition(
+                                "brand_dictionary",
+                                ApplicabilityOperator.MATCHED,
+                                List.of()
+                        ))
+                )
+        );
+    }
+
     private static EvaluatorReferenceMaterial material(
             ReferenceType type,
             UUID versionId
@@ -374,6 +532,28 @@ class PushConfigurableEvaluatorSelectorTest {
                 0,
                 false,
                 List.of()
+        );
+    }
+
+    private static EvaluatorReferenceMaterial matchedMaterial(UUID versionId) {
+        return new EvaluatorReferenceMaterial(
+                ReferenceType.BRAND_DICTIONARY,
+                EvaluatorReferenceSource.PROJECT,
+                versionId.toString(),
+                "e".repeat(64),
+                EvaluatorReferenceContentState.AVAILABLE,
+                1,
+                1,
+                false,
+                List.of(new com.svedentsov.qa.pushquality.domain
+                        .PushProjectDictionaryContracts.DictionaryEntry(
+                        UUID.fromString(
+                                "40000000-0000-0000-0000-000000000001"
+                        ),
+                        "Скидка",
+                        null,
+                        null
+                ))
         );
     }
 

@@ -374,10 +374,12 @@ public final class PushGlobalEvaluatorService {
         RuntimeConfiguration runtimeConfiguration
     ) {
         Objects.requireNonNull(runtimeConfiguration, "runtimeConfiguration");
-        if (runtimeConfiguration.mechanism() != ExecutionMechanism.LLM) {
+        if (runtimeConfiguration.mechanism() != ExecutionMechanism.LLM
+            && runtimeConfiguration.mechanism()
+            != ExecutionMechanism.DETERMINISTIC) {
             throw new PushQualityFailure(
                 UNPROCESSABLE_ENTITY,
-                "PUSH_GLOBAL_EVALUATOR_LLM_REQUIRED"
+                "PUSH_GLOBAL_EVALUATOR_RUNTIME_UNSUPPORTED"
             );
         }
     }

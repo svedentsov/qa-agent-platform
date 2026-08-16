@@ -24,6 +24,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -58,6 +60,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -77,7 +80,8 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                     attempts,
                     results,
                     mock(PushSemanticOutputValidator.class),
-                    mock(PushEvidenceGroundingValidator.class)
+                    mock(PushEvidenceGroundingValidator.class),
+                    new PushConfigurableEvaluatorDeterministicEngine()
             );
 
     private EvaluationCommand command;
@@ -169,6 +173,61 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                             );
                 });
         verify(planner, never()).materialize(any());
+        verify(results, never()).read(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void deterministicCheckBypassesPlannerMaterializationAndProvider() {
+        ConfigurableEvaluatorTaskInput deterministicInput =
+                new ConfigurableEvaluatorTaskInput(
+                        input.evaluatorGroup(),
+                        input.evaluatorVersion(),
+                        input.items(),
+                        null,
+                        RuntimeConfiguration.DEFAULT_DETERMINISTIC
+                );
+        Selection deterministicSelection = new Selection(
+                selection.applicability(),
+                selection.enabledRuleCodes(),
+                selection.expectations(),
+                List.of(deterministicInput)
+        );
+        StagePlan empty = new StagePlan(
+                PushSemanticStagePlanner.VERSION,
+                List.of(),
+                List.of(),
+                new PushSemanticPlanningBudget.BudgetSnapshot(0, 0, 0, 0)
+        );
+        when(planner.planConfigurableEvaluatorStages(
+                any(),
+                any(),
+                argThat(List::isEmpty),
+                any(),
+                any()
+        )).thenReturn(empty);
+
+        var evaluation = service.evaluate(
+                command,
+                deterministicSelection,
+                PushSemanticPlanningBudget.startAt(Instant.now())
+        ).block();
+
+        assertThat(evaluation).isNotNull();
+        assertThat(evaluation.semantic().families()).singleElement()
+                .satisfies(family -> {
+                    assertThat(family.status())
+                            .isEqualTo(SemanticFamilyStatus.COMPLETED);
+                    assertThat(family.output())
+                            .isInstanceOfSatisfying(
+                                    ConfigurableEvaluatorScoreOutput.class,
+                                    output -> assertThat(
+                                            output.results().getFirst()
+                                                    .score()
+                                    ).isEqualByComparingTo("1")
+                            );
+                });
+        verify(planner, never()).materialize(any());
+        verify(attempts, never()).execute(any(), any(), any());
         verify(results, never()).read(any(), any(), any(), any(), any());
     }
 

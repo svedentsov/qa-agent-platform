@@ -216,6 +216,85 @@ class PushSemanticOutputSchemaRegistryTest {
             """))).isNotEmpty();
     }
 
+    @Test
+    void scopesRequiredEvidenceToNonPerfectNumericScores()
+        throws Exception {
+        var schema = registry.responseSchema(
+            numericInput(ScoreScaleMode.CONTINUOUS, true)
+        ).responseFormat().schema();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>)
+            schema.get("properties");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> results = (Map<String, Object>)
+            properties.get("results");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>)
+            ((List<?>) results.get("items")).getFirst();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> variants = (List<Map<String, Object>>)
+            (List<?>) result.get("oneOf");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> perfect = (Map<String, Object>)
+            variants.getFirst().get("properties");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nonPerfect = (Map<String, Object>)
+            variants.getLast().get("properties");
+
+        assertThat(perfect.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("const", BigDecimal.ONE);
+        assertThat(perfect.get("evidence"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minItems", 0)
+            .containsEntry("maxItems", 4);
+        assertThat(nonPerfect.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minimum", 0)
+            .containsEntry("maximum", new BigDecimal("0.9999"));
+        assertThat(nonPerfect.get("evidence"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minItems", 1)
+            .containsEntry("maxItems", 4);
+
+        Schema validator = validators.getSchema(mapper.valueToTree(schema));
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":1,"reason":"Нарушений нет",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Есть отклонение",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Есть отклонение",\
+            "evidence":[{"field":"title","quote":"Short",\
+            "occurrence":1}]}]}
+            """))).isEmpty();
+    }
+
+    @Test
+    void scopesRequiredEvidenceToBinaryZero() throws Exception {
+        var schema = registry.responseSchema(
+            numericInput(ScoreScaleMode.BINARY, true)
+        ).responseFormat().schema();
+        Schema validator = validators.getSchema(mapper.valueToTree(schema));
+
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":1,"reason":"Соответствует",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0,"reason":"Есть нарушение",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0,"reason":"Есть нарушение",\
+            "evidence":[{"field":"title","quote":"Short",\
+            "occurrence":1}]}]}
+            """))).isEmpty();
+    }
+
     private Schema validator() {
         return validators.getSchema(mapper.valueToTree(
                 registry.responseSchema(input()).responseFormat().schema()
@@ -259,17 +338,27 @@ class PushSemanticOutputSchemaRegistryTest {
     private static ConfigurableEvaluatorTaskInput numericInput(
         ScoreScaleMode mode
     ) {
+        return numericInput(mode, false);
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericInput(
+        ScoreScaleMode mode,
+        boolean evidenceRequired
+    ) {
         ConfigurableEvaluatorTaskInput categorical = input();
         return new ConfigurableEvaluatorTaskInput(
             categorical.evaluatorGroup(),
             categorical.evaluatorVersion(),
             categorical.items(),
             categorical.promptSelectionDigest(),
-            numericRuntime(mode)
+            numericRuntime(mode, evidenceRequired)
         );
     }
 
-    private static RuntimeConfiguration numericRuntime(ScoreScaleMode mode) {
+    private static RuntimeConfiguration numericRuntime(
+        ScoreScaleMode mode,
+        boolean evidenceRequired
+    ) {
         ScoreScale scale = new ScoreScale(
             ScoreScale.CURRENT_VERSION,
             ScoreDirection.HIGHER_IS_BETTER,
@@ -295,7 +384,7 @@ class PushSemanticOutputSchemaRegistryTest {
             new OutputConfiguration(
                 OutputConfiguration.NUMERIC_SCHEMA_VERSION,
                 Set.of(),
-                false,
+                evidenceRequired,
                 scale
             ),
             FailureAction.MARK_FAILED

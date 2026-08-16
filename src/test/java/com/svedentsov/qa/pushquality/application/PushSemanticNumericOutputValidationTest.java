@@ -113,6 +113,29 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
+    void acceptsEmptyEvidenceForPerfectScoreWhenEvidenceIsRequired() {
+        ConfigurableEvaluatorTaskInput input = input(true);
+
+        assertThat(outputValidator.validate(
+            access(input),
+            input,
+            numericOutput(BigDecimal.ONE, null)
+        ).output()).isInstanceOf(ConfigurableEvaluatorScoreOutput.class);
+    }
+
+    @Test
+    void rejectsEmptyEvidenceForNonPerfectScoreWhenEvidenceIsRequired() {
+        ConfigurableEvaluatorTaskInput input = input(true);
+
+        assertThatThrownBy(() -> outputValidator.validate(
+            access(input),
+            input,
+            numericOutput(new BigDecimal("0.5"), null)
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("exact task/reference");
+    }
+
+    @Test
     void rejectsCategoricalOutputForANumericRuntime() {
         ConfigurableEvaluatorTaskInput input = input();
         ConfigurableEvaluatorOutput categorical =
@@ -174,6 +197,12 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     private static ConfigurableEvaluatorTaskInput input() {
+        return input(false);
+    }
+
+    private static ConfigurableEvaluatorTaskInput input(
+        boolean evidenceRequired
+    ) {
         SemanticContentItem content = new SemanticContentItem(
             "content-1",
             HASH,
@@ -200,11 +229,11 @@ class PushSemanticNumericOutputValidationTest {
                 ))
             )),
             "b".repeat(64),
-            runtime()
+            runtime(evidenceRequired)
         );
     }
 
-    private static RuntimeConfiguration runtime() {
+    private static RuntimeConfiguration runtime(boolean evidenceRequired) {
         List<BigDecimal> values = List.of(
             BigDecimal.ZERO,
             new BigDecimal("0.5"),
@@ -227,7 +256,7 @@ class PushSemanticNumericOutputValidationTest {
             new OutputConfiguration(
                 OutputConfiguration.NUMERIC_SCHEMA_VERSION,
                 Set.of(),
-                false,
+                evidenceRequired,
                 scale
             ),
             FailureAction.MARK_FAILED

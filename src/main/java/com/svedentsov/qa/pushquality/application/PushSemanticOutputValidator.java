@@ -16,6 +16,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.Semantic
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ import java.util.Objects;
 @Component
 public final class PushSemanticOutputValidator {
 
-    public static final String VERSION = "push-semantic-output-validator-v7";
+    public static final String VERSION = "push-semantic-output-validator-v8";
 
     public static String fingerprintVersion(
         SemanticTaskType taskType
@@ -343,6 +344,14 @@ public final class PushSemanticOutputValidator {
                 }
                 if (!scale.permits(result.score())) {
                     throw rejected("CONFIGURABLE_EVALUATOR_SCORE_NOT_ALLOWED");
+                }
+                if (input.runtimeConfiguration().output()
+                    .evidenceRequired()
+                    && result.score().compareTo(BigDecimal.ONE) < 0
+                    && result.evidence().isEmpty()) {
+                    throw rejected(
+                        "CONFIGURABLE_EVALUATOR_EVIDENCE_REQUIRED"
+                    );
                 }
                 return new ExpectedReference(
                     item.itemRef(),

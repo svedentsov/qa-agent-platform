@@ -298,18 +298,7 @@ class PushGlobalEvaluatorServiceTest {
     }
 
     @Test
-    void rejectsHiddenMechanismsAndUnfencedWrites() {
-        assertThatThrownBy(() -> service.createVersion(
-                CODE,
-                null,
-                definitionEtag(CODE, 1),
-                "deterministic",
-                content(),
-                ModelConfiguration.DEFAULT,
-                RuntimeConfiguration.DEFAULT_DETERMINISTIC
-        )).isInstanceOf(PushQualityFailure.class)
-                .hasMessage("PUSH_GLOBAL_EVALUATOR_LLM_REQUIRED");
-
+    void rejectsUnfencedWrites() {
         assertThatThrownBy(() -> service.createVersion(
                 CODE,
                 null,

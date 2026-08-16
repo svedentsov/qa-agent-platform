@@ -11,18 +11,21 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Recomputes model-authored evidence coordinates from exact source excerpts.
+ * Recomputes legacy model-authored evidence coordinates from exact source
+ * excerpts.
  *
  * <p>The projector changes coordinates only when the NFC excerpt has exactly
  * one occurrence in the selected NFC source field. Missing or ambiguous
  * excerpts remain untouched and are therefore rejected by the downstream
  * grounding validator. It never changes a field, excerpt meaning, candidate,
- * classification or result state.</p>
+ * classification or result state. Numeric evaluator evidence is deliberately
+ * never rewritten: the provider response must already contain a literal
+ * source substring and the grounding validator rejects any drift.</p>
  */
 @Component
 public final class PushSemanticEvidenceCanonicalizer {
 
-    public static final String VERSION = "push-semantic-evidence-canonicalizer-v3";
+    public static final String VERSION = "push-semantic-evidence-canonicalizer-v4";
 
     public PushSemanticTaskOutput canonicalize(
         SemanticTaskInput input,
@@ -39,8 +42,7 @@ public final class PushSemanticEvidenceCanonicalizer {
             return switch (requiredOutput) {
                 case ConfigurableEvaluatorOutput categorical ->
                     canonicalizeEvaluator(evaluator, categorical);
-                case ConfigurableEvaluatorScoreOutput numeric ->
-                    canonicalizeEvaluatorScore(evaluator, numeric);
+                case ConfigurableEvaluatorScoreOutput numeric -> numeric;
                 default -> requiredOutput;
             };
         }
@@ -104,232 +106,6 @@ public final class PushSemanticEvidenceCanonicalizer {
                 ))
                 .toList()
         );
-    }
-
-    private static ConfigurableEvaluatorScoreOutput canonicalizeEvaluatorScore(
-        ConfigurableEvaluatorTaskInput input,
-        ConfigurableEvaluatorScoreOutput output
-    ) {
-        Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
-            .collect(Collectors.toUnmodifiableMap(
-                ConfigurableEvaluatorItem::itemRef,
-                Function.identity()
-            ));
-        var results = output.results().stream()
-            .map(result -> canonicalizeEvaluatorScoreResult(
-                result,
-                items.get(result.itemRef())
-            ))
-            .toList();
-        if (results.equals(output.results())) {
-            return output;
-        }
-        return new ConfigurableEvaluatorScoreOutput(
-            output.schemaVersion(),
-            output.evaluatorGroup(),
-            output.evaluatorVersion(),
-            results
-        );
-    }
-
-    private static ConfigurableEvaluatorScoreResult
-    canonicalizeEvaluatorScoreResult(
-        ConfigurableEvaluatorScoreResult result,
-        ConfigurableEvaluatorItem item
-    ) {
-        if (item == null || result.evidence().isEmpty()) {
-            return result;
-        }
-        var evidence = result.evidence().stream()
-            .map(value -> canonicalizeScoreEvidence(item.content(), value))
-            .toList();
-        if (evidence.equals(result.evidence())) {
-            return result;
-        }
-        return new ConfigurableEvaluatorScoreResult(
-            result.itemRef(),
-            result.contentHash(),
-            result.ruleCode(),
-            result.score(),
-            result.reason(),
-            evidence
-        );
-    }
-
-    /**
-     * Restores only presentation-level drift in a model-selected quote.
-     *
-     * <p>Case, accidental outer whitespace, spacing immediately adjacent to
-     * sentence punctuation and a typographic dash variant do not change which
-     * contiguous source fragment the model selected. Word reordering, missing
-     * words, lexical changes and reference-derived text are deliberately left
-     * untouched so the grounding validator continues to reject them.</p>
-     */
-    private static EvaluatorScoreEvidence canonicalizeScoreEvidence(
-        SemanticContentItem item,
-        EvaluatorScoreEvidence evidence
-    ) {
-        String source = switch (evidence.field()) {
-            case TITLE -> item.title();
-            case DESCRIPTION -> item.description();
-        };
-        String normalizedSource = Normalizer.normalize(
-            source,
-            Normalizer.Form.NFC
-        );
-        String normalizedQuote = Normalizer.normalize(
-            evidence.quote(),
-            Normalizer.Form.NFC
-        );
-        if (occurrenceStart(
-            normalizedSource,
-            normalizedQuote,
-            evidence.occurrence(),
-            false
-        ) >= 0) {
-            return evidence;
-        }
-        String candidate = normalizedQuote.strip();
-        if (candidate.isEmpty()) {
-            return evidence;
-        }
-        int start = occurrenceStart(
-            normalizedSource,
-            candidate,
-            evidence.occurrence(),
-            true
-        );
-        if (start < 0) {
-            return canonicalizePresentationDrift(
-                evidence,
-                normalizedSource,
-                candidate
-            );
-        }
-        String exactQuote = normalizedSource.substring(
-            start,
-            start + candidate.length()
-        );
-        return new EvaluatorScoreEvidence(
-            evidence.field(),
-            exactQuote,
-            evidence.occurrence()
-        );
-    }
-
-    private static EvaluatorScoreEvidence canonicalizePresentationDrift(
-        EvaluatorScoreEvidence evidence,
-        String source,
-        String quote
-    ) {
-        PresentationIndex indexedSource = presentationIndex(source);
-        String indexedQuote = presentationIndex(quote).text();
-        if (indexedQuote.isEmpty()) {
-            return evidence;
-        }
-        int start = occurrenceStart(
-            indexedSource.text(),
-            indexedQuote,
-            evidence.occurrence(),
-            false
-        );
-        if (start < 0) {
-            return evidence;
-        }
-        int end = start + indexedQuote.length() - 1;
-        String exactQuote = source.substring(
-            indexedSource.sourceStarts()[start],
-            indexedSource.sourceEnds()[end]
-        );
-        if (!presentationIndex(exactQuote).text().equals(indexedQuote)) {
-            return evidence;
-        }
-        return new EvaluatorScoreEvidence(
-            evidence.field(),
-            exactQuote,
-            evidence.occurrence()
-        );
-    }
-
-    private static PresentationIndex presentationIndex(String value) {
-        StringBuilder text = new StringBuilder(value.length());
-        int[] starts = new int[value.length()];
-        int[] ends = new int[value.length()];
-        int size = 0;
-        for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            if (Character.isWhitespace(character)
-                && adjacentToSentencePunctuation(value, index)) {
-                continue;
-            }
-            text.append(canonicalPresentationCharacter(character));
-            starts[size] = index;
-            ends[size] = index + 1;
-            size++;
-        }
-        return new PresentationIndex(
-            text.toString(),
-            java.util.Arrays.copyOf(starts, size),
-            java.util.Arrays.copyOf(ends, size)
-        );
-    }
-
-    private static boolean adjacentToSentencePunctuation(
-        String value,
-        int whitespaceIndex
-    ) {
-        int previous = whitespaceIndex - 1;
-        while (previous >= 0
-            && Character.isWhitespace(value.charAt(previous))) {
-            previous--;
-        }
-        int next = whitespaceIndex + 1;
-        while (next < value.length()
-            && Character.isWhitespace(value.charAt(next))) {
-            next++;
-        }
-        return previous >= 0
-            && sentencePunctuation(value.charAt(previous))
-            || next < value.length()
-            && sentencePunctuation(value.charAt(next));
-    }
-
-    private static boolean sentencePunctuation(char value) {
-        return value == ','
-            || value == '.'
-            || value == ';'
-            || value == ':'
-            || value == '!'
-            || value == '?';
-    }
-
-    private static char canonicalPresentationCharacter(char value) {
-        return dash(value) ? '-' : Character.toLowerCase(value);
-    }
-
-    private static boolean dash(char value) {
-        return value == '-'
-            || value == '\u058a'
-            || value == '\u05be'
-            || value == '\u1400'
-            || value == '\u1806'
-            || value >= '\u2010' && value <= '\u2015'
-            || value == '\u2e17'
-            || value == '\u2e1a'
-            || value == '\u2e3a'
-            || value == '\u2e3b'
-            || value == '\u2e40'
-            || value == '\u30a0'
-            || value == '\ufe58'
-            || value == '\ufe63'
-            || value == '\uff0d';
-    }
-
-    private record PresentationIndex(
-        String text,
-        int[] sourceStarts,
-        int[] sourceEnds
-    ) {
     }
 
     private static int occurrenceStart(

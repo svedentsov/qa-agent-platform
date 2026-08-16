@@ -389,6 +389,51 @@ public final class PushEvaluationApplicationService {
     }
 
     /**
+     * Trusted internal admission for an exact immutable publication snapshot.
+     * It retains the ordinary project authorization, draft ETag and durable
+     * approval path; only default-profile lookup is intentionally bypassed.
+     */
+    public Mono<Run> startWithTrustedPublication(
+        UUID runId,
+        String ifMatch,
+        String idempotencyKey,
+        StartRequest request,
+        StoredPublication storedPublication
+    ) {
+        requireHeader(ifMatch, "If-Match");
+        requireHeader(idempotencyKey, "Idempotency-Key");
+        Objects.requireNonNull(request, "request");
+        StoredPublication stored = Objects.requireNonNull(
+            storedPublication,
+            "storedPublication"
+        );
+        return startWithValidatedConfigurableProfile(
+            runId,
+            idempotencyKey,
+            request,
+            (run, startRequest) -> validateStartPreconditions(
+                    run,
+                    ifMatch,
+                    startRequest
+                )
+                .then(Mono.defer(() -> {
+                    var publication = stored.publication();
+                    if (!run.projectId().equals(publication.projectId())
+                        || !startRequest.evaluationProfileId().equals(
+                        publication.profileId()
+                    )
+                        || !publication.hasStandaloneRuntimeConfiguration()) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.UNPROCESSABLE_ENTITY,
+                            "CONFIGURABLE_EVALUATOR_PUBLICATION_REQUIRED"
+                        ));
+                    }
+                    return Mono.just(stored);
+                }))
+        );
+    }
+
+    /**
      * The single immutable configurable publication eligible for V1 runs.
      */
     public Flux<EvaluationProfileOption> listConfigurableProfiles(UUID projectId) {
