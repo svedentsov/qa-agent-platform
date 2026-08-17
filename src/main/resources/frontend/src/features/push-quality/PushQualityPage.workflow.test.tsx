@@ -508,7 +508,7 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(within(rail).getByText('72')).toBeTruthy();
   });
 
-  it('opens the status history from the audit summary', async () => {
+  it('keeps and opens the status history inside the final score card', async () => {
     const completedWithHistory: PushEvaluationResponse = {
       ...completed,
       timeline: [{
@@ -527,20 +527,17 @@ describe('PushQualityPage workflow lifecycle', () => {
     const rail = await screen.findByRole('complementary', {
       name: 'Сводка аудита',
     });
-    const trigger = within(rail).getByRole('button', {
-      name: 'Развернуть историю состояний',
-    });
-    const summary = screen.getByText('История состояний · 1');
+    const scoreCard = within(rail).getByLabelText('Итог аудита');
+    const summary = within(scoreCard).getByText('История состояний · 1');
     const history = summary.closest('details') as HTMLDetailsElement;
 
     expect(history.open).toBe(false);
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(scoreCard.contains(history)).toBe(true);
+    expect(screen.getAllByText('История состояний · 1')).toHaveLength(1);
 
-    fireEvent.click(trigger);
+    fireEvent.click(summary);
 
     await waitFor(() => expect(history.open).toBe(true));
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() => expect(document.activeElement).toBe(summary));
     expect(screen.getByText('Аудит завершён')).toBeTruthy();
   });
 
@@ -662,6 +659,9 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(Number(within(rail).getByRole('progressbar', {
       name: 'Прогресс промежуточного результата',
     }).getAttribute('aria-valuenow'))).toBeCloseTo(0.42);
+    expect(await screen.findByRole('heading', {
+      name: 'Строки файла и статусы обработки',
+    })).toBeTruthy();
   });
 
   it('shows paginated rows while a large run is still processing', async () => {

@@ -670,6 +670,7 @@ export type PushEvaluatorRuntimeConfigurationV1 = {
   output: PushEvaluatorOutputConfigurationV1;
   failureAction: "MARK_FAILED" | "REVIEW" | "ABSTAIN";
   applicabilityPolicy?: PushEvaluatorApplicabilityPolicyV1;
+  deterministicConfiguration?: PushEvaluatorDeterministicConfigurationV1;
 };
 
 export type PushEvaluatorInputVariableV1 = {
@@ -1201,7 +1202,7 @@ export type PushEvaluatorNumericRubricV1 = {
 
 export type PushEvaluatorApplicabilityConditionV1 = {
   inputName: string;
-  operator: "PRESENT" | "EQUALS" | "ONE_OF";
+  operator: "PRESENT" | "MATCHED" | "EQUALS" | "ONE_OF";
   values: Array<string>;
 };
 
@@ -1213,6 +1214,14 @@ export type PushEvaluatorApplicabilityPolicyV1 = {
 export type PushGlobalEvaluatorLifecycleStateV1 = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
 export type PushGlobalEvaluatorVersionLabelV1 = "LATEST" | "PRODUCTION";
+
+export type PushEvaluatorDeterministicConfigurationV1 = {
+  configurationVersion: "push-deterministic-evaluator-v1";
+  algorithm: "AGE_MARKER_ABSENT" | "MAX_EMOJI_COUNT" | "EMOJI_SPACING" | "FLAG_EMOJI_ABSENT" | "KEYCAP_DIGIT_ABSENT" | "QUESTION_MARK_ABSENT" | "RAW_EXTERNAL_LINK_ABSENT" | "DESCRIPTION_NOT_SHORTER_THAN_TITLE" | "TITLE_CODE_POINT_LIMIT" | "DESCRIPTION_CODE_POINT_LINEAR_LIMIT";
+  parameters: {
+  [key: string]: number;
+};
+};
 
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "cancelPushEvaluationV1": {

@@ -1,11 +1,23 @@
 import React, { ReactNode } from 'react';
+import { ListTree } from 'lucide-react';
+import { TableToolbarButton } from '../atoms';
 import styles from './DataTableToolbar.module.css';
+
+export interface DataTableToolbarGroupingControl {
+    enabled: boolean;
+    onChange: (enabled: boolean) => void;
+    label?: string;
+    /** Показывать компактную кнопку только с иконкой. */
+    iconOnly?: boolean;
+}
 
 export interface DataTableToolbarProps {
     /** Левая часть панели (кнопки массовых действий, фильтры) */
     left?: ReactNode;
     /** Правая часть панели (переключатели вида, поиск, доп. действия) */
     right?: ReactNode;
+    /** Управляемая кнопка включения/выключения группировки строк. */
+    grouping?: DataTableToolbarGroupingControl;
     /** Показывать ли панель (условие для рендера) */
     visible?: boolean;
     /** Дополнительный класс для контейнера */
@@ -42,6 +54,7 @@ export interface DataTableToolbarProps {
 export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
     left,
     right,
+    grouping,
     visible = true,
     className = '',
     marginBottom,
@@ -60,7 +73,29 @@ export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
             style={containerStyle}
         >
             {left && <div className={styles.left}>{left}</div>}
-            {right && <div className={styles.right}>{right}</div>}
+            {(right || grouping) && (
+                <div className={styles.right}>
+                    {grouping && (
+                        <TableToolbarButton
+                            type="button"
+                            icon={<ListTree size={16} aria-hidden="true" />}
+                            iconOnly={grouping.iconOnly ?? false}
+                            variant={grouping.enabled ? 'primary' : 'default'}
+                            tooltip={grouping.enabled
+                                ? 'Отключить группировку строк'
+                                : 'Включить группировку строк'}
+                            aria-label={`${grouping.label ?? 'Группировка'}: ${
+                                grouping.enabled ? 'включена' : 'выключена'
+                            }`}
+                            aria-pressed={grouping.enabled}
+                            onClick={() => grouping.onChange(!grouping.enabled)}
+                        >
+                            {grouping.label ?? 'Группировка'}
+                        </TableToolbarButton>
+                    )}
+                    {right}
+                </div>
+            )}
         </div>
     );
 };

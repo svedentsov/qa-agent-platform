@@ -19,6 +19,15 @@ export interface DataTablePaginationOptions {
   pageSizeOptions?: number[];
 }
 
+export interface DataTableGroupingOptions<T = unknown> {
+  /** Controlled switch. When false, the table renders the same flat row list. */
+  enabled: boolean;
+  /** Stable group identity for an item. Groups preserve their first-seen order. */
+  getGroupKey: (item: T) => string;
+  /** Optional accessible group heading. Defaults to the group key and row count. */
+  renderGroupHeader?: (groupKey: string, items: T[]) => React.ReactNode;
+}
+
 export interface ColumnDef<T = unknown> {
   key: string;
   label: string;
@@ -198,6 +207,8 @@ export interface DataTableProps<T = unknown> {
    * already owns server-side or externally controlled pagination.
    */
   pagination?: false | DataTablePaginationOptions;
+  /** Optional controlled row grouping rendered inside the shared table body. */
+  grouping?: DataTableGroupingOptions<T>;
   /** Additional class for the shared pagination control rendered below the table. */
   paginationClassName?: string;
   isLoading?: boolean;

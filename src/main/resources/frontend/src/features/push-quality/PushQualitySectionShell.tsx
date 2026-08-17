@@ -27,6 +27,7 @@ import styles from './PushQualitySectionShell.module.css';
 
 export type PushQualitySection =
   | 'audits'
+  | 'datasets'
   | 'profiles'
   | 'evaluators'
   | 'references'
@@ -43,6 +44,7 @@ export interface PushQualitySectionShellProps {
   onProjectChange: (projectId: string) => void;
   actions?: ReactNode;
   navigationActions?: ReactNode;
+  hideSectionNavigation?: boolean;
   contextNavigation?: {
     kind?: 'tabs' | 'anchors';
     ariaLabel: string;
@@ -68,6 +70,7 @@ const SECTION_OPTIONS: Array<{
   { id: 'audits', label: 'Аудиты' },
   { id: 'profiles', label: 'Профили проверки' },
   { id: 'evaluators', label: 'Проверки' },
+  { id: 'datasets', label: 'Датасеты' },
   { id: 'references', label: 'Источники истины' },
   { id: 'dictionaries', label: 'Справочники' },
   { id: 'personalization', label: 'Персонализация' },
@@ -84,6 +87,7 @@ const SECTION_ROUTES: Record<PushQualitySection, string> = {
   audits: '/ai-agent-testing/push-quality/audits',
   profiles: '/ai-agent-testing/push-quality/profiles',
   evaluators: '/ai-agent-testing/push-quality/evaluators',
+  datasets: '/ai-agent-testing/push-quality/datasets',
   references: '/ai-agent-testing/push-quality/references',
   dictionaries: '/ai-agent-testing/push-quality/dictionaries',
   personalization: '/ai-agent-testing/push-quality/personalization',
@@ -115,6 +119,7 @@ const sectionFromPathname = (
   for (const section of [
     'audits',
     'profiles',
+    'datasets',
     'references',
     'dictionaries',
     'personalization',
@@ -159,6 +164,7 @@ export const PushQualitySectionShell = ({
   onProjectChange,
   actions,
   navigationActions,
+  hideSectionNavigation = false,
   contextNavigation,
   children,
   contentClassName = '',
@@ -457,7 +463,7 @@ export const PushQualitySectionShell = ({
         )}
         sidebar={sidebar}
       >
-        {sectionNavigation}
+        {!hideSectionNavigation && sectionNavigation}
         <div className={styles.sectionBody}>
           {children}
         </div>

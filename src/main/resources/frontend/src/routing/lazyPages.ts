@@ -47,6 +47,7 @@ export const PushQualityPage = lazyNamedPage(() => import('../features/push-qual
 export const PushProfileBuilderPage = lazyNamedPage(() => import('../features/push-quality/PushProfileBuilderPage'), 'PushProfileBuilderPage');
 export const PushEvaluatorLibraryPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorLibraryPage'), 'PushEvaluatorLibraryPage');
 export const PushEvaluatorDetailPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorDetailPage'), 'PushEvaluatorDetailPage');
+export const PushDatasetsPage = lazyNamedPage(() => import('../features/push-quality/PushDatasetsPage'), 'PushDatasetsPage');
 export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowPage'), 'PushQualityRowPage');
 export const PushQualityRowNextPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowNextPage'), 'PushQualityRowNextPage');
 export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');

@@ -119,6 +119,12 @@
   overscroll-behavior: contain;
 }
 
+.contentScrollRoot.contentScrollRoot {
+  flex-grow: 1;
+  min-height: 0;
+  height: auto;
+}
+
 .centered {
   display: flex;
   align-items: center;

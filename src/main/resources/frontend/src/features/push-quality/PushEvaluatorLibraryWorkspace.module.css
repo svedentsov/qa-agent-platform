@@ -38,85 +38,35 @@
 }
 
 .globalCatalogLayout {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  display: flex;
+  flex: 1 1 auto;
   min-height: 0;
-  height: 100%;
-  padding: 8px 16px;
-  gap: 8px;
-}
-
-.globalCatalogList,
-.globalCatalogEditor {
-  min-width: 0;
-  min-height: 0;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: 8px;
-  background: var(--colorNeutralBackground1);
+  overflow: hidden;
+  background: hsl(var(--background));
 }
 
 .globalCatalogList {
   display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
+  background: hsl(var(--background));
 }
 
-.globalCatalogToolbar {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+.globalCatalogTable.globalCatalogTable {
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  min-height: 200px;
+  flex: 1 1 auto;
+  align-self: stretch;
+  margin-inline: var(--page-side-padding);
+  margin-bottom: 0;
 }
 
-.globalCatalogToolbar span {
-  color: var(--colorNeutralForeground3);
-  font-size: 12px;
-}
-
-.globalCatalogItems {
-  overflow: auto;
-  padding: 8px;
-}
-
-.globalCatalogItem,
-.globalCatalogItemSelected {
-  display: grid;
-  width: 100%;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.globalCatalogItem:hover {
-  background: var(--colorNeutralBackground1Hover);
-}
-
-.globalCatalogItemSelected {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
-}
-
-.globalCatalogItem code,
-.globalCatalogItemSelected code,
-.globalCatalogItem span,
-.globalCatalogItemSelected span {
-  overflow: hidden;
-  color: var(--colorNeutralForeground3);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.globalCatalogEditor {
-  overflow: auto;
-}
-
-.globalCatalogEmpty,
 .globalCatalogReadOnly {
   padding: 24px;
 }
@@ -148,10 +98,6 @@
 }
 
 @media (max-width: 900px) {
-  .globalCatalogLayout {
-    grid-template-columns: 1fr;
-  }
-
   .globalCreateGrid,
   .globalCatalogReadOnly dl {
     grid-template-columns: 1fr;
@@ -248,6 +194,15 @@
   min-width: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evaluatorCellText {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

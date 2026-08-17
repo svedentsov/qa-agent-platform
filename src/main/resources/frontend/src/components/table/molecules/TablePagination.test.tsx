@@ -60,11 +60,11 @@ describe('TablePagination', () => {
     );
 
     const selectionButton = screen.getByRole('button', {
-      name: 'Управление выбором: 3 из 68 строк выбрано',
+      name: 'Управление выбором: Выбрано 3 из 68',
     });
     expect(selectionButton).toBeTruthy();
     expect(selectionButton.querySelector('svg')).toBeNull();
-    expect(screen.queryByText('21–40 из 68 строк показано')).toBeNull();
+    expect(screen.queryByText('Показано 21-40 из 68')).toBeNull();
     expect(screen.getByText('Страница 2 из 4')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
@@ -103,7 +103,7 @@ describe('TablePagination', () => {
     );
 
     const rangeButton = screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 61–68 из 68 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 61-68 из 68',
     });
     expect(rangeButton).toBeTruthy();
     expect(rangeButton.querySelector('svg')).toBeNull();
@@ -135,7 +135,7 @@ describe('TablePagination', () => {
     );
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–20 из 68 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-20 из 68',
     }));
     expect(screen.getByRole('menuitem', { name: '10 строк' })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Все строки' }));
@@ -158,7 +158,7 @@ describe('TablePagination', () => {
     );
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–29 из 29 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-29 из 29',
     }));
 
     expect(screen.getByRole('menuitem', { name: '50 строк' }).className)
@@ -183,7 +183,7 @@ describe('TablePagination', () => {
     );
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–200 из 500 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-200 из 500',
     }));
 
     expect(screen.queryByRole('menuitem', { name: 'Все строки' })).toBeNull();

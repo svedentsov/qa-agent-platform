@@ -51,4 +51,7 @@ export type { FilterFieldProps } from './molecules';
 
 // Organisms
 export { DataTableToolbar } from './organisms';
-export type { DataTableToolbarProps } from './organisms';
+export type {
+  DataTableToolbarGroupingControl,
+  DataTableToolbarProps,
+} from './organisms';

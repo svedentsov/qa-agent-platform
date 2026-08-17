@@ -9,7 +9,7 @@ import { NavigationList } from '../../components/navigation-list';
 import type { NavigationListEntry } from '../../components/navigation-list';
 import { SearchInput } from '../../components/SearchInput';
 import { Tooltip } from '../../components/Tooltip';
-import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
+import { StorybookScrollArea } from '../../components/scroll';
 import { Pin, PinOff, Plus } from 'lucide-react';
 import { sortChatSessionsByActivity } from './utils/chatSessionSorting';
 import styles from './ChatSidebar.module.css';
@@ -218,14 +218,11 @@ export function ChatSidebar({ currentSessionId, isOpen }: ChatSidebarProps) {
       </div>
 
       <div className={contentFrameClasses}>
-        <ScrollOverlay
+        <StorybookScrollArea
           ref={contentRef}
           className={styles.sidebarContent}
-          hidden={!isOpen}
-          hideHorizontalScrollbar
-          hideScrollbarsWhenIdle
-          verticalOverlayOffsetX={0}
-          verticalOverlayScope="parent"
+          data-sidebar-open={isOpen ? 'true' : 'false'}
+          data-sidebar-scroll-behavior="native"
         >
           <NavigationList
             items={navigationItems}
@@ -245,7 +242,7 @@ export function ChatSidebar({ currentSessionId, isOpen }: ChatSidebarProps) {
             onRename={handleRename}
             onClearNotification={clearNotification}
           />
-        </ScrollOverlay>
+        </StorybookScrollArea>
       </div>
     </nav>
   );

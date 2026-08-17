@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { NavigationList } from '../../../components/navigation-list';
 import type { NavigationListEntry } from '../../../components/navigation-list';
-import { ScrollOverlay } from '../../../components/scroll';
+import { StorybookScrollArea } from '../../../components/scroll';
 import { ProjectSidebarHeader } from '../../../components/project-sidebar/molecules/ProjectSidebarHeader';
 import * as api from '../api/testCaseApi';
 import { TestCaseProject } from '../types';
@@ -318,14 +318,11 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
       />
 
       <div className={contentFrameClasses}>
-        <ScrollOverlay
+        <StorybookScrollArea
           ref={contentRef}
           className={`${projectSidebarStyles.content} ${styles.sidebarContent}`}
-          hideHorizontalScrollbar
-          hideScrollbarsWhenIdle
-          verticalOverlayOffsetX={0}
-          verticalOverlayScope="parent"
           onScroll={handleContentScroll}
+          data-sidebar-scroll-behavior="native"
         >
           {showAllProjects && allProjectsMatchesSearch && (
             <div className={styles.allProjectsEntry}>
@@ -361,7 +358,7 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
             onRename={handleRenameProject}
             onReorder={handleReorderProjects}
           />
-        </ScrollOverlay>
+        </StorybookScrollArea>
       </div>
     </aside>
   );

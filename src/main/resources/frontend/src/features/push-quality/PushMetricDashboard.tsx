@@ -984,6 +984,23 @@ export const PushMetricDashboard: React.FC<Props> = ({
 
     return (
         <>
+            {view === 'unified' && data && (
+                <section
+                    id={sourceRowsSectionId}
+                    className={styles.runReportPanel}
+                    aria-label="Строки файла"
+                >
+                    <PushSourceRowsTable
+                        runId={runId}
+                        live={false}
+                        sourceState={sourceState}
+                        expectedTotalChecks={expectedTotalChecks}
+                        snapshotToken={data.snapshotToken}
+                        filters={filters}
+                        onFiltersChange={setFilters}
+                    />
+                </section>
+            )}
             {(view === 'all' || view === 'metrics' || view === 'unified') && (
                 <>
                     <section
@@ -1291,23 +1308,6 @@ export const PushMetricDashboard: React.FC<Props> = ({
                     expectedTotalChecks={expectedTotalChecks}
                     snapshotToken={data.snapshotToken}
                 />
-            )}
-            {view === 'unified' && data && (
-                <section
-                    id={sourceRowsSectionId}
-                    className={styles.runReportPanel}
-                    aria-label="Строки файла"
-                >
-                    <PushSourceRowsTable
-                        runId={runId}
-                        live={false}
-                        sourceState={sourceState}
-                        expectedTotalChecks={expectedTotalChecks}
-                        snapshotToken={data.snapshotToken}
-                        filters={filters}
-                        onFiltersChange={setFilters}
-                    />
-                </section>
             )}
         </>
     );

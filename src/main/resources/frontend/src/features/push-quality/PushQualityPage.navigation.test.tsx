@@ -153,9 +153,14 @@ describe('PushQualityPage navigation and history', () => {
     expect(overviewLink.getAttribute('href'))
       .toBe('#push-quality-section-overview');
 
-    expect(await screen.findByRole('heading', {
+    const sourceRowsHeading = await screen.findByRole('heading', {
       name: 'Строки файла и статусы обработки',
-    })).toBeTruthy();
+    });
+    const metricsHeading = await screen.findByRole('heading', {
+      name: 'Качество push-контента',
+    });
+    expect(sourceRowsHeading.compareDocumentPosition(metricsHeading)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByRole('heading', {
       name: 'Замечания по строкам',
     })).toBeNull();

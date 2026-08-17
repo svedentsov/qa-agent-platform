@@ -124,6 +124,7 @@ export const DataTable = <T,>({
   renderColumnSettings,
   columnSettings,
   pagination,
+  grouping,
   paginationClassName,
   isLoading = false,
   emptyMessage = 'Данные не найдены',
@@ -288,6 +289,16 @@ export const DataTable = <T,>({
     const offset = (safeCurrentPage - 1) * pageSize;
     return sortedData.slice(offset, offset + pageSize);
   }, [pageSize, paginationEnabled, safeCurrentPage, sortedData]);
+  const displayedGroups = useMemo(() => {
+    if (!grouping?.enabled) return null;
+
+    const groups = new Map<string, T[]>();
+    displayedData.forEach((item) => {
+      const groupKey = grouping.getGroupKey(item);
+      groups.set(groupKey, [...(groups.get(groupKey) ?? []), item]);
+    });
+    return [...groups.entries()].map(([key, items]) => ({ key, items }));
+  }, [displayedData, grouping]);
 
   useEffect(() => {
     setCurrentPage(page => Math.min(page, totalPages));
@@ -461,7 +472,11 @@ export const DataTable = <T,>({
     }
 
     const target = e.target as HTMLElement;
-    if (target.closest('[data-row-id]') || isInteractiveTableTarget(target)) {
+    if (
+      target.closest('[data-row-id]')
+      || target.closest('[data-table-group-row]')
+      || isInteractiveTableTarget(target)
+    ) {
       return;
     }
 
@@ -677,6 +692,39 @@ export const DataTable = <T,>({
     setSelectedIds(new Set());
   }, [setSelectedIds]);
 
+  const renderTableRow = (item: T) => {
+    const itemId = getItemId(item);
+    return (
+      <TableRow
+        key={itemId}
+        item={item}
+        columns={renderedColumns}
+        gridTemplateColumns={gridTemplateColumns}
+        isSelected={selectedIds?.has(itemId)}
+        onRowClick={onRowClick}
+        onSelect={handleSelectionClick(itemId)}
+        onEdit={onEdit}
+        onClone={onClone}
+        onDelete={onDelete}
+        onBulkClone={onBulkClone}
+        onBulkDelete={onBulkDelete}
+        getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+        cloneDisabled={cloneDisabled}
+        deleteDisabled={deleteDisabled}
+        onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
+        renderActions={renderActions}
+        getItemId={getItemId}
+        isDetailing={detailingIds?.has(itemId)}
+        isProcessing={processingIds?.has(itemId)}
+        isDragSelecting={isDragSelecting}
+        onMouseDown={handleRowMouseDown(itemId)}
+        onMouseEnter={handleRowMouseEnter(itemId)}
+        selectedIds={selectedIds}
+        selectedItems={selectedItems}
+      />
+    );
+  };
+
   if (isLoading) {
     return (
       <div className={`${styles.tableContainer} ${styles.loadingContainer} ${className}`}>
@@ -735,38 +783,30 @@ export const DataTable = <T,>({
           role="rowgroup"
           onMouseDown={handleTableContentMouseDown}
         >
-          {displayedData.map((item) => {
-            const itemId = getItemId(item);
-            return (
-              <TableRow
-                key={itemId}
-                item={item}
-                columns={renderedColumns}
-                gridTemplateColumns={gridTemplateColumns}
-                isSelected={selectedIds?.has(itemId)}
-                onRowClick={onRowClick}
-                onSelect={handleSelectionClick(itemId)}
-                onEdit={onEdit}
-                onClone={onClone}
-                onDelete={onDelete}
-                onBulkClone={onBulkClone}
-                onBulkDelete={onBulkDelete}
-                getAdditionalContextMenuItems={getAdditionalContextMenuItems}
-                cloneDisabled={cloneDisabled}
-                deleteDisabled={deleteDisabled}
-                onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
-                renderActions={renderActions}
-                getItemId={getItemId}
-                isDetailing={detailingIds?.has(itemId)}
-                isProcessing={processingIds?.has(itemId)}
-                isDragSelecting={isDragSelecting}
-                onMouseDown={handleRowMouseDown(itemId)}
-                onMouseEnter={handleRowMouseEnter(itemId)}
-                selectedIds={selectedIds}
-                selectedItems={selectedItems}
-              />
-            );
-          })}
+          {displayedGroups
+            ? displayedGroups.map(group => (
+              <React.Fragment key={`group:${group.key}`}>
+                <div
+                  className={styles.tableGroupRow}
+                  data-table-group-row="true"
+                  data-group-key={group.key}
+                  role="row"
+                >
+                  <div className={styles.tableGroupCell} role="rowheader">
+                    {grouping?.renderGroupHeader
+                      ? grouping.renderGroupHeader(group.key, group.items)
+                      : (
+                        <>
+                          <span>{group.key}</span>
+                          <strong>{group.items.length}</strong>
+                        </>
+                      )}
+                  </div>
+                </div>
+                {group.items.map(renderTableRow)}
+              </React.Fragment>
+            ))
+            : displayedData.map(renderTableRow)}
         </div>
 
         {/* Selection Rectangle */}

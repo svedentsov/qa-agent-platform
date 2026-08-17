@@ -687,34 +687,6 @@
   font-size: 12px;
 }
 
-.runHistoryDisclosure {
-  min-width: 0;
-  padding-inline: var(--push-quality-page-gutter);
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: 8px;
-  background: var(--colorNeutralBackground1);
-  scroll-margin-top: 104px;
-}
-
-.runHistoryDisclosure > summary {
-  padding-block: 11px;
-}
-
-.runHistoryDisclosure[open] > summary {
-  margin-bottom: 0;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
-}
-
-.runHistoryDisclosure > summary:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: 2px;
-}
-
-.runHistoryDisclosure > .timeline {
-  padding: 12px 0 14px;
-}
-
 .findingsToolbar.findingsToolbar {
   position: relative;
   z-index: 2;
@@ -2186,37 +2158,6 @@ button.metricDistributionBucket:focus-visible {
   background: var(--colorNeutralBackground2);
 }
 
-.runSummaryScoreInteractive {
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-.runSummaryScoreInteractive:hover {
-  border-color: var(--colorNeutralStroke1Hover);
-  background: var(--colorNeutralBackground2Hover);
-}
-
-.runSummaryScoreInteractive:active {
-  background: var(--colorNeutralBackground2Pressed);
-}
-
-.runSummaryScoreTrigger {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-
-.runSummaryScoreTrigger:focus-visible {
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: 2px;
-}
-
 .runSummaryScoreValue {
   display: flex;
   min-width: 0;
@@ -2225,7 +2166,7 @@ button.metricDistributionBucket:focus-visible {
   gap: 6px;
 }
 
-.runSummaryScore strong {
+.runSummaryScoreValue strong {
   font-size: clamp(30px, 3vw, 40px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -2246,6 +2187,60 @@ button.metricDistributionBucket:focus-visible {
 .runSummaryScoreEmpty {
   color: var(--colorNeutralForeground2);
   line-height: 1.35;
+}
+
+.runSummaryScore > .runSummaryHistory {
+  justify-self: stretch;
+  width: auto;
+  max-width: none;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.runSummaryHistory > summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.runSummaryHistory > summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.runSummaryHistory[open] > summary {
+  margin-bottom: 8px;
+}
+
+.runSummaryHistory > .timeline {
+  gap: 6px;
+}
+
+.runSummaryHistory .timeline ol {
+  gap: 6px;
+}
+
+.runSummaryHistory .timeline li {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.runSummaryHistory .timeline li > div {
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+}
+
+.runSummaryHistory .timeline time,
+.runSummaryHistory .timeline li > span,
+.runSummaryHistory .timeline code {
+  font-size: 11px;
 }
 
 .runSummaryScoreDetails {

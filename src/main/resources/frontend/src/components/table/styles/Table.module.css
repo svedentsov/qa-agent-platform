@@ -117,6 +117,33 @@
   justify-self: stretch;
 }
 
+.tableGroupRow {
+  display: contents;
+}
+
+.tableGroupCell {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--table-row-height);
+  min-height: var(--table-row-height);
+  padding: 0 0.5rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tableGroupCell strong {
+  font-variant-numeric: tabular-nums;
+}
+
 .cell.checkboxCell {
   justify-content: center;
   text-align: center;

@@ -44,6 +44,53 @@ describe('DataTable shared controls', () => {
     expect(screen.getByRole('cell')).toBeTruthy();
   });
 
+  it('renders controlled group headings and returns to a flat row list', () => {
+    const data = [
+      { id: 'style-1', name: 'Стиль' },
+      { id: 'content-1', name: 'Содержание' },
+    ];
+    const { rerender } = render(
+      <DataTable
+        ariaLabel="Сгруппированная таблица"
+        data={data}
+        columns={columns}
+        getItemId={row => row.id}
+        grouping={{
+          enabled: true,
+          getGroupKey: row => row.id.split('-')[0],
+          renderGroupHeader: (groupKey, rows) => (
+            <>
+              <span>{groupKey}</span>
+              <strong>{rows.length}</strong>
+            </>
+          ),
+        }}
+        pagination={false}
+      />,
+    );
+
+    expect(screen.getAllByRole('rowheader').map(header => header.textContent))
+      .toEqual(['style1', 'content1']);
+    expect(screen.getAllByRole('row')).toHaveLength(5);
+
+    rerender(
+      <DataTable
+        ariaLabel="Сгруппированная таблица"
+        data={data}
+        columns={columns}
+        getItemId={row => row.id}
+        grouping={{
+          enabled: false,
+          getGroupKey: row => row.id.split('-')[0],
+        }}
+        pagination={false}
+      />,
+    );
+
+    expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+  });
+
   it('does not advertise sorting when no sort handler is connected', () => {
     render(
       <DataTable
@@ -297,7 +344,7 @@ describe('DataTable shared controls', () => {
 
     expect(screen.getByText('Строка 1')).toBeTruthy();
     expect(screen.queryByText('Строка 51')).toBeNull();
-    expect(screen.getByText('1–50 из 75 строк показано')).toBeTruthy();
+    expect(screen.getByText('Показано 1-50 из 75')).toBeTruthy();
     expect(screen.getByText('Страница 1 из 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Перейти на первую страницу' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Перейти на предыдущую страницу' })).toBeTruthy();
@@ -336,26 +383,26 @@ describe('DataTable shared controls', () => {
     fireEvent.click(firstRowCheckbox);
 
     const selectionButton = screen.getByRole('button', {
-      name: 'Управление выбором: 1 из 75 строк выбрано',
+      name: 'Управление выбором: Выбрано 1 из 75',
     });
-    expect(screen.queryByText('1–50 из 75 строк показано')).toBeNull();
+    expect(screen.queryByText('Показано 1-50 из 75')).toBeNull();
 
     fireEvent.click(selectionButton);
     fireEvent.click(screen.getByRole('menuitem', {
       name: 'Выбрать все строки (75)',
     }));
     expect(screen.getByRole('button', {
-      name: 'Управление выбором: 75 из 75 строк выбрано',
+      name: 'Управление выбором: Выбрано 75 из 75',
     })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Управление выбором: 75 из 75 строк выбрано',
+      name: 'Управление выбором: Выбрано 75 из 75',
     }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Снять выбор' }));
 
     expect(firstRowCheckbox.checked).toBe(false);
     expect(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–50 из 75 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-50 из 75',
     })).toBeTruthy();
   });
 

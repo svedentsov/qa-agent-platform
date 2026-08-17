@@ -256,8 +256,7 @@
   text-transform: uppercase;
 }
 
-.catalogMeta,
-.safetyNote {
+.catalogMeta {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -499,8 +498,15 @@
   max-width: none;
   min-height: 120px;
   margin: 0;
-  border: 0;
-  border-radius: 0;
+}
+
+.evaluatorToolbar {
+  min-width: 0;
+}
+
+.evaluatorTableCount {
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
 }
 
 .evaluatorTable [data-table-row="true"] > div {
@@ -617,7 +623,6 @@
 
 .formulaHeading,
 .formulaGroupHeader,
-.formulaMember,
 .formulaBand,
 .formulaExample {
   display: flex;
@@ -637,7 +642,6 @@
 }
 
 .formulaGroups,
-.formulaMembers,
 .formulaBands {
   display: grid;
   gap: 10px;
@@ -731,15 +735,30 @@
   grid-template-columns: minmax(120px, .8fr) minmax(180px, 1.5fr) minmax(120px, .7fr) auto;
 }
 
-.formulaMember {
-  display: grid;
-  grid-template-columns: minmax(180px, 1.3fr) minmax(180px, 1fr) minmax(130px, .7fr);
-  align-items: center;
-}
-
-.formulaMember code,
+.formulaMemberCode,
 .formulaBand code {
   overflow-wrap: anywhere;
+}
+
+.formulaGroup {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.formulaMemberToolbar {
+  min-width: 0;
+}
+
+.formulaMemberTable.formulaMemberTable {
+  width: 100%;
+  max-width: none;
+  min-height: 120px;
+  margin: 0;
+}
+
+.formulaMemberTable [data-table-row="true"] > div {
+  min-height: 48px;
+  padding-block: 6px;
+  overflow: visible;
 }
 
 .formulaBands h4 {
@@ -1182,21 +1201,51 @@
 
 .validationStatus {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 13px;
-  border-radius: 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
   background: var(--colorNeutralBackground2);
 }
 
-.validationStatus[data-state="VALID"] {
-  background: var(--colorPaletteGreenBackground1);
-  color: var(--colorPaletteGreenForeground1);
+.profileNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground2);
 }
 
-.validationStatus[data-state="INVALID"] {
-  background: var(--colorPaletteRedBackground1);
-  color: var(--colorPaletteRedForeground1);
+.profileNotice[data-profile-notice="warning"] {
+  border-color: var(--colorPaletteYellowBorder1);
+  background: var(--colorPaletteYellowBackground1);
+  color: var(--colorPaletteYellowForeground2);
+}
+
+.profileNoticeIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.profileNoticeContent {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.profileNoticeContent p,
+.profileNoticeContent ul {
+  margin: 0;
+}
+
+.profileNoticeContent ul {
+  padding-inline-start: 20px;
 }
 
 .validationIssues {
@@ -1208,12 +1257,13 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border-left: 3px solid var(--colorPaletteRedBorder1);
+  border: 1px solid var(--colorPaletteRedBorder1);
+  border-radius: 8px;
   background: var(--colorPaletteRedBackground1);
 }
 
 .validationIssues article[data-severity="WARNING"] {
-  border-left-color: var(--colorPaletteYellowBorder1);
+  border-color: var(--colorPaletteYellowBorder1);
   background: var(--colorPaletteYellowBackground1);
 }
 
@@ -1394,7 +1444,6 @@
   }
 
   .formulaGroupHeader,
-  .formulaMember,
   .formulaBand {
     grid-template-columns: 1fr;
   }

@@ -71,10 +71,10 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   );
   const shownRowsRange = safeTotalRowCount === 0
     ? '0'
-    : `${firstShownRow}–${lastShownRow}`;
+    : `${firstShownRow}-${lastShownRow}`;
   const hasSelection = safeSelectedRowCount > 0;
-  const selectionSummary = `${safeSelectedRowCount} из ${safeTotalRowCount} строк выбрано`;
-  const shownRowsSummary = `${shownRowsRange} из ${safeTotalRowCount} строк показано`;
+  const selectionSummary = `Выбрано ${safeSelectedRowCount} из ${safeTotalRowCount}`;
+  const shownRowsSummary = `Показано ${shownRowsRange} из ${safeTotalRowCount}`;
   const summaryText = hasSelection ? selectionSummary : shownRowsSummary;
   const selectionActionCount = Number(Boolean(onSelectCurrentPage))
     + Number(Boolean(onSelectAllRows))

@@ -751,6 +751,114 @@ const DraftEvaluatorVersionSelect = ({
   );
 };
 
+type FormulaGroup = PushScoreFormulaDefinition['groups'][number];
+type FormulaMember = PushScoreFormulaDefinition['evaluatorWeights'][number];
+
+const FormulaGroupMembersTable = ({
+  group,
+  groups,
+  members,
+  onMoveMember,
+  onUpdateWeight,
+}: {
+  group: FormulaGroup;
+  groups: FormulaGroup[];
+  members: FormulaMember[];
+  onMoveMember: (evaluatorCode: string, groupId: string) => void;
+  onUpdateWeight: (evaluatorCode: string, weight: number) => void;
+}) => {
+  const [search, setSearch] = useState('');
+  const visibleMembers = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('ru');
+    return query
+      ? members.filter(member => member.evaluatorCode.toLocaleLowerCase('ru').includes(query))
+      : members;
+  }, [members, search]);
+  const columns: ColumnDef<FormulaMember>[] = [
+    {
+      key: 'evaluatorCode',
+      label: 'Проверка',
+      width: 'minmax(220px, 1.4fr)',
+      sortable: false,
+      visible: true,
+      order: 0,
+      render: member => (
+        <code className={styles.formulaMemberCode}>{member.evaluatorCode}</code>
+      ),
+    },
+    {
+      key: 'groupId',
+      label: 'Группа',
+      width: 'minmax(200px, 1fr)',
+      sortable: false,
+      visible: true,
+      order: 1,
+      render: member => (
+        <Select
+          aria-label={`Группа проверки ${member.evaluatorCode}`}
+          value={member.groupId}
+          onChange={event => onMoveMember(member.evaluatorCode, event.target.value)}
+        >
+          {groups.map(option => (
+            <option key={option.groupId} value={option.groupId}>{option.label}</option>
+          ))}
+        </Select>
+      ),
+    },
+    {
+      key: 'weight',
+      label: 'Вес в группе, %',
+      width: 'minmax(150px, .6fr)',
+      sortable: false,
+      visible: true,
+      order: 2,
+      render: member => (
+        <Input
+          aria-label={`Вес проверки ${member.evaluatorCode}`}
+          type="number"
+          min={1}
+          max={100}
+          value={String(member.weight)}
+          onChange={(_, data) => onUpdateWeight(member.evaluatorCode, Number(data.value))}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <PushDataTable
+      ariaLabel={`Проверки группы ${group.label}`}
+      tableId={`push-profile-draft-formula-${group.groupId}`}
+      className={styles.formulaMemberTable}
+      data={visibleMembers}
+      defaultColumns={columns}
+      configurable={false}
+      contained
+      pagination={false}
+      getItemId={member => member.evaluatorCode}
+      emptyMessage={search
+        ? 'Проверки по заданному запросу не найдены.'
+        : 'В этой группе пока нет проверок.'}
+      toolbar={{
+        className: styles.formulaMemberToolbar,
+        left: (
+          <SearchInput
+            aria-label={`Поиск проверок в группе ${group.label}`}
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            placeholder="Поиск проверок..."
+          />
+        ),
+        right: (
+          <Text size={200} className={styles.evaluatorTableCount}>
+            Показано {visibleMembers.length} из {members.length}
+          </Text>
+        ),
+      }}
+    />
+  );
+};
+
 const ScoreFormulaBuilder = ({ projectId, form, update }: {
   projectId: string;
   form: PushProfileForm;
@@ -931,7 +1039,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
           );
           const memberWeightTotal = evaluatorWeightTotal(group.groupId);
           return (
-            <fieldset className={styles.groupSelector} key={group.groupId}>
+            <fieldset className={`${styles.groupSelector} ${styles.formulaGroup}`} key={group.groupId}>
               <legend>{group.label}</legend>
               <div className={styles.formulaGroupHeader}>
                 <Field label="Код группы">
@@ -980,46 +1088,29 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
                   Удалить группу
                 </Button>
               </div>
-              <div className={styles.formulaMembers}>
-                {members.map(member => (
-                  <div className={styles.formulaMember} key={member.evaluatorCode}>
-                    <code>{member.evaluatorCode}</code>
-                    <Select
-                      aria-label={`Группа проверки ${member.evaluatorCode}`}
-                      value={member.groupId}
-                      onChange={event => updateFormula(current => normalizedScoreFormula({
-                        ...current,
-                        evaluatorWeights: current.evaluatorWeights.map(weight => (
-                          weight.evaluatorCode === member.evaluatorCode
-                            ? { ...weight, groupId: event.target.value }
-                            : weight
-                        )),
-                      }, form.evaluatorBindings))}
-                    >
-                      {formula.groups.map(option => (
-                        <option key={option.groupId} value={option.groupId}>{option.label}</option>
-                      ))}
-                    </Select>
-                    <Field label="Вес в группе, %">
-                      <Input
-                        aria-label={`Вес проверки ${member.evaluatorCode}`}
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={String(member.weight)}
-                        onChange={(_, data) => updateFormula(current => ({
-                          ...current,
-                          evaluatorWeights: current.evaluatorWeights.map(weight => (
-                            weight.evaluatorCode === member.evaluatorCode
-                              ? { ...weight, weight: Number(data.value) }
-                              : weight
-                          )),
-                        }))}
-                      />
-                    </Field>
-                  </div>
+              <FormulaGroupMembersTable
+                group={group}
+                groups={formula.groups}
+                members={members}
+                onMoveMember={(evaluatorCode, targetGroupId) => updateFormula(current => (
+                  normalizedScoreFormula({
+                    ...current,
+                    evaluatorWeights: current.evaluatorWeights.map(weight => (
+                      weight.evaluatorCode === evaluatorCode
+                        ? { ...weight, groupId: targetGroupId }
+                        : weight
+                    )),
+                  }, form.evaluatorBindings)
                 ))}
-              </div>
+                onUpdateWeight={(evaluatorCode, nextWeight) => updateFormula(current => ({
+                  ...current,
+                  evaluatorWeights: current.evaluatorWeights.map(weight => (
+                    weight.evaluatorCode === evaluatorCode
+                      ? { ...weight, weight: nextWeight }
+                      : weight
+                  )),
+                }))}
+              />
               <div className={styles.weightSummary} data-valid={memberWeightTotal === 100}>
                 <strong>{memberWeightTotal}%</strong>
                 <span>Сумма весов проверок в группе</span>
@@ -1159,6 +1250,10 @@ const EvaluatorConfigurationPanel = ({
   update: FormUpdater;
   onContentReady?: () => void;
 }) => {
+  const [evaluatorSearch, setEvaluatorSearch] = useState('');
+  const [evaluatorSelectionFilter, setEvaluatorSelectionFilter] = useState<
+    'ALL' | 'SELECTED' | 'NOT_SELECTED'
+  >('ALL');
   const evaluators = useQuery({
     queryKey: pushQualityKeys.evaluatorCatalog(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
     queryFn: () => listPushEvaluators(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
@@ -1195,6 +1290,22 @@ const EvaluatorConfigurationPanel = ({
     binding.evaluatorCode,
     binding.evaluatorVersionId,
   ]));
+  const visibleEvaluators = useMemo(() => {
+    const query = evaluatorSearch.trim().toLocaleLowerCase('ru');
+    return (evaluators.data?.items ?? []).filter(evaluator => {
+      const matchesSearch = !query || [
+        evaluator.label,
+        evaluator.description,
+        evaluator.evaluatorCode,
+        evaluator.familyCode,
+      ].some(value => value.toLocaleLowerCase('ru').includes(query));
+      const isSelected = selected.has(evaluator.evaluatorCode);
+      const matchesSelection = evaluatorSelectionFilter === 'ALL'
+        || (evaluatorSelectionFilter === 'SELECTED' && isSelected)
+        || (evaluatorSelectionFilter === 'NOT_SELECTED' && !isSelected);
+      return matchesSearch && matchesSelection;
+    });
+  }, [evaluatorSearch, evaluatorSelectionFilter, evaluators.data?.items, selected]);
   const setSelected = (evaluator: PushEvaluatorSummaryV1, enabled: boolean) => {
     const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
     if (enabled && !evaluatorVersionId) return;
@@ -1360,14 +1471,60 @@ const EvaluatorConfigurationPanel = ({
             ariaLabel="Проверки профиля"
             tableId="push-profile-draft-evaluators"
             className={styles.evaluatorTable}
-            data={evaluators.data?.items ?? []}
+            data={visibleEvaluators}
             defaultColumns={columns}
             configurable={false}
-            framed={false}
+            contained
             pagination={false}
-            routeVerticalWheelToAncestor={false}
             getItemId={evaluator => evaluator.evaluatorCode}
-            emptyMessage="Активных проверок пока нет."
+            emptyMessage={evaluatorSearch || evaluatorSelectionFilter !== 'ALL'
+              ? 'Проверки по заданным условиям не найдены.'
+              : 'Активных проверок пока нет.'}
+            toolbar={{
+              className: styles.evaluatorToolbar,
+              left: (
+                <>
+                  <SearchInput
+                    aria-label="Поиск проверок профиля"
+                    value={evaluatorSearch}
+                    onChange={event => setEvaluatorSearch(event.target.value)}
+                    placeholder="Поиск проверок..."
+                  />
+                  <FilterButton
+                    tooltip={evaluatorSelectionFilter === 'ALL' ? 'Фильтры' : 'Фильтры: 1'}
+                    active={evaluatorSelectionFilter !== 'ALL'}
+                    count={evaluatorSelectionFilter === 'ALL' ? 0 : 1}
+                    onClearFilters={() => setEvaluatorSelectionFilter('ALL')}
+                    dropdown={(
+                      <FilterDropdown
+                        configs={[{
+                          key: 'selection',
+                          label: 'Выбор',
+                          options: [
+                            { value: 'SELECTED', label: 'Выбранные' },
+                            { value: 'NOT_SELECTED', label: 'Не выбранные' },
+                          ],
+                        }]}
+                        values={{
+                          selection: evaluatorSelectionFilter === 'ALL'
+                            ? null
+                            : evaluatorSelectionFilter,
+                        }}
+                        onChange={(_, value) => setEvaluatorSelectionFilter(
+                          (value ?? 'ALL') as 'ALL' | 'SELECTED' | 'NOT_SELECTED',
+                        )}
+                        onClear={() => setEvaluatorSelectionFilter('ALL')}
+                      />
+                    )}
+                  />
+                </>
+              ),
+              right: (
+                <Text size={200} className={styles.evaluatorTableCount}>
+                  Показано {visibleEvaluators.length} из {evaluators.data?.items.length ?? 0}
+                </Text>
+              ),
+            }}
           />
       )}
     </section>
@@ -1388,6 +1545,30 @@ const ProfileFormulaPanel = ({ projectId, form, update }: {
   </section>
 );
 
+const ProfileNotice = ({
+  tone,
+  title,
+  icon,
+  children,
+}: {
+  tone: 'informative' | 'warning';
+  title?: string;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <div
+    className={styles.profileNotice}
+    data-profile-notice={tone}
+    role={tone === 'warning' ? 'alert' : 'note'}
+  >
+    {icon && <span className={styles.profileNoticeIcon}>{icon}</span>}
+    <div className={styles.profileNoticeContent}>
+      {title && <strong>{title}</strong>}
+      {children}
+    </div>
+  </div>
+);
+
 const DraftValidationPanel = ({ draft, localErrors }: {
   draft: PushProfileDraft;
   localErrors: string[];
@@ -1397,17 +1578,16 @@ const DraftValidationPanel = ({ draft, localErrors }: {
       <div><span>4</span><h3 id="profile-validation-title">Проверка и публикация</h3></div>
       <p>Сервер повторно проверит форму и неизменяемые контракты.</p>
     </div>
-    <div className={styles.validationStatus} data-state={draft.validationState}>
-      <strong>{statusLabel(draft.validationState)}</strong>
+    <div className={styles.validationStatus}>
+      <AppStatusBadge tone={statusTone(draft.validationState)}>
+        {statusLabel(draft.validationState)}
+      </AppStatusBadge>
       <span>Редакция черновика {draft.revision}</span>
     </div>
     {localErrors.length > 0 && (
-      <MessageBar intent="warning">
-        <MessageBarBody>
-          <MessageBarTitle>Сначала исправьте форму</MessageBarTitle>
-          <ul>{localErrors.map((error) => <li key={error}>{error}</li>)}</ul>
-        </MessageBarBody>
-      </MessageBar>
+      <ProfileNotice tone="warning" title="Сначала исправьте форму">
+        <ul>{localErrors.map((error) => <li key={error}>{error}</li>)}</ul>
+      </ProfileNotice>
     )}
     {draft.validationIssues.length > 0 && (
       <div className={styles.validationIssues}>
@@ -1420,27 +1600,33 @@ const DraftValidationPanel = ({ draft, localErrors }: {
         ))}
       </div>
     )}
-    <p className={styles.safetyNote}>
-      <Warning20Regular aria-hidden="true" />
-      Публикация остаётся в advisory-режиме: замечания видны пользователю, но не блокируют отправку автоматически.
-    </p>
+    <ProfileNotice
+      tone="informative"
+      icon={<Warning20Regular aria-hidden="true" />}
+    >
+      <p>
+        Публикация остаётся в advisory-режиме: замечания видны пользователю,
+        но не блокируют отправку автоматически.
+      </p>
+    </ProfileNotice>
   </section>
 );
 
 const PushProfileDraftView = ({
   projectId,
   draftId,
+  resources,
   canEditProfile,
   canPublish,
 }: {
   projectId: string;
   draftId: string;
+  resources: ReturnType<typeof usePushProfileDraftResources>;
   canEditProfile: boolean;
   canPublish: boolean;
 }) => {
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
-  const resources = usePushProfileDraftResources(projectId, draftId);
   const [draft, setDraft] = useState<PushProfileDraft | null>(
     () => resources.draft.data?.resource ?? null,
   );
@@ -1972,7 +2158,6 @@ const PushProfileVersionView = ({
             defaultColumns={versionColumns}
             configurable={false}
             pagination={false}
-            routeVerticalWheelToAncestor={false}
             getItemId={(item) => item.profileId}
             onRowClick={openVersion}
             detailingIds={new Set([published.profileId])}
@@ -2025,7 +2210,6 @@ const PushProfileVersionView = ({
               configurable={false}
               framed={false}
               pagination={false}
-              routeVerticalWheelToAncestor={false}
               getItemId={(binding) => (
                 `${binding.evaluatorCode}:${binding.evaluatorVersionId}`
               )}
@@ -2153,7 +2337,6 @@ export const PushProfileWorkspace: React.FC = () => {
     }
   }, [projectId, requestedProjectId, setStoredProjectId]);
 
-  const foundation = usePushProfileFoundation(projectId);
   const isCatalog = pathname === PUSH_PROFILE_ROOT || pathname === `${PUSH_PROFILE_ROOT}/`;
   const isCreate = pathname === `${PUSH_PROFILE_ROOT}/new`
     || pathname === `${PUSH_PROFILE_ROOT}/new/`;
@@ -2163,6 +2346,10 @@ export const PushProfileWorkspace: React.FC = () => {
   const versionMatch = pathname.match(
     /^\/ai-agent-testing\/push-quality\/profiles\/([^/]+)\/versions\/([1-9][0-9]*)\/?$/,
   );
+  const currentDraftId = draftMatch ? decodeURIComponent(draftMatch[1]) : '';
+  const foundation = usePushProfileFoundation(projectId);
+  const draftResources = usePushProfileDraftResources(projectId, currentDraftId);
+  const draftProfileName = draftResources.draft.data?.resource.form.name.trim();
 
   useEffect(() => {
     if (!draftMatch) return undefined;
@@ -2214,7 +2401,9 @@ export const PushProfileWorkspace: React.FC = () => {
     <PushQualitySectionShell
       activeSection="profiles"
       layout={isCatalog ? 'standard' : 'detail-first'}
-      title="Профили проверки"
+      title={draftMatch && draftProfileName
+        ? draftProfileName
+        : 'Профили проверки'}
       projectId={projectId}
       onProjectChange={onProjectChange}
       contextNavigation={draftMatch ? {
@@ -2287,7 +2476,8 @@ export const PushProfileWorkspace: React.FC = () => {
         ) : draftMatch ? (
           <PushProfileDraftView
             projectId={projectId}
-            draftId={decodeURIComponent(draftMatch[1])}
+            draftId={currentDraftId}
+            resources={draftResources}
             canEditProfile={canEditProfile}
             canPublish={canPublish}
           />

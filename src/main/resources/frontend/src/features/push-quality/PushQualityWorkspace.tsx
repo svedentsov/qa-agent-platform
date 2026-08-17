@@ -213,20 +213,15 @@ type PushRunSummaryRailProps = {
   run: PushEvaluationResponse;
   progress: VisibleRunProgress;
   onNavigate: (href: string) => void;
-  statusHistoryId?: string;
-  statusHistoryOpen: boolean;
-  onOpenStatusHistory?: () => void;
 };
 
 const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
   run,
   progress,
   onNavigate,
-  statusHistoryId,
-  statusHistoryOpen,
-  onOpenStatusHistory,
 }) => {
   const [mobileProvenanceOpen, setMobileProvenanceOpen] = useState(false);
+  const [statusHistoryOpen, setStatusHistoryOpen] = useState(false);
   const score = run.totalScore == null
     ? 'Нет данных'
     : run.totalScore.toLocaleString('ru-RU', {
@@ -307,36 +302,16 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
       evaluatorCode,
     )}?projectId=${encodeURIComponent(run.projectId)}`
   );
-  const statusHistoryAvailable = Boolean(
-    statusHistoryId && onOpenStatusHistory,
-  );
+  useEffect(() => {
+    setStatusHistoryOpen(false);
+  }, [run.runId]);
 
   return (
     <aside
       className={styles.runSummaryRail}
       aria-label="Сводка аудита"
     >
-      <section
-        className={`${styles.runSummaryScore}${
-          statusHistoryAvailable ? ` ${styles.runSummaryScoreInteractive}` : ''
-        }`}
-        aria-label="Итог аудита"
-      >
-        {statusHistoryAvailable && (
-          <button
-            type="button"
-            className={styles.runSummaryScoreTrigger}
-            aria-label={statusHistoryOpen
-              ? 'Перейти к истории состояний'
-              : 'Развернуть историю состояний'}
-            aria-controls={statusHistoryId}
-            aria-expanded={statusHistoryOpen}
-            title={statusHistoryOpen
-              ? 'Перейти к истории состояний'
-              : 'Развернуть историю состояний'}
-            onClick={onOpenStatusHistory}
-          />
-        )}
+      <section className={styles.runSummaryScore} aria-label="Итог аудита">
         <Text size={200} weight="semibold">{scoreHeading}</Text>
         {run.totalScore != null ? (
           <div className={styles.runSummaryScoreValue}>
@@ -368,6 +343,44 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
         <AppStatusBadge tone={verdictTone}>
           {verdict}
         </AppStatusBadge>
+        {run.timeline.length > 0 && (
+          <details
+            id={runStatusHistoryId(run.runId)}
+            className={styles.runSummaryHistory}
+            open={statusHistoryOpen}
+            onToggle={(event) => {
+              setStatusHistoryOpen(event.currentTarget.open);
+            }}
+          >
+            <summary>История состояний · {run.timeline.length}</summary>
+            <div className={styles.timeline}>
+              <ol>
+                {run.timeline.map((transition) => (
+                  <li key={transition.sequenceNumber}>
+                    <div>
+                      <strong>{humanStatus(transition.newStatus)}</strong>
+                      <time dateTime={transition.occurredAt}>
+                        {formatPushDateTime(transition.occurredAt)}
+                      </time>
+                    </div>
+                    <span>
+                      {transition.previousStatus
+                        ? `${humanStatus(transition.previousStatus)} → `
+                        : ''}
+                      {humanStatus(transition.newStatus)}
+                    </span>
+                    {transition.reasonCode && (
+                      <span>
+                        {pushReasonLabel(transition.reasonCode)}{' '}
+                        <code>{transition.reasonCode}</code>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </details>
+        )}
       </section>
 
       {run.status === 'COMPLETED' && run.totalScore != null && (
@@ -534,8 +547,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     useState<SelectedRunTab>(initialRunId ? requestedRunTab : 'overview');
   const selectedRunTabRef = useRef(selectedRunTab);
   const pendingRunTabScroll = useRef<SelectedRunTab | null>(null);
-  const [statusHistoryOpen, setStatusHistoryOpen] = useState(false);
-  const statusHistoryRef = useRef<HTMLDetailsElement>(null);
   const [storedDraft, setDraft] =
     useState<PushEvaluationResponse | null>(null);
   const [mapping, setMapping] = useState<PushColumnMapping>(emptyMapping);
@@ -619,27 +630,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     : null;
   const run = queriedRun ?? draft;
 
-  useEffect(() => {
-    setStatusHistoryOpen(false);
-  }, [run?.runId]);
-
-  const openStatusHistory = useCallback(() => {
-    setStatusHistoryOpen(true);
-    window.requestAnimationFrame(() => {
-      const history = statusHistoryRef.current;
-      if (!history) return;
-      const reduceMotion = typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      history.scrollIntoView?.({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'start',
-      });
-      const summary = history.querySelector('summary');
-      if (summary instanceof HTMLElement) {
-        summary.focus({ preventScroll: true });
-      }
-    });
-  }, []);
   const shouldLoadDraftPreview = Boolean(
     initialRunId
     && run?.runId === initialRunId
@@ -1842,53 +1832,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           )}
 
           {run?.evaluationStarted
-            && initialRunId
-            && run.timeline.length > 0 && (
-              <details
-                ref={statusHistoryRef}
-                id={runStatusHistoryId(run.runId)}
-                className={`${styles.runTechnical} ${styles.runHistoryDisclosure}`}
-                open={statusHistoryOpen}
-                onToggle={(event) => {
-                  setStatusHistoryOpen(event.currentTarget.open);
-                }}
-              >
-                <summary>
-                  История состояний · {run.timeline.length}
-                </summary>
-                <div className={styles.timeline}>
-                  <ol>
-                    {run.timeline.map((transition) => (
-                      <li key={transition.sequenceNumber}>
-                        <div>
-                          <strong>
-                            {humanStatus(transition.newStatus)}
-                          </strong>
-                          <time dateTime={transition.occurredAt}>
-                            {formatPushDateTime(transition.occurredAt)}
-                          </time>
-                        </div>
-                        <span>
-                          {transition.previousStatus
-                            ? `${humanStatus(transition.previousStatus)} → `
-                            : ''}
-                          {humanStatus(transition.newStatus)}
-                        </span>
-                        {transition.reasonCode && (
-                          <span>
-                            {pushReasonLabel(transition.reasonCode)}{' '}
-                            <code>{transition.reasonCode}</code>
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </details>
-          )}
-
-          {run?.evaluationStarted
-            && !TERMINAL_STATUSES.has(run.status)
+            && run.status !== 'COMPLETED'
             && visibleProgress.processedRows > 0
             && initialRunId && (
               <section
@@ -1898,7 +1842,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               >
                 <PushSourceRowsTable
                   runId={run.runId}
-                  live
+                  live={!TERMINAL_STATUSES.has(run.status)}
                   sourceState={run.sourceState}
                   expectedTotalChecks={run.evaluatorPlan?.bindings.length}
                 />
@@ -1959,13 +1903,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               run={run}
               progress={visibleProgress}
               onNavigate={navigate}
-              statusHistoryId={run.timeline.length > 0
-                ? runStatusHistoryId(run.runId)
-                : undefined}
-              statusHistoryOpen={statusHistoryOpen}
-              onOpenStatusHistory={run.timeline.length > 0
-                ? openStatusHistory
-                : undefined}
             />
           )}
         </div>

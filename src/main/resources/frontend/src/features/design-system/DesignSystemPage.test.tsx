@@ -40,7 +40,7 @@ describe('DesignSystemPage', () => {
     }).closest('section');
     expect(legacyTablePanel).toBeTruthy();
     expect(within(legacyTablePanel!).getByRole('button', {
-      name: /строк показано/,
+      name: /Показано \d+-\d+ из \d+/,
     })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: 'Карта соответствий всех глобальных компонентов' })).toBeTruthy();
   });

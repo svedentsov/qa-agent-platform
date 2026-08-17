@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FC, RefObject } from 'react';
 import { Loader2 } from 'lucide-react';
-import { ScrollOverlay } from '../../scroll';
+import { StorybookScrollArea } from '../../scroll';
 import { ProjectSidebarHeader, ProjectSidebarList } from '../molecules';
 import type { ProjectSidebarProps } from '../types';
 import styles from '../styles/ProjectSidebar.module.css';
@@ -82,12 +82,12 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
         onCreate={onCreate}
       />
 
-      <ScrollOverlay
+      <StorybookScrollArea
         ref={contentRef}
+        rootClassName={styles.contentScrollRoot}
         className={styles.content}
-        hideHorizontalScrollbar
-        hideScrollbarsWhenIdle
         onScroll={onContentScroll}
+        data-sidebar-scroll-behavior="native"
       >
         {isLoading ? (
           <div className={styles.centered}>
@@ -109,7 +109,7 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
             variant={variant}
           />
         )}
-      </ScrollOverlay>
+      </StorybookScrollArea>
     </aside>
   );
 };

@@ -103,6 +103,16 @@ describe('KnowledgeTreeSidebar', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it('uses the shared native vertical scroll area', () => {
+    const { container } = renderSidebar([]);
+    const scrollRoot = container.querySelector('[data-storybook-scroll-area="true"]');
+    const scrollViewport = container.querySelector('[data-sidebar-scroll-behavior="native"]');
+
+    expect(scrollRoot).not.toBeNull();
+    expect(scrollViewport?.parentElement).toBe(scrollRoot);
+    expect(scrollRoot?.getAttribute('data-scrollbar-orientation')).toBe('vertical');
+  });
+
   it('does not render folder indicators for nested pages', () => {
     renderSidebar([
       makePage({ id: 'parent', title: 'Parent page', treeNodeId: 'node-parent', updatedAt: '2026-06-04T01:00:00Z' }),

@@ -356,7 +356,7 @@ const installEvaluatorSchemas = v1 => {
             inputName: {
                 type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$',
             },
-            operator: enumSchema(['PRESENT', 'EQUALS', 'ONE_OF']),
+            operator: enumSchema(['PRESENT', 'MATCHED', 'EQUALS', 'ONE_OF']),
             values: {
                 type: 'array', maxItems: 20, uniqueItems: true,
                 items: {type: 'string', maxLength: 2_000},
@@ -371,6 +371,29 @@ const installEvaluatorSchemas = v1 => {
                 items: ref('PushEvaluatorApplicabilityConditionV1'),
             },
         }),
+        PushEvaluatorDeterministicConfigurationV1: objectSchema({
+            configurationVersion: enumSchema([
+                'push-deterministic-evaluator-v1',
+            ]),
+            algorithm: enumSchema([
+                'AGE_MARKER_ABSENT',
+                'MAX_EMOJI_COUNT',
+                'EMOJI_SPACING',
+                'FLAG_EMOJI_ABSENT',
+                'KEYCAP_DIGIT_ABSENT',
+                'QUESTION_MARK_ABSENT',
+                'RAW_EXTERNAL_LINK_ABSENT',
+                'DESCRIPTION_NOT_SHORTER_THAN_TITLE',
+                'TITLE_CODE_POINT_LIMIT',
+                'DESCRIPTION_CODE_POINT_LINEAR_LIMIT',
+            ]),
+            parameters: {
+                type: 'object',
+                additionalProperties: {
+                    type: 'integer', minimum: 0, maximum: 10_000,
+                },
+            },
+        }, ['configurationVersion', 'algorithm', 'parameters']),
         PushEvaluatorRuntimeConfigurationV1: objectSchema({
             configurationVersion: enumSchema([
                 'push-configurable-evaluator-runtime-v1',
@@ -384,6 +407,9 @@ const installEvaluatorSchemas = v1 => {
             output: ref('PushEvaluatorOutputConfigurationV1'),
             failureAction: enumSchema(['MARK_FAILED', 'REVIEW', 'ABSTAIN']),
             applicabilityPolicy: ref('PushEvaluatorApplicabilityPolicyV1'),
+            deterministicConfiguration: ref(
+                'PushEvaluatorDeterministicConfigurationV1',
+            ),
         }, [
             'configurationVersion',
             'mechanism',

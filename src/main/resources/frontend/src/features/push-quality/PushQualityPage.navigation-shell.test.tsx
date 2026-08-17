@@ -33,6 +33,9 @@ describe('PushQualityPage navigation shell', () => {
     const evaluatorsTab = within(tabList).getByRole('tab', {
       name: 'Проверки',
     });
+    const datasetsTab = within(tabList).getByRole('tab', {
+      name: 'Датасеты',
+    });
     const referencesTab = within(tabList).getByRole('tab', {
       name: 'Источники истины',
     });
@@ -63,13 +66,17 @@ describe('PushQualityPage navigation shell', () => {
     expect(container.querySelector(
       '[data-push-quality-page][data-history-view="true"]',
     )).toBeTruthy();
-    expect(within(tabList).getAllByRole('tab')).toHaveLength(7);
+    expect(within(tabList).getAllByRole('tab')).toHaveLength(8);
     expect(within(tabList).queryByRole('tab', {
       name: 'Шаблоны проверок',
     })).toBeNull();
     expect(overviewTab.compareDocumentPosition(auditsTab)
       & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(referencesTab.compareDocumentPosition(dictionariesTab)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(evaluatorsTab.compareDocumentPosition(datasetsTab)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(datasetsTab.compareDocumentPosition(referencesTab)
       & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(profilesTab.getAttribute('aria-selected')).toBe('false');
     expect(evaluatorsTab.getAttribute('aria-selected')).toBe('false');

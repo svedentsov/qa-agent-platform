@@ -13,6 +13,7 @@ const PUSH_QUALITY_ROOT = '/ai-agent-testing/push-quality';
 export type PushQualityPreparedRoute = {
   kind:
     | 'audits'
+    | 'datasets'
     | 'dictionaries'
     | 'evaluator-detail'
     | 'evaluators'
@@ -53,6 +54,10 @@ export const matchPushQualityPreparedRoute = (
   }
   if (pathname === `${PUSH_QUALITY_ROOT}/audits`) {
     return { kind: 'audits', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/datasets`
+    || pathname.startsWith(`${PUSH_QUALITY_ROOT}/datasets/`)) {
+    return { kind: 'datasets', pathname, search };
   }
   if (pathname === `${PUSH_QUALITY_ROOT}/templates`) {
     return { kind: 'evaluators', pathname, search };
@@ -239,6 +244,8 @@ const warmRouteModule = (
       return import('./PushProfileBuilderPage');
     case 'evaluators':
       return import('./PushEvaluatorLibraryPage');
+    case 'datasets':
+      return import('./PushDatasetsPage');
     case 'evaluator-detail':
       return import('./PushEvaluatorDetailPage');
     case 'references':
@@ -845,6 +852,8 @@ const prepareRouteData = async (
       return;
     case 'evaluators':
       await prepareEvaluatorLibrary(queryClient, route, projectId);
+      return;
+    case 'datasets':
       return;
     case 'evaluator-detail':
       await prepareEvaluatorDetail(

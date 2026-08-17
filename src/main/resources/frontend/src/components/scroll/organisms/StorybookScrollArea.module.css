@@ -28,6 +28,7 @@
 }
 
 .viewport::-webkit-scrollbar {
+  display: block;
   width: var(--storybook-scrollbar-size);
   height: var(--storybook-scrollbar-size);
 }

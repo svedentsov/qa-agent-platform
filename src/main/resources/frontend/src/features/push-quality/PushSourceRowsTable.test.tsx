@@ -176,7 +176,7 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeTruthy();
 
     const pageSizeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–10 из 200 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-10 из 200',
     });
     fireEvent.click(pageSizeButton);
     expect(screen.getByRole('menuitem', { name: 'Все строки' })).toBeTruthy();

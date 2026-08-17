@@ -21,6 +21,22 @@ export const pushQualityKeys = {
   referenceSnapshot: (projectId: string, snapshotId: string) => (
     ['push-quality-reference-snapshot', projectId, snapshotId] as const
   ),
+  datasets: (projectId: string) => (
+    ['push-quality-datasets-mvp', projectId] as const
+  ),
+  dataset: (projectId: string, datasetId: string) => (
+    ['push-quality-dataset-mvp', projectId, datasetId] as const
+  ),
+  datasetItems: (projectId: string, datasetId: string) => (
+    ['push-quality-dataset-items-mvp', projectId, datasetId] as const
+  ),
+  datasetItem: (
+    projectId: string,
+    datasetId: string,
+    itemId: string,
+  ) => (
+    ['push-quality-dataset-item-mvp', projectId, datasetId, itemId] as const
+  ),
   evaluatorCatalog: (
     projectId: string,
     filters: PushEvaluatorFilters,

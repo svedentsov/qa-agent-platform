@@ -30,6 +30,9 @@ describe('pushQualityRoutePreparation', () => {
       profileVersion: 12,
     });
     expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/datasets/set-1/items/item-1?projectId=p1',
+    )).toMatchObject({ kind: 'datasets' });
+    expect(matchPushQualityPreparedRoute(
       '/ai-agent-testing/push-quality/run-1/rows/row-1/next/evaluations/eval-1',
     )).toMatchObject({
       kind: 'row-next',

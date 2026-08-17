@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { PushProfileBuilderPage } from './PushProfileBuilderPage';
@@ -517,6 +524,54 @@ describe('PushProfileWorkspace', () => {
     expect(screen.getByText(/выберите проверки и их точные версии/i)).toBeTruthy();
   });
 
+  it('shows the draft profile name as the current breadcrumb', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const breadcrumbs = await screen.findByRole('navigation', {
+      name: 'Хлебные крошки',
+    });
+    await within(breadcrumbs).findByRole('heading', {
+      name: form.name,
+      level: 1,
+    });
+    expect(within(breadcrumbs).getAllByRole('button').map(button => button.textContent))
+      .toEqual(['Аудит push-контента', 'Профили проверки', form.name]);
+    expect(within(breadcrumbs).getByRole('button', {
+      name: form.name,
+      current: 'page',
+    })).toBeTruthy();
+  });
+
+  it('uses feature and global components for publication states', async () => {
+    mocks.getDraft.mockResolvedValue({
+      resource: {
+        ...draft(),
+        form: { ...form, name: '' },
+      },
+      etag: '"push-profile-draft-v1-1"',
+    });
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`
+        + '#profile-draft-section-publication',
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const publication = await screen.findByRole('region', {
+      name: 'Проверка и публикация',
+    });
+    expect(publication.querySelector('[data-app-status-badge="true"]')).toBeTruthy();
+    expect(publication.querySelector('[data-profile-notice="warning"]')).toBeTruthy();
+    expect(publication.querySelector('[data-profile-notice="informative"]')).toBeTruthy();
+    expect(publication.querySelector('[class*="fui-MessageBar"]')).toBeNull();
+  });
+
   it('realigns a formula deep link after evaluator content has loaded', async () => {
     window.history.replaceState(
       {},
@@ -555,6 +610,34 @@ describe('PushProfileWorkspace', () => {
 
     expect(screen.getByText(/Двухуровневое средневзвешенное/)).toBeTruthy();
     expect(screen.getAllByText('100%', { selector: 'strong' })).toHaveLength(2);
+    expect(screen.getByRole('table', {
+      name: 'Проверки группы Общее качество',
+    })).toBeTruthy();
+    expect(screen.getByRole('searchbox', {
+      name: 'Поиск проверок в группе Общее качество',
+    })).toBeTruthy();
+    const workspace = document.querySelector<HTMLElement>(
+      '[data-push-profile-v1-ui="api-backed-v1"]',
+    );
+    expect(workspace).not.toBeNull();
+    workspace!.style.overflowY = 'auto';
+    Object.defineProperties(workspace!, {
+      clientHeight: { configurable: true, value: 600 },
+      scrollHeight: { configurable: true, value: 1600 },
+      scrollTop: { configurable: true, value: 0, writable: true },
+    });
+    const formulaTable = screen.getByRole('table', {
+      name: 'Проверки группы Общее качество',
+    });
+    const verticalWheel = createEvent.wheel(formulaTable, { cancelable: true });
+    Object.defineProperties(verticalWheel, {
+      deltaMode: { configurable: true, value: 0 },
+      deltaX: { configurable: true, value: 0 },
+      deltaY: { configurable: true, value: 120 },
+    });
+    fireEvent(formulaTable, verticalWheel);
+    expect(workspace!.scrollTop).toBe(120);
+    expect(verticalWheel.defaultPrevented).toBe(true);
     expect(screen.getByText('TOV_TITLE_LENGTH', { selector: 'code' })).toBeTruthy();
     expect((screen.getByRole('spinbutton', {
       name: 'Вес проверки TOV_TITLE_LENGTH',
@@ -635,9 +718,9 @@ describe('PushProfileWorkspace', () => {
 
     expect(validateButton.disabled).toBe(false);
     expect(publishButton.disabled).toBe(true);
-    expect(screen.getByRole('note').textContent).toContain(
-      'требуется отдельное право на публикацию профиля',
-    );
+    expect(screen.getByText(
+      'Публикация недоступна: требуется отдельное право на публикацию профиля.',
+    ).closest('[role="note"]')).toBeTruthy();
   });
 
   it('shows published evaluator bindings in a readable table', async () => {

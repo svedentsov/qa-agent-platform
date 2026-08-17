@@ -71,21 +71,21 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(container.querySelector('[data-platform-mark="true"]')).toBeNull();
   });
 
-  it('использует оверлейную прокрутку ElevenLabs без системного scrollbar', () => {
+  it('использует общий нативный scrollbar как в DataTable', () => {
     const { container } = render(
       <RouterProvider>
         <RootSidebar />
       </RouterProvider>
     );
 
-    const scrollRoot = container.querySelector('[data-docs-sidebar-scroll-root="true"]');
+    const scrollRoot = container.querySelector('[data-storybook-scroll-area="true"]');
     const scrollViewport = container.querySelector('[data-docs-sidebar-scroll-viewport="true"]');
 
     expect(scrollRoot).not.toBeNull();
     expect(scrollViewport?.parentElement).toBe(scrollRoot);
-    expect(scrollViewport?.getAttribute('data-sidebar-scroll-behavior')).toBe('elevenlabs-overlay');
+    expect(scrollViewport?.getAttribute('data-sidebar-scroll-behavior')).toBe('native');
     expect(scrollViewport?.getAttribute('data-sidebar-scroll-indicator')).toBeNull();
-    expect(container.querySelector('[data-storybook-scroll-area="true"]')).toBeNull();
+    expect(scrollRoot?.getAttribute('data-scrollbar-orientation')).toBe('vertical');
   });
 
   it('сохраняет фокус в основном боковом меню после клика и перемещает его вертикальными стрелками', async () => {

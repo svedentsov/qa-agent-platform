@@ -14,6 +14,7 @@ describe('matchPushQualityRunRoute', () => {
     '/ai-agent-testing/push-quality/overview',
     '/ai-agent-testing/push-quality/evaluators',
     '/ai-agent-testing/push-quality/audits',
+    '/ai-agent-testing/push-quality/datasets',
   ])('does not claim the static route %s', (pathname) => {
     expect(matchPushQualityRunRoute(pathname)).toBeNull();
   });

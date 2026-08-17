@@ -58,7 +58,7 @@ import {
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
-import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
+import { StorybookScrollArea } from './scroll/organisms/StorybookScrollArea';
 import { useUserStore } from '../state/useUserStore';
 import { useAuditNavigationCapability } from '../features/audit/hooks/useAuditNavigationCapability';
 import { canUseAdminControlPlane, PERMISSIONS } from '../features/iam/permissions/permissionSelectors';
@@ -847,39 +847,32 @@ export const RootSidebar = () => {
           aria-label="Основная навигация"
           className={styles.nav}
         >
-          <div className={styles.navScrollRoot} data-docs-sidebar-scroll-root="true">
-            <ScrollOverlay
-              ref={navScrollRef}
-              className={styles.navScroll}
-              hidden={isCollapsed}
-              hideHorizontalScrollbar
-              hideScrollbarsWhenIdle
-              scrollRight={false}
-              verticalOverlayScope="parent"
-              verticalScrollbarVariant="sidebar-overlay"
-              data-docs-sidebar-scroll-viewport="true"
-              data-sidebar-scroll-behavior="elevenlabs-overlay"
-            >
-              <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
-                <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
-                {navItems.map((item) => (
-                  isGroup(item) ? (
-                    <NavGroupItem
-                      key={item.id}
-                      group={item}
-                      isActive={activeGroupIds.includes(item.id)}
-                      isOpen={openGroups.has(item.id)}
-                      isCollapsed={isCollapsed}
-                      activeNavId={activeNavId}
-                      onToggle={() => toggleGroup(item.id)}
-                    />
-                  ) : (
-                    <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
-                  )
-                ))}
-              </ul>
-            </ScrollOverlay>
-          </div>
+          <StorybookScrollArea
+            ref={navScrollRef}
+            rootClassName={styles.navScrollRoot}
+            className={styles.navScroll}
+            data-docs-sidebar-scroll-viewport="true"
+            data-sidebar-scroll-behavior="native"
+          >
+            <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
+              <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
+              {navItems.map((item) => (
+                isGroup(item) ? (
+                  <NavGroupItem
+                    key={item.id}
+                    group={item}
+                    isActive={activeGroupIds.includes(item.id)}
+                    isOpen={openGroups.has(item.id)}
+                    isCollapsed={isCollapsed}
+                    activeNavId={activeNavId}
+                    onToggle={() => toggleGroup(item.id)}
+                  />
+                ) : (
+                  <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
+                )
+              ))}
+            </ul>
+          </StorybookScrollArea>
         </nav>
         <div className={styles.sidebarFooter}>
           <UserMenu />

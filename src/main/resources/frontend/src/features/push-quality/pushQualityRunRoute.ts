@@ -6,6 +6,7 @@ const LEGACY_RUN_PATH = /^\/ai-agent-testing\/push-quality\/([^/]+)$/;
 
 const RESERVED_RUN_SEGMENTS = new Set([
   'audits',
+  'datasets',
   'dictionaries',
   'evaluators',
   'operations',

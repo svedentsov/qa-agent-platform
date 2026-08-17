@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, ModalOverlay } from '../../../components';
 import { NavigationList } from '../../../components/navigation-list';
 import type { NavigationListEntry } from '../../../components/navigation-list';
-import { ScrollOverlay } from '../../../components/scroll';
+import { StorybookScrollArea } from '../../../components/scroll';
 import { ProjectSidebarHeader } from '../../../components/project-sidebar/molecules/ProjectSidebarHeader';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
@@ -403,14 +403,11 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
         )}
 
         <div className={contentFrameClasses}>
-          <ScrollOverlay
+          <StorybookScrollArea
             ref={contentRef}
             className={`${projectSidebarStyles.content} ${styles.sidebarContent}`}
-            hideHorizontalScrollbar
-            hideScrollbarsWhenIdle
-            verticalOverlayOffsetX={0}
-            verticalOverlayScope="parent"
             onScroll={handleContentScroll}
+            data-sidebar-scroll-behavior="native"
           >
             <NavigationList
               items={sidebarItems}
@@ -432,7 +429,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
               onItemIntent={handleItemIntent}
               onReorder={canPersistTreeOrder ? handleReorder : undefined}
             />
-          </ScrollOverlay>
+          </StorybookScrollArea>
         </div>
       </aside>
 

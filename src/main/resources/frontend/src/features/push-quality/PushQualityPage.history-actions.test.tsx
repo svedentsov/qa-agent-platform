@@ -394,10 +394,10 @@ describe('PushQualityPage history actions and settings', () => {
     expect(secondRowCheckbox.checked).toBe(false);
     expect(selectAllCheckbox.indeterminate).toBe(true);
     const selectionButton = screen.getByRole('button', {
-      name: 'Управление выбором: 1 из 2 строк выбрано',
+      name: 'Управление выбором: Выбрано 1 из 2',
     });
     expect(selectionButton).toBeTruthy();
-    expect(screen.queryByText('1–2 из 2 строк показано')).toBeNull();
+    expect(screen.queryByText('Показано 1-2 из 2')).toBeNull();
 
     fireEvent.click(selectionButton);
     expect(screen.getByRole('menuitem', {
@@ -411,7 +411,7 @@ describe('PushQualityPage history actions and settings', () => {
     expect(firstRowCheckbox.checked).toBe(true);
     expect(secondRowCheckbox.checked).toBe(true);
     const allSelectedButton = screen.getByRole('button', {
-      name: 'Управление выбором: 2 из 2 строк выбрано',
+      name: 'Управление выбором: Выбрано 2 из 2',
     });
     expect(allSelectedButton).toBeTruthy();
 
@@ -422,7 +422,7 @@ describe('PushQualityPage history actions and settings', () => {
     expect(firstRowCheckbox.checked).toBe(false);
     expect(secondRowCheckbox.checked).toBe(false);
     expect(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–2 из 2 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-2 из 2',
     })).toBeTruthy();
   });
 
@@ -430,7 +430,7 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const rangeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–1 из 1 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 1-1 из 1',
     });
     fireEvent.click(rangeButton);
     expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
@@ -466,7 +466,7 @@ describe('PushQualityPage history actions and settings', () => {
     })).toBeTruthy();
 
     const recoveryRange = screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0 из 0 строк показано',
+      name: 'Изменить количество отображаемых строк: Показано 0 из 0',
     });
     fireEvent.click(recoveryRange);
     fireEvent.click(screen.getByRole('menuitem', { name: '100 строк' }));
