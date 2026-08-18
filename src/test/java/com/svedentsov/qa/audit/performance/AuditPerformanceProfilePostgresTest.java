@@ -77,6 +77,7 @@ class AuditPerformanceProfilePostgresTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .baselineVersion("410")
+                .target("430")
                 .load();
         flyway.baseline();
         flyway.migrate();

@@ -61,6 +61,7 @@ public final class AuditProducerCoverageRegistry {
                 "access.user.status_changed", "access.user.permissions_replaced",
                 "access.user.temporary_password_reset", "access.user.password_changed",
                 "access.user.sessions_revoked", "access.role.permissions_replaced",
+                "access.project.membership_granted", "access.project.membership_revoked",
                 "access.recovery.completed");
 
         add(result, "agent-runtime-projection", "Agent Runtime", "PROD-AGT-001,PROD-AGT-002,PROD-AGT-003,PROD-AGT-006,PROD-AGT-007,PROD-AGT-008,PROD-AGT-009",
@@ -97,6 +98,7 @@ public final class AuditProducerCoverageRegistry {
                 "pushquality.corrected_run.admitted",
                 "pushquality.row_evaluation.started",
                 "pushquality.row_evaluation.retry_requested",
+                "pushquality.row_evaluation.cancelled",
                 "pushquality.row_evaluation.completed",
                 "pushquality.row_evaluation.failed",
                 "pushquality.export.requested",

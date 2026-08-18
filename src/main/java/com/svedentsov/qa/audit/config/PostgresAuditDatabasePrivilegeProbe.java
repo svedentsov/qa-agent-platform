@@ -33,6 +33,9 @@ public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabaseP
                     ('qa_runtime', 'public.record_push_semantic_budget_usage(uuid,integer,integer)'),
                     ('qa_runtime', 'public.stage_push_evaluation_batch(uuid,uuid,uuid,character varying,uuid,integer,integer,integer,character varying,jsonb)'),
                     ('qa_runtime', 'public.promote_push_evaluation_batch(uuid)'),
+                    ('qa_runtime', 'public.rotate_push_evaluator_quality_rate_card(uuid,character varying,character varying,character,numeric,numeric,numeric,numeric,timestamp with time zone,character,character varying,timestamp with time zone)'),
+                    ('qa_runtime', 'public.reserve_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[])'),
+                    ('qa_runtime', 'public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_prepare_manifest(text,integer,text,interval)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_apply_manifest(uuid,text,integer,text)')
             ),

@@ -20,12 +20,13 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport.migrateAllPending;
 import static io.r2dbc.spi.ConnectionFactoryOptions.PASSWORD;
 import static io.r2dbc.spi.ConnectionFactoryOptions.USER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Real PostgreSQL proof for the forward-only V429 -> V430 privilege repair. */
+/** Real PostgreSQL proof for the V430 repair and the current chained allowlist. */
 class SecurityDefinerPrivilegePostgresTest {
 
     private static final String RUNTIME_PASSWORD = "runtime-v430-test";
@@ -39,13 +40,31 @@ class SecurityDefinerPrivilegePostgresTest {
             .withUsername("qa")
             .withPassword("qa");
 
+    private static final String RATE_CARD_ROTATION_SIGNATURE =
+            "public.rotate_push_evaluator_quality_rate_card(uuid,character varying,"
+                    + "character varying,character,numeric,numeric,numeric,numeric,"
+                    + "timestamp with time zone,character,character varying,"
+                    + "timestamp with time zone)";
+
     private static final List<String> RUNTIME_ALLOWLIST = List.of(
             "public.reserve_workspace_defect_journey_command(uuid,uuid,uuid,character varying,character varying,uuid,character,bigint,character,character varying,character,timestamp with time zone)",
             "public.complete_workspace_defect_journey_command(uuid,uuid,character)",
             "public.append_workspace_regression_ci_receipt(uuid,uuid,uuid,character varying,character varying,character varying,character varying,character varying,integer,character,character,character varying,character varying,character,character,character,character,character,character,character varying,integer,character,character varying,timestamp with time zone,timestamp with time zone,timestamp with time zone,character,character,text)",
             "public.create_local_j3_platform_defect(uuid,character varying,character,uuid,character varying,uuid,uuid,character,character varying,character,character,character,character varying,character varying,text,text,timestamp with time zone)",
             "public.append_j4_local_browser_receipt(character varying,uuid,uuid,uuid,uuid,uuid,character varying,character,text,character,text,character,timestamp with time zone)",
-            "public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)"
+            "public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)",
+            "public.prepare_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,uuid,uuid,character varying,text,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)",
+            "public.confirm_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,timestamp with time zone)",
+            "public.resolve_push_content_revision_retention(uuid,uuid)",
+            "public.purge_push_semantic_clustering_source_data(uuid,uuid,uuid,character varying,uuid)",
+            "public.reserve_push_semantic_budget_attempt(uuid,uuid,uuid,uuid,uuid,uuid,character varying,integer,integer)",
+            "public.reserve_push_semantic_budget_attempt_schema_aware(uuid,uuid,uuid,uuid,uuid,uuid,character varying,integer,integer)",
+            "public.record_push_semantic_budget_usage(uuid,integer,integer)",
+            "public.stage_push_evaluation_batch(uuid,uuid,uuid,character varying,uuid,integer,integer,integer,character varying,jsonb)",
+            "public.promote_push_evaluation_batch(uuid)",
+            RATE_CARD_ROTATION_SIGNATURE,
+            "public.reserve_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[])",
+            "public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)"
     );
 
     private static final List<String> RETENTION_ALLOWLIST = List.of(
@@ -55,9 +74,11 @@ class SecurityDefinerPrivilegePostgresTest {
 
     private static boolean runtimeCouldExecuteExpectationBeforeV430;
     private static int v430MigrationsExecuted;
+    private static int throughHeadMigrationsExecuted;
 
     @BeforeAll
-    static void migrateCleanHistoryThroughV429ThenUpgradeToV430() throws SQLException {
+    static void migrateCleanHistoryThroughV429ThenUpgradeThroughHead()
+            throws SQLException {
         POSTGRES.start();
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -91,10 +112,17 @@ class SecurityDefinerPrivilegePostgresTest {
         Flyway throughV430 = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations("classpath:db/migration")
+                .target(MigrationVersion.fromVersion("430"))
                 .load();
         v430MigrationsExecuted = throughV430.migrate().migrationsExecuted;
-        throughV430.validate();
-        assertThat(throughV430.migrate().migrationsExecuted).isZero();
+
+        Flyway throughHead = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration")
+                .load();
+        throughHeadMigrationsExecuted = migrateAllPending(throughHead);
+        throughHead.validate();
+        assertThat(throughHead.migrate().migrationsExecuted).isZero();
     }
 
     @AfterAll
@@ -112,10 +140,10 @@ class SecurityDefinerPrivilegePostgresTest {
 
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
-            assertThat(text(statement, """
-                    SELECT version FROM flyway_schema_history
-                     WHERE success ORDER BY installed_rank DESC LIMIT 1
-                    """)).isEqualTo("430");
+            assertThat(scalar(statement, """
+                    SELECT count(*) FROM flyway_schema_history
+                     WHERE version = '430' AND success
+                    """)).isOne();
             assertThat(bool(statement, """
                     SELECT has_function_privilege(
                         'qa_runtime',
@@ -127,13 +155,26 @@ class SecurityDefinerPrivilegePostgresTest {
     }
 
     @Test
+    void upgradeThroughHeadInstallsCurrentSecurityDefinerContract()
+            throws SQLException {
+        assertThat(throughHeadMigrationsExecuted).isPositive();
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT version FROM flyway_schema_history
+                     WHERE success ORDER BY installed_rank DESC LIMIT 1
+                    """)).isEqualTo("754");
+        }
+    }
+
+    @Test
     void cleanHistoryHasExactEffectiveSecurityDefinerAllowlists() throws SQLException {
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
-            assertThat(existingSignatures(statement, RUNTIME_ALLOWLIST)).isEqualTo(6);
+            assertThat(existingSignatures(statement, RUNTIME_ALLOWLIST)).isEqualTo(18);
             assertThat(existingSignatures(statement, RETENTION_ALLOWLIST)).isEqualTo(2);
 
-            assertThat(executableSecurityDefiners(statement, "qa_runtime")).isEqualTo(6);
+            assertThat(executableSecurityDefiners(statement, "qa_runtime")).isEqualTo(18);
             assertThat(executableSecurityDefiners(statement, "qa_audit_retention_operator"))
                     .isEqualTo(2);
             assertThat(executableSecurityDefiners(statement, "qa_audit_query")).isZero();
@@ -213,6 +254,42 @@ class SecurityDefinerPrivilegePostgresTest {
                         VARCHAR, VARCHAR, TIMESTAMPTZ, VARCHAR, VARCHAR, VARCHAR, BIGINT
                     ) TO qa_runtime
                     """);
+        }
+
+        try {
+            AuditDatabasePrivilegeAssessment drifted = probe.assess().block(timeout);
+            assertThat(drifted).isNotNull();
+            assertThat(drifted.violations())
+                    .contains("EFFECTIVE_EXECUTE_MISMATCH:qa_runtime");
+        } finally {
+            try (Connection connection = POSTGRES.createConnection("");
+                 Statement statement = connection.createStatement()) {
+                statement.execute("SELECT reconcile_application_security_definer_privileges()");
+            }
+        }
+
+        AuditDatabasePrivilegeAssessment recovered = probe.assess().block(timeout);
+        assertThat(recovered).isNotNull();
+        assertThat(recovered.violations()).isEmpty();
+    }
+
+    @Test
+    void probeDetectsMissingRateCardRotationGrantAndReconcilerRestoresIt()
+            throws SQLException {
+        PostgresAuditDatabasePrivilegeProbe probe = new PostgresAuditDatabasePrivilegeProbe(
+                runtimeDatabaseClient()
+        );
+        Duration timeout = Duration.ofSeconds(10);
+
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "REVOKE EXECUTE ON FUNCTION " + RATE_CARD_ROTATION_SIGNATURE
+                            + " FROM qa_runtime"
+            );
+            assertThat(canExecute(
+                    statement, "qa_runtime", RATE_CARD_ROTATION_SIGNATURE
+            )).isFalse();
         }
 
         try {

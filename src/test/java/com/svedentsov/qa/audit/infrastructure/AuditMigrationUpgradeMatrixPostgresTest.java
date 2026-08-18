@@ -80,6 +80,7 @@ class AuditMigrationUpgradeMatrixPostgresTest {
         Flyway throughHead = Flyway.configure()
                 .dataSource(jdbcUrl, POSTGRES.getUsername(), POSTGRES.getPassword())
                 .baselineVersion("410")
+                .target("430")
                 .load();
         assertThat(throughHead.migrate().migrationsExecuted)
                 .as("remaining migrations from V%s through V430", target)

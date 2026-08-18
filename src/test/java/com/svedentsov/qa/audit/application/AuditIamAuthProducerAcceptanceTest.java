@@ -85,7 +85,13 @@ class AuditIamAuthProducerAcceptanceTest {
                 ),
                 iam.bootstrapCompleted(uuid(718), uuid(818), NOW),
                 iam.recoveryCompleted(uuid(719), uuid(819), NOW, "recovery-operator"),
-                denied.authorizationDenied(uuid(720), NOW, "AUDIT_VIEW_SENSITIVE")
+                iam.projectMembershipGranted(
+                        uuid(720), uuid(820), uuid(920), uuid(1020), NOW
+                ),
+                iam.projectMembershipRevoked(
+                        uuid(721), uuid(820), uuid(920), uuid(1020), NOW
+                ),
+                denied.authorizationDenied(uuid(722), NOW, "AUDIT_VIEW_SENSITIVE")
         ).then()).block();
 
         Set<String> expected = AuditEventCatalog.eventTypes().stream()
@@ -97,7 +103,7 @@ class AuditIamAuthProducerAcceptanceTest {
                 .map(item -> item.draft().eventType())
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
 
-        assertThat(expected).hasSize(16);
+        assertThat(expected).hasSize(18);
         assertThat(captured).hasSize(expected.size());
         assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
         assertThat(captured.stream().map(item -> sourceIdentity(item.draft())).distinct().count())

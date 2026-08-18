@@ -53,6 +53,8 @@ public final class AuditRuntimeExpectationCoverageRegistry {
                         "access.user.password_changed",
                         "access.user.sessions_revoked",
                         "access.role.permissions_replaced",
+                        "access.project.membership_granted",
+                        "access.project.membership_revoked",
                         "access.recovery.completed"
                 )
         ));
@@ -162,6 +164,7 @@ public final class AuditRuntimeExpectationCoverageRegistry {
                         "pushquality.corrected_run.admitted",
                         "pushquality.row_evaluation.started",
                         "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.cancelled",
                         "pushquality.row_evaluation.completed",
                         "pushquality.row_evaluation.failed",
                         "pushquality.export.requested",

@@ -14,6 +14,10 @@ class SecurityDefinerPrivilegeMigrationContractTest {
             "src/main/resources/db/migration/"
                     + "V430__Harden_security_definer_execution_privileges.sql"
     );
+    private static final Path EVALUATOR_QUALITY_HARDENING = Path.of(
+            "src/main/resources/db/migration/"
+                    + "V753__Harden_evaluator_quality_lineage_and_release_gates.sql"
+    );
 
     @Test
     void forwardMigrationReplacesBroadExecuteWithExactOwnerScopedAllowlists()
@@ -61,6 +65,36 @@ class SecurityDefinerPrivilegeMigrationContractTest {
                 migration,
                 "GRANT EXECUTE ON FUNCTION %s TO qa_audit_retention_operator"
         )).isOne();
+    }
+
+    @Test
+    void evaluatorQualityFunctionsExtendTheOwnerOnlyChainedAllowlist()
+            throws IOException {
+        String migration = Files.readString(EVALUATOR_QUALITY_HARDENING);
+        String signature = "public.rotate_push_evaluator_quality_rate_card("
+                + "uuid,character varying,character varying,character,"
+                + "numeric,numeric,numeric,numeric,timestamp with time zone,"
+                + "character,character varying,timestamp with time zone)";
+
+        assertThat(migration)
+                .contains(
+                        "ALTER FUNCTION reconcile_application_security_definer_privileges()",
+                        "reconcile_application_security_definer_privileges_v527",
+                        "PERFORM public.reconcile_application_security_definer_privileges_v527()",
+                        "SECURITY INVOKER",
+                        signature,
+                        "public.reserve_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[])",
+                        "public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)",
+                        "procedure.proowner",
+                        "procedure.prosecdef",
+                        "dependency.deptype = 'e'",
+                        "has_function_privilege(",
+                        "SELECT reconcile_application_security_definer_privileges()"
+                )
+                .doesNotContain(
+                        "GRANT EXECUTE ON ALL FUNCTIONS",
+                        "ALTER DEFAULT PRIVILEGES FOR ROLE qa_runtime"
+                );
     }
 
     private int occurrences(String value, String fragment) {

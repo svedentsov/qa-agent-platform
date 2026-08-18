@@ -15,7 +15,8 @@ public final class AuditEventCatalog {
     );
     private static final Set<String> ACCESS_METADATA = Set.of(
             "changedFields", "permissionCodes", "roleCodes", "sessionCount",
-            "recoveryMethod", "authorizationDecisionId", "policyCode", "toolName"
+            "recoveryMethod", "authorizationDecisionId", "policyCode", "toolName",
+            "projectId", "userId"
     );
     private static final Set<String> AGENT_METADATA = Set.of(
             "agentVersion", "agentLevel", "modelProvider", "modelName", "toolName",
@@ -68,6 +69,10 @@ public final class AuditEventCatalog {
             "retryType", "attemptNumber", "attemptId", "previousStatus",
             "newStatus", "contributesToBatchVerdict"
     );
+    private static final Set<String> PUSH_ROW_EVALUATION_CANCELLED_METADATA = Set.of(
+            "attemptNumber", "previousStatus", "newStatus",
+            "contributesToBatchVerdict"
+    );
     private static final Set<String> PUSH_ROW_EVALUATION_COMPLETED_METADATA = Set.of(
             "evaluationMode", "revisionNumber", "attemptNumber",
             "previousStatus", "newStatus", "semanticCachePolicy",
@@ -91,7 +96,7 @@ public final class AuditEventCatalog {
     );
     private static final Set<String> ACCESS_CHANGES = Set.of(
             "status", "displayName", "accountType", "identitySource", "roles", "permissions",
-            "sessionCount", "recoveryState"
+            "sessionCount", "recoveryState", "projectMembership"
     );
     private static final Set<String> AGENT_CHANGES = Set.of(
             "runStatus", "delegationStatus", "approvalStatus", "sideEffectStatus"
@@ -139,6 +144,7 @@ public final class AuditEventCatalog {
                 "access.bootstrap.completed", "access.user.created", "access.user.profile_updated", "access.user.status_changed",
                 "access.user.permissions_replaced", "access.user.temporary_password_reset",
                 "access.user.password_changed", "access.user.sessions_revoked", "access.role.permissions_replaced",
+                "access.project.membership_granted", "access.project.membership_revoked",
                 "access.recovery.completed");
 
         add(definitions, AuditCategory.AGENT_LIFECYCLE, AuditSeverity.INFO,
@@ -210,6 +216,10 @@ public final class AuditEventCatalog {
                 AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
                 PUSH_ROW_EVALUATION_RETRY_METADATA, Set.of(),
                 "pushquality.row_evaluation.retry_requested");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_ROW_EVALUATION_CANCELLED_METADATA, Set.of(),
+                "pushquality.row_evaluation.cancelled");
         add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
                 AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
                 PUSH_ROW_EVALUATION_COMPLETED_METADATA, Set.of(),

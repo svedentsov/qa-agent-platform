@@ -60,6 +60,7 @@ class AuditRuntimeCompletenessPostgresTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .baselineVersion("410")
+                .target("430")
                 .load();
         flyway.baseline();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(20);

@@ -14,11 +14,13 @@ class AuditEventCatalogTest {
 
     @Test
     void catalogContainsTheCompleteP0EventSetWithoutDuplicates() {
-        assertThat(AuditEventCatalog.definitions()).hasSize(55);
-        assertThat(AuditEventCatalog.eventTypes()).hasSize(55).contains(
+        assertThat(AuditEventCatalog.definitions()).hasSize(58);
+        assertThat(AuditEventCatalog.eventTypes()).hasSize(58).contains(
                 "auth.login.succeeded",
                 "authorization.request.denied",
                 "access.role.permissions_replaced",
+                "access.project.membership_granted",
+                "access.project.membership_revoked",
                 "access.bootstrap.completed",
                 "access.user.password_changed",
                 "agent.delegation.started",
@@ -37,6 +39,7 @@ class AuditEventCatalogTest {
                 "pushquality.corrected_run.admitted",
                 "pushquality.row_evaluation.started",
                 "pushquality.row_evaluation.retry_requested",
+                "pushquality.row_evaluation.cancelled",
                 "pushquality.row_evaluation.completed",
                 "pushquality.row_evaluation.failed",
                 "pushquality.export.requested",
@@ -99,6 +102,12 @@ class AuditEventCatalogTest {
         ).allowedMetadataKeys()).containsExactlyInAnyOrder(
                 "retryType", "attemptNumber", "attemptId",
                 "previousStatus", "newStatus",
+                "contributesToBatchVerdict"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.row_evaluation.cancelled"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "attemptNumber", "previousStatus", "newStatus",
                 "contributesToBatchVerdict"
         );
         assertThat(AuditEventCatalog.require(

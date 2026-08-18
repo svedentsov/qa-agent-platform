@@ -54,6 +54,8 @@ public class IamLegacyAuditEventMapper {
                 case "USER_PASSWORD_CHANGED" -> mapped(userPasswordChanged(row));
                 case "USER_SESSIONS_REVOKED" -> mapped(userSessionsRevoked(row));
                 case "ROLE_PERMISSIONS_REPLACED" -> mapped(rolePermissionsReplaced(row));
+                case "PROJECT_MEMBERSHIP_GRANTED" -> mapped(projectMembership(row, true));
+                case "PROJECT_MEMBERSHIP_REVOKED" -> mapped(projectMembership(row, false));
                 default -> MappingResult.unmappable("EVENT_TYPE_NOT_APPROVED");
             };
         } catch (UnmappableRow exception) {
@@ -195,6 +197,39 @@ public class IamLegacyAuditEventMapper {
         ));
     }
 
+    private List<IamAuditBackfillProjection> projectMembership(
+            IamLegacyAuditRow row,
+            boolean granted
+    ) {
+        requireTarget(row, "PROJECT_MEMBERSHIP");
+        UUID projectId = verifiedUuid(row.metadata().get("projectId"));
+        UUID userId = verifiedUuid(row.metadata().get("userId"));
+        String eventType = granted
+                ? "access.project.membership_granted"
+                : "access.project.membership_revoked";
+        Map<String, Object> change = granted
+                ? Map.of(
+                        "field", "projectMembership",
+                        "after", "ACTIVE"
+                )
+                : Map.of(
+                        "field", "projectMembership",
+                        "before", "ACTIVE",
+                        "after", "REVOKED"
+                );
+        return List.of(projection(
+                row,
+                eventType,
+                0,
+                List.of(change),
+                Map.of(
+                        "projectId", projectId.toString(),
+                        "userId", userId.toString()
+                ),
+                humanContext(row)
+        ));
+    }
+
     private IamAuditBackfillProjection projection(
             IamLegacyAuditRow row,
             String eventType,
@@ -257,7 +292,13 @@ public class IamLegacyAuditEventMapper {
     }
 
     private String canonicalTargetType(String eventType) {
-        return eventType.startsWith("access.role.") ? "ROLE" : "USER";
+        if (eventType.startsWith("access.role.")) {
+            return "ROLE";
+        }
+        if (eventType.startsWith("access.project.membership_")) {
+            return "PROJECT_MEMBERSHIP";
+        }
+        return "USER";
     }
 
     private AuditOutcome outcome(String value) {
@@ -320,6 +361,17 @@ public class IamLegacyAuditEventMapper {
             throw unmappable("LEGACY_METADATA_UNVERIFIABLE");
         }
         return status;
+    }
+
+    private UUID verifiedUuid(Object value) {
+        if (!(value instanceof String text)) {
+            throw unmappable("LEGACY_METADATA_UNVERIFIABLE");
+        }
+        try {
+            return UUID.fromString(text);
+        } catch (IllegalArgumentException invalidUuid) {
+            throw unmappable("LEGACY_METADATA_UNVERIFIABLE");
+        }
     }
 
     private Map<String, Object> collectionDiff(String field, List<String> before, List<String> after) {

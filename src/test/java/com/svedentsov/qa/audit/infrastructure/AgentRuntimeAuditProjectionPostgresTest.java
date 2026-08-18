@@ -34,6 +34,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport.migrateAllPending;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -59,11 +60,15 @@ class AgentRuntimeAuditProjectionPostgresTest {
     @BeforeAll
     static void setUp() throws Exception {
         POSTGRES.start();
-        Flyway.configure()
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        }
+        Flyway flyway = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations("classpath:db/migration")
-                .load()
-                .migrate();
+                .load();
+        migrateAllPending(flyway);
 
         databaseClient = DatabaseClient.create(ConnectionFactories.get(
                 "r2dbc:postgresql://%s:%s@%s:%d/%s".formatted(
@@ -262,8 +267,8 @@ class AgentRuntimeAuditProjectionPostgresTest {
                 .block();
 
         assertThat(snapshot).isNotNull();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(55);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(55);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(58);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(58);
         assertThat(snapshot.breadthComplete()).isTrue();
         AuditRuntimeProducerCompleteness agent = snapshot.producers().get("agent-runtime-projection");
         assertThat(agent).isNotNull();

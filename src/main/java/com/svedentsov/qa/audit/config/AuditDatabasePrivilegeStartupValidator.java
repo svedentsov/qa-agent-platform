@@ -12,7 +12,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Production-only, read-only fail-closed gate for the V430 SECURITY DEFINER ACL matrix.
+ * Production-only, read-only fail-closed gate for the chained SECURITY DEFINER ACL matrix.
  * ApplicationRunner executes after Flyway and before ordinary runners because of its order.
  */
 @Component

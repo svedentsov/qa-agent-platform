@@ -18,8 +18,8 @@ class AuditRuntimeCompletenessTest {
     @Test
     void registryDeclaresIndependentlyInstrumentedFullCatalogBreadth() {
         assertThat(AuditRuntimeExpectationCoverageRegistry.producers()).hasSize(12);
-        assertThat(AuditRuntimeExpectationCoverageRegistry.instrumentedEventTypes()).hasSize(55);
-        assertThat(AuditRuntimeExpectationCoverageRegistry.catalogEventTypeCount()).isEqualTo(55);
+        assertThat(AuditRuntimeExpectationCoverageRegistry.instrumentedEventTypes()).hasSize(58);
+        assertThat(AuditRuntimeExpectationCoverageRegistry.catalogEventTypeCount()).isEqualTo(58);
         assertThat(AuditRuntimeExpectationCoverageRegistry.complete()).isTrue();
         assertThat(AuditRuntimeExpectationCoverageRegistry.producers())
                 .containsEntry(
@@ -36,6 +36,7 @@ class AuditRuntimeCompletenessTest {
                                         "pushquality.corrected_run.admitted",
                                         "pushquality.row_evaluation.started",
                                         "pushquality.row_evaluation.retry_requested",
+                                        "pushquality.row_evaluation.cancelled",
                                         "pushquality.row_evaluation.completed",
                                         "pushquality.row_evaluation.failed",
                                         "pushquality.export.requested",
@@ -72,6 +73,8 @@ class AuditRuntimeCompletenessTest {
                         "system.settings.updated",
                         "integration.delivery.completed",
                         "audit.event.sensitive_viewed",
+                        "access.project.membership_granted",
+                        "access.project.membership_revoked",
                         "pushquality.upload.completed",
                         "pushquality.preflight.completed",
                         "pushquality.preflight.failed",
@@ -79,6 +82,7 @@ class AuditRuntimeCompletenessTest {
                         "pushquality.corrected_run.admitted",
                         "pushquality.row_evaluation.started",
                         "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.cancelled",
                         "pushquality.row_evaluation.completed",
                         "pushquality.row_evaluation.failed",
                         "pushquality.export.requested",

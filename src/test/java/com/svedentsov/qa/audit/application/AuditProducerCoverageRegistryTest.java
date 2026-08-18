@@ -33,6 +33,7 @@ class AuditProducerCoverageRegistryTest {
                         "pushquality.corrected_run.admitted",
                         "pushquality.row_evaluation.started",
                         "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.cancelled",
                         "pushquality.row_evaluation.completed",
                         "pushquality.row_evaluation.failed",
                         "pushquality.export.requested",

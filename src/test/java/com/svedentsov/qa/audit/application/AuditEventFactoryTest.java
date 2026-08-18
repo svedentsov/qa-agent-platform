@@ -52,6 +52,50 @@ class AuditEventFactoryTest {
     }
 
     @Test
+    void materializesPushRowCancellationWithItsBoundedMetadataContract() {
+        UUID rowEvaluationId = UUID.fromString(
+                "00000000-0000-0000-0000-000000000418"
+        );
+        UUID commandId = UUID.fromString(
+                "00000000-0000-0000-0000-000000000419"
+        );
+        AuditEventDraft cancellation = new AuditEventDraft(
+                "pushquality.row_evaluation.cancelled",
+                (short) 1,
+                NOW.minusSeconds(1),
+                AuditOutcome.SUCCESS,
+                null,
+                null,
+                new AuditTarget(
+                        "PUSH_ROW_EVALUATION",
+                        rowEvaluationId.toString(),
+                        null
+                ),
+                new AuditSource(
+                        "pushquality",
+                        "push_row_evaluation_command",
+                        commandId + ":ROW_EVALUATION_CANCELLED",
+                        0,
+                        AuditProvenance.NATIVE
+                ),
+                List.of(),
+                Map.of(
+                        "attemptNumber", 1,
+                        "previousStatus", "QUEUED",
+                        "newStatus", "CANCELLED",
+                        "contributesToBatchVerdict", false
+                )
+        );
+
+        var event = factory().materialize(cancellation, humanContext());
+
+        assertThat(event.eventType())
+                .isEqualTo("pushquality.row_evaluation.cancelled");
+        assertThat(event.metadata()).isEqualTo(cancellation.metadata());
+        assertThat(factory().hasValidIntegrityHash(event)).isTrue();
+    }
+
+    @Test
     void rejectsUnknownEventTypeAndUnsupportedMetadata() {
         AuditEventDraft unknown = new AuditEventDraft(
                 "custom.user.changed", (short) 1, NOW, AuditOutcome.SUCCESS,

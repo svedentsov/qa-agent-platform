@@ -154,6 +154,7 @@ class AuditBackupRestorePostgresTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(jdbcUrl(postgres, database), postgres.getUsername(), postgres.getPassword())
                 .baselineVersion("410")
+                .target("430")
                 .load();
         flyway.baseline();
         flyway.migrate();

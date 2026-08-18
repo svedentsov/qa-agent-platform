@@ -53,6 +53,16 @@ class IamLegacyAuditEventMapperTest {
                 "before", Map.of("permissions", List.of("PROJECT_VIEW")),
                 "after", Map.of("permissions", List.of("AUDIT_VIEW"))
         )), List.of("access.role.permissions_replaced"));
+        approved.put(row(10, "PROJECT_MEMBERSHIP_GRANTED", "HUMAN",
+                "PROJECT_MEMBERSHIP", Map.of(
+                        "projectId", uuid(210).toString(),
+                        "userId", uuid(211).toString()
+                )), List.of("access.project.membership_granted"));
+        approved.put(row(11, "PROJECT_MEMBERSHIP_REVOKED", "HUMAN",
+                "PROJECT_MEMBERSHIP", Map.of(
+                        "projectId", uuid(210).toString(),
+                        "userId", uuid(211).toString()
+                )), List.of("access.project.membership_revoked"));
 
         approved.forEach((row, eventTypes) -> {
             IamLegacyAuditEventMapper.MappingResult result = mapper.map(row);
@@ -75,7 +85,7 @@ class IamLegacyAuditEventMapperTest {
         });
 
         IamLegacyAuditEventMapper.MappingResult unknown = mapper.map(row(
-                10, "FUTURE_UNAPPROVED_EVENT", "HUMAN", "USER", Map.of("raw", "private")
+                12, "FUTURE_UNAPPROVED_EVENT", "HUMAN", "USER", Map.of("raw", "private")
         ));
         assertThat(unknown.mapped()).isFalse();
         assertThat(unknown.unmappableCode()).isEqualTo("EVENT_TYPE_NOT_APPROVED");

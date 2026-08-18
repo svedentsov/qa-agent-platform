@@ -63,6 +63,7 @@ class AuditRemainingRuntimeSourceReceiptsPostgresTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .baselineVersion("410")
+                .target("430")
                 .load();
         flyway.baseline();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(20);
@@ -147,8 +148,8 @@ class AuditRemainingRuntimeSourceReceiptsPostgresTest {
 
         assertThat(snapshot).isNotNull();
         assertThat(snapshot.breadthComplete()).isTrue();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(55);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(55);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(58);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(58);
         assertThat(snapshot.expectedEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.actualEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.hasMeasuredViolation()).isFalse();
