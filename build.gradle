@@ -9,6 +9,16 @@ plugins {
 group = 'com.svedentsov.qa'
 version = '0.0.1-SNAPSHOT'
 
+// Local container deployments build into a unique directory so an unrelated
+// Gradle invocation cannot replace the artifact while it is being verified.
+// Ordinary builds keep the conventional project build directory.
+def qaLocalDeployBuildDir = providers.gradleProperty('qaLocalDeployBuildDir')
+        .map { it.trim() }
+        .orElse('')
+if (!qaLocalDeployBuildDir.get().isEmpty()) {
+    layout.buildDirectory.set(file(qaLocalDeployBuildDir.get()))
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -222,6 +232,10 @@ tasks.register('agentMetricsCollectorGate', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
+    // The production property remains fail-closed. This explicit non-secret value belongs only
+    // to the isolated collector test JVM whose Spring context validates the Neo4j contract.
+    systemProperty 'app.integrations.neo4j.password', 'test-only-metrics-collector-password'
+    systemProperty 'spring.flyway.enabled', 'false'
     filter {
         failOnNoMatchingTests = true
         includeTestsMatching 'com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepositoryIntegrationTest'

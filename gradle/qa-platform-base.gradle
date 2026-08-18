@@ -1,4 +1,6 @@
 import org.gradle.api.artifacts.dsl.LockMode
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
 
 allprojects {
     dependencyLocking {
@@ -39,6 +41,13 @@ dependencies {
 // Keep the shipped archive complete, while ordinary Java tests stay frontend-independent.
 tasks.named('processResources') {
     setDependsOn([])
+    // Gradle's Copy task overwrites current Vite assets but does not remove
+    // hashed chunks left by an earlier build. A Boot archive assembled from
+    // that staging directory would then ship both the current manifest graph
+    // and stale executable code. Make the staging copy replacement-exact.
+    doFirst {
+        delete(layout.buildDirectory.dir('resources/main/static/assets'))
+    }
     // Frontend sources, npm outputs and reports are build inputs, not JVM
     // resources. Only the compiled static bundle is copied into the archive.
     exclude 'frontend/**'
@@ -49,6 +58,98 @@ tasks.named('processResources') {
 }
 tasks.named('bootJar') {
     dependsOn(tasks.named('npm_run_build'))
+    doLast {
+        def archive = archiveFile.get().asFile
+        def assetsPrefix = 'BOOT-INF/classes/static/assets/'
+        def manifestPath = "${assetsPrefix}.vite/manifest.json"
+        def normalizeAssetPath = { Object value ->
+            value == null
+                    ? null
+                    : value.toString().replace('\\', '/').replaceFirst('^\\./', '')
+        }
+        def zip = new ZipFile(archive)
+        try {
+            def manifestEntry = zip.getEntry(manifestPath)
+            if (manifestEntry == null) {
+                throw new GradleException("Packaged frontend manifest is missing: ${manifestPath}")
+            }
+            def manifest = zip.getInputStream(manifestEntry).withCloseable { stream ->
+                new JsonSlurper().parse(stream)
+            } as Map
+            def roots = manifest.findAll { ignored, value ->
+                value instanceof Map && value.isEntry == true
+            }.keySet()
+            if (roots.isEmpty()) {
+                throw new GradleException('Packaged frontend manifest has no entry chunk')
+            }
+
+            def reachableKeys = new LinkedHashSet<String>()
+            def packagedAssets = new LinkedHashSet<String>()
+            def missingManifestKeys = new LinkedHashSet<String>()
+            def queue = new ArrayDeque<String>()
+            roots.each { queue.add(it.toString()) }
+            while (!queue.isEmpty()) {
+                def key = queue.removeFirst()
+                if (!reachableKeys.add(key)) {
+                    continue
+                }
+                def value = manifest[key]
+                if (!(value instanceof Map)) {
+                    missingManifestKeys.add(key)
+                    continue
+                }
+                def file = normalizeAssetPath(value.file)
+                if (file != null) {
+                    packagedAssets.add(file)
+                }
+                ((value.css ?: []) + (value.assets ?: [])).each { asset ->
+                    def normalized = normalizeAssetPath(asset)
+                    if (normalized != null) {
+                        packagedAssets.add(normalized)
+                    }
+                }
+                ((value.imports ?: []) + (value.dynamicImports ?: [])).each { dependency ->
+                    queue.add(dependency.toString())
+                }
+            }
+            if (!missingManifestKeys.isEmpty()) {
+                throw new GradleException(
+                        "Packaged frontend manifest references missing chunks: ${missingManifestKeys.sort()}"
+                )
+            }
+
+            def archiveAssetNames = zip.entries().findAll { entry ->
+                !entry.directory && entry.name.startsWith(assetsPrefix)
+            }.collect { entry ->
+                normalizeAssetPath(entry.name.substring(assetsPrefix.length()))
+            } as Set
+            def missingAssets = packagedAssets.findAll { !archiveAssetNames.contains(it) }.sort()
+            if (!missingAssets.isEmpty()) {
+                throw new GradleException(
+                        "Packaged frontend manifest references absent assets: ${missingAssets}"
+                )
+            }
+
+            def hashedAssetPattern = ~/(?:^|\/)[^\/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/
+            def orphanAssets = archiveAssetNames.findAll { asset ->
+                asset ==~ hashedAssetPattern && !packagedAssets.contains(asset)
+            }.sort()
+            if (!orphanAssets.isEmpty()) {
+                throw new GradleException(
+                        "Packaged frontend contains hashed assets outside the current Vite manifest closure:\n"
+                                + orphanAssets.join('\n')
+                )
+            }
+
+            logger.lifecycle(
+                    'Packaged frontend asset closure passed: '
+                            + "manifestEntries=${manifest.size()} reachableChunks=${reachableKeys.size()} "
+                            + "referencedAssets=${packagedAssets.size()} orphanHashedAssets=0"
+            )
+        } finally {
+            zip.close()
+        }
+    }
 }
 
 tasks.withType(Test).configureEach {
@@ -65,5 +166,9 @@ tasks.named('test', Test) {
         excludeTestsMatching '*IntegrationTest'
         excludeTestsMatching '*DbSmokeTest'
         excludeTestsMatching '*MigrationGateTest'
+        // BlockHound instruments the entire test JVM and cannot be uninstalled.
+        // Keep its assertions in the dedicated pushQualityArchitectureGate so
+        // the ordinary unit suite is not contaminated after this class runs.
+        excludeTestsMatching 'com.svedentsov.qa.pushquality.application.PushReactiveStreamingArchitectureTest'
     }
 }

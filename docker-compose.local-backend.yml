@@ -1,6 +1,7 @@
 services:
   rag-app:
-    # Быстрый локальный цикл: Gradle собирает только app.jar, а контейнер
-    # запускает его через read-only bind mount без пересборки Docker-образа.
+    # Live-контейнер не должен читать изменяемый build/libs/app.jar: параллельная
+    # Gradle-сборка может заменить его до очередного restart. Deploy-LocalRagApp
+    # публикует проверенный JAR в этот стабильный read-only bind mount.
     volumes:
-      - ./build/libs/app.jar:/app/app.jar:ro
+      - ./.local-runtime/rag-app/app.jar:/app/app.jar:ro

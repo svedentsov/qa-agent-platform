@@ -22,6 +22,11 @@ spring:
     name: qa-agent-platform
   main:
     allow-bean-definition-overriding: ${SPRING_MAIN_ALLOW_BEAN_DEFINITION_OVERRIDING:false}
+  codec:
+    # One current 65,536-character query plus ten equally large prior messages is below 4 MiB
+    # even for three-byte UTF-8 text. Keep this explicit so WebFlux does not reject a valid chat
+    # request at its much smaller default aggregate-buffer limit before Bean Validation runs.
+    max-in-memory-size: ${APP_HTTP_MAX_IN_MEMORY_SIZE:4MB}
   lifecycle:
     timeout-per-shutdown-phase: 20s
   task:
@@ -261,6 +266,14 @@ resilience4j:
 # ===================================================================
 app:
   pushquality:
+    shared-configurable-evaluator-calls:
+      enabled: "${APP_PUSHQUALITY_SHARED_CONFIGURABLE_EVALUATOR_CALLS_ENABLED:false}"
+    evaluator-quality:
+      early-ui-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_EARLY_UI_ENABLED:false}"
+      fixture-mode-allowed: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_FIXTURE_MODE_ALLOWED:false}"
+      read-model-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_READ_MODEL_ENABLED:false}"
+      commands-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED:false}"
+      canonical-routes-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED:false}"
     storage:
       root: "${APP_PUSHQUALITY_STORAGE_ROOT:./data/pushquality}"
       encryption-key: "${PUSHQUALITY_STORAGE_ENCRYPTION_KEY:}"
@@ -269,13 +282,21 @@ app:
       maximum-projects: "${APP_PUSHQUALITY_SEMANTIC_CACHE_MAX_PROJECTS:64}"
       cleanup-interval: "${APP_PUSHQUALITY_SEMANTIC_CACHE_CLEANUP_INTERVAL:PT15M}"
     semantic-clustering:
+      profile-version: "${APP_PUSHQUALITY_CLUSTERING_PROFILE_VERSION:push-semantic-clustering-v1}"
+      candidate-index-version: "${APP_PUSHQUALITY_CLUSTERING_CANDIDATE_INDEX_VERSION:pgvector-hnsw-cosine-v1}"
       embedding-model-name: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_NAME:mxbai-embed-large}"
       embedding-version: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_VERSION:mxbai-embed-large:1.0.0}"
       # Empty by default: an enabled project profile must pin the actual local
       # Ollama manifest digest explicitly before clustering can run.
       embedding-model-digest: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST:}"
+      threshold-version: "${APP_PUSHQUALITY_CLUSTERING_THRESHOLD_VERSION:push-near-duplicate-ru-v1}"
+      cosine-threshold: "${APP_PUSHQUALITY_CLUSTERING_COSINE_THRESHOLD:0.82}"
+      max-candidates-per-content: "${APP_PUSHQUALITY_CLUSTERING_MAX_CANDIDATES_PER_CONTENT:32}"
       normalization-version: "${APP_PUSHQUALITY_CLUSTERING_NORMALIZATION_VERSION:push-title-body-nfc-l2-v1}"
       dimensions: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_DIMENSIONS:1024}"
+      embedding-batch-size: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_BATCH_SIZE:64}"
+      candidate-page-size: "${APP_PUSHQUALITY_CLUSTERING_CANDIDATE_PAGE_SIZE:2048}"
+      minimum-effective-variants: "${APP_PUSHQUALITY_CLUSTERING_MINIMUM_EFFECTIVE_VARIANTS:2.0}"
     worker:
       enabled: "${APP_PUSHQUALITY_WORKER_ENABLED:true}"
       poll-delay: "${APP_PUSHQUALITY_WORKER_POLL_DELAY:PT1S}"

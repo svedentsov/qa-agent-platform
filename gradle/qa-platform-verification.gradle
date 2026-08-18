@@ -191,6 +191,8 @@ def syncAgentRuntimeMigrationGateResources = tasks.register('syncAgentRuntimeMig
 def compileAgentRuntimeMigrationGate = tasks.register('compileAgentRuntimeMigrationGate', JavaCompile) {
     source = fileTree('src/test/java') {
         include 'com/svedentsov/qa/orchestration/runtime/AgentRuntimeMigrationGateTest.java'
+        include 'com/svedentsov/qa/pushquality/infrastructure/PushQualityMigrationPostgresTest.java'
+        include 'com/svedentsov/qa/pushquality/infrastructure/PushQualityMigrationTestSupport.java'
     }
     destinationDirectory = agentRuntimeMigrationGateClasses
     classpath = files(sourceSets.main.output.classesDirs, configurations.testCompileClasspath)
@@ -209,6 +211,10 @@ tasks.register('agentRuntimeMigrationGate', Test) {
     useJUnitPlatform()
     jvmArgs '-Xshare:off'
     systemProperty 'qa.agent-runtime.migration-gate.enabled', 'true'
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.AgentRuntimeMigrationGateTest'
+    }
     shouldRunAfter(tasks.named('agentRuntimeContractGate'))
     outputs.upToDateWhen { false }
     filter {
@@ -342,6 +348,7 @@ def auditProducerPersistenceGate = orchestrationTestGate(
                 'com.svedentsov.qa.audit.infrastructure.IamAuditBackfillPostgresTest',
                 'com.svedentsov.qa.orchestration.runtime.delegation.PostgresDurableDelegationStorePostgresTest',
                 'com.svedentsov.qa.iam.infrastructure.IamProvisioningPostgresTest',
+                'com.svedentsov.qa.iam.infrastructure.ProjectMembershipPostgresTest',
                 'com.svedentsov.qa.integrations.service.IntegrationServiceTransactionPostgresTest'
         ])
 auditProducerPersistenceGate.configure {
@@ -361,6 +368,7 @@ def auditPersistenceGate = orchestrationTestGate(
         [
                 'com.svedentsov.qa.audit.infrastructure.AuditMigrationUpgradeMatrixPostgresTest',
                 'com.svedentsov.qa.audit.**.*Postgres*',
+                'com.svedentsov.qa.iam.infrastructure.IamMigrationPostgresTest',
                 'com.svedentsov.qa.iam.infrastructure.IamProvisioningPostgresTest'
         ])
 auditPersistenceGate.configure {
