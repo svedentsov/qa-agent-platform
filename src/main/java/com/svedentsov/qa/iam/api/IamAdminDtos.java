@@ -106,4 +106,29 @@ public final class IamAdminDtos {
 
     public record RoleImpact(RoleSummary role, long affectedUsers, boolean sessionsInvalidated) {
     }
+
+    public record ProjectMembership(
+            UUID id,
+            UUID projectId,
+            UUID userId,
+            String username,
+            String displayName,
+            UUID grantedBy,
+            String grantReason,
+            Instant grantedAt,
+            Instant revokedAt,
+            UUID revokedBy,
+            String revocationReason,
+            long revision
+    ) {
+        public boolean active() {
+            return revokedAt == null;
+        }
+    }
+
+    public record ProjectMembershipMutation(
+            ProjectMembership membership,
+            boolean changed
+    ) {
+    }
 }

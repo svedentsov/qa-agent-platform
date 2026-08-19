@@ -47,6 +47,15 @@ class IamPermissionCatalogContractTest {
 
     @Test
     void flywaySeedAndExecutableCatalogCannotDrift() throws IOException {
+        String goldenMigration = Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                + "V757__Create_all_llm_golden_dataset_program.sql"
+        ));
+        String goldenPermissionSeed = goldenMigration.substring(
+            goldenMigration.indexOf("DO $push_quality_golden_permission$"),
+            goldenMigration.indexOf("$push_quality_golden_permission$;")
+                + "$push_quality_golden_permission$;".length()
+        );
         String historicalSeed = Files.readString(Path.of(
                 "src/main/resources/db/migration/V412__Seed_iam_permission_catalog_and_system_roles.sql"
         )) + System.lineSeparator() + Files.readString(Path.of(
@@ -65,7 +74,10 @@ class IamPermissionCatalogContractTest {
         )) + System.lineSeparator() + Files.readString(Path.of(
             "src/main/resources/db/migration/"
                         + "V546__Create_push_evaluator_definition_lifecycle.sql"
-        ));
+        )) + System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V733__Seed_push_evaluator_quality_permissions.sql"
+        )) + System.lineSeparator() + goldenPermissionSeed;
         String genericCutover = Files.readString(Path.of(
                 "src/main/resources/db/migration/"
                         + "V579__Remove_push_quality_legacy_profile_storage.sql"

@@ -11,8 +11,10 @@ import org.testcontainers.containers.Container;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
+import org.testcontainers.images.builder.Transferable;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -82,18 +84,18 @@ class IamDatabaseRolePrivilegesPostgresTest {
 
     @Test
     @Order(1)
-    void missingBootstrapEnvironmentFailsBeforeAnyRoleIsProvisioned()
+    void missingBootstrapSecretFailsBeforeAnyRoleIsProvisioned()
             throws IOException, InterruptedException, SQLException {
         Container.ExecResult result = bootstrap(
                 RUNTIME_PASSWORD,
                 RETENTION_OPERATOR_PASSWORD,
-                "APP_DB_AUDIT_QUERY_PASSWORD"
+                "db-audit-query-password"
         );
 
         assertThat(result.getExitCode()).isNotZero();
         assertThat(result.getStderr())
-                .contains("APP_DB_AUDIT_QUERY_PASSWORD")
-                .contains("is required")
+                .contains("/run/secrets/db-audit-query-password")
+                .contains("missing or unsafe")
                 .doesNotContain(MIGRATION_PASSWORD, RUNTIME_PASSWORD, RETENTION_OPERATOR_PASSWORD);
         try (Connection admin = adminConnection(); Statement statement = admin.createStatement()) {
             assertThat(applicationRoleCount(statement)).isZero();
@@ -392,29 +394,55 @@ class IamDatabaseRolePrivilegesPostgresTest {
     private static Container.ExecResult bootstrap(
             String runtimePassword,
             String retentionPassword,
-            String omittedEnvironment
+            String omittedSecretFile
     ) throws IOException, InterruptedException {
+        provisionBootstrapSecrets(
+                runtimePassword,
+                retentionPassword,
+                omittedSecretFile
+        );
         List<String> command = new ArrayList<>();
         command.add("env");
-        addEnvironment(command, "POSTGRES_DB", POSTGRES.getDatabaseName(), omittedEnvironment);
-        addEnvironment(command, "POSTGRES_USER", POSTGRES.getUsername(), omittedEnvironment);
-        addEnvironment(command, "APP_DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD, omittedEnvironment);
-        addEnvironment(command, "APP_DB_RUNTIME_PASSWORD", runtimePassword, omittedEnvironment);
-        addEnvironment(command, "APP_DB_AUDIT_QUERY_PASSWORD", AUDIT_QUERY_PASSWORD, omittedEnvironment);
-        addEnvironment(command, "APP_DB_AUDIT_RETENTION_PASSWORD", retentionPassword, omittedEnvironment);
+        command.add("POSTGRES_DB=" + POSTGRES.getDatabaseName());
+        command.add("POSTGRES_USER=" + POSTGRES.getUsername());
         command.add("bash");
         command.add(BOOTSTRAP_SCRIPT);
         return POSTGRES.execInContainer(command.toArray(String[]::new));
     }
 
-    private static void addEnvironment(
-            List<String> command,
-            String name,
+    private static void provisionBootstrapSecrets(
+            String runtimePassword,
+            String retentionPassword,
+            String omittedSecretFile
+    ) throws IOException, InterruptedException {
+        Container.ExecResult prepared = POSTGRES.execInContainer(
+                "sh",
+                "-c",
+                "mkdir -p /run/secrets && "
+                        + "rm -f /run/secrets/db-migration-password "
+                        + "/run/secrets/db-runtime-password "
+                        + "/run/secrets/db-audit-query-password "
+                        + "/run/secrets/db-audit-retention-password"
+        );
+        if (prepared.getExitCode() != 0) {
+            throw new IllegalStateException(prepared.getStderr());
+        }
+        copySecret("db-migration-password", MIGRATION_PASSWORD, omittedSecretFile);
+        copySecret("db-runtime-password", runtimePassword, omittedSecretFile);
+        copySecret("db-audit-query-password", AUDIT_QUERY_PASSWORD, omittedSecretFile);
+        copySecret("db-audit-retention-password", retentionPassword, omittedSecretFile);
+    }
+
+    private static void copySecret(
+            String fileName,
             String value,
-            String omittedEnvironment
+            String omittedSecretFile
     ) {
-        if (!name.equals(omittedEnvironment)) {
-            command.add(name + "=" + value);
+        if (!fileName.equals(omittedSecretFile)) {
+            POSTGRES.copyFileToContainer(
+                    Transferable.of(value.getBytes(StandardCharsets.UTF_8), 0600),
+                    "/run/secrets/" + fileName
+            );
         }
     }
 

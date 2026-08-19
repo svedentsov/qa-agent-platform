@@ -186,11 +186,21 @@ public class BackgroundAuthorizationService {
     private Mono<AuthorizedHuman> authorizedHuman(BackgroundAuthorizationSnapshot snapshot) {
         Mono<AuthorizedHuman> decision = Mono.defer(() -> identityRepository.findById(snapshot.actorUserId())
                 .filter(this::eligibleHuman)
-                .flatMap(user -> identityRepository.loadEffectiveAccess(user)
-                        .filter(access -> access.authorizationStamp().equals(snapshot.authorizationStamp()))
-                        .filter(access -> permissionStillAllowed(access, snapshot.requiredPermission()))
-                        .filter(access -> resourceScopeStillAllowed(snapshot))
-                        .map(access -> new AuthorizedHuman(user, access)))
+                .flatMap(user -> Mono.zip(
+                                identityRepository.loadEffectiveAccess(user)
+                                        .filter(access -> access.authorizationStamp()
+                                                .equals(snapshot.authorizationStamp()))
+                                        .filter(access -> permissionStillAllowed(
+                                                access, snapshot.requiredPermission())),
+                                identityRepository.findActiveProjectIds(user.id())
+                                        .map(UUID::toString)
+                                        .collectList()
+                        )
+                        .flatMap(parts -> resourceScopeStillAllowed(
+                                        snapshot, user, parts.getT1())
+                                .filter(Boolean.TRUE::equals)
+                                .map(ignored -> new AuthorizedHuman(
+                                        user, parts.getT1(), parts.getT2()))))
                 .switchIfEmpty(Mono.error(StaleBackgroundAuthorizationException::new))
         );
         return decision
@@ -402,7 +412,7 @@ public class BackgroundAuthorizationService {
                 user.id().toString(),
                 access.roleCodes().stream().sorted().toList(),
                 access.permissions().stream().sorted().toList(),
-                java.util.List.of(),
+                authorized.projectIds(),
                 java.util.List.of()
         );
     }
@@ -422,15 +432,35 @@ public class BackgroundAuthorizationService {
         return access.permissions().contains(requiredPermission);
     }
 
-    private boolean resourceScopeStillAllowed(BackgroundAuthorizationSnapshot snapshot) {
+    private Mono<Boolean> resourceScopeStillAllowed(
+            BackgroundAuthorizationSnapshot snapshot,
+            IamUserRecord user,
+            EffectiveAccess access
+    ) {
         AuthorizationResourceScope scope = snapshot.resourceScope();
         return switch (scope.kind()) {
-            case INSTANCE -> true;
-            case OWNER -> ownerMatches(snapshot.actorUserId(), scope.identifier());
-            // Project/tenant roles require a durable membership model. Claims captured at request
-            // time are deliberately insufficient for a queued authorization decision.
-            case PROJECT, TENANT -> false;
+            case INSTANCE -> Mono.just(true);
+            case OWNER -> Mono.just(ownerMatches(
+                    snapshot.actorUserId(), scope.identifier()));
+            case PROJECT -> projectScopeStillAllowed(user, access, scope.identifier());
+            case TENANT -> Mono.just(false);
         };
+    }
+
+    private Mono<Boolean> projectScopeStillAllowed(
+            IamUserRecord user,
+            EffectiveAccess access,
+            String projectIdentifier
+    ) {
+        try {
+            UUID projectId = UUID.fromString(projectIdentifier);
+            boolean administrator = access.roleCodes().contains(IamRoleCodes.ADMIN)
+                    || access.roleCodes().contains(IamRoleCodes.ROLE_ADMIN);
+            return identityRepository.hasProjectAccess(
+                    user.id(), user.username(), administrator, projectId);
+        } catch (IllegalArgumentException invalidProject) {
+            return Mono.just(false);
+        }
     }
 
     private boolean ownerMatches(UUID actorUserId, String ownerIdentifier) {
@@ -459,6 +489,13 @@ public class BackgroundAuthorizationService {
         }
     }
 
-    private record AuthorizedHuman(IamUserRecord user, EffectiveAccess access) {
+    private record AuthorizedHuman(
+            IamUserRecord user,
+            EffectiveAccess access,
+            List<String> projectIds
+    ) {
+        private AuthorizedHuman {
+            projectIds = List.copyOf(projectIds);
+        }
     }
 }

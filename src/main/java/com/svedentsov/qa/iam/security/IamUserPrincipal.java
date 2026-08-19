@@ -37,6 +37,7 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
     private final List<String> roles;
     private final Set<String> permissions;
     private final List<GrantedAuthority> authorities;
+    private final List<String> projectIds;
     private String passwordHash;
 
     public IamUserPrincipal(
@@ -59,6 +60,37 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
             Set<String> permissions,
             List<GrantedAuthority> authorities
     ) {
+        this(
+                userId, accountType, identitySource, username, displayName,
+                email, passwordHash, status, interactiveLoginAllowed,
+                mustChangePassword, temporaryCredentialExpiresAt,
+                temporaryCredentialUsedAt, authorizationStamp,
+                authenticatedAt, sessionStartedAt, roles, permissions,
+                authorities, List.of()
+        );
+    }
+
+    public IamUserPrincipal(
+            UUID userId,
+            IamAccountType accountType,
+            IamIdentitySource identitySource,
+            String username,
+            String displayName,
+            String email,
+            String passwordHash,
+            IamUserStatus status,
+            boolean interactiveLoginAllowed,
+            boolean mustChangePassword,
+            Instant temporaryCredentialExpiresAt,
+            Instant temporaryCredentialUsedAt,
+            String authorizationStamp,
+            Instant authenticatedAt,
+            Instant sessionStartedAt,
+            List<String> roles,
+            Set<String> permissions,
+            List<GrantedAuthority> authorities,
+            List<String> projectIds
+    ) {
         this.userId = userId;
         this.accountType = accountType;
         this.identitySource = identitySource;
@@ -77,6 +109,7 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
         this.roles = List.copyOf(roles);
         this.permissions = Set.copyOf(permissions);
         this.authorities = List.copyOf(authorities);
+        this.projectIds = List.copyOf(projectIds);
     }
 
     public UUID userId() { return userId; }
@@ -94,6 +127,7 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
     public Instant sessionStartedAt() { return sessionStartedAt; }
     public List<String> roles() { return roles; }
     public Set<String> permissions() { return permissions; }
+    public List<String> projectIds() { return projectIds; }
 
     public IamUserPrincipal withDisplayName(String updatedDisplayName) {
         return new IamUserPrincipal(
@@ -114,7 +148,8 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
                 sessionStartedAt,
                 roles,
                 permissions,
-                authorities
+                authorities,
+                projectIds
         );
     }
 
@@ -144,7 +179,8 @@ public final class IamUserPrincipal implements UserDetails, CredentialsContainer
                 sessionStartedAt,
                 roles,
                 permissions,
-                authorities
+                authorities,
+                projectIds
         );
     }
 

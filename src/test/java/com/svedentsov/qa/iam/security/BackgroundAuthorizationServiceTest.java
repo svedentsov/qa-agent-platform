@@ -51,6 +51,7 @@ class BackgroundAuthorizationServiceTest {
     void setUp() {
         activeUser = user(IamUserStatus.ACTIVE);
         when(repository.findById(userId)).thenReturn(Mono.just(activeUser));
+        when(repository.findActiveProjectIds(userId)).thenReturn(Flux.empty());
     }
 
     @Test
@@ -130,13 +131,22 @@ class BackgroundAuthorizationServiceTest {
     }
 
     @Test
-    void projectAndTenantSnapshotsFailClosedWithoutDurableMemberships() {
+    void projectSnapshotUsesFreshDatabaseMembershipAndTenantFailsClosed() {
         when(repository.loadEffectiveAccess(activeUser))
                 .thenReturn(Mono.just(access("current-stamp")));
+        UUID projectId = UUID.randomUUID();
+        when(repository.findActiveProjectIds(userId)).thenReturn(Flux.just(projectId));
+        when(repository.hasProjectAccess(userId, "admin", false, projectId))
+                .thenReturn(Mono.just(true), Mono.just(false));
 
         StepVerifier.create(service.revalidate(new BackgroundAuthorizationSnapshot(
                         userId, "current-stamp", IamPermissionCatalog.SYSTEM_SETTINGS_MANAGE,
-                        AuthorizationResourceScope.project("project-outside-membership"), now)))
+                        AuthorizationResourceScope.project(projectId.toString()), now)))
+                .verifyComplete();
+
+        StepVerifier.create(service.revalidate(new BackgroundAuthorizationSnapshot(
+                        userId, "current-stamp", IamPermissionCatalog.SYSTEM_SETTINGS_MANAGE,
+                        AuthorizationResourceScope.project(projectId.toString()), now)))
                 .expectError(StaleBackgroundAuthorizationException.class)
                 .verify();
 
@@ -145,6 +155,22 @@ class BackgroundAuthorizationServiceTest {
                         AuthorizationResourceScope.tenant("tenant-outside-membership"), now)))
                 .expectError(StaleBackgroundAuthorizationException.class)
                 .verify();
+    }
+
+    @Test
+    void reconstructedHumanIdentityCarriesFreshDurableProjectIds() {
+        UUID projectId = UUID.randomUUID();
+        when(repository.loadEffectiveAccess(activeUser))
+                .thenReturn(Mono.just(access("current-stamp")));
+        when(repository.findActiveProjectIds(userId)).thenReturn(Flux.just(projectId));
+
+        StepVerifier.create(service.authorizeSideEffect(
+                        snapshot("current-stamp"),
+                        () -> Mono.deferContextual(context -> Mono.just(
+                                context.<RequestIdentity>get(RequestIdentity.CONTEXT_KEY)
+                                        .projectIds()))))
+                .expectNext(List.of(projectId.toString()))
+                .verifyComplete();
     }
 
     @Test

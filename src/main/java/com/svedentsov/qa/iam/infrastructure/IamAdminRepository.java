@@ -112,6 +112,183 @@ public class IamAdminRepository {
                 .all();
     }
 
+    public Mono<Boolean> projectExists(UUID projectId) {
+        return databaseClient.sql("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM test_case_projects project
+                             WHERE project.id = :projectId
+                        ) AS present
+                        """)
+                .bind("projectId", projectId)
+                .map((row, metadata) -> Boolean.TRUE.equals(
+                        row.get("present", Boolean.class)
+                ))
+                .one()
+                .defaultIfEmpty(false);
+    }
+
+    public Flux<IamAdminDtos.ProjectMembership> findProjectMemberships(
+            UUID projectId,
+            boolean includeRevoked
+    ) {
+        return databaseClient.sql("""
+                        SELECT membership.id,
+                               membership.project_id,
+                               membership.user_id,
+                               member.username,
+                               member.display_name,
+                               membership.granted_by,
+                               membership.grant_reason,
+                               membership.granted_at,
+                               membership.revoked_at,
+                               membership.revoked_by,
+                               membership.revocation_reason,
+                               membership.revision
+                          FROM project_memberships membership
+                          JOIN iam_users member ON member.id = membership.user_id
+                         WHERE membership.project_id = :projectId
+                           AND (:includeRevoked = TRUE OR membership.revoked_at IS NULL)
+                         ORDER BY membership.revoked_at NULLS FIRST,
+                                  lower(member.username),
+                                  membership.granted_at DESC,
+                                  membership.id
+                        """)
+                .bind("projectId", projectId)
+                .bind("includeRevoked", includeRevoked)
+                .map((row, metadata) -> mapProjectMembership(row))
+                .all();
+    }
+
+    public Mono<IamAdminDtos.ProjectMembershipMutation> grantProjectMembership(
+            UUID projectId,
+            UUID userId,
+            UUID actorId,
+            String reason,
+            Instant now
+    ) {
+        return databaseClient.sql("""
+                        WITH inserted AS (
+                            INSERT INTO project_memberships (
+                                id, project_id, user_id, granted_by,
+                                grant_reason, granted_at
+                            )
+                            SELECT gen_random_uuid(), project.id, member.id,
+                                   :actorId, :reason, :now
+                              FROM test_case_projects project
+                              JOIN iam_users member ON member.id = :userId
+                             WHERE project.id = :projectId
+                               AND project.status = 'ACTIVE'
+                               AND member.account_type = 'HUMAN'
+                               AND member.identity_source = 'LOCAL'
+                               AND member.status = 'ACTIVE'
+                               AND member.interactive_login_allowed
+                            ON CONFLICT (project_id, user_id)
+                                WHERE revoked_at IS NULL
+                            DO NOTHING
+                            RETURNING *, TRUE AS changed
+                        ), selected AS (
+                            SELECT * FROM inserted
+                            UNION ALL
+                            SELECT existing.*, FALSE AS changed
+                              FROM project_memberships existing
+                             WHERE existing.project_id = :projectId
+                               AND existing.user_id = :userId
+                               AND existing.revoked_at IS NULL
+                               AND NOT EXISTS (SELECT 1 FROM inserted)
+                            LIMIT 1
+                        )
+                        SELECT selected.id,
+                               selected.project_id,
+                               selected.user_id,
+                               member.username,
+                               member.display_name,
+                               selected.granted_by,
+                               selected.grant_reason,
+                               selected.granted_at,
+                               selected.revoked_at,
+                               selected.revoked_by,
+                               selected.revocation_reason,
+                               selected.revision,
+                               selected.changed
+                          FROM selected
+                          JOIN iam_users member ON member.id = selected.user_id
+                        """)
+                .bind("projectId", projectId)
+                .bind("userId", userId)
+                .bind("actorId", actorId)
+                .bind("reason", reason)
+                .bind("now", now.atOffset(ZoneOffset.UTC))
+                .map((row, metadata) -> new IamAdminDtos.ProjectMembershipMutation(
+                        mapProjectMembership(row),
+                        Boolean.TRUE.equals(row.get("changed", Boolean.class))
+                ))
+                .one();
+    }
+
+    public Mono<IamAdminDtos.ProjectMembershipMutation> revokeProjectMembership(
+            UUID projectId,
+            UUID membershipId,
+            long expectedRevision,
+            UUID actorId,
+            String reason,
+            Instant now
+    ) {
+        return databaseClient.sql("""
+                        WITH updated AS (
+                            UPDATE project_memberships membership
+                               SET revoked_at = :now,
+                                   revoked_by = :actorId,
+                                   revocation_reason = :reason,
+                                   revision = membership.revision + 1
+                             WHERE membership.id = :membershipId
+                               AND membership.project_id = :projectId
+                               AND membership.revoked_at IS NULL
+                               AND membership.revision = :expectedRevision
+                            RETURNING membership.*, TRUE AS changed
+                        ), selected AS (
+                            SELECT * FROM updated
+                            UNION ALL
+                            SELECT existing.*, FALSE AS changed
+                              FROM project_memberships existing
+                             WHERE existing.id = :membershipId
+                               AND existing.project_id = :projectId
+                               AND existing.revoked_at IS NOT NULL
+                               AND existing.revision = :expectedRevision + 1
+                               AND existing.revoked_by = :actorId
+                               AND existing.revocation_reason = :reason
+                               AND NOT EXISTS (SELECT 1 FROM updated)
+                            LIMIT 1
+                        )
+                        SELECT selected.id,
+                               selected.project_id,
+                               selected.user_id,
+                               member.username,
+                               member.display_name,
+                               selected.granted_by,
+                               selected.grant_reason,
+                               selected.granted_at,
+                               selected.revoked_at,
+                               selected.revoked_by,
+                               selected.revocation_reason,
+                               selected.revision,
+                               selected.changed
+                          FROM selected
+                          JOIN iam_users member ON member.id = selected.user_id
+                        """)
+                .bind("projectId", projectId)
+                .bind("membershipId", membershipId)
+                .bind("expectedRevision", expectedRevision)
+                .bind("actorId", actorId)
+                .bind("reason", reason)
+                .bind("now", now.atOffset(ZoneOffset.UTC))
+                .map((row, metadata) -> new IamAdminDtos.ProjectMembershipMutation(
+                        mapProjectMembership(row),
+                        Boolean.TRUE.equals(row.get("changed", Boolean.class))
+                ))
+                .one();
+    }
+
     public Flux<IamAdminDtos.RoleSummary> findRoles() {
         return databaseClient.sql("""
                         SELECT r.id, r.code, r.name, r.description, r.is_system, r.is_default,
@@ -468,6 +645,23 @@ public class IamAdminRepository {
                 split(require(row, "permission_codes", String.class)),
                 require(row, "user_count", Long.class),
                 require(row, "security_version", Long.class), require(row, "version", Long.class)
+        );
+    }
+
+    private IamAdminDtos.ProjectMembership mapProjectMembership(Row row) {
+        return new IamAdminDtos.ProjectMembership(
+                require(row, "id", UUID.class),
+                require(row, "project_id", UUID.class),
+                require(row, "user_id", UUID.class),
+                require(row, "username", String.class),
+                require(row, "display_name", String.class),
+                require(row, "granted_by", UUID.class),
+                require(row, "grant_reason", String.class),
+                instant(require(row, "granted_at", OffsetDateTime.class)),
+                instant(row.get("revoked_at", OffsetDateTime.class)),
+                row.get("revoked_by", UUID.class),
+                row.get("revocation_reason", String.class),
+                require(row, "revision", Long.class)
         );
     }
 

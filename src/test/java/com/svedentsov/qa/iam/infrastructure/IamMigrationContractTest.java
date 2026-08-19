@@ -96,6 +96,27 @@ class IamMigrationContractTest {
                 .contains("approved_by")
                 .contains("REVOKE ALL ON TABLE iam_legacy_identity_mappings FROM qa_runtime");
 
+        String projectMembership = Files.readString(migrations.resolve(
+                "V751__Add_durable_project_memberships.sql"
+        ));
+        assertThat(projectMembership)
+                .contains("CREATE TABLE project_memberships")
+                .contains("CREATE UNIQUE INDEX uq_project_memberships_active")
+                .contains("WHERE revoked_at IS NULL")
+                .contains("trg_project_membership_target")
+                .contains("trg_project_membership_guard")
+                .contains("trg_project_membership_delete_guard")
+                .contains("trg_project_membership_bump_security")
+                .contains("iam_bump_project_membership_security_version()")
+                .contains("PROJECT_MEMBERSHIP_GRANTED")
+                .contains("access.project.membership_granted")
+                .contains("PROJECT_MEMBERSHIP_REVOKED")
+                .contains("access.project.membership_revoked")
+                .contains("REVOKE ALL ON TABLE project_memberships FROM qa_runtime")
+                .contains("GRANT SELECT, INSERT ON TABLE project_memberships TO qa_runtime")
+                .contains("GRANT UPDATE (")
+                .doesNotContain("GRANT UPDATE, DELETE");
+
         String legacyReport = Files.readString(Path.of(
                 "scripts/postgres/maintenance/report-legacy-identities.sql"
         ));

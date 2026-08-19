@@ -152,6 +152,67 @@ public class IamIdentityRepository {
         return findById(userId).flatMap(this::loadEffectiveAccess);
     }
 
+    /** Active durable local project grants loaded into a fresh session snapshot. */
+    public Flux<UUID> findActiveProjectIds(UUID userId) {
+        return databaseClient.sql("""
+                        SELECT membership.project_id
+                          FROM project_memberships membership
+                          JOIN test_case_projects project
+                            ON project.id = membership.project_id
+                         WHERE membership.user_id = :userId
+                           AND membership.revoked_at IS NULL
+                         ORDER BY membership.project_id
+                        """)
+                .bind("userId", userId)
+                .map((row, metadata) -> require(
+                        row, "project_id", UUID.class
+                ))
+                .all();
+    }
+
+    /**
+     * Revalidates a queued local actor directly from durable state. Captured
+     * request claims are deliberately not consulted here.
+     */
+    public Mono<Boolean> hasProjectAccess(
+            UUID userId,
+            String username,
+            boolean administrator,
+            UUID projectId
+    ) {
+        return databaseClient.sql("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM test_case_projects project
+                             WHERE project.id = :projectId
+                               AND (
+                                   :administrator = TRUE
+                                   OR lower(btrim(project.created_by)) =
+                                      lower(btrim(:userId))
+                                   OR lower(btrim(project.created_by)) =
+                                      lower(btrim(:username))
+                                   OR EXISTS (
+                                       SELECT 1
+                                         FROM project_memberships membership
+                                        WHERE membership.project_id = project.id
+                                          AND membership.user_id = :userUuid
+                                          AND membership.revoked_at IS NULL
+                                   )
+                               )
+                        ) AS allowed
+                        """)
+                .bind("projectId", projectId)
+                .bind("administrator", administrator)
+                .bind("userId", userId.toString())
+                .bind("username", username)
+                .bind("userUuid", userId)
+                .map((row, metadata) -> Boolean.TRUE.equals(
+                        row.get("allowed", Boolean.class)
+                ))
+                .one()
+                .defaultIfEmpty(false);
+    }
+
     public Mono<Long> countUsers() {
         return databaseClient.sql("SELECT count(*) AS user_count FROM iam_users")
                 .map((row, metadata) -> require(row, "user_count", Long.class))

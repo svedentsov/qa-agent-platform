@@ -172,6 +172,72 @@ public class IamAdminController {
                 ))));
     }
 
+    @GetMapping("/projects/{projectId}/memberships")
+    @IamAdminPermission(IamPermissionCatalog.IAM_USERS_VIEW)
+    public Mono<List<IamAdminDtos.ProjectMembership>> projectMemberships(
+            @PathVariable UUID projectId,
+            @RequestParam(defaultValue = "false") boolean includeRevoked
+    ) {
+        return permissions.requireAdminControlPlane(
+                        IamPermissionCatalog.IAM_USERS_VIEW)
+                .then(Mono.defer(() -> adminService.listProjectMemberships(
+                        projectId, includeRevoked)));
+    }
+
+    @PutMapping("/projects/{projectId}/memberships/{userId}")
+    @IamAdminPermission(
+            value = IamPermissionCatalog.IAM_USERS_MANAGE,
+            freshAuthentication = true
+    )
+    public Mono<IamAdminDtos.ProjectMembershipMutation> grantProjectMembership(
+            @PathVariable UUID projectId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody GrantProjectMembershipRequest request,
+            Authentication authentication,
+            ServerWebExchange exchange
+    ) {
+        IamUserPrincipal principal = principal(authentication);
+        return mutation(
+                "grant_project_membership",
+                permissions.requireAdminControlPlane(
+                                IamPermissionCatalog.IAM_USERS_MANAGE)
+                        .then(Mono.defer(() -> adminService.grantProjectMembership(
+                                projectId,
+                                userId,
+                                request,
+                                actor(principal, exchange),
+                                principal
+                        )))
+        );
+    }
+
+    @DeleteMapping("/projects/{projectId}/memberships/{membershipId}")
+    @IamAdminPermission(
+            value = IamPermissionCatalog.IAM_USERS_MANAGE,
+            freshAuthentication = true
+    )
+    public Mono<IamAdminDtos.ProjectMembershipMutation> revokeProjectMembership(
+            @PathVariable UUID projectId,
+            @PathVariable UUID membershipId,
+            @Valid @RequestBody RevokeProjectMembershipRequest request,
+            Authentication authentication,
+            ServerWebExchange exchange
+    ) {
+        IamUserPrincipal principal = principal(authentication);
+        return mutation(
+                "revoke_project_membership",
+                permissions.requireAdminControlPlane(
+                                IamPermissionCatalog.IAM_USERS_MANAGE)
+                        .then(Mono.defer(() -> adminService.revokeProjectMembership(
+                                projectId,
+                                membershipId,
+                                request,
+                                actor(principal, exchange),
+                                principal
+                        )))
+        );
+    }
+
     @GetMapping("/roles")
     @IamAdminPermission(IamPermissionCatalog.IAM_ROLES_VIEW)
     public Mono<List<IamAdminDtos.RoleSummary>> roles() {

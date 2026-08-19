@@ -172,6 +172,63 @@ public class DefaultIamCanonicalAuditProducer implements IamCanonicalAuditProduc
     }
 
     @Override
+    public Mono<Void> projectMembershipGranted(
+            UUID legacyAuditId,
+            UUID membershipId,
+            UUID projectId,
+            UUID userId,
+            Instant occurredAt
+    ) {
+        requireMembershipCoordinates(
+                legacyAuditId, membershipId, projectId, userId, occurredAt);
+        return appendAsCurrentHuman(draft(
+                "access.project.membership_granted",
+                legacyAuditId,
+                0,
+                occurredAt,
+                "PROJECT_MEMBERSHIP",
+                membershipId,
+                List.of(Map.of(
+                        "field", "projectMembership",
+                        "after", "ACTIVE"
+                )),
+                Map.of(
+                        "projectId", projectId.toString(),
+                        "userId", userId.toString()
+                )
+        ));
+    }
+
+    @Override
+    public Mono<Void> projectMembershipRevoked(
+            UUID legacyAuditId,
+            UUID membershipId,
+            UUID projectId,
+            UUID userId,
+            Instant occurredAt
+    ) {
+        requireMembershipCoordinates(
+                legacyAuditId, membershipId, projectId, userId, occurredAt);
+        return appendAsCurrentHuman(draft(
+                "access.project.membership_revoked",
+                legacyAuditId,
+                0,
+                occurredAt,
+                "PROJECT_MEMBERSHIP",
+                membershipId,
+                List.of(Map.of(
+                        "field", "projectMembership",
+                        "before", "ACTIVE",
+                        "after", "REVOKED"
+                )),
+                Map.of(
+                        "projectId", projectId.toString(),
+                        "userId", userId.toString()
+                )
+        ));
+    }
+
+    @Override
     public Mono<Void> bootstrapCompleted(UUID legacyAuditId, UUID userId, Instant occurredAt) {
         requireCoordinates(legacyAuditId, userId, occurredAt);
         AuditEventDraft draft = draft(
@@ -284,6 +341,20 @@ public class DefaultIamCanonicalAuditProducer implements IamCanonicalAuditProduc
     private void requireCoordinates(UUID legacyAuditId, UUID targetId, Instant occurredAt) {
         if (legacyAuditId == null || targetId == null || occurredAt == null) {
             throw new IllegalArgumentException("Stable IAM Audit source coordinates are required");
+        }
+    }
+
+    private void requireMembershipCoordinates(
+            UUID legacyAuditId,
+            UUID membershipId,
+            UUID projectId,
+            UUID userId,
+            Instant occurredAt
+    ) {
+        requireCoordinates(legacyAuditId, membershipId, occurredAt);
+        if (projectId == null || userId == null) {
+            throw new IllegalArgumentException(
+                    "Stable project membership Audit coordinates are required");
         }
     }
 }

@@ -334,6 +334,8 @@ class IamAdminHttpSecurityWebTest {
         ResponseCookie csrf = csrf("ADMIN");
         UUID userId = UUID.randomUUID();
         UUID roleId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID membershipId = UUID.randomUUID();
         Instant expiresAt = Instant.parse("2026-07-17T00:00:00Z");
         IamAdminDtos.UserDetail detail = userDetail(userId);
         IamAdminDtos.RoleSummary role = new IamAdminDtos.RoleSummary(
@@ -359,6 +361,33 @@ class IamAdminHttpSecurityWebTest {
                 .thenReturn(Mono.just(new IamAdminDtos.TemporaryPassword("temporary-secret", expiresAt)));
         when(adminService.revokeSessions(eq(userId), any(), any(IamAdminService.Actor.class)))
                 .thenReturn(Mono.empty());
+        IamAdminDtos.ProjectMembership membership =
+                new IamAdminDtos.ProjectMembership(
+                        membershipId,
+                        projectId,
+                        userId,
+                        "member",
+                        "Member",
+                        ADMIN_ID,
+                        "approved",
+                        Instant.parse("2026-07-16T00:00:00Z"),
+                        null,
+                        null,
+                        null,
+                        1
+                );
+        IamAdminDtos.ProjectMembershipMutation membershipMutation =
+                new IamAdminDtos.ProjectMembershipMutation(membership, true);
+        when(adminService.listProjectMemberships(projectId, false))
+                .thenReturn(Mono.just(List.of(membership)));
+        when(adminService.grantProjectMembership(
+                eq(projectId), eq(userId), any(GrantProjectMembershipRequest.class),
+                any(IamAdminService.Actor.class), any(IamUserPrincipal.class)))
+                .thenReturn(Mono.just(membershipMutation));
+        when(adminService.revokeProjectMembership(
+                eq(projectId), eq(membershipId), any(RevokeProjectMembershipRequest.class),
+                any(IamAdminService.Actor.class), any(IamUserPrincipal.class)))
+                .thenReturn(Mono.just(membershipMutation));
         when(adminService.listRoles()).thenReturn(Mono.just(List.of(role)));
         when(adminService.getRole(roleId)).thenReturn(Mono.just(role));
         when(adminService.replaceRolePermissions(
@@ -380,6 +409,15 @@ class IamAdminHttpSecurityWebTest {
                 Map.of("reason", "approved"), HttpStatus.OK);
         exchange(HttpMethod.POST, "/api/v1/admin/users/" + userId + "/sessions/revoke", "ADMIN", csrf,
                 Map.of("reason", "approved"), HttpStatus.NO_CONTENT);
+        exchange(HttpMethod.GET, "/api/v1/admin/projects/" + projectId + "/memberships",
+                "ADMIN", csrf, null, HttpStatus.OK);
+        exchange(HttpMethod.PUT,
+                "/api/v1/admin/projects/" + projectId + "/memberships/" + userId,
+                "ADMIN_FRESH", csrf, Map.of("reason", "approved"), HttpStatus.OK);
+        exchange(HttpMethod.DELETE,
+                "/api/v1/admin/projects/" + projectId + "/memberships/" + membershipId,
+                "ADMIN_FRESH", csrf,
+                Map.of("revision", 1, "reason", "approved"), HttpStatus.OK);
         exchange(HttpMethod.GET, "/api/v1/admin/roles", "ADMIN", csrf, null, HttpStatus.OK);
         exchange(HttpMethod.GET, "/api/v1/admin/roles/" + roleId, "ADMIN", csrf, null, HttpStatus.OK);
         exchange(HttpMethod.PUT, "/api/v1/admin/roles/" + roleId + "/permissions", "ADMIN", csrf,
@@ -397,6 +435,8 @@ class IamAdminHttpSecurityWebTest {
     ) {
         UUID userId = UUID.randomUUID();
         UUID roleId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID membershipId = UUID.randomUUID();
         exchange(HttpMethod.GET, "/api/v1/admin/users", identity, csrf, null, expectedStatus);
         exchange(HttpMethod.POST, "/api/v1/admin/users", identity, csrf, createBody(), expectedStatus);
         exchange(HttpMethod.GET, "/api/v1/admin/users/" + userId, identity, csrf, null, expectedStatus);
@@ -409,6 +449,14 @@ class IamAdminHttpSecurityWebTest {
                 Map.of("reason", "test"), expectedStatus);
         exchange(HttpMethod.POST, "/api/v1/admin/users/" + userId + "/sessions/revoke", identity, csrf,
                 Map.of("reason", "test"), expectedStatus);
+        exchange(HttpMethod.GET, "/api/v1/admin/projects/" + projectId + "/memberships",
+                identity, csrf, null, expectedStatus);
+        exchange(HttpMethod.PUT,
+                "/api/v1/admin/projects/" + projectId + "/memberships/" + userId,
+                identity, csrf, Map.of("reason", "test"), expectedStatus);
+        exchange(HttpMethod.DELETE,
+                "/api/v1/admin/projects/" + projectId + "/memberships/" + membershipId,
+                identity, csrf, Map.of("revision", 1, "reason", "test"), expectedStatus);
         exchange(HttpMethod.GET, "/api/v1/admin/roles", identity, csrf, null, expectedStatus);
         exchange(HttpMethod.GET, "/api/v1/admin/roles/" + roleId, identity, csrf, null, expectedStatus);
         exchange(HttpMethod.PUT, "/api/v1/admin/roles/" + roleId + "/permissions", identity, csrf,

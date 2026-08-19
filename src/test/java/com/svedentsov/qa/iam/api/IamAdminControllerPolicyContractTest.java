@@ -55,4 +55,29 @@ class IamAdminControllerPolicyContractTest {
 
         assertThat(endpoint.getAnnotation(IamAdminPermission.class).freshAuthentication()).isTrue();
     }
+
+    @Test
+    void projectMembershipMutationsRequireFreshAuthentication() throws Exception {
+        Method grant = IamAdminController.class.getDeclaredMethod(
+                "grantProjectMembership",
+                java.util.UUID.class,
+                java.util.UUID.class,
+                GrantProjectMembershipRequest.class,
+                org.springframework.security.core.Authentication.class,
+                org.springframework.web.server.ServerWebExchange.class
+        );
+        Method revoke = IamAdminController.class.getDeclaredMethod(
+                "revokeProjectMembership",
+                java.util.UUID.class,
+                java.util.UUID.class,
+                RevokeProjectMembershipRequest.class,
+                org.springframework.security.core.Authentication.class,
+                org.springframework.web.server.ServerWebExchange.class
+        );
+
+        assertThat(grant.getAnnotation(IamAdminPermission.class).freshAuthentication())
+                .isTrue();
+        assertThat(revoke.getAnnotation(IamAdminPermission.class).freshAuthentication())
+                .isTrue();
+    }
 }

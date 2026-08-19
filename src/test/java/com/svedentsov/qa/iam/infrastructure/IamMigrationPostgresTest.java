@@ -37,7 +37,11 @@ class IamMigrationPostgresTest {
         createPreIamAsyncTaskTable();
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                // This class proves the bounded V411-V415 IAM bootstrap and
+                // legacy-identity maintenance contract. Current-head IAM behavior
+                // is covered by IamProvisioningPostgresTest in the same gate.
                 .baselineVersion("410")
+                .target("415")
                 .load();
         flyway.baseline();
         flyway.migrate();
@@ -70,7 +74,7 @@ class IamMigrationPostgresTest {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
             resetIamUsers(statement);
-            assertThat(scalar(statement, "SELECT count(*) FROM iam_permissions")).isEqualTo(29L);
+            assertThat(scalar(statement, "SELECT count(*) FROM iam_permissions")).isEqualTo(20L);
             assertThat(scalar(statement, "SELECT count(*) FROM iam_roles WHERE code IN ('ADMIN', 'USER')"))
                     .isEqualTo(2L);
             assertThat(scalar(statement, """

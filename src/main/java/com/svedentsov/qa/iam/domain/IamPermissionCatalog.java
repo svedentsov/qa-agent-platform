@@ -55,6 +55,22 @@ public final class IamPermissionCatalog {
             "PUSH_QUALITY_EVALUATOR_DELETE";
     public static final String PUSH_QUALITY_DICTIONARY_EDIT =
             "PUSH_QUALITY_DICTIONARY_EDIT";
+    public static final String PUSH_QUALITY_EVALUATION_READ =
+            "PUSH_QUALITY_EVALUATION_READ";
+    public static final String PUSH_QUALITY_ORACLE_READ =
+            "PUSH_QUALITY_ORACLE_READ";
+    public static final String PUSH_QUALITY_ANNOTATE =
+            "PUSH_QUALITY_ANNOTATE";
+    public static final String PUSH_QUALITY_ADJUDICATE =
+            "PUSH_QUALITY_ADJUDICATE";
+    public static final String PUSH_QUALITY_EVALUATOR_APPROVE =
+            "PUSH_QUALITY_EVALUATOR_APPROVE";
+    public static final String PUSH_QUALITY_EVALUATOR_APPROVE_OVERRIDE =
+            "PUSH_QUALITY_EVALUATOR_APPROVE_OVERRIDE";
+    public static final String PUSH_QUALITY_EVALUATION_POLICY_MANAGE =
+            "PUSH_QUALITY_EVALUATION_POLICY_MANAGE";
+    public static final String PUSH_QUALITY_GOLDEN_CURATE =
+            "PUSH_QUALITY_GOLDEN_CURATE";
 
     public static final String AGENTOPS_VIEW = "AGENTOPS_VIEW";
     public static final String AGENTOPS_MANAGE = "AGENTOPS_MANAGE";
@@ -249,6 +265,54 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ASSIGNABLE, true, 760,
                 PUSH_QUALITY_PROFILE_EDIT));
+        definitions.add(permission(PUSH_QUALITY_EVALUATION_READ, "PUSH_QUALITY",
+                "Просмотр качества push-проверок",
+                "Просмотр Matrix, динамики, метрик и системных рекомендаций без скрытого oracle.",
+                PermissionRiskLevel.LOW, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 770,
+                PLATFORM_USE));
+        definitions.add(permission(PUSH_QUALITY_ORACLE_READ, "PUSH_QUALITY",
+                "Просмотр oracle push-проверок",
+                "Просмотр held-out и adjudicated oracle с разрешёнными строками evidence.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 780,
+                PUSH_QUALITY_EVALUATION_READ));
+        definitions.add(permission(PUSH_QUALITY_ANNOTATE, "PUSH_QUALITY",
+                "Разметка production-выборок",
+                "Получение blind assignment и отправка собственного независимого vote.",
+                PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 790,
+                PUSH_QUALITY_EVALUATION_READ));
+        definitions.add(permission(PUSH_QUALITY_ADJUDICATE, "PUSH_QUALITY",
+                "Adjudication production-разметки",
+                "Просмотр расхождений после двух votes и отправка независимого adjudication.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 800,
+                PUSH_QUALITY_EVALUATION_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_APPROVE, "PUSH_QUALITY",
+                "Approval версий push-проверок",
+                "Финальный human verdict без возможности обхода hard gates.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 810,
+                PUSH_QUALITY_EVALUATION_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_APPROVE_OVERRIDE, "PUSH_QUALITY",
+                "Override soft-регрессии push-проверок",
+                "Обоснованный approval при soft regression; hard gates нельзя обойти.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 820,
+                PUSH_QUALITY_EVALUATOR_APPROVE));
+        definitions.add(permission(PUSH_QUALITY_EVALUATION_POLICY_MANAGE, "PUSH_QUALITY",
+                "Управление quality policy",
+                "Создание и публикация quality policy, pin и unpin golden baseline.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 830,
+                PUSH_QUALITY_EVALUATION_READ));
+        definitions.add(permission(PUSH_QUALITY_GOLDEN_CURATE, "PUSH_QUALITY",
+                "Подготовка Golden-набора push-проверок",
+                "Фиксация состава, независимого корпуса и публикация HELD_OUT Golden-набора после всех жёстких проверок.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 840,
+                PUSH_QUALITY_EVALUATION_READ));
         definitions.add(permission(AGENTOPS_VIEW, "AGENTOPS", "Просмотр AgentOps",
                 "Просмотр моделей, запусков и метрик AgentOps.", PermissionRiskLevel.LOW,
                 PermissionAudience.HUMAN, PermissionGrantPolicy.ASSIGNABLE, true, 300));

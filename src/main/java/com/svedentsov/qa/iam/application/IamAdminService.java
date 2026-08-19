@@ -2,8 +2,10 @@ package com.svedentsov.qa.iam.application;
 
 import com.svedentsov.qa.iam.api.CreateUserRequest;
 import com.svedentsov.qa.iam.api.DeleteUserRequest;
+import com.svedentsov.qa.iam.api.GrantProjectMembershipRequest;
 import com.svedentsov.qa.iam.api.IamAdminDtos;
 import com.svedentsov.qa.iam.api.IamApiException;
+import com.svedentsov.qa.iam.api.RevokeProjectMembershipRequest;
 import com.svedentsov.qa.iam.api.UpdateRolePermissionsRequest;
 import com.svedentsov.qa.iam.api.UpdateUserAccessRequest;
 import com.svedentsov.qa.iam.api.UpdateUserRequest;
@@ -479,6 +481,162 @@ public class IamAdminService {
                 .doOnSuccess(ignored -> revocations.revokeUser(userId));
     }
 
+    public Mono<List<IamAdminDtos.ProjectMembership>> listProjectMemberships(
+            UUID projectId,
+            boolean includeRevoked
+    ) {
+        return requireProject(projectId)
+                .then(adminRepository.findProjectMemberships(
+                        projectId, includeRevoked).collectList());
+    }
+
+    public Mono<IamAdminDtos.ProjectMembershipMutation> grantProjectMembership(
+            UUID projectId,
+            UUID userId,
+            GrantProjectMembershipRequest request,
+            Actor actor,
+            IamUserPrincipal principal
+    ) {
+        requireReason(request.reason(),
+                "Project membership grants require a reason.");
+        requireFresh(principal);
+        Instant now = Instant.now();
+        return requireProject(projectId)
+                .then(membershipTarget(userId))
+                .then(adminRepository.grantProjectMembership(
+                        projectId,
+                        userId,
+                        actor.userId(),
+                        request.reason().trim(),
+                        now
+                ))
+                .switchIfEmpty(Mono.error(conflict(
+                        "IAM_PROJECT_MEMBERSHIP_NOT_GRANTABLE",
+                        "The project membership cannot be granted."
+                )))
+                .flatMap(mutation -> mutation.changed()
+                        ? appendProjectMembershipAudit(
+                                "PROJECT_MEMBERSHIP_GRANTED",
+                                mutation.membership(),
+                                actor,
+                                request.reason(),
+                                true
+                        ).thenReturn(mutation)
+                        : Mono.just(mutation))
+                .as(transactions::transactional)
+                .onErrorMap(DataIntegrityViolationException.class, this::mapConstraint)
+                .doOnSuccess(mutation -> {
+                    if (mutation != null && mutation.changed()) {
+                        revocations.revokeUser(mutation.membership().userId());
+                    }
+                });
+    }
+
+    public Mono<IamAdminDtos.ProjectMembershipMutation> revokeProjectMembership(
+            UUID projectId,
+            UUID membershipId,
+            RevokeProjectMembershipRequest request,
+            Actor actor,
+            IamUserPrincipal principal
+    ) {
+        requireReason(request.reason(),
+                "Project membership revocation requires a reason.");
+        requireFresh(principal);
+        Instant now = Instant.now();
+        return requireProject(projectId)
+                .then(adminRepository.revokeProjectMembership(
+                        projectId,
+                        membershipId,
+                        request.revision(),
+                        actor.userId(),
+                        request.reason().trim(),
+                        now
+                ))
+                .switchIfEmpty(Mono.error(conflict(
+                        "IAM_PROJECT_MEMBERSHIP_VERSION_CONFLICT",
+                        "The project membership was changed or does not exist."
+                )))
+                .flatMap(mutation -> mutation.changed()
+                        ? appendProjectMembershipAudit(
+                                "PROJECT_MEMBERSHIP_REVOKED",
+                                mutation.membership(),
+                                actor,
+                                request.reason(),
+                                false
+                        ).thenReturn(mutation)
+                        : Mono.just(mutation))
+                .as(transactions::transactional)
+                .onErrorMap(DataIntegrityViolationException.class, this::mapConstraint)
+                .doOnSuccess(mutation -> {
+                    if (mutation != null && mutation.changed()) {
+                        revocations.revokeUser(mutation.membership().userId());
+                    }
+                });
+    }
+
+    private Mono<Void> appendProjectMembershipAudit(
+            String eventType,
+            IamAdminDtos.ProjectMembership membership,
+            Actor actor,
+            String reason,
+            boolean granted
+    ) {
+        String before = granted ? "ABSENT" : "ACTIVE";
+        String after = granted ? "ACTIVE" : "REVOKED";
+        IamAuditEvent legacyEvent = event(
+                eventType,
+                actor,
+                membership.id(),
+                membership.projectId() + ":" + membership.userId(),
+                reason,
+                Map.of(
+                        "projectId", membership.projectId().toString(),
+                        "userId", membership.userId().toString(),
+                        "before", Map.of("membership", before),
+                        "after", Map.of("membership", after)
+                )
+        );
+        return audit.appendReturningId(legacyEvent)
+                .flatMap(legacyAuditId -> granted
+                        ? canonicalAudit.projectMembershipGranted(
+                                legacyAuditId,
+                                membership.id(),
+                                membership.projectId(),
+                                membership.userId(),
+                                legacyEvent.occurredAt()
+                        )
+                        : canonicalAudit.projectMembershipRevoked(
+                                legacyAuditId,
+                                membership.id(),
+                                membership.projectId(),
+                                membership.userId(),
+                                legacyEvent.occurredAt()
+                        ));
+    }
+
+    private Mono<Void> requireProject(UUID projectId) {
+        if (projectId == null) {
+            return notFound("IAM_PROJECT_NOT_FOUND", "Project was not found.");
+        }
+        return adminRepository.projectExists(projectId)
+                .filter(Boolean.TRUE::equals)
+                .switchIfEmpty(notFound(
+                        "IAM_PROJECT_NOT_FOUND", "Project was not found."))
+                .then();
+    }
+
+    private Mono<IamUserRecord> membershipTarget(UUID userId) {
+        return identities.findById(userId)
+                .filter(user -> user.accountType() == IamAccountType.HUMAN)
+                .filter(user -> user.identitySource() == IamIdentitySource.LOCAL)
+                .filter(user -> user.status() == com.svedentsov.qa.iam.domain.IamUserStatus.ACTIVE)
+                .filter(IamUserRecord::interactiveLoginAllowed)
+                .switchIfEmpty(notFound(
+                        "IAM_PROJECT_MEMBERSHIP_TARGET_NOT_FOUND",
+                        "An active local human user was not found."
+                ));
+    }
+
     public Mono<List<IamAdminDtos.RoleSummary>> listRoles() {
         return adminRepository.findRoles().collectList();
     }
@@ -703,7 +861,12 @@ public class IamAdminService {
     ) {
         return new IamAuditEvent(
                 Instant.now(), type, "SUCCESS", actor.userId(), actor.username(), "HUMAN",
-                type.startsWith("ROLE_") ? "ROLE" : "USER", targetId, targetIdentifier,
+                type.startsWith("ROLE_")
+                        ? "ROLE"
+                        : type.startsWith("PROJECT_MEMBERSHIP_")
+                                ? "PROJECT_MEMBERSHIP"
+                                : "USER",
+                targetId, targetIdentifier,
                 reasonOrDefault(reason, type), actor.correlationId(), actor.remoteAddress(), metadata
         );
     }

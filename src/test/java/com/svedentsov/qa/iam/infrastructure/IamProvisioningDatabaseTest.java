@@ -13,16 +13,23 @@ import com.svedentsov.qa.iam.application.IamPasswordPolicy;
 import com.svedentsov.qa.iam.application.IamSelfService;
 import com.svedentsov.qa.iam.application.TemporaryCredentialGenerator;
 import com.svedentsov.qa.iam.api.CreateUserRequest;
+import com.svedentsov.qa.iam.api.GrantProjectMembershipRequest;
 import com.svedentsov.qa.iam.api.IamApiException;
 import com.svedentsov.qa.iam.api.IamAdminDtos;
+import com.svedentsov.qa.iam.api.RevokeProjectMembershipRequest;
 import com.svedentsov.qa.iam.api.UpdateUserAccessRequest;
 import com.svedentsov.qa.iam.api.UpdateUserRequest;
 import com.svedentsov.qa.iam.api.UpdateRolePermissionsRequest;
 import com.svedentsov.qa.iam.config.IamSecurityProperties;
 import com.svedentsov.qa.iam.domain.EffectivePermissionResolver;
 import com.svedentsov.qa.iam.security.DatabaseReactiveUserDetailsService;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationSnapshot;
 import com.svedentsov.qa.iam.security.IamUserPrincipal;
+import com.svedentsov.qa.iam.security.IamSecurityMetrics;
 import com.svedentsov.qa.iam.security.LocalAuthorizationRevocationBus;
+import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.r2dbc.spi.ConnectionFactories;
@@ -39,6 +46,7 @@ import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.Disposable;
@@ -57,14 +65,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static com.svedentsov.qa.audit.testing.AuditPostgresBaseline410Fixture.createSchedulerSourceTables;
+import static com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport.migrateAllPending;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class IamProvisioningPostgresTest {
 
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    private static final DockerImageName PGVECTOR_IMAGE = DockerImageName
+            .parse("pgvector/pgvector:pg16")
+            .asCompatibleSubstituteFor("postgres");
+
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
             .withDatabaseName("qa_agent_platform_iam_provisioning")
             .withUsername("qa")
             .withPassword("qa");
@@ -84,24 +96,12 @@ class IamProvisioningPostgresTest {
         postgres.start();
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
-            statement.execute("""
-                    CREATE TABLE async_tasks (
-                        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                        session_id UUID,
-                        status VARCHAR(50) NOT NULL,
-                        error_message TEXT,
-                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-                        updated_at TIMESTAMP WITH TIME ZONE NOT NULL
-                    )
-                    """);
-            createSchedulerSourceTables(statement);
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
         }
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .baselineVersion("410")
                 .load();
-        flyway.baseline();
-        flyway.migrate();
+        migrateAllPending(flyway);
 
         String r2dbcUrl = "r2dbc:postgresql://%s:%s@%s:%d/%s".formatted(
                 postgres.getUsername(), postgres.getPassword(), postgres.getHost(),
@@ -628,6 +628,208 @@ class IamProvisioningPostgresTest {
                         .then(auditRepository.countOlderThan(now.minus(90, java.time.temporal.ChronoUnit.DAYS))))
                 .expectNext(1L)
                 .verifyComplete();
+    }
+
+    @Test
+    @Order(6)
+    void durableProjectMembershipIsIdempotentAuditedRevocableAndRevalidated() {
+        IamUserPrincipal root = (IamUserPrincipal) detailsService
+                .findByUsername("root.admin").block();
+        assertThat(root).isNotNull();
+        IamAdminService.Actor actor = new IamAdminService.Actor(
+                root.userId(), root.getUsername(),
+                "project-membership-test", "127.0.0.1"
+        );
+        IamAdminDtos.CreatedUser created = asRoot(root, adminService.createUser(
+                new CreateUserRequest(
+                        "project.member",
+                        "Project Member",
+                        "project.member@example.test",
+                        "project membership test"
+                ),
+                actor
+        ));
+        assertThat(created).isNotNull();
+        UUID memberId = created.user().id();
+        long securityVersionBefore = identities.findById(memberId)
+                .block().securityVersion();
+        UUID projectId = UUID.randomUUID();
+        databaseClient.sql("""
+                        INSERT INTO test_case_projects (
+                            id, name, status, created_by, created_at, updated_at
+                        ) VALUES (
+                            :id, :name, 'ACTIVE', 'different-owner', now(), now()
+                        )
+                        """)
+                .bind("id", projectId)
+                .bind("name", "Membership test " + projectId)
+                .then()
+                .block();
+
+        AtomicReference<UUID> grantRevocation = new AtomicReference<>();
+        Disposable grantSubscription = revocations.nextFor(memberId)
+                .subscribe(grantRevocation::set);
+        IamAdminDtos.ProjectMembershipMutation granted;
+        try {
+            granted = asRoot(root, adminService.grantProjectMembership(
+                    projectId,
+                    memberId,
+                    new GrantProjectMembershipRequest("least privilege grant"),
+                    actor,
+                    root
+            ));
+        } finally {
+            grantSubscription.dispose();
+        }
+        assertThat(granted).isNotNull();
+        assertThat(granted.changed()).isTrue();
+        assertThat(granted.membership().active()).isTrue();
+        assertThat(granted.membership().revision()).isEqualTo(1L);
+        assertThat(grantRevocation).hasValue(memberId);
+
+        IamAdminDtos.ProjectMembershipMutation repeatedGrant = asRoot(
+                root,
+                adminService.grantProjectMembership(
+                        projectId,
+                        memberId,
+                        new GrantProjectMembershipRequest("idempotent retry"),
+                        actor,
+                        root
+                )
+        );
+        assertThat(repeatedGrant.changed()).isFalse();
+        assertThat(repeatedGrant.membership().id())
+                .isEqualTo(granted.membership().id());
+
+        IamUserPrincipal memberAfterGrant = (IamUserPrincipal) detailsService
+                .findByUsername("project.member").block();
+        assertThat(memberAfterGrant).isNotNull();
+        assertThat(memberAfterGrant.projectIds())
+                .containsExactly(projectId.toString());
+        assertThat(identities.hasProjectAccess(
+                memberId, memberAfterGrant.getUsername(), false, projectId).block())
+                .isTrue();
+
+        BackgroundAuthorizationService background =
+                new BackgroundAuthorizationService(
+                        identities,
+                        new IamSecurityProperties(),
+                        org.mockito.Mockito.mock(IamSecurityMetrics.class),
+                        revocations
+                );
+        BackgroundAuthorizationSnapshot queued = new BackgroundAuthorizationSnapshot(
+                memberId,
+                memberAfterGrant.authorizationStamp(),
+                "PLATFORM_USE",
+                AuthorizationResourceScope.project(projectId.toString()),
+                Instant.now()
+        );
+        StepVerifier.create(background.revalidate(queued)).verifyComplete();
+
+        assertThatThrownBy(() -> databaseClient.sql("""
+                        UPDATE project_memberships
+                           SET grant_reason = 'tampered'
+                         WHERE id = :id
+                        """)
+                .bind("id", granted.membership().id())
+                .then().block())
+                .hasMessageContaining("immutable");
+        assertThatThrownBy(() -> databaseClient.sql(
+                        "DELETE FROM project_memberships WHERE id = :id")
+                .bind("id", granted.membership().id())
+                .then().block())
+                .hasMessageContaining("append-only");
+
+        AtomicReference<UUID> revokeSignal = new AtomicReference<>();
+        Disposable revokeSubscription = revocations.nextFor(memberId)
+                .subscribe(revokeSignal::set);
+        IamAdminDtos.ProjectMembershipMutation revoked;
+        try {
+            revoked = asRoot(root, adminService.revokeProjectMembership(
+                    projectId,
+                    granted.membership().id(),
+                    new RevokeProjectMembershipRequest(
+                            granted.membership().revision(),
+                            "access no longer required"
+                    ),
+                    actor,
+                    root
+            ));
+        } finally {
+            revokeSubscription.dispose();
+        }
+        assertThat(revoked).isNotNull();
+        assertThat(revoked.changed()).isTrue();
+        assertThat(revoked.membership().active()).isFalse();
+        assertThat(revoked.membership().revision()).isEqualTo(2L);
+        assertThat(revokeSignal).hasValue(memberId);
+
+        StepVerifier.create(background.revalidate(queued))
+                .expectError(StaleBackgroundAuthorizationException.class)
+                .verify();
+        IamUserPrincipal memberAfterRevoke = (IamUserPrincipal) detailsService
+                .findByUsername("project.member").block();
+        assertThat(memberAfterRevoke).isNotNull();
+        assertThat(memberAfterRevoke.projectIds()).isEmpty();
+        assertThat(identities.findById(memberId).block().securityVersion())
+                .isEqualTo(securityVersionBefore + 2);
+
+        IamAdminDtos.ProjectMembershipMutation repeatedRevoke = asRoot(
+                root,
+                adminService.revokeProjectMembership(
+                        projectId,
+                        granted.membership().id(),
+                        new RevokeProjectMembershipRequest(
+                                granted.membership().revision(),
+                                "access no longer required"
+                        ),
+                        actor,
+                        root
+                )
+        );
+        assertThat(repeatedRevoke.changed()).isFalse();
+
+        assertThatThrownBy(() -> asRoot(
+                root,
+                adminService.revokeProjectMembership(
+                        projectId,
+                        granted.membership().id(),
+                        new RevokeProjectMembershipRequest(
+                                granted.membership().revision(),
+                                "different retry"
+                        ),
+                        actor,
+                        root
+                )
+        ))
+                .isInstanceOf(IamApiException.class)
+                .extracting(exception -> ((IamApiException) exception).code())
+                .isEqualTo("IAM_PROJECT_MEMBERSHIP_VERSION_CONFLICT");
+
+        List<String> membershipEvents = databaseClient.sql("""
+                        SELECT event_type
+                          FROM audit_events
+                         WHERE target_type = 'PROJECT_MEMBERSHIP'
+                           AND target_id = :membershipId
+                         ORDER BY event_type
+                        """)
+                .bind("membershipId", granted.membership().id().toString())
+                .map((row, metadata) -> row.get("event_type", String.class))
+                .all().collectList().block();
+        assertThat(membershipEvents).containsExactly(
+                "access.project.membership_granted",
+                "access.project.membership_revoked"
+        );
+        Long legacyEvents = databaseClient.sql("""
+                        SELECT count(*) AS total
+                          FROM iam_security_audit_events
+                         WHERE target_type = 'PROJECT_MEMBERSHIP'
+                           AND target_id = :membershipId
+                        """)
+                .bind("membershipId", granted.membership().id())
+                .map((row, metadata) -> row.get("total", Long.class))
+                .one().block();
+        assertThat(legacyEvents).isEqualTo(2L);
     }
 
     private static void installRejectingAuditTrigger() throws Exception {

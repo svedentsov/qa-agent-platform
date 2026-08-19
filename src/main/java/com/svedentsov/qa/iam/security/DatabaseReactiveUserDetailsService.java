@@ -44,8 +44,14 @@ public class DatabaseReactiveUserDetailsService implements ReactiveUserDetailsSe
             return Mono.empty();
         }
         return repository.findByLogin(normalized)
-                .flatMap(user -> repository.loadEffectiveAccess(user)
-                        .map(access -> {
+                .flatMap(user -> Mono.zip(
+                                repository.loadEffectiveAccess(user),
+                                repository.findActiveProjectIds(user.id())
+                                        .map(java.util.UUID::toString)
+                                        .collectList()
+                        )
+                        .map(parts -> {
+                            var access = parts.getT1();
                             LinkedHashSet<String> authorityCodes = new LinkedHashSet<>();
                             access.roles().forEach(role -> authorityCodes.add(role.authority()));
                             authorityCodes.addAll(access.permissions());
@@ -60,7 +66,8 @@ public class DatabaseReactiveUserDetailsService implements ReactiveUserDetailsSe
                                     access.permissions(),
                                     authorityCodes.stream()
                                             .<GrantedAuthority>map(SimpleGrantedAuthority::new)
-                                            .toList()
+                                            .toList(),
+                                    parts.getT2()
                             );
                         }));
     }

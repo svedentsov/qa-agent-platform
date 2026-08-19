@@ -44,6 +44,22 @@ public interface IamCanonicalAuditProducer {
             Set<String> afterPermissions
     );
 
+    Mono<Void> projectMembershipGranted(
+            UUID legacyAuditId,
+            UUID membershipId,
+            UUID projectId,
+            UUID userId,
+            Instant occurredAt
+    );
+
+    Mono<Void> projectMembershipRevoked(
+            UUID legacyAuditId,
+            UUID membershipId,
+            UUID projectId,
+            UUID userId,
+            Instant occurredAt
+    );
+
     Mono<Void> bootstrapCompleted(UUID legacyAuditId, UUID userId, Instant occurredAt);
 
     Mono<Void> recoveryCompleted(
@@ -102,6 +118,22 @@ public interface IamCanonicalAuditProducer {
             public Mono<Void> rolePermissionsReplaced(
                     UUID legacyAuditId, UUID roleId, Instant occurredAt,
                     Set<String> beforePermissions, Set<String> afterPermissions
+            ) {
+                return failure();
+            }
+
+            @Override
+            public Mono<Void> projectMembershipGranted(
+                    UUID legacyAuditId, UUID membershipId, UUID projectId,
+                    UUID userId, Instant occurredAt
+            ) {
+                return failure();
+            }
+
+            @Override
+            public Mono<Void> projectMembershipRevoked(
+                    UUID legacyAuditId, UUID membershipId, UUID projectId,
+                    UUID userId, Instant occurredAt
             ) {
                 return failure();
             }
