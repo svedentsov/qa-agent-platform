@@ -25,6 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport.migrateAllPending;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -54,6 +55,22 @@ class AgentRuntimeMigrationGateTest {
         // Deliberately no disabledWithoutDocker/assumption fallback: the explicit gate must fail
         // when Docker cannot be started instead of reporting a misleading successful skip.
         POSTGRES.start();
+        provisionExternalRuntimeRole();
+    }
+
+    private static void provisionExternalRuntimeRole() {
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(),
+                POSTGRES.getUsername(),
+                POSTGRES.getPassword()
+        ); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Could not provision the pre-Flyway qa_runtime role",
+                    exception
+            );
+        }
     }
 
     @AfterAll
@@ -82,9 +99,8 @@ class AgentRuntimeMigrationGateTest {
                 .locations("classpath:db/migration")
                 .load();
 
-        MigrateResult upgrade = flyway.migrate();
-        assertThat(upgrade.success).isTrue();
-        assertThat(upgrade.migrationsExecuted)
+        int upgradedMigrations = migrateAllPending(flyway);
+        assertThat(upgradedMigrations)
                 .as("an existing V330 database must execute every remaining migration")
                 .isPositive();
 
@@ -213,7 +229,7 @@ class AgentRuntimeMigrationGateTest {
             assertSuccessfulMigration(connection, "435", "Register manual knowledge pages as canonical sources");
             assertSuccessfulMigration(connection, "438", "Repair manual knowledge page source runtime execute");
             assertSuccessfulMigration(connection, "439", "Allow terminal turn message deletion");
-            assertLatestSuccessfulMigration(connection, "439");
+            assertLatestSuccessfulMigration(connection, "754");
             assertThat(publicTables(connection)).contains(
                     "orchestration_integrity_audit_runs",
                     "orchestration_integrity_audit_findings",

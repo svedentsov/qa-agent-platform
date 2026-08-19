@@ -65,8 +65,17 @@ class SourceToolContentRepositoryPostgresTest {
                         owner_id TEXT NOT NULL,
                         tenant_id TEXT,
                         project_id UUID,
+                        space_id UUID,
                         access_scope TEXT NOT NULL,
                         deleted_at TIMESTAMPTZ
+                    )
+                    """);
+            execute(connection, """
+                    CREATE TABLE knowledge_space_memberships (
+                        space_id UUID NOT NULL,
+                        user_id UUID NOT NULL,
+                        permission TEXT NOT NULL,
+                        revoked_at TIMESTAMPTZ
                     )
                     """);
             execute(connection, """

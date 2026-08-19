@@ -41,6 +41,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport.migrateAllPending;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -128,6 +129,9 @@ class AgentMetricCatalogContractPostgresTest {
     @BeforeAll
     static void loadCatalog() throws SQLException, IOException {
         POSTGRES.start();
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        }
         Flyway flyway = Flyway.configure()
                 .dataSource(
                         POSTGRES.getJdbcUrl(),
@@ -136,7 +140,7 @@ class AgentMetricCatalogContractPostgresTest {
                 )
                 .locations("classpath:db/migration")
                 .load();
-        assertThat(flyway.migrate().success).isTrue();
+        assertThat(migrateAllPending(flyway)).isPositive();
 
         try (Connection connection = connection()) {
             metrics = readMetrics(connection);

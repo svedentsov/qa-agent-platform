@@ -9,6 +9,7 @@ import com.svedentsov.qa.shared.task.BusySessionException;
 import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectedException;
 import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectionReason;
 import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
@@ -56,11 +57,21 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
 
         ProblemDetail problemDetail = createProblemDetailForException(ex);
         AssistantErrorCode errorCode = errorCode(ex, problemDetail.getStatus());
+        PushQualityFailure pushQualityFailure = pushQualityFailure(ex);
         String diagnosticReference = "http-error-" + UUID.randomUUID();
-        problemDetail.setProperty("code", errorCode.name());
+        problemDetail.setProperty(
+                "code",
+                pushQualityFailure == null
+                        ? errorCode.name()
+                        : pushQualityFailure.code()
+        );
         problemDetail.setProperty("category", errorCode.category());
         problemDetail.setProperty("retryable", errorCode.retryable());
         problemDetail.setProperty("diagnosticReference", diagnosticReference);
+        String correlationId = boundedCorrelationId(exchange);
+        if (correlationId != null) {
+            problemDetail.setProperty("correlationId", correlationId);
+        }
 
         if (problemDetail.getStatus() >= 500) {
             String jsonPath = jsonMappingPath(ex);
@@ -205,6 +216,23 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Сервис Ollama недоступен", "Сервис Ollama недоступен. Убедитесь, что Ollama запущен и доступен по адресу localhost:11434.");
         }
         return createProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера", "Произошла внутренняя ошибка сервера.");
+    }
+
+    private static PushQualityFailure pushQualityFailure(Throwable error) {
+        Throwable current = error;
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            if (current instanceof PushQualityFailure failure) return failure;
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    private static String boundedCorrelationId(ServerWebExchange exchange) {
+        String value = exchange.getRequest().getHeaders()
+                .getFirst("X-Correlation-Id");
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim();
+        return normalized.length() <= 128 ? normalized : null;
     }
 
     private ProblemDetail createProblemDetail(HttpStatusCode status, String title, String detail) {

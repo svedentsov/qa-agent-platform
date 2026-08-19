@@ -79,6 +79,7 @@ class AcceptedTurnBindingPostgresIntegrationTest {
             applyMigration(connection, V323);
             applyMigration(connection, V326);
             applyMigration(connection, V328);
+            createCurrentAclProjection(connection);
         }
 
         PostgresqlConnectionFactory factory = new PostgresqlConnectionFactory(
@@ -92,6 +93,53 @@ class AcceptedTurnBindingPostgresIntegrationTest {
         );
         database = DatabaseClient.create(factory);
         transactions = TransactionalOperator.create(new R2dbcTransactionManager(factory));
+    }
+
+    private static void createCurrentAclProjection(Connection connection) throws SQLException {
+        execute(connection, """
+                CREATE TABLE agent_source_grants (
+                    source_id UUID NOT NULL,
+                    grantee_user_id UUID NOT NULL,
+                    permission VARCHAR(16) NOT NULL,
+                    revoked_at TIMESTAMPTZ
+                )
+                """);
+        execute(connection, """
+                CREATE TABLE knowledge_space_memberships (
+                    space_id UUID NOT NULL,
+                    user_id UUID NOT NULL,
+                    permission VARCHAR(16) NOT NULL,
+                    revoked_at TIMESTAMPTZ
+                )
+                """);
+        execute(connection, """
+                CREATE FUNCTION agent_source_effective_reader_ids(requested_source_id UUID)
+                RETURNS JSONB
+                LANGUAGE sql
+                STABLE
+                AS $$
+                    SELECT COALESCE(
+                        jsonb_agg(reader.user_id::TEXT ORDER BY reader.user_id),
+                        '[]'::JSONB
+                    )
+                    FROM (
+                        SELECT grant_row.grantee_user_id AS user_id
+                        FROM agent_source_grants grant_row
+                        WHERE grant_row.source_id = requested_source_id
+                          AND grant_row.permission = 'READ'
+                          AND grant_row.revoked_at IS NULL
+                        UNION
+                        SELECT membership.user_id
+                        FROM agent_sources source
+                        JOIN knowledge_space_memberships membership
+                          ON membership.space_id = source.space_id
+                         AND membership.permission = 'READ'
+                         AND membership.revoked_at IS NULL
+                        WHERE source.source_id = requested_source_id
+                          AND source.deleted_at IS NULL
+                    ) reader
+                $$
+                """);
     }
 
     @Test

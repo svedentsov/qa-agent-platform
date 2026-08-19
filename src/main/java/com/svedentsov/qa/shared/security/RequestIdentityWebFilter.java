@@ -135,7 +135,7 @@ public class RequestIdentityWebFilter implements WebFilter {
                     principal.userId().toString(),
                     principal.roles(),
                     principal.permissions().stream().sorted().toList(),
-                    List.of(),
+                    principal.projectIds(),
                     List.of()
             );
         }

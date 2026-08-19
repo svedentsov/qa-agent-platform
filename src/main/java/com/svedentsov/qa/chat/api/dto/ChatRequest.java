@@ -14,11 +14,22 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.MAX_USER_MESSAGE_CHARACTERS;
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.USER_MESSAGE_TOO_LONG;
+
 @Schema(description = "DTO для запроса в чат")
 public record ChatRequest(
-        @Schema(description = "Сообщение от пользователя", requiredMode = Schema.RequiredMode.REQUIRED, example = "Привет, как дела?")
+        @Schema(
+                description = "Сообщение от пользователя",
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                example = "Привет, как дела?",
+                maxLength = MAX_USER_MESSAGE_CHARACTERS
+        )
         @NotBlank(message = "Сообщение не может быть пустым")
-        @Size(max = 4096, message = "Сообщение не должно превышать 4096 символов")
+        @Size(
+                max = MAX_USER_MESSAGE_CHARACTERS,
+                message = USER_MESSAGE_TOO_LONG
+        )
         String message,
 
         @Schema(description = "Опциональный ID сессии для продолжения диалога", example = "123e4567-e89b-12d3-a456-426614174000")

@@ -7,11 +7,17 @@ import com.svedentsov.qa.chat.api.dto.ChatRequest;
 import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.orchestration.validation.ValidRequestPayload;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.util.*;
+
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.CHAT_HISTORY_TOO_LONG;
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.MAX_CHAT_HISTORY_MESSAGES;
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.MAX_USER_MESSAGE_CHARACTERS;
+import static com.svedentsov.qa.assistant.contract.AssistantInputLimits.USER_MESSAGE_TOO_LONG;
 
 /**
  * Хранит компактный набор данных Universal Request, передаваемый внутри контура DTO универсального orchestration API.
@@ -19,8 +25,14 @@ import java.util.*;
 @Schema(description = "Универсальный объект передачи данных для запросов к ИИ-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
-    @Schema(description = "Основной запрос или инструкция от пользователя")
-    @Size(max = 4096)
+    @Schema(
+        description = "Основной запрос или инструкция от пользователя",
+        maxLength = MAX_USER_MESSAGE_CHARACTERS
+    )
+    @Size(
+        max = MAX_USER_MESSAGE_CHARACTERS,
+        message = USER_MESSAGE_TOO_LONG
+    )
     String query,
 
     @Schema(description = "Опциональный идентификатор сессии")
@@ -32,8 +44,13 @@ public record UniversalRequest(
     @Schema(description = "Опциональный дополнительный контекст")
     String context,
 
-    @Schema(description = "Опциональная история сообщений")
+    @ArraySchema(
+        arraySchema = @Schema(description = "До десяти сообщений, предшествующих текущему запросу"),
+        schema = @Schema(implementation = MessageDto.class),
+        maxItems = MAX_CHAT_HISTORY_MESSAGES
+    )
     @Valid
+    @Size(max = MAX_CHAT_HISTORY_MESSAGES, message = CHAT_HISTORY_TOO_LONG)
     List<MessageDto> history,
 
     @Schema(description = "Опциональные параметры для поиска по базе знаний")

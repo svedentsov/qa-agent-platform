@@ -44,7 +44,8 @@ class AgentChatBranchPostgresIntegrationTest {
             "/db/migration/V323__Create_agent_source_legacy_origin_lineage.sql",
             "/db/migration/V326__Create_agent_source_file_upload_receipts.sql",
             "/db/migration/V328__Create_agent_chat_branches_and_binding_guards.sql",
-            "/db/migration/V331__Persist_agent_chat_branch_turn_lineage.sql"
+            "/db/migration/V331__Persist_agent_chat_branch_turn_lineage.sql",
+            "/db/migration/V431__Support_exclusive_chat_prompt_edit_forks.sql"
     };
 
     @Container

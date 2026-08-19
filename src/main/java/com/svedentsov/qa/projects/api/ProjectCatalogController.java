@@ -1,5 +1,6 @@
 package com.svedentsov.qa.projects.api;
 
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.tms.api.dto.CreateProjectRequest;
 import com.svedentsov.qa.tms.api.dto.ProjectResponse;
 import com.svedentsov.qa.tms.application.service.ProjectService;
@@ -8,7 +9,6 @@ import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,11 +34,21 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/v1/projects")
-@RequiredArgsConstructor
 @Tag(name = "Projects", description = "Единый каталог проектов платформы")
 public class ProjectCatalogController {
 
+    private static final String PROJECT_SCOPE_POLICY = "PROJECT_CATALOG_SCOPE";
+
     private final ProjectService projectService;
+    private final ProjectAccessPolicy projectAccessPolicy;
+
+    public ProjectCatalogController(
+            ProjectService projectService,
+            ProjectAccessPolicy projectAccessPolicy
+    ) {
+        this.projectService = projectService;
+        this.projectAccessPolicy = projectAccessPolicy;
+    }
 
     @GetMapping
     @Operation(summary = "Получить проекты платформы")
@@ -54,17 +64,23 @@ public class ProjectCatalogController {
                         : projectService.getActiveProjects();
 
         String normalizedQuery = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
-        if (normalizedQuery.isEmpty()) {
-            return projects;
-        }
-
-        return projects.filter(project -> matches(project, normalizedQuery));
+        Flux<ProjectResponse> filtered = normalizedQuery.isEmpty()
+                ? projects
+                : projects.filter(project -> matches(project, normalizedQuery));
+        Flux<TestCaseProject> accessible = "ACTIVE".equals(normalizedStatus)
+                ? projectAccessPolicy.accessibleActiveProjects()
+                : projectAccessPolicy.accessibleProjects();
+        return accessible.map(TestCaseProject::getId)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet())
+                .flatMapMany(allowed -> filtered.filter(
+                        project -> allowed.contains(project.id())));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Получить проект платформы")
     public Mono<ProjectResponse> getProject(@PathVariable UUID id) {
-        return projectService.getProject(id);
+        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
+                .then(projectService.getProject(id));
     }
 
     @PostMapping
@@ -84,20 +100,23 @@ public class ProjectCatalogController {
             @Valid @RequestBody ProjectPatchRequest request,
             @CurrentUser String userName
     ) {
-        return projectService.patchProject(id, request, userName);
+        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
+                .then(projectService.patchProject(id, request, userName));
     }
 
     @PostMapping("/{id}/archive")
     @Operation(summary = "Архивировать проект")
     public Mono<ResponseEntity<Void>> archiveProject(@PathVariable UUID id) {
-        return projectService.archiveProject(id)
+        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
+                .then(projectService.archiveProject(id))
                 .thenReturn(ResponseEntity.noContent().build());
     }
 
     @PostMapping("/{id}/restore")
     @Operation(summary = "Восстановить проект")
     public Mono<ResponseEntity<Void>> restoreProject(@PathVariable UUID id) {
-        return projectService.unarchiveProject(id)
+        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
+                .then(projectService.unarchiveProject(id))
                 .thenReturn(ResponseEntity.noContent().build());
     }
 

@@ -52,7 +52,11 @@ class SourceRegistryRepositoryIntegrationTest {
     @BeforeEach
     void setUpSchema() {
         repository = new SourceRegistryRepository(databaseClient, new ObjectMapper());
+        databaseClient.sql("DROP FUNCTION IF EXISTS agent_source_effective_reader_ids(UUID)")
+                .then().block();
         databaseClient.sql("DROP TABLE IF EXISTS agent_session_artifact_bindings").then().block();
+        databaseClient.sql("DROP TABLE IF EXISTS knowledge_space_memberships").then().block();
+        databaseClient.sql("DROP TABLE IF EXISTS agent_source_grants").then().block();
         databaseClient.sql("DROP TABLE IF EXISTS agent_source_versions").then().block();
         databaseClient.sql("DROP TABLE IF EXISTS agent_sources").then().block();
         databaseClient.sql("DROP TABLE IF EXISTS chat_messages").then().block();
@@ -94,6 +98,50 @@ class SourceRegistryRepositoryIntegrationTest {
                     updated_at TIMESTAMPTZ NOT NULL,
                     deleted_at TIMESTAMPTZ
                 )
+                """).then().block();
+        databaseClient.sql("""
+                CREATE TABLE agent_source_grants (
+                    source_id UUID NOT NULL,
+                    grantee_user_id UUID NOT NULL,
+                    permission VARCHAR(16) NOT NULL,
+                    revoked_at TIMESTAMPTZ
+                )
+                """).then().block();
+        databaseClient.sql("""
+                CREATE TABLE knowledge_space_memberships (
+                    space_id UUID NOT NULL,
+                    user_id UUID NOT NULL,
+                    permission VARCHAR(16) NOT NULL,
+                    revoked_at TIMESTAMPTZ
+                )
+                """).then().block();
+        databaseClient.sql("""
+                CREATE FUNCTION agent_source_effective_reader_ids(requested_source_id UUID)
+                RETURNS JSONB
+                LANGUAGE sql
+                STABLE
+                AS $$
+                    SELECT COALESCE(
+                        jsonb_agg(reader.user_id::TEXT ORDER BY reader.user_id),
+                        '[]'::JSONB
+                    )
+                    FROM (
+                        SELECT grant_row.grantee_user_id AS user_id
+                        FROM agent_source_grants grant_row
+                        WHERE grant_row.source_id = requested_source_id
+                          AND grant_row.permission = 'READ'
+                          AND grant_row.revoked_at IS NULL
+                        UNION
+                        SELECT membership.user_id
+                        FROM agent_sources source
+                        JOIN knowledge_space_memberships membership
+                          ON membership.space_id = source.space_id
+                         AND membership.permission = 'READ'
+                         AND membership.revoked_at IS NULL
+                        WHERE source.source_id = requested_source_id
+                          AND source.deleted_at IS NULL
+                    ) reader
+                $$
                 """).then().block();
         databaseClient.sql("""
                 CREATE TABLE agent_source_versions (
