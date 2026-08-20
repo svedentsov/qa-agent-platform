@@ -96,7 +96,6 @@ public final class PushSemanticDeterministicVerificationProjector {
         List<DeterministicEvidenceHint> matching =
             PushSemanticDeterministicSignalEnricher.evidenceHints(
                     input.item().deterministicSignals(),
-                    input.item().locale(),
                     input.item().title(),
                     input.item().description()
                 ).stream()

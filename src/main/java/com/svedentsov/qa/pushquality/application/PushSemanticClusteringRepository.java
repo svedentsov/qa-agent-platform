@@ -28,6 +28,11 @@ public interface PushSemanticClusteringRepository {
         ProfileDocument document
     );
 
+    Mono<ClusteringReceipt> recordNotApplicable(
+        ClusteringStart start,
+        String reasonCode
+    );
+
     Mono<Set<String>> loadEmbeddedContentHashes(ClusteringStart start);
 
     Mono<Void> persistEmbeddings(

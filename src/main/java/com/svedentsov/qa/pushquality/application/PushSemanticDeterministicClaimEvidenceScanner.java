@@ -53,9 +53,6 @@ public final class PushSemanticDeterministicClaimEvidenceScanner {
             item,
             "item"
         );
-        if (!"ru-RU".equalsIgnoreCase(required.locale())) {
-            return List.of();
-        }
         List<ClaimEvidenceHint> hints = new ArrayList<>();
         scanField(
             hints,

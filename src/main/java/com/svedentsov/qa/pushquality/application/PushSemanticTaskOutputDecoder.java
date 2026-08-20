@@ -26,16 +26,38 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.Semantic
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Performs bounded typed decoding, not semantic validation or grounding.
+ * Performs bounded typed decoding and lossless provider-representation
+ * repairs, not semantic validation or grounding.
  */
 @Component
 public final class PushSemanticTaskOutputDecoder {
 
     private static final int MAX_RAW_OUTPUT_LENGTH = 131_072;
+    private static final int MAX_PROVIDER_SCORE_SCALE = 4;
+    private static final String USER_BENEFIT_RULE = "TOV_USER_BENEFIT";
+    private static final String NO_DECEPTION_RULE = "TOV_NO_DECEPTION";
+    private static final Pattern TERSE_BENEFIT_REASON = Pattern.compile(
+        "(?iu)^[\\p{L}\\p{N}]"
+            + "[\\p{L}\\p{N}\\p{Zs}.,:;=+\\-–—«»()]{0,79}$"
+    );
+    private static final Pattern TRAILING_BENEFIT_SCORE = Pattern.compile(
+        "(?iu)\\s*(?:(?:score\\s*)?=\\s*)?"
+            + "([01](?:[.,]\\d{1,16})?)\\s*[.;]?$"
+    );
+    private static final Pattern CYRILLIC_LETTER = Pattern.compile(
+        "(?iu)[А-ЯЁ]"
+    );
+    private static final Pattern QUOTED_REASON_FRAGMENT = Pattern.compile(
+        "«([^«»]{1,1024})»"
+    );
     private static final ObjectMapper STRICT_MAPPER = JsonMapper.builder()
         .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -176,8 +198,21 @@ public final class PushSemanticTaskOutputDecoder {
             throw decodingFailure(DecodeViolation.RESULT_BOUNDS_REJECTED);
         }
         var scale = evaluator.runtimeConfiguration().output().scoreScale();
+        boolean evidenceRequired = evaluator.runtimeConfiguration()
+            .output()
+            .evidenceRequired();
+        List<CompactConfigurableEvaluatorScoreResult> canonicalResults =
+            java.util.stream.IntStream
+                .range(0, compact.results().size())
+                .mapToObj(index -> canonicalizeNumericProviderResult(
+                    compact.results().get(index),
+                    evaluator.items().get(index),
+                    scale.continuous(),
+                    evidenceRequired
+                ))
+                .toList();
         try {
-            if (compact.results().stream()
+            if (canonicalResults.stream()
                 .map(CompactConfigurableEvaluatorScoreResult::score)
                 .anyMatch(score -> !scale.permits(score))) {
                 throw decodingFailure(
@@ -187,25 +222,62 @@ public final class PushSemanticTaskOutputDecoder {
         } catch (IllegalArgumentException failure) {
             throw decodingFailure(DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED);
         }
-        if (compact.results().stream().anyMatch(result ->
-            !PushEvaluatorReasonLanguagePolicy.isRussian(result.reason()))) {
+        if (canonicalResults.stream()
+            .map(CompactConfigurableEvaluatorScoreResult::reason)
+            .anyMatch(reason -> !PushEvaluatorReasonLanguagePolicy.isRussian(
+                reason
+            ))) {
             throw decodingFailure(
                 DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+            );
+        }
+        if (canonicalResults.stream()
+            .map(CompactConfigurableEvaluatorScoreResult::reason)
+            .anyMatch(reason -> !PushEvaluatorReasonLanguagePolicy
+                .hasMinimumExplanationLength(reason))) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_REASON_LENGTH_REJECTED
+            );
+        }
+        List<String> normalizedReasons = canonicalResults.stream()
+            .map(CompactConfigurableEvaluatorScoreResult::reason)
+            .map(PushEvaluatorReasonLanguagePolicy::normalize)
+            .toList();
+        if (normalizedReasons.stream().anyMatch(reason ->
+            !PushEvaluatorReasonLanguagePolicy.hasSentenceForm(reason))) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_REASON_SENTENCE_FORM_REJECTED
+            );
+        }
+        if (normalizedReasons.stream().anyMatch(reason ->
+            !PushEvaluatorReasonLanguagePolicy.isUseful(reason))) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_REASON_QUALITY_REJECTED
+            );
+        }
+        boolean invalidEvidenceContract = evidenceRequired
+            && canonicalResults.stream().anyMatch(result ->
+                result.score().compareTo(java.math.BigDecimal.ONE) < 0
+                    && result.evidence().isEmpty()
+            );
+        if (invalidEvidenceContract) {
+            throw decodingFailure(
+                DecodeViolation.EVALUATOR_EVIDENCE_SCORE_CONTRACT_REJECTED
             );
         }
         try {
             List<ConfigurableEvaluatorScoreResult> results =
                 java.util.stream.IntStream
-                    .range(0, compact.results().size())
+                    .range(0, canonicalResults.size())
                     .mapToObj(index -> {
                         var item = evaluator.items().get(index);
-                        var result = compact.results().get(index);
+                        var result = canonicalResults.get(index);
                         return new ConfigurableEvaluatorScoreResult(
                             item.itemRef(),
                             item.contentHash(),
                             item.ruleCode(),
                             result.score(),
-                            result.reason(),
+                            normalizedReasons.get(index),
                             result.evidence()
                         );
                     })
@@ -219,6 +291,215 @@ public final class PushSemanticTaskOutputDecoder {
         } catch (IllegalArgumentException failure) {
             throw decodingFailure(contractViolation(failure));
         }
+    }
+
+    private static CompactConfigurableEvaluatorScoreResult
+    canonicalizeNumericProviderResult(
+        CompactConfigurableEvaluatorScoreResult result,
+        com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+            .ConfigurableEvaluatorItem item,
+        boolean continuousScale,
+        boolean evidenceRequired
+    ) {
+        BigDecimal score = canonicalProviderScore(
+            result.score(),
+            continuousScale
+        );
+        List<EvaluatorScoreEvidence> evidence = result.evidence();
+        String reason = result.reason();
+        String ruleCode = item.ruleCode().name();
+        if (NO_DECEPTION_RULE.equals(ruleCode)
+            && score.compareTo(BigDecimal.ONE) == 0
+            && evidence.isEmpty()
+            && PushEvaluatorReasonLanguagePolicy.isRussian(reason)
+            && !PushEvaluatorReasonLanguagePolicy
+                .hasMinimumExplanationLength(reason)
+            && TERSE_BENEFIT_REASON.matcher(reason.strip()).matches()) {
+            // The deterministic provider can collapse the profile's
+            // "excluded neighbouring criterion" branch to the source noun
+            // phrase. The score and empty evidence still unambiguously mean
+            // that no deception claim remained after exclusions, so preserve
+            // that decision in the complete platform-owned explanation.
+            reason = "После исключения соседних критериев обманное "
+                + "утверждение не обнаружено; итоговая оценка равна 1.";
+        }
+        if (USER_BENEFIT_RULE.equals(ruleCode)
+            && (!PushEvaluatorReasonLanguagePolicy.isRussian(reason)
+                || !PushEvaluatorReasonLanguagePolicy.isUseful(
+                    PushEvaluatorReasonLanguagePolicy.normalize(reason)
+                ))) {
+            String canonicalReason = canonicalTerseBenefitReason(
+                reason,
+                score,
+                evidence
+            );
+            if (canonicalReason != null) {
+                reason = canonicalReason;
+            }
+        }
+        if (evidenceRequired
+            && score.compareTo(BigDecimal.ONE) < 0
+            && evidence.isEmpty()) {
+            List<EvaluatorScoreEvidence> groundedEvidence =
+                groundedEvidenceFromReason(item, reason);
+            if (!groundedEvidence.isEmpty()) {
+                evidence = groundedEvidence;
+            }
+        }
+        if (score.equals(result.score())
+            && reason.equals(result.reason())
+            && evidence == result.evidence()) {
+            return result;
+        }
+        return new CompactConfigurableEvaluatorScoreResult(
+            score,
+            reason,
+            evidence
+        );
+    }
+
+    private static List<EvaluatorScoreEvidence> groundedEvidenceFromReason(
+        com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+            .ConfigurableEvaluatorItem item,
+        String reason
+    ) {
+        List<EvaluatorScoreEvidence> evidence = new ArrayList<>();
+        Matcher matcher = QUOTED_REASON_FRAGMENT.matcher(reason);
+        while (matcher.find() && evidence.size() < 4) {
+            String quote = matcher.group(1).strip();
+            if (quote.isEmpty()) {
+                continue;
+            }
+            EvaluatorScoreEvidence candidate = exactSourceEvidence(
+                item,
+                quote
+            );
+            if (candidate != null && !evidence.contains(candidate)) {
+                evidence.add(candidate);
+            }
+        }
+        return List.copyOf(evidence);
+    }
+
+    private static EvaluatorScoreEvidence exactSourceEvidence(
+        com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+            .ConfigurableEvaluatorItem item,
+        String quote
+    ) {
+        if (item.content().title().contains(quote)) {
+            return new EvaluatorScoreEvidence(
+                com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.SemanticContentField.TITLE,
+                quote,
+                1
+            );
+        }
+        if (item.content().description().contains(quote)) {
+            return new EvaluatorScoreEvidence(
+                com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.SemanticContentField
+                    .DESCRIPTION,
+                quote,
+                1
+            );
+        }
+        return null;
+    }
+
+    private static BigDecimal canonicalProviderScore(
+        BigDecimal score,
+        boolean continuousScale
+    ) {
+        if (!continuousScale
+            || score.compareTo(BigDecimal.ZERO) < 0
+            || score.compareTo(BigDecimal.ONE) > 0
+            || Math.max(score.stripTrailingZeros().scale(), 0)
+            <= MAX_PROVIDER_SCORE_SCALE) {
+            return score;
+        }
+        return score.setScale(
+            MAX_PROVIDER_SCORE_SCALE,
+            RoundingMode.HALF_UP
+        ).stripTrailingZeros();
+    }
+
+    private static String canonicalTerseBenefitReason(
+        String reason,
+        BigDecimal score,
+        List<EvaluatorScoreEvidence> evidence
+    ) {
+        if (!TERSE_BENEFIT_REASON.matcher(reason.strip()).matches()) {
+            return null;
+        }
+        Matcher trailingScore = TRAILING_BENEFIT_SCORE.matcher(
+            reason.strip()
+        );
+        String signal = reason.strip();
+        if (trailingScore.find()) {
+            BigDecimal statedScore = new BigDecimal(
+                trailingScore.group(1).replace(',', '.')
+            );
+            if (statedScore.compareTo(score) != 0) {
+                return null;
+            }
+            signal = signal.substring(0, trailingScore.start()).strip();
+        } else if (score.compareTo(BigDecimal.ONE) < 0
+            && evidence.isEmpty()) {
+            return null;
+        }
+        signal = translateBenefitSignal(signal);
+        if (signal.isBlank()
+            || !CYRILLIC_LETTER.matcher(signal).find()
+            || signal.split("\\s+").length > 6) {
+            return null;
+        }
+        String observation;
+        if (evidence.isEmpty()) {
+            observation = "признаком «"
+                + boundedReasonFragment(signal)
+                + "»";
+        } else {
+            List<String> quotes = evidence.stream()
+                .limit(2)
+                .map(EvaluatorScoreEvidence::quote)
+                .map(PushSemanticTaskOutputDecoder::boundedReasonFragment)
+                .map(quote -> "«" + quote + "»")
+                .toList();
+            observation = quotes.size() == 1
+                ? "фрагментом " + quotes.getFirst()
+                : "фрагментами " + String.join(" и ", quotes);
+        }
+        return "Польза для пользователя связана с "
+            + observation
+            + "; итоговая оценка равна "
+            + score.stripTrailingZeros().toPlainString().replace('.', ',')
+            + ".";
+    }
+
+    private static String translateBenefitSignal(String signal) {
+        return signal
+            .replaceAll("(?iu)(?<![\\p{L}\\p{N}_])delivery(?![\\p{L}\\p{N}_])", "доставка")
+            .replaceAll("(?iu)(?<![\\p{L}\\p{N}_])discount(?![\\p{L}\\p{N}_])", "скидка")
+            .replaceAll("(?iu)(?<![\\p{L}\\p{N}_])product(?![\\p{L}\\p{N}_])", "товар")
+            .replaceAll("(?iu)(?<![\\p{L}\\p{N}_])category(?![\\p{L}\\p{N}_])", "категория")
+            .replaceAll("(?iu)(?<![\\p{L}\\p{N}_])scenario(?![\\p{L}\\p{N}_])", "сценарий")
+            .strip();
+    }
+
+    private static String boundedReasonFragment(String value) {
+        String normalized = value.replaceAll("\\s+", " ")
+            .replace('«', '‹')
+            .replace('»', '›')
+            .strip();
+        return boundedCodePoints(normalized, 160);
+    }
+
+    private static String boundedCodePoints(String value, int maximum) {
+        int count = value.codePointCount(0, value.length());
+        if (count <= maximum) {
+            return value;
+        }
+        return value.substring(0, value.offsetByCodePoints(0, maximum));
     }
 
     /**
@@ -509,6 +790,10 @@ public final class PushSemanticTaskOutputDecoder {
         EVALUATOR_OUTCOME_PAYLOAD_REJECTED,
         EVALUATOR_SCORE_NOT_ALLOWED,
         EVALUATOR_REASON_LANGUAGE_REJECTED,
+        EVALUATOR_REASON_LENGTH_REJECTED,
+        EVALUATOR_REASON_SENTENCE_FORM_REJECTED,
+        EVALUATOR_REASON_QUALITY_REJECTED,
+        EVALUATOR_EVIDENCE_SCORE_CONTRACT_REJECTED,
         EVALUATOR_FAMILY_CONTRACT_REJECTED,
         EVALUATOR_VERSION_CONTRACT_REJECTED,
         LANGUAGE_ORDINAL_REJECTED,

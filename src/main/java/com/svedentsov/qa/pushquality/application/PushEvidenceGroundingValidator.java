@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.text.Normalizer;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -17,7 +18,7 @@ import java.util.stream.Collectors;
 @Component
 public final class PushEvidenceGroundingValidator {
 
-    public static final String VERSION = "evidence-validator-v1";
+    public static final String VERSION = "evidence-validator-v2";
 
     public GroundedOutput validate(ValidatedOutput validated) {
         Objects.requireNonNull(validated, "validated");
@@ -32,7 +33,94 @@ public final class PushEvidenceGroundingValidator {
             );
             case FindingVerifyTaskInput verification -> validateVerificationInput(verification);
         }
-        return new GroundedOutput(validated);
+        boolean evidenceRequired = validated.input()
+            instanceof ConfigurableEvaluatorTaskInput evaluator
+            && evaluator.runtimeConfiguration().output().evidenceRequired();
+        PerfectScoreEvidenceNormalization normalization =
+            withoutSuperfluousPerfectScoreEvidence(
+                validated.output(),
+                evidenceRequired
+            );
+        return new GroundedOutput(
+            validated,
+            normalization.output(),
+            new NormalizationReceipt(
+                VERSION,
+                normalization.normalizedResultCount(),
+                normalization.removedEvidenceCount()
+            )
+        );
+    }
+
+    /**
+     * A perfect numeric score has no negative evidence to persist. Provider
+     * evidence is removed only after every quote has passed exact grounding,
+     * so a fabricated quote or occurrence still fails closed above.
+     */
+    private static PerfectScoreEvidenceNormalization
+    withoutSuperfluousPerfectScoreEvidence(
+        PushSemanticTaskOutput output,
+        boolean evidenceRequired
+    ) {
+        if (!evidenceRequired
+            || !(output instanceof ConfigurableEvaluatorScoreOutput numeric)) {
+            return new PerfectScoreEvidenceNormalization(output, 0, 0);
+        }
+        int normalizedResultCount = (int) numeric.results().stream()
+            .filter(result -> result.score().compareTo(
+                java.math.BigDecimal.ONE
+            ) == 0 && !result.evidence().isEmpty())
+            .count();
+        int removedEvidenceCount = numeric.results().stream()
+            .filter(result -> result.score().compareTo(
+                java.math.BigDecimal.ONE
+            ) == 0)
+            .mapToInt(result -> result.evidence().size())
+            .sum();
+        if (normalizedResultCount == 0) {
+            return new PerfectScoreEvidenceNormalization(output, 0, 0);
+        }
+        var results = numeric.results().stream()
+            .map(result -> result.score().compareTo(
+                java.math.BigDecimal.ONE
+            ) == 0 && !result.evidence().isEmpty()
+                ? new ConfigurableEvaluatorScoreResult(
+                    result.itemRef(),
+                    result.contentHash(),
+                    result.ruleCode(),
+                    result.score(),
+                    result.reason(),
+                    java.util.List.of()
+                )
+                : result)
+            .toList();
+        return new PerfectScoreEvidenceNormalization(
+            new ConfigurableEvaluatorScoreOutput(
+                numeric.schemaVersion(),
+                numeric.evaluatorGroup(),
+                numeric.evaluatorVersion(),
+                results
+            ),
+            normalizedResultCount,
+            removedEvidenceCount
+        );
+    }
+
+    private record PerfectScoreEvidenceNormalization(
+        PushSemanticTaskOutput output,
+        int normalizedResultCount,
+        int removedEvidenceCount
+    ) {
+
+        private PerfectScoreEvidenceNormalization {
+            Objects.requireNonNull(output, "output");
+            if (normalizedResultCount < 0
+                || removedEvidenceCount < normalizedResultCount) {
+                throw new IllegalArgumentException(
+                    "perfect-score evidence normalization is invalid"
+                );
+            }
+        }
     }
 
     private static void validateContent(
@@ -81,6 +169,11 @@ public final class PushEvidenceGroundingValidator {
                 ConfigurableEvaluatorItem::itemRef,
                 Function.identity()
             ));
+        Set<SemanticContentField> allowedEvidenceFields = Set.copyOf(
+            PushConfigurableEvaluatorEvidenceFields.declared(
+                input.runtimeConfiguration()
+            )
+        );
         switch (output) {
             case ConfigurableEvaluatorOutput evaluator -> evaluator.results()
                 .forEach(result -> {
@@ -93,6 +186,10 @@ public final class PushEvidenceGroundingValidator {
                         );
                     }
                     if (result.evidence() != null) {
+                        validateDeclaredField(
+                            allowedEvidenceFields,
+                            result.evidence().field()
+                        );
                         validateSpan(item.content(), result.evidence());
                     }
                 });
@@ -106,9 +203,13 @@ public final class PushEvidenceGroundingValidator {
                             GroundingViolation.ITEM_REFERENCE_UNKNOWN
                         );
                     }
-                    result.evidence().forEach(evidence ->
-                        validateQuote(item.content(), evidence)
-                    );
+                    result.evidence().forEach(evidence -> {
+                        validateDeclaredField(
+                            allowedEvidenceFields,
+                            evidence.field()
+                        );
+                        validateQuote(item.content(), evidence);
+                    });
                 });
             default -> throw rejected();
         }
@@ -155,10 +256,13 @@ public final class PushEvidenceGroundingValidator {
         SemanticContentItem item,
         EvidenceSpan evidence
     ) {
-        String source = switch (evidence.field()) {
-            case TITLE -> item.title();
-            case DESCRIPTION -> item.description();
-        };
+        String source = PushConfigurableEvaluatorEvidenceFields.source(
+            item,
+            evidence.field()
+        );
+        if (source == null) {
+            throw rejected(GroundingViolation.EVIDENCE_SOURCE_UNAVAILABLE);
+        }
         String normalized = Normalizer.normalize(
             source,
             Normalizer.Form.NFC
@@ -197,10 +301,13 @@ public final class PushEvidenceGroundingValidator {
         SemanticContentItem item,
         EvaluatorScoreEvidence evidence
     ) {
-        String source = switch (evidence.field()) {
-            case TITLE -> item.title();
-            case DESCRIPTION -> item.description();
-        };
+        String source = PushConfigurableEvaluatorEvidenceFields.source(
+            item,
+            evidence.field()
+        );
+        if (source == null) {
+            throw rejected(GroundingViolation.EVIDENCE_SOURCE_UNAVAILABLE);
+        }
         String normalizedSource = Normalizer.normalize(
             source,
             Normalizer.Form.NFC
@@ -242,6 +349,18 @@ public final class PushEvidenceGroundingValidator {
             + "_L" + sourceCodePoints;
     }
 
+    private static void validateDeclaredField(
+        Set<SemanticContentField> allowed,
+        SemanticContentField field
+    ) {
+        if (!allowed.contains(field)) {
+            throw rejected(
+                GroundingViolation.EVIDENCE_FIELD_NOT_DECLARED,
+                field.name()
+            );
+        }
+    }
+
     private static SemanticContentItem requiredItem(
         Map<String, SemanticContentItem> items,
         String itemRef
@@ -281,6 +400,8 @@ public final class PushEvidenceGroundingValidator {
         SPAN_EXCERPT_MISMATCH,
         QUOTE_NOT_NFC,
         QUOTE_OCCURRENCE_MISSING,
+        EVIDENCE_FIELD_NOT_DECLARED,
+        EVIDENCE_SOURCE_UNAVAILABLE,
         LITERAL_NOT_NFC,
         LITERAL_OUTSIDE_EVIDENCE
     }
@@ -342,13 +463,39 @@ public final class PushEvidenceGroundingValidator {
     public static final class GroundedOutput {
 
         private final ValidatedOutput validated;
+        private final PushSemanticTaskOutput output;
+        private final NormalizationReceipt normalizationReceipt;
 
-        private GroundedOutput(ValidatedOutput validated) {
+        private GroundedOutput(
+            ValidatedOutput validated,
+            PushSemanticTaskOutput output,
+            NormalizationReceipt normalizationReceipt
+        ) {
             this.validated = validated;
+            this.output = Objects.requireNonNull(output, "output");
+            this.normalizationReceipt = Objects.requireNonNull(
+                normalizationReceipt,
+                "normalizationReceipt"
+            );
         }
 
         public ValidatedOutput validated() {
             return validated;
+        }
+
+        /**
+         * Server-owned output safe for reducer, cache and persistence.
+         */
+        public PushSemanticTaskOutput output() {
+            return output;
+        }
+
+        public boolean perfectScoreEvidenceRemoved() {
+            return normalizationReceipt.normalizedResultCount() > 0;
+        }
+
+        public NormalizationReceipt normalizationReceipt() {
+            return normalizationReceipt;
         }
 
         @Override
@@ -356,7 +503,31 @@ public final class PushEvidenceGroundingValidator {
             return "GroundedOutput[semanticBatchId="
                 + validated.access().semanticBatchId()
                 + ", taskType=" + validated.access().taskType()
+                + ", normalizedPerfectScoreResults="
+                + normalizationReceipt.normalizedResultCount()
+                + ", removedEvidence="
+                + normalizationReceipt.removedEvidenceCount()
                 + ", evidence=[REDACTED_VALIDATED_SPANS]]";
+        }
+    }
+
+    /**
+     * Safe, content-free trace of post-grounding canonicalization.
+     */
+    public record NormalizationReceipt(
+        String validatorVersion,
+        int normalizedResultCount,
+        int removedEvidenceCount
+    ) {
+
+        public NormalizationReceipt {
+            if (!VERSION.equals(validatorVersion)
+                || normalizedResultCount < 0
+                || removedEvidenceCount < normalizedResultCount) {
+                throw new IllegalArgumentException(
+                    "grounding normalization receipt is invalid"
+                );
+            }
         }
     }
 }

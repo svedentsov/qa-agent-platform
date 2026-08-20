@@ -36,10 +36,25 @@ public final class PushSemanticProviderRequestFactory {
         SemanticTaskInput taskInput,
         ProfileTaskInstruction profileInstruction
     ) {
+        return create(
+            stageAttemptId,
+            taskInput,
+            profileInstruction,
+            1
+        );
+    }
+
+    public SecuredRequest create(
+        UUID stageAttemptId,
+        SemanticTaskInput taskInput,
+        ProfileTaskInstruction profileInstruction,
+        int attemptNumber
+    ) {
         PromptEnvelope prompt = prompts.create(
             Objects.requireNonNull(stageAttemptId, "stageAttemptId"),
             Objects.requireNonNull(taskInput, "taskInput"),
-            profileInstruction
+            profileInstruction,
+            attemptNumber
         );
         SemanticTaskType taskType = taskInput.taskType();
         var modelConfiguration = Objects.requireNonNull(

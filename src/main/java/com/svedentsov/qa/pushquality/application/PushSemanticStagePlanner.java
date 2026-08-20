@@ -29,7 +29,7 @@ import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.*;
 @Component
 public final class PushSemanticStagePlanner {
 
-    public static final String VERSION = "stage-planner-v11";
+    public static final String VERSION = "stage-planner-v12";
     public static final int MODEL_CONTEXT_TOKENS = PushSemanticTaskRuntimePolicy.DEFAULT_CONTEXT_TOKENS;
     public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = PushSemanticTaskRuntimePolicy.CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS;
     public static final int MAX_CONTENT_ITEMS_PER_CALL = 1;
@@ -154,9 +154,8 @@ public final class PushSemanticStagePlanner {
 
     /**
      * Plans stored configurable evaluators independently from the initial
-     * task order. One call contains exactly one evaluator, even when several
-     * selected evaluators share a metadata family. Every call is bound to one
-     * immutable evaluator version and one immutable content revision.
+     * task order. The default path keeps one immutable evaluator per call;
+     * an opt-in pre-planner may supply one exact two-to-eight evaluator set.
      */
     public StagePlan planConfigurableEvaluatorStages(
         PlanningContext context,
@@ -598,9 +597,25 @@ public final class PushSemanticStagePlanner {
                     .ruleCode().name()))
             .toList()) {
             Objects.requireNonNull(input, "evaluatorInput");
-            if (input.items().size() != 1) {
+            boolean shared = input.evaluatorVersion().matches(
+                "evaluator-set:[0-9a-f]{64}"
+            );
+            boolean validShared = shared
+                && input.items().size() >= 2
+                && input.items().size()
+                <= PushConfigurableEvaluatorSharedCallPlanner
+                    .MAX_EVALUATORS_PER_SHARED_CALL
+                && input.evaluatorVersion().substring(
+                    "evaluator-set:".length()
+                ).equals(input.promptSelectionDigest());
+            if (input.items().size() != 1 && !validShared) {
                 throw new IllegalArgumentException(
                     "One evaluator call must contain exactly one rule"
+                );
+            }
+            if (input.items().size() == 1 && shared) {
+                throw new IllegalArgumentException(
+                    "Shared evaluator call must contain at least two rules"
                 );
             }
             var sortedItems = input.items().stream()

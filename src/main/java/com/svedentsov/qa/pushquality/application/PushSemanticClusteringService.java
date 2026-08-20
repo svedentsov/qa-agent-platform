@@ -20,20 +20,32 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.Embe
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ProfileDocument;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ContentReference;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.RowClusterAssignment;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticCluster;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateAnalysis;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateRequest;
+import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Flux;
 import reactor.core.scheduler.Schedulers;
 
 import java.text.Normalizer;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -128,12 +140,13 @@ public final class PushSemanticClusteringService {
         );
         ClusteringProgress progress = new ClusteringProgress();
         return repository.start(start)
-            .then(embeddings.verifyRuntime(profile))
             .then(loadInputs(job, start, progress))
-            .flatMap(memberships -> analyzeAndPersist(
-                start,
-                memberships
-            ))
+            .flatMap(memberships -> memberships.isEmpty()
+                ? repository.recordNotApplicable(
+                    start,
+                    "SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE"
+                )
+                : analyzeAndPersist(start, memberships))
             .map(ClusteringOutcome::of)
             .onErrorResume(error -> repository.fail(
                     document,
@@ -178,18 +191,24 @@ public final class PushSemanticClusteringService {
                         "SEMANTIC_CLUSTERING_CORPUS_INCOMPLETE"
                     ));
                 }
-                return embedSource(
-                    start,
-                    context,
-                    corpus,
-                    tuple.getT3(),
-                    tuple.getT4(),
-                    progress
-                );
+                boolean hasEligibleRows = corpus.stream()
+                    .anyMatch(row -> row.userIdHmac() != null);
+                if (!hasEligibleRows) {
+                    return Mono.empty();
+                }
+                return embeddings.verifyRuntime(start.profile())
+                    .then(Mono.defer(() -> embedSource(
+                        start,
+                        context,
+                        corpus,
+                        tuple.getT3(),
+                        tuple.getT4(),
+                        progress
+                    )));
             })
             .then(repository.loadContentMemberships(start))
             .flatMap(memberships -> rowCount(memberships)
-                == start.totalRows()
+                == progress.eligibleRows
                 ? Mono.just(memberships)
                 : Mono.error(new IllegalStateException(
                 "SEMANTIC_CLUSTERING_EMBEDDING_COVERAGE_MISMATCH"
@@ -200,27 +219,126 @@ public final class PushSemanticClusteringService {
         ClusteringStart start,
         List<ContentMembership> memberships
     ) {
-        List<ContentReference> references = memberships.stream()
+        Map<String, List<ContentMembership>> bySubject = new TreeMap<>();
+        memberships.forEach(membership -> bySubject.computeIfAbsent(
+            membership.subjectKeyHmac(),
+            ignored -> new ArrayList<>()
+        ).add(membership));
+        return Flux.fromIterable(bySubject.entrySet())
+            .concatMap(entry -> analyzeSubject(start, entry))
+            .collectList()
+            .map(analyses -> mergeSubjectAnalyses(start, analyses))
+            .flatMap(analysis -> repository.complete(start, analysis));
+    }
+
+    private Mono<SubjectAnalysis> analyzeSubject(
+        ClusteringStart start,
+        Map.Entry<String, List<ContentMembership>> subject
+    ) {
+        List<ContentReference> references = subject.getValue().stream()
             .map(membership -> new ContentReference(
                 membership.contentHash(),
                 membership.rows()
             ))
             .toList();
-        SemanticDuplicateRequest request =
-            new SemanticDuplicateRequest(
-                start.projectId(),
-                start.runId(),
-                start.configFingerprint(),
-                start.inputFingerprint(),
-                start.profile().analyzerProfile(),
-                start.profile().candidatePageSize(),
-                references
-            );
+        SemanticDuplicateRequest request = new SemanticDuplicateRequest(
+            start.projectId(),
+            start.runId(),
+            start.configFingerprint(),
+            start.inputFingerprint(),
+            start.profile().analyzerProfile(),
+            start.profile().candidatePageSize(),
+            references
+        );
         return analyzer.analyze(request)
-            .flatMap(analysis -> repository.complete(
-                start,
+            .map(analysis -> new SubjectAnalysis(
+                subject.getKey(),
                 analysis
             ));
+    }
+
+    private static SemanticDuplicateAnalysis mergeSubjectAnalyses(
+        ClusteringStart start,
+        List<SubjectAnalysis> analyses
+    ) {
+        if (analyses.isEmpty()) {
+            throw new IllegalStateException(
+                "SEMANTIC_CLUSTERING_SUBJECT_SCOPE_EMPTY"
+            );
+        }
+        if (analyses.size() == 1) {
+            return analyses.get(0).analysis();
+        }
+        List<SemanticCluster> clusters = new ArrayList<>();
+        List<RowClusterAssignment> assignments = new ArrayList<>();
+        for (SubjectAnalysis subject : analyses) {
+            Map<UUID, UUID> clusterIds = new HashMap<>();
+            for (SemanticCluster cluster : subject.analysis().clusters()) {
+                UUID scopedId = PushStableIds.forFact(
+                    start.runId(),
+                    "subject-semantic-cluster:"
+                        + start.configFingerprint(),
+                    digest(subject.subjectKeyHmac(), cluster.clusterId().toString())
+                );
+                clusterIds.put(cluster.clusterId(), scopedId);
+                clusters.add(new SemanticCluster(
+                    scopedId,
+                    cluster.clusterSize(),
+                    cluster.uniqueContentCount(),
+                    cluster.semanticNearDuplicate(),
+                    cluster.contentHashes(),
+                    cluster.rows()
+                ));
+            }
+            subject.analysis().rowAssignments().forEach(assignment ->
+                assignments.add(new RowClusterAssignment(
+                    assignment.rowId(),
+                    assignment.rowNumber(),
+                    clusterIds.get(assignment.clusterId()),
+                    assignment.clusterSize(),
+                    assignment.semanticNearDuplicate()
+                ))
+            );
+        }
+        clusters.sort(Comparator.comparingInt(cluster ->
+            cluster.rows().get(0).rowNumber()));
+        assignments.sort(Comparator.comparingInt(
+            RowClusterAssignment::rowNumber
+        ));
+        SemanticDuplicateAnalysis first = analyses.get(0).analysis();
+        return new SemanticDuplicateAnalysis(
+            first.analysisVersion(),
+            first.candidateIndexVersion(),
+            first.embeddingVersion(),
+            first.thresholdVersion(),
+            first.similarityVerificationVersion(),
+            start.configFingerprint(),
+            start.inputFingerprint(),
+            digest(analyses.stream()
+                .flatMap(subject -> java.util.stream.Stream.of(
+                    subject.subjectKeyHmac(),
+                    subject.analysis().neighbourRequestFingerprint()
+                ))
+                .toArray(String[]::new)),
+            first.cosineThreshold(),
+            assignments.size(),
+            analyses.stream().mapToInt(value ->
+                value.analysis().uniqueContentCount()).sum(),
+            clusters.size(),
+            Math.toIntExact(clusters.stream()
+                .filter(SemanticCluster::semanticNearDuplicate)
+                .count()),
+            clusters.stream()
+                .filter(SemanticCluster::semanticNearDuplicate)
+                .mapToInt(SemanticCluster::clusterSize)
+                .sum(),
+            clusters.stream().mapToInt(SemanticCluster::clusterSize)
+                .max().orElseThrow(),
+            analyses.stream().mapToDouble(value ->
+                value.analysis().effectiveVariantCount()).sum(),
+            clusters,
+            assignments
+        );
     }
 
     private Mono<Void> embedSource(
@@ -249,7 +367,7 @@ public final class PushSemanticClusteringService {
                     start.runId(),
                     DefaultDataBufferFactory.sharedInstance
                 ),
-                context.columnMapping()
+                context.inputSchema().columnMapping()
             )
             .materialize()
             .concatMap(signal -> {
@@ -282,6 +400,9 @@ public final class PushSemanticClusteringService {
                                 + "SNAPSHOT_MISMATCH"
                         );
                     }
+                    if (snapshot.userIdHmac() == null) {
+                        return Mono.empty();
+                    }
                     progress.eligibleRows++;
                     return accumulator.accept(contentHash, content);
                 });
@@ -306,14 +427,10 @@ public final class PushSemanticClusteringService {
         AtomicBoolean correctionApplied
     ) {
         NormalizedContent content = new NormalizedContent(
-            Normalizer.normalize(
-                row.title(),
-                Normalizer.Form.NFC
-            ),
-            Normalizer.normalize(
-                row.description(),
-                Normalizer.Form.NFC
-            )
+            normalize(row.pushTitle()),
+            normalize(row.pushText()),
+            normalize(row.insightTitle()),
+            normalize(row.insightDescription())
         );
         SelectedCorrection correction = context.selectedCorrection();
         if (correction != null
@@ -325,6 +442,12 @@ public final class PushSemanticClusteringService {
             correctionApplied.set(true);
         }
         return content;
+    }
+
+    private static String normalize(String value) {
+        return value == null
+            ? null
+            : Normalizer.normalize(value, Normalizer.Form.NFC);
     }
 
     private Mono<Optional<NormalizedContent>> loadSelectedContent(
@@ -433,6 +556,25 @@ public final class PushSemanticClusteringService {
             + content.description();
     }
 
+    private static String digest(String... values) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String value : values) {
+                byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+                digest.update(ByteBuffer.allocate(Integer.BYTES)
+                    .putInt(bytes.length)
+                    .array());
+                digest.update(bytes);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                "Could not fingerprint subject-scoped clustering",
+                exception
+            );
+        }
+    }
+
     private static int rowCount(
         List<ContentMembership> memberships
     ) {
@@ -454,5 +596,11 @@ public final class PushSemanticClusteringService {
 
         private int eligibleRows;
         private int embeddedRows;
+    }
+
+    private record SubjectAnalysis(
+        String subjectKeyHmac,
+        SemanticDuplicateAnalysis analysis
+    ) {
     }
 }

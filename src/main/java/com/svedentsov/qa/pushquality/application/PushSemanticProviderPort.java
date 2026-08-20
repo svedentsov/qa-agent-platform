@@ -17,6 +17,17 @@ public interface PushSemanticProviderPort {
 
     Mono<String> execute(SecuredRequest request);
 
+    /**
+     * Stable server-owned provider identity used by durable telemetry.
+     *
+     * <p>A null value means that the adapter cannot prove its provider
+     * identity. Callers must preserve that state as unavailable and must not
+     * substitute a guessed provider.</p>
+     */
+    default String providerName() {
+        return null;
+    }
+
     enum Failure {
         UNAVAILABLE,
         TIMEOUT,

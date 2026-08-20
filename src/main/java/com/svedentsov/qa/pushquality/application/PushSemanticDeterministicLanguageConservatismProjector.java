@@ -2,16 +2,24 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -22,7 +30,38 @@ import java.util.stream.Collectors;
 @Component
 public final class PushSemanticDeterministicLanguageConservatismProjector {
 
-    public static final String VERSION = "push-semantic-deterministic-language-conservatism-v2";
+    public static final String VERSION = "push-semantic-deterministic-language-conservatism-v5";
+    private static final String RUSSIAN_LANGUAGE_PREFIX = "TOV_RUSSIAN_";
+    private static final String INSIGHT_RUSSIAN_LANGUAGE_PREFIX =
+        "INSIGHT_RUSSIAN_";
+    private static final Pattern QUOTED_FRAGMENT = Pattern.compile(
+        "(?:«|„|“|\")([^»“”\"]{1,200})(?:»|“|”|\")"
+    );
+    private static final Pattern CORRECTION_CUE = Pattern.compile(
+        "(?:ошиб|невер|некорр|норматив|должно\\s+быть|требует|"
+            + "исправ|замен|правильн)",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+    private static final Pattern CLAIMED_SOURCE_FRAGMENT = Pattern.compile(
+        "(?:слов(?:о|а|е|у|ом)|словоформ\\p{L}*|фраз\\p{L}*|"
+            + "сочетани\\p{L}*|фрагмент\\p{L}*|"
+            + "прилагательн\\p{L}*|существительн\\p{L}*|"
+            + "глагол\\p{L}*|предлог\\p{L}*|окончани\\p{L}*|"
+            + "форм\\p{L}*)\\s*[:–—-]?\\s*«([^»]{1,200})»",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+    private static final Pattern GENITIVE_AFTER_FOR = Pattern.compile(
+        "(?iu)(?<!\\p{L})для\\s+([\\p{L}-]+(?:ого|его))\\s+"
+            + "([\\p{L}-]+(?:а|я))(?!\\p{L})"
+    );
+    private static final Pattern COFFEE_NEUTER_CLAIM = Pattern.compile(
+        "(?iu)(?:кофе.{0,100}средн\\p{L}*\\s+род|"
+            + "средн\\p{L}*\\s+род.{0,100}кофе|"
+            + "[\\p{L}-]+(?:ое|ее)\\s+кофе)"
+    );
+    private static final String DISPROVED_REASON =
+        "Заявленный языковой дефект не подтверждён точной формой "
+            + "исходного текста.";
 
     public PushSemanticTaskOutput project(
         SemanticTaskInput input,
@@ -36,6 +75,11 @@ public final class PushSemanticDeterministicLanguageConservatismProjector {
             output,
             "output"
         );
+        if (requiredInput instanceof ConfigurableEvaluatorTaskInput evaluator
+            && requiredOutput instanceof ConfigurableEvaluatorScoreOutput
+            scores) {
+            return project(evaluator, scores);
+        }
         if (!(requiredInput instanceof ContentTaskInput content)
             || requiredInput.taskType()
             != SemanticTaskType.LANGUAGE_RELATION_EVALUATE
@@ -57,6 +101,183 @@ public final class PushSemanticDeterministicLanguageConservatismProjector {
                 ))
                 .toList()
         );
+    }
+
+    private static ConfigurableEvaluatorScoreOutput project(
+        ConfigurableEvaluatorTaskInput input,
+        ConfigurableEvaluatorScoreOutput output
+    ) {
+        Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
+            .collect(Collectors.toUnmodifiableMap(
+                ConfigurableEvaluatorItem::itemRef,
+                Function.identity()
+            ));
+        List<ConfigurableEvaluatorScoreResult> results = output.results()
+            .stream()
+            .map(result -> project(result, items.get(result.itemRef())))
+            .toList();
+        if (results.equals(output.results())) {
+            return output;
+        }
+        return new ConfigurableEvaluatorScoreOutput(
+            output.schemaVersion(),
+            output.evaluatorGroup(),
+            output.evaluatorVersion(),
+            results
+        );
+    }
+
+    private static ConfigurableEvaluatorScoreResult project(
+        ConfigurableEvaluatorScoreResult result,
+        ConfigurableEvaluatorItem item
+    ) {
+        if (item == null
+            || result.score().compareTo(BigDecimal.ONE) >= 0
+            || result.evidence().size() != 1
+            || !languageCorrectnessRule(result.ruleCode())
+            || !disprovedLanguageFinding(item, result)) {
+            return result;
+        }
+        return new ConfigurableEvaluatorScoreResult(
+            result.itemRef(),
+            result.contentHash(),
+            result.ruleCode(),
+            BigDecimal.ONE,
+            DISPROVED_REASON,
+            List.of()
+        );
+    }
+
+    private static boolean languageCorrectnessRule(
+        EvaluatorRuleCode ruleCode
+    ) {
+        return ruleCode.name().startsWith(RUSSIAN_LANGUAGE_PREFIX)
+            || ruleCode.name().startsWith(INSIGHT_RUSSIAN_LANGUAGE_PREFIX);
+    }
+
+    private static boolean disprovedLanguageFinding(
+        ConfigurableEvaluatorItem item,
+        ConfigurableEvaluatorScoreResult result
+    ) {
+        String reason = result.reason();
+        if (!CORRECTION_CUE.matcher(reason).find()) {
+            return false;
+        }
+        String source = configurableSource(item);
+        return repeatsIdenticalCorrection(reason)
+            || lowercasesFieldInitial(sourceFields(item), reason)
+            || claimsMissingSourceFragment(source, reason)
+            || misreadsGenitiveAfterFor(source, reason)
+            || assignsNeuterGenderToCoffee(source, reason);
+    }
+
+    private static boolean repeatsIdenticalCorrection(String reason) {
+        Set<String> quoted = new LinkedHashSet<>();
+        Matcher matcher = QUOTED_FRAGMENT.matcher(reason);
+        while (matcher.find()) {
+            String fragment = normalizeExact(matcher.group(1));
+            if (!quoted.add(fragment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean lowercasesFieldInitial(
+        List<String> fields,
+        String reason
+    ) {
+        List<String> quoted = new ArrayList<>();
+        Matcher matcher = QUOTED_FRAGMENT.matcher(reason);
+        while (matcher.find()) {
+            quoted.add(normalizeExact(matcher.group(1)));
+        }
+        for (int index = 0; index + 1 < quoted.size(); index++) {
+            String original = quoted.get(index);
+            String replacement = quoted.get(index + 1);
+            if (!original.isEmpty() && !replacement.isEmpty()
+                && !original.equals(replacement)
+                && original.equalsIgnoreCase(replacement)
+                && Character.isUpperCase(original.codePointAt(0))
+                && Character.isLowerCase(replacement.codePointAt(0))
+                && fields.stream().anyMatch(
+                field -> field.startsWith(original)
+            )) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean claimsMissingSourceFragment(
+        String source,
+        String reason
+    ) {
+        Matcher matcher = CLAIMED_SOURCE_FRAGMENT.matcher(reason);
+        while (matcher.find()) {
+            if (!source.contains(normalizeExact(matcher.group(1)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean misreadsGenitiveAfterFor(
+        String source,
+        String reason
+    ) {
+        String normalizedReason = reason.toLowerCase(java.util.Locale.ROOT);
+        if (!normalizedReason.contains("именительн")) {
+            return false;
+        }
+        Matcher matcher = GENITIVE_AFTER_FOR.matcher(source);
+        while (matcher.find()) {
+            if (normalizedReason.contains(
+                matcher.group(1).toLowerCase(java.util.Locale.ROOT)
+            )) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean assignsNeuterGenderToCoffee(
+        String source,
+        String reason
+    ) {
+        return Pattern.compile("(?iu)(?<!\\p{L})кофе(?!\\p{L})")
+            .matcher(source)
+            .find()
+            && COFFEE_NEUTER_CLAIM.matcher(reason).find();
+    }
+
+    private static String configurableSource(
+        ConfigurableEvaluatorItem item
+    ) {
+        return String.join("\n", sourceFields(item));
+    }
+
+    private static List<String> sourceFields(
+        ConfigurableEvaluatorItem item
+    ) {
+        if (item.ruleCode().name().startsWith(
+            INSIGHT_RUSSIAN_LANGUAGE_PREFIX
+        )) {
+            return List.of(
+                Objects.toString(item.content().insightTitle(), ""),
+                Objects.toString(item.content().insightDescription(), "")
+            );
+        }
+        return List.of(
+            Objects.toString(item.content().title(), ""),
+            Objects.toString(item.content().description(), "")
+        );
+    }
+
+    private static String normalizeExact(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFC)
+            .replace('\u00a0', ' ')
+            .strip();
     }
 
     private static LanguageItemResult project(

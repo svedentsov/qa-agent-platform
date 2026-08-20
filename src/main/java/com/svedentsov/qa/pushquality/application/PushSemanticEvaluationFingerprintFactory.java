@@ -30,7 +30,7 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
 @Component
 public final class PushSemanticEvaluationFingerprintFactory {
 
-    public static final String VERSION = "push-semantic-production-fingerprint-manifest-v1";
+    public static final String VERSION = "push-semantic-production-fingerprint-manifest-v2";
     private static final String TAXONOMY_VERSION = "push-semantic-output-taxonomy-v1";
     private final PushSemanticTaskContractRegistry taskContracts;
 
@@ -75,15 +75,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
         EnumMap<FingerprintComponent, String> values =
             new EnumMap<>(FingerprintComponent.class);
 
-        put(values, FingerprintComponent.LOCALE, item.locale());
-        put(values, FingerprintComponent.CAMPAIGN_TYPE,
-            item.campaignType());
-        put(values, FingerprintComponent.PLATFORM, "PUSH");
-        put(values, FingerprintComponent.PROVIDER, "CONFIG_BOUND");
-        put(values, FingerprintComponent.PLATFORM_PROFILE_VERSION,
-            item.platformProfileVersion());
-        put(values, FingerprintComponent.PROVIDER_PROFILE_VERSION,
-            item.platformProfileVersion());
         put(values, FingerprintComponent.CAMPAIGN_CONTEXT_FINGERPRINT,
             campaignContext(item));
         put(values, FingerprintComponent.TASK_INPUT_FINGERPRINT,
@@ -269,10 +260,10 @@ public final class PushSemanticEvaluationFingerprintFactory {
     }
 
     private static String campaignContext(SemanticContentItem item) {
-        StringBuilder canonical = new StringBuilder(VERSION)
-            .append('|').append(item.locale())
-            .append('|').append(item.campaignType())
-            .append('|').append(item.platformProfileVersion());
+        StringBuilder canonical = new StringBuilder(VERSION);
+        if (item.campaignContext() != null) {
+            canonical.append('|').append(item.campaignContext());
+        }
         item.deterministicSignals().stream()
             .sorted()
             .forEach(value -> canonical.append('|').append(value));

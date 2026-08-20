@@ -43,32 +43,25 @@ public final class PushSemanticDeterministicSignalEnricher {
 
     public static List<String> enrich(
         List<String> existing,
-        String locale,
         String title,
         String description
     ) {
         List<String> requiredExisting = List.copyOf(
             Objects.requireNonNull(existing, "existing")
         );
-        String normalizedLocale = Objects.requireNonNull(
-            locale,
-            "locale"
-        ).trim();
         String requiredTitle = requireContent(title);
         String requiredDescription = requireContent(description);
         Set<String> values = new LinkedHashSet<>(requiredExisting);
-        if ("ru-RU".equalsIgnoreCase(normalizedLocale)) {
-            if (UNRESOLVED_DEMONSTRATIVE_PATTERN
-                .matcher(requiredTitle).find()
-                || UNRESOLVED_DEMONSTRATIVE_PATTERN
-                .matcher(requiredDescription).find()) {
-                values.add(UNRESOLVED_DEMONSTRATIVE);
-            }
-            if (STARTED_PATTERN.matcher(requiredTitle).find()
-                && STARTS_LATER_PATTERN
-                .matcher(requiredDescription).find()) {
-                values.add(EXPLICIT_TEMPORAL_CONTRADICTION);
-            }
+        if (UNRESOLVED_DEMONSTRATIVE_PATTERN
+            .matcher(requiredTitle).find()
+            || UNRESOLVED_DEMONSTRATIVE_PATTERN
+            .matcher(requiredDescription).find()) {
+            values.add(UNRESOLVED_DEMONSTRATIVE);
+        }
+        if (STARTED_PATTERN.matcher(requiredTitle).find()
+            && STARTS_LATER_PATTERN
+            .matcher(requiredDescription).find()) {
+            values.add(EXPLICIT_TEMPORAL_CONTRADICTION);
         }
         if (values.size() > MAX_SIGNALS) {
             return requiredExisting;
@@ -78,22 +71,14 @@ public final class PushSemanticDeterministicSignalEnricher {
 
     public static List<DeterministicEvidenceHint> evidenceHints(
         List<String> signals,
-        String locale,
         String title,
         String description
     ) {
         List<String> requiredSignals = List.copyOf(
             Objects.requireNonNull(signals, "signals")
         );
-        String normalizedLocale = Objects.requireNonNull(
-            locale,
-            "locale"
-        ).trim();
         String requiredTitle = requireContent(title);
         String requiredDescription = requireContent(description);
-        if (!"ru-RU".equalsIgnoreCase(normalizedLocale)) {
-            return List.of();
-        }
         List<DeterministicEvidenceHint> result = new ArrayList<>();
         if (requiredSignals.contains(UNRESOLVED_DEMONSTRATIVE)) {
             Matcher titleMatch = UNRESOLVED_DEMONSTRATIVE_PATTERN

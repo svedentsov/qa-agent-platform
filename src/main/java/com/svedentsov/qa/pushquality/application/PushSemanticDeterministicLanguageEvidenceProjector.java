@@ -147,7 +147,6 @@ public final class PushSemanticDeterministicLanguageEvidenceProjector {
     ) {
         return PushSemanticDeterministicSignalEnricher.evidenceHints(
                 item.deterministicSignals(),
-                item.locale(),
                 item.title(),
                 item.description()
             ).stream()
@@ -160,10 +159,13 @@ public final class PushSemanticDeterministicLanguageEvidenceProjector {
         SemanticContentItem item,
         DeterministicEvidenceHint hint
     ) {
-        String source = switch (hint.field()) {
-            case TITLE -> item.title();
-            case DESCRIPTION -> item.description();
-        };
+        String source = PushConfigurableEvaluatorEvidenceFields.source(
+            item,
+            hint.field()
+        );
+        if (source == null) {
+            return null;
+        }
         String normalizedSource = Normalizer.normalize(
             source,
             Normalizer.Form.NFC

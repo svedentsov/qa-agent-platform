@@ -107,9 +107,28 @@ public final class PushSemanticProviderResponseGuard {
                 || !validTokenCounter(output)) {
                 return ProviderUsageTelemetry.unavailable();
             }
+            JsonNode inputDuration = root.get("prompt_eval_duration");
+            JsonNode outputDuration = root.get("eval_duration");
+            boolean timingsConfirmed = validDurationCounter(inputDuration)
+                && validDurationCounter(outputDuration);
+            JsonNode totalDuration = root.get("total_duration");
+            JsonNode loadDuration = root.get("load_duration");
+            boolean lifecycleTimingsConfirmed = timingsConfirmed
+                && validDurationCounter(totalDuration)
+                && validNonNegativeDurationCounter(loadDuration)
+                && totalDuration.asLong()
+                >= loadDuration.asLong()
+                + inputDuration.asLong()
+                + outputDuration.asLong();
             return ProviderUsageTelemetry.confirmed(
                 (int) input.asLong(),
-                (int) output.asLong()
+                (int) output.asLong(),
+                timingsConfirmed ? inputDuration.asLong() : 0L,
+                timingsConfirmed ? outputDuration.asLong() : 0L,
+                timingsConfirmed,
+                lifecycleTimingsConfirmed ? totalDuration.asLong() : 0L,
+                lifecycleTimingsConfirmed ? loadDuration.asLong() : 0L,
+                lifecycleTimingsConfirmed
             );
         } catch (ProviderResponseRejectedException ignored) {
             return ProviderUsageTelemetry.unavailable();
@@ -122,6 +141,20 @@ public final class PushSemanticProviderResponseGuard {
             && value.canConvertToLong()
             && value.asLong() >= 0
             && value.asLong() <= Integer.MAX_VALUE;
+    }
+
+    private static boolean validDurationCounter(JsonNode value) {
+        return value != null
+            && value.isIntegralNumber()
+            && value.canConvertToLong()
+            && value.asLong() > 0;
+    }
+
+    private static boolean validNonNegativeDurationCounter(JsonNode value) {
+        return value != null
+            && value.isIntegralNumber()
+            && value.canConvertToLong()
+            && value.asLong() >= 0;
     }
 
     public GuardedStructuredOutput inspectPinnedOllama(
@@ -499,14 +532,41 @@ public final class PushSemanticProviderResponseGuard {
     public record ProviderUsageTelemetry(
         int inputTokens,
         int outputTokens,
-        boolean confirmed
+        long inputProcessingNanos,
+        long outputProcessingNanos,
+        boolean confirmed,
+        boolean timingsConfirmed,
+        long providerTotalDurationNanos,
+        long providerLoadDurationNanos,
+        boolean lifecycleTimingsConfirmed
     ) {
 
         public ProviderUsageTelemetry {
             if (inputTokens < 0
                 || outputTokens < 0
-                || !confirmed
-                && (inputTokens != 0 || outputTokens != 0)) {
+                || inputProcessingNanos < 0
+                || outputProcessingNanos < 0
+                || providerTotalDurationNanos < 0
+                || providerLoadDurationNanos < 0
+                || (!confirmed
+                && (inputTokens != 0 || outputTokens != 0))
+                || (!timingsConfirmed
+                && (inputProcessingNanos != 0
+                    || outputProcessingNanos != 0))
+                || (timingsConfirmed && !confirmed)
+                || (timingsConfirmed
+                && (inputProcessingNanos == 0
+                    || outputProcessingNanos == 0))
+                || (!lifecycleTimingsConfirmed
+                && (providerTotalDurationNanos != 0
+                    || providerLoadDurationNanos != 0))
+                || (lifecycleTimingsConfirmed && !timingsConfirmed)
+                || (lifecycleTimingsConfirmed
+                && (providerTotalDurationNanos == 0
+                    || providerTotalDurationNanos
+                    < providerLoadDurationNanos
+                    + inputProcessingNanos
+                    + outputProcessingNanos))) {
                 throw new IllegalArgumentException(
                     "semantic provider usage telemetry is invalid"
                 );
@@ -520,12 +580,71 @@ public final class PushSemanticProviderResponseGuard {
             return new ProviderUsageTelemetry(
                 inputTokens,
                 outputTokens,
-                true
+                0,
+                0,
+                true,
+                false,
+                0,
+                0,
+                false
+            );
+        }
+
+        public static ProviderUsageTelemetry confirmed(
+            int inputTokens,
+            int outputTokens,
+            long inputProcessingNanos,
+            long outputProcessingNanos,
+            boolean timingsConfirmed
+        ) {
+            return new ProviderUsageTelemetry(
+                inputTokens,
+                outputTokens,
+                inputProcessingNanos,
+                outputProcessingNanos,
+                true,
+                timingsConfirmed,
+                0,
+                0,
+                false
+            );
+        }
+
+        public static ProviderUsageTelemetry confirmed(
+            int inputTokens,
+            int outputTokens,
+            long inputProcessingNanos,
+            long outputProcessingNanos,
+            boolean timingsConfirmed,
+            long providerTotalDurationNanos,
+            long providerLoadDurationNanos,
+            boolean lifecycleTimingsConfirmed
+        ) {
+            return new ProviderUsageTelemetry(
+                inputTokens,
+                outputTokens,
+                inputProcessingNanos,
+                outputProcessingNanos,
+                true,
+                timingsConfirmed,
+                providerTotalDurationNanos,
+                providerLoadDurationNanos,
+                lifecycleTimingsConfirmed
             );
         }
 
         public static ProviderUsageTelemetry unavailable() {
-            return new ProviderUsageTelemetry(0, 0, false);
+            return new ProviderUsageTelemetry(
+                0,
+                0,
+                0,
+                0,
+                false,
+                false,
+                0,
+                0,
+                false
+            );
         }
     }
 }

@@ -18,8 +18,7 @@ public final class PushSemanticBatchSanitizer {
 
     private static final Set<String> SENSITIVE_SIGNALS = Set.of(
         PushConfirmedPiiRule.CODE,
-        PushSecretExposureRule.CODE,
-        PushRecipientIdLeakageRule.CODE
+        PushSecretExposureRule.CODE
     );
     private static final Pattern EMAIL = Pattern.compile(
         "(?iu)[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}"

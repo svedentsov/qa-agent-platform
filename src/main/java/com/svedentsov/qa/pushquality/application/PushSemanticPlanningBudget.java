@@ -21,7 +21,7 @@ import java.util.Set;
 public final class PushSemanticPlanningBudget {
 
     public static final String RUN_BUDGET_POLICY_VERSION =
-        "profile-snapshot-run-budget-v1";
+        "profile-snapshot-run-budget-v2";
 
     public static final int MAX_CALLS_PER_ROW = 19;
     public static final int MAX_TOKENS_PER_ROW = 32_000;
@@ -87,7 +87,7 @@ public final class PushSemanticPlanningBudget {
      * Creates a plan-bounded budget from the immutable run snapshot.
      *
      * <p>Each configured evaluator is executed independently and can consume
-     * one bounded retry. Multiplying that exact evaluator cardinality by the
+     * two bounded retries. Multiplying that exact evaluator cardinality by the
      * frozen row count prevents a legitimate full-file audit from being
      * starved by a fixed global constant while preserving per-row, token and
      * provider-timeout bounds.</p>

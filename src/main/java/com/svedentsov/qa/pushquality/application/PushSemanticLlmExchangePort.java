@@ -39,11 +39,19 @@ public interface PushSemanticLlmExchangePort {
         UUID runId,
         UUID semanticBatchId,
         String taskType,
+        String providerName,
         String modelName,
         String promptVersion,
         String requestText,
         String responseText,
-        String unavailableReason
+        String unavailableReason,
+        boolean tokenUsageConfirmed,
+        Integer inputTokens,
+        Integer outputTokens,
+        Long inputProcessingNanos,
+        Long outputProcessingNanos,
+        Long providerTotalDurationNanos,
+        Long providerLoadDurationNanos
     ) {
         public Exchange {
             Objects.requireNonNull(attemptId, "attemptId");
@@ -51,6 +59,13 @@ public interface PushSemanticLlmExchangePort {
             Objects.requireNonNull(runId, "runId");
             Objects.requireNonNull(semanticBatchId, "semanticBatchId");
             taskType = required(taskType, "taskType", 80);
+            if (providerName != null) {
+                providerName = required(
+                    providerName,
+                    "providerName",
+                    120
+                );
+            }
             modelName = required(modelName, "modelName", 160);
             promptVersion = required(promptVersion, "promptVersion", 160);
             requestText = required(requestText, "requestText", 1_048_576);
@@ -72,6 +87,107 @@ public interface PushSemanticLlmExchangePort {
                     "unavailableReason is invalid"
                 );
             }
+            if (tokenUsageConfirmed
+                != (inputTokens != null && outputTokens != null)
+                || inputTokens != null
+                && (inputTokens < 0 || outputTokens < 0)) {
+                throw new IllegalArgumentException(
+                    "token usage telemetry is invalid"
+                );
+            }
+            if ((inputProcessingNanos == null)
+                != (outputProcessingNanos == null)
+                || inputProcessingNanos != null
+                && (inputProcessingNanos <= 0
+                    || outputProcessingNanos <= 0)) {
+                throw new IllegalArgumentException(
+                    "directional processing telemetry is invalid"
+                );
+            }
+            if ((providerTotalDurationNanos == null)
+                != (providerLoadDurationNanos == null)
+                || providerTotalDurationNanos != null
+                && (inputProcessingNanos == null
+                    || providerTotalDurationNanos <= 0
+                    || providerLoadDurationNanos < 0
+                    || providerTotalDurationNanos
+                    < providerLoadDurationNanos
+                    + inputProcessingNanos
+                    + outputProcessingNanos)) {
+                throw new IllegalArgumentException(
+                    "provider lifecycle telemetry is invalid"
+                );
+            }
+        }
+
+        public Exchange(
+            UUID attemptId,
+            UUID projectId,
+            UUID runId,
+            UUID semanticBatchId,
+            String taskType,
+            String modelName,
+            String promptVersion,
+            String requestText,
+            String responseText,
+            String unavailableReason
+        ) {
+            this(
+                attemptId,
+                projectId,
+                runId,
+                semanticBatchId,
+                taskType,
+                null,
+                modelName,
+                promptVersion,
+                requestText,
+                responseText,
+                unavailableReason,
+                false,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+
+        public Exchange(
+            UUID attemptId,
+            UUID projectId,
+            UUID runId,
+            UUID semanticBatchId,
+            String taskType,
+            String modelName,
+            String promptVersion,
+            String requestText,
+            String responseText,
+            String unavailableReason,
+            Long inputProcessingNanos,
+            Long outputProcessingNanos
+        ) {
+            this(
+                attemptId,
+                projectId,
+                runId,
+                semanticBatchId,
+                taskType,
+                null,
+                modelName,
+                promptVersion,
+                requestText,
+                responseText,
+                unavailableReason,
+                false,
+                null,
+                null,
+                inputProcessingNanos,
+                outputProcessingNanos,
+                null,
+                null
+            );
         }
 
         private static String required(

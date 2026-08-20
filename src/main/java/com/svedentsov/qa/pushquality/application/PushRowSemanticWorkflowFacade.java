@@ -224,20 +224,14 @@ public final class PushRowSemanticWorkflowFacade {
                             decision
                         ));
                 });
-        }).onErrorResume(error -> {
+        }).doOnError(error ->
             LOGGER.warn(
                 "Evaluator runtime preparation failed for run {} and row evaluation {}",
                 job.sourceRunId(),
                 job.rowEvaluationId(),
                 error
-            );
-            return Mono.just(unavailable(
-                job,
-                profile,
-                null,
-                RUNTIME_UNAVAILABLE
-            ));
-        });
+            )
+        );
     }
 
     private Mono<SemanticCompletion> evaluate(
@@ -288,19 +282,17 @@ public final class PushRowSemanticWorkflowFacade {
         SemanticContentItem item = new SemanticContentItem(
             job.rowEvaluationId().toString(),
             job.contentHash(),
-            job.locale(),
-            job.campaignType(),
-            job.platformProfileVersion(),
             content.title(),
             content.description(),
             PushSemanticDeterministicSignalEnricher.enrich(
                 deterministicSignals(deterministicFindings),
-                job.locale(),
                 content.title(),
                 content.description()
             ),
             referenceEvidence,
-            job.campaignContext()
+            job.campaignContext(),
+            content.hasInsight() ? content.insightTitle() : null,
+            content.hasInsight() ? content.insightDescription() : null
         );
         return new EvaluationCommand(
             job.projectId(),
@@ -314,7 +306,8 @@ public final class PushRowSemanticWorkflowFacade {
             job.semanticCachePolicy(),
             job.evaluationSubjectType(),
             job.evaluationSubjectId(),
-            plan
+            plan,
+            publication
         );
     }
 

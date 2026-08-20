@@ -37,7 +37,7 @@ import java.util.Set;
 public final class PushSemanticOutputSchemaRegistry {
 
     public static final String CONFIGURABLE_EVALUATOR_SCOPED_SCHEMA_VERSION =
-        "push-configurable-evaluator-scoped-provider-schema-v3";
+        "push-configurable-evaluator-scoped-provider-schema-v4";
 
     private static final String JSON_SCHEMA_DIALECT =
         "https://json-schema.org/draft/2020-12/schema";
@@ -509,31 +509,41 @@ public final class PushSemanticOutputSchemaRegistry {
     }
 
     private static Map<String, Object> configurableEvaluatorScoreResult() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("itemRef", reference());
+        properties.put("contentHash", sha256());
+        properties.put("ruleCode", machineCode(120));
+        properties.put("reason", russianReason());
+        properties.put(
+            "evidence",
+            array(scoreEvidence(List.of(SemanticContentField.values())), 0, 4)
+        );
+        properties.put("score", decimal(0, 1));
         return object(
-            Map.of(
-                "itemRef", reference(),
-                "contentHash", sha256(),
-                "ruleCode", machineCode(120),
-                "score", decimal(0, 1),
-                "reason", russianReason(),
-                "evidence", array(scoreEvidence(), 0, 4)
-            ),
+            properties,
             "itemRef",
             "contentHash",
             "ruleCode",
-            "score",
             "reason",
-            "evidence"
+            "evidence",
+            "score"
         );
     }
 
-    private static Map<String, Object> scoreEvidence() {
+    private static Map<String, Object> scoreEvidence(
+        List<SemanticContentField> allowedFields
+    ) {
+        List<SemanticContentField> fields = List.copyOf(allowedFields);
+        if (fields.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Score evidence fields must be non-empty"
+            );
+        }
         return object(
             Map.of(
-                "field", Map.of(
-                    "type", "string",
-                    "enum", List.of("title", "description")
-                ),
+                "field", enumStrings(fields.toArray(
+                    SemanticContentField[]::new
+                )),
                 "quote", string(1, 1_024),
                 "occurrence", integer(1, 32)
             ),
@@ -562,13 +572,18 @@ public final class PushSemanticOutputSchemaRegistry {
         ConfigurableEvaluatorTaskInput input
     ) {
         var scale = input.runtimeConfiguration().output().scoreScale();
+        List<SemanticContentField> evidenceFields =
+            PushConfigurableEvaluatorEvidenceFields.requireDeclared(
+                input.runtimeConfiguration()
+            );
         return object(
             Map.of(
                 "results", tupleArray(input.items().stream()
                     .map(item -> compactConfigurableEvaluatorScoreResult(
                         scale,
                         input.runtimeConfiguration().output()
-                            .evidenceRequired()
+                            .evidenceRequired(),
+                        evidenceFields
                     ))
                     .toList())
             ),
@@ -578,60 +593,54 @@ public final class PushSemanticOutputSchemaRegistry {
 
     private static Map<String, Object> compactConfigurableEvaluatorScoreResult(
         com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale,
-        boolean evidenceRequired
+        boolean evidenceRequired,
+        List<SemanticContentField> evidenceFields
     ) {
         Map<String, Object> score = scale.continuous()
             ? boundedScore()
             : decimalEnum(scale.allowedValues());
-        if (!evidenceRequired) {
-            return configurableEvaluatorScoreResultVariant(score, 0);
-        }
-        return variants(
-            configurableEvaluatorScoreResultVariant(
-                constant(java.math.BigDecimal.ONE),
-                0
-            ),
-            configurableEvaluatorScoreResultVariant(
-                nonPerfectScore(scale),
-                1
-            )
+        /*
+         * Keep one provider grammar regardless of the eventual score.  A
+         * oneOf(perfect, non-perfect) makes Ollama choose the score branch
+         * before it emits reason/evidence even though score is the last JSON
+         * field.  That produced contradictory responses such as “the text is
+         * generic” with score=1.  Cross-field evidence invariants remain
+         * fail-closed in PushSemanticTaskOutputDecoder and the output
+         * validator, where a rejected first response is retried with the
+         * explicit correction prompt.
+         */
+        return configurableEvaluatorScoreResultVariant(
+            score,
+            0,
+            4,
+            evidenceFields
         );
     }
 
     private static Map<String, Object>
     configurableEvaluatorScoreResultVariant(
         Map<String, Object> score,
-        int minimumEvidence
+        int minimumEvidence,
+        int maximumEvidence,
+        List<SemanticContentField> evidenceFields
     ) {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("score", score);
         properties.put("reason", russianReason());
         properties.put(
             "evidence",
-            array(scoreEvidence(), minimumEvidence, 4)
+            array(
+                scoreEvidence(evidenceFields),
+                minimumEvidence,
+                maximumEvidence
+            )
         );
+        properties.put("score", score);
         return object(
             properties,
-            "score",
             "reason",
-            "evidence"
+            "evidence",
+            "score"
         );
-    }
-
-    private static Map<String, Object> nonPerfectScore(
-        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale
-    ) {
-        if (scale.continuous()) {
-            return Map.of(
-                "type", "number",
-                "minimum", 0,
-                "maximum", new java.math.BigDecimal("0.9999"),
-                "multipleOf", new java.math.BigDecimal("0.0001")
-            );
-        }
-        return decimalEnum(scale.allowedValues().stream()
-            .filter(value -> value.compareTo(java.math.BigDecimal.ONE) < 0)
-            .toList());
     }
 
     /**
@@ -904,7 +913,10 @@ public final class PushSemanticOutputSchemaRegistry {
     private static Map<String, Object> evidence() {
         return object(
             Map.of(
-                "field", enumStrings(SemanticContentField.values()),
+                "field", enumStrings(
+                    SemanticContentField.TITLE,
+                    SemanticContentField.DESCRIPTION
+                ),
                 "startCodePoint", integer(0, 32_767),
                 "endCodePoint", integer(1, 32_768),
                 "excerpt", string(1, 512)
@@ -1003,7 +1015,7 @@ public final class PushSemanticOutputSchemaRegistry {
     private static Map<String, Object> russianReason() {
         return Map.of(
             "type", "string",
-            "minLength", 1,
+            "minLength", 16,
             "maxLength", 1_000,
             "description",
             PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION

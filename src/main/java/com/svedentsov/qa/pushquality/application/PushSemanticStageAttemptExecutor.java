@@ -8,6 +8,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordin
 import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordinator.StartDisposition;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordinator.StartedAttempt;
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlannedCall;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -17,6 +19,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -46,21 +49,48 @@ public final class PushSemanticStageAttemptExecutor {
         "SEMANTIC_STAGE_WALL_TIME_EXHAUSTED";
     private static final String REPLAY_REQUIRES_REVIEW =
         "SEMANTIC_STAGE_REPLAY_REQUIRES_REVIEW";
+    private static final String ATTRIBUTION_RESERVATION_FAILED =
+        "SEMANTIC_EVALUATOR_USAGE_RESERVATION_FAILED";
 
     private final PushSemanticAgentInvoker invoker;
     private final PushSemanticStageRuntimeCoordinator runtime;
     private final PushSemanticStageReceiptMapper receipts;
     private final PushSemanticStageResultReplayPort replays;
+    private final PushEvaluatorUsageAttributionPort usageAttributions;
     private final Clock clock;
 
-    @Autowired
     public PushSemanticStageAttemptExecutor(
         PushSemanticAgentInvoker invoker,
         PushSemanticStageRuntimeCoordinator runtime,
         PushSemanticStageReceiptMapper receipts,
         PushSemanticStageResultReplayPort replays
     ) {
-        this(invoker, runtime, receipts, replays, Clock.systemUTC());
+        this(
+            invoker,
+            runtime,
+            receipts,
+            replays,
+            PushEvaluatorUsageAttributionPort.noOp(),
+            Clock.systemUTC()
+        );
+    }
+
+    @Autowired
+    public PushSemanticStageAttemptExecutor(
+        PushSemanticAgentInvoker invoker,
+        PushSemanticStageRuntimeCoordinator runtime,
+        PushSemanticStageReceiptMapper receipts,
+        PushSemanticStageResultReplayPort replays,
+        PushEvaluatorUsageAttributionPort usageAttributions
+    ) {
+        this(
+            invoker,
+            runtime,
+            receipts,
+            replays,
+            usageAttributions,
+            Clock.systemUTC()
+        );
     }
 
     PushSemanticStageAttemptExecutor(
@@ -70,10 +100,32 @@ public final class PushSemanticStageAttemptExecutor {
         PushSemanticStageResultReplayPort replays,
         Clock clock
     ) {
+        this(
+            invoker,
+            runtime,
+            receipts,
+            replays,
+            PushEvaluatorUsageAttributionPort.noOp(),
+            clock
+        );
+    }
+
+    PushSemanticStageAttemptExecutor(
+        PushSemanticAgentInvoker invoker,
+        PushSemanticStageRuntimeCoordinator runtime,
+        PushSemanticStageReceiptMapper receipts,
+        PushSemanticStageResultReplayPort replays,
+        PushEvaluatorUsageAttributionPort usageAttributions,
+        Clock clock
+    ) {
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.receipts = Objects.requireNonNull(receipts, "receipts");
         this.replays = Objects.requireNonNull(replays, "replays");
+        this.usageAttributions = Objects.requireNonNull(
+            usageAttributions,
+            "usageAttributions"
+        );
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -219,6 +271,9 @@ public final class PushSemanticStageAttemptExecutor {
                 stored.attemptId()
             )
             .flatMap(reference -> terminalizeRecoveredResult(
+                evaluation,
+                call,
+                access,
                 stored,
                 reference.outputFingerprint()
             )
@@ -250,7 +305,12 @@ public final class PushSemanticStageAttemptExecutor {
         PushSemanticBatchAccess access,
         PushSemanticStageAttempt stored
     ) {
-        return terminalizeInterrupted(stored).flatMap(terminalized -> {
+        return terminalizeInterrupted(
+            evaluation,
+            call,
+            access,
+            stored
+        ).flatMap(terminalized -> {
             if (terminalized.attemptNumber()
                 >= PushSemanticRetryPolicy.MAX_ATTEMPTS
                 || terminalized.status() != AttemptStatus.QUEUED
@@ -270,23 +330,38 @@ public final class PushSemanticStageAttemptExecutor {
     }
 
     private Mono<PushSemanticStageAttempt> terminalizeRecoveredResult(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
         PushSemanticStageAttempt stored,
         String outputFingerprint
     ) {
         return stored.status() == AttemptStatus.RUNNING
-            ? runtime.recoverCompleted(
-            stored,
-            outputFingerprint,
-            clock.instant()
-        )
+            ? recordUsageAttribution(evaluation, call, access, stored)
+                .flatMap(usage -> runtime.recoverCompleted(
+                    stored,
+                    outputFingerprint,
+                    usage.inputTokens(),
+                    usage.outputTokens(),
+                    clock.instant()
+                ))
             : Mono.just(stored);
     }
 
     private Mono<PushSemanticStageAttempt> terminalizeInterrupted(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
         PushSemanticStageAttempt stored
     ) {
         return stored.status() == AttemptStatus.RUNNING
-            ? runtime.recoverInterrupted(stored, clock.instant())
+            ? recordUsageAttribution(evaluation, call, access, stored)
+                .flatMap(usage -> runtime.recoverInterrupted(
+                    stored,
+                    usage.inputTokens(),
+                    usage.outputTokens(),
+                    clock.instant()
+                ))
             : Mono.just(stored);
     }
 
@@ -319,11 +394,49 @@ public final class PushSemanticStageAttemptExecutor {
                 false
             ));
         }
+        return reserveUsageAttribution(
+                evaluation,
+                call,
+                access,
+                started.attempt()
+            )
+            .thenReturn(true)
+            .onErrorResume(error -> {
+                LOGGER.warn(
+                    "Shared evaluator usage reservation failed before provider invocation",
+                    error
+                );
+                return Mono.just(false);
+            })
+            .flatMap(reserved -> reserved
+                ? invokeReserved(evaluation, call, access, started)
+                : finishAttempt(
+                    evaluation,
+                    call,
+                    access,
+                    started,
+                    PushSemanticStageReceipt.failed(
+                        call,
+                        access,
+                        ATTRIBUTION_RESERVATION_FAILED,
+                        false
+                    ),
+                    Mono.just(DurableUsage.authoritativeUnavailable())
+                ));
+    }
+
+    private Mono<PushSemanticStageReceipt> invokeReserved(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
+        StartedAttempt started
+    ) {
         return invoker.invoke(new Command(
                 evaluation.approvalId(),
                 call.plannedCallId(),
                 access,
-                evaluation.semanticCachePolicy()
+                evaluation.semanticCachePolicy(),
+                started.attempt().attemptNumber()
             ))
             .map(result -> receipts.map(call, access, result))
             .onErrorReturn(PushSemanticStageReceipt.failed(
@@ -347,8 +460,58 @@ public final class PushSemanticStageAttemptExecutor {
                 )));
     }
 
+    Mono<Void> reserveUsageAttribution(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
+        PushSemanticStageAttempt attempt
+    ) {
+        if (!usageAttributions.authoritativeProducer()
+            || !(evaluation instanceof PushConfigurableEvaluatorExecutionContext
+            .EvaluationCommand configurable)) {
+            return Mono.empty();
+        }
+        ConfigurableEvaluatorTaskInput input = configurableInput(call);
+        if (input.items().size() == 1) {
+            return Mono.empty();
+        }
+        if (attempt.evaluatorVersionId() != null) {
+            return Mono.error(new IllegalStateException(
+                "shared semantic attempt must not claim one evaluator version"
+            ));
+        }
+        return usageAttributions.reserveSharedCall(sharedCommand(
+            configurable,
+            access,
+            attempt,
+            input
+        ));
+    }
+
     private Mono<Void> abandonStarted(StartedAttempt started) {
         return runtime.abandon(started, clock.instant());
+    }
+
+    Mono<PushSemanticStageReceipt> finishAttempt(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
+        StartedAttempt started,
+        PushSemanticStageReceipt receipt
+    ) {
+        return finishAttempt(
+            evaluation,
+            call,
+            access,
+            started,
+            receipt,
+            recordUsageAttribution(
+                evaluation,
+                call,
+                access,
+                started.attempt()
+            )
+        );
     }
 
     private Mono<PushSemanticStageReceipt> finishAttempt(
@@ -356,25 +519,32 @@ public final class PushSemanticStageAttemptExecutor {
         PlannedCall call,
         PushSemanticBatchAccess access,
         StartedAttempt started,
-        PushSemanticStageReceipt receipt
+        PushSemanticStageReceipt receipt,
+        Mono<DurableUsage> durableUsage
     ) {
         Instant completedAt = clock.instant();
-        if (receipt.status()
-            == PushSemanticStageReceipt.Status.STORED) {
-            return runtime.completeSuccess(
+        return Objects.requireNonNull(durableUsage, "durableUsage")
+            .flatMap(usage -> Mono.defer(() -> {
+            int inputTokens = usage.authoritative()
+                ? usage.inputTokens() : receipt.inputTokens();
+            int outputTokens = usage.authoritative()
+                ? usage.outputTokens() : receipt.outputTokens();
+            if (receipt.status()
+                == PushSemanticStageReceipt.Status.STORED) {
+                return runtime.completeSuccess(
                     started,
                     receipt.outputFingerprint(),
-                    receipt.inputTokens(),
-                    receipt.outputTokens(),
+                    inputTokens,
+                    outputTokens,
                     completedAt
                 )
                 .thenReturn(receipt);
-        }
-        return runtime.completeFailure(
+            }
+            return runtime.completeFailure(
                 started,
                 failureReason(receipt.failureCode()),
-                receipt.inputTokens(),
-                receipt.outputTokens(),
+                inputTokens,
+                outputTokens,
                 false,
                 completedAt
             )
@@ -386,8 +556,8 @@ public final class PushSemanticStageAttemptExecutor {
                         access,
                         receipt.failureCode(),
                         false,
-                        receipt.inputTokens(),
-                        receipt.outputTokens()
+                        inputTokens,
+                        outputTokens
                     ));
                 }
                 int nextAttempt = decision.nextAttemptNumber();
@@ -403,6 +573,125 @@ public final class PushSemanticStageAttemptExecutor {
                         nextAttempt
                     ));
             });
+        }));
+    }
+
+    private Mono<DurableUsage> recordUsageAttribution(
+        PushSemanticEvaluationCommand evaluation,
+        PlannedCall call,
+        PushSemanticBatchAccess access,
+        PushSemanticStageAttempt attempt
+    ) {
+        if (!usageAttributions.authoritativeProducer()) {
+            return Mono.just(DurableUsage.fallback());
+        }
+        if (!(evaluation instanceof PushConfigurableEvaluatorExecutionContext
+            .EvaluationCommand configurable)) {
+            return Mono.just(DurableUsage.fallback());
+        }
+        ConfigurableEvaluatorTaskInput input = configurableInput(call);
+        if (input.items().size() > 1) {
+            if (attempt.evaluatorVersionId() != null) {
+                return Mono.error(new IllegalStateException(
+                    "shared semantic attempt must not claim one evaluator version"
+                ));
+            }
+            return usageAttributions.recordSharedCall(sharedCommand(
+                    configurable,
+                    access,
+                    attempt,
+                    input
+                ))
+                .map(PushSemanticStageAttemptExecutor::durableUsage);
+        }
+        PushEvaluatorUsageAttributionPort.Command command =
+            new PushEvaluatorUsageAttributionPort.Command(
+                configurable.projectId(),
+                configurable.runId(),
+                access.semanticBatchId(),
+                attempt.attemptId(),
+                input.items().getFirst().ruleCode().name(),
+                input.evaluatorVersion()
+            );
+        if (!command.exactEvaluatorVersionId().equals(
+            attempt.evaluatorVersionId()
+        )) {
+            return Mono.error(new IllegalStateException(
+                "semantic attempt evaluator identity is invalid"
+            ));
+        }
+        return usageAttributions.recordExactCall(command)
+            .map(PushSemanticStageAttemptExecutor::durableUsage);
+    }
+
+    private static ConfigurableEvaluatorTaskInput configurableInput(
+        PlannedCall call
+    ) {
+        if (!(call.batchCommand().taskInput()
+            instanceof ConfigurableEvaluatorTaskInput input)
+            || input.items().isEmpty()
+            || input.items().size() > 8) {
+            throw new IllegalArgumentException(
+                "configurable evaluator usage authority is invalid"
+            );
+        }
+        return input;
+    }
+
+    private static PushEvaluatorUsageAttributionPort.SharedCommand
+    sharedCommand(
+        PushConfigurableEvaluatorExecutionContext.EvaluationCommand evaluation,
+        PushSemanticBatchAccess access,
+        PushSemanticStageAttempt attempt,
+        ConfigurableEvaluatorTaskInput input
+    ) {
+        List<String> evaluatorCodes = input.items().stream()
+            .map(item -> item.ruleCode().name())
+            .toList();
+        return new PushEvaluatorUsageAttributionPort.SharedCommand(
+            evaluation.projectId(),
+            evaluation.runId(),
+            access.semanticBatchId(),
+            attempt.attemptId(),
+            evaluatorCodes
+        );
+    }
+
+    private static DurableUsage durableUsage(
+        PushEvaluatorUsageAttributionPort.WriteResult result
+    ) {
+        return new DurableUsage(
+            true,
+            result.tokenUsageConfirmed(),
+            result.inputTokens(),
+            result.outputTokens()
+        );
+    }
+
+    private record DurableUsage(
+        boolean authoritative,
+        boolean confirmed,
+        int inputTokens,
+        int outputTokens
+    ) {
+
+        private DurableUsage {
+            if (inputTokens < 0
+                || outputTokens < 0
+                || !confirmed && (inputTokens != 0 || outputTokens != 0)) {
+                throw new IllegalArgumentException(
+                    "durable semantic usage is invalid"
+                );
+            }
+        }
+
+        private static DurableUsage fallback() {
+            return new DurableUsage(false, false, 0, 0);
+        }
+
+        private static DurableUsage authoritativeUnavailable() {
+            return new DurableUsage(true, false, 0, 0);
+        }
     }
 
     private static String unavailableFailureCode(StartDecision decision) {
@@ -425,6 +714,38 @@ public final class PushSemanticStageAttemptExecutor {
         Instant queuedAt
     ) {
         PushSemanticBatchVersions versions = access.versions();
+        UUID evaluatorVersionId = null;
+        if (call.taskType()
+            == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
+            ConfigurableEvaluatorTaskInput input = configurableInput(call);
+            if (input.items().size() == 1) {
+                evaluatorVersionId = new PushEvaluatorUsageAttributionPort.Command(
+                    evaluation.projectId(),
+                    evaluation.runId(),
+                    access.semanticBatchId(),
+                    call.plannedCallId(),
+                    input.items().getFirst().ruleCode().name(),
+                    input.evaluatorVersion()
+                ).exactEvaluatorVersionId();
+            } else {
+                if (!input.evaluatorVersion().matches(
+                    "evaluator-set:[0-9a-f]{64}"
+                )) {
+                    throw new IllegalArgumentException(
+                        "shared configurable evaluator identity is invalid"
+                    );
+                }
+                new PushEvaluatorUsageAttributionPort.SharedCommand(
+                    evaluation.projectId(),
+                    evaluation.runId(),
+                    access.semanticBatchId(),
+                    call.plannedCallId(),
+                    input.items().stream()
+                        .map(item -> item.ruleCode().name())
+                        .toList()
+                );
+            }
+        }
         return new PushSemanticStageAttempt(
             call.plannedCallId(),
             access.semanticBatchId(),
@@ -432,6 +753,7 @@ public final class PushSemanticStageAttemptExecutor {
             evaluation.rowEvaluationId(),
             call.taskType(),
             null,
+            evaluatorVersionId,
             attemptNumber,
             AttemptStatus.QUEUED,
             versions.modelFingerprint(),
@@ -521,13 +843,66 @@ public final class PushSemanticStageAttemptExecutor {
                 ? FailureReason.CROSS_TASK_SCHEMA
                 : FailureReason.SCHEMA_OUTPUT_INVALID;
         }
+        if (failureCode != null && failureCode.startsWith(
+            "SEMANTIC_OUTPUT_REJECTED_REFERENCE_"
+        )) {
+            String diagnostic = failureCode.substring(
+                "SEMANTIC_OUTPUT_REJECTED_REFERENCE_".length()
+            );
+            if (diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_IDENTICAL_CORRECTION"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_VALID_LANGUAGE_FORM_REJECTED"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_LANGUAGE_SOURCE_FRAGMENT_MISMATCH"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_INVALID_INITIAL_CASE_CORRECTION"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_REASON_NOT_RUSSIAN"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_REASON_TOO_SHORT"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_REASON_SENTENCE_FORM_INVALID"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_PERSONALIZATION_REASON_SCORE_MISMATCH"
+            ) || diagnostic.equals(
+                "CONFIGURABLE_EVALUATOR_REASON_SCORE_MISMATCH"
+            ) || diagnostic.equals(
+                "EVALUATOR_REASON_COEFFICIENTS_MISSING"
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector.COEFFICIENTS_AMBIGUOUS
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector
+                    .COEFFICIENT_VALUE_OUT_OF_RANGE
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector
+                    .COEFFICIENT_PRECISION_INVALID
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector.TOTAL_MISSING
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector.TOTAL_AMBIGUOUS
+            ) || diagnostic.equals(
+                PushSemanticFormatFitFormulaProjector.FORMULA_SCORE_NOT_ALLOWED
+            ) || diagnostic.equals(
+                PushProductScenarioOutputInvariant.DIAGNOSTIC
+            )) {
+                return FailureReason.SCHEMA_OUTPUT_INVALID;
+            }
+            return FailureReason.REFERENCE_OWNERSHIP_VIOLATION;
+        }
+        if (failureCode != null && failureCode.startsWith(
+            "SEMANTIC_OUTPUT_REJECTED_GROUNDING_"
+        )) {
+            return FailureReason.INVENTED_EVIDENCE_OR_LITERAL;
+        }
         return switch (failureCode) {
             case "SEMANTIC_PROVIDER_TIMEOUT" -> FailureReason.TIMEOUT;
             case "SEMANTIC_PROVIDER_UNAVAILABLE" -> FailureReason.TRANSPORT_UNAVAILABLE;
             case "SEMANTIC_PROVIDER_RESPONSE_TOO_LARGE" -> FailureReason.TRUNCATED_OUTPUT;
-            case "SEMANTIC_PROVIDER_OUTPUT_REJECTED",
-                 "SEMANTIC_EXECUTION_REJECTED",
-                 RESULT_INVALID -> FailureReason.SECURITY_VIOLATION;
+            case "SEMANTIC_PROVIDER_OUTPUT_REJECTED" ->
+                FailureReason.SECURITY_VIOLATION;
+            case "SEMANTIC_EXECUTION_REJECTED",
+                 RESULT_INVALID -> FailureReason.SCHEMA_OUTPUT_INVALID;
             case CIRCUIT_UNAVAILABLE -> FailureReason.CIRCUIT_OPEN;
             case BUDGET_UNAVAILABLE -> FailureReason.BUDGET_EXHAUSTED;
             case WALL_TIME_UNAVAILABLE -> FailureReason.WALL_TIME_EXHAUSTED;

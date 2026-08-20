@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Bounded retry classifier: initial plus one fresh immutable attempt.
+ * Bounded retry classifier: initial plus two fresh immutable attempts.
  */
 @Component
 public final class PushSemanticRetryPolicy {
 
-    public static final String VERSION = "semantic-retry-v1";
-    public static final int MAX_ATTEMPTS = 2;
+    public static final String VERSION = "semantic-retry-v8";
+    public static final int MAX_ATTEMPTS = 3;
     private static final Duration BASE_BACKOFF =
         Duration.ofMillis(250);
     private static final Duration MAX_JITTER =
@@ -117,11 +117,11 @@ public final class PushSemanticRetryPolicy {
                  TRUNCATED_OUTPUT,
                  SCHEMA_OUTPUT_INVALID,
                  MISSING_RESULT,
+                 REFERENCE_OWNERSHIP_VIOLATION,
+                 INVENTED_EVIDENCE_OR_LITERAL,
                  UNKNOWN_RUNTIME_FAILURE -> true;
             case MODEL_ABSTAINED,
                  SECURITY_VIOLATION,
-                 REFERENCE_OWNERSHIP_VIOLATION,
-                 INVENTED_EVIDENCE_OR_LITERAL,
                  CROSS_TASK_SCHEMA,
                  BUDGET_EXHAUSTED,
                  WALL_TIME_EXHAUSTED,

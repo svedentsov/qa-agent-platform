@@ -22,7 +22,7 @@ import java.util.Objects;
  */
 public final class PushSemanticTaskInputFingerprint {
 
-    public static final String VERSION = "push-semantic-task-input-fingerprint-v3";
+    public static final String VERSION = "push-semantic-task-input-fingerprint-v4";
 
     private PushSemanticTaskInputFingerprint() {
     }
@@ -117,7 +117,6 @@ public final class PushSemanticTaskInputFingerprint {
         boolean includeCampaignContext
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
-        value.put("campaignType", item.campaignType());
         if (includeCampaignContext && item.campaignContext() != null) {
             value.put("campaignContext", item.campaignContext());
         }
@@ -125,11 +124,6 @@ public final class PushSemanticTaskInputFingerprint {
         value.put("description", item.description());
         value.put("deterministicSignals", item.deterministicSignals());
         value.put("itemRef", item.itemRef());
-        value.put("locale", item.locale());
-        value.put(
-            "platformProfileVersion",
-            item.platformProfileVersion()
-        );
         value.put(
             "referenceEvidence",
             item.referenceEvidence().stream()

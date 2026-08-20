@@ -44,7 +44,12 @@ public final class PushSemanticClusteringProfileResolver {
             text(configuration, "normalizationVersion"),
             integer(configuration, "dimensions"),
             integer(configuration, "embeddingBatchSize"),
-            integer(configuration, "candidatePageSize")
+            integer(configuration, "candidatePageSize"),
+            optionalDecimal(
+                configuration,
+                "minimumEffectiveVariants",
+                2.0
+            )
         ));
     }
 
@@ -95,6 +100,23 @@ public final class PushSemanticClusteringProfileResolver {
         if (value == null || !value.isNumber()) {
             throw new IllegalArgumentException(
                 "semantic clustering " + field + " is required"
+            );
+        }
+        return value.doubleValue();
+    }
+
+    private static double optionalDecimal(
+        JsonNode source,
+        String field,
+        double fallback
+    ) {
+        JsonNode value = source.get(field);
+        if (value == null || value.isNull()) {
+            return fallback;
+        }
+        if (!value.isNumber()) {
+            throw new IllegalArgumentException(
+                "semantic clustering " + field + " must be numeric"
             );
         }
         return value.doubleValue();

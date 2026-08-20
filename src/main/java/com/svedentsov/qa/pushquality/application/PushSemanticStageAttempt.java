@@ -18,6 +18,7 @@ public record PushSemanticStageAttempt(
     UUID rowEvaluationId,
     SemanticTaskType taskType,
     String candidateRef,
+    UUID evaluatorVersionId,
     int attemptNumber,
     AttemptStatus status,
     String modelFingerprint,
@@ -53,9 +54,16 @@ public record PushSemanticStageAttempt(
         if (candidateRef != null) {
             reference(candidateRef, "candidateRef");
         }
-        if (attemptNumber < 1 || attemptNumber > 2) {
+        if (taskType != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            && evaluatorVersionId != null) {
             throw new IllegalArgumentException(
-                "semantic attempts are limited to initial plus one retry"
+                "semantic attempt evaluator binding is invalid"
+            );
+        }
+        if (attemptNumber < 1
+            || attemptNumber > PushSemanticRetryPolicy.MAX_ATTEMPTS) {
+            throw new IllegalArgumentException(
+                "semantic attempts are limited to initial plus two retries"
             );
         }
         status = Objects.requireNonNull(status, "status");
@@ -111,6 +119,42 @@ public record PushSemanticStageAttempt(
         }
     }
 
+    /**
+     * Compatibility constructor for historical attempts created before the
+     * exact evaluator-version identity became durable in V753.
+     */
+    public PushSemanticStageAttempt(
+        UUID attemptId,
+        UUID semanticBatchId,
+        UUID semanticExecutionId,
+        UUID rowEvaluationId,
+        SemanticTaskType taskType,
+        String candidateRef,
+        int attemptNumber,
+        AttemptStatus status,
+        String modelFingerprint,
+        String promptVersion,
+        String rubricVersion,
+        String outputSchemaVersion,
+        String inputFingerprint,
+        String outputFingerprint,
+        FailureReason failureReason,
+        int inputTokens,
+        int outputTokens,
+        long latencyMillis,
+        Instant startedAt,
+        Instant completedAt
+    ) {
+        this(
+            attemptId, semanticBatchId, semanticExecutionId,
+            rowEvaluationId, taskType, candidateRef, null,
+            attemptNumber, status, modelFingerprint, promptVersion,
+            rubricVersion, outputSchemaVersion, inputFingerprint,
+            outputFingerprint, failureReason, inputTokens, outputTokens,
+            latencyMillis, startedAt, completedAt
+        );
+    }
+
     public static PushSemanticStageAttempt queued(
         UUID semanticBatchId,
         UUID semanticExecutionId,
@@ -137,6 +181,7 @@ public record PushSemanticStageAttempt(
             rowEvaluationId,
             taskType,
             candidateRef,
+            null,
             attemptNumber,
             AttemptStatus.QUEUED,
             modelFingerprint,
@@ -208,6 +253,7 @@ public record PushSemanticStageAttempt(
             && rowEvaluationId.equals(other.rowEvaluationId)
             && taskType == other.taskType
             && Objects.equals(candidateRef, other.candidateRef)
+            && Objects.equals(evaluatorVersionId, other.evaluatorVersionId)
             && attemptNumber == other.attemptNumber
             && modelFingerprint.equals(other.modelFingerprint)
             && promptVersion.equals(other.promptVersion)
@@ -233,6 +279,7 @@ public record PushSemanticStageAttempt(
             rowEvaluationId,
             taskType,
             candidateRef,
+            evaluatorVersionId,
             attemptNumber,
             nextStatus,
             modelFingerprint,

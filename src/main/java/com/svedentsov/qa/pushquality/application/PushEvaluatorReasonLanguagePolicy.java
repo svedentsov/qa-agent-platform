@@ -1,25 +1,269 @@
 package com.svedentsov.qa.pushquality.application;
 
 import java.util.regex.Pattern;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Platform output contract for human-readable numeric evaluator reasons.
  */
 final class PushEvaluatorReasonLanguagePolicy {
 
-    private static final String RUSSIAN_TEXT_PATTERN = ".*[А-Яа-яЁё]{2,}.*";
+    static final int MINIMUM_EXPLANATION_CYRILLIC_WORDS = 3;
     static final String JSON_SCHEMA_DESCRIPTION =
-        "Краткое объяснение оценки на русском языке.";
-
-    private static final Pattern RUSSIAN_TEXT = Pattern.compile(
-        RUSSIAN_TEXT_PATTERN,
-        Pattern.DOTALL
+        "Полное содержательное предложение на русском языке минимум из "
+            + MINIMUM_EXPLANATION_CYRILLIC_WORDS
+            + " русских слов; если оно начинается непосредственно с "
+            + "русского слова, первая буква должна быть прописной; "
+            + "объяснение должно заканчиваться точкой, восклицательным "
+            + "или вопросительным знаком либо многоточием; не код, не "
+            + "число и не английский текст.";
+    private static final Pattern URL = Pattern.compile(
+        "(?iu)\\b(?:https?://|www\\.)\\S+"
+    );
+    private static final Pattern CYRILLIC_WORD = Pattern.compile(
+        "(?iu)(?<![\\p{L}\\p{N}_])[А-ЯЁ][А-ЯЁ-]+"
+    );
+    private static final Pattern LATIN_WORD = Pattern.compile(
+        "(?iu)(?<![\\p{L}\\p{N}_])[A-Z][A-Z'-]+"
+    );
+    private static final Set<String> NON_EXPLANATIONS = Set.of(
+        "наблюдаемые признаки соответствуют критерию",
+        "оценка объяснена на русском языке по наблюдаемому критерию",
+        "заголовок, описание, сегмент, справочник, контекст, оценка, "
+            + "среднее, поле, цитата"
+    );
+    private static final Pattern STOCK_CALIBRATION_REASON = Pattern.compile(
+        "(?iu)^(?:(?:фрагмент\\s+)?«[^»]+»(?:\\s+и\\s+«[^»]+»)*:\\s*)?(?:"
+            + "наблюдаемое отклонение максимально;\\s*оценка\\s*0"
+            + "|содержит максимальное наблюдаемое отклонение;\\s*"
+            + "оценка\\s*0"
+            + "|наблюдаемого отклонения(?: этой метрики)? нет;\\s*"
+            + "оценка\\s*[01]"
+            + "|соответствие частичное;\\s*расч[её]тная оценка\\s*"
+            + "[0-9]+(?:[,.][0-9]+)?(?:,?\\s*без округления к "
+            + "фиксированной ступени)?"
+            + "|все релевантные единицы проверки «[^»]+» "
+            + "соответствуют критерию;\\s*оценка\\s*1"
+            + "|ни одна релевантная единица проверки «[^»]+» "
+            + "не соответствует критерию;\\s*оценка\\s*0"
+            + "|часть релевантных единиц проверки «[^»]+» "
+            + "соответствует критерию;\\s*расч[её]тная оценка\\s*"
+            + "[0-9]+(?:[,.][0-9]+)?"
+            + ")[.!?…]*$"
+    );
+    private static final List<TermReplacement> TECHNICAL_TERMS = List.of(
+        replacement("итоговый\\s+score", "итоговая оценка"),
+        replacement("product\\s+catalog", "каталог товаров"),
+        replacement("legal\\s+facts?", "юридические сведения"),
+        replacement("exact\\s+quote", "дословная цитата"),
+        replacement("general\\s+claims?", "общие утверждения"),
+        replacement("code\\s+points?", "кодовые точки"),
+        replacement("long-copy", "длинный текст"),
+        replacement("score", "оценка"),
+        replacement("title", "заголовок"),
+        replacement("description", "описание"),
+        replacement("segment", "сегмент"),
+        replacement("reference", "справочник"),
+        replacement("context", "контекст"),
+        replacement("average", "среднее"),
+        replacement("field", "поле"),
+        replacement("quote", "цитата"),
+        replacement("catalog", "каталог"),
+        replacement("product", "товар"),
+        replacement("legal", "юридические сведения"),
+        replacement("exact", "точное совпадение"),
+        replacement("hype", "рекламное преувеличение"),
+        replacement("llm", "модель"),
+        replacement("claims?", "утверждение"),
+        replacement("emoji", "эмодзи"),
+        replacement("fomo", "страх упущенной выгоды"),
+        replacement("keycap", "клавишная цифра"),
+        replacement("cta", "призыв к действию"),
+        replacement("exclamation", "восклицание"),
+        replacement("audience", "аудитория"),
+        replacement("charity", "благотворительный контекст"),
+        replacement("delicate", "деликатный контекст"),
+        replacement("informational", "информационный контекст"),
+        replacement("health", "здоровье"),
+        replacement("omission", "отсутствие"),
+        replacement("positioning", "позиционирование"),
+        replacement("superlative", "превосходная степень"),
+        replacement("unicode", "Юникод")
     );
 
     private PushEvaluatorReasonLanguagePolicy() {
     }
 
     static boolean isRussian(String value) {
-        return value != null && RUSSIAN_TEXT.matcher(value).matches();
+        if (value == null) {
+            return false;
+        }
+        String textWithoutUrls = URL.matcher(value).replaceAll(" ");
+        long cyrillicWords = CYRILLIC_WORD.matcher(textWithoutUrls)
+            .results()
+            .count();
+        long latinWords = LATIN_WORD.matcher(textWithoutUrls)
+            .results()
+            .count();
+        return cyrillicWords >= 2
+            && (latinWords <= 2 || cyrillicWords >= latinWords * 2);
+    }
+
+    static boolean hasMinimumExplanationLength(String value) {
+        if (value == null) {
+            return false;
+        }
+        String textWithoutUrls = URL.matcher(value).replaceAll(" ");
+        return CYRILLIC_WORD.matcher(textWithoutUrls)
+            .results()
+            .count() >= MINIMUM_EXPLANATION_CYRILLIC_WORDS;
+    }
+
+    static boolean hasSentenceForm(String value) {
+        if (value == null) {
+            return false;
+        }
+        String candidate = value.strip();
+        if (candidate.isEmpty()) {
+            return false;
+        }
+        if (!startsWithOpeningQuote(candidate)) {
+            int firstLetter = candidate.codePoints()
+                .filter(Character::isLetter)
+                .findFirst()
+                .orElse(-1);
+            if (firstLetter != -1
+                && Character.UnicodeScript.of(firstLetter)
+                == Character.UnicodeScript.CYRILLIC
+                && Character.isLowerCase(firstLetter)) {
+                return false;
+            }
+        }
+        int terminalIndex = candidate.length();
+        while (terminalIndex > 0) {
+            int codePoint = candidate.codePointBefore(terminalIndex);
+            if (!isClosingDelimiter(codePoint)) {
+                break;
+            }
+            terminalIndex -= Character.charCount(codePoint);
+        }
+        if (terminalIndex == 0) {
+            return false;
+        }
+        int terminal = candidate.codePointBefore(terminalIndex);
+        return terminal == '.' || terminal == '!' || terminal == '?'
+            || terminal == '…';
+    }
+
+    static boolean isUseful(String value) {
+        if (value == null) {
+            return false;
+        }
+        String comparable = value.strip()
+            .replaceFirst("[.!?…]+$", "")
+            .toLowerCase(Locale.ROOT);
+        return !NON_EXPLANATIONS.contains(comparable)
+            && !STOCK_CALIBRATION_REASON.matcher(value.strip()).matches();
+    }
+
+    static String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value;
+        for (TermReplacement term : TECHNICAL_TERMS) {
+            normalized = term.pattern().matcher(normalized)
+                .replaceAll(term.replacement());
+        }
+        normalized = normalized.replaceAll("\\s+", " ").strip();
+        normalized = capitalizeTranslatedSentenceStart(value, normalized);
+        if (normalized.isEmpty() || hasTerminalPunctuation(normalized)) {
+            return normalized;
+        }
+        // A missing full stop does not change evaluator meaning. Repair this
+        // provider representation before sentence-form validation instead of
+        // spending another LLM attempt on the same otherwise valid reason.
+        return normalized + ".";
+    }
+
+    private static String capitalizeTranslatedSentenceStart(
+        String source,
+        String normalized
+    ) {
+        int sourceIndex = firstLetterIndex(source);
+        int normalizedIndex = firstLetterIndex(normalized);
+        if (sourceIndex < 0 || normalizedIndex < 0) {
+            return normalized;
+        }
+        int sourceLetter = source.codePointAt(sourceIndex);
+        int normalizedLetter = normalized.codePointAt(normalizedIndex);
+        if (Character.UnicodeScript.of(sourceLetter)
+            != Character.UnicodeScript.LATIN
+            || Character.UnicodeScript.of(normalizedLetter)
+            != Character.UnicodeScript.CYRILLIC
+            || !Character.isLowerCase(normalizedLetter)) {
+            return normalized;
+        }
+        int titleCase = Character.toTitleCase(normalizedLetter);
+        return normalized.substring(0, normalizedIndex)
+            + new String(Character.toChars(titleCase))
+            + normalized.substring(
+                normalizedIndex + Character.charCount(normalizedLetter)
+            );
+    }
+
+    private static int firstLetterIndex(String value) {
+        for (int index = 0; index < value.length();) {
+            int codePoint = value.codePointAt(index);
+            if (Character.isLetter(codePoint)) {
+                return index;
+            }
+            index += Character.charCount(codePoint);
+        }
+        return -1;
+    }
+
+    private static boolean startsWithOpeningQuote(String value) {
+        int first = value.codePointAt(0);
+        return first == '«' || first == '„' || first == '“'
+            || first == '"' || first == '\'';
+    }
+
+    private static boolean isClosingDelimiter(int codePoint) {
+        return codePoint == '»' || codePoint == '”' || codePoint == '"'
+            || codePoint == '\'' || codePoint == '’' || codePoint == ')'
+            || codePoint == ']' || codePoint == '}';
+    }
+
+    private static boolean hasTerminalPunctuation(String value) {
+        int terminalIndex = value.length();
+        while (terminalIndex > 0) {
+            int codePoint = value.codePointBefore(terminalIndex);
+            if (!isClosingDelimiter(codePoint)) {
+                break;
+            }
+            terminalIndex -= Character.charCount(codePoint);
+        }
+        if (terminalIndex == 0) {
+            return false;
+        }
+        int terminal = value.codePointBefore(terminalIndex);
+        return terminal == '.' || terminal == '!' || terminal == '?'
+            || terminal == '…';
+    }
+
+    private static TermReplacement replacement(
+        String expression,
+        String replacement
+    ) {
+        return new TermReplacement(Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])(?:" + expression
+                + ")(?![\\p{L}\\p{N}_])"
+        ), replacement);
+    }
+
+    private record TermReplacement(Pattern pattern, String replacement) {
     }
 }

@@ -20,7 +20,8 @@ public interface PushSemanticAgentInvoker {
         UUID approvalId,
         UUID semanticExecutionId,
         PushSemanticBatchAccess batchAccess,
-        SemanticCachePolicy semanticCachePolicy
+        SemanticCachePolicy semanticCachePolicy,
+        int attemptNumber
     ) {
 
         public Command {
@@ -34,6 +35,27 @@ public interface PushSemanticAgentInvoker {
                 semanticCachePolicy,
                 "semanticCachePolicy"
             );
+            if (attemptNumber < 1
+                || attemptNumber > PushSemanticRetryPolicy.MAX_ATTEMPTS) {
+                throw new IllegalArgumentException(
+                    "attemptNumber is outside the semantic retry policy"
+                );
+            }
+        }
+
+        public Command(
+            UUID approvalId,
+            UUID semanticExecutionId,
+            PushSemanticBatchAccess batchAccess,
+            SemanticCachePolicy semanticCachePolicy
+        ) {
+            this(
+                approvalId,
+                semanticExecutionId,
+                batchAccess,
+                semanticCachePolicy,
+                1
+            );
         }
 
         public Command(
@@ -45,7 +67,8 @@ public interface PushSemanticAgentInvoker {
                 approvalId,
                 semanticExecutionId,
                 batchAccess,
-                SemanticCachePolicy.ALLOW_REUSE
+                SemanticCachePolicy.ALLOW_REUSE,
+                1
             );
         }
     }

@@ -72,7 +72,6 @@ public final class PushSemanticDeterministicLanguageSignalProjector {
         List<DeterministicEvidenceHint> hints =
             PushSemanticDeterministicSignalEnricher.evidenceHints(
                 item.deterministicSignals(),
-                item.locale(),
                 item.title(),
                 item.description()
             );

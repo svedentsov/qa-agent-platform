@@ -28,9 +28,6 @@ public record PushSemanticEvaluationRequest(
     String modelCapabilityProfileVersion,
     String modelFingerprint,
     UUID approvalId,
-    String campaignType,
-    String locale,
-    String platformProfileVersion,
     Instant retentionDeadline,
     SemanticCachePolicy semanticCachePolicy,
     EvaluationSubjectType evaluationSubjectType,
@@ -55,12 +52,6 @@ public record PushSemanticEvaluationRequest(
         }
         hash(configFingerprint, "configFingerprint");
         Objects.requireNonNull(approvalId, "approvalId");
-        campaignType = required(campaignType, "campaignType");
-        locale = required(locale, "locale");
-        platformProfileVersion = required(
-            platformProfileVersion,
-            "platformProfileVersion"
-        );
         Objects.requireNonNull(retentionDeadline, "retentionDeadline");
         Objects.requireNonNull(semanticCachePolicy, "semanticCachePolicy");
         Objects.requireNonNull(
@@ -108,9 +99,6 @@ public record PushSemanticEvaluationRequest(
             required.modelCapabilityProfileVersion(),
             required.modelFingerprint(),
             required.approvalId(),
-            required.campaignType(),
-            required.locale(),
-            required.platformProfileVersion(),
             required.retentionDeadline(),
             required.resource().semanticCachePolicy(),
             EvaluationSubjectType.ROW_REVISION,
@@ -134,9 +122,6 @@ public record PushSemanticEvaluationRequest(
         String modelCapabilityProfileVersion,
         String modelFingerprint,
         UUID approvalId,
-        String campaignType,
-        String locale,
-        String platformProfileVersion,
         Instant retentionDeadline,
         SemanticCachePolicy semanticCachePolicy,
         EvaluationSubjectType evaluationSubjectType,
@@ -157,9 +142,6 @@ public record PushSemanticEvaluationRequest(
             modelCapabilityProfileVersion,
             modelFingerprint,
             approvalId,
-            campaignType,
-            locale,
-            platformProfileVersion,
             retentionDeadline,
             semanticCachePolicy,
             evaluationSubjectType,
@@ -183,9 +165,6 @@ public record PushSemanticEvaluationRequest(
         String modelCapabilityProfileVersion,
         String modelFingerprint,
         UUID approvalId,
-        String campaignType,
-        String locale,
-        String platformProfileVersion,
         Instant retentionDeadline,
         SemanticCachePolicy semanticCachePolicy,
         EvaluationSubjectType evaluationSubjectType,
@@ -205,9 +184,6 @@ public record PushSemanticEvaluationRequest(
             modelCapabilityProfileVersion,
             modelFingerprint,
             approvalId,
-            campaignType,
-            locale,
-            platformProfileVersion,
             retentionDeadline,
             semanticCachePolicy,
             evaluationSubjectType,

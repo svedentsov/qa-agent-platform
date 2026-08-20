@@ -308,14 +308,30 @@ public final class PushSemanticStageRuntimeCoordinator {
         String outputFingerprint,
         Instant now
     ) {
+        return recoverCompleted(
+            interrupted,
+            outputFingerprint,
+            0,
+            0,
+            now
+        );
+    }
+
+    public Mono<PushSemanticStageAttempt> recoverCompleted(
+        PushSemanticStageAttempt interrupted,
+        String outputFingerprint,
+        int inputTokens,
+        int outputTokens,
+        Instant now
+    ) {
         Objects.requireNonNull(interrupted, "interrupted");
         Objects.requireNonNull(outputFingerprint, "outputFingerprint");
         PushSemanticStageAttempt terminal = interrupted.complete(
             AttemptStatus.COMPLETED,
             outputFingerprint,
             null,
-            0,
-            0,
+            inputTokens,
+            outputTokens,
             Objects.requireNonNull(now, "now")
         );
         return attempts.finish(terminal)
@@ -334,13 +350,22 @@ public final class PushSemanticStageRuntimeCoordinator {
         PushSemanticStageAttempt interrupted,
         Instant now
     ) {
+        return recoverInterrupted(interrupted, 0, 0, now);
+    }
+
+    public Mono<PushSemanticStageAttempt> recoverInterrupted(
+        PushSemanticStageAttempt interrupted,
+        int inputTokens,
+        int outputTokens,
+        Instant now
+    ) {
         Objects.requireNonNull(interrupted, "interrupted");
         PushSemanticStageAttempt terminal = interrupted.complete(
             AttemptStatus.RETRYABLE_FAILURE,
             null,
             FailureReason.UNKNOWN_RUNTIME_FAILURE,
-            0,
-            0,
+            inputTokens,
+            outputTokens,
             Objects.requireNonNull(now, "now")
         );
         return attempts.finish(terminal)

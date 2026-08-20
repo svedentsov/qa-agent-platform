@@ -11,7 +11,7 @@ import java.util.Objects;
  */
 public final class PushSemanticTaskRuntimePolicy {
 
-    public static final String VERSION = "push-semantic-task-runtime-v6";
+    public static final String VERSION = "push-semantic-task-runtime-v7";
     public static final String PINNED_MODEL = "gpt-oss:20b";
     public static final int DEFAULT_CONTEXT_TOKENS = 8_192;
     public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = 24_576;
@@ -26,7 +26,7 @@ public final class PushSemanticTaskRuntimePolicy {
         return switch (Objects.requireNonNull(taskType, "taskType")) {
             case CLAIM_EXTRACT -> 768;
             case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case CONFIGURABLE_EVALUATOR_EXECUTE -> 6_144;
+            case CONFIGURABLE_EVALUATOR_EXECUTE -> 8_192;
             case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
         };
     }
