@@ -1,14 +1,18 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
 import com.svedentsov.qa.pushquality.application.port.identity.PushRecipientHasher;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.apache.commons.csv.CSVFormat;
@@ -27,6 +31,7 @@ import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -34,10 +39,13 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 public final class PushExportCsvWriter {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String[] ANNOTATED_HEADER = {
-        "user_id",
-        "title",
-        "description",
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text",
         "system_verdict",
         "effective_verdict",
         "quality_score",
@@ -53,14 +61,52 @@ public final class PushExportCsvWriter {
         "model_fingerprint"
     };
     private static final String[] CORRECTED_HEADER = {
-        "user_id",
-        "title",
-        "description",
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text",
         "row_evaluation_id",
         "content_revision_id",
         "evaluation_profile_version",
         "model_capability_profile_version",
         "model_fingerprint"
+    };
+    private static final String[] EVALUATOR_RESULTS_HEADER = {
+        "аудит_id",
+        "номер_строки",
+        "получатель",
+        "заголовок_инсайта",
+        "описание_инсайта",
+        "заголовок_пуша",
+        "содержимое_пуша",
+        "статус_строки",
+        "итоговый_вердикт_строки",
+        "оценка_строки",
+        "оценка_проверки",
+        "код_проверки",
+        "название_проверки",
+        "описание_проверки",
+        "группа_проверки",
+        "группа_формулы",
+        "применимость",
+        "статус",
+        "технический_статус",
+        "балл_0_1",
+        "балл_0_100",
+        "итог",
+        "доказательства",
+        "код_итога",
+        "код_результата",
+        "версия_проверки",
+        "версия_проверки_id",
+        "версия_шкалы",
+        "вес_в_формуле",
+        "эффективный_вес",
+        "взвешенный_вклад",
+        "вклад_в_оценку",
+        "тип_задачи",
+        "версия_схемы_результата"
     };
 
     private final PushArtifactStorePort artifacts;
@@ -97,7 +143,7 @@ public final class PushExportCsvWriter {
                         snapshot.context().runId(),
                         DefaultDataBufferFactory.sharedInstance
                     ),
-                    snapshot.context().columnMapping()
+                    snapshot.context().inputSchema().columnMapping()
                 )
                 .concatMap(source -> {
                     parsed.incrementAndGet();
@@ -141,7 +187,7 @@ public final class PushExportCsvWriter {
                         snapshot.context().runId(),
                         DefaultDataBufferFactory.sharedInstance
                     ),
-                    snapshot.context().columnMapping()
+                    snapshot.context().inputSchema().columnMapping()
                 )
                 .concatMap(source -> {
                     parsed.incrementAndGet();
@@ -195,6 +241,50 @@ public final class PushExportCsvWriter {
                 })));
     }
 
+    public Mono<Void> writeEvaluatorResults(
+        ExportSnapshot snapshot,
+        OutputStream output
+    ) {
+        PagedEvaluatorRows pagedRows = new PagedEvaluatorRows(snapshot);
+        AtomicLong parsed = new AtomicLong();
+        return Mono.fromCallable(() -> printer(
+                output,
+                EVALUATOR_RESULTS_HEADER
+            ))
+            .subscribeOn(Schedulers.boundedElastic())
+            .flatMap(printer -> parser.rows(
+                    artifacts.streamSource(
+                        snapshot.context().projectId(),
+                        snapshot.context().runId(),
+                        DefaultDataBufferFactory.sharedInstance
+                    ),
+                    snapshot.context().inputSchema().columnMapping()
+                )
+                .concatMap(source -> {
+                    parsed.incrementAndGet();
+                    return pagedRows.nextIfSelected(source.rowNumber())
+                        .flatMap(selected -> selected
+                            .map(row -> Mono.just(new EvaluatorLine(
+                                source,
+                                row
+                            )))
+                            .orElseGet(Mono::empty));
+                }, 1)
+                .publishOn(Schedulers.boundedElastic(), 1)
+                .doOnNext(line -> printEvaluatorResults(
+                    snapshot,
+                    line.source(),
+                    line.row(),
+                    printer
+                ))
+                .then(Mono.defer(() -> {
+                    requireCoverage(snapshot, parsed.get());
+                    pagedRows.requireComplete(parsed.get());
+                    return rows.requireCurrentReportableSnapshot(snapshot)
+                        .then(io(printer::flush));
+                })));
+    }
+
     private void printAnnotated(
         ExportSnapshot snapshot,
         CsvRow source,
@@ -203,9 +293,11 @@ public final class PushExportCsvWriter {
     ) {
         verifySource(snapshot, source, row);
         print(printer, List.of(
-            safe(source.userId()),
-            safe(source.title()),
-            safe(source.description()),
+            safe(publicSubject(snapshot, source)),
+            safe(source.insightTitle()),
+            safe(source.insightDescription()),
+            safe(source.pushTitle()),
+            safe(source.pushText()),
             safe(row.systemVerdict()),
             safe(row.effectiveVerdict()),
             decimal(row.qualityScore()),
@@ -232,13 +324,21 @@ public final class PushExportCsvWriter {
     ) {
         verifySource(snapshot, source, row);
         String title = replacement == null
-            ? source.title()
+            ? source.pushTitle()
             : replacement.title();
         String description = replacement == null
-            ? source.description()
+            ? source.pushText()
             : replacement.description();
+        String insightTitle = replacement == null
+            ? source.insightTitle()
+            : replacement.insightTitle();
+        String insightDescription = replacement == null
+            ? source.insightDescription()
+            : replacement.insightDescription();
         print(printer, List.of(
-            safe(source.userId()),
+            safe(publicSubject(snapshot, source)),
+            safe(insightTitle),
+            safe(insightDescription),
             safe(title),
             safe(description),
             selection == null
@@ -259,6 +359,85 @@ public final class PushExportCsvWriter {
         ));
     }
 
+    private void printEvaluatorResults(
+        ExportSnapshot snapshot,
+        CsvRow source,
+        EvaluatorExportRow row,
+        CSVPrinter printer
+    ) {
+        verifySource(snapshot, source, row);
+        JsonNode results = evaluatorResults(row.evaluatorResultsJson());
+        for (JsonNode result : results) {
+            print(printer, List.of(
+                snapshot.context().runId().toString(),
+                Long.toString(source.rowNumber()),
+                safe(publicSubject(snapshot, source)),
+                safe(source.insightTitle()),
+                safe(source.insightDescription()),
+                safe(source.pushTitle()),
+                safe(source.pushText()),
+                safe(row.rowStatus()),
+                safe(row.effectiveVerdict()),
+                decimal(row.qualityScore()),
+                safe(value(result, "score")),
+                safe(value(result, "evaluatorCode")),
+                safe(value(result, "evaluatorName")),
+                safe(value(result, "evaluatorDescription")),
+                safe(value(result, "familyCode")),
+                safe(value(result, "scoreGroupId")),
+                safe(value(result, "applicability")),
+                safe(value(result, "status")),
+                safe(value(result, "executionStatus")),
+                safe(value(result, "rawScore")),
+                safe(value(result, "score")),
+                safe(value(result, "reason")),
+                safe(json(result.get("evidence"))),
+                safe(value(result, "safeSummaryCode")),
+                safe(value(result, "outcomeCode")),
+                safe(value(result, "evaluatorVersion")),
+                safe(value(result, "evaluatorVersionId")),
+                safe(value(result, "scoreScaleVersion")),
+                safe(value(result, "configuredFormulaWeight")),
+                safe(value(result, "effectiveFormulaWeight")),
+                safe(value(result, "weightedFormulaContribution")),
+                safe(value(result, "scoreContribution")),
+                safe(value(result, "taskType")),
+                safe(value(result, "resultSchemaVersion"))
+            ));
+        }
+    }
+
+    private static JsonNode evaluatorResults(String rawResults) {
+        if (rawResults == null || rawResults.isBlank()) {
+            throw new IllegalStateException(
+                "Detailed evaluator export requires evaluator results"
+            );
+        }
+        try {
+            JsonNode results = JSON.readTree(rawResults);
+            if (results == null || !results.isArray()) {
+                throw new IllegalStateException(
+                    "Detailed evaluator export results must be an array"
+                );
+            }
+            return results;
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException(
+                "Detailed evaluator export results are invalid",
+                exception
+            );
+        }
+    }
+
+    private static String value(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        return value == null || value.isNull() ? "" : value.asText();
+    }
+
+    private static String json(JsonNode value) {
+        return value == null || value.isNull() ? "" : value.toString();
+    }
+
     private void verifySource(
         ExportSnapshot snapshot,
         CsvRow source,
@@ -270,22 +449,69 @@ public final class PushExportCsvWriter {
             "row"
         );
         NormalizedContent normalized = new NormalizedContent(
-            Normalizer.normalize(source.title(), Normalizer.Form.NFC),
-            Normalizer.normalize(source.description(), Normalizer.Form.NFC)
+            Normalizer.normalize(source.pushTitle(), Normalizer.Form.NFC),
+            Normalizer.normalize(source.pushText(), Normalizer.Form.NFC),
+            PushCandidateInputContract.normalizedOptionalText(
+                source.insightTitle()
+            ),
+            PushCandidateInputContract.normalizedOptionalText(
+                source.insightDescription()
+            )
         );
         String contentHash = PushContentFingerprints.normalizedContentHash(normalized);
         String userIdHmac = recipientHasher.hash(
             snapshot.context().projectId(),
-            source.userId()
+            source.id()
         );
         if (!expectedRowId.equals(row.rowId())
             || source.rowNumber() != row.rowNumber()
             || !contentHash.equals(row.contentHash())
-            || !userIdHmac.equals(row.userIdHmac())) {
+            || !Objects.equals(userIdHmac, row.userIdHmac())) {
             throw new IllegalStateException(
                 "Push Quality export source snapshot mismatch"
             );
         }
+    }
+
+    private void verifySource(
+        ExportSnapshot snapshot,
+        CsvRow source,
+        EvaluatorExportRow row
+    ) {
+        UUID expectedRowId = PushStableIds.forRunRow(
+            snapshot.context().runId(),
+            source.rowNumber(),
+            "row"
+        );
+        NormalizedContent normalized = new NormalizedContent(
+            Normalizer.normalize(source.pushTitle(), Normalizer.Form.NFC),
+            Normalizer.normalize(source.pushText(), Normalizer.Form.NFC),
+            PushCandidateInputContract.normalizedOptionalText(
+                source.insightTitle()
+            ),
+            PushCandidateInputContract.normalizedOptionalText(
+                source.insightDescription()
+            )
+        );
+        String contentHash = PushContentFingerprints.normalizedContentHash(
+            normalized
+        );
+        String userIdHmac = recipientHasher.hash(
+            snapshot.context().projectId(),
+            source.id()
+        );
+        if (!expectedRowId.equals(row.rowId())
+            || source.rowNumber() != row.rowNumber()
+            || !contentHash.equals(row.contentHash())
+            || !Objects.equals(userIdHmac, row.userIdHmac())) {
+            throw new IllegalStateException(
+                "Push Quality evaluator export source snapshot mismatch"
+            );
+        }
+    }
+
+    private String publicSubject(ExportSnapshot snapshot, CsvRow source) {
+        return source.id() == null ? "" : source.id();
     }
 
     private Map<UUID, CorrectedSelection> correctedSelections(
@@ -454,12 +680,85 @@ public final class PushExportCsvWriter {
         }
     }
 
+    private final class PagedEvaluatorRows {
+
+        private final ExportSnapshot snapshot;
+        private List<EvaluatorExportRow> page = List.of();
+        private int pageOffset;
+        private int afterRowNumber;
+        private long delivered;
+        private boolean exhausted;
+
+        private PagedEvaluatorRows(ExportSnapshot snapshot) {
+            this.snapshot = snapshot;
+        }
+
+        private Mono<Optional<EvaluatorExportRow>> nextIfSelected(
+            long sourceRowNumber
+        ) {
+            return ensurePage().map(available -> {
+                if (!available) {
+                    return Optional.empty();
+                }
+                EvaluatorExportRow row = page.get(pageOffset);
+                if (row.rowNumber() < sourceRowNumber) {
+                    throw new IllegalStateException(
+                        "Evaluator export source and row projection are misaligned"
+                    );
+                }
+                if (row.rowNumber() > sourceRowNumber) {
+                    return Optional.empty();
+                }
+                pageOffset++;
+                delivered++;
+                return Optional.of(row);
+            });
+        }
+
+        private Mono<Boolean> ensurePage() {
+            if (pageOffset < page.size()) {
+                return Mono.just(true);
+            }
+            if (exhausted) {
+                return Mono.just(false);
+            }
+            return rows.loadEvaluatorRows(snapshot, afterRowNumber)
+                .map(nextPage -> {
+                    page = nextPage;
+                    pageOffset = 0;
+                    if (page.isEmpty()) {
+                        exhausted = true;
+                        return false;
+                    }
+                    afterRowNumber = page.getLast().rowNumber();
+                    return true;
+                });
+        }
+
+        private void requireComplete(long parsed) {
+            long expected = snapshot.selectedRowCount();
+            if (delivered != expected
+                || parsed != snapshot.context().totalRows()
+                || pageOffset != page.size()) {
+                throw new IllegalStateException(
+                    "Evaluator export row projection coverage is incomplete"
+                );
+            }
+        }
+    }
+
     @FunctionalInterface
     private interface ThrowingRunnable {
         void run() throws Exception;
     }
 
     private record AnnotatedLine(CsvRow source, ExportRow row) {
+    }
+
+    private record EvaluatorLine(
+        CsvRow source,
+        EvaluatorExportRow row
+    ) {
     }
 
     private record CorrectedLine(

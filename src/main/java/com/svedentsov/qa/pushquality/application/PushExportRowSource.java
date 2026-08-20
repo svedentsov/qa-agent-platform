@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -46,11 +47,46 @@ final class PushExportRowSource {
             .then();
     }
 
+    Mono<Void> requireCurrentReportableSnapshot(ExportSnapshot snapshot) {
+        return repository.findReportableRun(snapshot.context().runId())
+            .filter(current -> snapshot.rowSelection() == null
+                ? PushExportSnapshotService.sameSnapshot(
+                snapshot.context(),
+                current
+            )
+                : PushExportSnapshotService.sameSourceSnapshot(
+                snapshot.context(),
+                current
+            ))
+            .switchIfEmpty(Mono.error(
+                new PushExportSnapshotChangedException()
+            ))
+            .then();
+    }
+
     Mono<List<ExportRow>> loadRows(
         ExportSnapshot snapshot,
         int afterRowNumber
     ) {
         return loadPage(snapshot, afterRowNumber).map(Page::rows);
+    }
+
+    Mono<List<EvaluatorExportRow>> loadEvaluatorRows(
+        ExportSnapshot snapshot,
+        int afterRowNumber
+    ) {
+        return snapshot.rowSelection() == null
+            ? repository.loadEvaluatorResultRowPage(
+                snapshot.context().projectId(),
+                snapshot.context().runId(),
+                afterRowNumber,
+                PushExportReportService.ROW_PAGE_SIZE
+            )
+            : repository.loadEvaluatorResultRowPage(
+                snapshot.rowSelection(),
+                afterRowNumber,
+                PushExportReportService.ROW_PAGE_SIZE
+            );
     }
 
     private Mono<Page> loadPage(

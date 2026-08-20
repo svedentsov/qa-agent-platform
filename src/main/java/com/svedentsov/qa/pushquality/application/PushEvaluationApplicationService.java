@@ -7,10 +7,14 @@ import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushUploadNormalizerPort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.port.audit.PushRunAuditPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RescoreCommit;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.EvaluationProfileOption;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
@@ -19,6 +23,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartRequest;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
@@ -29,6 +34,7 @@ import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Diagno
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import com.svedentsov.qa.shared.exception.NotFoundException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
@@ -56,6 +62,7 @@ public final class PushEvaluationApplicationService {
     private final PushProjectScopeAuthorizer authorizer;
     private final PushArtifactStorePort artifactStore;
     private final PushCsvParserPort csvParser;
+    private final PushUploadNormalizerPort uploadNormalizer;
     private final PushRunRepositoryPort repository;
     private final PushRunAuditPort audit;
     private final PushQualityAuditReceiptBoundary auditReceipts;
@@ -74,8 +81,9 @@ public final class PushEvaluationApplicationService {
         PushProjectScopeAuthorizer authorizer,
         PushArtifactStorePort artifactStore,
         PushCsvParserPort csvParser,
+        PushUploadNormalizerPort uploadNormalizer,
         PushRunRepositoryPort repository,
-        PushQualityAuditPort audit,
+        PushRunAuditPort audit,
         PushQualityAuditReceiptBoundary auditReceipts,
         ObjectMapper objectMapper,
         Clock clock,
@@ -90,6 +98,10 @@ public final class PushEvaluationApplicationService {
         this.authorizer = authorizer;
         this.artifactStore = artifactStore;
         this.csvParser = csvParser;
+        this.uploadNormalizer = Objects.requireNonNull(
+            uploadNormalizer,
+            "uploadNormalizer"
+        );
         this.repository = repository;
         this.audit = audit;
         this.auditReceipts = auditReceipts;
@@ -118,6 +130,36 @@ public final class PushEvaluationApplicationService {
         // Null is retained only by pre-evaluator unit-fixture constructors. Production
         // uses the @Autowired constructor and therefore always has this service.
         this.evaluatorDefaults = evaluatorDefaults;
+    }
+
+    /**
+     * Compatibility constructor for focused fixtures that already provide a
+     * canonical CSV byte stream.
+     */
+    public PushEvaluationApplicationService(
+        PushProjectScopeAuthorizer authorizer,
+        PushArtifactStorePort artifactStore,
+        PushCsvParserPort csvParser,
+        PushRunRepositoryPort repository,
+        PushRunAuditPort audit,
+        PushQualityAuditReceiptBoundary auditReceipts,
+        ObjectMapper objectMapper,
+        Clock clock,
+        PushQualityMetricsPort metrics,
+        PushQualityTelemetryPort telemetry,
+        PushRowSemanticVersionPinProvider semanticPins,
+        PushReferenceSnapshotPort referenceSnapshots,
+        PushProfileRuntimeSnapshotResolver profileRuntime,
+        PushEvaluatorProfileRuntimeSelector evaluatorRuntimeProfiles,
+        PushEvaluatorProfileDefaultService evaluatorDefaults
+    ) {
+        this(
+            authorizer, artifactStore, csvParser,
+            passThroughUploadNormalizer(), repository, audit,
+            auditReceipts, objectMapper, clock, metrics, telemetry,
+            semanticPins, referenceSnapshots, profileRuntime,
+            evaluatorRuntimeProfiles, evaluatorDefaults
+        );
     }
 
     /**
@@ -151,6 +193,37 @@ public final class PushEvaluationApplicationService {
         UUID projectId,
         PushUploadSource source
     ) {
+        return upload(projectId, source, Mono.defer(() ->
+            authorizer.requireProjectAccess(projectId)
+                .map(identity -> firstNonBlank(
+                    identity.userId(), identity.username()
+                ))
+        ));
+    }
+
+    /**
+     * Internal worker boundary for a durable, server-authorized workflow.
+     * No HTTP controller exposes it; callers must persist their own exact
+     * project/lineage command before invoking this method.
+     */
+    public Mono<Run> uploadForTrustedWorker(
+        UUID projectId,
+        PushUploadSource source,
+        String actorId
+    ) {
+        String actor = trustedWorkerActor(actorId);
+        return upload(projectId, source, Mono.just(actor))
+            .contextWrite(context -> context.put(
+                RequestIdentity.CONTEXT_KEY,
+                trustedWorkerIdentity(actor, projectId)
+            ));
+    }
+
+    private Mono<Run> upload(
+        UUID projectId,
+        PushUploadSource source,
+        Mono<String> owner
+    ) {
         return Mono.defer(() -> {
             long startedNanos = System.nanoTime();
             UUID correlationId = UUID.randomUUID();
@@ -158,22 +231,26 @@ public final class PushEvaluationApplicationService {
             AtomicReference<UploadPhase> phase =
                 new AtomicReference<>(UploadPhase.FILE_VALIDATION);
             Mono<Run> upload = Mono.fromRunnable(() ->
-                    validateCsvFile(source))
+                    validateTabularFile(source))
                 .doOnSuccess(ignored ->
                     phase.set(UploadPhase.AUTHORIZATION))
-                .then(Mono.defer(() ->
-                    authorizer.requireProjectAccess(projectId)))
-                .flatMap(identity -> {
-                    phase.set(UploadPhase.STORAGE);
-                    String ownerId = firstNonBlank(
-                        identity.userId(),
-                        identity.username()
-                    );
-                    return artifactStore.storeSource(
+                .then(owner)
+                .flatMap(ownerId -> {
+                    phase.set(UploadPhase.NORMALIZATION);
+                    return uploadNormalizer.normalize(source)
+                        .onErrorResume(error -> auditPreflightFailure(
                             projectId,
                             runId,
-                            source.content()
-                        )
+                            error
+                        ))
+                        .flatMap(normalized -> {
+                            phase.set(UploadPhase.STORAGE);
+                            return artifactStore.storeSource(
+                                projectId,
+                                runId,
+                                normalized.content()
+                            );
+                        })
                         .doOnNext(ignored ->
                             phase.set(UploadPhase.PREFLIGHT))
                         .flatMap(stored -> artifactStore.readSource(
@@ -411,25 +488,41 @@ public final class PushEvaluationApplicationService {
             runId,
             idempotencyKey,
             request,
-            (run, startRequest) -> validateStartPreconditions(
-                    run,
-                    ifMatch,
-                    startRequest
-                )
-                .then(Mono.defer(() -> {
-                    var publication = stored.publication();
-                    if (!run.projectId().equals(publication.projectId())
-                        || !startRequest.evaluationProfileId().equals(
-                        publication.profileId()
-                    )
-                        || !publication.hasStandaloneRuntimeConfiguration()) {
-                        return Mono.error(new PushQualityFailure(
-                            FailureKind.UNPROCESSABLE_ENTITY,
-                            "CONFIGURABLE_EVALUATOR_PUBLICATION_REQUIRED"
-                        ));
-                    }
-                    return Mono.just(stored);
-                }))
+            (run, startRequest) -> validateTrustedPublication(
+                run, ifMatch, startRequest, stored
+            )
+        );
+    }
+
+    /**
+     * Worker-only counterpart of {@link #startWithTrustedPublication}. The
+     * durable caller owns admission and lineage; this method deliberately
+     * avoids request-scoped project authorization while retaining every draft,
+     * publication and runtime precondition.
+     */
+    public Mono<Run> startWithTrustedPublicationForWorker(
+        UUID runId,
+        String ifMatch,
+        String idempotencyKey,
+        StartRequest request,
+        StoredPublication storedPublication,
+        String actorId
+    ) {
+        requireHeader(ifMatch, "If-Match");
+        requireHeader(idempotencyKey, "Idempotency-Key");
+        Objects.requireNonNull(request, "request");
+        StoredPublication stored = Objects.requireNonNull(
+            storedPublication,
+            "storedPublication"
+        );
+        return startWithValidatedConfigurableProfileForWorker(
+            runId,
+            idempotencyKey,
+            request,
+            trustedWorkerActor(actorId),
+            (run, startRequest) -> validateTrustedPublication(
+                run, ifMatch, startRequest, stored
+            )
         );
     }
 
@@ -477,8 +570,7 @@ public final class PushEvaluationApplicationService {
                         Run run = authorized.run();
                         Instant startedAt = clock.instant();
                         return profileRuntime.resolve(
-                                run.projectId(), profile,
-                                request.locale(), pins, startedAt
+                                run.projectId(), profile, pins, startedAt
                             )
                             .flatMap(runtime -> startWithResolvedRuntime(
                                 authorized, request, idempotencyKey,
@@ -501,21 +593,57 @@ public final class PushEvaluationApplicationService {
                 .map(identity -> new AuthorizedRun(
                     run, firstNonBlank(identity.userId(), identity.username())
                 )))
-            .flatMap(authorized -> publicationValidator.apply(authorized.run(), request)
-                .flatMap(stored -> semanticPins.capture().flatMap(pins -> {
-                    Run run = authorized.run();
-                    Instant startedAt = clock.instant();
-                    var publication = stored.publication();
-                    return profileRuntime.resolveConfigurable(
-                            run.projectId(), stored, request.locale(), pins, startedAt
-                        )
-                        .flatMap(runtime -> startWithResolvedRuntime(
-                            authorized, request, idempotencyKey,
-                            publication.profileId(), Math.toIntExact(publication.profileVersion()),
-                            publication.runtimeConfiguration().profileConfigFingerprint(),
-                            pins, runtime, startedAt
-                        ));
-                })));
+            .flatMap(authorized -> startWithValidatedConfigurableProfile(
+                authorized, idempotencyKey, request, publicationValidator
+            ));
+    }
+
+    private Mono<Run> startWithValidatedConfigurableProfileForWorker(
+        UUID runId,
+        String idempotencyKey,
+        StartRequest request,
+        String actorId,
+        BiFunction<Run, StartRequest, Mono<StoredPublication>> publicationValidator
+    ) {
+        return repository.findById(runId)
+            .switchIfEmpty(Mono.error(new NotFoundException(
+                "Evaluation run not found"
+            )))
+            .flatMap(run -> startWithValidatedConfigurableProfile(
+                    new AuthorizedRun(run, actorId),
+                    idempotencyKey,
+                    request,
+                    publicationValidator
+                )
+                .contextWrite(context -> context.put(
+                    RequestIdentity.CONTEXT_KEY,
+                    trustedWorkerIdentity(actorId, run.projectId())
+                )));
+    }
+
+    private Mono<Run> startWithValidatedConfigurableProfile(
+        AuthorizedRun authorized,
+        String idempotencyKey,
+        StartRequest request,
+        BiFunction<Run, StartRequest, Mono<StoredPublication>> publicationValidator
+    ) {
+        return publicationValidator.apply(authorized.run(), request)
+            .flatMap(stored -> semanticPins.capture().flatMap(pins -> {
+                Run run = authorized.run();
+                Instant startedAt = clock.instant();
+                var publication = stored.publication();
+                return profileRuntime.resolveConfigurable(
+                        run.projectId(), stored, pins, startedAt
+                    )
+                    .flatMap(runtime -> startWithResolvedRuntime(
+                        authorized, request, idempotencyKey,
+                        publication.profileId(),
+                        Math.toIntExact(publication.profileVersion()),
+                        publication.runtimeConfiguration()
+                            .profileConfigFingerprint(),
+                        pins, runtime, startedAt
+                    ));
+            }));
     }
 
     private Mono<Run> startWithResolvedRuntime(
@@ -531,7 +659,6 @@ public final class PushEvaluationApplicationService {
     ) {
         Run run = authorized.run();
         return referenceSnapshot(run, request, startedAt).flatMap(reference -> {
-            Map<String, Object> mapping = mapping(request);
             Map<String, Object> inputSnapshot = inputSnapshot(
                 run, request, profileId, profileVersion, profileFingerprint,
                 pins, runtime, reference
@@ -541,7 +668,7 @@ public final class PushEvaluationApplicationService {
             UUID correlationId = UUID.randomUUID();
             StartCommit commit = new StartCommit(
                 run.id(), run.projectId(), authorized.actorId(), run.version(),
-                profileId, profileVersion, mapping, inputSnapshot, inputHash,
+                profileId, profileVersion, inputSnapshot, inputHash,
                 configHash, correlationId,
                 hash(idempotencyKey.trim().getBytes(StandardCharsets.UTF_8)),
                 startedAt
@@ -563,9 +690,9 @@ public final class PushEvaluationApplicationService {
     }
 
     /**
-     * Rebuilds the bounded plaintext preview from the encrypted source while an
-     * upload is still an available, never-started draft. Preview rows are not
-     * persisted in the run projection.
+     * Rebuilds all accepted rows from the encrypted source while an upload is
+     * still an available, never-started draft. The result remains bounded by
+     * the parser's upload row limit and is not persisted in the run projection.
      */
     public Mono<Preflight> loadDraftPreview(UUID runId) {
         return repository.findById(runId)
@@ -609,7 +736,7 @@ public final class PushEvaluationApplicationService {
                         return artifactStore.readSource(
                             access.projectId(),
                             access.runId(),
-                            csvParser::preflight
+                            csvParser::draftPreview
                         );
                     });
             });
@@ -898,8 +1025,35 @@ public final class PushEvaluationApplicationService {
             );
     }
 
+    private Mono<StoredPublication> validateTrustedPublication(
+        Run run,
+        String ifMatch,
+        StartRequest request,
+        StoredPublication stored
+    ) {
+        return validateStartPreconditions(run, ifMatch, request)
+            .then(Mono.defer(() -> {
+                var publication = stored.publication();
+                if (!run.projectId().equals(publication.projectId())
+                    || !request.evaluationProfileId().equals(
+                    publication.profileId()
+                )
+                    || !publication.hasStandaloneRuntimeConfiguration()) {
+                    return Mono.error(new PushQualityFailure(
+                        FailureKind.UNPROCESSABLE_ENTITY,
+                        "CONFIGURABLE_EVALUATOR_PUBLICATION_REQUIRED"
+                    ));
+                }
+                return Mono.just(stored);
+            }));
+    }
+
     private static PushEvaluatorProfileDefaultService absentEvaluatorDefaults() {
         return null;
+    }
+
+    private static PushUploadNormalizerPort passThroughUploadNormalizer() {
+        return Mono::just;
     }
 
     private Mono<PushEvaluatorProfileDefaultService.DefaultSelection>
@@ -929,28 +1083,48 @@ public final class PushEvaluationApplicationService {
                 "DRAFT_VERSION_MISMATCH"
             ));
         }
-        if (!run.preflight().headers().containsAll(request.columnMapping().selectedHeaders())
-            || request.columnMapping().selectedHeaders().stream().distinct().count() != 3) {
+        if (run.preflight().status() == PreflightStatus.INVALID_SCHEMA
+            || !PushCandidateInputContract.SCHEMA_VERSION.equals(
+                run.preflight().inputSchema().schemaVersion()
+            )) {
             return Mono.error(new PushQualityFailure(
                 FailureKind.UNPROCESSABLE_ENTITY,
-                "COLUMN_MAPPING_INVALID"
+                "INPUT_SCHEMA_INVALID"
+            ));
+        }
+        try {
+            effectiveInputSchema(run, request);
+        } catch (IllegalArgumentException error) {
+            return Mono.error(new PushQualityFailure(
+                FailureKind.UNPROCESSABLE_ENTITY,
+                "CSV_MAPPING_INVALID"
             ));
         }
         return Mono.empty();
+    }
+
+    private static InputSchemaSnapshot effectiveInputSchema(
+        Run run,
+        StartRequest request
+    ) {
+        ColumnMapping mapping = request.columnMapping() == null
+            ? run.preflight().inputSchema().columnMapping()
+            : request.columnMapping();
+        if (!mapping.complete() || !mapping.distinct()) {
+            throw new IllegalArgumentException(
+                "required push fields and selected optional v2 fields require distinct CSV headers"
+            );
+        }
+        return InputSchemaSnapshot.fromHeaders(
+            run.preflight().headers(),
+            mapping
+        );
     }
 
     private static boolean expiredDraft(Run run) {
         return run.status() == RunStatus.CANCELLED
             && run.startedAt() == null
             && "DRAFT_EXPIRED".equals(run.failureCode());
-    }
-
-    private static Map<String, Object> mapping(StartRequest request) {
-        Map<String, Object> mapping = new LinkedHashMap<>();
-        mapping.put("userId", request.columnMapping().userId());
-        mapping.put("title", request.columnMapping().title());
-        mapping.put("description", request.columnMapping().description());
-        return Map.copyOf(mapping);
     }
 
     private Map<String, Object> inputSnapshot(
@@ -964,20 +1138,16 @@ public final class PushEvaluationApplicationService {
         Optional<ReferenceSnapshot> referenceSnapshot
     ) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
-        snapshot.put("schemaVersion", "push-input-snapshot-v3");
+        snapshot.put("schemaVersion", "push-input-snapshot-v5");
         snapshot.put("runId", run.id().toString());
         snapshot.put("projectId", run.projectId().toString());
         snapshot.put("sourceSha256", run.sourceSha256());
-        snapshot.put("columnMapping", mapping(request));
+        snapshot.put("inputSchema", effectiveInputSchema(run, request));
         snapshot.put("evaluationProfileId", profileId.toString());
         snapshot.put("evaluationProfileVersion", profileVersion);
         snapshot.put("evaluationProfileFingerprint", profileFingerprint);
         snapshot.put("profileRuntime", profileRuntime);
         snapshot.put("profileRuntimeCommand", stableProfileRuntime(profileRuntime));
-        snapshot.put("campaignType", request.campaignType());
-        snapshot.put("locale", request.locale());
-        snapshot.put("platform", request.platform());
-        snapshot.put("providerProfileId", request.providerProfileId().toString());
         snapshot.put("semanticVersions", semanticVersions(semanticPins));
         if (request.campaignContext() != null) {
             snapshot.put("campaignContext", request.campaignContext());
@@ -1009,12 +1179,12 @@ public final class PushEvaluationApplicationService {
         Map<String, Object> configuration = new LinkedHashMap<>();
         configuration.put(
             "schemaVersion",
-            "push-evaluation-configuration-v1"
+            "push-evaluation-configuration-v2"
         );
         copyRequiredConfigurationValue(
             inputSnapshot,
             configuration,
-            "columnMapping"
+            "inputSchema"
         );
         copyRequiredConfigurationValue(
             inputSnapshot,
@@ -1039,26 +1209,6 @@ public final class PushEvaluationApplicationService {
                 inputSnapshot.get("profileRuntime"),
                 "Missing configuration value: profileRuntime"
             )
-        );
-        copyRequiredConfigurationValue(
-            inputSnapshot,
-            configuration,
-            "campaignType"
-        );
-        copyRequiredConfigurationValue(
-            inputSnapshot,
-            configuration,
-            "locale"
-        );
-        copyRequiredConfigurationValue(
-            inputSnapshot,
-            configuration,
-            "platform"
-        );
-        copyRequiredConfigurationValue(
-            inputSnapshot,
-            configuration,
-            "providerProfileId"
         );
         copyRequiredConfigurationValue(
             inputSnapshot,
@@ -1205,14 +1355,19 @@ public final class PushEvaluationApplicationService {
         }
     }
 
-    private static void validateCsvFile(PushUploadSource source) {
+    private static void validateTabularFile(PushUploadSource source) {
         if (source == null || source.filename() == null
-            || !source.filename().toLowerCase().endsWith(".csv")) {
+            || !supportedTabularFilename(source.filename())) {
             throw new PushQualityFailure(
                 FailureKind.UNPROCESSABLE_ENTITY,
                 "CSV_FILE_REQUIRED"
             );
         }
+    }
+
+    private static boolean supportedTabularFilename(String filename) {
+        String normalized = filename.toLowerCase(java.util.Locale.ROOT);
+        return normalized.endsWith(".csv") || normalized.endsWith(".xlsx");
     }
 
     private static Throwable uploadFailure(Throwable error) {
@@ -1275,6 +1430,31 @@ public final class PushEvaluationApplicationService {
         }
     }
 
+    private static String trustedWorkerActor(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                "trusted worker actor is required"
+            );
+        }
+        return value.trim();
+    }
+
+    private static RequestIdentity trustedWorkerIdentity(
+        String actorId,
+        UUID projectId
+    ) {
+        String actor = trustedWorkerActor(actorId);
+        return new RequestIdentity(
+            actor,
+            actor,
+            List.of(),
+            List.of(),
+            List.of(Objects.requireNonNull(projectId, "projectId").toString()),
+            List.of(),
+            RequestIdentity.TrustLevel.SERVER_INTERNAL
+        );
+    }
+
     private static String firstNonBlank(String... values) {
         return java.util.Arrays.stream(values)
             .filter(value -> value != null && !value.isBlank())
@@ -1290,6 +1470,7 @@ public final class PushEvaluationApplicationService {
         return switch (phase) {
             case FILE_VALIDATION -> UploadPreflightStatus.CONTRACT_FAILURE;
             case AUTHORIZATION -> UploadPreflightStatus.AUTHORIZATION_FAILURE;
+            case NORMALIZATION -> UploadPreflightStatus.CONTRACT_FAILURE;
             case STORAGE -> UploadPreflightStatus.STORAGE_FAILURE;
             case PREFLIGHT -> error instanceof PushCsvContractException
                 || error instanceof PushQualityFailure response
@@ -1305,6 +1486,7 @@ public final class PushEvaluationApplicationService {
         return switch (phase) {
             case FILE_VALIDATION -> UploadDraftStatus.PREFLIGHT_FAILED;
             case AUTHORIZATION -> UploadDraftStatus.AUTHORIZATION_FAILED;
+            case NORMALIZATION -> UploadDraftStatus.PREFLIGHT_FAILED;
             case STORAGE -> UploadDraftStatus.STORE_FAILED;
             case PREFLIGHT -> UploadDraftStatus.PREFLIGHT_FAILED;
             case PERSISTENCE -> UploadDraftStatus.PERSIST_FAILED;
@@ -1314,6 +1496,7 @@ public final class PushEvaluationApplicationService {
     private enum UploadPhase {
         FILE_VALIDATION,
         AUTHORIZATION,
+        NORMALIZATION,
         STORAGE,
         PREFLIGHT,
         PERSISTENCE

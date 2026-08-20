@@ -15,6 +15,13 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.RunScope;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorSummary;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortOrder;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryPage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.AbandonedReason;
@@ -30,11 +37,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -142,6 +152,303 @@ public final class PushEvaluationLifecycleService {
                 queries.findRows(
                         scope.run().projectId(),
                         scope.run().id(),
+                        page,
+                        size
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<EvaluatorSummary> evaluatorSummary(UUID runId) {
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findEvaluatorSummary(
+                        scope.run().projectId(),
+                        scope.run().id()
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<EvaluatorRowsPage> evaluatorRows(
+        UUID runId,
+        String evaluatorCode,
+        int page,
+        int size
+    ) {
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findEvaluatorRows(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        evaluatorCode,
+                        page,
+                        size
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        String evaluatorCode,
+        EvaluatorRowStatus status,
+        boolean descending,
+        int page,
+        int size
+    ) {
+        return allEvaluatorRows(
+            runId,
+            query,
+            evaluatorCode,
+            status,
+            AllEvaluatorRowsSortField.ROW_NUMBER,
+            descending,
+            List.of(),
+            page,
+            size
+        );
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        String evaluatorCode,
+        EvaluatorRowStatus status,
+        AllEvaluatorRowsSortField sortField,
+        boolean descending,
+        List<UUID> sourceRowOrder,
+        int page,
+        int size
+    ) {
+        return allEvaluatorRows(
+            runId,
+            query,
+            evaluatorCode,
+            status,
+            null,
+            null,
+            sortField,
+            descending,
+            sourceRowOrder,
+            page,
+            size
+        );
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        String evaluatorCode,
+        EvaluatorRowStatus status,
+        BigDecimal minimumScore,
+        BigDecimal maximumScore,
+        AllEvaluatorRowsSortField sortField,
+        boolean descending,
+        List<UUID> sourceRowOrder,
+        int page,
+        int size
+    ) {
+        validatePage(page, size);
+        validateScoreRange(minimumScore, maximumScore);
+        Objects.requireNonNull(sortField, "sortField");
+        sourceRowOrder = List.copyOf(
+            Objects.requireNonNull(sourceRowOrder, "sourceRowOrder")
+        );
+        List<UUID> stableSourceRowOrder = sourceRowOrder;
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findAllEvaluatorRows(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        query,
+                        evaluatorCode,
+                        status,
+                        minimumScore,
+                        maximumScore,
+                        sortField,
+                        descending,
+                        stableSourceRowOrder,
+                        page,
+                        size
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<TriageMatrixPage> triageMatrix(
+        UUID runId,
+        List<String> evaluatorCodes,
+        int page,
+        int size
+    ) {
+        validatePage(page, size);
+        if (size > 50) {
+            throw new IllegalArgumentException(
+                "triage matrix size must be between one and 50"
+            );
+        }
+        evaluatorCodes = List.copyOf(
+            Objects.requireNonNull(evaluatorCodes, "evaluatorCodes")
+        );
+        List<String> stableEvaluatorCodes = evaluatorCodes;
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findTriageMatrix(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        stableEvaluatorCodes,
+                        page,
+                        size
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        String evaluatorCode,
+        EvaluatorRowStatus status,
+        BigDecimal minimumScore,
+        BigDecimal maximumScore,
+        List<AllEvaluatorRowsSortOrder> sortOrders,
+        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> sourceSortRanks,
+        int page,
+        int size
+    ) {
+        validatePage(page, size);
+        validateScoreRange(minimumScore, maximumScore);
+        sortOrders = List.copyOf(
+            Objects.requireNonNull(sortOrders, "sortOrders")
+        );
+        if (sortOrders.isEmpty()) {
+            throw new IllegalArgumentException("sortOrders must not be empty");
+        }
+        sourceSortRanks = Map.copyOf(
+            Objects.requireNonNull(sourceSortRanks, "sourceSortRanks")
+        );
+        List<AllEvaluatorRowsSortOrder> stableSortOrders = sortOrders;
+        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> stableSourceSortRanks =
+            sourceSortRanks;
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findAllEvaluatorRows(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        query,
+                        evaluatorCode,
+                        status,
+                        minimumScore,
+                        maximumScore,
+                        stableSortOrders,
+                        stableSourceSortRanks,
+                        page,
+                        size
+                    )
+                    .switchIfEmpty(Mono.error(runNotFound()))
+            ))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        List<String> evaluatorCodes,
+        List<EvaluatorRowStatus> statuses,
+        BigDecimal minimumScore,
+        BigDecimal maximumScore,
+        List<AllEvaluatorRowsSortOrder> sortOrders,
+        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> sourceSortRanks,
+        int page,
+        int size
+    ) {
+        return allEvaluatorRows(
+            runId,
+            query,
+            evaluatorCodes,
+            List.of(),
+            statuses,
+            minimumScore,
+            maximumScore,
+            sortOrders,
+            sourceSortRanks,
+            page,
+            size
+        );
+    }
+
+    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
+        UUID runId,
+        String query,
+        List<String> evaluatorCodes,
+        List<String> excludedEvaluatorCodes,
+        List<EvaluatorRowStatus> statuses,
+        BigDecimal minimumScore,
+        BigDecimal maximumScore,
+        List<AllEvaluatorRowsSortOrder> sortOrders,
+        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> sourceSortRanks,
+        int page,
+        int size
+    ) {
+        validatePage(page, size);
+        validateScoreRange(minimumScore, maximumScore);
+        evaluatorCodes = List.copyOf(
+            Objects.requireNonNull(evaluatorCodes, "evaluatorCodes")
+        );
+        excludedEvaluatorCodes = List.copyOf(Objects.requireNonNull(
+            excludedEvaluatorCodes,
+            "excludedEvaluatorCodes"
+        ));
+        statuses = List.copyOf(
+            Objects.requireNonNull(statuses, "statuses")
+        );
+        sortOrders = List.copyOf(
+            Objects.requireNonNull(sortOrders, "sortOrders")
+        );
+        if (sortOrders.isEmpty()) {
+            throw new IllegalArgumentException("sortOrders must not be empty");
+        }
+        sourceSortRanks = Map.copyOf(
+            Objects.requireNonNull(sourceSortRanks, "sourceSortRanks")
+        );
+        List<String> stableEvaluatorCodes = evaluatorCodes;
+        List<String> stableExcludedEvaluatorCodes = excludedEvaluatorCodes;
+        List<EvaluatorRowStatus> stableStatuses = statuses;
+        List<AllEvaluatorRowsSortOrder> stableSortOrders = sortOrders;
+        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> stableSourceSortRanks =
+            sourceSortRanks;
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.QUERY,
+                diagnostic(scope, Stage.QUERY),
+                queries.findAllEvaluatorRows(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        query,
+                        stableEvaluatorCodes,
+                        stableExcludedEvaluatorCodes,
+                        stableStatuses,
+                        minimumScore,
+                        maximumScore,
+                        stableSortOrders,
+                        stableSourceSortRanks,
                         page,
                         size
                     )
@@ -390,6 +697,28 @@ public final class PushEvaluationLifecycleService {
             throw new PushQualityFailure(
                 FailureKind.BAD_REQUEST,
                 "page must be zero-based and size must be between one and 200"
+            );
+        }
+    }
+
+    private static void validateScoreRange(
+        BigDecimal minimumScore,
+        BigDecimal maximumScore
+    ) {
+        BigDecimal maximumAllowedScore = BigDecimal.valueOf(100);
+        if (minimumScore != null
+            && (minimumScore.signum() < 0
+                || minimumScore.compareTo(maximumAllowedScore) > 0)
+            || maximumScore != null
+            && (maximumScore.signum() < 0
+                || maximumScore.compareTo(maximumAllowedScore) > 0)
+            || minimumScore != null
+            && maximumScore != null
+            && minimumScore.compareTo(maximumScore) > 0) {
+            throw new PushQualityFailure(
+                FailureKind.BAD_REQUEST,
+                "score range must be within 0..100 and minimumScore "
+                    + "must not exceed maximumScore"
             );
         }
     }

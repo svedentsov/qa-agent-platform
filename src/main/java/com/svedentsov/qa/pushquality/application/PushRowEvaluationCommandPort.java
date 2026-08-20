@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CancelCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
@@ -16,4 +17,6 @@ public interface PushRowEvaluationCommandPort {
     Mono<Resource> create(CreateCommand command);
 
     Mono<Resource> retry(RetryCommand command);
+
+    Mono<Resource> cancel(CancelCommand command);
 }

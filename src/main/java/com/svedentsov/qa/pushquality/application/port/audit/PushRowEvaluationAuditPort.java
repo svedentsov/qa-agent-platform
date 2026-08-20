@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application.port.audit;
 
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationCompleted;
+import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationCancelled;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationFailed;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationRetryRequested;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationStarted;
@@ -16,6 +17,8 @@ public interface PushRowEvaluationAuditPort {
     Mono<Void> rowEvaluationRetryRequested(
         RowEvaluationRetryRequested command
     );
+
+    Mono<Void> rowEvaluationCancelled(RowEvaluationCancelled command);
 
     Mono<Void> rowEvaluationCompleted(RowEvaluationCompleted command);
 

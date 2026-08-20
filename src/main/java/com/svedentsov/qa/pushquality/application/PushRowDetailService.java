@@ -12,7 +12,6 @@ import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operat
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -230,13 +229,8 @@ public final class PushRowDetailService {
             snapshot.cacheStatus(),
             snapshot.semanticExecutionRef(),
             snapshot.rowNumber(),
-            PushRowPrivacyProjection.maskedUserId(
-                snapshot.userIdHmac()
-            ),
+            snapshot.userId(),
             snapshot.contentHash(),
-            snapshot.platform(),
-            snapshot.provider(),
-            snapshot.providerProfileVersion(),
             snapshot.sourceState() == SourceState.AVAILABLE
                 ? DetailSourceState.AVAILABLE
                 : DetailSourceState.EXPIRED,
@@ -291,30 +285,12 @@ public final class PushRowDetailService {
             values.put(
                 "payloadUtf8Bytes",
                 Math.addExact(
-                    snapshot.providerLimits()
-                        .payloadFixedUtf8Bytes(),
-                    Math.addExact(
-                        title.utf8Bytes(),
-                        description.utf8Bytes()
-                    )
+                    title.utf8Bytes(),
+                    description.utf8Bytes()
                 )
             );
             values.put("truncated", false);
-            values.put(
-                "providerHardLimitExceeded",
-                hardLimitExceeded(
-                    snapshot.providerLimits(),
-                    title.graphemes(),
-                    description.graphemes(),
-                    title.utf8Bytes(),
-                    description.utf8Bytes(),
-                    (Integer) values.get("payloadUtf8Bytes")
-                )
-            );
         }
-        values.put("appliedLimits", appliedLimits(
-            snapshot.providerLimits()
-        ));
         return Collections.unmodifiableMap(values);
     }
 
@@ -384,61 +360,6 @@ public final class PushRowDetailService {
             || field.endsWith("Fingerprint");
     }
 
-    private static Map<String, Object> appliedLimits(
-        ProviderLimitProfile limits
-    ) {
-        Map<String, Object> title = new LinkedHashMap<>();
-        title.put("unit", "GRAPHEMES");
-        title.put("hardMax", limits.titleGraphemeHardMax());
-        title.put("utf8ByteHardMax", limits.titleUtf8ByteHardMax());
-        Map<String, Object> description = new LinkedHashMap<>();
-        description.put("unit", "GRAPHEMES");
-        description.put(
-            "hardMax",
-            limits.descriptionGraphemeHardMax()
-        );
-        description.put(
-            "utf8ByteHardMax",
-            limits.descriptionUtf8ByteHardMax()
-        );
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("unit", "UTF8_BYTES");
-        payload.put("hardMax", limits.payloadUtf8ByteHardMax());
-        return Map.of(
-            "title",
-            java.util.Collections.unmodifiableMap(title),
-            "description",
-            java.util.Collections.unmodifiableMap(description),
-            "payload",
-            java.util.Collections.unmodifiableMap(payload)
-        );
-    }
-
-    private static boolean hardLimitExceeded(
-        ProviderLimitProfile limits,
-        int titleGraphemes,
-        int descriptionGraphemes,
-        int titleBytes,
-        int descriptionBytes,
-        int payloadBytes
-    ) {
-        return exceeds(titleGraphemes, limits.titleGraphemeHardMax())
-            || exceeds(
-            descriptionGraphemes,
-            limits.descriptionGraphemeHardMax()
-        )
-            || exceeds(titleBytes, limits.titleUtf8ByteHardMax())
-            || exceeds(
-            descriptionBytes,
-            limits.descriptionUtf8ByteHardMax()
-        )
-            || exceeds(payloadBytes, limits.payloadUtf8ByteHardMax());
-    }
-
-    private static boolean exceeds(int actual, Integer maximum) {
-        return maximum != null && actual > maximum;
-    }
-
     private static List<FindingDetail> projectFindings(
         List<FindingDetail> findings,
         DetailContentVisibility visibility
@@ -482,7 +403,6 @@ public final class PushRowDetailService {
     private static CorpusDetail corpus(RowDetailSnapshot snapshot) {
         JsonNode metrics = snapshot.persistedDisplayMetrics();
         int exactSize = metrics.path("exactContentGroupSize").asInt(1);
-        int recipientSize = metrics.path("recipientGroupSize").asInt(1);
         String clusterId = metrics.path(
             "semanticClusterId"
         ).asText(null);
@@ -499,15 +419,11 @@ public final class PushRowDetailService {
         int size = 0;
         if (semanticNearDuplicate) {
             duplicateType = "SEMANTIC";
-        } else if (recipientSize > 1) {
-            duplicateType = "RECIPIENT";
         } else if (exactSize > 1) {
             duplicateType = "EXACT";
         }
         if (clusterId != null) {
             size = semanticClusterSize;
-        } else if (recipientSize > 1) {
-            size = recipientSize;
         } else if (exactSize > 1) {
             size = exactSize;
         }
@@ -556,6 +472,22 @@ public final class PushRowDetailService {
             == com.svedentsov.qa.pushquality.domain
             .PushEvaluationQueryContracts.RowEvaluationStatus
             .FAILED;
+        boolean cancelled = snapshot.evaluationStatus()
+            == com.svedentsov.qa.pushquality.domain
+            .PushEvaluationQueryContracts.RowEvaluationStatus
+            .CANCELLED;
+        boolean active = snapshot.evaluationStatus()
+            == com.svedentsov.qa.pushquality.domain
+            .PushEvaluationQueryContracts.RowEvaluationStatus.QUEUED
+            || snapshot.evaluationStatus()
+            == com.svedentsov.qa.pushquality.domain
+            .PushEvaluationQueryContracts.RowEvaluationStatus.VALIDATING
+            || snapshot.evaluationStatus()
+            == com.svedentsov.qa.pushquality.domain
+            .PushEvaluationQueryContracts.RowEvaluationStatus.EVALUATING
+            || snapshot.evaluationStatus()
+            == com.svedentsov.qa.pushquality.domain
+            .PushEvaluationQueryContracts.RowEvaluationStatus.AGGREGATING;
         boolean immutableBlock = snapshot.systemVerdict() == Verdict.BLOCK
             || snapshot.effectiveVerdict() == Verdict.BLOCK
             || findings.stream().anyMatch(FindingDetail::blocksRelease);
@@ -569,7 +501,7 @@ public final class PushRowDetailService {
               ? "HISTORICAL_REVISION_IMMUTABLE"
               : failed
                 ? "TECHNICAL_RETRY_REQUIRED"
-                : !completed
+                : !completed && !cancelled
                   ? "ROW_EVALUATION_ACTIVE"
                   : null;
         actions.add(action(
@@ -590,6 +522,18 @@ public final class PushRowDetailService {
             "RETRY_TECHNICAL_FAILURE",
             retryDisabledReason == null,
             retryDisabledReason
+        ));
+        String cancelDisabledReason = !selectedLatest
+            ? "HISTORICAL_REVISION_IMMUTABLE"
+            : snapshot.contributesToBatchVerdict()
+              ? "INDIVIDUAL_REVISION_REQUIRED"
+              : !active
+                ? "ACTIVE_REVISION_REQUIRED"
+                : null;
+        actions.add(action(
+            "CANCEL_ROW_EVALUATION",
+            cancelDisabledReason == null,
+            cancelDisabledReason
         ));
         actions.add(action(
             "EDIT_AND_REEVALUATE",

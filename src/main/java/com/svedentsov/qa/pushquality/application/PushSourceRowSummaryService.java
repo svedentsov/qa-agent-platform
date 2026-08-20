@@ -70,22 +70,41 @@ public final class PushSourceRowSummaryService {
                 rows.items().get(index).latestRowEvaluationId()
             ))
             .toList();
-        return authorized(rows.runId())
-            .flatMap(run -> selections.isEmpty()
-                ? Mono.just(new PushSourceRowSummaryPage(
-                rows,
-                List.of()
-            ))
+        return loadSelections(rows.runId(), selections, dataWatermark)
+            .map(values -> new PushSourceRowSummaryPage(rows, values))
+            .onErrorMap(
+                NotFoundException.class,
+                ignored -> notFound()
+            );
+    }
+
+    /**
+     * Loads a bounded set of unique source rows selected by another paged
+     * projection, such as the flattened row/evaluator matrix.
+     */
+    public Mono<List<SourceRowSummary>> loadSelections(
+        UUID runId,
+        List<RowSelection> selections,
+        Instant dataWatermark
+    ) {
+        Objects.requireNonNull(runId, "runId");
+        selections = List.copyOf(
+            Objects.requireNonNull(selections, "selections")
+        );
+        List<RowSelection> stableSelections = selections;
+        return authorized(runId)
+            .flatMap(run -> stableSelections.isEmpty()
+                ? Mono.just(List.<SourceRowSummary>of())
                 : summaries.find(
                     run.projectId(),
                     run.id(),
-                    selections,
+                    stableSelections,
                     dataWatermark
                 )
-                .flatMap(stored -> renderPage(
+                .flatMap(stored -> renderSelections(
                     run.projectId(),
-                    rows,
-                    selections,
+                    run.id(),
+                    stableSelections,
                     stored
                 )))
             .onErrorMap(
@@ -94,37 +113,34 @@ public final class PushSourceRowSummaryService {
             );
     }
 
-    private Mono<PushSourceRowSummaryPage> renderPage(
+    private Mono<List<SourceRowSummary>> renderSelections(
         UUID projectId,
-        RowsPage rows,
+        UUID runId,
         List<RowSelection> selections,
         List<StoredSourceRowSummary> stored
     ) {
         validateSelection(selections, stored);
         return Flux.fromIterable(stored)
             .flatMapSequential(
-                value -> render(projectId, value),
+                value -> render(projectId, runId, value),
                 ARTIFACT_READ_CONCURRENCY,
                 1
             )
-            .collectList()
-            .map(values -> new PushSourceRowSummaryPage(rows, values));
+            .collectList();
     }
 
     private Mono<SourceRowSummary> render(
         UUID projectId,
+        UUID runId,
         StoredSourceRowSummary stored
     ) {
-        String maskedUserId = PushRowPrivacyProjection.maskedUserId(
-            stored.userIdHmac()
-        );
         if (stored.sourceState() != SourceState.AVAILABLE
             || stored.contentVisibility()
             != ContentVisibility.AVAILABLE) {
             return Mono.just(new SourceRowSummary(
                 stored.rowId(),
                 stored.rowEvaluationId(),
-                maskedUserId,
+                stored.userId(),
                 stored.sourceState(),
                 DetailContentVisibility.EXPIRED,
                 null
@@ -133,7 +149,7 @@ public final class PushSourceRowSummaryService {
         // The table is rendered only after project-scope authorization. Do not
         // hide the whole title/description merely because a validation rule
         // found sensitive data in it: this view exists to inspect that exact
-        // product message. Recipient IDs keep their separate masked projection.
+        // product message. Optional id is shown exactly as uploaded.
         DetailContentVisibility visibility = DetailContentVisibility.FULL;
         String locator = "pushquality://projects/" + projectId
             + "/runs/" + stored.contentArtifactRunId()
@@ -157,7 +173,7 @@ public final class PushSourceRowSummaryService {
                 return new SourceRowSummary(
                     stored.rowId(),
                     stored.rowEvaluationId(),
-                    maskedUserId,
+                    stored.userId(),
                     stored.sourceState(),
                     visibility,
                     PushRowPrivacyProjection.contentProjection(

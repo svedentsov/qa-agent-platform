@@ -6,7 +6,6 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationC
 import com.svedentsov.qa.pushquality.application.port.identity.PushRecipientHasher;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RecipientLeakProbe;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleContext;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleEvidence;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
@@ -28,7 +27,6 @@ import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completio
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.BoundReferenceSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.stereotype.Service;
@@ -58,8 +56,6 @@ public final class PushRowEvaluationProcessor {
 
     private static final String EXACT_DUPLICATE_RULE =
         "EXACT_CONTENT_DUPLICATE";
-    private static final String DUPLICATE_RECIPIENT_RULE =
-        "DUPLICATE_RECIPIENT";
 
     private final PushArtifactStorePort artifacts;
     private final PushCsvParserPort parser;
@@ -238,7 +234,7 @@ public final class PushRowEvaluationProcessor {
                         content,
                         duplicateSignal,
                         referenceSnapshot,
-                        rawRecipientId
+                        rawRecipientId.orElse(null)
                     ))
                     .flatMap(deterministic ->
                         semanticRuntime.evaluate(
@@ -258,12 +254,6 @@ public final class PushRowEvaluationProcessor {
                                     .findings(),
                                 deterministic
                                     .referenceEvidence()
-                            )
-                            .onErrorReturn(
-                                semanticUnavailable(
-                                    job.resource()
-                                        .semanticCachePolicy()
-                                )
                             )
                             .map(semantic -> completeAt(
                                 deterministic
@@ -294,7 +284,7 @@ public final class PushRowEvaluationProcessor {
             job.projectId(),
             rawRecipientId
         );
-        if (!recipientHash.equals(job.userIdHmac())) {
+        if (!Objects.equals(recipientHash, job.userIdHmac())) {
             throw failure(
                 "ROW_EVALUATION_RECIPIENT_SNAPSHOT_MISMATCH",
                 false
@@ -307,9 +297,7 @@ public final class PushRowEvaluationProcessor {
             job.resource().originRowId(),
             job.rowNumber(),
             job.userIdHmac(),
-            content,
-            context.providerLimits(),
-            new RecipientLeakProbe(rawRecipientId)
+            content
         );
         List<RuleFinding> findings = new ArrayList<>(
             ruleEngine.evaluate(ruleContext)
@@ -331,7 +319,6 @@ public final class PushRowEvaluationProcessor {
             findings,
             PushSoftDimensionCalculator.calculate(
                 content,
-                context.providerLimits(),
                 findings
             ),
             true
@@ -374,10 +361,7 @@ public final class PushRowEvaluationProcessor {
                 findings,
                 decision,
                 duplicateSignal,
-                ContentMeasurements.measure(
-                    content,
-                    context.providerLimits()
-                ),
+                ContentMeasurements.measure(content),
                 evaluatedAt
             );
         CacheStatus cacheStatus = job.resource().semanticCachePolicy()
@@ -387,23 +371,6 @@ public final class PushRowEvaluationProcessor {
         return new DeterministicCompletion(
             new Completion(evaluation, cacheStatus, evaluatedAt),
             reference.referenceEvidence()
-        );
-    }
-
-    private static SemanticCompletion semanticUnavailable(
-        SemanticCachePolicy cachePolicy
-    ) {
-        return SemanticCompletion.partial(
-            null,
-            PushRowSemanticRuntimeService
-                .INITIAL_PROMPT_SET_VERSION,
-            PushSemanticRubricContracts.REGISTRY_VERSION,
-            PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
-            null,
-            PushRowSemanticRuntimeService.RUNTIME_UNAVAILABLE,
-            cachePolicy == SemanticCachePolicy.BYPASS
-                ? CacheStatus.BYPASSED
-                : CacheStatus.MISS
         );
     }
 
@@ -445,12 +412,13 @@ public final class PushRowEvaluationProcessor {
         );
     }
 
-    private Mono<String> recipientAt(
+    private Mono<java.util.Optional<String>> recipientAt(
         ClaimedJob job,
         EvaluationContext context,
         int targetRowNumber
     ) {
-        AtomicReference<String> rawRecipient = new AtomicReference<>();
+        AtomicReference<java.util.Optional<String>> rawRecipient =
+            new AtomicReference<>();
         AtomicLong parsed = new AtomicLong();
         return parser.rows(
                 artifacts.streamSource(
@@ -458,14 +426,14 @@ public final class PushRowEvaluationProcessor {
                     job.resource().sourceRunId(),
                     DefaultDataBufferFactory.sharedInstance
                 ),
-                context.columnMapping()
+                context.inputSchema().columnMapping()
             )
             .doOnNext(row -> {
                 parsed.incrementAndGet();
                 if (row.rowNumber() == targetRowNumber) {
                     if (!rawRecipient.compareAndSet(
                         null,
-                        row.userId()
+                        java.util.Optional.ofNullable(row.id())
                     )) {
                         throw failure(
                             "ROW_EVALUATION_SOURCE_ROW_DUPLICATE",
@@ -475,7 +443,7 @@ public final class PushRowEvaluationProcessor {
                 }
             })
             .then(Mono.defer(() -> {
-                String recipient = rawRecipient.get();
+                java.util.Optional<String> recipient = rawRecipient.get();
                 if (parsed.get() != context.expectedRows()
                     || recipient == null) {
                     return Mono.error(failure(
@@ -536,7 +504,8 @@ public final class PushRowEvaluationProcessor {
                 }
                 replaced[0] = true;
                 if (row.rowNumber() != job.rowNumber()
-                    || !row.userIdHmac().equals(
+                    || !Objects.equals(
+                    row.userIdHmac(),
                     job.userIdHmac())) {
                     throw failure(
                         "ROW_EVALUATION_CORPUS_SNAPSHOT_MISMATCH",
@@ -574,7 +543,7 @@ public final class PushRowEvaluationProcessor {
         EvaluationContext context,
         RowDuplicateSignal signal
     ) {
-        List<RuleFinding> findings = new ArrayList<>(2);
+        List<RuleFinding> findings = new ArrayList<>(1);
         if (signal.exactDuplicate()) {
             findings.add(new RuleFinding(
                 EXACT_DUPLICATE_RULE,
@@ -593,34 +562,6 @@ public final class PushRowEvaluationProcessor {
                     signal.exactContentGroupFingerprint(),
                     "groupSize",
                     signal.exactContentGroupSize(),
-                    "analysisVersion",
-                    PushExactDuplicateAnalyzer.VERSION
-                )
-            ));
-        }
-        if (signal.duplicateRecipient()) {
-            boolean hardGate = context.duplicateRecipientHardGate();
-            findings.add(new RuleFinding(
-                DUPLICATE_RECIPIENT_RULE,
-                PushExactDuplicateAnalyzer.VERSION,
-                hardGate ? Severity.CRITICAL : Severity.MEDIUM,
-                hardGate,
-                false,
-                List.of(new RuleEvidence(
-                    ContentField.ROW,
-                    0,
-                    0,
-                    signal.recipientGroupFingerprint()
-                )),
-                Map.of(
-                    "groupFingerprint",
-                    signal.recipientGroupFingerprint(),
-                    "groupSize",
-                    signal.recipientGroupSize(),
-                    "policy",
-                    hardGate
-                        ? "ONE_ROW_PER_RECIPIENT"
-                        : "ALLOW_MULTIPLE",
                     "analysisVersion",
                     PushExactDuplicateAnalyzer.VERSION
                 )

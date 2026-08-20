@@ -15,6 +15,7 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -29,6 +30,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,7 +44,8 @@ import static com.svedentsov.qa.pushquality.domain.PushStableIds.forRunRow;
 @Service
 public final class PushCsvIngestionService implements PushEvaluationStageHandler {
 
-    public static final String NORMALIZATION_VERSION = "push-content-normalization-v1";
+    public static final String NORMALIZATION_VERSION =
+        PushContentFingerprints.NORMALIZATION_VERSION;
     public static final String RULE_SET_VERSION = "push-deterministic-rules-v1";
     private static final int PERSIST_BATCH_SIZE = 500;
     private static final Duration CHECKPOINT_INTERVAL = Duration.ofSeconds(30);
@@ -113,7 +116,10 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
             context.runId(),
             DefaultDataBufferFactory.sharedInstance
         );
-        Flux<CsvRow> source = parser.rows(input, context.columnMapping());
+        Flux<CsvRow> source = parser.rows(
+            input,
+            context.inputSchema().columnMapping()
+        );
         return source
             .doOnNext(ignored -> parsed.incrementAndGet())
             .filter(row -> row.rowNumber()
@@ -147,16 +153,26 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
     ) {
         return Mono.defer(() -> {
             String normalizedTitle = Normalizer.normalize(
-                row.title(),
+                row.pushTitle(),
                 Normalizer.Form.NFC
             );
             String normalizedDescription = Normalizer.normalize(
-                row.description(),
+                row.pushText(),
                 Normalizer.Form.NFC
             );
+            String normalizedInsightTitle =
+                PushCandidateInputContract.normalizedOptionalText(
+                    row.insightTitle()
+                );
+            String normalizedInsightDescription =
+                PushCandidateInputContract.normalizedOptionalText(
+                    row.insightDescription()
+                );
             NormalizedContent content = new NormalizedContent(
                 normalizedTitle,
-                normalizedDescription
+                normalizedDescription,
+                normalizedInsightTitle,
+                normalizedInsightDescription
             );
             UUID originRowId = forRunRow(
                 context.rootRunId(),
@@ -178,7 +194,7 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                 && correction.rowNumber() == row.rowNumber()) {
                 String sourceUserHmac = recipientHasher.hash(
                     context.projectId(),
-                    row.userId()
+                    row.id()
                 );
                 UUID sourceRowId = forRunRow(
                     correction.parentRunId(),
@@ -187,7 +203,10 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                 );
                 if (!originRowId.equals(correction.originRowId())
                     || !sourceRowId.equals(correction.sourceRowId())
-                    || !sourceUserHmac.equals(correction.userIdHmac())
+                    || !Objects.equals(
+                        sourceUserHmac,
+                        correction.userIdHmac()
+                    )
                     || selectedContent.isEmpty()) {
                     throw new StageFailure(
                         "CORRECTED_RUN_SOURCE_BINDING_MISMATCH",
@@ -222,11 +241,13 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                     originRowId,
                     storedRevisionId,
                     Math.toIntExact(row.rowNumber()),
+                    row.id(),
                     recipientHasher.hash(
                         context.projectId(),
-                        row.userId()
+                        row.id()
                     ),
                     contentHash,
+                    PushContentFingerprints.insightHash(storedContent),
                     stored.locator(),
                     context.ownerId(),
                     context.startedAt(),

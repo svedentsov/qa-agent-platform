@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -12,6 +13,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceS
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RowDetailSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ContentRevisionDraft;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CancelCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluationMode;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
@@ -37,6 +39,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_EVALUATION_CREATE;
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_EVALUATION_CANCEL;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_TECHNICAL_RETRY;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
 
@@ -206,6 +209,55 @@ public final class PushRowEvaluationService {
             );
     }
 
+    public Mono<Resource> cancel(
+        UUID runId,
+        UUID rowId,
+        UUID rowEvaluationId,
+        String idempotencyKey
+    ) {
+        if (rowId == null || rowEvaluationId == null) {
+            return Mono.error(notFound());
+        }
+        String keyHash = idempotencyHash(idempotencyKey);
+        return authorized(runId)
+            .flatMap(scope -> {
+                String requestFingerprint = cancelFingerprint(
+                    scope.run().projectId(),
+                    runId,
+                    rowId,
+                    rowEvaluationId
+                );
+                OperationIdentity operation = identity(
+                    ROW_EVALUATION_CANCEL,
+                    new RowEvaluationScope(
+                        scope.run().projectId(),
+                        runId,
+                        rowId,
+                        rowEvaluationId
+                    ),
+                    idempotencyKey,
+                    keyHash,
+                    requestFingerprint
+                );
+                return evaluations.cancel(new CancelCommand(
+                    scope.run().projectId(),
+                    runId,
+                    rowId,
+                    rowEvaluationId,
+                    operation.idempotencyKeyHash(),
+                    operation.requestFingerprint(),
+                    operation.generation(),
+                    scope.actorId(),
+                    clock.instant()
+                ));
+            })
+            .switchIfEmpty(Mono.error(notFound()))
+            .onErrorMap(
+                NotFoundException.class,
+                ignored -> notFound()
+            );
+    }
+
     private Mono<Resource> createNew(
         AuthorizedRun scope,
         UUID rowId,
@@ -218,7 +270,7 @@ public final class PushRowEvaluationService {
         if (rowId == null) {
             return Mono.error(notFound());
         }
-        if (scope.run().status() != RunStatus.COMPLETED) {
+        if (!terminalSourceRun(scope.run().status())) {
             return conflict("SOURCE_RUN_NOT_COMPLETED");
         }
         return details.find(
@@ -258,6 +310,12 @@ public final class PushRowEvaluationService {
                         contentRevision
                     ));
                 })));
+    }
+
+    private static boolean terminalSourceRun(RunStatus status) {
+        return status == RunStatus.COMPLETED
+            || status == RunStatus.FAILED
+            || status == RunStatus.CANCELLED;
     }
 
     private Mono<Resource> admit(
@@ -300,8 +358,8 @@ public final class PushRowEvaluationService {
                 "SOURCE_EXPIRED"
             ));
         }
-        if (snapshot.evaluationStatus()
-            != RowEvaluationStatus.COMPLETED) {
+        if (snapshot.evaluationStatus() != RowEvaluationStatus.COMPLETED
+            && snapshot.evaluationStatus() != RowEvaluationStatus.CANCELLED) {
             return conflict("SOURCE_ROW_EVALUATION_NOT_COMPLETED");
         }
         if (!snapshot.rowEvaluationId().equals(
@@ -359,13 +417,22 @@ public final class PushRowEvaluationService {
         }
         String title = nfc(request.title());
         String description = nfc(request.description());
+        String insightTitle = nfc(request.insightTitle());
+        String insightDescription = nfc(request.insightDescription());
         requireFieldBytes(title, "title");
         requireFieldBytes(description, "description");
+        PushCandidateInputContract.validateInsightTitle(insightTitle, 1);
+        PushCandidateInputContract.validateInsightDescription(
+            insightDescription,
+            1
+        );
         return new Request(
             request.mode(),
             request.semanticCachePolicy(),
             title,
             description,
+            insightTitle,
+            insightDescription,
             request.reason()
         );
     }
@@ -453,6 +520,21 @@ public final class PushRowEvaluationService {
     ) {
         return framedDigest(
             "TECHNICAL_RETRY",
+            projectId.toString(),
+            runId.toString(),
+            rowId.toString(),
+            evaluationId.toString()
+        );
+    }
+
+    private static String cancelFingerprint(
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        UUID evaluationId
+    ) {
+        return framedDigest(
+            "CANCEL",
             projectId.toString(),
             runId.toString(),
             rowId.toString(),
