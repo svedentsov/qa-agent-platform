@@ -2,6 +2,8 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain
+    .PushEvaluatorQualityContracts.CostAttributionStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -65,7 +67,9 @@ public final class PushEvaluatorExecutionContracts {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         BigDecimal averageScore,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        BigDecimal scoreCoverage
+        BigDecimal scoreCoverage,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        UsageAttributionSummary usageAttribution
     ) {
 
         public ExecutionSummary(
@@ -127,7 +131,53 @@ public final class PushEvaluatorExecutionContracts {
                 runHref,
                 null,
                 null,
+                null,
                 null
+            );
+        }
+
+        public ExecutionSummary(
+            UUID projectId,
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            UUID runId,
+            UUID profileId,
+            UUID profileFamilyId,
+            String profileName,
+            int profileVersion,
+            String familyCode,
+            List<String> mechanisms,
+            String runStatus,
+            String sourceState,
+            OutcomeState outcomeState,
+            String runVerdict,
+            int totalRows,
+            int processedRows,
+            int findingCount,
+            int semanticAttemptCount,
+            int inputTokens,
+            int outputTokens,
+            long latencyMillis,
+            UUID latestSemanticAttemptId,
+            boolean sharedSemanticTrace,
+            Instant startedAt,
+            Instant completedAt,
+            String runHref,
+            String resultSchemaVersion,
+            BigDecimal averageScore,
+            BigDecimal scoreCoverage
+        ) {
+            this(
+                projectId, evaluatorCode, evaluatorVersionId,
+                evaluatorVersion, runId, profileId, profileFamilyId,
+                profileName, profileVersion, familyCode, mechanisms,
+                runStatus, sourceState, outcomeState, runVerdict,
+                totalRows, processedRows, findingCount,
+                semanticAttemptCount, inputTokens, outputTokens,
+                latencyMillis, latestSemanticAttemptId,
+                sharedSemanticTrace, startedAt, completedAt, runHref,
+                resultSchemaVersion, averageScore, scoreCoverage, null
             );
         }
 
@@ -185,6 +235,73 @@ public final class PushEvaluatorExecutionContracts {
                         || scoreCoverage == null)) {
                 throw new IllegalArgumentException(
                     "Numeric execution history fields are inconsistent"
+                );
+            }
+        }
+    }
+
+    public record UsageAttributionSummary(
+        CostAttributionStatus status,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BigDecimal attributedCost,
+        List<UsageAttributionLineage> lineage
+    ) {
+
+        public UsageAttributionSummary {
+            Objects.requireNonNull(status, "status");
+            lineage = List.copyOf(Objects.requireNonNull(
+                lineage, "lineage"
+            ));
+            if (attributedCost != null && attributedCost.signum() < 0) {
+                throw new IllegalArgumentException(
+                    "Attributed cost cannot be negative"
+                );
+            }
+            boolean fullyAttributed = status == CostAttributionStatus.EXACT
+                || status == CostAttributionStatus.ALLOCATED;
+            if (fullyAttributed != (attributedCost != null)) {
+                throw new IllegalArgumentException(
+                    "Cost attribution status and value are inconsistent"
+                );
+            }
+        }
+    }
+
+    public record UsageAttributionLineage(
+        CostAttributionStatus status,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String allocationMethod,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BigDecimal allocationFraction,
+        String provider,
+        String model,
+        String currency,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        UUID rateCardVersionId,
+        int attemptCount,
+        BigDecimal inputTokens,
+        BigDecimal outputTokens,
+        long latencyMillis,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BigDecimal attributedCost
+    ) {
+
+        public UsageAttributionLineage {
+            Objects.requireNonNull(status, "status");
+            provider = required(provider, "provider");
+            model = required(model, "model");
+            if (currency == null || !currency.matches("[A-Z]{3}")) {
+                throw new IllegalArgumentException(
+                    "Attribution currency is invalid"
+                );
+            }
+            if (attemptCount < 1
+                || inputTokens == null || inputTokens.signum() < 0
+                || outputTokens == null || outputTokens.signum() < 0
+                || latencyMillis < 0
+                || attributedCost != null && attributedCost.signum() < 0) {
+                throw new IllegalArgumentException(
+                    "Usage attribution counters are invalid"
                 );
             }
         }

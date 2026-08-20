@@ -81,4 +81,10 @@ public final class PushRowEvaluationContractPolicy {
             );
         }
     }
+
+    public static void optionalHash(String value, String field) {
+        if (value != null) {
+            requireHash(value, field);
+        }
+    }
 }

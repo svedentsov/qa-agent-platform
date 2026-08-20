@@ -16,6 +16,7 @@ public final class PushDatasetTestRunContracts {
     public enum RunStatus { PREPARING, RUNNING, COMPLETED, PARTIAL, FAILED }
     public enum ItemStatus { QUEUED, RUNNING, COMPLETED, FAILED }
     public enum SuiteStatus { PREPARING, RUNNING, COMPLETED, PARTIAL, FAILED }
+    public enum ContaminationStatus { UNKNOWN, CLEAN, CONTAMINATED }
 
     public record DatasetRevision(
         UUID id,
@@ -26,8 +27,17 @@ public final class PushDatasetTestRunContracts {
         PushDatasetContracts.DatasetPurpose purpose,
         int itemCount,
         String contentSha256,
+        ContaminationStatus contaminationStatus,
+        String contaminationReasonCode,
         String createdBy,
         Instant createdAt
+    ) {
+    }
+
+    public record ContaminationAttestationRequest(
+        ContaminationStatus targetStatus,
+        String reasonCode,
+        String rationale
     ) {
     }
 
@@ -46,6 +56,25 @@ public final class PushDatasetTestRunContracts {
             evaluatorVersions = evaluatorVersions == null
                 ? List.of()
                 : List.copyOf(evaluatorVersions);
+        }
+    }
+
+    /** Internal approval-grade launch: selected version is inclusive and alone. */
+    public record ExactSingleEvaluatorLaunchRequest(
+        UUID datasetRevisionId,
+        UUID profilePublicationId,
+        EvaluatorVersionSelection evaluatorVersion
+    ) {
+        public ExactSingleEvaluatorLaunchRequest {
+            java.util.Objects.requireNonNull(
+                datasetRevisionId, "datasetRevisionId"
+            );
+            java.util.Objects.requireNonNull(
+                profilePublicationId, "profilePublicationId"
+            );
+            java.util.Objects.requireNonNull(
+                evaluatorVersion, "evaluatorVersion"
+            );
         }
     }
 

@@ -10,7 +10,13 @@ public final class PushDatasetContracts {
     private PushDatasetContracts() {
     }
 
-    public enum DatasetPurpose { REGRESSION, CALIBRATION, HELD_OUT }
+    public enum DatasetPurpose {
+        REGRESSION,
+        CALIBRATION,
+        HELD_OUT,
+        PRODUCTION_MONITORING,
+        SCREENING
+    }
     public enum DatasetStatus { ACTIVE, ARCHIVED }
     public enum LabelStatus { UNLABELED, LABELED, REVIEWED, ADJUDICATED }
     public enum ItemLifecycle { ACTIVE, ARCHIVED }
@@ -25,6 +31,7 @@ public final class PushDatasetContracts {
         DatasetStatus status,
         long revision,
         long itemCount,
+        long labeledItemCount,
         Instant createdAt,
         Instant updatedAt
     ) {
@@ -35,8 +42,74 @@ public final class PushDatasetContracts {
         String body,
         String locale,
         String platform,
-        String campaignType
+        String campaignType,
+        String id,
+        String insightTitle,
+        String insightDescription,
+        String subjectGroupKey,
+        UUID sourceRunId,
+        String encryptedArtifactLocator
     ) {
+
+        public PushInput(
+            String title,
+            String body,
+            String locale,
+            String platform,
+            String campaignType,
+            String id,
+            String insightTitle,
+            String insightDescription,
+            String subjectGroupKey
+        ) {
+            this(
+                title, body, locale, platform, campaignType, id,
+                insightTitle, insightDescription, subjectGroupKey, null, null
+            );
+        }
+
+        public PushInput(
+            String title,
+            String body,
+            String locale,
+            String platform,
+            String campaignType
+        ) {
+            this(
+                title,
+                body,
+                locale,
+                platform,
+                campaignType,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+
+        public boolean hasInsight() {
+            return insightTitle != null && !insightTitle.isBlank()
+                && insightDescription != null
+                && !insightDescription.isBlank();
+        }
+
+        public boolean hasEncryptedScreeningSource() {
+            return sourceRunId != null
+                && encryptedArtifactLocator != null
+                && !encryptedArtifactLocator.isBlank();
+        }
+
+        @Override
+        public String toString() {
+            return "PushInput[title=[REDACTED], body=[REDACTED], locale="
+                + locale + ", platform=" + platform + ", campaignType="
+                + campaignType + ", id=" + id + ", insight=[REDACTED], "
+                + "sourceRunId=" + sourceRunId
+                + ", encryptedArtifactLocator=[PRIVATE_ARTIFACT]]";
+        }
     }
 
     public record EvaluatorExpectation(

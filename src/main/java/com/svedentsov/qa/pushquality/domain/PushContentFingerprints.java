@@ -13,8 +13,10 @@ import java.text.Normalizer;
 
 public final class PushContentFingerprints {
 
-    public static final String CONTENT_HASH_VERSION = "push-content-normalization-v1";
-    public static final String CACHE_KEY_VERSION = "push-evaluation-cache-key-v1";
+    public static final String CONTENT_HASH_VERSION = "push-content-hash-v2";
+    public static final String NORMALIZATION_VERSION = "push-content-normalization-v2";
+    public static final String INSIGHT_HASH_VERSION = "push-insight-hash-v1";
+    public static final String CACHE_KEY_VERSION = "push-evaluation-cache-key-v2";
 
     private PushContentFingerprints() {
     }
@@ -22,8 +24,21 @@ public final class PushContentFingerprints {
     public static String normalizedContentHash(NormalizedContent content) {
         MessageDigest digest = sha256();
         update(digest, CONTENT_HASH_VERSION);
-        update(digest, Normalizer.normalize(content.title(), Normalizer.Form.NFC));
-        update(digest, Normalizer.normalize(content.description(), Normalizer.Form.NFC));
+        updateField(digest, "TITLE", content.title());
+        updateField(digest, "DESCRIPTION", content.description());
+        updateField(digest, "INSIGHT_TITLE", content.insightTitle());
+        updateField(digest, "INSIGHT_DESCRIPTION", content.insightDescription());
+        return hex(digest.digest());
+    }
+
+    public static String insightHash(NormalizedContent content) {
+        if (!content.hasInsight()) {
+            return null;
+        }
+        MessageDigest digest = sha256();
+        update(digest, INSIGHT_HASH_VERSION);
+        updateField(digest, "INSIGHT_TITLE", content.insightTitle());
+        updateField(digest, "INSIGHT_DESCRIPTION", content.insightDescription());
         return hex(digest.digest());
     }
 
@@ -73,6 +88,18 @@ public final class PushContentFingerprints {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
         digest.update(bytes);
+    }
+
+    private static void updateField(
+        MessageDigest digest,
+        String field,
+        String value
+    ) {
+        update(digest, field);
+        update(digest, value == null ? "ABSENT" : "PRESENT");
+        if (value != null) {
+            update(digest, Normalizer.normalize(value, Normalizer.Form.NFC));
+        }
     }
 
     private static MessageDigest sha256() {

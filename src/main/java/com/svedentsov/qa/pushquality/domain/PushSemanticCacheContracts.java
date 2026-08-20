@@ -23,14 +23,13 @@ import java.util.UUID;
  */
 public final class PushSemanticCacheContracts {
 
-    public static final String FINGERPRINT_VERSION = "push-semantic-evaluation-fingerprint-v2";
+    public static final String FINGERPRINT_VERSION = "push-semantic-evaluation-fingerprint-v3";
     public static final String OUTPUT_FINGERPRINT_VERSION = "push-semantic-output-fingerprint-v1";
 
     private PushSemanticCacheContracts() {
     }
 
     public enum FingerprintValueKind {
-        LOCALE,
         CODE,
         VERSION,
         SHA256,
@@ -44,12 +43,6 @@ public final class PushSemanticCacheContracts {
      * Every value that can change semantic execution or validation behavior.
      */
     public enum FingerprintComponent {
-        LOCALE(FingerprintValueKind.LOCALE),
-        CAMPAIGN_TYPE(FingerprintValueKind.CODE),
-        PLATFORM(FingerprintValueKind.CODE),
-        PROVIDER(FingerprintValueKind.CODE),
-        PLATFORM_PROFILE_VERSION(FingerprintValueKind.VERSION),
-        PROVIDER_PROFILE_VERSION(FingerprintValueKind.VERSION),
         CAMPAIGN_CONTEXT_FINGERPRINT(FingerprintValueKind.SHA256),
         TASK_INPUT_FINGERPRINT(FingerprintValueKind.SHA256),
         CONFIG_FINGERPRINT(FingerprintValueKind.SHA256),
@@ -133,7 +126,6 @@ public final class PushSemanticCacheContracts {
 
         String normalize(String value) {
             return switch (valueKind) {
-                case LOCALE -> canonicalLocale(value);
                 case CODE -> canonicalCode(value);
                 case VERSION -> canonicalVersion(value);
                 case SHA256 -> canonicalHash(value, name());
@@ -231,32 +223,6 @@ public final class PushSemanticCacheContracts {
             );
         }
         return Collections.unmodifiableMap(canonical);
-    }
-
-    private static String canonicalLocale(String value) {
-        String token = requiredToken(value, "locale", 35);
-        if (token.contains("_")) {
-            throw new IllegalArgumentException(
-                "locale must use a BCP 47 language tag"
-            );
-        }
-        try {
-            Locale locale = new Locale.Builder()
-                .setLanguageTag(token)
-                .build();
-            String canonical = locale.toLanguageTag();
-            if (canonical.equals("und") || locale.getLanguage().isEmpty()) {
-                throw new IllegalArgumentException(
-                    "locale must use a supported BCP 47 language tag"
-                );
-            }
-            return canonical;
-        } catch (java.util.IllformedLocaleException exception) {
-            throw new IllegalArgumentException(
-                "locale must use a strict BCP 47 language tag",
-                exception
-            );
-        }
     }
 
     private static String canonicalCode(String value) {

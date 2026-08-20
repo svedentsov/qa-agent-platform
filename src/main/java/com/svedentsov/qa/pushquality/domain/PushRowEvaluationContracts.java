@@ -33,7 +33,8 @@ public final class PushRowEvaluationContracts {
 
     public enum CommandType {
         CREATE,
-        TECHNICAL_RETRY
+        TECHNICAL_RETRY,
+        CANCEL
     }
 
     public enum JobStatus {
@@ -41,7 +42,8 @@ public final class PushRowEvaluationContracts {
         RUNNING,
         RETRY_WAIT,
         COMPLETED,
-        FAILED
+        FAILED,
+        CANCELLED
     }
 
     /**
@@ -53,6 +55,8 @@ public final class PushRowEvaluationContracts {
         SemanticCachePolicy semanticCachePolicy,
         String title,
         String description,
+        String insightTitle,
+        String insightDescription,
         String reason
     ) {
 
@@ -64,7 +68,8 @@ public final class PushRowEvaluationContracts {
             );
             reason = bounded(reason, "reason", 500);
             if (mode == EvaluationMode.SAME_CONTENT) {
-                if (title != null || description != null) {
+                if (title != null || description != null
+                    || insightTitle != null || insightDescription != null) {
                     throw new IllegalArgumentException(
                         "SAME_CONTENT must not contain edited content"
                     );
@@ -75,12 +80,25 @@ public final class PushRowEvaluationContracts {
                     description,
                     "description"
                 );
+                insightTitle = requiredContent(
+                    insightTitle,
+                    "insightTitle"
+                );
+                insightDescription = requiredContent(
+                    insightDescription,
+                    "insightDescription"
+                );
             }
         }
 
         public NormalizedContent editedContent() {
             return mode == EvaluationMode.EDITED_CONTENT
-                ? new NormalizedContent(title, description)
+                ? new NormalizedContent(
+                    title,
+                    description,
+                    insightTitle,
+                    insightDescription
+                )
                 : null;
         }
 
@@ -353,6 +371,32 @@ public final class PushRowEvaluationContracts {
         }
     }
 
+    public record CancelCommand(
+        UUID projectId,
+        UUID sourceRunId,
+        UUID sourceRowId,
+        UUID rowEvaluationId,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        long operationGeneration,
+        String actorId,
+        Instant occurredAt
+    ) {
+
+        public CancelCommand {
+            requireRoute(projectId, sourceRunId, sourceRowId);
+            Objects.requireNonNull(
+                rowEvaluationId,
+                "rowEvaluationId"
+            );
+            requireHash(idempotencyKeyHash, "idempotencyKeyHash");
+            requireHash(requestFingerprint, "requestFingerprint");
+            requireGeneration(operationGeneration);
+            actorId = bounded(actorId, "actorId", 200);
+            Objects.requireNonNull(occurredAt, "occurredAt");
+        }
+    }
+
     public record Resource(
         UUID rowEvaluationId,
         UUID sourceRunId,
@@ -425,9 +469,6 @@ public final class PushRowEvaluationContracts {
         String modelCapabilityProfileVersion,
         String modelFingerprint,
         UUID approvalId,
-        String campaignType,
-        String locale,
-        String platformProfileVersion,
         Instant retentionDeadline,
         String leaseOwner,
         UUID leaseToken,
@@ -448,7 +489,7 @@ public final class PushRowEvaluationContracts {
                     "claimed row evaluation job is invalid"
                 );
             }
-            requireHash(userIdHmac, "userIdHmac");
+            optionalHash(userIdHmac, "userIdHmac");
             requireHash(contentHash, "contentHash");
             Objects.requireNonNull(
                 contentRevisionId,
@@ -484,22 +525,6 @@ public final class PushRowEvaluationContracts {
                 requireHash(modelFingerprint, "modelFingerprint");
             }
             Objects.requireNonNull(approvalId, "approvalId");
-            campaignType = bounded(
-                campaignType,
-                "campaignType",
-                80
-            );
-            if (locale == null
-                || !locale.matches(
-                "[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
-            )) {
-                throw new IllegalArgumentException("locale is invalid");
-            }
-            platformProfileVersion = bounded(
-                platformProfileVersion,
-                "platformProfileVersion",
-                80
-            );
             Objects.requireNonNull(
                 retentionDeadline,
                 "retentionDeadline"

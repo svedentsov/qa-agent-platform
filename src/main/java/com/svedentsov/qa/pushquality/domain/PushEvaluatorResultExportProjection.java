@@ -19,6 +19,8 @@ final class PushEvaluatorResultExportProjection {
     private static final int MAX_QUOTE_LENGTH = 1_024;
     private static final List<String> TEXT_FIELDS = List.of(
         "evaluatorCode",
+        "evaluatorName",
+        "evaluatorDescription",
         "evaluatorVersionId",
         "definitionDigest",
         "familyCode",
@@ -86,6 +88,8 @@ final class PushEvaluatorResultExportProjection {
         copy(source, target, NUMBER_FIELDS, ScalarType.NUMBER);
         copy(source, target, List.of("applicable"), ScalarType.BOOLEAN);
         validateBoundedText(target, "reason", MAX_REASON_LENGTH);
+        validateBoundedText(target, "evaluatorName", 200);
+        validateBoundedText(target, "evaluatorDescription", 2_000);
         projectEvidence(source, target);
         return target;
     }

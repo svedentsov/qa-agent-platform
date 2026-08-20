@@ -379,9 +379,8 @@ public final class PushEvaluationQueryContracts {
             return startedAt != null;
         }
 
-        public boolean mappingReady() {
-            return preflight.proposedColumnMapping() != null
-                && preflight.proposedColumnMapping().complete();
+        public boolean schemaReady() {
+            return preflight.startAllowed();
         }
 
         /**
@@ -430,6 +429,19 @@ public final class PushEvaluationQueryContracts {
         long outputTokens,
         long llmCallCount,
         long llmAverageLatencyMillis,
+        long llmTimingCallCount,
+        Long llmAverageInputProcessingMillis,
+        Long llmAverageOutputProcessingMillis,
+        Double llmAverageInputTokensPerSecond,
+        Double llmAverageOutputTokensPerSecond,
+        long llmLifecycleTimingCallCount,
+        Long llmAverageProviderTotalMillis,
+        Long llmAverageProviderLoadMillis,
+        Long llmMaximumProviderLoadMillis,
+        Long llmAverageEffectiveInputMillis,
+        Long llmAverageWarmInputMillis,
+        Double llmEffectiveInputTokensPerSecond,
+        Double llmWarmInputTokensPerSecond,
         long durationMillis,
         Double totalScore,
         Verdict verdict,
@@ -472,6 +484,79 @@ public final class PushEvaluationQueryContracts {
             if (llmCallCount < 0 || llmAverageLatencyMillis < 0) {
                 throw new IllegalArgumentException(
                     "history LLM usage must be non-negative"
+                );
+            }
+            if (llmTimingCallCount < 0
+                || llmTimingCallCount > llmCallCount) {
+                throw new IllegalArgumentException(
+                    "history LLM timing coverage is invalid"
+                );
+            }
+            boolean hasDirectionalTiming = llmTimingCallCount > 0;
+            if (hasDirectionalTiming
+                != (llmAverageInputProcessingMillis != null)
+                || hasDirectionalTiming
+                != (llmAverageOutputProcessingMillis != null)
+                || hasDirectionalTiming
+                != (llmAverageInputTokensPerSecond != null)
+                || hasDirectionalTiming
+                != (llmAverageOutputTokensPerSecond != null)) {
+                throw new IllegalArgumentException(
+                    "history LLM directional timing must be complete"
+                );
+            }
+            if (llmLifecycleTimingCallCount < 0
+                || llmLifecycleTimingCallCount > llmTimingCallCount) {
+                throw new IllegalArgumentException(
+                    "history LLM lifecycle timing coverage is invalid"
+                );
+            }
+            boolean hasLifecycleTiming = llmLifecycleTimingCallCount > 0;
+            if (hasLifecycleTiming
+                != (llmAverageProviderTotalMillis != null)
+                || hasLifecycleTiming
+                != (llmAverageProviderLoadMillis != null)
+                || hasLifecycleTiming
+                != (llmMaximumProviderLoadMillis != null)
+                || hasLifecycleTiming
+                != (llmAverageEffectiveInputMillis != null)
+                || hasLifecycleTiming
+                != (llmAverageWarmInputMillis != null)
+                || hasLifecycleTiming
+                != (llmEffectiveInputTokensPerSecond != null)
+                || hasLifecycleTiming
+                != (llmWarmInputTokensPerSecond != null)) {
+                throw new IllegalArgumentException(
+                    "history LLM lifecycle timing must be complete"
+                );
+            }
+            if (hasLifecycleTiming
+                && (llmAverageProviderTotalMillis < 0
+                || llmAverageProviderLoadMillis < 0
+                || llmMaximumProviderLoadMillis < 0
+                || llmAverageEffectiveInputMillis < 0
+                || llmAverageWarmInputMillis < 0
+                || llmAverageWarmInputMillis
+                    > llmAverageEffectiveInputMillis
+                || llmAverageProviderLoadMillis
+                    > llmMaximumProviderLoadMillis
+                || !Double.isFinite(llmEffectiveInputTokensPerSecond)
+                || llmEffectiveInputTokensPerSecond < 0
+                || !Double.isFinite(llmWarmInputTokensPerSecond)
+                || llmWarmInputTokensPerSecond < 0)) {
+                throw new IllegalArgumentException(
+                    "history LLM lifecycle timing must be non-negative"
+                );
+            }
+            if (hasDirectionalTiming
+                && (llmAverageInputProcessingMillis < 0
+                || llmAverageOutputProcessingMillis < 0
+                || !Double.isFinite(llmAverageInputTokensPerSecond)
+                || llmAverageInputTokensPerSecond < 0
+                || !Double.isFinite(llmAverageOutputTokensPerSecond)
+                || llmAverageOutputTokensPerSecond < 0)) {
+                throw new IllegalArgumentException(
+                    "history LLM directional timing must be non-negative"
                 );
             }
             if (durationMillis < 0) {

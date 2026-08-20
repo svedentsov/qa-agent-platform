@@ -16,6 +16,16 @@ import java.util.regex.Pattern;
  */
 public final class PushEvaluatorPromptContracts {
 
+    /**
+     * Bounded exact entry selection for one project reference input.
+     *
+     * <p>Four entries were insufficient for inflected editorial forms of one
+     * rule. Sixteen keeps the request and compiled prompt bounded while
+     * allowing a small reviewed lexical set without pinning an entire
+     * dictionary.</p>
+     */
+    public static final int MAX_REFERENCE_ENTRY_SELECTION = 16;
+
     private static final Pattern RULE_CODE = Pattern.compile(
         "[A-Z][A-Z0-9_]{1,119}"
     );
@@ -60,8 +70,8 @@ public final class PushEvaluatorPromptContracts {
     public enum InputSource {
         TITLE,
         DESCRIPTION,
-        LOCALE,
-        CAMPAIGN_TYPE,
+        INSIGHT_TITLE,
+        INSIGHT_DESCRIPTION,
         CAMPAIGN_CONTEXT,
         PROJECT_REFERENCE
     }
@@ -79,13 +89,110 @@ public final class PushEvaluatorPromptContracts {
     }
 
     /**
+     * Dictionary fields that may make a project reference applicable.
+     *
+     * <p>This is intentionally independent from the entries exposed to the
+     * prompt. A profile may expose a reviewed policy slice with
+     * {@code referenceEntryIds}, while an evaluator version separately owns
+     * the exact entry terms and fields that are allowed to trigger a
+     * {@link ApplicabilityOperator#MATCHED} condition.</p>
+     */
+    public enum ReferenceMatchField {
+        TERM,
+        VALUE,
+        NOTE
+    }
+
+    public enum ReferenceMatchEntryScope {
+        ALL,
+        TERMS
+    }
+
+    /**
+     * Immutable, evaluator-owned projection used only by MATCHED
+     * applicability. Entry terms are stable dictionary-row identities;
+     * fields describe which visible values may be searched in the message.
+     */
+    public record ReferenceMatchProjection(
+        String projectionVersion,
+        ReferenceMatchEntryScope entryScope,
+        List<String> eligibleEntryTerms,
+        List<ReferenceMatchField> fields
+    ) {
+        public static final String VERSION =
+            "push-evaluator-reference-match-v1";
+
+        public ReferenceMatchProjection {
+            if (!VERSION.equals(projectionVersion)) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference match projection version is unsupported"
+                );
+            }
+            entryScope = Objects.requireNonNull(entryScope, "entryScope");
+            eligibleEntryTerms = List.copyOf(Objects.requireNonNull(
+                eligibleEntryTerms,
+                "eligibleEntryTerms"
+            )).stream()
+                .map(term -> bounded(
+                    term == null ? null : term.trim(),
+                    "eligible reference entry term",
+                    PushProjectDictionaryContracts.MAX_TERM_LENGTH
+                ))
+                .sorted(Comparator.comparing(
+                    term -> term.toLowerCase(Locale.ROOT)
+                ))
+                .toList();
+            fields = List.copyOf(Objects.requireNonNull(fields, "fields"))
+                .stream().sorted().toList();
+            Set<String> canonicalTerms = eligibleEntryTerms.stream()
+                .map(term -> term.toLowerCase(Locale.ROOT))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            if (entryScope == ReferenceMatchEntryScope.ALL
+                && !eligibleEntryTerms.isEmpty()
+                || entryScope == ReferenceMatchEntryScope.TERMS
+                && eligibleEntryTerms.isEmpty()
+                || eligibleEntryTerms.size() > MAX_REFERENCE_ENTRY_SELECTION
+                || canonicalTerms.size() != eligibleEntryTerms.size()
+                || fields.isEmpty()
+                || fields.size() != Set.copyOf(fields).size()) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference match projection is invalid"
+                );
+            }
+        }
+
+        public ReferenceMatchProjection(
+            String projectionVersion,
+            List<String> eligibleEntryTerms,
+            List<ReferenceMatchField> fields
+        ) {
+            this(
+                projectionVersion,
+                ReferenceMatchEntryScope.TERMS,
+                eligibleEntryTerms,
+                fields
+            );
+        }
+    }
+
+    /**
      * One condition over an explicitly declared evaluator input variable.
      */
     public record ApplicabilityCondition(
         String inputName,
         ApplicabilityOperator operator,
-        List<String> values
+        List<String> values,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        ReferenceMatchProjection referenceMatchProjection
     ) {
+        public ApplicabilityCondition(
+            String inputName,
+            ApplicabilityOperator operator,
+            List<String> values
+        ) {
+            this(inputName, operator, values, null);
+        }
+
         public ApplicabilityCondition {
             inputName = bounded(inputName, "inputName", 64);
             if (!inputName.matches("[a-z][a-z0-9_]{0,63}")) {
@@ -110,6 +217,28 @@ public final class PushEvaluatorPromptContracts {
                     "Evaluator applicability condition is inconsistent"
                 );
             }
+            if (referenceMatchProjection != null
+                && operator != ApplicabilityOperator.MATCHED) {
+                throw new IllegalArgumentException(
+                    "Reference match projection requires MATCHED applicability"
+                );
+            }
+        }
+
+        /**
+         * Keep the exact legacy record identity for v1 conditions. The
+         * profile binding digest historically hashes RuntimeConfiguration's
+         * string form, so rendering an extra {@code =null} component would
+         * invalidate every immutable published v1 binding.
+         */
+        @Override
+        public String toString() {
+            String legacy = "ApplicabilityCondition[inputName=" + inputName
+                + ", operator=" + operator + ", values=" + values;
+            return referenceMatchProjection == null
+                ? legacy + "]"
+                : legacy + ", referenceMatchProjection="
+                    + referenceMatchProjection + "]";
         }
     }
 
@@ -124,9 +253,12 @@ public final class PushEvaluatorPromptContracts {
     ) {
         public static final String VERSION =
             "push-evaluator-applicability-v1";
+        public static final String PROJECTED_MATCH_VERSION =
+            "push-evaluator-applicability-v2";
 
         public ApplicabilityPolicy {
-            if (!VERSION.equals(policyVersion)) {
+            if (!VERSION.equals(policyVersion)
+                && !PROJECTED_MATCH_VERSION.equals(policyVersion)) {
                 throw new IllegalArgumentException(
                     "Evaluator applicability policy version is unsupported"
                 );
@@ -136,11 +268,23 @@ public final class PushEvaluatorPromptContracts {
                 "conditions"
             ));
             if (conditions.isEmpty() || conditions.size() > 12
-                || conditions.stream()
-                .map(ApplicabilityCondition::inputName)
-                .distinct().count() != conditions.size()) {
+                || conditions.stream().distinct().count()
+                != conditions.size()) {
                 throw new IllegalArgumentException(
                     "Evaluator applicability conditions must be non-empty and unique"
+                );
+            }
+            if (VERSION.equals(policyVersion)
+                && conditions.stream().anyMatch(condition ->
+                condition.referenceMatchProjection() != null)
+                || PROJECTED_MATCH_VERSION.equals(policyVersion)
+                && conditions.stream().anyMatch(condition ->
+                condition.operator() == ApplicabilityOperator.MATCHED
+                    && condition.referenceMatchProjection() == null
+                    || condition.operator() != ApplicabilityOperator.MATCHED
+                    && condition.referenceMatchProjection() != null)) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability projection does not match its policy version"
                 );
             }
         }
@@ -152,7 +296,11 @@ public final class PushEvaluatorPromptContracts {
         InputSource source,
         boolean required,
         ReferenceType referenceType,
-        UUID referenceVersionId
+        UUID referenceVersionId,
+        String inputSchemaVersion,
+        List<String> requiredJsonPointers,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        List<UUID> referenceEntryIds
     ) {
         public InputVariable {
             name = bounded(name, "name", 64);
@@ -178,11 +326,105 @@ public final class PushEvaluatorPromptContracts {
                         "Evaluator project reference type is invalid"
                     );
                 }
+                referenceEntryIds = List.copyOf(
+                    referenceEntryIds == null
+                        ? List.of()
+                        : referenceEntryIds
+                ).stream().sorted().toList();
+                if (referenceEntryIds.size() > MAX_REFERENCE_ENTRY_SELECTION
+                    || referenceEntryIds.stream().anyMatch(Objects::isNull)
+                    || referenceEntryIds.size()
+                    != Set.copyOf(referenceEntryIds).size()) {
+                    throw new IllegalArgumentException(
+                        "Evaluator project reference entry selection is invalid"
+                    );
+                }
             } else if (referenceType != null || referenceVersionId != null) {
                 throw new IllegalArgumentException(
                     "Only a project reference input may pin a dictionary"
                 );
+            } else if (referenceEntryIds != null
+                && !referenceEntryIds.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Only a project reference input may select entries"
+                );
+            } else {
+                referenceEntryIds = List.of();
             }
+            if (source == InputSource.CAMPAIGN_CONTEXT) {
+                if (inputSchemaVersion != null) {
+                    inputSchemaVersion = bounded(
+                        inputSchemaVersion,
+                        "inputSchemaVersion",
+                        80
+                    );
+                    if (!PushCampaignContextContracts.CURRENT_VERSION.equals(
+                        inputSchemaVersion
+                    )) {
+                        throw new IllegalArgumentException(
+                            "Campaign context schema version is unsupported"
+                        );
+                    }
+                }
+                requiredJsonPointers = PushCampaignContextContracts
+                    .normalizePointers(requiredJsonPointers);
+                if (!requiredJsonPointers.isEmpty()
+                    && inputSchemaVersion == null) {
+                    throw new IllegalArgumentException(
+                        "Campaign context pointers require a schema version"
+                    );
+                }
+            } else {
+                if (inputSchemaVersion != null
+                    || requiredJsonPointers != null
+                    && !requiredJsonPointers.isEmpty()) {
+                    throw new IllegalArgumentException(
+                        "Only campaign context may declare a JSON schema"
+                    );
+                }
+                inputSchemaVersion = null;
+                requiredJsonPointers = List.of();
+            }
+        }
+
+        public InputVariable(
+            String name,
+            InputSource source,
+            boolean required,
+            ReferenceType referenceType,
+            UUID referenceVersionId
+        ) {
+            this(
+                name,
+                source,
+                required,
+                referenceType,
+                referenceVersionId,
+                null,
+                List.of(),
+                List.of()
+            );
+        }
+
+        public InputVariable(
+            String name,
+            InputSource source,
+            boolean required,
+            ReferenceType referenceType,
+            UUID referenceVersionId,
+            String inputSchemaVersion,
+            List<String> requiredJsonPointers
+        ) {
+            this(
+                name,
+                source,
+                required,
+                referenceType,
+                referenceVersionId,
+                inputSchemaVersion,
+                requiredJsonPointers,
+                List.of()
+            );
         }
 
         public InputVariable(
@@ -190,7 +432,74 @@ public final class PushEvaluatorPromptContracts {
             InputSource source,
             boolean required
         ) {
-            this(name, source, required, null, null);
+            this(
+                name,
+                source,
+                required,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of()
+            );
+        }
+
+        public static InputVariable typedCampaignContext(
+            String name,
+            boolean required,
+            List<String> requiredJsonPointers
+        ) {
+            return new InputVariable(
+                name,
+                InputSource.CAMPAIGN_CONTEXT,
+                required,
+                null,
+                null,
+                PushCampaignContextContracts.CURRENT_VERSION,
+                requiredJsonPointers,
+                List.of()
+            );
+        }
+
+        public static InputVariable selectedProjectReference(
+            String name,
+            boolean required,
+            ReferenceType referenceType,
+            UUID referenceVersionId,
+            List<UUID> referenceEntryIds
+        ) {
+            return new InputVariable(
+                name,
+                InputSource.PROJECT_REFERENCE,
+                required,
+                referenceType,
+                referenceVersionId,
+                null,
+                List.of(),
+                referenceEntryIds
+            );
+        }
+
+        public static String projectReferenceBindingName(
+            ReferenceType referenceType
+        ) {
+            ReferenceType type = Objects.requireNonNull(
+                referenceType,
+                "referenceType"
+            );
+            if (!PushProjectDictionaryContracts.isDictionaryType(type)) {
+                throw new IllegalArgumentException(
+                    "Evaluator project reference type is invalid"
+                );
+            }
+            return "reference_" + type.name().toLowerCase(Locale.ROOT);
+        }
+
+        private static boolean isDeferredProjectReferenceName(String name) {
+            return Arrays.stream(ReferenceType.values())
+                .filter(PushProjectDictionaryContracts::isDictionaryType)
+                .map(InputVariable::projectReferenceBindingName)
+                .anyMatch(name::equals);
         }
     }
 
@@ -218,13 +527,40 @@ public final class PushEvaluatorPromptContracts {
         AGE_MARKER_ABSENT,
         MAX_EMOJI_COUNT,
         EMOJI_SPACING,
+        EMOJI_PLACEMENT,
         FLAG_EMOJI_ABSENT,
         KEYCAP_DIGIT_ABSENT,
         QUESTION_MARK_ABSENT,
         RAW_EXTERNAL_LINK_ABSENT,
         DESCRIPTION_NOT_SHORTER_THAN_TITLE,
         TITLE_CODE_POINT_LIMIT,
-        DESCRIPTION_CODE_POINT_LINEAR_LIMIT
+        DESCRIPTION_CODE_POINT_LINEAR_LIMIT,
+        REFERENCE_CANONICAL_VALUE_FRACTION,
+        REFERENCE_UNQUOTED_MENTION_FRACTION,
+        DISCOUNT_CTA_FRACTION,
+        DISCOUNT_DIGIT_FRACTION,
+        DISCOUNT_TITLE_FRACTION,
+        REFERENCE_REPLACEMENT_FRACTION,
+        EMOJI_REFERENCE_COMPATIBILITY_FRACTION,
+        EMOJI_REFERENCE_PROHIBITION_FRACTION,
+        EXCLAMATION_CONTEXT_FRACTION,
+        HOLIDAY_DIRECT_MENTION_FRACTION,
+        SMALL_NUMBER_WORD_FRACTION,
+        LARGE_NUMBER_DIGIT_FRACTION,
+        OWN_BRAND_NAMING_FRACTION,
+        TITLE_PREFIX_STOP_WORD_FRACTION,
+        POLITE_SECOND_PERSON_FRACTION,
+        REFERENCE_PROHIBITION_FRACTION,
+        SUPERLATIVE_SUPPORT_FRACTION,
+        WORD_REPETITION_FRACTION,
+        POSITIONING_DELIVERY_FRACTION,
+        COURIER_NAMING_FRACTION,
+        DARKSTORE_TERMINOLOGY_FRACTION,
+        TYPOGRAPHIC_QUOTES_FRACTION,
+        PUNCTUATION_SPACING_FRACTION,
+        DASH_HYPHEN_FRACTION,
+        ORDINAL_NUMBER_FORMAT_FRACTION,
+        MONEY_FORMAT_FRACTION
     }
 
     public record DeterministicConfiguration(
@@ -378,9 +714,9 @@ public final class PushEvaluatorPromptContracts {
                     );
                 }
             } else if (mode == ScoreScaleMode.CONTINUOUS) {
-                if (!allowedValues.isEmpty() || anchors.size() < 3) {
+                if (!allowedValues.isEmpty() || anchors.size() < 2) {
                     throw new IllegalArgumentException(
-                        "Continuous evaluator scale uses at least three guidance anchors and no allowlist"
+                        "Continuous evaluator scale uses endpoint guidance anchors and no allowlist"
                     );
                 }
             } else {
@@ -531,14 +867,6 @@ public final class PushEvaluatorPromptContracts {
                         "description",
                         InputSource.DESCRIPTION,
                         true
-                    ),
-                    new InputVariable(
-                        "locale", InputSource.LOCALE, true
-                    ),
-                    new InputVariable(
-                        "campaign_type",
-                        InputSource.CAMPAIGN_TYPE,
-                        false
                     )
                 ),
                 new OutputConfiguration(
@@ -694,9 +1022,17 @@ public final class PushEvaluatorPromptContracts {
                 applicabilityPolicy.conditions().forEach(condition -> {
                     InputVariable input = byName.get(condition.inputName());
                     if (input == null) {
-                        throw new IllegalArgumentException(
-                            "Evaluator applicability condition references an unknown input"
-                        );
+                        if (!InputVariable.isDeferredProjectReferenceName(
+                            condition.inputName()
+                        ) || condition.operator()
+                            != ApplicabilityOperator.PRESENT
+                            && condition.operator()
+                            != ApplicabilityOperator.MATCHED) {
+                            throw new IllegalArgumentException(
+                                "Evaluator applicability condition references an unknown input"
+                            );
+                        }
+                        return;
                     }
                     if (input.source() == InputSource.PROJECT_REFERENCE
                         && condition.operator()
@@ -739,7 +1075,10 @@ public final class PushEvaluatorPromptContracts {
                 }
                 return legacyIdentity + ":"
                     + Objects.toString(input.referenceType(), "-") + ":"
-                    + Objects.toString(input.referenceVersionId(), "-");
+                    + Objects.toString(input.referenceVersionId(), "-") + ":"
+                    + input.referenceEntryIds().stream()
+                    .map(UUID::toString)
+                    .collect(java.util.stream.Collectors.joining(";"));
             }).collect(java.util.stream.Collectors.joining(","));
             String outcomes = output.allowedOutcomes().stream()
                 .sorted()
@@ -750,6 +1089,16 @@ public final class PushEvaluatorPromptContracts {
                 + failureAction.name();
             ScoreScale scale = output.scoreScale();
             StringBuilder canonical = new StringBuilder(base);
+            inputs.forEach(input -> {
+                canonical.append("|input-schema=")
+                    .append(Objects.toString(
+                        input.inputSchemaVersion(),
+                        "-"
+                    ));
+                input.requiredJsonPointers().forEach(pointer ->
+                    appendFingerprintPart(canonical, pointer)
+                );
+            });
             if (scale != null) {
                 canonical.append("|scale=")
                     .append(scale.scaleVersion()).append('|')
@@ -789,6 +1138,26 @@ public final class PushEvaluatorPromptContracts {
                     canonical.append(condition.values().size()).append('|');
                     condition.values().forEach(value ->
                         appendFingerprintPart(canonical, value));
+                    ReferenceMatchProjection projection = condition
+                        .referenceMatchProjection();
+                    if (projection != null) {
+                        appendFingerprintPart(
+                            canonical,
+                            projection.projectionVersion()
+                        );
+                        appendFingerprintPart(
+                            canonical,
+                            projection.entryScope().name()
+                        );
+                        canonical.append(projection.eligibleEntryTerms().size())
+                            .append('|');
+                        projection.eligibleEntryTerms().forEach(term ->
+                            appendFingerprintPart(canonical, term));
+                        canonical.append(projection.fields().size())
+                            .append('|');
+                        projection.fields().forEach(field ->
+                            appendFingerprintPart(canonical, field.name()));
+                    }
                 });
             }
             if (deterministicConfiguration != null) {

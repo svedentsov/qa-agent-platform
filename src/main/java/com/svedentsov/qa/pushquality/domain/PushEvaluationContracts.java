@@ -35,23 +35,178 @@ public final class PushEvaluationContracts {
 
     public enum PreflightStatus {
         READY,
-        NEEDS_MAPPING
+        NEEDS_MAPPING,
+        INVALID_SCHEMA
     }
 
-    public record ColumnMapping(String userId, String title, String description) {
+    /**
+     * Maps two required and three optional canonical v2 fields to physical
+     * CSV headers. The mapping stays at the input adapter boundary.
+     */
+    public record ColumnMapping(
+        String id,
+        String insightTitle,
+        String insightDescription,
+        String pushTitle,
+        String pushText
+    ) {
 
         public ColumnMapping {
-            userId = normalized(userId);
-            title = normalized(title);
-            description = normalized(description);
+            id = normalized(id);
+            insightTitle = normalized(insightTitle);
+            insightDescription = normalized(insightDescription);
+            pushTitle = normalized(pushTitle);
+            pushText = normalized(pushText);
+        }
+
+        public boolean requiredComplete() {
+            return pushTitle != null && pushText != null;
+        }
+
+        public boolean insightPairComplete() {
+            return (insightTitle == null) == (insightDescription == null);
         }
 
         public boolean complete() {
-            return userId != null && title != null && description != null;
+            return requiredComplete() && insightPairComplete();
         }
 
         public List<String> selectedHeaders() {
-            return List.of(userId, title, description);
+            return java.util.stream.Stream.of(
+                    id,
+                    insightTitle,
+                    insightDescription,
+                    pushTitle,
+                    pushText
+                )
+                .filter(Objects::nonNull)
+                .toList();
+        }
+
+        public boolean distinct() {
+            List<String> selected = selectedHeaders();
+            return new java.util.HashSet<>(selected).size() == selected.size();
+        }
+
+        public static ColumnMapping canonical() {
+            return new ColumnMapping(
+                PushCandidateInputContract.ID,
+                PushCandidateInputContract.INSIGHT_TITLE,
+                PushCandidateInputContract.INSIGHT_DESCRIPTION,
+                PushCandidateInputContract.PUSH_TITLE,
+                PushCandidateInputContract.PUSH_TEXT
+            );
+        }
+    }
+
+    public record InputSchemaSnapshot(
+        String schemaVersion,
+        List<String> requiredHeaders,
+        List<String> ignoredHeaders,
+        ColumnMapping columnMapping
+    ) {
+
+        public InputSchemaSnapshot {
+            schemaVersion = required(schemaVersion, "schemaVersion");
+            requiredHeaders = List.copyOf(
+                requiredHeaders == null ? List.of() : requiredHeaders
+            );
+            ignoredHeaders = List.copyOf(
+                ignoredHeaders == null ? List.of() : ignoredHeaders
+            );
+            columnMapping = Objects.requireNonNull(
+                columnMapping,
+                "columnMapping"
+            );
+            if (!PushCandidateInputContract.SCHEMA_VERSION.equals(schemaVersion)
+                || !PushCandidateInputContract.REQUIRED_HEADERS.equals(requiredHeaders)) {
+                throw new IllegalArgumentException("unsupported push input schema");
+            }
+            if (!columnMapping.distinct()) {
+                throw new IllegalArgumentException(
+                    "one CSV header cannot map to multiple v2 fields"
+                );
+            }
+        }
+
+        public InputSchemaSnapshot(
+            String schemaVersion,
+            List<String> requiredHeaders,
+            List<String> ignoredHeaders
+        ) {
+            this(
+                schemaVersion,
+                requiredHeaders,
+                ignoredHeaders,
+                ColumnMapping.canonical()
+            );
+        }
+
+        public static InputSchemaSnapshot v2() {
+            return new InputSchemaSnapshot(
+                PushCandidateInputContract.SCHEMA_VERSION,
+                PushCandidateInputContract.REQUIRED_HEADERS,
+                List.of(),
+                ColumnMapping.canonical()
+            );
+        }
+
+        public static InputSchemaSnapshot fromHeaders(List<String> headers) {
+            List<String> safeHeaders = headers == null ? List.of() : headers;
+            Map<String, String> canonical = new LinkedHashMap<>();
+            for (String header : safeHeaders) {
+                String name = PushCandidateInputContract.canonicalHeader(header);
+                if (PushCandidateInputContract.CANONICAL_HEADERS.contains(name)) {
+                    canonical.put(name, header);
+                }
+            }
+            return fromHeaders(
+                safeHeaders,
+                new ColumnMapping(
+                    canonical.get(PushCandidateInputContract.ID),
+                    canonical.get(PushCandidateInputContract.INSIGHT_TITLE),
+                    canonical.get(PushCandidateInputContract.INSIGHT_DESCRIPTION),
+                    canonical.get(PushCandidateInputContract.PUSH_TITLE),
+                    canonical.get(PushCandidateInputContract.PUSH_TEXT)
+                )
+            );
+        }
+
+        public static InputSchemaSnapshot fromHeaders(
+            List<String> headers,
+            ColumnMapping mapping
+        ) {
+            List<String> safeHeaders = List.copyOf(
+                headers == null ? List.of() : headers
+            );
+            ColumnMapping safeMapping = Objects.requireNonNull(
+                mapping,
+                "mapping"
+            );
+            if (!safeMapping.distinct()
+                || !new java.util.HashSet<>(safeHeaders).containsAll(
+                safeMapping.selectedHeaders()
+            )) {
+                throw new IllegalArgumentException(
+                    "mapped headers must be distinct CSV headers"
+                );
+            }
+            List<String> ignored = safeHeaders
+                .stream()
+                .filter(Objects::nonNull)
+                .filter(header -> !safeMapping.selectedHeaders().contains(header))
+                .map(String::trim)
+                .toList();
+            return new InputSchemaSnapshot(
+                PushCandidateInputContract.SCHEMA_VERSION,
+                PushCandidateInputContract.REQUIRED_HEADERS,
+                ignored,
+                safeMapping
+            );
+        }
+
+        public boolean mappingReady() {
+            return columnMapping.complete() && columnMapping.distinct();
         }
     }
 
@@ -72,7 +227,7 @@ public final class PushEvaluationContracts {
         int totalRows,
         int previewRowLimit,
         List<Map<String, String>> previewRows,
-        ColumnMapping proposedColumnMapping,
+        InputSchemaSnapshot inputSchema,
         List<PreflightError> errors
     ) {
 
@@ -91,6 +246,7 @@ public final class PushEvaluationContracts {
             if (previewRows.size() > previewRowLimit) {
                 throw new IllegalArgumentException("preview exceeds previewRowLimit");
             }
+            inputSchema = Objects.requireNonNull(inputSchema, "inputSchema");
             errors = List.copyOf(errors == null ? List.of() : errors);
         }
 
@@ -101,7 +257,7 @@ public final class PushEvaluationContracts {
             List<String> headers,
             int totalRows,
             int previewRowLimit,
-            ColumnMapping proposedColumnMapping,
+            InputSchemaSnapshot inputSchema,
             List<PreflightError> errors
         ) {
             this(
@@ -112,15 +268,14 @@ public final class PushEvaluationContracts {
                 totalRows,
                 previewRowLimit,
                 List.of(),
-                proposedColumnMapping,
+                inputSchema,
                 errors
             );
         }
 
         public boolean startAllowed() {
             return status == PreflightStatus.READY
-                && proposedColumnMapping != null
-                && proposedColumnMapping.complete()
+                && inputSchema.mappingReady()
                 && errors.isEmpty();
         }
 
@@ -133,63 +288,49 @@ public final class PushEvaluationContracts {
                 totalRows,
                 previewRowLimit,
                 List.of(),
-                proposedColumnMapping,
+                inputSchema,
                 errors
             );
         }
     }
 
     public record StartRequest(
-        ColumnMapping columnMapping,
         UUID evaluationProfileId,
-        String campaignType,
-        String locale,
-        String platform,
-        UUID providerProfileId,
         String campaignContext,
-        UUID referenceSnapshotId
+        UUID referenceSnapshotId,
+        ColumnMapping columnMapping
     ) {
 
         public StartRequest {
-            columnMapping = Objects.requireNonNull(columnMapping, "columnMapping");
             evaluationProfileId = Objects.requireNonNull(evaluationProfileId, "evaluationProfileId");
-            campaignType = required(campaignType, "campaignType").toUpperCase();
-            locale = required(locale, "locale");
-            platform = required(platform, "platform").toUpperCase();
-            providerProfileId = Objects.requireNonNull(providerProfileId, "providerProfileId");
             campaignContext = boundedNullable(
                 campaignContext,
                 "campaignContext",
                 2_000
             );
-            if (!columnMapping.complete()) {
-                throw new IllegalArgumentException("columnMapping must be complete");
-            }
-            if (!List.of("PROMO", "REACTIVATION", "SERVICE").contains(campaignType)) {
-                throw new IllegalArgumentException("unsupported campaignType");
-            }
-            if (!List.of("ANDROID", "IOS").contains(platform)) {
-                throw new IllegalArgumentException("unsupported platform");
-            }
         }
 
         public StartRequest(
-            ColumnMapping columnMapping,
             UUID evaluationProfileId,
-            String campaignType,
-            String locale,
-            String platform,
-            UUID providerProfileId,
             String campaignContext
         ) {
             this(
-                columnMapping,
                 evaluationProfileId,
-                campaignType,
-                locale,
-                platform,
-                providerProfileId,
                 campaignContext,
+                null,
+                null
+            );
+        }
+
+        public StartRequest(
+            UUID evaluationProfileId,
+            String campaignContext,
+            UUID referenceSnapshotId
+        ) {
+            this(
+                evaluationProfileId,
+                campaignContext,
+                referenceSnapshotId,
                 null
             );
         }
@@ -711,7 +852,6 @@ public final class PushEvaluationContracts {
         long expectedVersion,
         UUID profileId,
         int profileVersion,
-        Map<String, Object> columnMapping,
         Map<String, Object> inputSnapshot,
         String inputSnapshotHash,
         String configFingerprint,
@@ -728,7 +868,6 @@ public final class PushEvaluationContracts {
                 throw new IllegalArgumentException("invalid version");
             }
             Objects.requireNonNull(profileId, "profileId");
-            columnMapping = Map.copyOf(columnMapping);
             inputSnapshot = Map.copyOf(inputSnapshot);
             inputSnapshotHash = sha256(inputSnapshotHash, "inputSnapshotHash");
             configFingerprint = sha256(configFingerprint, "configFingerprint");
@@ -740,19 +879,34 @@ public final class PushEvaluationContracts {
 
     public record CsvRow(
         long rowNumber,
-        String userId,
-        String title,
-        String description
+        String id,
+        String insightTitle,
+        String insightDescription,
+        String pushTitle,
+        String pushText
     ) {
 
         public CsvRow {
             if (rowNumber < 1) {
                 throw new IllegalArgumentException("rowNumber must be positive");
             }
-            userId = Objects.requireNonNull(userId, "userId");
-            title = Objects.requireNonNull(title, "title");
-            description = Objects.requireNonNull(description, "description");
+            id = id == null || id.isEmpty() ? null : id;
+            insightTitle = insightTitle == null || insightTitle.isBlank()
+                ? null
+                : insightTitle;
+            insightDescription = insightDescription == null
+                || insightDescription.isBlank()
+                ? null
+                : insightDescription;
+            if ((insightTitle == null) != (insightDescription == null)) {
+                throw new IllegalArgumentException(
+                    "insightTitle and insightDescription must be provided together"
+                );
+            }
+            pushTitle = Objects.requireNonNull(pushTitle, "pushTitle");
+            pushText = Objects.requireNonNull(pushText, "pushText");
         }
+
     }
 
     private static String required(String value, String name) {

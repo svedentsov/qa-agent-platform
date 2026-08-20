@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
@@ -19,7 +18,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Revision-specific, privacy-safe read and review contracts for one push row.
+ * Revision-specific authorized read and review contracts for one push row.
  */
 public final class PushRowDetailContracts {
 
@@ -52,7 +51,6 @@ public final class PushRowDetailContracts {
 
     public enum DetailContentVisibility {
         FULL,
-        MASKED,
         EXPIRED
     }
 
@@ -96,12 +94,9 @@ public final class PushRowDetailContracts {
         CacheStatus cacheStatus,
         UUID semanticExecutionRef,
         int rowNumber,
+        String userId,
         String userIdHmac,
         String contentHash,
-        String platform,
-        String provider,
-        String providerProfileVersion,
-        ProviderLimitProfile providerLimits,
         SourceState sourceState,
         ContentVisibility storedContentVisibility,
         Verdict systemVerdict,
@@ -145,12 +140,16 @@ public final class PushRowDetailContracts {
             Objects.requireNonNull(evaluationStatus, "evaluationStatus");
             Objects.requireNonNull(semanticCachePolicy, "semanticCachePolicy");
             Objects.requireNonNull(cacheStatus, "cacheStatus");
-            requireHash(userIdHmac, "userIdHmac");
+            if (userId != null) {
+                PushCandidateInputContract.validateId(userId, rowNumber);
+            }
+            optionalHash(userIdHmac, "userIdHmac");
+            if ((userId == null) != (userIdHmac == null)) {
+                throw new IllegalArgumentException(
+                    "userId and userIdHmac must both be present or absent"
+                );
+            }
             requireHash(contentHash, "contentHash");
-            providerLimits = Objects.requireNonNull(
-                providerLimits,
-                "providerLimits"
-            );
             Objects.requireNonNull(sourceState, "sourceState");
             Objects.requireNonNull(
                 storedContentVisibility,
@@ -342,7 +341,12 @@ public final class PushRowDetailContracts {
         }
     }
 
-    public record ContentProjection(String title, String description) {
+    public record ContentProjection(
+        String title,
+        String description,
+        String insightTitle,
+        String insightDescription
+    ) {
 
         public ContentProjection {
             title = Objects.requireNonNull(title, "title");
@@ -350,6 +354,15 @@ public final class PushRowDetailContracts {
                 description,
                 "description"
             );
+            if ((insightTitle == null) != (insightDescription == null)) {
+                throw new IllegalArgumentException(
+                    "insight fields must both be present or absent"
+                );
+            }
+        }
+
+        public ContentProjection(String title, String description) {
+            this(title, description, null, null);
         }
 
         @Override
@@ -447,11 +460,8 @@ public final class PushRowDetailContracts {
         CacheStatus cacheStatus,
         UUID semanticExecutionRef,
         int rowNumber,
-        String maskedUserId,
+        String id,
         String contentHash,
-        String platform,
-        String provider,
-        String providerProfileVersion,
         DetailSourceState sourceState,
         DetailContentVisibility contentVisibility,
         Verdict systemVerdict,
@@ -595,6 +605,12 @@ public final class PushRowDetailContracts {
             throw new IllegalArgumentException(
                 name + " must be lowercase SHA-256"
             );
+        }
+    }
+
+    private static void optionalHash(String value, String name) {
+        if (value != null) {
+            requireHash(value, name);
         }
     }
 

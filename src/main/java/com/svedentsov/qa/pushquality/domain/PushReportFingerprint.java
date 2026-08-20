@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
 
@@ -159,12 +160,15 @@ public final class PushReportFingerprint {
             value(digest, type.name());
             value(digest, switch (type) {
                 case ANNOTATED_CSV -> ANNOTATED_CSV_SCHEMA_VERSION;
+                case EVALUATOR_RESULTS_CSV ->
+                    PushExportContracts.EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
                 case CORRECTED_CSV -> CORRECTED_CSV_SCHEMA_VERSION;
                 case SUMMARY_TEXT -> SUMMARY_TEXT_SCHEMA_VERSION;
             });
             value(
                 digest,
                 type == ExportType.ANNOTATED_CSV
+                    || type == ExportType.EVALUATOR_RESULTS_CSV
                     || type == ExportType.CORRECTED_CSV
                     ? FORMULA_ESCAPE_VERSION
                     : NO_FORMULA_ESCAPE_VERSION
@@ -276,6 +280,35 @@ public final class PushReportFingerprint {
                 value(digest, "EVALUATOR_RESULTS_V1");
                 value(digest, row.evaluatorResultsJson());
             }
+        }
+
+        public void accept(EvaluatorExportRow row) {
+            if (finished) {
+                throw new IllegalStateException(
+                    "Report fingerprint is already complete"
+                );
+            }
+            java.util.Objects.requireNonNull(row, "row");
+            if (!corrected.isEmpty()) {
+                throw new IllegalStateException(
+                    "Evaluator-results export cannot contain corrections"
+                );
+            }
+            if (row.rowNumber() <= lastRowNumber) {
+                throw new IllegalArgumentException(
+                    "Export rows must have unique ascending row numbers"
+                );
+            }
+            lastRowNumber = row.rowNumber();
+            rowCount++;
+            value(digest, row.rowId());
+            integer(digest, row.rowNumber());
+            value(digest, row.contentHash());
+            value(digest, row.rowStatus());
+            value(digest, row.effectiveVerdict());
+            decimal(digest, row.qualityScore());
+            value(digest, "EVALUATOR_RESULTS_V2");
+            value(digest, row.evaluatorResultsJson());
         }
 
         public String finish() {

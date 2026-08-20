@@ -119,7 +119,6 @@ public final class PushReferenceContracts {
     public record PromotionRule(
         String promotionRef,
         List<String> aliases,
-        List<String> campaignTypes,
         Instant activeFrom,
         Instant activeTo,
         BigDecimal discountPercent,
@@ -133,9 +132,6 @@ public final class PushReferenceContracts {
         public PromotionRule {
             promotionRef = reference(promotionRef, "promotionRef");
             aliases = textList(aliases, 32, 160, "promotion aliases");
-            campaignTypes = PushReferenceContractPolicy.campaignTypes(
-                campaignTypes
-            );
             activeFrom = Objects.requireNonNull(activeFrom, "activeFrom");
             activeTo = Objects.requireNonNull(activeTo, "activeTo");
             if (!activeFrom.isBefore(activeTo)) {
@@ -229,7 +225,6 @@ public final class PushReferenceContracts {
     public record EligibilityRule(
         String eligibilityRef,
         String audienceCode,
-        List<String> campaignTypes,
         List<String> requiredQualifierPhrases,
         boolean restricted
     ) {
@@ -240,9 +235,6 @@ public final class PushReferenceContracts {
                 "eligibilityRef"
             );
             audienceCode = code(audienceCode, "audienceCode");
-            campaignTypes = PushReferenceContractPolicy.campaignTypes(
-                campaignTypes
-            );
             requiredQualifierPhrases = textList(
                 requiredQualifierPhrases,
                 20,
@@ -259,7 +251,6 @@ public final class PushReferenceContracts {
 
     public record CampaignObjectiveRule(
         String objectiveRef,
-        String campaignType,
         String objectiveCode,
         List<String> allowedClaimTypes,
         List<String> requiredCtaPhrases
@@ -267,9 +258,6 @@ public final class PushReferenceContracts {
 
         public CampaignObjectiveRule {
             objectiveRef = reference(objectiveRef, "objectiveRef");
-            campaignType = PushReferenceContractPolicy.campaignType(
-                campaignType
-            );
             objectiveCode = code(objectiveCode, "objectiveCode");
             allowedClaimTypes = codeList(
                 allowedClaimTypes,
@@ -296,7 +284,6 @@ public final class PushReferenceContracts {
 
     public record DeliverySlaRule(
         String slaRef,
-        List<String> campaignTypes,
         int maximumMinutes,
         Long deliveryFeeMinor,
         String currency,
@@ -308,9 +295,6 @@ public final class PushReferenceContracts {
 
         public DeliverySlaRule {
             slaRef = reference(slaRef, "slaRef");
-            campaignTypes = PushReferenceContractPolicy.campaignTypes(
-                campaignTypes
-            );
             if (maximumMinutes < 1 || maximumMinutes > 43_200) {
                 throw new IllegalArgumentException(
                     "maximumMinutes is invalid"
@@ -540,16 +524,12 @@ public final class PushReferenceContracts {
 
     public record BoundReferenceSnapshot(
         ReferenceSnapshot snapshot,
-        String campaignType,
         String campaignContext,
         Instant runStartedAt
     ) {
 
         public BoundReferenceSnapshot {
             snapshot = Objects.requireNonNull(snapshot, "snapshot");
-            campaignType = PushReferenceContractPolicy.campaignType(
-                campaignType
-            );
             campaignContext = nullableText(
                 campaignContext,
                 "campaignContext",

@@ -40,6 +40,7 @@ public final class PushOperationContracts {
         RUN_TECHNICAL_RETRY("run-retry"),
         ROW_EVALUATION_CREATE("row-create"),
         ROW_TECHNICAL_RETRY("row-retry"),
+        ROW_EVALUATION_CANCEL("row-cancel"),
         CORRECTED_RUN_CREATE("corrected-run"),
         CORRECTED_EXPORT_CREATE("corrected-export"),
         PERSONALIZATION_DECISION("personalization-decision"),

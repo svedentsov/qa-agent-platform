@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceEditor;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -18,6 +19,8 @@ import java.util.UUID;
 public final class PushProjectDictionaryContracts {
 
     public static final int MAX_ENTRIES = 2_000;
+    public static final int MAX_DISPLAY_NAME_LENGTH = 160;
+    public static final int MAX_DESCRIPTION_LENGTH = 1_000;
     public static final int MAX_TERM_LENGTH = 160;
     public static final int MAX_VALUE_LENGTH = 500;
     private static final Set<ReferenceType> DICTIONARY_TYPES =
@@ -73,6 +76,8 @@ public final class PushProjectDictionaryContracts {
         UUID id,
         UUID projectId,
         ReferenceType type,
+        String displayName,
+        String description,
         UUID baseVersionId,
         DraftStatus status,
         long revision,
@@ -88,6 +93,8 @@ public final class PushProjectDictionaryContracts {
             id = Objects.requireNonNull(id, "id");
             projectId = Objects.requireNonNull(projectId, "projectId");
             type = Objects.requireNonNull(type, "type");
+            displayName = dictionaryDisplayName(displayName);
+            description = dictionaryDescription(description);
             status = Objects.requireNonNull(status, "status");
             if (!isDictionaryType(type)) {
                 throw new IllegalArgumentException(
@@ -124,6 +131,8 @@ public final class PushProjectDictionaryContracts {
         UUID id,
         UUID projectId,
         ReferenceType type,
+        String displayName,
+        String description,
         int version,
         VersionStatus status,
         List<DictionaryEntry> entries,
@@ -136,6 +145,8 @@ public final class PushProjectDictionaryContracts {
             id = Objects.requireNonNull(id, "id");
             projectId = Objects.requireNonNull(projectId, "projectId");
             type = Objects.requireNonNull(type, "type");
+            displayName = dictionaryDisplayName(displayName);
+            description = dictionaryDescription(description);
             if (!isDictionaryType(type)) {
                 throw new IllegalArgumentException(
                     "Dictionary type is not project-owned"
@@ -158,7 +169,8 @@ public final class PushProjectDictionaryContracts {
         ReferenceType type,
         ReferenceEditor editor,
         ProjectDictionaryDraft draft,
-        PublishedProjectDictionaryVersion latestPublished
+        PublishedProjectDictionaryVersion latestPublished,
+        List<DictionaryEvaluatorUsage> evaluatorUsages
     ) {
 
         public DictionaryTypeState {
@@ -180,6 +192,70 @@ public final class PushProjectDictionaryContracts {
                     "Published version type does not match state type"
                 );
             }
+            evaluatorUsages = List.copyOf(Objects.requireNonNull(
+                evaluatorUsages,
+                "evaluatorUsages"
+            ));
+            ReferenceType stateType = type;
+            if (evaluatorUsages.stream().anyMatch(usage ->
+                usage.type() != stateType)) {
+                throw new IllegalArgumentException(
+                    "Evaluator usage type does not match state type"
+                );
+            }
+        }
+
+        public DictionaryTypeState(
+            ReferenceType type,
+            ReferenceEditor editor,
+            ProjectDictionaryDraft draft,
+            PublishedProjectDictionaryVersion latestPublished
+        ) {
+            this(type, editor, draft, latestPublished, List.of());
+        }
+    }
+
+    public record DictionaryEvaluatorUsage(
+        ReferenceType type,
+        String evaluatorCode,
+        String evaluatorLabel,
+        LifecycleState lifecycleState,
+        UUID versionId,
+        int version,
+        boolean current,
+        boolean production
+    ) {
+
+        public DictionaryEvaluatorUsage {
+            type = Objects.requireNonNull(type, "type");
+            if (!isDictionaryType(type)) {
+                throw new IllegalArgumentException(
+                    "Dictionary type is not project-owned"
+                );
+            }
+            evaluatorCode = PushGlobalEvaluatorContracts.evaluatorCode(
+                evaluatorCode
+            );
+            evaluatorLabel = required(
+                evaluatorLabel,
+                "evaluatorLabel",
+                200
+            );
+            lifecycleState = Objects.requireNonNull(
+                lifecycleState,
+                "lifecycleState"
+            );
+            versionId = Objects.requireNonNull(versionId, "versionId");
+            if (version < 1) {
+                throw new IllegalArgumentException(
+                    "Evaluator version must be positive"
+                );
+            }
+            if (!current && !production) {
+                throw new IllegalArgumentException(
+                    "Dictionary usage must point to a labeled version"
+                );
+            }
         }
     }
 
@@ -187,6 +263,8 @@ public final class PushProjectDictionaryContracts {
         UUID draftId,
         UUID projectId,
         ReferenceType type,
+        String displayName,
+        String description,
         UUID baseVersionId,
         List<DictionaryEntry> entries,
         String contentDigest,
@@ -200,6 +278,8 @@ public final class PushProjectDictionaryContracts {
             draftId = Objects.requireNonNull(draftId, "draftId");
             projectId = Objects.requireNonNull(projectId, "projectId");
             type = Objects.requireNonNull(type, "type");
+            displayName = dictionaryDisplayName(displayName);
+            description = dictionaryDescription(description);
             entries = normalizedEntries(entries);
             contentDigest = digest(contentDigest, "contentDigest");
             idempotencyKeyHash = digest(
@@ -219,6 +299,8 @@ public final class PushProjectDictionaryContracts {
         UUID projectId,
         UUID draftId,
         long expectedRevision,
+        String displayName,
+        String description,
         List<DictionaryEntry> entries,
         String contentDigest,
         String actorId,
@@ -233,8 +315,31 @@ public final class PushProjectDictionaryContracts {
                     "Expected revision must be positive"
                 );
             }
+            displayName = dictionaryDisplayName(displayName);
+            description = dictionaryDescription(description);
             entries = normalizedEntries(entries);
             contentDigest = digest(contentDigest, "contentDigest");
+            actorId = required(actorId, "actorId", 255);
+            occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
+        }
+    }
+
+    public record AbandonDictionaryDraftCommand(
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        String actorId,
+        Instant occurredAt
+    ) {
+
+        public AbandonDictionaryDraftCommand {
+            projectId = Objects.requireNonNull(projectId, "projectId");
+            draftId = Objects.requireNonNull(draftId, "draftId");
+            if (expectedRevision < 1) {
+                throw new IllegalArgumentException(
+                    "Expected revision must be positive"
+                );
+            }
             actorId = required(actorId, "actorId", 255);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         }
@@ -298,6 +403,22 @@ public final class PushProjectDictionaryContracts {
 
     public static boolean isDictionaryType(ReferenceType type) {
         return DICTIONARY_TYPES.contains(type);
+    }
+
+    public static String dictionaryDisplayName(String value) {
+        return required(
+            value,
+            "displayName",
+            MAX_DISPLAY_NAME_LENGTH
+        );
+    }
+
+    public static String dictionaryDescription(String value) {
+        return required(
+            value,
+            "description",
+            MAX_DESCRIPTION_LENGTH
+        );
     }
 
     private static String required(

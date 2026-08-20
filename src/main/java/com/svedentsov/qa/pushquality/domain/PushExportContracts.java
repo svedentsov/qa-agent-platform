@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 
 import java.math.BigDecimal;
@@ -14,6 +14,8 @@ public final class PushExportContracts {
 
     public static final String MANIFEST_SCHEMA_VERSION = "push-export-manifest-v1";
     public static final String ANNOTATED_CSV_SCHEMA_VERSION = "push-annotated-csv-v1";
+    public static final String EVALUATOR_RESULTS_CSV_SCHEMA_VERSION =
+        "push-evaluator-results-csv-v2";
     public static final String CORRECTED_CSV_SCHEMA_VERSION = "push-corrected-csv-v1";
     public static final String SUMMARY_TEXT_SCHEMA_VERSION = "push-human-summary-v1";
     public static final String FORMULA_ESCAPE_VERSION = "push-spreadsheet-escape-v1";
@@ -24,6 +26,7 @@ public final class PushExportContracts {
 
     public enum ExportType {
         ANNOTATED_CSV,
+        EVALUATOR_RESULTS_CSV,
         CORRECTED_CSV,
         SUMMARY_TEXT
     }
@@ -50,7 +53,7 @@ public final class PushExportContracts {
         UUID runId,
         String sourceSha256,
         String sourceState,
-        ColumnMapping columnMapping,
+        InputSchemaSnapshot inputSchema,
         long decisionVersion,
         int totalRows,
         int profileVersion,
@@ -65,12 +68,11 @@ public final class PushExportContracts {
             if (!List.of("AVAILABLE", "EXPIRED", "DELETED").contains(sourceState)) {
                 throw new IllegalArgumentException("invalid source state");
             }
-            Objects.requireNonNull(columnMapping, "columnMapping");
-            if (!columnMapping.complete()
-                || decisionVersion < 1
+            Objects.requireNonNull(inputSchema, "inputSchema");
+            if (decisionVersion < 0
                 || totalRows < 1
                 || profileVersion < 1) {
-                throw new IllegalArgumentException("invalid completed export context");
+                throw new IllegalArgumentException("invalid export context");
             }
             requireHash(configFingerprint, "configFingerprint");
         }
@@ -110,7 +112,7 @@ public final class PushExportContracts {
             if (rowNumber < 1 || profileVersion < 1) {
                 throw new IllegalArgumentException("invalid export row identity");
             }
-            requireHash(userIdHmac, "userIdHmac");
+            optionalHash(userIdHmac, "userIdHmac");
             requireHash(contentHash, "contentHash");
             systemVerdict = verdict(systemVerdict, "systemVerdict");
             effectiveVerdict = verdict(effectiveVerdict, "effectiveVerdict");
@@ -139,6 +141,54 @@ public final class PushExportContracts {
                 );
         }
 
+    }
+
+    /**
+     * One source row projected for the detailed evaluator-results export.
+     * Unlike {@link ExportRow}, this projection deliberately supports rows
+     * whose evaluation has not started yet.
+     */
+    public record EvaluatorExportRow(
+        UUID rowId,
+        int rowNumber,
+        String userIdHmac,
+        String contentHash,
+        String rowStatus,
+        String effectiveVerdict,
+        BigDecimal qualityScore,
+        String evaluatorResultsJson
+    ) {
+
+        public EvaluatorExportRow {
+            Objects.requireNonNull(rowId, "rowId");
+            if (rowNumber < 1) {
+                throw new IllegalArgumentException("invalid evaluator export row identity");
+            }
+            optionalHash(userIdHmac, "userIdHmac");
+            requireHash(contentHash, "contentHash");
+            rowStatus = required(rowStatus, "rowStatus", 32).toUpperCase();
+            if (effectiveVerdict != null) {
+                effectiveVerdict = verdict(
+                    effectiveVerdict,
+                    "effectiveVerdict"
+                );
+            }
+            if (qualityScore != null) {
+                score(qualityScore);
+            }
+            evaluatorResultsJson = optionalText(
+                evaluatorResultsJson,
+                1_000_000
+            );
+            evaluatorResultsJson = PushEvaluatorResultExportProjection.safeJson(
+                evaluatorResultsJson
+            );
+            if (evaluatorResultsJson == null) {
+                throw new IllegalArgumentException(
+                    "evaluatorResultsJson must contain the frozen evaluator matrix"
+                );
+            }
+        }
     }
 
     public record CorrectedSelection(

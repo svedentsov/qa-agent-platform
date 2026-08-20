@@ -95,12 +95,10 @@ public final class PushReferenceContractPolicy {
     ) {
         Set<String> keys = new HashSet<>();
         for (CampaignObjectiveRule objective : campaignObjectives) {
-            String key = objective.campaignType()
-                + '\u0000'
-                + objective.objectiveCode();
+            String key = objective.objectiveCode();
             if (!keys.add(key)) {
                 throw new IllegalArgumentException(
-                    "Campaign type and objective code must be unique"
+                    "Campaign objective code must be unique"
                 );
             }
         }
@@ -203,21 +201,6 @@ public final class PushReferenceContractPolicy {
             );
         }
         return result;
-    }
-
-    public static List<String> campaignTypes(List<String> values) {
-        List<String> result = codeList(values, 3, "campaignTypes");
-        result.forEach(PushReferenceContractPolicy::campaignType);
-        return result;
-    }
-
-    public static String campaignType(String value) {
-        String normalized = code(value, "campaignType");
-        if (!Set.of("PROMO", "REACTIVATION", "SERVICE")
-            .contains(normalized)) {
-            throw new IllegalArgumentException("Unsupported campaignType");
-        }
-        return normalized;
     }
 
     public static String code(String value, String field) {

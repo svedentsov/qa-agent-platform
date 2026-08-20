@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.text.Normalizer;
-import java.util.ArrayList;
 
 public final class PushDeterministicRuleContracts {
 
@@ -35,9 +33,7 @@ public final class PushDeterministicRuleContracts {
         UUID originRowId,
         int rowNumber,
         String userIdHmac,
-        NormalizedContent content,
-        ProviderLimitProfile providerLimits,
-        RecipientLeakProbe recipientLeakProbe
+        NormalizedContent content
     ) {
 
         public RuleContext {
@@ -48,58 +44,10 @@ public final class PushDeterministicRuleContracts {
             if (rowNumber < 1) {
                 throw new IllegalArgumentException("rowNumber must be positive");
             }
-            if (userIdHmac == null || !userIdHmac.matches("[0-9a-f]{64}")) {
+            if (userIdHmac != null && !userIdHmac.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException("userIdHmac must be a SHA-256 HMAC");
             }
             Objects.requireNonNull(content, "content");
-            providerLimits = providerLimits == null
-                ? ProviderLimitProfile.unbounded()
-                : providerLimits;
-        }
-
-        public RuleContext(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            UUID originRowId,
-            int rowNumber,
-            String userIdHmac,
-            NormalizedContent content
-        ) {
-            this(
-                projectId,
-                runId,
-                rowId,
-                originRowId,
-                rowNumber,
-                userIdHmac,
-                content,
-                ProviderLimitProfile.unbounded(),
-                null
-            );
-        }
-
-        public RuleContext(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            UUID originRowId,
-            int rowNumber,
-            String userIdHmac,
-            NormalizedContent content,
-            ProviderLimitProfile providerLimits
-        ) {
-            this(
-                projectId,
-                runId,
-                rowId,
-                originRowId,
-                rowNumber,
-                userIdHmac,
-                content,
-                providerLimits,
-                null
-            );
         }
 
         @Override
@@ -111,104 +59,7 @@ public final class PushDeterministicRuleContracts {
                 + ", rowNumber=" + rowNumber
                 + ", userIdHmac=[REDACTED]"
                 + ", content=[REDACTED_PUSH_CONTENT]"
-                + ", providerLimits=" + providerLimits
-                + ", recipientLeakProbe=" + recipientLeakProbe
                 + "]";
-        }
-    }
-
-    /**
-     * In-memory-only exact matcher. Its string representation is permanently redacted.
-     */
-    public static final class RecipientLeakProbe {
-
-        private final String canonicalRecipientId;
-
-        public RecipientLeakProbe(String rawRecipientId) {
-            if (rawRecipientId == null || rawRecipientId.isBlank()) {
-                throw new IllegalArgumentException("recipient identity is required");
-            }
-            this.canonicalRecipientId = Normalizer.normalize(
-                rawRecipientId,
-                Normalizer.Form.NFC
-            );
-        }
-
-        public List<Occurrence> findIn(String normalizedContent) {
-            String content = Normalizer.normalize(normalizedContent, Normalizer.Form.NFC);
-            List<Occurrence> occurrences = new ArrayList<>();
-            int fromIndex = 0;
-            while (fromIndex <= content.length() - canonicalRecipientId.length()) {
-                int start = content.indexOf(canonicalRecipientId, fromIndex);
-                if (start < 0) {
-                    break;
-                }
-                int end = start + canonicalRecipientId.length();
-                occurrences.add(new Occurrence(
-                    content.codePointCount(0, start),
-                    content.codePointCount(0, end)
-                ));
-                fromIndex = start + Math.max(1, canonicalRecipientId.length());
-            }
-            return List.copyOf(occurrences);
-        }
-
-        @Override
-        public String toString() {
-            return "[REDACTED_RECIPIENT_ID]";
-        }
-
-        public record Occurrence(int startCodePoint, int endCodePoint) {
-
-            public Occurrence {
-                if (startCodePoint < 0 || endCodePoint <= startCodePoint) {
-                    throw new IllegalArgumentException("invalid recipient occurrence");
-                }
-            }
-        }
-    }
-
-    public record ProviderLimitProfile(
-        String providerFamily,
-        String profileVersion,
-        Integer titleGraphemeHardMax,
-        Integer descriptionGraphemeHardMax,
-        Integer titleUtf8ByteHardMax,
-        Integer descriptionUtf8ByteHardMax,
-        Integer payloadUtf8ByteHardMax,
-        Integer titleGraphemeSafeMax,
-        Integer descriptionGraphemeSafeMax,
-        int payloadFixedUtf8Bytes
-    ) {
-
-        public ProviderLimitProfile {
-            providerFamily = bounded(providerFamily, "providerFamily").toUpperCase();
-            profileVersion = bounded(profileVersion, "profileVersion");
-            positive(titleGraphemeHardMax, "titleGraphemeHardMax");
-            positive(descriptionGraphemeHardMax, "descriptionGraphemeHardMax");
-            positive(titleUtf8ByteHardMax, "titleUtf8ByteHardMax");
-            positive(descriptionUtf8ByteHardMax, "descriptionUtf8ByteHardMax");
-            positive(payloadUtf8ByteHardMax, "payloadUtf8ByteHardMax");
-            positive(titleGraphemeSafeMax, "titleGraphemeSafeMax");
-            positive(descriptionGraphemeSafeMax, "descriptionGraphemeSafeMax");
-            if (payloadFixedUtf8Bytes < 0) {
-                throw new IllegalArgumentException("payloadFixedUtf8Bytes must not be negative");
-            }
-        }
-
-        public static ProviderLimitProfile unbounded() {
-            return new ProviderLimitProfile(
-                "UNSPECIFIED",
-                "provider-limits-unbounded-v1",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                0
-            );
         }
     }
 

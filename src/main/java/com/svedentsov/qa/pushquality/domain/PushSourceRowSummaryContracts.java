@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Privacy-safe bulk projection contracts for a source-row page.
+ * Authorized exact-value projection contracts for a source-row page.
  */
 public final class PushSourceRowSummaryContracts {
 
@@ -21,7 +21,9 @@ public final class PushSourceRowSummaryContracts {
 
     public enum ContentField {
         TITLE,
-        DESCRIPTION
+        DESCRIPTION,
+        INSIGHT_TITLE,
+        INSIGHT_DESCRIPTION
     }
 
     /**
@@ -44,11 +46,12 @@ public final class PushSourceRowSummaryContracts {
     }
 
     /**
-     * Private persistence result; raw recipient/content never leave it.
+     * Project-scoped persistence result used to render a source row.
      */
     public record StoredSourceRowSummary(
         UUID rowId,
         UUID rowEvaluationId,
+        String userId,
         String userIdHmac,
         SourceState sourceState,
         ContentVisibility contentVisibility,
@@ -61,7 +64,13 @@ public final class PushSourceRowSummaryContracts {
 
         public StoredSourceRowSummary {
             Objects.requireNonNull(rowId, "rowId");
-            requireHash(userIdHmac, "userIdHmac");
+            userId = optionalUserId(userId);
+            optionalHash(userIdHmac, "userIdHmac");
+            if ((userId == null) != (userIdHmac == null)) {
+                throw new IllegalArgumentException(
+                    "userId and userIdHmac must both be present or absent"
+                );
+            }
             Objects.requireNonNull(sourceState, "sourceState");
             Objects.requireNonNull(
                 contentVisibility,
@@ -112,12 +121,12 @@ public final class PushSourceRowSummaryContracts {
     }
 
     /**
-     * Public, already-masked values embedded into one rows response.
+     * Public values embedded into one authorized rows response.
      */
     public record SourceRowSummary(
         UUID rowId,
         UUID rowEvaluationId,
-        String maskedUserId,
+        String id,
         SourceState sourceState,
         DetailContentVisibility contentVisibility,
         ContentProjection content
@@ -125,12 +134,7 @@ public final class PushSourceRowSummaryContracts {
 
         public SourceRowSummary {
             Objects.requireNonNull(rowId, "rowId");
-            if (maskedUserId == null
-                || !maskedUserId.matches("u-\\*\\*\\*-[0-9a-f]{4}")) {
-                throw new IllegalArgumentException(
-                    "maskedUserId must use the public masked format"
-                );
-            }
+            id = optionalUserId(id);
             Objects.requireNonNull(sourceState, "sourceState");
             Objects.requireNonNull(
                 contentVisibility,
@@ -185,5 +189,19 @@ public final class PushSourceRowSummaryContracts {
                 name + " must be a lowercase SHA-256 hash"
             );
         }
+    }
+
+    private static void optionalHash(String value, String name) {
+        if (value != null) {
+            requireHash(value, name);
+        }
+    }
+
+    private static String optionalUserId(String value) {
+        if (value == null) {
+            return null;
+        }
+        PushCandidateInputContract.validateId(value, 1);
+        return value;
     }
 }

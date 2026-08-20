@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 
@@ -13,11 +13,40 @@ public final class PushIngestionContracts {
     private PushIngestionContracts() {
     }
 
-    public record NormalizedContent(String title, String description) {
+    public record NormalizedContent(
+        String title,
+        String description,
+        String insightTitle,
+        String insightDescription
+    ) {
 
         public NormalizedContent {
             title = Objects.requireNonNull(title, "title");
             description = Objects.requireNonNull(description, "description");
+            insightTitle = insightTitle == null || insightTitle.isBlank()
+                ? null
+                : insightTitle;
+            insightDescription = insightDescription == null
+                || insightDescription.isBlank()
+                ? null
+                : insightDescription;
+            if ((insightTitle == null) != (insightDescription == null)) {
+                throw new IllegalArgumentException(
+                    "insightTitle and insightDescription must be provided together"
+                );
+            }
+        }
+
+        /**
+         * Text-only content remains valid for existing dataset cases. An
+         * insight-aware evaluator must treat it as NOT_APPLICABLE.
+         */
+        public NormalizedContent(String title, String description) {
+            this(title, description, null, null);
+        }
+
+        public boolean hasInsight() {
+            return insightTitle != null && insightDescription != null;
         }
 
         @Override
@@ -33,7 +62,7 @@ public final class PushIngestionContracts {
         RunType runType,
         String ownerId,
         String sourceArtifactUri,
-        ColumnMapping columnMapping,
+        InputSchemaSnapshot inputSchema,
         int expectedRows,
         int profileVersion,
         String configFingerprint,
@@ -53,8 +82,8 @@ public final class PushIngestionContracts {
             if (sourceArtifactUri == null || sourceArtifactUri.isBlank()) {
                 throw new IllegalArgumentException("source artifact is required");
             }
-            Objects.requireNonNull(columnMapping, "columnMapping");
-            if (!columnMapping.complete() || expectedRows < 1 || profileVersion < 1) {
+            Objects.requireNonNull(inputSchema, "inputSchema");
+            if (expectedRows < 1 || profileVersion < 1) {
                 throw new IllegalArgumentException("invalid ingestion snapshot");
             }
             if (configFingerprint == null || !configFingerprint.matches("[0-9a-f]{64}")) {
@@ -80,7 +109,7 @@ public final class PushIngestionContracts {
             RunType runType,
             String ownerId,
             String sourceArtifactUri,
-            ColumnMapping columnMapping,
+            InputSchemaSnapshot inputSchema,
             int expectedRows,
             int profileVersion,
             String configFingerprint,
@@ -94,7 +123,7 @@ public final class PushIngestionContracts {
                 runType,
                 ownerId,
                 sourceArtifactUri,
-                columnMapping,
+                inputSchema,
                 expectedRows,
                 profileVersion,
                 configFingerprint,
@@ -111,7 +140,7 @@ public final class PushIngestionContracts {
             RunType runType,
             String ownerId,
             String sourceArtifactUri,
-            ColumnMapping columnMapping,
+            InputSchemaSnapshot inputSchema,
             int expectedRows,
             int profileVersion,
             String configFingerprint,
@@ -124,7 +153,7 @@ public final class PushIngestionContracts {
                 runType,
                 ownerId,
                 sourceArtifactUri,
-                columnMapping,
+                inputSchema,
                 expectedRows,
                 profileVersion,
                 configFingerprint,
@@ -139,7 +168,7 @@ public final class PushIngestionContracts {
             UUID projectId,
             String ownerId,
             String sourceArtifactUri,
-            ColumnMapping columnMapping,
+            InputSchemaSnapshot inputSchema,
             int expectedRows,
             int profileVersion,
             String configFingerprint,
@@ -152,7 +181,7 @@ public final class PushIngestionContracts {
                 RunType.INITIAL,
                 ownerId,
                 sourceArtifactUri,
-                columnMapping,
+                inputSchema,
                 expectedRows,
                 profileVersion,
                 configFingerprint,
@@ -168,8 +197,10 @@ public final class PushIngestionContracts {
         UUID originRowId,
         UUID contentRevisionId,
         int rowNumber,
+        String userId,
         String userIdHmac,
         String contentHash,
+        String insightHash,
         String encryptedContentLocator,
         String createdBy,
         Instant createdAt,
@@ -183,8 +214,15 @@ public final class PushIngestionContracts {
             if (rowNumber < 1) {
                 throw new IllegalArgumentException("rowNumber must be positive");
             }
-            requireHash(userIdHmac, "userIdHmac");
+            PushCandidateInputContract.validateId(userId, rowNumber);
+            optionalHash(userIdHmac, "userIdHmac");
+            if ((userId == null) != (userIdHmac == null)) {
+                throw new IllegalArgumentException(
+                    "userId and userIdHmac must both be present or absent"
+                );
+            }
             requireHash(contentHash, "contentHash");
+            optionalHash(insightHash, "insightHash");
             if (encryptedContentLocator == null || encryptedContentLocator.isBlank()) {
                 throw new IllegalArgumentException("encrypted content locator is required");
             }
@@ -202,6 +240,12 @@ public final class PushIngestionContracts {
     private static void requireHash(String value, String name) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(name + " must be a lowercase SHA-256 hash");
+        }
+    }
+
+    private static void optionalHash(String value, String name) {
+        if (value != null) {
+            requireHash(value, name);
         }
     }
 }

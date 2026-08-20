@@ -16,7 +16,7 @@ import java.util.UUID;
 public final class PushEvaluationAggregationContracts {
 
     public static final String SCORE_DEFINITION_VERSION = "push-soft-score-v2";
-    public static final String THRESHOLD_VERSION = "push-release-thresholds-v1";
+    public static final String THRESHOLD_VERSION = "push-release-thresholds-v4";
     public static final String HARD_GATE_POLICY_VERSION = "push-hard-gates-v1";
 
     private PushEvaluationAggregationContracts() {

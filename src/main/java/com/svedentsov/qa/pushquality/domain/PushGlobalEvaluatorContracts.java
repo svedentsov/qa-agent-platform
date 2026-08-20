@@ -12,6 +12,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Semantic
 
 import java.time.Instant;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -21,6 +22,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
+
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 
 /**
  * Global administrator-managed evaluators and their immutable version chains.
@@ -32,9 +35,15 @@ public final class PushGlobalEvaluatorContracts {
     public static final String CONTENT_VERSION = "push-evaluator-template-content-v2";
     public static final String NUMERIC_CONTENT_VERSION =
         "push-evaluator-template-content-v3";
+    public static final String TRACED_NUMERIC_CONTENT_VERSION =
+        "push-evaluator-template-content-v4";
+    public static final String SOURCE_TRACE_VERSION =
+        "push-evaluator-source-trace-v1";
     public static final String RENDERER_CONFIGURATION_VERSION = "push-evaluator-template-renderer-configuration-v1";
     public static final String NUMERIC_RENDERER_CONFIGURATION_VERSION =
         "push-evaluator-template-renderer-configuration-v2";
+    public static final String COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION =
+        "push-evaluator-template-renderer-configuration-v3";
     public static final String NUMERIC_RUBRIC_VERSION =
         "push-evaluator-numeric-rubric-v1";
     private static final Pattern CODE = Pattern.compile(
@@ -281,7 +290,8 @@ public final class PushGlobalEvaluatorContracts {
         String contextEntryTemplate,
         String evidenceTemplate,
         MissingContextDecisions missingContextDecisions,
-        String anchorTemplate
+        String anchorTemplate,
+        String additionalInstructions
     ) {
         private static final Set<String> PROMPT_PLACEHOLDERS = Set.of(
             "evaluatorCode",
@@ -321,6 +331,27 @@ public final class PushGlobalEvaluatorContracts {
             "anchors",
             "examples"
         );
+        private static final Set<String> COMPOSED_NUMERIC_PROMPT_PLACEHOLDERS =
+            Set.of(
+                "additionalInstructions",
+                "objective",
+                "judgeRole",
+                "metricDefinition",
+                "allowedInputs",
+                "applicability",
+                "procedure",
+                "highScoreCriteria",
+                "lowScoreCriteria",
+                "reasonPolicy",
+                "evidencePolicy",
+                "exclusions",
+                "exceptions",
+                "requiredContext",
+                "anchors",
+                "examples"
+            );
+        private static final String SIMPLE_NUMERIC_PROMPT_TEMPLATE =
+            "{{additionalInstructions}}";
         private static final Set<String> NUMERIC_EXAMPLE_PLACEHOLDERS = Set.of(
             "kind",
             "title",
@@ -335,7 +366,12 @@ public final class PushGlobalEvaluatorContracts {
             boolean numeric = NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
                 configurationVersion
             );
-            if (!numeric && !RENDERER_CONFIGURATION_VERSION.equals(
+            boolean composedNumeric =
+                COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                    configurationVersion
+                );
+            if (!numeric && !composedNumeric
+                && !RENDERER_CONFIGURATION_VERSION.equals(
                 configurationVersion
             )) {
                 throw new IllegalArgumentException(
@@ -345,8 +381,13 @@ public final class PushGlobalEvaluatorContracts {
             promptTemplate = renderPromptTemplate(
                 promptTemplate,
                 "promptTemplate",
-                12_000,
-                numeric ? NUMERIC_PROMPT_PLACEHOLDERS : PROMPT_PLACEHOLDERS
+                MAX_PROMPT_UTF8_BYTES,
+                composedNumeric
+                    ? COMPOSED_NUMERIC_PROMPT_PLACEHOLDERS
+                    : numeric
+                        ? NUMERIC_PROMPT_PLACEHOLDERS
+                        : PROMPT_PLACEHOLDERS,
+                composedNumeric
             );
             listItemTemplate = renderTemplate(
                 listItemTemplate,
@@ -363,7 +404,7 @@ public final class PushGlobalEvaluatorContracts {
                 exampleTemplate,
                 "exampleTemplate",
                 4_000,
-                numeric
+                numeric || composedNumeric
                     ? NUMERIC_EXAMPLE_PLACEHOLDERS
                     : EXAMPLE_PLACEHOLDERS
             );
@@ -383,7 +424,7 @@ public final class PushGlobalEvaluatorContracts {
                 missingContextDecisions,
                 "missingContextDecisions"
             );
-            if (numeric) {
+            if (numeric || composedNumeric) {
                 anchorTemplate = renderTemplate(
                     anchorTemplate,
                     "anchorTemplate",
@@ -395,6 +436,45 @@ public final class PushGlobalEvaluatorContracts {
                     "Categorical renderer cannot declare score anchors"
                 );
             }
+            if (composedNumeric) {
+                additionalInstructions = optionalUtf8(
+                    additionalInstructions,
+                    "additionalInstructions",
+                    MAX_PROMPT_UTF8_BYTES
+                );
+            } else if (additionalInstructions != null
+                && !additionalInstructions.isBlank()) {
+                throw new IllegalArgumentException(
+                    "Additional instructions require composed numeric renderer"
+                );
+            } else {
+                additionalInstructions = null;
+            }
+        }
+
+        public RendererConfiguration(
+            String configurationVersion,
+            String promptTemplate,
+            String listItemTemplate,
+            String emptyListText,
+            String exampleTemplate,
+            String contextEntryTemplate,
+            String evidenceTemplate,
+            MissingContextDecisions missingContextDecisions,
+            String anchorTemplate
+        ) {
+            this(
+                configurationVersion,
+                promptTemplate,
+                listItemTemplate,
+                emptyListText,
+                exampleTemplate,
+                contextEntryTemplate,
+                evidenceTemplate,
+                missingContextDecisions,
+                anchorTemplate,
+                null
+            );
         }
 
         public RendererConfiguration(
@@ -416,14 +496,99 @@ public final class PushGlobalEvaluatorContracts {
                 contextEntryTemplate,
                 evidenceTemplate,
                 missingContextDecisions,
+                null,
                 null
             );
+        }
+
+        @JsonIgnore
+        public boolean composedNumeric() {
+            return COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                configurationVersion
+            );
+        }
+
+        /**
+         * Whether a writable prompt deterministically consumes every
+         * model-facing constructor field for the selected content shape.
+         * Literal historical prompts intentionally return {@code false}.
+         */
+        @JsonIgnore
+        public boolean linksEveryModelFacingField(boolean numericContent) {
+            if (numericContent) {
+                if (!composedNumeric()) {
+                    return false;
+                }
+                return placeholders(promptTemplate).equals(
+                    COMPOSED_NUMERIC_PROMPT_PLACEHOLDERS
+                ) || (SIMPLE_NUMERIC_PROMPT_TEMPLATE.equals(
+                    promptTemplate.trim()
+                ) && additionalInstructions != null
+                    && !additionalInstructions.isBlank());
+            }
+            return RENDERER_CONFIGURATION_VERSION.equals(configurationVersion)
+                && placeholders(promptTemplate).equals(PROMPT_PLACEHOLDERS);
+        }
+
+        private static Set<String> placeholders(String template) {
+            java.util.regex.Matcher matcher = PLACEHOLDER.matcher(template);
+            Set<String> result = new java.util.HashSet<>();
+            while (matcher.find()) {
+                result.add(matcher.group(1));
+            }
+            return Set.copyOf(result);
         }
     }
 
     /**
      * Business guidance and its visible composition are versioned together.
      */
+    public record EvaluatorSourceTrace(
+        String traceVersion,
+        List<String> sourceClauseIds,
+        List<String> sourceDigests,
+        String scopeStatement,
+        String contributionOwner,
+        List<String> overlapExclusions
+    ) {
+        public EvaluatorSourceTrace {
+            if (!SOURCE_TRACE_VERSION.equals(traceVersion)) {
+                throw new IllegalArgumentException(
+                    "Evaluator source trace version is unsupported"
+                );
+            }
+            sourceClauseIds = identifiers(
+                sourceClauseIds,
+                "sourceClauseIds",
+                "(?:PUSH|BRAND|CORPUS|REMARKS|SAMOKAT_[0-9]{8})-[0-9]{3}"
+                    + "|SAMOKAT-[0-9]{8}-[A-Z][A-Z0-9-]{2,80}"
+                    + "|E13-D[0-9]{2}",
+                32
+            );
+            sourceDigests = identifiers(
+                sourceDigests,
+                "sourceDigests",
+                "[0-9a-f]{64}",
+                3
+            );
+            scopeStatement = required(
+                scopeStatement,
+                "scopeStatement",
+                2_000
+            );
+            contributionOwner = required(
+                contributionOwner,
+                "contributionOwner",
+                120
+            );
+            overlapExclusions = textList(
+                overlapExclusions,
+                "overlapExclusions",
+                false
+            );
+        }
+    }
+
     public record GlobalEvaluatorContent(
         String contentVersion,
         String objective,
@@ -437,11 +602,16 @@ public final class PushGlobalEvaluatorContracts {
         MissingContextOutcome missingContextOutcome,
         List<GlobalEvaluatorExample> examples,
         RendererConfiguration rendererConfiguration,
-        NumericRubric numericRubric
+        NumericRubric numericRubric,
+        EvaluatorSourceTrace sourceTrace
     ) {
         public GlobalEvaluatorContent {
             boolean legacy = LEGACY_CONTENT_VERSION.equals(contentVersion);
-            boolean numeric = NUMERIC_CONTENT_VERSION.equals(contentVersion);
+            boolean traced = TRACED_NUMERIC_CONTENT_VERSION.equals(
+                contentVersion
+            );
+            boolean numeric = NUMERIC_CONTENT_VERSION.equals(contentVersion)
+                || traced;
             if (!legacy && !numeric && !CONTENT_VERSION.equals(contentVersion)) {
                 throw new IllegalArgumentException(
                     "Unsupported global evaluator content version"
@@ -504,9 +674,10 @@ public final class PushGlobalEvaluatorContracts {
                     numericRubric,
                     "numericRubric"
                 );
-                if (!NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                if (!(NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
                     rendererConfiguration.configurationVersion()
-                ) || examples.size() < 3
+                ) || rendererConfiguration.composedNumeric())
+                    || examples.size() < 3
                     || examples.stream().anyMatch(example ->
                     example.expectedScore() == null)
                     || !examples.stream().map(GlobalEvaluatorExample::kind)
@@ -517,7 +688,7 @@ public final class PushGlobalEvaluatorContracts {
                         ExampleKind.BOUNDARY
                     ))) {
                     throw new IllegalArgumentException(
-                        "Numeric evaluator requires v2 renderer and good, bad and boundary examples"
+                        "Numeric evaluator requires numeric renderer and good, bad and boundary examples"
                     );
                 }
             } else if (numericRubric != null) {
@@ -525,6 +696,49 @@ public final class PushGlobalEvaluatorContracts {
                     "Categorical evaluator cannot declare a numeric rubric"
                 );
             }
+            if (traced && sourceTrace == null) {
+                throw new IllegalArgumentException(
+                    "Traced evaluator content requires source lineage"
+                );
+            }
+            if (!traced && sourceTrace != null) {
+                throw new IllegalArgumentException(
+                    "Source lineage requires traced evaluator content"
+                );
+            }
+        }
+
+        public GlobalEvaluatorContent(
+            String contentVersion,
+            String objective,
+            List<String> applicability,
+            List<String> violationCriteria,
+            List<String> compliantCriteria,
+            List<String> exclusions,
+            List<String> exceptions,
+            List<String> requiredContext,
+            Set<ReferenceType> requiredReferenceTypes,
+            MissingContextOutcome missingContextOutcome,
+            List<GlobalEvaluatorExample> examples,
+            RendererConfiguration rendererConfiguration,
+            NumericRubric numericRubric
+        ) {
+            this(
+                contentVersion,
+                objective,
+                applicability,
+                violationCriteria,
+                compliantCriteria,
+                exclusions,
+                exceptions,
+                requiredContext,
+                requiredReferenceTypes,
+                missingContextOutcome,
+                examples,
+                rendererConfiguration,
+                numericRubric,
+                null
+            );
         }
 
         public GlobalEvaluatorContent(
@@ -554,6 +768,7 @@ public final class PushGlobalEvaluatorContracts {
                 missingContextOutcome,
                 examples,
                 rendererConfiguration,
+                null,
                 null
             );
         }
@@ -585,7 +800,8 @@ public final class PushGlobalEvaluatorContracts {
                 missingContextOutcome,
                 examples,
                 rendererConfiguration,
-                numericRubric
+                numericRubric,
+                null
             );
         }
 
@@ -615,6 +831,7 @@ public final class PushGlobalEvaluatorContracts {
                 missingContextOutcome,
                 examples,
                 rendererConfiguration,
+                null,
                 null
             );
         }
@@ -622,13 +839,15 @@ public final class PushGlobalEvaluatorContracts {
         @JsonIgnore
         public boolean renderable() {
             return (CONTENT_VERSION.equals(contentVersion)
-                || NUMERIC_CONTENT_VERSION.equals(contentVersion))
+                || NUMERIC_CONTENT_VERSION.equals(contentVersion)
+                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion))
                 && rendererConfiguration != null;
         }
 
         @JsonIgnore
         public boolean numeric() {
-            return NUMERIC_CONTENT_VERSION.equals(contentVersion);
+            return NUMERIC_CONTENT_VERSION.equals(contentVersion)
+                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion);
         }
     }
 
@@ -667,6 +886,7 @@ public final class PushGlobalEvaluatorContracts {
         long definitionRevision,
         UUID currentVersionId,
         UUID productionVersionId,
+        Instant createdAt,
         Instant updatedAt
     ) {
         public GlobalEvaluatorDefinitionSummary {
@@ -683,6 +903,7 @@ public final class PushGlobalEvaluatorContracts {
                 "lifecycleState"
             );
             positive(definitionRevision, "definitionRevision");
+            createdAt = Objects.requireNonNull(createdAt, "createdAt");
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
         }
 
@@ -748,10 +969,10 @@ public final class PushGlobalEvaluatorContracts {
                 );
             }
             content = Objects.requireNonNull(content, "content");
-            compiledPrompt = required(
+            compiledPrompt = requiredUtf8(
                 compiledPrompt,
                 "compiledPrompt",
-                16_384
+                MAX_PROMPT_UTF8_BYTES
             );
             contentDigest = hash(contentDigest, "contentDigest");
             promptDigest = hash(promptDigest, "promptDigest");
@@ -825,10 +1046,10 @@ public final class PushGlobalEvaluatorContracts {
                 );
             }
             content = Objects.requireNonNull(content, "content");
-            compiledPrompt = required(
+            compiledPrompt = requiredUtf8(
                 compiledPrompt,
                 "compiledPrompt",
-                16_384
+                MAX_PROMPT_UTF8_BYTES
             );
             contentDigest = hash(contentDigest, "contentDigest");
             promptDigest = hash(promptDigest, "promptDigest");
@@ -872,6 +1093,28 @@ public final class PushGlobalEvaluatorContracts {
             .toList();
         if (Set.copyOf(result).size() != result.size()) {
             throw new IllegalArgumentException(field + " must be distinct");
+        }
+        return result;
+    }
+
+    private static List<String> identifiers(
+        List<String> values,
+        String field,
+        String pattern,
+        int maximum
+    ) {
+        List<String> result = immutable(
+            values,
+            field,
+            maximum,
+            false
+        ).stream()
+            .map(value -> required(value, field, 120))
+            .sorted()
+            .toList();
+        if (Set.copyOf(result).size() != result.size()
+            || result.stream().anyMatch(value -> !value.matches(pattern))) {
+            throw new IllegalArgumentException(field + " is invalid");
         }
         return result;
     }
@@ -931,10 +1174,13 @@ public final class PushGlobalEvaluatorContracts {
     private static String renderPromptTemplate(
         String value,
         String field,
-        int maximum,
-        Set<String> documentedPlaceholders
+        int maximumUtf8Bytes,
+        Set<String> documentedPlaceholders,
+        boolean allowSimpleInstruction
     ) {
-        if (!bounded(value, maximum)) {
+        if (value == null || value.isBlank()
+            || value.getBytes(StandardCharsets.UTF_8).length
+                > maximumUtf8Bytes) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         java.util.regex.Matcher matcher = PLACEHOLDER.matcher(value);
@@ -944,7 +1190,11 @@ public final class PushGlobalEvaluatorContracts {
         }
         String withoutKnownPlaceholders = PLACEHOLDER.matcher(value)
             .replaceAll("");
-        if ((!actual.isEmpty() && !actual.equals(documentedPlaceholders))
+        boolean simpleInstruction = allowSimpleInstruction
+            && "{{additionalInstructions}}".equals(value.trim());
+        if ((!actual.isEmpty()
+            && !actual.equals(documentedPlaceholders)
+            && !simpleInstruction)
             || withoutKnownPlaceholders.contains("{{")
             || withoutKnownPlaceholders.contains("}}")) {
             throw new IllegalArgumentException(
@@ -993,5 +1243,30 @@ public final class PushGlobalEvaluatorContracts {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return value.strip();
+    }
+
+    private static String requiredUtf8(
+        String value,
+        String field,
+        int maximumBytes
+    ) {
+        if (value == null || value.isBlank()
+            || value.getBytes(StandardCharsets.UTF_8).length > maximumBytes) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+        return value.strip();
+    }
+
+    private static String optionalUtf8(
+        String value,
+        String field,
+        int maximumBytes
+    ) {
+        String authored = value == null ? "" : value;
+        if (authored.getBytes(StandardCharsets.UTF_8).length
+            > maximumBytes) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+        return authored;
     }
 }

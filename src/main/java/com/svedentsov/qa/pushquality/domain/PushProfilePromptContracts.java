@@ -10,15 +10,20 @@ import java.util.Objects;
  */
 public final class PushProfilePromptContracts {
 
-    public static final int MAX_PROMPT_CHARACTERS = 4_000;
-    public static final int MAX_PROMPT_BYTES = 16_384;
     /**
-     * Visible evaluator prompts include the rubric, three reviewed examples
-     * and the response contract. Two thousand tokens still leave more than
-     * sixteen thousand context tokens after the configurable evaluator's
-     * output reserve while avoiding a legacy one-thousand-token false limit.
+     * Maximum UTF-8 payload accepted by the prompt codec. The complete
+     * encoded artifact stays within 16 KiB after its nine-byte codec header
+     * is added.
      */
-    public static final int PROMPT_TOKEN_BUDGET = 2_000;
+    public static final int MAX_PROMPT_UTF8_BYTES = 16_375;
+    /**
+     * Visible evaluator prompts include the linked constructor fields,
+     * reviewed examples and any specialised decision table. Four thousand
+     * tokens still leave more than sixteen thousand context tokens in the
+     * configurable evaluator's pinned 24,576-token window after its output
+     * reserve, while allowing a lossless migration from calibrated prompts.
+     */
+    public static final int PROMPT_TOKEN_BUDGET = 4_096;
     public static final String PROMPT_AAD_VERSION = "push-profile-prompt-aad-v1";
     public static final int PROMPT_ENVELOPE_VERSION = 1;
     public static final int PROMPT_KEY_VERSION = 1;
@@ -65,7 +70,7 @@ public final class PushProfilePromptContracts {
         String outputSchemaDigest,
         String modelBindingVersion,
         List<String> allowedVariables,
-        int maximumCharacters,
+        int maximumUtf8Bytes,
         int tokenBudget,
         List<String> immutableRules
     ) {
@@ -97,8 +102,8 @@ public final class PushProfilePromptContracts {
             // Persisted immutable versions must remain decodable long enough
             // to create their forward successor. Runtime compatibility is
             // checked separately against the exact current protection.
-            if (maximumCharacters < 1
-                || maximumCharacters > MAX_PROMPT_CHARACTERS
+            if (maximumUtf8Bytes < 1
+                || maximumUtf8Bytes > MAX_PROMPT_UTF8_BYTES
                 || tokenBudget < 1
                 || tokenBudget > PROMPT_TOKEN_BUDGET) {
                 throw new IllegalArgumentException(

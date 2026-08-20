@@ -76,7 +76,6 @@ public final class PushEvaluatorPolicyContracts {
     public enum Applicability {
         ALWAYS,
         BOTH_PARTS_PRESENT,
-        CAMPAIGN_TYPE_KNOWN,
         ADDRESS_PRESENT,
         UNFAMILIAR_TERM_PRESENT,
         CLAIM_PRESENT,

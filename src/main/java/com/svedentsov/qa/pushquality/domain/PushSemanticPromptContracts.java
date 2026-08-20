@@ -26,6 +26,9 @@ public final class PushSemanticPromptContracts {
 
     public static final String ENVELOPE_VERSION = "push-semantic-untrusted-data-v7";
     private static final int MAX_SOURCE_FIELD_BYTES = 32_768;
+    private static final int MAX_REFERENCE_MATERIALS = 16;
+    private static final int MAX_REFERENCE_ENTRIES_PER_REQUEST =
+        MAX_REFERENCE_MATERIALS * PushProjectDictionaryContracts.MAX_ENTRIES;
 
     private PushSemanticPromptContracts() {
     }
@@ -40,28 +43,18 @@ public final class PushSemanticPromptContracts {
     public record SemanticContentItem(
         String itemRef,
         String contentHash,
-        String locale,
-        String campaignType,
-        String platformProfileVersion,
         String title,
         String description,
         List<String> deterministicSignals,
         List<ReferenceEvidence> referenceEvidence,
-        String campaignContext
+        String campaignContext,
+        String insightTitle,
+        String insightDescription
     ) {
 
         public SemanticContentItem {
             itemRef = reference(itemRef, "itemRef");
             contentHash = hash(contentHash, "contentHash");
-            locale = languageTag(locale);
-            campaignType = boundedCode(
-                campaignType,
-                "campaignType"
-            );
-            platformProfileVersion = version(
-                platformProfileVersion,
-                "platformProfileVersion"
-            );
             title = sourceText(title, "title");
             description = sourceText(description, "description");
             deterministicSignals = machineCodes(
@@ -77,14 +70,48 @@ public final class PushSemanticPromptContracts {
                 "campaignContext",
                 2_000
             );
+            insightTitle = nullableSourceText(
+                insightTitle,
+                "insightTitle",
+                160
+            );
+            insightDescription = nullableSourceText(
+                insightDescription,
+                "insightDescription",
+                2_000
+            );
+            if ((insightTitle == null) != (insightDescription == null)) {
+                throw new IllegalArgumentException(
+                    "Insight title and description must be present together"
+                );
+            }
         }
 
         public SemanticContentItem(
             String itemRef,
             String contentHash,
-            String locale,
-            String campaignType,
-            String platformProfileVersion,
+            String title,
+            String description,
+            List<String> deterministicSignals,
+            List<ReferenceEvidence> referenceEvidence,
+            String campaignContext
+        ) {
+            this(
+                itemRef,
+                contentHash,
+                title,
+                description,
+                deterministicSignals,
+                referenceEvidence,
+                campaignContext,
+                null,
+                null
+            );
+        }
+
+        public SemanticContentItem(
+            String itemRef,
+            String contentHash,
             String title,
             String description,
             List<String> deterministicSignals,
@@ -93,13 +120,12 @@ public final class PushSemanticPromptContracts {
             this(
                 itemRef,
                 contentHash,
-                locale,
-                campaignType,
-                platformProfileVersion,
                 title,
                 description,
                 deterministicSignals,
                 referenceEvidence,
+                null,
+                null,
                 null
             );
         }
@@ -107,9 +133,6 @@ public final class PushSemanticPromptContracts {
         public SemanticContentItem(
             String itemRef,
             String contentHash,
-            String locale,
-            String campaignType,
-            String platformProfileVersion,
             String title,
             String description,
             List<String> deterministicSignals
@@ -117,13 +140,12 @@ public final class PushSemanticPromptContracts {
             this(
                 itemRef,
                 contentHash,
-                locale,
-                campaignType,
-                platformProfileVersion,
                 title,
                 description,
                 deterministicSignals,
                 List.of(),
+                null,
+                null,
                 null
             );
         }
@@ -132,16 +154,14 @@ public final class PushSemanticPromptContracts {
         public String toString() {
             return "SemanticContentItem[itemRef=" + itemRef
                 + ", contentHash=" + contentHash
-                + ", locale=" + locale
-                + ", campaignType=" + campaignType
-                + ", platformProfileVersion="
-                + platformProfileVersion
                 + ", deterministicSignals="
                 + deterministicSignals
                 + ", referenceEvidenceCount="
                 + referenceEvidence.size()
                 + ", campaignContextPresent="
                 + (campaignContext != null)
+                + ", insightPresent="
+                + (insightTitle != null)
                 + ", privateContent=[REDACTED]]";
         }
     }
@@ -262,13 +282,15 @@ public final class PushSemanticPromptContracts {
     }
 
     /**
-     * Bounded, exact slice of one immutable reference version visible to the
-     * judge. {@code referenceDigest} identifies the complete source version;
-     * counts and {@code truncated} make selection explicit instead of making
-     * an omitted entry look like an empty dictionary.
+     * Exact contents of one immutable reference version visible to the judge.
+     * New executions must expose the complete pinned version. The historical
+     * {@code truncated} fields remain readable so previously stored attempts
+     * can still be rendered truthfully.
      */
     public record EvaluatorReferenceMaterial(
         ReferenceType type,
+        String displayName,
+        String description,
         EvaluatorReferenceSource source,
         String versionRef,
         String referenceDigest,
@@ -279,10 +301,21 @@ public final class PushSemanticPromptContracts {
         List<DictionaryEntry> entries
     ) {
 
-        public static final int MAX_VISIBLE_ENTRIES = 4;
+        public static final int MAX_VISIBLE_ENTRIES =
+            PushProjectDictionaryContracts.MAX_ENTRIES;
 
         public EvaluatorReferenceMaterial {
             type = Objects.requireNonNull(type, "type");
+            displayName = displayName == null
+                ? type.name()
+                : PushProjectDictionaryContracts.dictionaryDisplayName(
+                    displayName
+                );
+            description = description == null
+                ? "Опубликованная версия справочника недоступна."
+                : PushProjectDictionaryContracts.dictionaryDescription(
+                    description
+                );
             source = Objects.requireNonNull(source, "source");
             versionRef = version(versionRef, "versionRef");
             referenceDigest = hash(referenceDigest, "referenceDigest");
@@ -320,6 +353,36 @@ public final class PushSemanticPromptContracts {
             }
         }
 
+        /**
+         * Compatibility for historical snapshots and focused fixtures that
+         * predate versioned dictionary presentation metadata.
+         */
+        public EvaluatorReferenceMaterial(
+            ReferenceType type,
+            EvaluatorReferenceSource source,
+            String versionRef,
+            String referenceDigest,
+            EvaluatorReferenceContentState contentState,
+            int sourceEntryCount,
+            int matchedEntryCount,
+            boolean truncated,
+            List<DictionaryEntry> entries
+        ) {
+            this(
+                type,
+                null,
+                null,
+                source,
+                versionRef,
+                referenceDigest,
+                contentState,
+                sourceEntryCount,
+                matchedEntryCount,
+                truncated,
+                entries
+            );
+        }
+
         public boolean matchPresent() {
             return matchedEntryCount > 0;
         }
@@ -327,6 +390,7 @@ public final class PushSemanticPromptContracts {
         @Override
         public String toString() {
             return "EvaluatorReferenceMaterial[type=" + type
+                + ", displayName=" + displayName
                 + ", source=" + source
                 + ", versionRef=" + versionRef
                 + ", referenceDigest=[HASH]"
@@ -581,14 +645,15 @@ public final class PushSemanticPromptContracts {
         List<EvaluatorReferenceMaterial> materials = List.copyOf(
             values == null ? List.of() : values
         );
-        if (materials.size() > 16
+        if (materials.size() > MAX_REFERENCE_MATERIALS
             || materials.stream().anyMatch(Objects::isNull)
             || materials.stream().map(material ->
                 material.source().name() + ':' + material.type().name()
                     + ':' + material.versionRef())
             .distinct().count() != materials.size()
             || materials.stream().mapToInt(material ->
-            material.entries().size()).sum() > 32) {
+            material.entries().size()).sum()
+            > MAX_REFERENCE_ENTRIES_PER_REQUEST) {
             throw new IllegalArgumentException(
                 "Evaluator reference materials exceed the request bound"
             );
@@ -620,7 +685,14 @@ public final class PushSemanticPromptContracts {
         String source = switch (window.field()) {
             case TITLE -> content.title();
             case DESCRIPTION -> content.description();
+            case INSIGHT_TITLE -> content.insightTitle();
+            case INSIGHT_DESCRIPTION -> content.insightDescription();
         };
+        if (source == null) {
+            throw new IllegalArgumentException(
+                "Evaluator evidence window source is unavailable"
+            );
+        }
         int codePoints = source.codePointCount(0, source.length());
         if (window.endCodePoint() > codePoints) {
             throw new IllegalArgumentException(
@@ -711,18 +783,6 @@ public final class PushSemanticPromptContracts {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
                 field + " must be a lowercase SHA-256 hash"
-            );
-        }
-        return value;
-    }
-
-    private static String languageTag(String value) {
-        if (value == null
-            || !value.matches(
-            "[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
-        )) {
-            throw new IllegalArgumentException(
-                "locale must be a bounded language tag"
             );
         }
         return value;

@@ -92,21 +92,6 @@ public final class PushProfileBuilderContracts {
         WARNING
     }
 
-    public record ProfileScope(
-        List<String> campaignTypes,
-        List<String> locales,
-        List<String> platforms,
-        List<String> providers
-    ) implements StrictJsonInput {
-
-        public ProfileScope {
-            campaignTypes = values(campaignTypes, 16, "campaignTypes");
-            locales = values(locales, 16, "locales");
-            platforms = values(platforms, 16, "platforms");
-            providers = values(providers, 16, "providers");
-        }
-    }
-
     public record ContentAllowances(
         boolean emojiAllowed,
         boolean discountsAllowed,
@@ -135,7 +120,6 @@ public final class PushProfileBuilderContracts {
         String name,
         String description,
         PresetCode presetCode,
-        ProfileScope scope,
         ContentAllowances allowances,
         Map<CheckType, Strictness> checkStrictness,
         DecisionPolicy decision
@@ -151,7 +135,6 @@ public final class PushProfileBuilderContracts {
             name = text(name, "name", 160);
             description = text(description, "description", 1_000);
             presetCode = Objects.requireNonNull(presetCode, "presetCode");
-            scope = Objects.requireNonNull(scope, "scope");
             allowances = Objects.requireNonNull(allowances, "allowances");
             checkStrictness = enumMap(
                 checkStrictness,
@@ -373,21 +356,6 @@ public final class PushProfileBuilderContracts {
         }
     }
 
-    public record ScopeCatalog(
-        List<CatalogOption> campaignTypes,
-        List<CatalogOption> locales,
-        List<CatalogOption> platforms,
-        List<CatalogOption> providers
-    ) {
-
-        public ScopeCatalog {
-            campaignTypes = List.copyOf(campaignTypes);
-            locales = List.copyOf(locales);
-            platforms = List.copyOf(platforms);
-            providers = List.copyOf(providers);
-        }
-    }
-
     public record BuilderCatalog(
         String contractVersion,
         String catalogVersion,
@@ -395,7 +363,6 @@ public final class PushProfileBuilderContracts {
         String profileSchemaVersion,
         String safetyEnvelopeVersion,
         List<PresetDefinition> presets,
-        ScopeCatalog scope,
         List<CheckDefinition> checks,
         NumberRange weightRange,
         NumberRange thresholdRange,
@@ -437,7 +404,6 @@ public final class PushProfileBuilderContracts {
                 true
             );
             presets = List.copyOf(presets);
-            scope = Objects.requireNonNull(scope, "scope");
             checks = List.copyOf(checks);
             weightRange = Objects.requireNonNull(
                 weightRange,

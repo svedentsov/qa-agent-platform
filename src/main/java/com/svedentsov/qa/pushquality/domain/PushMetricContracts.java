@@ -31,15 +31,14 @@ import static com.svedentsov.qa.pushquality.domain.metrics.PushMetricContractPol
  */
 public final class PushMetricContracts {
 
-    public static final String METRIC_CATALOG_VERSION = "push-product-metrics-v1";
-    public static final String FILTER_SCHEMA_VERSION = "push-evaluation-filter-v1";
+    public static final String METRIC_CATALOG_VERSION = "push-product-metrics-v2";
+    public static final String FILTER_SCHEMA_VERSION = "push-evaluation-filter-v2";
     public static final String METRIC_SCHEMA_VERSION = "1";
-    public static final String METRIC_DEFINITION_VERSION = "1";
+    public static final String METRIC_DEFINITION_VERSION = "2";
     public static final String QUANTILE_METHOD_VERSION = "quantile-cont-v1";
     public static final String SCORE_BUCKET_SET_VERSION = "soft-score-buckets-v1";
     public static final String TITLE_BUCKET_SET_VERSION = "title-graphemes-buckets-v1";
     public static final String DESCRIPTION_BUCKET_SET_VERSION = "description-graphemes-buckets-v1";
-    public static final String PROVIDER_MARGIN_BUCKET_SET_VERSION = "provider-margin-buckets-v1";
     public static final String ROW_VERDICT_TAXONOMY_VERSION = "row-verdict-v1";
     public static final String FINDING_SEVERITY_TAXONOMY_VERSION = "finding-severity-v1";
     public static final String ISSUE_CODE_TAXONOMY_VERSION = "push-issue-code-v1";
@@ -222,9 +221,7 @@ public final class PushMetricContracts {
         Boolean duplicates,
         Boolean outliers,
         List<String> semanticStates,
-        List<String> reviewStates,
-        List<String> platforms,
-        List<String> providers
+        List<String> reviewStates
     ) {
 
         private static final int MAX_TOTAL_VALUES = 256;
@@ -277,8 +274,6 @@ public final class PushMetricContracts {
                 REVIEW_STATES,
                 "reviewStates"
             );
-            platforms = codes(platforms, "platforms", true);
-            providers = codes(providers, "providers", true);
             int totalValues = systemVerdicts.size()
                 + effectiveVerdicts.size()
                 + severities.size()
@@ -287,9 +282,7 @@ public final class PushMetricContracts {
                 + clusterIds.size()
                 + languages.size()
                 + semanticStates.size()
-                + reviewStates.size()
-                + platforms.size()
-                + providers.size();
+                + reviewStates.size();
             if (totalValues > MAX_TOTAL_VALUES) {
                 throw new IllegalArgumentException(
                     "FILTER_CARDINALITY_EXCEEDED"
@@ -311,8 +304,6 @@ public final class PushMetricContracts {
                 null,
                 null,
                 List.of(),
-                List.of(),
-                List.of(),
                 List.of()
             );
         }
@@ -330,9 +321,7 @@ public final class PushMetricContracts {
                 && duplicates == null
                 && outliers == null
                 && semanticStates.isEmpty()
-                && reviewStates.isEmpty()
-                && platforms.isEmpty()
-                && providers.isEmpty();
+                && reviewStates.isEmpty();
         }
 
         public Map<String, Object> asMap() {
@@ -363,8 +352,6 @@ public final class PushMetricContracts {
             }
             put(values, "semanticStates", semanticStates);
             put(values, "reviewStates", reviewStates);
-            put(values, "platforms", platforms);
-            put(values, "providers", providers);
             return java.util.Collections.unmodifiableMap(values);
         }
 

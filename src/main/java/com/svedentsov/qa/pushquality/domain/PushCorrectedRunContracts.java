@@ -319,7 +319,7 @@ public final class PushCorrectedRunContracts {
                     "rowNumber must be positive"
                 );
             }
-            userIdHmac = sha256(userIdHmac, "userIdHmac");
+            userIdHmac = nullableSha256(userIdHmac, "userIdHmac");
             contentHash = sha256(contentHash, "contentHash");
             encryptedArtifactLocator = required(
                 encryptedArtifactLocator,
@@ -349,5 +349,9 @@ public final class PushCorrectedRunContracts {
             );
         }
         return normalized;
+    }
+
+    private static String nullableSha256(String value, String name) {
+        return value == null ? null : sha256(value, name);
     }
 }

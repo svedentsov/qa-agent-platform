@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.MAX_REFERENCE_ENTRY_SELECTION;
+
 /**
  * Public typed contract for the configurable profile catalog and draft form.
  *
@@ -30,13 +32,11 @@ public final class PushProfileCatalogContracts {
         FORM_SCHEMA_VERSION;
     public static final String PROFILE_SCHEMA_VERSION =
         PushEvaluationProfileSchemaCatalog.CURRENT;
-    public static final String LOCALE = "ru-RU";
     public static final String REFERENCE_EDIT_PERMISSION = "PUSH_QUALITY_DICTIONARY_EDIT";
 
     private static final Set<ContextFieldCode> DEFAULTABLE_CONTEXT_FIELDS =
         Set.of(
             ContextFieldCode.MESSAGE_TYPE,
-            ContextFieldCode.CAMPAIGN_TYPE,
             ContextFieldCode.HAS_DISCOUNT,
             ContextFieldCode.PROMO_MECHANIC,
             ContextFieldCode.CRM_PLACEHOLDERS,
@@ -100,7 +100,6 @@ public final class PushProfileCatalogContracts {
 
     public enum ContextFieldCode {
         MESSAGE_TYPE,
-        CAMPAIGN_TYPE,
         HAS_DISCOUNT,
         PROMO_MECHANIC,
         CRM_PLACEHOLDERS,
@@ -154,79 +153,9 @@ public final class PushProfileCatalogContracts {
         WINBACK
     }
 
-    public enum ConfigurableCampaignType {
-        PROMO,
-        SERVICE,
-        WINBACK
-    }
-
-    public enum ConfigurableProfileLocale {
-        RU_RU("ru-RU");
-
-        private final String wireValue;
-
-        ConfigurableProfileLocale(String wireValue) {
-            this.wireValue = wireValue;
-        }
-
-        @JsonValue
-        public String wireValue() {
-            return wireValue;
-        }
-
-        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
-        public static ConfigurableProfileLocale fromWireValue(String value) {
-            if (RU_RU.wireValue.equals(value)) {
-                return RU_RU;
-            }
-            throw new IllegalArgumentException(
-                "The profile supports exact locale ru-RU"
-            );
-        }
-    }
-
-    public enum ConfigurablePushPlatform {
-        ANDROID,
-        IOS,
-        WEB
-    }
-
-    public enum ConfigurablePushProvider {
-        FCM,
-        APNS,
-        HUAWEI
-    }
-
     public enum ConditionOperator {
         EQUALS,
         IN
-    }
-
-    public record ConfigurableProfileScope(
-        List<ConfigurableCampaignType> campaignTypes,
-        List<ConfigurableProfileLocale> locales,
-        List<ConfigurablePushPlatform> platforms,
-        List<ConfigurablePushProvider> providers
-    ) implements StrictJsonInput {
-
-        public ConfigurableProfileScope {
-            campaignTypes = immutableRequired(
-                campaignTypes,
-                "campaignTypes"
-            );
-            locales = immutableRequired(locales, "locales");
-            platforms = immutableRequired(platforms, "platforms");
-            providers = immutableRequired(providers, "providers");
-            requireDistinct(campaignTypes, "campaign types");
-            requireDistinct(locales, "locales");
-            requireDistinct(platforms, "platforms");
-            requireDistinct(providers, "providers");
-            if (!locales.equals(List.of(ConfigurableProfileLocale.RU_RU))) {
-                throw new IllegalArgumentException(
-                    "The profile supports exact locale ru-RU"
-                );
-            }
-        }
     }
 
     public record ConfigurableContentAllowances(
@@ -245,7 +174,8 @@ public final class PushProfileCatalogContracts {
     public record EvaluatorSelection(
         String evaluatorCode,
         UUID evaluatorVersionId,
-        Map<ReferenceType, UUID> referenceBindings
+        Map<ReferenceType, UUID> referenceBindings,
+        Map<ReferenceType, List<UUID>> referenceEntryBindings
     ) implements StrictJsonInput {
 
         public EvaluatorSelection {
@@ -263,13 +193,48 @@ public final class PushProfileCatalogContracts {
                     "Evaluator reference bindings are invalid"
                 );
             }
+            referenceEntryBindings = referenceEntryBindings == null
+                ? Map.of()
+                : referenceEntryBindings.entrySet().stream().collect(
+                    java.util.stream.Collectors.toUnmodifiableMap(
+                        Map.Entry::getKey,
+                        entry -> List.copyOf(entry.getValue()).stream()
+                            .sorted().toList()
+                    )
+                );
+            if (!referenceBindings.keySet().containsAll(
+                    referenceEntryBindings.keySet())
+                || referenceEntryBindings.entrySet().stream().anyMatch(entry ->
+                    entry.getKey() == null || entry.getValue() == null
+                        || entry.getValue().isEmpty()
+                        || entry.getValue().size() > MAX_REFERENCE_ENTRY_SELECTION
+                        || entry.getValue().stream().anyMatch(Objects::isNull)
+                        || entry.getValue().size()
+                        != Set.copyOf(entry.getValue()).size())) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference entry bindings are invalid"
+                );
+            }
         }
 
         public EvaluatorSelection(
             String evaluatorCode,
             UUID evaluatorVersionId
         ) {
-            this(evaluatorCode, evaluatorVersionId, Map.of());
+            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of());
+        }
+
+        public EvaluatorSelection(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            Map<ReferenceType, UUID> referenceBindings
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                referenceBindings,
+                Map.of()
+            );
         }
     }
 
@@ -419,7 +384,6 @@ public final class PushProfileCatalogContracts {
         String name,
         String description,
         ConfigurablePresetCode preset,
-        ConfigurableProfileScope scope,
         ConfigurableContentAllowances allowances,
         List<EvaluatorSelection> evaluatorBindings,
         @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -431,7 +395,6 @@ public final class PushProfileCatalogContracts {
             String name,
             String description,
             ConfigurablePresetCode preset,
-            ConfigurableProfileScope scope,
             ConfigurableContentAllowances allowances,
             List<EvaluatorSelection> evaluatorBindings
         ) {
@@ -440,7 +403,6 @@ public final class PushProfileCatalogContracts {
                 name,
                 description,
                 preset,
-                scope,
                 allowances,
                 evaluatorBindings,
                 null
@@ -461,7 +423,6 @@ public final class PushProfileCatalogContracts {
             name = required(name, "name", 160);
             description = optional(description, "description", 1_000);
             preset = Objects.requireNonNull(preset, "preset");
-            scope = Objects.requireNonNull(scope, "scope");
             allowances = Objects.requireNonNull(allowances, "allowances");
             evaluatorBindings = immutableOptional(
                 evaluatorBindings,
@@ -492,9 +453,10 @@ public final class PushProfileCatalogContracts {
                             weight.evaluatorVersionId()
                         )
                     ));
-                if (!selectedCodes.equals(formulaCodes) || !exactVersions) {
+                if (!selectedCodes.containsAll(formulaCodes)
+                    || !exactVersions) {
                     throw new IllegalArgumentException(
-                        "score formula must cover exact selected evaluator versions"
+                        "score formula evaluators must be exact selected versions"
                     );
                 }
             }
@@ -506,7 +468,6 @@ public final class PushProfileCatalogContracts {
         String catalogVersion,
         String formSchemaVersion,
         String profileSchemaVersion,
-        String locale,
         boolean readOnly,
         boolean arbitraryJsonAccepted
     ) {
@@ -528,7 +489,6 @@ public final class PushProfileCatalogContracts {
                 "profileSchemaVersion",
                 80
             );
-            locale = required(locale, "locale", 35);
             if (!readOnly || arbitraryJsonAccepted) {
                 throw new IllegalArgumentException(
                     "Profile catalog must be read-only and typed"
@@ -696,7 +656,6 @@ public final class PushProfileCatalogContracts {
             CATALOG_VERSION,
             FORM_SCHEMA_VERSION,
             PROFILE_SCHEMA_VERSION,
-            LOCALE,
             true,
             false
         );
@@ -708,16 +667,6 @@ public final class PushProfileCatalogContracts {
             "Рекомендуемый профиль push-проверки",
             "Общий профиль для последовательного запуска выбранных проверок.",
             ConfigurablePresetCode.RECOMMENDED,
-            new ConfigurableProfileScope(
-                List.of(
-                    ConfigurableCampaignType.PROMO,
-                    ConfigurableCampaignType.SERVICE,
-                    ConfigurableCampaignType.WINBACK
-                ),
-                List.of(ConfigurableProfileLocale.RU_RU),
-                List.of(ConfigurablePushPlatform.values()),
-                List.of(ConfigurablePushProvider.values())
-            ),
             new ConfigurableContentAllowances(
                 true,
                 true,

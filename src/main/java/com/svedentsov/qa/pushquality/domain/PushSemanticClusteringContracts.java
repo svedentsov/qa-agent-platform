@@ -24,6 +24,7 @@ public final class PushSemanticClusteringContracts {
         COMPLETED,
         PARTIAL,
         FAILED,
+        NOT_APPLICABLE,
         NOT_CONFIGURED
     }
 
@@ -68,7 +69,8 @@ public final class PushSemanticClusteringContracts {
         String normalizationVersion,
         int dimensions,
         int embeddingBatchSize,
-        int candidatePageSize
+        int candidatePageSize,
+        double minimumEffectiveVariants
     ) {
 
         public RuntimeProfile {
@@ -110,6 +112,34 @@ public final class PushSemanticClusteringContracts {
                     "candidatePageSize must cover one content candidate set"
                 );
             }
+            if (!Double.isFinite(minimumEffectiveVariants)
+                || minimumEffectiveVariants < 1.0
+                || minimumEffectiveVariants > 100.0) {
+                throw new IllegalArgumentException(
+                    "minimumEffectiveVariants must be within [1, 100]"
+                );
+            }
+        }
+
+        public RuntimeProfile(
+            String profileVersion,
+            ClusteringProfile analyzerProfile,
+            String embeddingModelDigest,
+            String normalizationVersion,
+            int dimensions,
+            int embeddingBatchSize,
+            int candidatePageSize
+        ) {
+            this(
+                profileVersion,
+                analyzerProfile,
+                embeddingModelDigest,
+                normalizationVersion,
+                dimensions,
+                embeddingBatchSize,
+                candidatePageSize,
+                2.0
+            );
         }
     }
 
@@ -184,11 +214,13 @@ public final class PushSemanticClusteringContracts {
     }
 
     public record ContentMembership(
+        String subjectKeyHmac,
         String contentHash,
         List<SemanticRow> rows
     ) {
 
         public ContentMembership {
+            requireHash(subjectKeyHmac, "subjectKeyHmac");
             requireHash(contentHash, "contentHash");
             rows = List.copyOf(rows == null ? List.of() : rows);
             if (rows.isEmpty()) {

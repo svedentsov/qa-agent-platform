@@ -62,7 +62,9 @@ public final class PushSemanticOutputContracts {
 
     public enum SemanticContentField {
         TITLE("title"),
-        DESCRIPTION("description");
+        DESCRIPTION("description"),
+        INSIGHT_TITLE("insight_title"),
+        INSIGHT_DESCRIPTION("insight_description");
 
         private final String wireValue;
 
@@ -605,8 +607,9 @@ public final class PushSemanticOutputContracts {
 
     /**
      * Exact quote selected by the model. Offsets are intentionally absent:
-     * backend grounding resolves the requested occurrence against the frozen
-     * title/description and owns the resulting coordinates.
+     * backend grounding resolves the requested occurrence against the exact
+     * frozen source field declared by the evaluator and owns the resulting
+     * coordinates.
      */
     public record EvaluatorScoreEvidence(
         SemanticContentField field,

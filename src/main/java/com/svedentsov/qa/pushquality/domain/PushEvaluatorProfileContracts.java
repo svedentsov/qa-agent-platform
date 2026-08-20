@@ -339,6 +339,39 @@ public final class PushEvaluatorProfileContracts {
                         ? null
                         : input.referenceVersionId().toString()
                 );
+                appendCanonical(
+                    canonical,
+                    prefix + "inputSchemaVersion",
+                    input.inputSchemaVersion()
+                );
+                appendCanonical(
+                    canonical,
+                    prefix + "requiredJsonPointerCount",
+                    Integer.toString(input.requiredJsonPointers().size())
+                );
+                for (int pointerIndex = 0;
+                     pointerIndex < input.requiredJsonPointers().size();
+                     pointerIndex++) {
+                    appendCanonical(
+                        canonical,
+                        prefix + "requiredJsonPointer[" + pointerIndex + "]",
+                        input.requiredJsonPointers().get(pointerIndex)
+                    );
+                }
+                appendCanonical(
+                    canonical,
+                    prefix + "referenceEntryIdCount",
+                    Integer.toString(input.referenceEntryIds().size())
+                );
+                for (int entryIndex = 0;
+                     entryIndex < input.referenceEntryIds().size();
+                     entryIndex++) {
+                    appendCanonical(
+                        canonical,
+                        prefix + "referenceEntryId[" + entryIndex + "]",
+                        input.referenceEntryIds().get(entryIndex).toString()
+                    );
+                }
             }
             appendCanonical(
                 canonical,
@@ -473,6 +506,53 @@ public final class PushEvaluatorProfileContracts {
                             prefix + "value[" + valueIndex + "]",
                             condition.values().get(valueIndex)
                         );
+                    }
+                    PushEvaluatorPromptContracts.ReferenceMatchProjection
+                        projection = condition.referenceMatchProjection();
+                    if (projection != null) {
+                        appendCanonical(
+                            canonical,
+                            prefix + "referenceMatch.projectionVersion",
+                            projection.projectionVersion()
+                        );
+                        appendCanonical(
+                            canonical,
+                            prefix + "referenceMatch.entryScope",
+                            projection.entryScope().name()
+                        );
+                        appendCanonical(
+                            canonical,
+                            prefix + "referenceMatch.eligibleEntryTermCount",
+                            Integer.toString(
+                                projection.eligibleEntryTerms().size()
+                            )
+                        );
+                        for (int termIndex = 0;
+                             termIndex
+                                 < projection.eligibleEntryTerms().size();
+                             termIndex++) {
+                            appendCanonical(
+                                canonical,
+                                prefix + "referenceMatch.eligibleEntryTerm["
+                                    + termIndex + "]",
+                                projection.eligibleEntryTerms().get(termIndex)
+                            );
+                        }
+                        appendCanonical(
+                            canonical,
+                            prefix + "referenceMatch.fieldCount",
+                            Integer.toString(projection.fields().size())
+                        );
+                        for (int fieldIndex = 0;
+                             fieldIndex < projection.fields().size();
+                             fieldIndex++) {
+                            appendCanonical(
+                                canonical,
+                                prefix + "referenceMatch.field["
+                                    + fieldIndex + "]",
+                                projection.fields().get(fieldIndex).name()
+                            );
+                        }
                     }
                 }
             }

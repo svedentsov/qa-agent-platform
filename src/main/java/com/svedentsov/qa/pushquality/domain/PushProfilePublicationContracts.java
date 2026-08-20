@@ -50,7 +50,6 @@ public final class PushProfilePublicationContracts {
     public record PolicyBinding(
         String policyId,
         String policyVersion,
-        String locale,
         String policyStatus,
         String sourceDigest,
         String sourceCoverageDigest,
@@ -62,7 +61,6 @@ public final class PushProfilePublicationContracts {
         public PolicyBinding {
             policyId = bounded(policyId, "policyId", 160);
             policyVersion = bounded(policyVersion, "policyVersion", 160);
-            locale = bounded(locale, "locale", 20);
             policyStatus = bounded(policyStatus, "policyStatus", 80);
             sourceDigest = hash(sourceDigest, "sourceDigest");
             sourceCoverageDigest = hash(
@@ -343,6 +341,8 @@ public final class PushProfilePublicationContracts {
         PolicyBinding policy,
         ScoreBinding score,
         List<ResolvedEvaluator> resolvedEvaluators,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushSemanticClusteringContracts.RuntimeProfile semanticClustering,
         String snapshotFingerprint
     ) {
 
@@ -411,6 +411,7 @@ public final class PushProfilePublicationContracts {
         UUID latestProfileId,
         Integer latestVersion,
         boolean defaultProfile,
+        Instant createdAt,
         Instant updatedAt,
         String updatedBy
     ) {
@@ -440,7 +441,13 @@ public final class PushProfilePublicationContracts {
                     "Published family must expose its latest version"
                 );
             }
+            Objects.requireNonNull(createdAt, "createdAt");
             Objects.requireNonNull(updatedAt, "updatedAt");
+            if (updatedAt.isBefore(createdAt)) {
+                throw new IllegalArgumentException(
+                    "Profile family timestamps are invalid"
+                );
+            }
             updatedBy = bounded(updatedBy, "updatedBy", 255);
         }
     }
@@ -536,6 +543,123 @@ public final class PushProfilePublicationContracts {
                 );
             }
             snapshot = Objects.requireNonNull(snapshot, "snapshot");
+            idempotencyKeyHash = hash(
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
+            );
+            requestFingerprint = hash(
+                requestFingerprint,
+                "requestFingerprint"
+            );
+            actorId = bounded(actorId, "actorId", 255);
+            Objects.requireNonNull(occurredAt, "occurredAt");
+        }
+    }
+
+    /**
+     * One immutable global-catalog head expected by an exact successor
+     * publication.  The policy version is part of the caller-observed
+     * catalog identity, not a display-only attribute.
+     */
+    public record ExpectedEvaluatorHead(
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        String policyVersion
+    ) {
+
+        public ExpectedEvaluatorHead {
+            evaluatorCode = machineCode(
+                evaluatorCode,
+                "evaluatorCode"
+            );
+            Objects.requireNonNull(
+                evaluatorVersionId,
+                "evaluatorVersionId"
+            );
+            policyVersion = bounded(
+                policyVersion,
+                "policyVersion",
+                160
+            );
+        }
+    }
+
+    /**
+     * Fail-closed atomic command for publishing exactly one successor and
+     * selecting it as the project default in the same transaction.
+     */
+    public record PublishExactSuccessorCommand(
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        PublicationSnapshot snapshot,
+        UUID expectedSourceProfileId,
+        int expectedSourceVersion,
+        String expectedSourceSnapshotDigest,
+        boolean expectedSourceDefault,
+        int expectedTargetVersion,
+        int expectedActiveEvaluatorCount,
+        String expectedActiveEvaluatorCatalogDigest,
+        List<ExpectedEvaluatorHead> expectedActiveEvaluatorHeads,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
+    ) {
+
+        public PublishExactSuccessorCommand {
+            Objects.requireNonNull(projectId, "projectId");
+            Objects.requireNonNull(draftId, "draftId");
+            if (expectedRevision < 1) {
+                throw new IllegalArgumentException(
+                    "Expected revision must be positive"
+                );
+            }
+            snapshot = Objects.requireNonNull(snapshot, "snapshot");
+            Objects.requireNonNull(
+                expectedSourceProfileId,
+                "expectedSourceProfileId"
+            );
+            if (expectedSourceVersion < 1
+                || expectedTargetVersion != expectedSourceVersion + 1) {
+                throw new IllegalArgumentException(
+                    "Exact successor version coordinates are invalid"
+                );
+            }
+            expectedSourceSnapshotDigest = hash(
+                expectedSourceSnapshotDigest,
+                "expectedSourceSnapshotDigest"
+            );
+            if (!expectedSourceDefault) {
+                throw new IllegalArgumentException(
+                    "Exact successor source must be the current default"
+                );
+            }
+            if (expectedActiveEvaluatorCount < 1) {
+                throw new IllegalArgumentException(
+                    "Expected active evaluator count must be positive"
+                );
+            }
+            expectedActiveEvaluatorCatalogDigest = hash(
+                expectedActiveEvaluatorCatalogDigest,
+                "expectedActiveEvaluatorCatalogDigest"
+            );
+            expectedActiveEvaluatorHeads = List.copyOf(
+                Objects.requireNonNull(
+                    expectedActiveEvaluatorHeads,
+                    "expectedActiveEvaluatorHeads"
+                )
+            );
+            Set<String> headCodes = expectedActiveEvaluatorHeads.stream()
+                .map(ExpectedEvaluatorHead::evaluatorCode)
+                .collect(java.util.stream.Collectors.toSet());
+            if (expectedActiveEvaluatorHeads.size()
+                    != expectedActiveEvaluatorCount
+                || headCodes.size() != expectedActiveEvaluatorCount) {
+                throw new IllegalArgumentException(
+                    "Expected active evaluator heads are incomplete"
+                );
+            }
             idempotencyKeyHash = hash(
                 idempotencyKeyHash,
                 "idempotencyKeyHash"

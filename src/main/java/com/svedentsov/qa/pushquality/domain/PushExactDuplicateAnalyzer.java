@@ -16,7 +16,7 @@ import java.util.UUID;
 
 public final class PushExactDuplicateAnalyzer {
 
-    public static final String VERSION = "exact-corpus-analysis-v1";
+    public static final String VERSION = "exact-corpus-analysis-v2";
 
     public CorpusAnalysis analyze(List<CorpusRow> rows) {
         List<CorpusRow> ordered = rows == null
@@ -24,29 +24,22 @@ public final class PushExactDuplicateAnalyzer {
             : rows.stream().sorted(Comparator.comparingInt(CorpusRow::rowNumber)).toList();
         validateUnique(ordered);
         Map<String, List<CorpusRow>> contentGroups = group(ordered, CorpusRow::contentHash);
-        Map<String, List<CorpusRow>> recipientGroups = group(
-            ordered,
-            CorpusRow::userIdHmac
-        );
         Map<UUID, RowDuplicateSignal> signals = new LinkedHashMap<>();
         for (CorpusRow row : ordered) {
             List<CorpusRow> exact = contentGroups.get(row.contentHash());
-            List<CorpusRow> recipients = recipientGroups.get(row.userIdHmac());
             signals.put(row.rowId(), new RowDuplicateSignal(
                 row.rowId(),
                 exact.size() > 1 ? groupFingerprint("CONTENT", row.contentHash()) : null,
                 exact.size(),
-                recipients.size() > 1
-                    ? groupFingerprint("RECIPIENT", row.userIdHmac())
-                    : null,
-                recipients.size()
+                null,
+                1
             ));
         }
         return new CorpusAnalysis(
             VERSION,
             ordered.size(),
             groupCount(contentGroups),
-            groupCount(recipientGroups),
+            0,
             List.copyOf(signals.values())
         );
     }
@@ -103,7 +96,7 @@ public final class PushExactDuplicateAnalyzer {
             if (rowId == null || rowNumber < 1) {
                 throw new IllegalArgumentException("invalid corpus row identity");
             }
-            requireHash(userIdHmac, "userIdHmac");
+            optionalHash(userIdHmac, "userIdHmac");
             requireHash(contentHash, "contentHash");
         }
     }
