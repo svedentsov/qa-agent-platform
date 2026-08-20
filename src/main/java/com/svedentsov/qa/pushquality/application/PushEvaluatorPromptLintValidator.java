@@ -1,6 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptLintIssue;
 import org.springframework.stereotype.Component;
 
@@ -11,8 +14,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_BYTES;
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 
 /**
  * Server-owned structural and security lint for evaluator-owned prompts.
@@ -21,7 +23,7 @@ import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MA
 public final class PushEvaluatorPromptLintValidator {
 
     private static final List<String> ALLOWED_VARIABLES = List.of(
-        "title", "description", "locale", "campaign_type"
+        "title", "description"
     );
     private static final Set<String> ALLOWED_VARIABLE_SET =
         Set.copyOf(ALLOWED_VARIABLES);
@@ -72,9 +74,45 @@ public final class PushEvaluatorPromptLintValidator {
             + ")",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
+    private static final Pattern INTERNAL_EVALUATOR_CODE = Pattern.compile(
+        "(?<![A-Z0-9_])(?:TOV|INSIGHT)_[A-Z0-9_]+(?![A-Z0-9_])"
+    );
+    private static final Pattern OBSOLETE_REFERENCE_TRANSPORT = Pattern.compile(
+        "(?:PROJECT_REFERENCE|contentState|versionRef"
+            + "|reference_[a-z][a-z0-9_]*"
+            + "|(?:^|[^a-zA-Z0-9_])entries\\s*(?:=|\\[))"
+    );
+    private static final int PROMPT_NEAR_LIMIT_UTF8_BYTES =
+        MAX_PROMPT_UTF8_BYTES * 4 / 5;
 
     public List<PromptLintIssue> lint(String prompt) {
+        return lint(prompt, Set.of(), null);
+    }
+
+    /**
+     * Validates the authored instruction against its explicit reference
+     * declaration. A global evaluator runtime has no project UUID bindings by
+     * design; once a bound runtime is supplied, every marker must also have an
+     * exact PROJECT_REFERENCE input of the same type.
+     */
+    public List<PromptLintIssue> lint(
+        String prompt,
+        Set<ReferenceType> requiredReferenceTypes,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
         String value = prompt == null ? "" : prompt;
+        Set<ReferenceType> requiredReferences = Set.copyOf(
+            requiredReferenceTypes == null
+                ? Set.of()
+                : requiredReferenceTypes
+        );
+        Set<ReferenceType> runtimeReferences = runtimeConfiguration == null
+            ? Set.of()
+            : runtimeConfiguration.inputs().stream()
+                .filter(input -> input.source() == InputSource.PROJECT_REFERENCE)
+                .map(input -> input.referenceType())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        boolean validateRuntimeBindings = !runtimeReferences.isEmpty();
         java.util.ArrayList<PromptLintIssue> issues =
             new java.util.ArrayList<>();
         if (value.isBlank()) {
@@ -88,29 +126,116 @@ public final class PushEvaluatorPromptLintValidator {
             ));
             return List.copyOf(issues);
         }
-        if (value.length() > MAX_PROMPT_CHARACTERS
-            || value.getBytes(StandardCharsets.UTF_8).length
-            > MAX_PROMPT_BYTES) {
+        int utf8Bytes = value.getBytes(StandardCharsets.UTF_8).length;
+        if (utf8Bytes > MAX_PROMPT_UTF8_BYTES) {
             issues.add(issue(
                 IssueSeverity.ERROR,
                 "PROMPT_TOO_LONG",
                 value,
-                Math.min(value.length(), MAX_PROMPT_CHARACTERS),
+                indexAtUtf8ByteLimit(value, MAX_PROMPT_UTF8_BYTES),
                 "Инструкция превышает разрешённый размер.",
-                "Сократите инструкцию до 4 000 знаков."
+                "Сократите инструкцию до 16 375 байт UTF-8."
             ));
         }
         Matcher placeholders = PLACEHOLDER.matcher(value);
         LinkedHashSet<String> unknown = new LinkedHashSet<>();
+        LinkedHashSet<String> unknownReferences = new LinkedHashSet<>();
+        LinkedHashSet<String> disconnectedReferences = new LinkedHashSet<>();
+        LinkedHashSet<String> unboundRuntimeReferences = new LinkedHashSet<>();
+        LinkedHashSet<ReferenceType> referencedReferences =
+            new LinkedHashSet<>();
         int firstUnknown = -1;
+        int firstUnknownReference = -1;
+        int firstDisconnectedReference = -1;
+        int firstUnboundRuntimeReference = -1;
         while (placeholders.find()) {
-            String variable = placeholders.group(1);
+            String variable = placeholders.group(1).trim();
+            if (variable.startsWith("reference:")) {
+                String referenceName = variable.substring(
+                    "reference:".length()
+                ).trim();
+                ReferenceType referenceType = referenceType(referenceName);
+                if (referenceType == null) {
+                    unknownReferences.add(referenceName.isEmpty()
+                        ? variable
+                        : referenceName);
+                    if (firstUnknownReference < 0) {
+                        firstUnknownReference = placeholders.start();
+                    }
+                } else if (!requiredReferences.contains(referenceType)) {
+                    disconnectedReferences.add(referenceType.name());
+                    if (firstDisconnectedReference < 0) {
+                        firstDisconnectedReference = placeholders.start();
+                    }
+                } else {
+                    referencedReferences.add(referenceType);
+                    if (validateRuntimeBindings
+                        && !runtimeReferences.contains(referenceType)) {
+                        unboundRuntimeReferences.add(referenceType.name());
+                        if (firstUnboundRuntimeReference < 0) {
+                            firstUnboundRuntimeReference = placeholders.start();
+                        }
+                    }
+                }
+                continue;
+            }
             if (!ALLOWED_VARIABLE_SET.contains(variable)) {
                 unknown.add(variable);
                 if (firstUnknown < 0) {
                     firstUnknown = placeholders.start();
                 }
             }
+        }
+        if (!unknownReferences.isEmpty()) {
+            issues.add(issue(
+                IssueSeverity.ERROR,
+                "PROMPT_UNKNOWN_REFERENCE_TYPE",
+                value,
+                firstUnknownReference,
+                "Неизвестные типы справочников: "
+                    + String.join(", ", unknownReferences) + ".",
+                "Вставьте справочник через меню редактора."
+            ));
+        }
+        if (!disconnectedReferences.isEmpty()) {
+            issues.add(issue(
+                IssueSeverity.ERROR,
+                "PROMPT_REFERENCE_NOT_CONNECTED",
+                value,
+                firstDisconnectedReference,
+                "Справочники указаны в инструкции, но не подключены к проверке: "
+                    + String.join(", ", disconnectedReferences) + ".",
+                "Подключите эти справочники к проверке или удалите их маркеры."
+            ));
+        }
+        if (!unboundRuntimeReferences.isEmpty()) {
+            issues.add(issue(
+                IssueSeverity.ERROR,
+                "PROMPT_REFERENCE_RUNTIME_BINDING_MISSING",
+                value,
+                firstUnboundRuntimeReference,
+                "Для справочников из инструкции отсутствует runtime-привязка: "
+                    + String.join(", ", unboundRuntimeReferences) + ".",
+                "Привяжите опубликованные версии справочников в профиле."
+            ));
+        }
+        LinkedHashSet<ReferenceType> unusedReferences = new LinkedHashSet<>(
+            requiredReferences
+        );
+        unusedReferences.removeAll(referencedReferences);
+        if (!unusedReferences.isEmpty()) {
+            issues.add(issue(
+                IssueSeverity.ERROR,
+                "PROMPT_REFERENCE_DECLARED_BUT_UNUSED",
+                value,
+                0,
+                "Справочники подключены к проверке, но не указаны в инструкции: "
+                    + unusedReferences.stream()
+                        .map(ReferenceType::name)
+                        .collect(java.util.stream.Collectors.joining(", "))
+                    + ".",
+                "Вставьте каждый подключённый справочник в нужное место инструкции или отключите его."
+            ));
         }
         if (!unknown.isEmpty()) {
             issues.add(issue(
@@ -155,8 +280,24 @@ public final class PushEvaluatorPromptLintValidator {
             "Найдено значение, похожее на секрет.",
             "Удалите секрет и используйте разрешённую переменную."
         );
-        if (value.length() > 3_200
-            && value.length() <= MAX_PROMPT_CHARACTERS) {
+        addPatternIssue(
+            issues,
+            value,
+            INTERNAL_EVALUATOR_CODE,
+            "PROMPT_INTERNAL_EVALUATOR_CODE_FORBIDDEN",
+            "Внутренний код проверки не несёт смысла для модели.",
+            "Замените код человекочитаемым описанием области проверки."
+        );
+        addPatternIssue(
+            issues,
+            value,
+            OBSOLETE_REFERENCE_TRANSPORT,
+            "PROMPT_REFERENCE_TRANSPORT_FORBIDDEN",
+            "Технические поля передачи справочника не несут смысла для модели.",
+            "Сошлитесь на справочник через редактор; платформа добавит читаемую Markdown-таблицу."
+        );
+        if (utf8Bytes > PROMPT_NEAR_LIMIT_UTF8_BYTES
+            && utf8Bytes <= MAX_PROMPT_UTF8_BYTES) {
             issues.add(issue(
                 IssueSeverity.WARNING,
                 "PROMPT_NEAR_LIMIT",
@@ -167,6 +308,29 @@ public final class PushEvaluatorPromptLintValidator {
             ));
         }
         return List.copyOf(issues);
+    }
+
+    private static ReferenceType referenceType(String value) {
+        try {
+            return ReferenceType.valueOf(value);
+        } catch (IllegalArgumentException error) {
+            return null;
+        }
+    }
+
+    private static int indexAtUtf8ByteLimit(String value, int byteLimit) {
+        int bytes = 0;
+        for (int index = 0; index < value.length();) {
+            int codePoint = value.codePointAt(index);
+            int codePointBytes = new String(Character.toChars(codePoint))
+                .getBytes(StandardCharsets.UTF_8).length;
+            if (bytes + codePointBytes > byteLimit) {
+                return index;
+            }
+            bytes += codePointBytes;
+            index += Character.charCount(codePoint);
+        }
+        return value.length();
     }
 
     private static void addPatternIssue(

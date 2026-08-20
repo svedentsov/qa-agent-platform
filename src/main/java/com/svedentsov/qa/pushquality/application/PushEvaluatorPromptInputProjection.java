@@ -12,7 +12,7 @@ import java.util.Map;
 final class PushEvaluatorPromptInputProjection {
 
     static final String PROMPT_PROJECTION_VERSION =
-        "push-evaluator-prompt-input-projection-v1";
+        "push-evaluator-prompt-input-projection-v2";
     private static final String REFERENCE_SELECTION_VERSION =
         "push-evaluator-reference-selection-v1";
 
@@ -32,24 +32,6 @@ final class PushEvaluatorPromptInputProjection {
         value.put("selectionVersion", REFERENCE_SELECTION_VERSION);
         value.put("source", material.source().name());
         value.put("sourceEntryCount", material.sourceEntryCount());
-        value.put("truncated", material.truncated());
-        value.put("type", material.type().name());
-        value.put("versionRef", material.versionRef());
-        return value;
-    }
-
-    /**
-     * Decision-relevant prompt view; immutable digests stay in lineage.
-     */
-    static Map<String, Object> promptReference(
-        EvaluatorReferenceMaterial material
-    ) {
-        Map<String, Object> value = new LinkedHashMap<>();
-        value.put("contentState", material.contentState().name());
-        value.put("entries", material.entries().stream()
-            .map(PushEvaluatorPromptInputProjection::entry)
-            .toList());
-        value.put("source", material.source().name());
         value.put("truncated", material.truncated());
         value.put("type", material.type().name());
         value.put("versionRef", material.versionRef());

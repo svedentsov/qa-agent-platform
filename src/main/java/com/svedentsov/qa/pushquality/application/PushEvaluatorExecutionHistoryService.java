@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROMPT_EDIT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
 import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.evaluatorCode;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.CONTRACT_VERSION;
 
@@ -74,6 +74,7 @@ public final class PushEvaluatorExecutionHistoryService {
             code,
             normalizedVersion,
             normalizedStatus,
+            null,
             profileId,
             runId,
             from,
@@ -95,8 +96,8 @@ public final class PushEvaluatorExecutionHistoryService {
         String code = code(evaluatorCode);
         Objects.requireNonNull(runId, "runId");
         return authorize(projectId)
-            .then(permissions.require(PUSH_QUALITY_PROMPT_EDIT))
-            .then(history.find(projectId, code, runId))
+            .then(permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
+            .then(Mono.defer(() -> history.find(projectId, code, runId)))
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.NOT_FOUND,
                 "PUSH_EVALUATOR_EXECUTION_NOT_FOUND"

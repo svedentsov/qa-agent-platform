@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPromptMaterialResolver.ResolvedEvaluatorPrompt;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
@@ -7,32 +9,49 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Public
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
 /**
  * Materializes the raw prompt only from evaluator-owned versions and freezes a
- * raw-text-free lineage in an evaluator publication. Each evaluator is resolved
- * and executed independently; this class never produces a combined prompt.
+ * raw-text-free lineage in an evaluator publication. A shared instruction is
+ * emitted only for an exact, compatible subset of immutable bindings.
  */
 @Component
 public final class PushEvaluatorPromptLineageCompiler {
 
+    private static final String SHARED_CALL_IDENTITY_VERSION =
+        "push-configurable-evaluator-shared-call-v1";
+    private static final int MAX_CACHED_PUBLICATIONS = 256;
+
     private final PushGlobalEvaluatorPromptMaterialResolver prompts;
+    private final Cache<PublicationCacheKey, Mono<Compiled>>
+        compiledPublications;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PushEvaluatorPromptLineageCompiler(
         PushGlobalEvaluatorPromptMaterialResolver prompts
     ) {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
+        this.compiledPublications = CacheBuilder.newBuilder()
+            .maximumSize(MAX_CACHED_PUBLICATIONS)
+            .expireAfterAccess(30, TimeUnit.MINUTES)
+            .build();
     }
 
     /**
@@ -74,13 +93,9 @@ public final class PushEvaluatorPromptLineageCompiler {
                 "Evaluator prompt lineage is unavailable"
             ));
         }
-        return compile(projectId, required.bindings())
+        return compiledPublication(projectId, required)
             .flatMap(compiled -> {
-                if (!expected.equals(compiled.lineage())) {
-                    return Mono.error(new IllegalStateException(
-                        "Evaluator prompt lineage changed"
-                    ));
-                }
+                assertLineage(expected, compiled);
                 return compiled.resolved().stream()
                     .filter(value -> value.binding().evaluatorCode()
                         .equals(code))
@@ -94,6 +109,345 @@ public final class PushEvaluatorPromptLineageCompiler {
                         )
                     ));
             });
+    }
+
+    /**
+     * Resolves every requested single-call input against the same immutable
+     * publication. The complete publication is compiled once and cached by
+     * its immutable lineage, so row execution does not add a prompt N+1.
+     */
+    public Mono<List<ResolvedEvaluatorMaterial>> resolveEvaluatorMaterials(
+        UUID projectId,
+        Publication publication,
+        List<ConfigurableEvaluatorTaskInput> evaluatorInputs
+    ) {
+        UUID project = Objects.requireNonNull(projectId, "projectId");
+        Publication required = Objects.requireNonNull(
+            publication,
+            "publication"
+        );
+        if (!project.equals(required.projectId())) {
+            return Mono.error(new IllegalStateException(
+                "Evaluator publication project changed"
+            ));
+        }
+        List<ConfigurableEvaluatorTaskInput> inputs = List.copyOf(
+            Objects.requireNonNull(evaluatorInputs, "evaluatorInputs")
+        );
+        if (inputs.isEmpty()
+            || inputs.stream().anyMatch(Objects::isNull)
+            || inputs.stream().anyMatch(input -> input.items().size() != 1)
+            || inputs.stream().map(input -> input.items().getFirst()
+                .ruleCode().name()).distinct().count() != inputs.size()) {
+            return Mono.error(new IllegalArgumentException(
+                "Exact single evaluator inputs are required"
+            ));
+        }
+        EvaluatorPromptLineage expected = promptLineage(required);
+        return compiledPublication(project, required)
+            .map(compiled -> {
+                assertLineage(expected, compiled);
+                Map<String, ResolvedBinding> byCode = new LinkedHashMap<>();
+                compiled.resolved().forEach(value -> {
+                    if (byCode.put(
+                        value.binding().evaluatorCode(),
+                        value
+                    ) != null) {
+                        throw new IllegalStateException(
+                            "Evaluator prompt binding is ambiguous"
+                        );
+                    }
+                });
+                return inputs.stream()
+                    .map(input -> exactMaterial(input, byCode))
+                    .toList();
+            });
+    }
+
+    /**
+     * Reconstructs the one shared instruction stored by a synthetic batch.
+     * Missing, stale or incompatible publication bindings fail closed.
+     */
+    public Mono<ProfileTaskInstruction> resolveEvaluatorSet(
+        UUID projectId,
+        Publication publication,
+        ConfigurableEvaluatorTaskInput sharedInput
+    ) {
+        Publication required = Objects.requireNonNull(
+            publication,
+            "publication"
+        );
+        ConfigurableEvaluatorTaskInput input = Objects.requireNonNull(
+            sharedInput,
+            "sharedInput"
+        );
+        if (input.items().size() < 2 || input.items().size() > 8
+            || !input.evaluatorVersion().matches(
+                "evaluator-set:[0-9a-f]{64}"
+            )) {
+            return Mono.error(new IllegalArgumentException(
+                "Exact shared evaluator identity is required"
+            ));
+        }
+        Map<String, EvaluatorBinding> bindings = new LinkedHashMap<>();
+        required.bindings().stream()
+            .filter(binding -> binding.taskType()
+                == CONFIGURABLE_EVALUATOR_EXECUTE)
+            .forEach(binding -> bindings.put(
+                binding.evaluatorCode(),
+                binding
+            ));
+        List<ConfigurableEvaluatorTaskInput> singles = input.items().stream()
+            .sorted(Comparator.comparing(item -> item.ruleCode().name()))
+            .map(item -> singleInput(input, item, bindings))
+            .toList();
+        return resolveEvaluatorMaterials(projectId, required, singles)
+            .map(this::sharedPrompt)
+            .flatMap(shared -> shared.instruction().versionBinding().equals(
+                    input.evaluatorVersion()
+                ) && Objects.equals(
+                    input.promptSelectionDigest(),
+                    shared.setDigest()
+                )
+                ? Mono.just(shared.instruction())
+                : Mono.error(new IllegalStateException(
+                    "Shared evaluator prompt identity changed"
+                )));
+    }
+
+    SharedPromptMaterial sharedPrompt(
+        List<ResolvedEvaluatorMaterial> evaluatorMaterials
+    ) {
+        List<ResolvedEvaluatorMaterial> materials = List.copyOf(
+            Objects.requireNonNull(
+                evaluatorMaterials,
+                "evaluatorMaterials"
+            )
+        ).stream()
+            .sorted(Comparator.comparing(value -> value.input().items()
+                .getFirst().ruleCode().name()))
+            .toList();
+        if (materials.size() < 2 || materials.size() > 8) {
+            throw new IllegalArgumentException(
+                "A shared evaluator call requires two to eight evaluators"
+            );
+        }
+        ResolvedEvaluatorMaterial first = materials.getFirst();
+        ProfileTaskInstruction instruction = first.instruction();
+        ConfigurableEvaluatorTaskInput input = first.input();
+        List<?> referenceSelection = input.items().getFirst()
+            .referenceMaterials();
+        boolean compatible = materials.stream().allMatch(value ->
+            value.instruction().rawInstruction().equals(
+                instruction.rawInstruction()
+            )
+                && value.instruction().promptDigest().equals(
+                instruction.promptDigest()
+            )
+                && value.instruction().modelConfiguration().equals(
+                instruction.modelConfiguration()
+            )
+                && value.input().runtimeConfiguration().equals(
+                input.runtimeConfiguration()
+            )
+                && value.input().evaluatorGroup().equals(
+                input.evaluatorGroup()
+            )
+                && value.input().runtimeConfiguration().output().numeric()
+                == input.runtimeConfiguration().output().numeric()
+                && Objects.equals(
+                value.input().promptSelectionDigest(),
+                input.promptSelectionDigest()
+            )
+                && value.input().items().getFirst().referenceMaterials()
+                .equals(referenceSelection));
+        if (!compatible) {
+            throw new IllegalStateException(
+                "Evaluator prompt materials are not share-compatible"
+            );
+        }
+        String setDigest = sharedSetDigest(materials);
+        return new SharedPromptMaterial(
+            setDigest,
+            new ProfileTaskInstruction(
+                CONFIGURABLE_EVALUATOR_EXECUTE,
+                "evaluator-set:" + setDigest,
+                instruction.rawInstruction(),
+                null,
+                instruction.promptDigest(),
+                instruction.modelConfiguration()
+            )
+        );
+    }
+
+    private Mono<Compiled> compiledPublication(
+        UUID projectId,
+        Publication publication
+    ) {
+        EvaluatorPromptLineage lineage = promptLineage(publication);
+        PublicationCacheKey key = new PublicationCacheKey(
+            Objects.requireNonNull(projectId, "projectId"),
+            publication.profileId(),
+            publication.profileVersion(),
+            publication.executionPlanDigest(),
+            lineage.evaluatorBindingDigest(),
+            lineage.promptDigest()
+        );
+        return compiledPublications.asMap().computeIfAbsent(
+            key,
+            ignored -> compile(projectId, publication.bindings())
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                    "Evaluator prompt lineage is unavailable"
+                )))
+                .doOnError(error -> compiledPublications.invalidate(key))
+                .cache()
+        );
+    }
+
+    private static EvaluatorPromptLineage promptLineage(
+        Publication publication
+    ) {
+        EvaluatorPromptLineage lineage = publication.runtimeConfiguration()
+            .evaluatorPromptLineage();
+        if (lineage == null || !lineage.semanticMaterialRequired()) {
+            throw new IllegalStateException(
+                "Evaluator prompt lineage is unavailable"
+            );
+        }
+        return lineage;
+    }
+
+    private static void assertLineage(
+        EvaluatorPromptLineage expected,
+        Compiled compiled
+    ) {
+        if (!expected.equals(compiled.lineage())) {
+            throw new IllegalStateException(
+                "Evaluator prompt lineage changed"
+            );
+        }
+    }
+
+    private static ResolvedEvaluatorMaterial exactMaterial(
+        ConfigurableEvaluatorTaskInput input,
+        Map<String, ResolvedBinding> resolvedByCode
+    ) {
+        String code = input.items().getFirst().ruleCode().name();
+        ResolvedBinding resolved = resolvedByCode.get(code);
+        if (resolved == null) {
+            throw new IllegalStateException(
+                "Exact evaluator prompt is unavailable"
+            );
+        }
+        EvaluatorBinding binding = resolved.binding();
+        ResolvedEvaluatorPrompt prompt = resolved.prompt();
+        String versionBinding = evaluatorVersionBinding(binding);
+        if (!versionBinding.equals(input.evaluatorVersion())
+            || !binding.familyCode().equals(input.evaluatorGroup().name())
+            || !binding.executionConfiguration().equals(
+                input.runtimeConfiguration()
+            )
+            || !binding.executionConfiguration().equals(
+                prompt.runtimeConfiguration()
+            )
+            || !binding.hasPromptLineage()
+            || !binding.promptVersion().equals(
+                prompt.instruction().versionBinding()
+            )
+            || !binding.promptDigest().equals(prompt.promptDigest())
+            || !prompt.promptDigest().equals(
+                prompt.instruction().promptDigest()
+            )
+            || !prompt.modelConfiguration().equals(
+                prompt.instruction().modelConfiguration()
+            )) {
+            throw new IllegalStateException(
+                "Exact evaluator publication binding changed"
+            );
+        }
+        return new ResolvedEvaluatorMaterial(
+            input,
+            binding,
+            prompt.instruction()
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput singleInput(
+        ConfigurableEvaluatorTaskInput shared,
+        ConfigurableEvaluatorItem item,
+        Map<String, EvaluatorBinding> bindings
+    ) {
+        EvaluatorBinding binding = bindings.get(item.ruleCode().name());
+        if (binding == null) {
+            throw new IllegalStateException(
+                "Exact evaluator publication binding is unavailable"
+            );
+        }
+        return new ConfigurableEvaluatorTaskInput(
+            shared.evaluatorGroup(),
+            evaluatorVersionBinding(binding),
+            List.of(item),
+            null,
+            shared.runtimeConfiguration()
+        );
+    }
+
+    private static String evaluatorVersionBinding(
+        EvaluatorBinding binding
+    ) {
+        return "evaluator-version:" + binding.evaluatorVersionId()
+            + ":" + binding.evaluatorVersion();
+    }
+
+    private static String sharedSetDigest(
+        List<ResolvedEvaluatorMaterial> materials
+    ) {
+        ResolvedEvaluatorMaterial first = materials.getFirst();
+        ModelConfiguration model = first.instruction()
+            .modelConfiguration();
+        EvaluatorPromptLineage runtimeIdentity =
+            EvaluatorPromptLineage.materialized(
+                materials.stream()
+                    .map(ResolvedEvaluatorMaterial::binding)
+                    .toList(),
+                first.instruction().promptDigest()
+            );
+        StringBuilder canonical = new StringBuilder(512)
+            .append(SHARED_CALL_IDENTITY_VERSION).append('\n')
+            .append("promptDigest=")
+            .append(first.instruction().promptDigest()).append('\n')
+            .append("model.temperature=")
+            .append(normalized(model.temperature())).append('\n')
+            .append("model.maxOutputTokens=")
+            .append(model.maxOutputTokens()).append('\n')
+            .append("runtimeBindingDigest=")
+            .append(runtimeIdentity.evaluatorBindingDigest()).append('\n')
+            .append("evaluatorGroup=")
+            .append(first.input().evaluatorGroup().name()).append('\n')
+            .append("outputKind=")
+            .append(first.input().runtimeConfiguration().output().numeric()
+                ? "NUMERIC" : "CATEGORICAL")
+            .append('\n');
+        for (ResolvedEvaluatorMaterial material : materials) {
+            EvaluatorBinding binding = material.binding();
+            canonical.append("binding=")
+                .append(material.input().items().getFirst().ruleCode().name())
+                .append('|').append(evaluatorVersionBinding(binding))
+                .append('|').append(binding.definitionDigest())
+                .append('|').append(binding.promptVersion())
+                .append('|').append(binding.promptDigest())
+                .append('\n');
+        }
+        return PushSemanticPromptEnvelopeFactory.rawSha256(
+            canonical.toString()
+        );
+    }
+
+    private static String normalized(BigDecimal value) {
+        BigDecimal normalized = value.stripTrailingZeros();
+        return normalized.scale() < 0
+            ? normalized.setScale(0).toPlainString()
+            : normalized.toPlainString();
     }
 
     private Mono<Compiled> compile(
@@ -220,6 +574,42 @@ public final class PushEvaluatorPromptLineageCompiler {
     private record ResolvedBinding(
         EvaluatorBinding binding,
         ResolvedEvaluatorPrompt prompt
+    ) {
+    }
+
+    public record ResolvedEvaluatorMaterial(
+        ConfigurableEvaluatorTaskInput input,
+        EvaluatorBinding binding,
+        ProfileTaskInstruction instruction
+    ) {
+        public ResolvedEvaluatorMaterial {
+            Objects.requireNonNull(input, "input");
+            Objects.requireNonNull(binding, "binding");
+            Objects.requireNonNull(instruction, "instruction");
+        }
+    }
+
+    record SharedPromptMaterial(
+        String setDigest,
+        ProfileTaskInstruction instruction
+    ) {
+        SharedPromptMaterial {
+            if (setDigest == null || !setDigest.matches("[0-9a-f]{64}")) {
+                throw new IllegalArgumentException(
+                    "Shared evaluator set digest is invalid"
+                );
+            }
+            Objects.requireNonNull(instruction, "instruction");
+        }
+    }
+
+    private record PublicationCacheKey(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion,
+        String executionPlanDigest,
+        String evaluatorBindingDigest,
+        String promptDigest
     ) {
     }
 }

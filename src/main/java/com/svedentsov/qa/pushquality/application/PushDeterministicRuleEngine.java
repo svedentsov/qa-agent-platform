@@ -17,7 +17,7 @@ import java.util.Set;
 @Service
 public final class PushDeterministicRuleEngine {
 
-    public static final String RULE_SET_VERSION = "push-deterministic-rules-v1";
+    public static final String RULE_SET_VERSION = "push-deterministic-rules-v2";
 
     private final List<PushDeterministicRule> rules;
 

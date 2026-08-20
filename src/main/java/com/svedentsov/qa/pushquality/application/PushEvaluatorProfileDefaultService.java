@@ -45,6 +45,23 @@ public final class PushEvaluatorProfileDefaultService {
         UUID profileId,
         long profileVersion
     ) {
+        return select(projectId, profileId, profileVersion, false);
+    }
+
+    public Mono<DefaultSelection> selectIfNeeded(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion
+    ) {
+        return select(projectId, profileId, profileVersion, true);
+    }
+
+    private Mono<DefaultSelection> select(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion,
+        boolean idempotent
+    ) {
         if (profileId == null || profileVersion < 1) {
             return Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.BAD_REQUEST,
@@ -58,9 +75,22 @@ public final class PushEvaluatorProfileDefaultService {
                     "PROFILE_EVALUATOR_PUBLICATION_NOT_FOUND"
                 )))
                 .flatMap(this::requireStandalone)
-                .flatMap(publication -> defaults.append(
-                    projectId, publication.id(), actor(identity), clock.instant()
-                ).map(event -> new DefaultSelection(event, publication))));
+                .flatMap(publication -> (idempotent
+                    ? defaults.appendIfChanged(
+                        projectId,
+                        publication.id(),
+                        actor(identity),
+                        clock.instant()
+                    )
+                    : defaults.append(
+                        projectId,
+                        publication.id(),
+                        actor(identity),
+                        clock.instant()
+                    )).map(event -> new DefaultSelection(
+                        event,
+                        publication
+                    ))));
     }
 
     public Mono<DefaultSelection> current(UUID projectId) {

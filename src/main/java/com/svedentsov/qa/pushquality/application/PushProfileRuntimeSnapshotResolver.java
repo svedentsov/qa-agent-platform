@@ -17,7 +17,6 @@ public interface PushProfileRuntimeSnapshotResolver {
     Mono<ProfileRuntimeSnapshot> resolve(
         UUID projectId,
         PublishedProfile profile,
-        String locale,
         SemanticVersionSnapshot runtime,
         Instant capturedAt
     );
@@ -28,7 +27,6 @@ public interface PushProfileRuntimeSnapshotResolver {
     default Mono<ProfileRuntimeSnapshot> resolveConfigurable(
         UUID projectId,
         StoredPublication publication,
-        String locale,
         SemanticVersionSnapshot runtime,
         Instant capturedAt
     ) {

@@ -5,7 +5,6 @@ import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalE
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorExample;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
-
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -21,7 +20,6 @@ import java.util.LinkedHashMap;
 public final class PushGlobalEvaluatorRenderer {
 
     public static final String VERSION = "push-evaluator-template-renderer-v2";
-
     public String render(String evaluatorCode, GlobalEvaluatorContent content) {
         return render(evaluatorCode, content, null);
     }
@@ -96,9 +94,25 @@ public final class PushGlobalEvaluatorRenderer {
                 "Numeric evaluator requires an anchored numeric runtime"
             );
         }
+        if (configuration.composedNumeric()
+            && "{{additionalInstructions}}".equals(
+                configuration.promptTemplate().trim()
+            )) {
+            return Objects.requireNonNullElse(
+                configuration.additionalInstructions(),
+                ""
+            );
+        }
         var rubric = content.numericRubric();
         Map<String, String> values = new LinkedHashMap<>();
         values.put("evaluatorCode", evaluatorCode);
+        values.put("objective", content.objective());
+        values.put(
+            "additionalInstructions",
+            configuration.additionalInstructions() == null
+                ? ""
+                : configuration.additionalInstructions()
+        );
         values.put("judgeRole", rubric.judgeRole());
         values.put("metricDefinition", rubric.metricDefinition());
         values.put("allowedInputs", list(

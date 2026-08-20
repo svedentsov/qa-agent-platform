@@ -57,6 +57,9 @@ final class PushProfileRowScoring {
                     source.findings(),
                     Map.of(),
                     semantic.reviewRequired()
+                        || PushCoreEvaluatorFloorPolicy.requiresReview(
+                        semantic.evaluatorResults()
+                    )
                         || scoreSnapshot.state()
                         != com.svedentsov.qa.pushquality.domain
                         .PushNumericScoringContracts.ScoreState.COMPLETE

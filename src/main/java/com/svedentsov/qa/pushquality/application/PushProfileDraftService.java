@@ -282,7 +282,7 @@ public final class PushProfileDraftService {
             error.getMessage(),
             "evaluatorBindings",
             "Одна или несколько выбранных версий проверок недоступны.",
-            "Выберите существующие активные проверки и их точные версии."
+            "Выберите доступные проверки и укажите версию для каждой."
         ));
         return List.copyOf(issues);
     }

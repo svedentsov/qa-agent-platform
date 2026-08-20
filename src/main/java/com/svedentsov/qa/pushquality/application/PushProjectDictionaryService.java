@@ -8,10 +8,12 @@ import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceEditor;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.AbandonDictionaryDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEvaluatorUsage;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryTypeState;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
@@ -37,6 +39,8 @@ import java.util.stream.Stream;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_DICTIONARY_EDIT;
 import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.isDictionaryType;
+import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.dictionaryDescription;
+import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.dictionaryDisplayName;
 import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.normalizedEntries;
 
 /**
@@ -67,6 +71,9 @@ public final class PushProjectDictionaryService {
             + "|password|пароль|секрет|токен)"
             + "\\s*[:=]\\s*[\"']?[a-z0-9._~+/=-]{12,}",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+    private static final Pattern INTERNAL_MACHINE_TERM = Pattern.compile(
+        "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+"
     );
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
@@ -129,7 +136,7 @@ public final class PushProjectDictionaryService {
             ),
             Map.entry(
                 ReferenceType.EDITORIAL_LEXICON,
-                ReferenceEditor.CHIPS
+                ReferenceEditor.TWO_COLUMN_TABLE
             ),
             Map.entry(
                 ReferenceType.PAIN_WORD_LIST,
@@ -156,49 +163,63 @@ public final class PushProjectDictionaryService {
 
     public Flux<DictionaryTypeState> listState(UUID projectId) {
         return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-            .thenMany(Flux.fromIterable(
-                editors.keySet().stream()
-                    .sorted(Comparator.comparing(Enum::name))
-                    .toList()
+            .then(dictionaries.listEvaluatorUsages().collectMultimap(
+                DictionaryEvaluatorUsage::type
             ))
-            .concatMap(type -> Mono.zip(
-                    dictionaries.findActiveDraft(projectId, type)
-                        .onErrorResume(
-                            IllegalStateException.class,
-                            ignored -> Mono.empty()
-                        )
-                        .map(java.util.Optional::of)
-                        .defaultIfEmpty(
-                            java.util.Optional.empty()
-                        ),
-                    dictionaries.findLatestPublished(projectId, type)
-                        .onErrorResume(
-                            IllegalStateException.class,
-                            ignored -> Mono.empty()
-                        )
-                        .map(java.util.Optional::of)
-                        .defaultIfEmpty(
-                            java.util.Optional.empty()
-                        )
+            .flatMapMany(usages -> Flux.fromIterable(
+                    editors.keySet().stream()
+                        .sorted(Comparator.comparing(Enum::name))
+                        .toList()
                 )
-                .map(tuple -> new DictionaryTypeState(
-                    type,
-                    editors.get(type),
-                    tuple.getT1().orElse(null),
-                    tuple.getT2().orElse(null)
-                )));
+                .concatMap(type -> Mono.zip(
+                        dictionaries.findActiveDraft(projectId, type)
+                            .onErrorResume(
+                                IllegalStateException.class,
+                                ignored -> Mono.empty()
+                            )
+                            .map(java.util.Optional::of)
+                            .defaultIfEmpty(
+                                java.util.Optional.empty()
+                            ),
+                        dictionaries.findLatestPublished(projectId, type)
+                            .onErrorResume(
+                                IllegalStateException.class,
+                                ignored -> Mono.empty()
+                            )
+                            .map(java.util.Optional::of)
+                            .defaultIfEmpty(
+                                java.util.Optional.empty()
+                            )
+                    )
+                    .map(tuple -> new DictionaryTypeState(
+                        type,
+                        editors.get(type),
+                        tuple.getT1().orElse(null),
+                        tuple.getT2().orElse(null),
+                        List.copyOf(usages.getOrDefault(type, List.of()))
+                    ))));
     }
 
     public Mono<ProjectDictionaryDraft> createDraft(
         UUID projectId,
         ReferenceType type,
         UUID baseVersionId,
+        String displayName,
+        String description,
         List<DictionaryEntry> entries,
         String idempotencyKey
     ) {
+        String validatedDisplayName = dictionaryDisplayName(displayName);
+        String validatedDescription = dictionaryDescription(description);
+        rejectUnsafeMetadata(validatedDisplayName, validatedDescription);
         List<DictionaryEntry> validated = validateEntries(type, entries);
         String keyHash = requiredKeyHash(idempotencyKey);
-        String digest = contentDigest(type, validated);
+        String digest = contentDigest(
+            type,
+            validatedDisplayName,
+            validatedDescription,
+            validated
+        );
         String fingerprint = fingerprint(
             "CREATE",
             type,
@@ -216,6 +237,8 @@ public final class PushProjectDictionaryService {
                         UUID.randomUUID(),
                         projectId,
                         type,
+                        validatedDisplayName,
+                        validatedDescription,
                         baseVersionId,
                         validated,
                         digest,
@@ -240,10 +263,15 @@ public final class PushProjectDictionaryService {
         UUID projectId,
         UUID draftId,
         String ifMatch,
+        String displayName,
+        String description,
         List<DictionaryEntry> entries
     ) {
         Objects.requireNonNull(draftId, "draftId");
         long expectedRevision = revision(ifMatch);
+        String validatedDisplayName = dictionaryDisplayName(displayName);
+        String validatedDescription = dictionaryDescription(description);
+        rejectUnsafeMetadata(validatedDisplayName, validatedDescription);
         return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
             .flatMap(identity -> requireDraft(projectId, draftId)
                 .flatMap(before -> {
@@ -257,9 +285,13 @@ public final class PushProjectDictionaryService {
                             projectId,
                             draftId,
                             expectedRevision,
+                            validatedDisplayName,
+                            validatedDescription,
                             validated,
                             contentDigest(
                                 before.type(),
+                                validatedDisplayName,
+                                validatedDescription,
                                 validated
                             ),
                             actor(identity),
@@ -271,6 +303,30 @@ public final class PushProjectDictionaryService {
                 projectId,
                 draftId
             )));
+    }
+
+    public Mono<Void> abandonDraft(
+        UUID projectId,
+        UUID draftId,
+        String ifMatch
+    ) {
+        Objects.requireNonNull(draftId, "draftId");
+        long expectedRevision = revision(ifMatch);
+        return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
+            .flatMap(identity -> dictionaries.abandonDraft(
+                new AbandonDictionaryDraftCommand(
+                    projectId,
+                    draftId,
+                    expectedRevision,
+                    actor(identity),
+                    clock.instant()
+                )
+            ))
+            .switchIfEmpty(Mono.defer(() -> conflictOrMissing(
+                projectId,
+                draftId
+            )))
+            .then();
     }
 
     public Mono<PublishedProjectDictionaryVersion> publishDraft(
@@ -354,6 +410,15 @@ public final class PushProjectDictionaryService {
                     : "PUSH_DICTIONARY_VALUE_NOT_ALLOWED"
             );
         }
+        boolean modelFacingPolicy = type == ReferenceType.EXCEPTIONS
+            || type == ReferenceType.LEGAL_REFERENCE;
+        if (modelFacingPolicy && validated.stream().anyMatch(entry ->
+            INTERNAL_MACHINE_TERM.matcher(entry.term()).matches())) {
+            throw new PushQualityFailure(
+                FailureKind.BAD_REQUEST,
+                "PUSH_DICTIONARY_HUMAN_READABLE_TERM_REQUIRED"
+            );
+        }
         validated.forEach(this::rejectUnsafeContent);
         return validated;
     }
@@ -366,6 +431,17 @@ public final class PushProjectDictionaryService {
             )
             .filter(Objects::nonNull)
             .toList();
+        rejectUnsafeValues(values);
+    }
+
+    private void rejectUnsafeMetadata(
+        String displayName,
+        String description
+    ) {
+        rejectUnsafeValues(List.of(displayName, description));
+    }
+
+    private void rejectUnsafeValues(List<String> values) {
         if (values.stream().anyMatch(value -> value.codePoints()
             .anyMatch(Character::isISOControl))) {
             throw new PushQualityFailure(
@@ -461,11 +537,15 @@ public final class PushProjectDictionaryService {
 
     private String contentDigest(
         ReferenceType type,
+        String displayName,
+        String description,
         List<DictionaryEntry> entries
     ) {
         return digest(Map.of(
-            "schemaVersion", "push-project-dictionary-v1",
+            "schemaVersion", "push-project-dictionary-v2",
             "type", type.name(),
+            "displayName", displayName,
+            "description", description,
             "entries", entries
         ));
     }

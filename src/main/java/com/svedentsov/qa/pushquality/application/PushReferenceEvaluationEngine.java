@@ -430,9 +430,6 @@ public final class PushReferenceEvaluationEngine {
             promotion.activeFrom(),
             promotion.activeTo(),
             state.at()
-        ) && appliesToCampaign(
-            promotion.campaignTypes(),
-            state.campaignType()
         );
         if (!effective) {
             state.finding(
@@ -514,10 +511,6 @@ public final class PushReferenceEvaluationEngine {
                 rule.activeTo(),
                 state.at()
             ))
-            .filter(rule -> appliesToCampaign(
-                rule.campaignTypes(),
-                state.campaignType()
-            ))
             .toList();
         return applicable.size() == 1
             ? new PromotionMatch(
@@ -539,10 +532,6 @@ public final class PushReferenceEvaluationEngine {
             rule.audienceCode()
         );
         if (rule.restricted()
-            && appliesToCampaign(
-            rule.campaignTypes(),
-            state.campaignType()
-        )
             && !state.containsAny(
             rule.requiredQualifierPhrases()
         )) {
@@ -562,11 +551,7 @@ public final class PushReferenceEvaluationEngine {
         EvaluationState state
     ) {
         List<CampaignObjectiveRule> applicable =
-            state.payload().campaignObjectives().stream()
-                .filter(rule -> rule.campaignType().equals(
-                    state.campaignType()
-                ))
-                .toList();
+            state.payload().campaignObjectives();
         CampaignObjectiveRule selected = selectByContext(
             applicable,
             state.campaignContext(),
@@ -627,10 +612,6 @@ public final class PushReferenceEvaluationEngine {
         }
         List<DeliverySlaRule> applicable =
             state.payload().deliverySlas().stream()
-                .filter(rule -> appliesToCampaign(
-                    rule.campaignTypes(),
-                    state.campaignType()
-                ))
                 .filter(rule -> effective(
                     rule.validFrom(),
                     rule.validTo(),
@@ -745,14 +726,6 @@ public final class PushReferenceEvaluationEngine {
         result.add(product.canonicalName());
         result.addAll(product.aliases());
         return List.copyOf(result);
-    }
-
-    private static boolean appliesToCampaign(
-        List<String> campaignTypes,
-        String campaignType
-    ) {
-        return campaignTypes.isEmpty()
-            || campaignTypes.contains(campaignType);
     }
 
     private static boolean effective(
@@ -885,10 +858,6 @@ public final class PushReferenceEvaluationEngine {
 
         private Instant at() {
             return binding.runStartedAt();
-        }
-
-        private String campaignType() {
-            return binding.campaignType();
         }
 
         private String campaignContext() {

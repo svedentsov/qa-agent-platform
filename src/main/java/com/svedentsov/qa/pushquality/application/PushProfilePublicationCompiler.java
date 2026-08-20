@@ -19,6 +19,9 @@ import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFor
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
+import com.svedentsov.qa.pushquality.application.port.profile
+    .PushSemanticClusteringPublicationPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
@@ -61,11 +65,13 @@ public final class PushProfilePublicationCompiler {
 
     private final ObjectMapper canonicalMapper;
     private final PushProfileDraftValidator validator;
+    private final PushSemanticClusteringPublicationPort semanticClustering;
 
     @Autowired
     public PushProfilePublicationCompiler(
         ObjectMapper objectMapper,
-        PushProfileDraftValidator validator
+        PushProfileDraftValidator validator,
+        PushSemanticClusteringPublicationPort semanticClustering
     ) {
         Objects.requireNonNull(objectMapper, "objectMapper");
         this.canonicalMapper = objectMapper.copy()
@@ -76,8 +82,19 @@ public final class PushProfilePublicationCompiler {
             .configure(
                 SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,
                 true
-            );
+        );
         this.validator = Objects.requireNonNull(validator, "validator");
+        this.semanticClustering = Objects.requireNonNull(
+            semanticClustering,
+            "semanticClustering"
+        );
+    }
+
+    public PushProfilePublicationCompiler(
+        ObjectMapper objectMapper,
+        PushProfileDraftValidator validator
+    ) {
+        this(objectMapper, validator, Optional::empty);
     }
 
     public PublicationSnapshot compile(
@@ -114,6 +131,10 @@ public final class PushProfilePublicationCompiler {
             selection,
             exactEvaluatorVersions
         );
+        RuntimeProfile semanticClusteringProfile = Objects.requireNonNull(
+            semanticClustering.configuredProfile(),
+            "configured semantic clustering profile"
+        ).orElse(null);
 
         Map<String, Object> unsigned = new LinkedHashMap<>();
         unsigned.put("snapshotVersion", SNAPSHOT_VERSION);
@@ -124,6 +145,9 @@ public final class PushProfilePublicationCompiler {
         unsigned.put("policy", policyBinding);
         unsigned.put("score", score);
         unsigned.put("resolvedEvaluators", resolvedEvaluators);
+        if (semanticClusteringProfile != null) {
+            unsigned.put("semanticClustering", semanticClusteringProfile);
+        }
         PublicationSnapshot snapshot = new PublicationSnapshot(
             SNAPSHOT_VERSION,
             FORM_SCHEMA_VERSION,
@@ -133,6 +157,7 @@ public final class PushProfilePublicationCompiler {
             policyBinding,
             score,
             resolvedEvaluators,
+            semanticClusteringProfile,
             persistedDigest(unsigned)
         );
         assertStoredSnapshotRoundTrip(snapshot);
@@ -153,6 +178,12 @@ public final class PushProfilePublicationCompiler {
         unsigned.put("policy", required.policy());
         unsigned.put("score", required.score());
         unsigned.put("resolvedEvaluators", required.resolvedEvaluators());
+        if (required.semanticClustering() != null) {
+            unsigned.put(
+                "semanticClustering",
+                required.semanticClustering()
+            );
+        }
         return validator.fingerprint(required.form()).equals(
             required.formFingerprint()
         ) && persistedDigest(unsigned).equals(
@@ -202,6 +233,12 @@ public final class PushProfilePublicationCompiler {
         values.put("policy", snapshot.policy());
         values.put("score", snapshot.score());
         values.put("resolvedEvaluators", snapshot.resolvedEvaluators());
+        if (snapshot.semanticClustering() != null) {
+            values.put(
+                "semanticClustering",
+                snapshot.semanticClustering()
+            );
+        }
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             JsonNode roundTrip = stored.get(entry.getKey());
             if (roundTrip == null || !digest(entry.getValue()).equals(
@@ -257,11 +294,10 @@ public final class PushProfilePublicationCompiler {
         }
     }
 
-    public Map<String, Object> platformProfile(
+    public Map<String, Object> profileOptions(
         PublicationSnapshot snapshot
     ) {
         return Map.of(
-            "scope", snapshot.form().scope(),
             "allowances", snapshot.form().allowances(),
             "formSchemaVersion", snapshot.formSchemaVersion()
         );
@@ -369,7 +405,6 @@ public final class PushProfilePublicationCompiler {
         return new PolicyBinding(
             STORED_POLICY_ID,
             STORED_POLICY_VERSION,
-            "ru-RU",
             "PUBLISHED",
             catalogDigest,
             catalogDigest,
@@ -398,17 +433,71 @@ public final class PushProfilePublicationCompiler {
         if (snapshot.score().scoreFormula() != null) {
             value.put("scoreFormula", snapshot.score().scoreFormula());
         }
+        if (snapshot.semanticClustering() != null) {
+            value.put(
+                "semanticClustering",
+                semanticClusteringThresholds(snapshot.semanticClustering())
+            );
+        }
+        return Map.copyOf(value);
+    }
+
+    private static Map<String, Object> semanticClusteringThresholds(
+        RuntimeProfile profile
+    ) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("enabled", true);
+        value.put("profileVersion", profile.profileVersion());
+        value.put(
+            "algorithmVersion",
+            profile.analyzerProfile().algorithmVersion()
+        );
+        value.put(
+            "candidateIndexVersion",
+            profile.analyzerProfile().candidateIndexVersion()
+        );
+        value.put(
+            "embeddingVersion",
+            profile.analyzerProfile().embeddingVersion()
+        );
+        value.put(
+            "thresholdVersion",
+            profile.analyzerProfile().thresholdVersion()
+        );
+        value.put(
+            "cosineThreshold",
+            profile.analyzerProfile().cosineThreshold()
+        );
+        value.put(
+            "maxCandidatesPerContent",
+            profile.analyzerProfile().maxCandidatesPerContent()
+        );
+        value.put(
+            "embeddingModelDigest",
+            profile.embeddingModelDigest()
+        );
+        value.put("normalizationVersion", profile.normalizationVersion());
+        value.put("dimensions", profile.dimensions());
+        value.put("embeddingBatchSize", profile.embeddingBatchSize());
+        value.put("candidatePageSize", profile.candidatePageSize());
+        value.put(
+            "minimumEffectiveVariants",
+            profile.minimumEffectiveVariants()
+        );
         return Map.copyOf(value);
     }
 
     public Map<String, Object> modelCapabilityProfile(
         PublicationSnapshot snapshot
     ) {
-        return Map.of(
-            "profileSchemaVersion", snapshot.profileSchemaVersion(),
-            "evaluators", snapshot.resolvedEvaluators(),
-            "policyDigest", snapshot.policy().policyDigest()
-        );
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("profileSchemaVersion", snapshot.profileSchemaVersion());
+        value.put("evaluators", snapshot.resolvedEvaluators());
+        value.put("policyDigest", snapshot.policy().policyDigest());
+        if (snapshot.semanticClustering() != null) {
+            value.put("semanticClustering", snapshot.semanticClustering());
+        }
+        return Map.copyOf(value);
     }
 
     private ScoreBinding score(ProfileDraft draft) {

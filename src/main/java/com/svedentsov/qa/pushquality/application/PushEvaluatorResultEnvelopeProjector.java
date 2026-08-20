@@ -196,16 +196,17 @@ final class PushEvaluatorResultEnvelopeProjector {
                 new LinkedHashMap<>();
             Map<String, ConfigurableEvaluatorScoreResult> numeric =
                 new LinkedHashMap<>();
-            if (family.output() instanceof ConfigurableEvaluatorOutput output) {
-                output.results().forEach(result -> categorical.put(
-                    result.ruleCode().name(), result
-                ));
-            } else if (family.output()
-                instanceof ConfigurableEvaluatorScoreOutput output) {
-                output.results().forEach(result -> numeric.put(
-                    result.ruleCode().name(), result
-                ));
-            }
+            family.outputs().forEach(output -> {
+                if (output
+                    instanceof ConfigurableEvaluatorOutput categoricalOutput) {
+                    categoricalOutput.results().forEach(result ->
+                        categorical.put(result.ruleCode().name(), result));
+                } else if (output
+                    instanceof ConfigurableEvaluatorScoreOutput numericOutput) {
+                    numericOutput.results().forEach(result ->
+                        numeric.put(result.ruleCode().name(), result));
+                }
+            });
             family.ruleStatuses().forEach((rule, status) -> results.put(
                 rule.name(),
                 new MaterializedRule(

@@ -56,8 +56,7 @@ public final class PushProfileRunPromptMaterialResolver {
         PrivateSemanticBatch batch
     ) {
         Objects.requireNonNull(batch, "batch");
-        String evaluatorCode = evaluatorCode(batch);
-        return resolveOptional(access, evaluatorCode)
+        return resolveOptional(access, configurableInput(batch))
             .flatMap(instruction -> instruction
                 .map(Mono::just)
                 .orElseGet(Mono::empty));
@@ -80,12 +79,31 @@ public final class PushProfileRunPromptMaterialResolver {
         PrivateSemanticBatch batch
     ) {
         Objects.requireNonNull(batch, "batch");
-        return resolveOptional(access, evaluatorCode(batch));
+        return resolveOptional(access, configurableInput(batch));
     }
 
     private Mono<Optional<ProfileTaskInstruction>> resolveOptional(
         PushSemanticBatchAccess access,
         String evaluatorCode
+    ) {
+        return resolveOptional(access, evaluatorCode, null);
+    }
+
+    private Mono<Optional<ProfileTaskInstruction>> resolveOptional(
+        PushSemanticBatchAccess access,
+        ConfigurableEvaluatorTaskInput evaluatorInput
+    ) {
+        String evaluatorCode = evaluatorInput != null
+            && evaluatorInput.items().size() == 1
+            ? evaluatorInput.items().getFirst().ruleCode().name()
+            : null;
+        return resolveOptional(access, evaluatorCode, evaluatorInput);
+    }
+
+    private Mono<Optional<ProfileTaskInstruction>> resolveOptional(
+        PushSemanticBatchAccess access,
+        String evaluatorCode,
+        ConfigurableEvaluatorTaskInput evaluatorInput
     ) {
         PushSemanticBatchAccess required = Objects.requireNonNull(
             access,
@@ -102,7 +120,10 @@ public final class PushProfileRunPromptMaterialResolver {
             )))
             .flatMap(publication -> {
                 Mono<ProfileTaskInstruction> resolved = instruction(
-                    required, publication, evaluatorCode
+                    required,
+                    publication,
+                    evaluatorCode,
+                    evaluatorInput
                 );
                 return resolved
                     .switchIfEmpty(Mono.error(
@@ -119,11 +140,15 @@ public final class PushProfileRunPromptMaterialResolver {
         PushSemanticBatchAccess access,
         com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
             .Publication publication,
-        String evaluatorCode
+        String evaluatorCode,
+        ConfigurableEvaluatorTaskInput evaluatorInput
     ) {
         if (access.taskType() == CONFIGURABLE_EVALUATOR_EXECUTE) {
             return configurableEvaluatorInstruction(
-                access, publication, evaluatorCode
+                access,
+                publication,
+                evaluatorCode,
+                evaluatorInput
             );
         }
         var matches = publication.bindings().stream()
@@ -147,8 +172,16 @@ public final class PushProfileRunPromptMaterialResolver {
         PushSemanticBatchAccess access,
         com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
             .Publication publication,
-        String evaluatorCode
+        String evaluatorCode,
+        ConfigurableEvaluatorTaskInput evaluatorInput
     ) {
+        if (evaluatorInput != null && evaluatorInput.items().size() > 1) {
+            return evaluatorMaterialsByPublication.resolveEvaluatorSet(
+                access.projectId(),
+                publication,
+                evaluatorInput
+            );
+        }
         if (evaluatorCode == null) {
             return Mono.error(new IllegalStateException(
                 "Exact evaluator code is required"
@@ -161,15 +194,21 @@ public final class PushProfileRunPromptMaterialResolver {
         );
     }
 
-    private static String evaluatorCode(PrivateSemanticBatch batch) {
-        if (!(batch.taskInput() instanceof ConfigurableEvaluatorTaskInput input)) {
+    private static ConfigurableEvaluatorTaskInput configurableInput(
+        PrivateSemanticBatch batch
+    ) {
+        if (!(batch.taskInput()
+            instanceof ConfigurableEvaluatorTaskInput input)) {
             return null;
         }
-        if (input.items().size() != 1) {
+        if (input.items().size() > 1
+            && !input.evaluatorVersion().matches(
+                "evaluator-set:[0-9a-f]{64}"
+            )) {
             throw new IllegalArgumentException(
-                "One evaluator batch must contain one evaluator"
+                "Shared evaluator batch identity is invalid"
             );
         }
-        return input.items().getFirst().ruleCode().name();
+        return input;
     }
 }

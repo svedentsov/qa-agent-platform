@@ -47,7 +47,7 @@ public final class PushProfileDraftValidator {
                 "PROFILE_EVALUATORS_REQUIRED",
                 "evaluatorBindings",
                 "В профиле не выбрано ни одной проверки.",
-                "Выберите проверки и их точные версии."
+                "Выберите хотя бы одну проверку."
             ));
         }
         return List.copyOf(issues);

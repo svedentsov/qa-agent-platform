@@ -4,6 +4,9 @@ import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredG
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ReferenceMatchEntryScope;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
@@ -12,6 +15,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.text.Normalizer;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +24,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.MAX_REFERENCE_ENTRY_SELECTION;
 
 /** Resolves only exact immutable versions from the global evaluator catalog. */
 @Component
@@ -29,7 +34,8 @@ public final class PushEvaluatorProfileBindingResolver {
         String evaluatorCode,
         UUID evaluatorVersionId,
         Map<String, String> variableMapping,
-        Map<ReferenceType, UUID> referenceBindings
+        Map<ReferenceType, UUID> referenceBindings,
+        Map<ReferenceType, List<UUID>> referenceEntryBindings
     ) {
         public RequestedBinding {
             if (evaluatorCode == null || evaluatorCode.isBlank()) {
@@ -59,13 +65,31 @@ public final class PushEvaluatorProfileBindingResolver {
                     "Evaluator reference bindings are invalid"
                 );
             }
+            referenceEntryBindings = referenceEntryBindings == null
+                ? Map.of()
+                : referenceEntryBindings.entrySet().stream().collect(
+                    java.util.stream.Collectors.toUnmodifiableMap(
+                        Map.Entry::getKey,
+                        entry -> List.copyOf(entry.getValue()).stream()
+                            .sorted().toList()
+                    )
+                );
+            if (!referenceBindings.keySet().containsAll(
+                    referenceEntryBindings.keySet())
+                || referenceEntryBindings.values().stream().anyMatch(values ->
+                    values.isEmpty() || values.size() > MAX_REFERENCE_ENTRY_SELECTION
+                        || values.size() != java.util.Set.copyOf(values).size())) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference entry bindings are invalid"
+                );
+            }
         }
 
         public RequestedBinding(
             String evaluatorCode,
             UUID evaluatorVersionId
         ) {
-            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of());
+            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of(), Map.of());
         }
 
         public RequestedBinding(
@@ -77,6 +101,22 @@ public final class PushEvaluatorProfileBindingResolver {
                 evaluatorCode,
                 evaluatorVersionId,
                 variableMapping,
+                Map.of(),
+                Map.of()
+            );
+        }
+
+        public RequestedBinding(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            Map<String, String> variableMapping,
+            Map<ReferenceType, UUID> referenceBindings
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                variableMapping,
+                referenceBindings,
                 Map.of()
             );
         }
@@ -140,18 +180,21 @@ public final class PushEvaluatorProfileBindingResolver {
                 RuntimeConfiguration runtime =
                     PushGlobalEvaluatorBindingConfiguration.bind(
                         version,
-                        requested.referenceBindings()
+                        requested.referenceBindings(),
+                        requested.referenceEntryBindings()
                     );
                 return validateReferences(
                     projectId,
-                    requested.referenceBindings()
+                    requested.referenceBindings(),
+                    runtime
                 ).thenReturn(binding(version, runtime));
             });
     }
 
     private Mono<Void> validateReferences(
         UUID projectId,
-        Map<ReferenceType, UUID> references
+        Map<ReferenceType, UUID> references,
+        RuntimeConfiguration runtime
     ) {
         return Flux.fromIterable(references.entrySet())
             .concatMap(entry -> dictionaries.findPublished(
@@ -166,8 +209,61 @@ public final class PushEvaluatorProfileBindingResolver {
                 .switchIfEmpty(Mono.error(new PushQualityFailure(
                     PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
                     "PROFILE_EVALUATOR_REFERENCE_VERSION_UNAVAILABLE"
+                )))
+                .flatMap(version -> validReferenceMatchProjection(
+                    runtime,
+                    version
+                ) ? Mono.just(version) : Mono.error(new PushQualityFailure(
+                    PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                    "PROFILE_EVALUATOR_REFERENCE_MATCH_PROJECTION_INVALID"
                 ))))
             .then();
+    }
+
+    private static boolean validReferenceMatchProjection(
+        RuntimeConfiguration runtime,
+        com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts
+            .PublishedProjectDictionaryVersion version
+    ) {
+        return runtime.inputs().stream()
+            .filter(candidate -> candidate.source()
+                == InputSource.PROJECT_REFERENCE
+                && candidate.referenceType() == version.type()
+                && candidate.referenceVersionId().equals(version.id()))
+            .allMatch(input -> validReferenceMatchProjection(
+                runtime,
+                input.name(),
+                version
+            ));
+    }
+
+    private static boolean validReferenceMatchProjection(
+        RuntimeConfiguration runtime,
+        String inputName,
+        com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts
+            .PublishedProjectDictionaryVersion version
+    ) {
+        if (runtime.applicabilityPolicy() == null) {
+            return true;
+        }
+        return runtime.applicabilityPolicy().conditions().stream()
+            .filter(condition -> condition.inputName().equals(inputName)
+                && condition.operator() == ApplicabilityOperator.MATCHED)
+            .map(condition -> condition.referenceMatchProjection())
+            .filter(Objects::nonNull)
+            .allMatch(projection ->
+                projection.entryScope() == ReferenceMatchEntryScope.ALL
+                    || projection.eligibleEntryTerms().stream().allMatch(
+                    term -> version.entries().stream().anyMatch(entry ->
+                        normalizedReferenceTerm(entry.term()).equals(
+                            normalizedReferenceTerm(term)
+                        ))
+                ));
+    }
+
+    private static String normalizedReferenceTerm(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .toLowerCase(java.util.Locale.ROOT);
     }
 
     private static EvaluatorBinding binding(

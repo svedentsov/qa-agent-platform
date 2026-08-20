@@ -39,7 +39,6 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
     public Mono<ProfileRuntimeSnapshot> resolve(
         UUID projectId,
         PublishedProfile profile,
-        String locale,
         SemanticVersionSnapshot runtime,
         Instant capturedAt
     ) {
@@ -49,7 +48,7 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
                 "Configurable evaluator profile publication is required"
             )))
             .flatMap(stored -> resolveConfigurable(
-                projectId, stored, locale, runtime, capturedAt
+                projectId, stored, runtime, capturedAt
             ));
     }
 
@@ -57,7 +56,6 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
     public Mono<ProfileRuntimeSnapshot> resolveConfigurable(
         UUID projectId,
         StoredPublication stored,
-        String locale,
         SemanticVersionSnapshot runtime,
         Instant capturedAt
     ) {
@@ -65,12 +63,6 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
         Objects.requireNonNull(stored, "publication");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(capturedAt, "capturedAt");
-        String normalizedLocale = locale == null ? "" : locale.trim();
-        if (normalizedLocale.isEmpty()) {
-            return Mono.error(new IllegalArgumentException(
-                "Profile runtime locale is required"
-            ));
-        }
         var publication = stored.publication();
         if (!projectId.equals(publication.projectId())
             || !publication.hasStandaloneRuntimeConfiguration()) {

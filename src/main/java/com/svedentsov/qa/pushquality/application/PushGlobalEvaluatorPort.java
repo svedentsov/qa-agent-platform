@@ -11,9 +11,12 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 
 /**
  * Durable global evaluator definitions and immutable versions.
@@ -37,6 +40,10 @@ public interface PushGlobalEvaluatorPort {
         CreateGlobalEvaluatorDefinitionCommand command
     );
 
+    Mono<StoredGlobalEvaluatorDefinition> updateDefinition(
+        UpdateGlobalEvaluatorDefinitionCommand command
+    );
+
     Mono<StoredGlobalEvaluatorVersion> appendVersion(
         AppendGlobalEvaluatorVersionCommand command
     );
@@ -47,6 +54,10 @@ public interface PushGlobalEvaluatorPort {
 
     Mono<StoredGlobalEvaluatorDefinition> activate(
         ActivateGlobalEvaluatorDefinitionCommand command
+    );
+
+    Mono<StoredGlobalEvaluatorDefinition> deleteDefinition(
+        DeleteGlobalEvaluatorDefinitionCommand command
     );
 
     record StoredGlobalEvaluatorDefinition(
@@ -117,7 +128,11 @@ public interface PushGlobalEvaluatorPort {
                 );
             }
             content = Objects.requireNonNull(content, "content");
-            required(compiledPrompt, "compiledPrompt", 16_384);
+            requiredUtf8(
+                compiledPrompt,
+                "compiledPrompt",
+                MAX_PROMPT_UTF8_BYTES
+            );
             hash(contentDigest, "contentDigest");
             hash(promptDigest, "promptDigest");
             modelConfiguration = Objects.requireNonNull(
@@ -194,7 +209,11 @@ public interface PushGlobalEvaluatorPort {
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
             versionId = Objects.requireNonNull(versionId, "versionId");
             content = Objects.requireNonNull(content, "content");
-            required(compiledPrompt, "compiledPrompt", 16_384);
+            requiredUtf8(
+                compiledPrompt,
+                "compiledPrompt",
+                MAX_PROMPT_UTF8_BYTES
+            );
             hash(contentDigest, "contentDigest");
             hash(promptDigest, "promptDigest");
             modelConfiguration = Objects.requireNonNull(
@@ -213,6 +232,27 @@ public interface PushGlobalEvaluatorPort {
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
             hash(idempotencyKeyHash, "idempotencyKeyHash");
             hash(requestFingerprint, "requestFingerprint");
+        }
+    }
+
+    record UpdateGlobalEvaluatorDefinitionCommand(
+        String evaluatorCode,
+        long expectedDefinitionRevision,
+        String label,
+        String description,
+        String actorId,
+        Instant occurredAt
+    ) {
+        public UpdateGlobalEvaluatorDefinitionCommand {
+            evaluatorCode = com.svedentsov.qa.pushquality.domain
+                .PushGlobalEvaluatorContracts.evaluatorCode(
+                    evaluatorCode
+                );
+            positive(expectedDefinitionRevision, "expectedDefinitionRevision");
+            label = required(label, "label", 200);
+            description = required(description, "description", 2_000);
+            actorId = required(actorId, "actorId", 255);
+            occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         }
     }
 
@@ -256,6 +296,19 @@ public interface PushGlobalEvaluatorPort {
         }
     }
 
+    record DeleteGlobalEvaluatorDefinitionCommand(
+        String evaluatorCode,
+        long expectedDefinitionRevision
+    ) {
+        public DeleteGlobalEvaluatorDefinitionCommand {
+            evaluatorCode = com.svedentsov.qa.pushquality.domain
+                .PushGlobalEvaluatorContracts.evaluatorCode(
+                    evaluatorCode
+                );
+            positive(expectedDefinitionRevision, "expectedDefinitionRevision");
+        }
+    }
+
     private static String hash(String value, String field) {
         String result = required(value, field, 64);
         if (!result.matches("[0-9a-f]{64}")) {
@@ -270,6 +323,18 @@ public interface PushGlobalEvaluatorPort {
         int maximum
     ) {
         if (value == null || value.isBlank() || value.length() > maximum) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+        return value.strip();
+    }
+
+    private static String requiredUtf8(
+        String value,
+        String field,
+        int maximumBytes
+    ) {
+        if (value == null || value.isBlank()
+            || value.getBytes(StandardCharsets.UTF_8).length > maximumBytes) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return value.strip();

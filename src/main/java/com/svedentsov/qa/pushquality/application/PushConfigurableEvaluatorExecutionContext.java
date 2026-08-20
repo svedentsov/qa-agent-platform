@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.ExpectedReference;
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlanningContext;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
@@ -119,7 +120,8 @@ public final class PushConfigurableEvaluatorExecutionContext {
         SemanticCachePolicy semanticCachePolicy,
         EvaluationSubjectType evaluationSubjectType,
         UUID evaluationSubjectId,
-        PushEvaluatorExecutionPlan evaluatorPlan
+        PushEvaluatorExecutionPlan evaluatorPlan,
+        Publication evaluatorPublication
     ) implements PushSemanticEvaluationCommand {
 
         public EvaluationCommand {
@@ -166,6 +168,51 @@ public final class PushConfigurableEvaluatorExecutionContext {
             evaluationSubjectId = Objects.requireNonNull(
                 evaluationSubjectId,
                 "evaluationSubjectId"
+            );
+            if (evaluatorPublication != null
+                && (!projectId.equals(evaluatorPublication.projectId())
+                || !evaluatorPlan.digest().equals(
+                    evaluatorPublication.executionPlanDigest()
+                ))) {
+                throw new IllegalArgumentException(
+                    "Evaluator publication does not match the execution plan"
+                );
+            }
+        }
+
+        /**
+         * Compatibility constructor for tests and historical callers that do
+         * not enable shared calls. Production execution supplies the exact
+         * immutable publication through the canonical constructor.
+         */
+        public EvaluationCommand(
+            UUID projectId,
+            UUID runId,
+            UUID rowEvaluationId,
+            UUID approvalId,
+            String configFingerprint,
+            SemanticContentItem item,
+            Map<SemanticTaskType, PushSemanticBatchVersions> taskVersions,
+            Instant retentionDeadline,
+            SemanticCachePolicy semanticCachePolicy,
+            EvaluationSubjectType evaluationSubjectType,
+            UUID evaluationSubjectId,
+            PushEvaluatorExecutionPlan evaluatorPlan
+        ) {
+            this(
+                projectId,
+                runId,
+                rowEvaluationId,
+                approvalId,
+                configFingerprint,
+                item,
+                taskVersions,
+                retentionDeadline,
+                semanticCachePolicy,
+                evaluationSubjectType,
+                evaluationSubjectId,
+                evaluatorPlan,
+                null
             );
         }
 

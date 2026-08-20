@@ -6,6 +6,8 @@ import com.knuddels.jtokkit.api.EncodingType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.RawPromptSlot;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptProtection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.stereotype.Component;
@@ -19,10 +21,10 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.SAFETY_ENVELOPE_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_BYTES;
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MODEL_BINDING_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PROMPT_TOKEN_BUDGET;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
@@ -36,11 +38,11 @@ public final class PushEvaluatorPromptCompiler {
     public static final String VERSION = "push-evaluator-prompt-compiler-v1";
     private static final byte[] MAGIC = new byte[]{'P', 'Q', 'E', 'V', '1'};
     private static final int HEADER_BYTES = MAGIC.length + Integer.BYTES;
+    private static final int MAX_ARTIFACT_BYTES =
+        HEADER_BYTES + MAX_PROMPT_UTF8_BYTES;
     private static final List<String> ALLOWED_VARIABLES = List.of(
         "title",
-        "description",
-        "locale",
-        "campaign_type"
+        "description"
     );
     private static final Encoding MODEL_ENCODING = Encodings
         .newDefaultEncodingRegistry()
@@ -64,12 +66,24 @@ public final class PushEvaluatorPromptCompiler {
     }
 
     public List<EvaluatorPromptSlotLintIssue> lint(String promptTemplate) {
+        return lint(promptTemplate, Set.of(), null);
+    }
+
+    public List<EvaluatorPromptSlotLintIssue> lint(
+        String promptTemplate,
+        Set<ReferenceType> requiredReferenceTypes,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
         String prompt = Objects.requireNonNull(
             promptTemplate,
             "promptTemplate"
         );
         java.util.ArrayList<EvaluatorPromptSlotLintIssue> issues =
-            new java.util.ArrayList<>(lint.lint(prompt).stream()
+            new java.util.ArrayList<>(lint.lint(
+                prompt,
+                requiredReferenceTypes,
+                runtimeConfiguration
+            ).stream()
                 .map(issue -> new EvaluatorPromptSlotLintIssue(
                     RawPromptSlot.SYSTEM_INSTRUCTION,
                     issue.severity(),
@@ -99,7 +113,7 @@ public final class PushEvaluatorPromptCompiler {
             promptTemplate,
             "promptTemplate"
         ).getBytes(StandardCharsets.UTF_8);
-        if (prompt.length + HEADER_BYTES > MAX_PROMPT_BYTES) {
+        if (prompt.length > MAX_PROMPT_UTF8_BYTES) {
             Arrays.fill(prompt, (byte) 0);
             throw new IllegalArgumentException(
                 "Evaluator prompt exceeds byte limit"
@@ -119,7 +133,7 @@ public final class PushEvaluatorPromptCompiler {
     public String decode(byte[] plaintext) {
         Objects.requireNonNull(plaintext, "plaintext");
         if (plaintext.length < HEADER_BYTES
-            || plaintext.length > MAX_PROMPT_BYTES) {
+            || plaintext.length > MAX_ARTIFACT_BYTES) {
             throw invalidArtifact();
         }
         ByteBuffer buffer = ByteBuffer.wrap(plaintext);
@@ -170,7 +184,7 @@ public final class PushEvaluatorPromptCompiler {
             contract.outputSchema().schemaDigest(),
             MODEL_BINDING_VERSION,
             ALLOWED_VARIABLES,
-            MAX_PROMPT_CHARACTERS,
+            MAX_PROMPT_UTF8_BYTES,
             PROMPT_TOKEN_BUDGET,
             List.of(
                 "Контент сообщения передаётся отдельно от промпта.",

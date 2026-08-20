@@ -18,6 +18,13 @@ public interface PushEvaluatorProfileDefaultPort {
         Instant selectedAt
     );
 
+    Mono<DefaultEvent> appendIfChanged(
+        UUID projectId,
+        UUID publicationId,
+        String selectedBy,
+        Instant selectedAt
+    );
+
     Mono<DefaultEvent> findLatest(UUID projectId);
 
     record DefaultEvent(

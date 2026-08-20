@@ -3,6 +3,11 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ReferenceMatchField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ReferenceMatchEntryScope;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ReferenceMatchProjection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts;
@@ -20,6 +25,8 @@ import reactor.core.publisher.Mono;
 
 import java.text.Normalizer;
 import java.util.*;
+
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.MAX_REFERENCE_ENTRY_SELECTION;
 
 /**
  * Resolves only the exact published project dictionaries explicitly pinned by
@@ -54,47 +61,110 @@ public final class PushEvaluatorProjectReferenceResolver {
                 "Evaluator publication belongs to another project"
             ));
         }
-        List<ReferenceKey> requested = exactPublication.bindings().stream()
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested =
+            new LinkedHashMap<>();
+        exactPublication.bindings().stream()
             .filter(binding -> binding.taskType()
                 == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
-            .flatMap(binding -> binding.executionConfiguration().inputs()
-                .stream())
-            .filter(input -> input.source()
-                == InputSource.PROJECT_REFERENCE)
-            .map(ReferenceKey::from)
-            .distinct()
-            .toList();
+            .forEach(binding -> collectRequests(
+                binding.executionConfiguration(),
+                requested
+            ));
         String searchable = normalized(
             exactContent.title() + '\n' + exactContent.description()
         );
-        return Flux.fromIterable(requested)
-            .concatMap(key -> dictionaries.findPublished(
+        return Flux.fromIterable(requested.entrySet())
+            .concatMap(request -> dictionaries.findPublished(
                     project,
-                    key.type(),
-                    key.versionId()
+                    request.getKey().type(),
+                    request.getKey().versionId()
                 )
-                .map(version -> Map.entry(
-                    key,
-                    material(project, key, version, searchable)
-                ))
+                .map(version -> Map.entry(request.getKey(), material(
+                    project,
+                    request.getKey(),
+                    version,
+                    searchable,
+                    request.getValue()
+                )))
                 .switchIfEmpty(Mono.just(Map.entry(
-                    key,
-                    unavailable(key)
+                    request.getKey(),
+                    unavailableResolution(
+                        request.getKey(),
+                        request.getValue()
+                    )
                 ))))
-            .collect(
-                LinkedHashMap<ReferenceKey,
-                    EvaluatorReferenceMaterial>::new,
-                (values, entry) -> values.put(
-                    entry.getKey(),
-                    entry.getValue()
-                )
-            )
-            .map(ResolvedReferences::new);
+            .collectList()
+            .map(entries -> {
+                Map<ReferenceKey, EvaluatorReferenceMaterial> materials =
+                    new LinkedHashMap<>();
+                Map<ApplicabilityMatchKey, Boolean> applicabilityMatches =
+                    new LinkedHashMap<>();
+                entries.forEach(entry -> {
+                    materials.put(
+                        entry.getKey(),
+                        entry.getValue().material()
+                    );
+                    entry.getValue().applicabilityMatches().forEach(
+                        (projection, present) -> applicabilityMatches.put(
+                            new ApplicabilityMatchKey(
+                                entry.getKey(),
+                                projection
+                            ),
+                            present
+                        )
+                    );
+                });
+                return new ResolvedReferences(
+                    materials,
+                    applicabilityMatches
+                );
+            });
+    }
+
+    private static void collectRequests(
+        RuntimeConfiguration configuration,
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested
+    ) {
+        configuration.inputs().stream()
+            .filter(input -> input.source()
+                == InputSource.PROJECT_REFERENCE)
+            .forEach(input -> {
+                ReferenceKey key = ReferenceKey.from(input);
+                Set<ReferenceMatchProjection> projections = requested
+                    .computeIfAbsent(key, ignored -> new LinkedHashSet<>());
+                if (configuration.applicabilityPolicy() == null) {
+                    return;
+                }
+                configuration.applicabilityPolicy().conditions().stream()
+                    .filter(condition -> condition.inputName().equals(
+                        input.name()
+                    ) && condition.operator()
+                        == ApplicabilityOperator.MATCHED)
+                    .map(ApplicabilityCondition::referenceMatchProjection)
+                    .filter(Objects::nonNull)
+                    .forEach(projections::add);
+            });
+    }
+
+    private static ResolvedMaterial unavailableResolution(
+        ReferenceKey key,
+        Collection<ReferenceMatchProjection> projections
+    ) {
+        return new ResolvedMaterial(
+            unavailable(key),
+            projections.stream().collect(java.util.stream.Collectors
+                .toUnmodifiableMap(
+                    projection -> projection,
+                    ignored -> false
+                ))
+        );
     }
 
     private static EvaluatorReferenceMaterial unavailable(ReferenceKey key) {
         return new EvaluatorReferenceMaterial(
             key.type(),
+            key.type().name(),
+            "Опубликованная версия справочника недоступна.",
             EvaluatorReferenceSource.PROJECT,
             key.versionId().toString(),
             "0".repeat(64),
@@ -106,11 +176,12 @@ public final class PushEvaluatorProjectReferenceResolver {
         );
     }
 
-    private static EvaluatorReferenceMaterial material(
+    private static ResolvedMaterial material(
         UUID projectId,
         ReferenceKey key,
         PublishedProjectDictionaryVersion version,
-        String searchable
+        String searchable,
+        Collection<ReferenceMatchProjection> projections
     ) {
         if (!version.projectId().equals(projectId)
             || !version.id().equals(key.versionId())
@@ -120,37 +191,75 @@ public final class PushEvaluatorProjectReferenceResolver {
                 "Exact published project dictionary does not match input"
             );
         }
-        List<DictionaryEntry> matches = version.entries().stream()
-            .sorted(Comparator.comparing(
-                    (DictionaryEntry entry) -> normalized(
-                        entry.term()
-                    ))
-                .thenComparing(entry -> entry.entryId().toString()))
-            .filter(entry -> matches(searchable, entry))
+        Comparator<DictionaryEntry> entryOrder = Comparator.comparing(
+                (DictionaryEntry entry) -> normalized(entry.term()))
+            .thenComparing(entry -> entry.entryId().toString());
+        Set<UUID> publishedEntryIds = version.entries().stream()
+            .map(DictionaryEntry::entryId)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (!publishedEntryIds.containsAll(key.entryIds())) {
+            return unavailableResolution(key, projections);
+        }
+        // The instruction marker denotes the complete immutable dictionary.
+        // Legacy entry bindings remain lineage/integrity pins, but must not
+        // silently hide the other records from the model-facing Markdown.
+        List<DictionaryEntry> promptSelection = version.entries().stream()
+            .sorted(entryOrder)
             .toList();
-        List<DictionaryEntry> visible = matches.stream()
-            .limit(EvaluatorReferenceMaterial.MAX_VISIBLE_ENTRIES)
-            .toList();
-        return new EvaluatorReferenceMaterial(
-            version.type(),
-            EvaluatorReferenceSource.PROJECT,
-            version.id().toString(),
-            version.contentDigest(),
-            EvaluatorReferenceContentState.AVAILABLE,
-            version.entries().size(),
-            matches.size(),
-            matches.size() > visible.size(),
-            visible
+        Map<ReferenceMatchProjection, Boolean> applicabilityMatches =
+            new LinkedHashMap<>();
+        for (ReferenceMatchProjection projection : projections) {
+            Set<String> eligibleTerms = projection.eligibleEntryTerms()
+                .stream()
+                .map(PushEvaluatorProjectReferenceResolver::normalized)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            List<DictionaryEntry> eligibleEntries = version.entries().stream()
+                .filter(entry -> projection.entryScope()
+                    == ReferenceMatchEntryScope.ALL
+                    || eligibleTerms.contains(normalized(entry.term())))
+                .toList();
+            if (projection.entryScope() == ReferenceMatchEntryScope.TERMS
+                && eligibleEntries.size() != eligibleTerms.size()) {
+                return unavailableResolution(key, projections);
+            }
+            boolean present = eligibleEntries.stream().anyMatch(entry ->
+                matches(
+                    searchable,
+                    entry,
+                    projection.fields()
+                ));
+            applicabilityMatches.put(projection, present);
+        }
+        return new ResolvedMaterial(
+            new EvaluatorReferenceMaterial(
+                version.type(),
+                version.displayName(),
+                version.description(),
+                EvaluatorReferenceSource.PROJECT,
+                version.id().toString(),
+                version.contentDigest(),
+                EvaluatorReferenceContentState.AVAILABLE,
+                version.entries().size(),
+                promptSelection.size(),
+                false,
+                promptSelection
+            ),
+            applicabilityMatches
         );
     }
 
     private static boolean matches(
         String searchable,
-        DictionaryEntry entry
+        DictionaryEntry entry,
+        List<ReferenceMatchField> fields
     ) {
-        return searchable.contains(normalized(entry.term()))
-            || entry.value() != null
-            && searchable.contains(normalized(entry.value()));
+        return fields.stream().anyMatch(field -> switch (field) {
+            case TERM -> searchable.contains(normalized(entry.term()));
+            case VALUE -> entry.value() != null
+                && searchable.contains(normalized(entry.value()));
+            case NOTE -> entry.note() != null
+                && searchable.contains(normalized(entry.note()));
+        });
     }
 
     private static String normalized(String value) {
@@ -160,12 +269,22 @@ public final class PushEvaluatorProjectReferenceResolver {
 
     public record ReferenceKey(
         ReferenceType type,
-        UUID versionId
+        UUID versionId,
+        List<UUID> entryIds
     ) {
 
         public ReferenceKey {
             type = Objects.requireNonNull(type, "type");
             versionId = Objects.requireNonNull(versionId, "versionId");
+            entryIds = List.copyOf(entryIds == null
+                ? List.of() : entryIds).stream().sorted().toList();
+            if (entryIds.size() > MAX_REFERENCE_ENTRY_SELECTION
+                || entryIds.stream().anyMatch(Objects::isNull)
+                || entryIds.size() != Set.copyOf(entryIds).size()) {
+                throw new IllegalArgumentException(
+                    "Evaluator reference entry selection is invalid"
+                );
+            }
             if (!PushProjectDictionaryContracts.isDictionaryType(type)) {
                 throw new IllegalArgumentException(
                     "Evaluator project reference type is invalid"
@@ -173,22 +292,84 @@ public final class PushEvaluatorProjectReferenceResolver {
             }
         }
 
+        public ReferenceKey(ReferenceType type, UUID versionId) {
+            this(type, versionId, List.of());
+        }
+
         static ReferenceKey from(InputVariable input) {
             return new ReferenceKey(
                 input.referenceType(),
-                input.referenceVersionId()
+                input.referenceVersionId(),
+                input.referenceEntryIds()
+            );
+        }
+
+        static ReferenceKey from(
+            RuntimeConfiguration configuration,
+            InputVariable input
+        ) {
+            Objects.requireNonNull(configuration, "configuration");
+            return from(input);
+        }
+
+        static ReferenceKey from(
+            InputVariable input,
+            ApplicabilityCondition condition
+        ) {
+            Objects.requireNonNull(condition, "condition");
+            return from(input);
+        }
+    }
+
+    public record ApplicabilityMatchKey(
+        ReferenceKey reference,
+        ReferenceMatchProjection projection
+    ) {
+
+        public ApplicabilityMatchKey {
+            reference = Objects.requireNonNull(reference, "reference");
+            projection = Objects.requireNonNull(projection, "projection");
+        }
+
+        static ApplicabilityMatchKey from(
+            InputVariable input,
+            ApplicabilityCondition condition
+        ) {
+            if (condition.operator() != ApplicabilityOperator.MATCHED
+                || condition.referenceMatchProjection() == null) {
+                throw new IllegalArgumentException(
+                    "Projected applicability match key requires projection"
+                );
+            }
+            return new ApplicabilityMatchKey(
+                ReferenceKey.from(input),
+                condition.referenceMatchProjection()
             );
         }
     }
 
     public record ResolvedReferences(
-        Map<ReferenceKey, EvaluatorReferenceMaterial> materials
+        Map<ReferenceKey, EvaluatorReferenceMaterial> materials,
+        Map<ApplicabilityMatchKey, Boolean> applicabilityMatches
     ) {
+
+        public ResolvedReferences(
+            Map<ReferenceKey, EvaluatorReferenceMaterial> materials
+        ) {
+            this(
+                materials,
+                Map.of()
+            );
+        }
 
         public ResolvedReferences {
             materials = Map.copyOf(Objects.requireNonNull(
                 materials,
                 "materials"
+            ));
+            applicabilityMatches = Map.copyOf(Objects.requireNonNull(
+                applicabilityMatches,
+                "applicabilityMatches"
             ));
             if (materials.entrySet().stream().anyMatch(entry ->
                 entry.getKey() == null
@@ -204,10 +385,47 @@ public final class PushEvaluatorProjectReferenceResolver {
                     "Resolved evaluator project references are invalid"
                 );
             }
+            Set<ReferenceKey> matchedReferences = applicabilityMatches
+                .keySet().stream()
+                .map(ApplicabilityMatchKey::reference)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            if (!materials.keySet().containsAll(matchedReferences)
+                || applicabilityMatches.values().stream()
+                .anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException(
+                    "Resolved evaluator applicability matches are invalid"
+                );
+            }
         }
 
         public static ResolvedReferences empty() {
-            return new ResolvedReferences(Map.of());
+            return new ResolvedReferences(Map.of(), Map.of());
+        }
+
+        public boolean applicabilityMatchPresent(ReferenceKey key) {
+            EvaluatorReferenceMaterial material = materials.get(
+                Objects.requireNonNull(key, "key")
+            );
+            if (material == null) {
+                throw new IllegalStateException(
+                    "Exact evaluator applicability reference was not resolved"
+                );
+            }
+            return material.matchPresent();
+        }
+
+        public boolean applicabilityMatchPresent(
+            ApplicabilityMatchKey key
+        ) {
+            Boolean present = applicabilityMatches.get(
+                Objects.requireNonNull(key, "key")
+            );
+            if (present == null) {
+                throw new IllegalStateException(
+                    "Exact projected applicability match was not resolved"
+                );
+            }
+            return present;
         }
 
         public List<EvaluatorReferenceMaterial> forConfiguration(
@@ -231,6 +449,20 @@ public final class PushEvaluatorProjectReferenceResolver {
                     return material;
                 })
                 .toList();
+        }
+    }
+
+    private record ResolvedMaterial(
+        EvaluatorReferenceMaterial material,
+        Map<ReferenceMatchProjection, Boolean> applicabilityMatches
+    ) {
+
+        private ResolvedMaterial {
+            Objects.requireNonNull(material, "material");
+            applicabilityMatches = Map.copyOf(Objects.requireNonNull(
+                applicabilityMatches,
+                "applicabilityMatches"
+            ));
         }
     }
 }

@@ -8,11 +8,11 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationP
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationRepositoryPort;
 import com.svedentsov.qa.pushquality.application.port.identity.PushRecipientHasher;
 import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationStageHandler;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RecipientLeakProbe;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleContext;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleEvidence;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
@@ -51,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -60,8 +61,8 @@ import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationCont
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
 
 /**
- * Full deterministic row evaluation. Raw recipient identifiers exist only inside
- * the parser callback and the redacted in-memory leak probe.
+ * Full deterministic row evaluation. Exact IDs are used for consistency and
+ * grouping, but are not supplied as a separate input to content rules.
  */
 @Service
 public final class PushDeterministicEvaluationService
@@ -72,7 +73,6 @@ public final class PushDeterministicEvaluationService
     private static final long CHECKPOINT_INTERVAL_NANOS =
         CHECKPOINT_INTERVAL.toNanos();
     public static final String EXACT_DUPLICATE_RULE = "EXACT_CONTENT_DUPLICATE";
-    public static final String DUPLICATE_RECIPIENT_RULE = "DUPLICATE_RECIPIENT";
 
     private final PushArtifactStorePort artifacts;
     private final PushCsvParserPort parser;
@@ -268,7 +268,7 @@ public final class PushDeterministicEvaluationService
                     context.runId(),
                     DefaultDataBufferFactory.sharedInstance
                 ),
-                context.columnMapping()
+                context.inputSchema().columnMapping()
             )
             .doOnNext(ignored -> parsed.incrementAndGet())
             .filter(row -> row.rowNumber()
@@ -342,12 +342,18 @@ public final class PushDeterministicEvaluationService
     ) {
         int rowNumber = Math.toIntExact(sourceRow.rowNumber());
         NormalizedContent content = new NormalizedContent(
-            Normalizer.normalize(sourceRow.title(), Normalizer.Form.NFC),
-            Normalizer.normalize(sourceRow.description(), Normalizer.Form.NFC)
+            Normalizer.normalize(sourceRow.pushTitle(), Normalizer.Form.NFC),
+            Normalizer.normalize(sourceRow.pushText(), Normalizer.Form.NFC),
+            PushCandidateInputContract.normalizedOptionalText(
+                sourceRow.insightTitle()
+            ),
+            PushCandidateInputContract.normalizedOptionalText(
+                sourceRow.insightDescription()
+            )
         );
         String userIdHmac = recipientHasher.hash(
             context.projectId(),
-            sourceRow.userId()
+            sourceRow.id()
         );
         UUID originRowId = PushStableIds.forRunRow(
             context.rootRunId(),
@@ -368,7 +374,7 @@ public final class PushDeterministicEvaluationService
             );
             if (!originRowId.equals(correction.originRowId())
                 || !sourceRowId.equals(correction.sourceRowId())
-                || !userIdHmac.equals(correction.userIdHmac())
+                || !Objects.equals(userIdHmac, correction.userIdHmac())
                 || selectedContent.isEmpty()) {
                 throw new StageFailure(
                     "CORRECTED_RUN_SOURCE_BINDING_MISMATCH",
@@ -380,7 +386,7 @@ public final class PushDeterministicEvaluationService
             correctionApplied.set(true);
         }
         String contentHash = PushContentFingerprints.normalizedContentHash(content);
-        if (!corpusRow.userIdHmac().equals(userIdHmac)
+        if (!Objects.equals(corpusRow.userIdHmac(), userIdHmac)
             || !corpusRow.contentHash().equals(contentHash)
             || corpusRow.rowNumber() != rowNumber) {
             throw new StageFailure("EVALUATION_SOURCE_SNAPSHOT_MISMATCH", false);
@@ -400,9 +406,7 @@ public final class PushDeterministicEvaluationService
             originRowId,
             rowNumber,
             userIdHmac,
-            content,
-            context.providerLimits(),
-            new RecipientLeakProbe(sourceRow.userId())
+            content
         );
         List<RuleFinding> findings = new ArrayList<>(
             ruleEngine.evaluate(ruleContext)
@@ -429,7 +433,6 @@ public final class PushDeterministicEvaluationService
             findings,
             PushSoftDimensionCalculator.calculate(
                 content,
-                context.providerLimits(),
                 findings
             ),
             false
@@ -468,10 +471,7 @@ public final class PushDeterministicEvaluationService
             findings,
             decision,
             duplicateSignal,
-            ContentMeasurements.measure(
-                content,
-                context.providerLimits()
-            ),
+            ContentMeasurements.measure(content),
             context.startedAt()
         );
         return new EvaluatedRow(
@@ -528,9 +528,6 @@ public final class PushDeterministicEvaluationService
                 versions.modelCapabilityProfileVersion(),
                 versions.modelFingerprint(),
                 semantic.approvalId(),
-                semantic.campaignType(),
-                semantic.locale(),
-                semantic.platformProfileVersion(),
                 semantic.retentionDeadline(),
                 semantic.cachePolicy(),
                 PushSemanticBatchAccess.EvaluationSubjectType
@@ -627,7 +624,7 @@ public final class PushDeterministicEvaluationService
         EvaluationContext context,
         RowDuplicateSignal signal
     ) {
-        List<RuleFinding> findings = new ArrayList<>(2);
+        List<RuleFinding> findings = new ArrayList<>(1);
         if (signal.exactDuplicate()) {
             findings.add(new RuleFinding(
                 EXACT_DUPLICATE_RULE,
@@ -651,34 +648,6 @@ public final class PushDeterministicEvaluationService
                 )
             ));
         }
-        if (signal.duplicateRecipient()) {
-            boolean hardGate = context.duplicateRecipientHardGate();
-            findings.add(new RuleFinding(
-                DUPLICATE_RECIPIENT_RULE,
-                PushExactDuplicateAnalyzer.VERSION,
-                hardGate ? Severity.CRITICAL : Severity.MEDIUM,
-                hardGate,
-                false,
-                List.of(new RuleEvidence(
-                    ContentField.ROW,
-                    0,
-                    0,
-                    signal.recipientGroupFingerprint()
-                )),
-                Map.of(
-                    "groupFingerprint",
-                    signal.recipientGroupFingerprint(),
-                    "groupSize",
-                    signal.recipientGroupSize(),
-                    "policy",
-                    hardGate
-                        ? "ONE_ROW_PER_RECIPIENT"
-                        : "ALLOW_MULTIPLE",
-                    "analysisVersion",
-                    PushExactDuplicateAnalyzer.VERSION
-                )
-            ));
-        }
         return List.copyOf(findings);
     }
 
@@ -689,20 +658,12 @@ public final class PushDeterministicEvaluationService
         if (PushUnicodeIntegrityRule.CODE.equals(ruleCode)) {
             return "UNICODE";
         }
-        if (PushProviderHardLimitRule.CODE.equals(ruleCode)
-            || PushProviderSafeZoneRule.CODE.equals(ruleCode)) {
-            return "PROVIDER_LIMIT";
-        }
-        if (PushRecipientIdLeakageRule.CODE.equals(ruleCode)) {
-            return "RECIPIENT_ID";
-        }
         if (PushConfirmedPiiRule.CODE.equals(ruleCode)
             || PushPiiCandidateRule.CODE.equals(ruleCode)
             || PushSecretExposureRule.CODE.equals(ruleCode)) {
             return "PRIVACY";
         }
-        if (EXACT_DUPLICATE_RULE.equals(ruleCode)
-            || DUPLICATE_RECIPIENT_RULE.equals(ruleCode)) {
+        if (EXACT_DUPLICATE_RULE.equals(ruleCode)) {
             return "DUPLICATE";
         }
         return "OTHER";

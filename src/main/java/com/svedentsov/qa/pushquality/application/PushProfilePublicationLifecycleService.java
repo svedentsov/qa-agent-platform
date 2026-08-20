@@ -6,6 +6,8 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDra
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileFamilySummary;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersionDetail;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ExpectedEvaluatorHead;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishExactSuccessorCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
@@ -20,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -187,7 +190,8 @@ public class PushProfilePublicationLifecycleService {
                             selection
                                 .evaluatorVersionId(),
                             java.util.Map.of(),
-                            selection.referenceBindings()
+                            selection.referenceBindings(),
+                            selection.referenceEntryBindings()
                         ))
                         .toList();
                     return evaluatorVersions.resolve(
@@ -249,6 +253,166 @@ public class PushProfilePublicationLifecycleService {
                 }));
     }
 
+    @Transactional
+    public Mono<ProfileVersion> publishExactSuccessorAndMakeDefault(
+        UUID projectId,
+        UUID draftId,
+        String ifMatch,
+        String idempotencyKey,
+        UUID expectedSourceProfileId,
+        int expectedSourceVersion,
+        String expectedSourceSnapshotDigest,
+        boolean expectedSourceDefault,
+        int expectedTargetVersion,
+        int expectedActiveEvaluatorCount,
+        String expectedActiveEvaluatorCatalogDigest,
+        List<ExpectedEvaluatorHeadInput> expectedActiveEvaluatorHeads
+    ) {
+        Objects.requireNonNull(draftId, "draftId");
+        if (!expectedSourceDefault) {
+            return Mono.error(new PushQualityFailure(
+                FailureKind.BAD_REQUEST,
+                "PROFILE_EXACT_SUCCESSOR_DEFAULT_SOURCE_REQUIRED"
+            ));
+        }
+        long expectedRevision = revision(ifMatch);
+        String keyHash = idempotencyHash(idempotencyKey);
+        final List<ExpectedEvaluatorHead> heads;
+        try {
+            heads = List.copyOf(Objects.requireNonNull(
+                expectedActiveEvaluatorHeads,
+                "expectedActiveEvaluatorHeads"
+            )).stream().map(head -> new ExpectedEvaluatorHead(
+                head.evaluatorCode(),
+                head.evaluatorVersionId(),
+                head.policyVersion()
+            )).sorted(java.util.Comparator.comparing(
+                ExpectedEvaluatorHead::evaluatorCode
+            )).toList();
+        } catch (IllegalArgumentException | NullPointerException error) {
+            return Mono.error(new PushQualityFailure(
+                FailureKind.BAD_REQUEST,
+                "PROFILE_EXACT_SUCCESSOR_REQUEST_INVALID",
+                error
+            ));
+        }
+        return authorizePublish(projectId)
+            .flatMap(identity -> requireDraft(projectId, draftId)
+                .flatMap(draft -> {
+                    if (draft.revision() != expectedRevision) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.PRECONDITION_FAILED,
+                            "PROFILE_DRAFT_VERSION_CONFLICT"
+                        ));
+                    }
+                    var requestedBindings = draft.form()
+                        .evaluatorBindings().stream()
+                        .map(selection -> new
+                            PushEvaluatorProfileBindingResolver
+                                .RequestedBinding(
+                            selection.evaluatorCode(),
+                            selection.evaluatorVersionId(),
+                            java.util.Map.of(),
+                            selection.referenceBindings(),
+                            selection.referenceEntryBindings()
+                        ))
+                        .toList();
+                    return evaluatorVersions.resolve(
+                        projectId,
+                        draft,
+                        actor(identity)
+                    ).map(versions -> compiler.compile(
+                        draft,
+                        versions
+                    )).onErrorMap(
+                        IllegalStateException.class,
+                        error -> invalidGlobalPublicationStage(
+                            "PROFILE_GLOBAL_BINDING_RESOLUTION_INVALID",
+                            error
+                        )
+                    ).flatMap(snapshot -> {
+                        final PublishExactSuccessorCommand command;
+                        try {
+                            command = new PublishExactSuccessorCommand(
+                                projectId,
+                                draftId,
+                                expectedRevision,
+                                snapshot,
+                                expectedSourceProfileId,
+                                expectedSourceVersion,
+                                expectedSourceSnapshotDigest,
+                                expectedSourceDefault,
+                                expectedTargetVersion,
+                                expectedActiveEvaluatorCount,
+                                expectedActiveEvaluatorCatalogDigest,
+                                heads,
+                                keyHash,
+                                PushProfilePublicationCompiler.fingerprint(
+                                    "PUBLISH_EXACT_SUCCESSOR_AND_DEFAULT",
+                                    projectId.toString(),
+                                    draftId.toString(),
+                                    Long.toString(expectedRevision),
+                                    String.valueOf(expectedSourceProfileId),
+                                    Integer.toString(expectedSourceVersion),
+                                    String.valueOf(
+                                        expectedSourceSnapshotDigest
+                                    ),
+                                    Boolean.toString(
+                                        expectedSourceDefault
+                                    ),
+                                    Integer.toString(expectedTargetVersion),
+                                    Integer.toString(
+                                        expectedActiveEvaluatorCount
+                                    ),
+                                    String.valueOf(
+                                        expectedActiveEvaluatorCatalogDigest
+                                    ),
+                                    exactEvaluatorHeadsFingerprint(heads),
+                                    snapshot.snapshotFingerprint()
+                                ),
+                                actor(identity),
+                                clock.instant()
+                            );
+                        } catch (IllegalArgumentException
+                            | NullPointerException error) {
+                            return Mono.error(new PushQualityFailure(
+                                FailureKind.BAD_REQUEST,
+                                "PROFILE_EXACT_SUCCESSOR_REQUEST_INVALID",
+                                error
+                            ));
+                        }
+                        return lifecycle
+                            .publishExactSuccessorAndMakeDefault(command)
+                            .onErrorMap(
+                                IllegalStateException.class,
+                                error -> invalidGlobalPublicationStage(
+                                    "PROFILE_GLOBAL_SNAPSHOT_PERSISTENCE_INVALID",
+                                    error
+                                )
+                            );
+                    }).flatMap(version -> evaluatorPublications
+                        .publishBindings(
+                            projectId,
+                            version.profileId(),
+                            version.version(),
+                            requestedBindings
+                        )
+                        .onErrorMap(
+                            IllegalStateException.class,
+                            error -> invalidGlobalPublicationStage(
+                                "PROFILE_GLOBAL_EVALUATOR_PUBLICATION_INVALID",
+                                error
+                            )
+                        )
+                        .then(evaluatorDefaults.selectIfNeeded(
+                            projectId,
+                            version.profileId(),
+                            version.version()
+                        ))
+                        .thenReturn(version));
+                }));
+    }
+
     private static PushQualityFailure invalidGlobalPublicationStage(
         String code,
         IllegalStateException error
@@ -275,6 +439,23 @@ public class PushProfilePublicationLifecycleService {
             FailureKind.UNPROCESSABLE_ENTITY,
             diagnosticCode,
             error
+        );
+    }
+
+    private static String exactEvaluatorHeadsFingerprint(
+        List<ExpectedEvaluatorHead> heads
+    ) {
+        return PushProfilePublicationCompiler.fingerprint(
+            heads.stream()
+                .sorted(java.util.Comparator.comparing(
+                    ExpectedEvaluatorHead::evaluatorCode
+                ))
+                .flatMap(head -> java.util.stream.Stream.of(
+                    head.evaluatorCode(),
+                    head.evaluatorVersionId().toString(),
+                    head.policyVersion()
+                ))
+                .toArray(String[]::new)
         );
     }
 
@@ -466,5 +647,12 @@ public class PushProfilePublicationLifecycleService {
             return identity.username().trim();
         }
         return "unknown";
+    }
+
+    public record ExpectedEvaluatorHeadInput(
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        String policyVersion
+    ) {
     }
 }

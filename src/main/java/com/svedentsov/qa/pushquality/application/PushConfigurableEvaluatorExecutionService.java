@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorExecutionContext.EvaluationCommand;
+import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSharedCallPlanner.SharedCallPlan;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageReceipt.Status;
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.MaterializedStagePlan;
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlannedCall;
@@ -8,8 +9,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.StageP
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.FamilyExpectation;
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.Selection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.AbstainReason;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
@@ -23,14 +22,11 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.Semant
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticFamilyObservation;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticFamilyStatus;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,20 +40,63 @@ import java.util.stream.Collectors;
 @Component
 public final class PushConfigurableEvaluatorExecutionService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(
-        PushConfigurableEvaluatorExecutionService.class
-    );
-
     private final PushSemanticStagePlanner planner;
     private final PushSemanticStageAttemptExecutor attempts;
     private final PushSemanticStageResultReadPort results;
     private final PushSemanticOutputValidator outputs;
     private final PushEvidenceGroundingValidator grounding;
     private final PushConfigurableEvaluatorDeterministicEngine deterministic;
+    private final PushConfigurableEvaluatorSharedCallPlanner sharedCalls;
+    private final PushEvaluatorProgressProjectionPort progress;
     private final Clock clock;
+
+    public PushConfigurableEvaluatorExecutionService(
+        PushSemanticStagePlanner planner,
+        PushSemanticStageAttemptExecutor attempts,
+        PushSemanticStageResultReadPort results,
+        PushSemanticOutputValidator outputs,
+        PushEvidenceGroundingValidator grounding,
+        PushConfigurableEvaluatorDeterministicEngine deterministic,
+        PushEvaluatorProgressProjectionPort progress
+    ) {
+        this(
+            planner,
+            attempts,
+            results,
+            outputs,
+            grounding,
+            deterministic,
+            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
+            progress,
+            Clock.systemUTC()
+        );
+    }
 
     @Autowired
     public PushConfigurableEvaluatorExecutionService(
+        PushSemanticStagePlanner planner,
+        PushSemanticStageAttemptExecutor attempts,
+        PushSemanticStageResultReadPort results,
+        PushSemanticOutputValidator outputs,
+        PushEvidenceGroundingValidator grounding,
+        PushConfigurableEvaluatorDeterministicEngine deterministic,
+        PushConfigurableEvaluatorSharedCallPlanner sharedCalls,
+        PushEvaluatorProgressProjectionPort progress
+    ) {
+        this(
+            planner,
+            attempts,
+            results,
+            outputs,
+            grounding,
+            deterministic,
+            sharedCalls,
+            progress,
+            Clock.systemUTC()
+        );
+    }
+
+    PushConfigurableEvaluatorExecutionService(
         PushSemanticStagePlanner planner,
         PushSemanticStageAttemptExecutor attempts,
         PushSemanticStageResultReadPort results,
@@ -72,6 +111,8 @@ public final class PushConfigurableEvaluatorExecutionService {
             outputs,
             grounding,
             deterministic,
+            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
+            PushEvaluatorProgressProjectionPort.noOp(),
             Clock.systemUTC()
         );
     }
@@ -83,6 +124,31 @@ public final class PushConfigurableEvaluatorExecutionService {
         PushSemanticOutputValidator outputs,
         PushEvidenceGroundingValidator grounding,
         PushConfigurableEvaluatorDeterministicEngine deterministic,
+        PushEvaluatorProgressProjectionPort progress,
+        Clock clock
+    ) {
+        this(
+            planner,
+            attempts,
+            results,
+            outputs,
+            grounding,
+            deterministic,
+            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
+            progress,
+            clock
+        );
+    }
+
+    PushConfigurableEvaluatorExecutionService(
+        PushSemanticStagePlanner planner,
+        PushSemanticStageAttemptExecutor attempts,
+        PushSemanticStageResultReadPort results,
+        PushSemanticOutputValidator outputs,
+        PushEvidenceGroundingValidator grounding,
+        PushConfigurableEvaluatorDeterministicEngine deterministic,
+        PushConfigurableEvaluatorSharedCallPlanner sharedCalls,
+        PushEvaluatorProgressProjectionPort progress,
         Clock clock
     ) {
         this.planner = Objects.requireNonNull(planner, "planner");
@@ -94,6 +160,11 @@ public final class PushConfigurableEvaluatorExecutionService {
             deterministic,
             "deterministic"
         );
+        this.sharedCalls = Objects.requireNonNull(
+            sharedCalls,
+            "sharedCalls"
+        );
+        this.progress = Objects.requireNonNull(progress, "progress");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -155,51 +226,61 @@ public final class PushConfigurableEvaluatorExecutionService {
                     call -> call.items().getFirst().ruleCode(),
                     deterministic::evaluate
                 ));
-        StagePlan plan = planner.planConfigurableEvaluatorStages(
-            PushConfigurableEvaluatorExecutionContext.planningContext(
-                evaluation
-            ),
-            evaluation.item(),
-            modelCalls,
-            requiredBudget,
-            clock.instant()
-        );
-        if (plan.calls().isEmpty()) {
-            return result(
-                selected,
-                plan,
-                List.of(),
-                null,
-                deterministicOutputs,
-                exactAuthority
-            );
-        }
-        return planner.materialize(plan)
-            .flatMap(materialized -> execute(
-                evaluation,
-                materialized
-            ).flatMap(receipts -> result(
-                selected,
-                plan,
-                receipts,
-                null,
-                deterministicOutputs,
-                exactAuthority
-            )))
-            .onErrorResume(error -> {
-                LOGGER.warn(
-                    "Configurable evaluator execution failed",
-                    error
+        return sharedCalls.plan(evaluation, modelCalls)
+            .flatMap(sharedPlan -> {
+                StagePlan plan = planner.planConfigurableEvaluatorStages(
+                    PushConfigurableEvaluatorExecutionContext.planningContext(
+                        evaluation
+                    ),
+                    evaluation.item(),
+                    sharedPlan.calls(),
+                    requiredBudget,
+                    clock.instant()
                 );
-                return result(
-                    selected,
-                    plan,
-                    List.of(),
-                    SemanticFamilyStatus.FAILED,
-                    deterministicOutputs,
-                    exactAuthority
-                );
+                return projectDeterministic(evaluation, deterministicOutputs)
+                    .then(Mono.defer(() -> {
+                if (plan.calls().isEmpty()) {
+                    return result(
+                        selected,
+                        plan,
+                        List.of(),
+                        null,
+                        deterministicOutputs,
+                        exactAuthority,
+                        sharedPlan
+                    );
+                }
+                return planner.materialize(plan)
+                    .flatMap(materialized -> execute(
+                        evaluation,
+                        materialized
+                    ).flatMap(receipts -> result(
+                        selected,
+                        plan,
+                        receipts,
+                        null,
+                        deterministicOutputs,
+                        exactAuthority,
+                        sharedPlan
+                    )));
+                    }));
             });
+    }
+
+    private Mono<Void> projectDeterministic(
+        EvaluationCommand command,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            ConfigurableEvaluatorTaskOutput> deterministicOutputs
+    ) {
+        return Flux.fromIterable(deterministicOutputs.values())
+            .concatMap(output -> progress.project(
+                command.projectId(),
+                command.runId(),
+                command.rowEvaluationId(),
+                output
+            ))
+            .then();
     }
 
     private Mono<List<PushSemanticStageReceipt>> execute(
@@ -223,29 +304,65 @@ public final class PushConfigurableEvaluatorExecutionService {
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             ConfigurableEvaluatorTaskOutput> deterministicOutputs,
-        SemanticAuthority authority
+        SemanticAuthority authority,
+        SharedCallPlan sharedPlan
     ) {
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             PlannedCall> planned = new LinkedHashMap<>();
-        plan.calls().forEach(call -> planned.put(
-            ((ConfigurableEvaluatorTaskInput) call.batchCommand().taskInput())
-                .items().getFirst().ruleCode(),
-            call
-        ));
+        plan.calls().forEach(call -> {
+            ConfigurableEvaluatorTaskInput input =
+                (ConfigurableEvaluatorTaskInput)
+                    call.batchCommand().taskInput();
+            input.items().forEach(item -> {
+                if (planned.put(item.ruleCode(), call) != null) {
+                    throw new IllegalStateException(
+                        "Evaluator rule was planned more than once"
+                    );
+                }
+            });
+        });
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             PushSemanticStageReceipt> receiptsByRule =
+            new LinkedHashMap<>();
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            Mono<ConfigurableEvaluatorTaskOutput>> validatedByRule =
             new LinkedHashMap<>();
         for (int index = 0;
              index < Math.min(plan.calls().size(), receipts.size());
              index++) {
             ConfigurableEvaluatorTaskInput input = (ConfigurableEvaluatorTaskInput)
                 plan.calls().get(index).batchCommand().taskInput();
-            receiptsByRule.put(
-                input.items().getFirst().ruleCode(),
-                receipts.get(index)
-            );
+            PushSemanticStageReceipt receipt = receipts.get(index);
+            Mono<Map<com.svedentsov.qa.pushquality.domain
+                .PushSemanticOutputContracts.EvaluatorRuleCode,
+                ConfigurableEvaluatorTaskOutput>> validated =
+                receipt.status() == Status.STORED
+                    || receipt.status() == Status.REPLAYED
+                    ? validate(input, receipt)
+                        .map(output -> sharedPlan.split(input, output))
+                        .cache()
+                    : null;
+            input.items().forEach(item -> {
+                receiptsByRule.put(item.ruleCode(), receipt);
+                if (validated != null) {
+                    validatedByRule.put(
+                        item.ruleCode(),
+                        validated.map(split -> {
+                            ConfigurableEvaluatorTaskOutput output =
+                                split.get(item.ruleCode());
+                            if (output == null) {
+                                throw new IllegalStateException(
+                                    "Exact evaluator result is unavailable"
+                                );
+                            }
+                            return output;
+                        })
+                    );
+                }
+            });
         }
         List<FamilyExpectation> canonical = selection.expectations().stream()
             .sorted(Comparator.comparing(value ->
@@ -256,8 +373,10 @@ public final class PushConfigurableEvaluatorExecutionService {
                 expectation,
                 planned,
                 receiptsByRule,
+                validatedByRule,
                 materializationFailure,
-                deterministicOutputs
+                deterministicOutputs,
+                sharedPlan
             ))
             .collectList()
             .map(observations -> new EvaluationResult(
@@ -278,10 +397,14 @@ public final class PushConfigurableEvaluatorExecutionService {
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             PushSemanticStageReceipt> receiptsByFamily,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.EvaluatorRuleCode,
+            Mono<ConfigurableEvaluatorTaskOutput>> validatedByRule,
         SemanticFamilyStatus materializationFailure,
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
-            ConfigurableEvaluatorTaskOutput> deterministicOutputs
+            ConfigurableEvaluatorTaskOutput> deterministicOutputs,
+        SharedCallPlan sharedPlan
     ) {
         if (!expectation.callable()) {
             return Mono.just(incomplete(
@@ -294,8 +417,10 @@ public final class PushConfigurableEvaluatorExecutionService {
                 ruleCode,
                 planned.get(ruleCode),
                 receiptsByFamily.get(ruleCode),
+                validatedByRule.get(ruleCode),
                 materializationFailure,
-                deterministicOutputs.get(ruleCode)
+                deterministicOutputs.get(ruleCode),
+                sharedPlan
             ))
             .collectList()
             .map(results -> combine(expectation, results));
@@ -306,8 +431,10 @@ public final class PushConfigurableEvaluatorExecutionService {
             .PushSemanticOutputContracts.EvaluatorRuleCode ruleCode,
         PlannedCall call,
         PushSemanticStageReceipt receipt,
+        Mono<ConfigurableEvaluatorTaskOutput> validatedOutput,
         SemanticFamilyStatus materializationFailure,
-        ConfigurableEvaluatorTaskOutput deterministicOutput
+        ConfigurableEvaluatorTaskOutput deterministicOutput,
+        SharedCallPlan sharedPlan
     ) {
         if (deterministicOutput != null) {
             return Mono.just(new RuleResult(
@@ -323,8 +450,7 @@ public final class PushConfigurableEvaluatorExecutionService {
                 null
             ));
         }
-        ConfigurableEvaluatorTaskInput input = (ConfigurableEvaluatorTaskInput)
-            call.batchCommand().taskInput();
+        ConfigurableEvaluatorTaskInput input = sharedPlan.sourceCall(ruleCode);
         if (materializationFailure != null) {
             return Mono.just(failedRuleResult(
                 input,
@@ -344,7 +470,13 @@ public final class PushConfigurableEvaluatorExecutionService {
                 failureStatus(receipt.failureCode())
             ));
         }
-        return validate(input, receipt)
+        if (validatedOutput == null) {
+            return Mono.just(failedRuleResult(
+                input,
+                SemanticFamilyStatus.INVALID_OUTPUT
+            ));
+        }
+        return validatedOutput
             .map(output -> new RuleResult(
                 ruleCode,
                 SemanticFamilyStatus.COMPLETED,
@@ -412,7 +544,7 @@ public final class PushConfigurableEvaluatorExecutionService {
             ))
             .map(grounding::validate)
             .map(grounded -> (ConfigurableEvaluatorTaskOutput)
-                grounded.validated().output())
+                grounded.output())
             .map(output -> output instanceof ConfigurableEvaluatorOutput categorical
                 ? PushConfigurableEvaluatorResultNormalizer.normalize(
                     input,
@@ -436,48 +568,6 @@ public final class PushConfigurableEvaluatorExecutionService {
                 representativeFailure(ruleResults)
             );
         }
-        ConfigurableEvaluatorTaskOutput first = completed.getFirst();
-        ConfigurableEvaluatorTaskOutput combined;
-        if (first instanceof ConfigurableEvaluatorOutput) {
-            List<com.svedentsov.qa.pushquality.domain
-                .PushSemanticOutputContracts.ConfigurableEvaluatorResult>
-                combinedResults = new ArrayList<>();
-            completed.forEach(output -> {
-                if (!(output instanceof ConfigurableEvaluatorOutput categorical)) {
-                    throw new IllegalArgumentException(
-                        "Evaluator family cannot mix output contracts"
-                    );
-                }
-                combinedResults.addAll(categorical.results());
-            });
-            combined = new ConfigurableEvaluatorOutput(
-                first.schemaVersion(),
-                expectation.family(),
-                first.evaluatorVersion(),
-                combinedResults
-            );
-        } else if (first instanceof ConfigurableEvaluatorScoreOutput) {
-            List<ConfigurableEvaluatorScoreResult> combinedResults =
-                new ArrayList<>();
-            completed.forEach(output -> {
-                if (!(output instanceof ConfigurableEvaluatorScoreOutput numeric)) {
-                    throw new IllegalArgumentException(
-                        "Evaluator family cannot mix output contracts"
-                    );
-                }
-                combinedResults.addAll(numeric.results());
-            });
-            combined = new ConfigurableEvaluatorScoreOutput(
-                first.schemaVersion(),
-                expectation.family(),
-                first.evaluatorVersion(),
-                combinedResults
-            );
-        } else {
-            throw new IllegalArgumentException(
-                "Unsupported configurable evaluator output contract"
-            );
-        }
         Map<com.svedentsov.qa.pushquality.domain
             .PushSemanticOutputContracts.EvaluatorRuleCode,
             SemanticFamilyStatus> ruleStatuses = ruleResults.stream()
@@ -489,7 +579,7 @@ public final class PushConfigurableEvaluatorExecutionService {
             expectation.family(),
             expectation.ruleCodes(),
             SemanticFamilyStatus.COMPLETED,
-            combined,
+            completed,
             ruleStatuses
         );
     }

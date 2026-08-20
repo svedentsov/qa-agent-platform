@@ -16,6 +16,12 @@ public interface PushEvaluatorExecutionHistoryPort {
 
     Flux<ExecutionSummary> list(ExecutionQuery query);
 
+    /**
+     * Bounded fleet projection used by the evaluator matrix. Implementations
+     * must load all evaluator/run cells in one query, never one query per row.
+     */
+    Flux<ExecutionSummary> listFleet(FleetExecutionQuery query);
+
     Mono<ExecutionSummary> find(
         UUID projectId,
         String evaluatorCode,
@@ -39,6 +45,7 @@ public interface PushEvaluatorExecutionHistoryPort {
         String evaluatorCode,
         Integer evaluatorVersion,
         String status,
+        String runScope,
         UUID profileId,
         UUID runId,
         Instant from,
@@ -47,5 +54,29 @@ public interface PushEvaluatorExecutionHistoryPort {
         UUID cursorRunId,
         int limit
     ) {
+    }
+
+    record FleetExecutionQuery(
+        UUID projectId,
+        Instant from,
+        Instant asOf,
+        String runScope,
+        int columnLimit,
+        int resultLimit
+    ) {
+        public FleetExecutionQuery {
+            if (projectId == null || from == null || asOf == null
+                || !from.isBefore(asOf)) {
+                throw new IllegalArgumentException(
+                    "Fleet execution window is invalid"
+                );
+            }
+            if (columnLimit < 1 || columnLimit > 32
+                || resultLimit < columnLimit || resultLimit > 50_000) {
+                throw new IllegalArgumentException(
+                    "Fleet execution bounds are invalid"
+                );
+            }
+        }
     }
 }

@@ -17,6 +17,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.Evaluato
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceContentState;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.EvaluationApplicability;
+import com.svedentsov.qa.pushquality.domain.PushCampaignContextContracts;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -157,15 +158,21 @@ public final class PushConfigurableEvaluatorSelector {
             .filter(input -> input.required()
                 && input.source() == InputSource.PROJECT_REFERENCE)
             .map(input -> references.materials().get(
-                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
-                    input.referenceType(),
-                    input.referenceVersionId()
+                PushEvaluatorProjectReferenceResolver.ReferenceKey.from(
+                    input
                 )
             ))
             .anyMatch(material -> material == null
                 || material.contentState()
                 != EvaluatorReferenceContentState.AVAILABLE);
         if (requiredReferenceUnavailable) {
+            return false;
+        }
+        boolean requiredInputUnavailable = configuration.inputs().stream()
+            .filter(input -> input.required()
+                && input.source() != InputSource.PROJECT_REFERENCE)
+            .anyMatch(input -> !requiredInputAvailable(input, content));
+        if (requiredInputUnavailable) {
             return false;
         }
         if (configuration.applicabilityPolicy() == null) {
@@ -185,6 +192,36 @@ public final class PushConfigurableEvaluatorSelector {
             ));
     }
 
+    private static boolean requiredInputAvailable(
+        InputVariable input,
+        SemanticContentItem content
+    ) {
+        String value = switch (input.source()) {
+            case TITLE -> content.title();
+            case DESCRIPTION -> content.description();
+            case INSIGHT_TITLE -> content.insightTitle();
+            case INSIGHT_DESCRIPTION -> content.insightDescription();
+            case CAMPAIGN_CONTEXT -> content.campaignContext();
+            case PROJECT_REFERENCE -> throw new IllegalStateException(
+                "Project reference availability is handled separately"
+            );
+        };
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        if (input.source() != InputSource.CAMPAIGN_CONTEXT) {
+            return true;
+        }
+        // A required free-form campaign context cannot prove that the exact
+        // evaluator inputs exist. Fail closed before creating a provider call.
+        return input.inputSchemaVersion() != null
+            && PushCampaignContextContracts.valid(
+                input.inputSchemaVersion(),
+                input.requiredJsonPointers(),
+                value
+            );
+    }
+
     private static boolean matches(
         InputVariable input,
         ApplicabilityCondition condition,
@@ -193,9 +230,8 @@ public final class PushConfigurableEvaluatorSelector {
     ) {
         if (input.source() == InputSource.PROJECT_REFERENCE) {
             EvaluatorReferenceMaterial material = references.materials().get(
-                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
-                    input.referenceType(),
-                    input.referenceVersionId()
+                PushEvaluatorProjectReferenceResolver.ReferenceKey.from(
+                    input
                 )
             );
             return material != null
@@ -203,19 +239,24 @@ public final class PushConfigurableEvaluatorSelector {
                 == EvaluatorReferenceContentState.AVAILABLE
                 && switch (condition.operator()) {
                     case PRESENT -> true;
-                    // A reference match narrows the material exposed to the
-                    // evaluator; it must not suppress the evaluator itself.
-                    // No match is a valid, scoreable observation (usually a
-                    // fully compliant result), not NOT_APPLICABLE.
-                    case MATCHED -> true;
+                    case MATCHED -> condition.referenceMatchProjection()
+                        == null
+                        ? material.matchPresent()
+                        : references.applicabilityMatchPresent(
+                            PushEvaluatorProjectReferenceResolver
+                                .ApplicabilityMatchKey.from(
+                                    input,
+                                    condition
+                                )
+                        );
                     case EQUALS, ONE_OF -> false;
                 };
         }
         String value = switch (input.source()) {
             case TITLE -> content.title();
             case DESCRIPTION -> content.description();
-            case LOCALE -> content.locale();
-            case CAMPAIGN_TYPE -> content.campaignType();
+            case INSIGHT_TITLE -> content.insightTitle();
+            case INSIGHT_DESCRIPTION -> content.insightDescription();
             case CAMPAIGN_CONTEXT -> content.campaignContext();
             case PROJECT_REFERENCE -> throw new IllegalStateException(
                 "Project reference applicability handled separately"

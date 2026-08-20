@@ -8,7 +8,6 @@ import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.Referenc
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -26,7 +25,8 @@ public final class PushGlobalEvaluatorBindingConfiguration {
 
     public static RuntimeConfiguration bind(
         StoredGlobalEvaluatorVersion version,
-        Map<ReferenceType, UUID> referenceBindings
+        Map<ReferenceType, UUID> referenceBindings,
+        Map<ReferenceType, java.util.List<UUID>> referenceEntryBindings
     ) {
         StoredGlobalEvaluatorVersion stored = Objects.requireNonNull(
             version,
@@ -35,6 +35,18 @@ public final class PushGlobalEvaluatorBindingConfiguration {
         Map<ReferenceType, UUID> references = Map.copyOf(
             Objects.requireNonNull(referenceBindings, "referenceBindings")
         );
+        Map<ReferenceType, java.util.List<UUID>> entries = Map.copyOf(
+            Objects.requireNonNull(
+                referenceEntryBindings,
+                "referenceEntryBindings"
+            )
+        );
+        if (!references.keySet().containsAll(entries.keySet())) {
+            throw new PushQualityFailure(
+                PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_EVALUATOR_REFERENCE_ENTRY_BINDINGS_INCOMPLETE"
+            );
+        }
         Set<ReferenceType> required = stored.content()
             .requiredReferenceTypes();
         if (!references.keySet().equals(required)) {
@@ -59,16 +71,29 @@ public final class PushGlobalEvaluatorBindingConfiguration {
                 Comparator.comparing(ReferenceType::name)
             ))
             .forEach(entry -> {
-                String inputName = "reference_" + entry.getKey().name()
-                    .toLowerCase(Locale.ROOT);
-                inputs.add(new InputVariable(
+                String inputName = InputVariable
+                    .projectReferenceBindingName(entry.getKey());
+                inputs.add(InputVariable.selectedProjectReference(
                     inputName,
-                    InputSource.PROJECT_REFERENCE,
                     true,
                     entry.getKey(),
-                    entry.getValue()
+                    entry.getValue(),
+                    entries.getOrDefault(entry.getKey(), java.util.List.of())
                 ));
             });
+        if (runtime.applicabilityPolicy() != null) {
+            Set<String> boundInputNames = inputs.stream()
+                .map(InputVariable::name)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            if (runtime.applicabilityPolicy().conditions().stream()
+                .anyMatch(condition -> !boundInputNames.contains(
+                    condition.inputName()
+                ))) {
+                throw new IllegalStateException(
+                    "Global evaluator applicability requires an unbound project reference"
+                );
+            }
+        }
         return new RuntimeConfiguration(
             runtime.configurationVersion(),
             runtime.mechanism(),
@@ -78,5 +103,12 @@ public final class PushGlobalEvaluatorBindingConfiguration {
             runtime.applicabilityPolicy(),
             runtime.deterministicConfiguration()
         );
+    }
+
+    public static RuntimeConfiguration bind(
+        StoredGlobalEvaluatorVersion version,
+        Map<ReferenceType, UUID> referenceBindings
+    ) {
+        return bind(version, referenceBindings, Map.of());
     }
 }

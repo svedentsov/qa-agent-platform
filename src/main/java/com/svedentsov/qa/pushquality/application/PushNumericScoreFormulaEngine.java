@@ -154,8 +154,11 @@ public final class PushNumericScoreFormulaEngine {
         Map<String, EvaluatorWeight> weights = new LinkedHashMap<>();
         formula.definition().evaluatorWeights().forEach(binding ->
             weights.put(binding.evaluatorCode(), binding));
+        List<EvaluatorResultEnvelope> formulaResults = results.stream()
+            .filter(result -> weights.containsKey(result.evaluatorCode()))
+            .toList();
         Map<String, List<EvaluatorResultEnvelope>> byGroup = new HashMap<>();
-        results.forEach(result -> byGroup.computeIfAbsent(
+        formulaResults.forEach(result -> byGroup.computeIfAbsent(
             weights.get(result.evaluatorCode()).groupId(),
             ignored -> new ArrayList<>()
         ).add(result));
@@ -175,7 +178,7 @@ public final class PushNumericScoreFormulaEngine {
         BigDecimal applicableWeight = BigDecimal.ZERO;
         BigDecimal completedWeight = BigDecimal.ZERO;
         BigDecimal notApplicableWeight = BigDecimal.ZERO;
-        for (EvaluatorResultEnvelope result : results) {
+        for (EvaluatorResultEnvelope result : formulaResults) {
             EvaluatorWeight binding = weights.get(result.evaluatorCode());
             ScoreGroup group = group(formula, binding.groupId());
             BigDecimal configured = configuredWeight(group, binding);
@@ -230,7 +233,7 @@ public final class PushNumericScoreFormulaEngine {
             ? band(formula, score).bandCode()
             : null;
         List<EvaluatorContribution> contributions = contributions(
-            results,
+            formulaResults,
             formula,
             weights,
             groupCalculations,
@@ -277,16 +280,22 @@ public final class PushNumericScoreFormulaEngine {
         List<EvaluatorResultEnvelope> results = List.copyOf(
             Objects.requireNonNull(evaluatorResults, "evaluatorResults")
         );
-        if (!results.stream().map(EvaluatorResultEnvelope::evaluatorCode)
-            .collect(java.util.stream.Collectors.toSet())
-            .equals(contributions.keySet())) {
+        Set<String> resultCodes = results.stream()
+            .map(EvaluatorResultEnvelope::evaluatorCode)
+            .collect(java.util.stream.Collectors.toSet());
+        if (!resultCodes.containsAll(contributions.keySet())) {
             throw new IllegalArgumentException(
-                "formula contributions must cover exact evaluator results"
+                "formula contributions reference missing evaluator results"
             );
         }
-        return results.stream().map(result -> result.withFormulaContribution(
-            contributions.get(result.evaluatorCode())
-        )).toList();
+        return results.stream().map(result -> {
+            EvaluatorContribution contribution = contributions.get(
+                result.evaluatorCode()
+            );
+            return contribution == null
+                ? result
+                : result.withFormulaContribution(contribution);
+        }).toList();
     }
 
     /**
@@ -655,11 +664,8 @@ public final class PushNumericScoreFormulaEngine {
                 );
             }
         });
-        if (!expected.equals(results.keySet())) {
-            throw new IllegalArgumentException(
-                "formula evaluator coverage must be exact"
-            );
-        }
+        // Selected evaluators outside the formula are advisory: they execute
+        // and remain visible, but do not affect score or formula coverage.
     }
 
     private static ScoreGroup group(

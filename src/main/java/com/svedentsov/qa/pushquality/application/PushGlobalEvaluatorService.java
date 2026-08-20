@@ -6,9 +6,11 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.ActivateGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.AppendGlobalEvaluatorVersionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.CreateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.DeleteGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.MoveGlobalEvaluatorLabelCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.UpdateGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
@@ -37,6 +39,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,6 +59,9 @@ import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.
 @Service
 public final class PushGlobalEvaluatorService {
 
+    private static final Set<String> ROW_SCOPE_UNSUPPORTED_EVALUATORS = Set.of(
+        "TOV_CULTURAL_REFERENCE_FREQUENCY"
+    );
     private static final Pattern ETAG = Pattern.compile(
         "\"push-global-evaluator-([A-Z][A-Z0-9_]{1,119})"
             + "-([1-9][0-9]*)\""
@@ -126,6 +132,7 @@ public final class PushGlobalEvaluatorService {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(content, "content");
         requireSupportedRuntime(runtimeConfiguration);
+        requireWritablePromptComposition(content, runtimeConfiguration);
         return authorize().then(Mono.fromSupplier(() -> compile(
             code,
             content,
@@ -190,6 +197,7 @@ public final class PushGlobalEvaluatorService {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(modelConfiguration, "modelConfiguration");
         requireSupportedRuntime(runtimeConfiguration);
+        requireWritablePromptComposition(content, runtimeConfiguration);
         CompiledGlobalEvaluator compiled = compile(
             code,
             content,
@@ -271,6 +279,12 @@ public final class PushGlobalEvaluatorService {
         String code = evaluatorCode(evaluatorCode);
         long revision = revision(code, ifMatch);
         Objects.requireNonNull(versionId, "versionId");
+        if (ROW_SCOPE_UNSUPPORTED_EVALUATORS.contains(code)) {
+            throw new PushQualityFailure(
+                UNPROCESSABLE_ENTITY,
+                "PUSH_GLOBAL_EVALUATOR_ROW_SCOPE_UNSUPPORTED"
+            );
+        }
         Instant now = clock.instant();
         return authorizedIdentity().flatMap(identity -> evaluators.activate(
                 new ActivateGlobalEvaluatorDefinitionCommand(
@@ -286,6 +300,45 @@ public final class PushGlobalEvaluatorService {
                 "PUSH_GLOBAL_EVALUATOR_ACTIVATION_CONFLICT"
             )))
             .then(detailAuthorized(code));
+    }
+
+    public Mono<GlobalEvaluatorDetail> updateDefinition(
+        String evaluatorCode,
+        String label,
+        String description,
+        String ifMatch
+    ) {
+        String code = evaluatorCode(evaluatorCode);
+        long revision = revision(code, ifMatch);
+        Instant now = clock.instant();
+        return authorizedIdentity().flatMap(identity -> evaluators
+                .updateDefinition(new UpdateGlobalEvaluatorDefinitionCommand(
+                    code,
+                    revision,
+                    label,
+                    description,
+                    actor(identity),
+                    now
+                )))
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                PRECONDITION_FAILED,
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
+            )))
+            .then(detailAuthorized(code));
+    }
+
+    public Mono<String> deleteDefinition(
+        String evaluatorCode,
+        String ifMatch
+    ) {
+        String code = evaluatorCode(evaluatorCode);
+        long revision = revision(code, ifMatch);
+        return authorizedIdentity().then(evaluators.deleteDefinition(
+                new DeleteGlobalEvaluatorDefinitionCommand(
+                    code,
+                    revision
+                )))
+            .thenReturn(code);
     }
 
     private Mono<GlobalEvaluatorDetail> detailAuthorized(String code) {
@@ -325,7 +378,11 @@ public final class PushGlobalEvaluatorService {
             content,
             runtimeConfiguration
         );
-        List<EvaluatorPromptSlotLintIssue> lint = compiler.lint(prompt);
+        List<EvaluatorPromptSlotLintIssue> lint = compiler.lint(
+            prompt,
+            content.requiredReferenceTypes(),
+            runtimeConfiguration
+        );
         byte[] encoded = compiler.encode(prompt);
         try {
             return new CompiledGlobalEvaluator(
@@ -384,6 +441,21 @@ public final class PushGlobalEvaluatorService {
         }
     }
 
+    private static void requireWritablePromptComposition(
+        GlobalEvaluatorContent content,
+        RuntimeConfiguration runtimeConfiguration
+    ) {
+        if (runtimeConfiguration.mechanism() == ExecutionMechanism.LLM
+            && (content.rendererConfiguration() == null
+                || !content.rendererConfiguration()
+                    .linksEveryModelFacingField(content.numeric()))) {
+            throw new PushQualityFailure(
+                UNPROCESSABLE_ENTITY,
+                "PUSH_GLOBAL_EVALUATOR_STRUCTURED_COMPOSITION_REQUIRED"
+            );
+        }
+    }
+
     private static GlobalEvaluatorDefinitionSummary summary(
         StoredGlobalEvaluatorDefinition value
     ) {
@@ -396,6 +468,7 @@ public final class PushGlobalEvaluatorService {
             value.definitionRevision(),
             value.currentVersionId(),
             value.productionVersionId(),
+            value.createdAt(),
             value.updatedAt()
         );
     }

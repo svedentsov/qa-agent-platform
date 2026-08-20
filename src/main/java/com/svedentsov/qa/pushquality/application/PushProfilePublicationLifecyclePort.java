@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.Prof
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishExactSuccessorCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -38,6 +39,10 @@ public interface PushProfilePublicationLifecyclePort {
     );
 
     Mono<ProfileVersion> publish(PublishProfileCommand command);
+
+    Mono<ProfileVersion> publishExactSuccessorAndMakeDefault(
+        PublishExactSuccessorCommand command
+    );
 
     Mono<ProfileVersion> makeDefault(VersionCommand command);
 

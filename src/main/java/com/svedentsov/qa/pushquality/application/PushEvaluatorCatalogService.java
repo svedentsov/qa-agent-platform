@@ -141,7 +141,10 @@ public final class PushEvaluatorCatalogService {
     ) {
         Objects.requireNonNull(query, "query");
         return authorizeRead(projectId)
-            .then(Mono.defer(() -> projectedDefinitions(projectId)
+            .then(Mono.defer(() -> projectedDefinitions(
+                projectId,
+                query.lifecycle()
+            )
                 .collectList()
                 .flatMap(definitions -> usage(projectId)
                     .defaultIfEmpty(UsageProjection.unavailable())
@@ -409,8 +412,15 @@ public final class PushEvaluatorCatalogService {
     }
 
     private reactor.core.publisher.Flux<EvaluatorProjection>
-    projectedDefinitions(UUID projectId) {
+    projectedDefinitions(
+        UUID projectId,
+        PushEvaluatorCatalogQuery.LifecycleScope lifecycle
+    ) {
         return evaluators.listDefinitions()
+            .filter(definition -> matchesLifecycle(
+                definition.lifecycleState(),
+                lifecycle
+            ))
             .concatMap(definition -> optional(
                 definition.currentVersionId() == null
                     ? Mono.empty()
@@ -837,6 +847,19 @@ public final class PushEvaluatorCatalogService {
                 == LifecycleState.DRAFT;
             case ARCHIVED -> value.lifecycleState()
                 == LifecycleState.ARCHIVED;
+            case ALL -> true;
+        };
+    }
+
+    private static boolean matchesLifecycle(
+        LifecycleState state,
+        PushEvaluatorCatalogQuery.LifecycleScope scope
+    ) {
+        return switch (scope) {
+            case CURRENT -> state != LifecycleState.ARCHIVED;
+            case ACTIVE -> state == LifecycleState.ACTIVE;
+            case DRAFT -> state == LifecycleState.DRAFT;
+            case ARCHIVED -> state == LifecycleState.ARCHIVED;
             case ALL -> true;
         };
     }
