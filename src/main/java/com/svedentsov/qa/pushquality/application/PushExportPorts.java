@@ -28,6 +28,8 @@ public final class PushExportPorts {
 
         Mono<ExportRunContext> findCompletedRun(UUID runId);
 
+        Mono<ExportRunContext> findReportableRun(UUID runId);
+
         Mono<List<ExportRow>> loadRowPage(
             UUID projectId,
             UUID runId,
@@ -36,6 +38,21 @@ public final class PushExportPorts {
         );
 
         Mono<List<ExportRow>> loadRowPage(
+            SnapshotSelection selection,
+            int afterRowNumber,
+            int limit
+        );
+
+        Mono<List<com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow>>
+        loadEvaluatorResultRowPage(
+            UUID projectId,
+            UUID runId,
+            int afterRowNumber,
+            int limit
+        );
+
+        Mono<List<com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow>>
+        loadEvaluatorResultRowPage(
             SnapshotSelection selection,
             int afterRowNumber,
             int limit

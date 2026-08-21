@@ -49,7 +49,9 @@ public final class PushDatasetQualityCalculator {
         int predictedFindingCount = 0;
         int expectedFindingCount = 0;
         List<ErrorDetail> errors = new ArrayList<>();
-        boolean redact = purpose == DatasetPurpose.HELD_OUT;
+        boolean redact = purpose == DatasetPurpose.HELD_OUT
+            || purpose == DatasetPurpose.PRODUCTION_MONITORING
+            || purpose == DatasetPurpose.SCREENING;
 
         for (QualityExample example : examples) {
             Prediction prediction = byItem.get(example.itemId());

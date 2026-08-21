@@ -217,13 +217,8 @@ public interface PushQualityAuditPort extends
             attemptId = Objects.requireNonNull(attemptId, "attemptId");
             contentHash = sha256(contentHash, "contentHash");
             reasonReference = validateReasonReference(reasonReference);
-            requireTransition(
-                previousStatus,
-                RowEvaluationStatus.COMPLETED,
-                newStatus,
-                RowEvaluationStatus.QUEUED,
-                contributesToBatchVerdict
-            );
+            requireStartTransition(previousStatus, newStatus,
+                contributesToBatchVerdict);
         }
     }
 
@@ -264,6 +259,22 @@ public interface PushQualityAuditPort extends
                 RowEvaluationStatus.QUEUED,
                 contributesToBatchVerdict
             );
+        }
+    }
+
+    record RowEvaluationCancelled(
+        UUID projectId, UUID runId, UUID rowEvaluationId, UUID commandId,
+        Instant occurredAt, int attemptNumber,
+        RowEvaluationStatus previousStatus, RowEvaluationStatus newStatus,
+        boolean contributesToBatchVerdict
+    ) {
+        public RowEvaluationCancelled {
+            requireRowCoordinates(
+                projectId, runId, rowEvaluationId, commandId, occurredAt
+            );
+            positive(attemptNumber, "attemptNumber");
+            requireCancellationTransition(previousStatus, newStatus,
+                contributesToBatchVerdict);
         }
     }
 

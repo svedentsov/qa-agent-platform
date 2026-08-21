@@ -1,6 +1,5 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
@@ -63,19 +62,15 @@ public final class PushSoftDimensionCalculator {
 
     public static Map<String, BigDecimal> calculate(
         NormalizedContent content,
-        ProviderLimitProfile providerLimits,
         List<RuleFinding> findings
     ) {
         NormalizedContent requiredContent = Objects.requireNonNull(
             content,
             "content"
         );
-        ProviderLimitProfile limits = providerLimits == null
-            ? ProviderLimitProfile.unbounded()
-            : providerLimits;
         Map<String, BigDecimal> scores = perfectScores();
         cap(scores, CLARITY, clarity(requiredContent));
-        cap(scores, BREVITY, brevity(requiredContent, limits));
+        cap(scores, BREVITY, brevity(requiredContent));
         cap(
             scores,
             TITLE_BODY_CONSISTENCY,
@@ -143,24 +138,15 @@ public final class PushSoftDimensionCalculator {
         return score(score);
     }
 
-    private static BigDecimal brevity(
-        NormalizedContent content,
-        ProviderLimitProfile limits
-    ) {
+    private static BigDecimal brevity(NormalizedContent content) {
         int titleLength = PushUnicodeTextMetrics.measure(
             content.title()
         ).graphemes();
         int descriptionLength = PushUnicodeTextMetrics.measure(
             content.description()
         ).graphemes();
-        int titleTarget = target(
-            limits.titleGraphemeSafeMax(),
-            DEFAULT_TITLE_SOFT_MAX
-        );
-        int descriptionTarget = target(
-            limits.descriptionGraphemeSafeMax(),
-            DEFAULT_DESCRIPTION_SOFT_MAX
-        );
+        int titleTarget = DEFAULT_TITLE_SOFT_MAX;
+        int descriptionTarget = DEFAULT_DESCRIPTION_SOFT_MAX;
         long titlePenalty = Math.max(0L, (long) titleLength - titleTarget) * 2;
         long descriptionExcess = Math.max(
             0,
@@ -229,7 +215,6 @@ public final class PushSoftDimensionCalculator {
     private static java.util.Optional<String> dimension(String ruleCode) {
         return switch (Objects.requireNonNull(ruleCode, "ruleCode")) {
             case "UNRESOLVED_PLACEHOLDER", "UNCLEAR_MESSAGE", "AMBIGUOUS_MESSAGE" -> java.util.Optional.of(CLARITY);
-            case "PROVIDER_SAFE_ZONE_EXCEEDED", "PROVIDER_HARD_LIMIT_EXCEEDED" -> java.util.Optional.of(BREVITY);
             case "TITLE_BODY_CONTRADICTION" -> java.util.Optional.of(TITLE_BODY_CONSISTENCY);
             case "TITLE_BODY_REDUNDANCY" -> java.util.Optional.of(TITLE_BODY_COMPLEMENTARITY);
             case "UNICODE_INTEGRITY_VIOLATION", "UNNATURAL_LANGUAGE", "ARTIFICIAL_URGENCY", "MANIPULATIVE_PRESSURE",
@@ -297,10 +282,6 @@ public final class PushSoftDimensionCalculator {
             .filter(codePoint -> Character.getType(codePoint)
                 == Character.OTHER_SYMBOL)
             .count();
-    }
-
-    private static int target(Integer configured, int fallback) {
-        return configured == null ? fallback : configured;
     }
 
     private static void cap(

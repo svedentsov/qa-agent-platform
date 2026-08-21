@@ -14,6 +14,10 @@ public interface PushDatasetTestRunPort {
 
     Mono<DatasetRevision> createRevision(CreateRevisionCommand command);
 
+    Mono<DatasetRevision> attestContamination(
+        ContaminationAttestationCommand command
+    );
+
     Flux<DatasetRevision> listRevisions(UUID projectId, UUID datasetId);
 
     Mono<DatasetRevision> findRevision(
@@ -25,6 +29,10 @@ public interface PushDatasetTestRunPort {
     Flux<RevisionItemSnapshot> loadRevisionItems(UUID revisionId);
 
     Mono<TestRun> createRun(CreateRunCommand command);
+
+    Mono<Void> createExactBinding(ExactEvaluatorBinding binding);
+
+    Mono<ExactEvaluatorBinding> findExactBinding(UUID projectId, UUID runId);
 
     Mono<TestRun> findRun(UUID projectId, UUID runId);
 
@@ -88,6 +96,21 @@ public interface PushDatasetTestRunPort {
     ) {
     }
 
+    record ContaminationAttestationCommand(
+        UUID id,
+        UUID projectId,
+        UUID datasetId,
+        UUID revisionId,
+        ContaminationStatus targetStatus,
+        String reasonCode,
+        String rationale,
+        String actor,
+        String requestHash,
+        String idempotencyKeyHash,
+        Instant now
+    ) {
+    }
+
     record CreateRunCommand(
         UUID id,
         UUID projectId,
@@ -105,6 +128,21 @@ public interface PushDatasetTestRunPort {
         int attempt,
         String actor,
         Instant now
+    ) {
+    }
+
+    record ExactEvaluatorBinding(
+        UUID runId,
+        UUID projectId,
+        UUID datasetId,
+        UUID datasetRevisionId,
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersionNumber,
+        String artifactDigest,
+        String outputSchemaDigest,
+        String bindingFingerprint,
+        Instant createdAt
     ) {
     }
 

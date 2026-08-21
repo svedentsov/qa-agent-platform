@@ -19,7 +19,6 @@ import java.util.Map;
 
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.DESCRIPTION_BUCKET_SET_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.METRIC_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.PROVIDER_MARGIN_BUCKET_SET_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.QUANTILE_METHOD_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.SCORE_BUCKET_SET_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.TITLE_BUCKET_SET_VERSION;
@@ -233,23 +232,6 @@ public final class PushMetricSnapshotAssembler {
                 ),
                 longArray(facts.path("descriptionHistogram")),
                 "CONTENT_MEASUREMENTS_NOT_AVAILABLE"
-            );
-            case "provider_limit_margin_histogram" -> measuredHistogram(
-                definition,
-                identity,
-                populationFingerprint,
-                population,
-                longValue(facts, "providerMarginEvaluated"),
-                PROVIDER_MARGIN_BUCKET_SET_VERSION,
-                List.of(
-                    bucket(null, "0", false, false),
-                    bucket("0", "10", true, false),
-                    bucket("10", "25", true, false),
-                    bucket("25", "50", true, false),
-                    bucket("50", null, true, false)
-                ),
-                longArray(facts.path("providerMarginHistogram")),
-                "PROVIDER_HARD_LIMIT_NOT_CONFIGURED"
             );
             case "exact_duplicate_rate" -> rate(
                 definition,
@@ -861,6 +843,8 @@ public final class PushMetricSnapshotAssembler {
         return switch (status) {
             case "PARTIAL" -> "SEMANTIC_CLUSTERING_PARTIAL";
             case "FAILED" -> "SEMANTIC_CLUSTERING_FAILED";
+            case "NOT_APPLICABLE" ->
+                "SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE";
             case "NOT_CONFIGURED" -> "SEMANTIC_CLUSTERING_NOT_CONFIGURED";
             default -> "SEMANTIC_CLUSTERING_NOT_AVAILABLE";
         };

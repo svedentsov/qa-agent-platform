@@ -127,6 +127,10 @@ public final class PushQualityAuditReceiptBoundary {
             "pushquality.row_evaluation.retry_requested",
             "push_row_evaluation_command"
         ),
+        ROW_EVALUATION_CANCELLED(
+            "pushquality.row_evaluation.cancelled",
+            "push_row_evaluation_command"
+        ),
         ROW_EVALUATION_COMPLETED(
             "pushquality.row_evaluation.completed",
             "push_row_evaluation_attempt"

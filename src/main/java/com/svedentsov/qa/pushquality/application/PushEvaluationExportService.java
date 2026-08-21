@@ -21,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -35,6 +37,7 @@ import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.Operat
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
 
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ANNOTATED_CSV_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushExportContracts.EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.FORMULA_ESCAPE_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.MANIFEST_SCHEMA_VERSION;
 
@@ -42,6 +45,9 @@ import static com.svedentsov.qa.pushquality.domain.PushExportContracts.MANIFEST_
 public final class PushEvaluationExportService {
 
     private static final String EXPORT_NOT_FOUND = "Push Quality export not found";
+    private static final Logger LOG = LoggerFactory.getLogger(
+        PushEvaluationExportService.class
+    );
 
     private final ExportRepository repository;
     private final PushExportSnapshotService snapshots;
@@ -163,6 +169,43 @@ public final class PushEvaluationExportService {
             buffers,
             ExportType.SUMMARY_TEXT
         );
+    }
+
+    public Mono<GeneratedExport> evaluatorResults(
+        UUID runId,
+        SnapshotSelection rowSelection,
+        DataBufferFactory buffers
+    ) {
+        return reportableRun(runId)
+            .flatMap(context -> authorizer.requireProjectAccess(
+                    context.projectId()
+                )
+                .then(sourceAvailable(context.sourceAvailable()))
+                .then(snapshots.loadReportable(context, rowSelection)))
+            .flatMap(snapshot -> reports.fingerprint(
+                    ExportType.EVALUATOR_RESULTS_CSV,
+                    snapshot
+                )
+                .flatMap(fingerprint -> prepareGenerated(
+                    snapshot,
+                    fingerprint,
+                    buffers,
+                    ExportType.EVALUATOR_RESULTS_CSV
+                )))
+            .doOnError(error -> LOG.warn(
+                "Detailed Push Quality export failed, runId={}, failureType={}",
+                runId,
+                error.getClass().getName(),
+                error
+            ))
+            .onErrorMap(
+                PushExportSnapshotChangedException.class,
+                error -> new PushQualityFailure(
+                    FailureKind.CONFLICT,
+                    "Push Quality export snapshot changed; retry",
+                    error
+                )
+            );
     }
 
     private Mono<GeneratedExport> generated(
@@ -412,6 +455,14 @@ public final class PushEvaluationExportService {
             )));
     }
 
+    private Mono<com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext>
+    reportableRun(UUID runId) {
+        return repository.findReportableRun(runId)
+            .switchIfEmpty(Mono.error(new NotFoundException(
+                "Paused or completed Push Quality evaluation not found"
+            )));
+    }
+
     private Mono<GeneratedExport> prepareAnnotated(
         ExportSnapshot snapshot,
         String fingerprint,
@@ -444,6 +495,8 @@ public final class PushEvaluationExportService {
                         snapshot,
                         output
                     );
+                    case EVALUATOR_RESULTS_CSV ->
+                        csvWriter.writeEvaluatorResults(snapshot, output);
                     case SUMMARY_TEXT -> summaryWriter.writeHumanSummary(
                         snapshot,
                         fingerprint,
@@ -461,7 +514,9 @@ public final class PushEvaluationExportService {
         return Mono.usingWhen(
             Mono.just(artifactId),
             ignored -> preparation.flatMap(artifact ->
-                repository.findCompletedRun(runId)
+                (type == ExportType.EVALUATOR_RESULTS_CSV
+                    ? repository.findReportableRun(runId)
+                    : repository.findCompletedRun(runId))
                     .switchIfEmpty(Mono.error(
                         new ExportSourceUnavailableException()
                     ))
@@ -551,6 +606,8 @@ public final class PushEvaluationExportService {
     private static String schemaVersion(ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> ANNOTATED_CSV_SCHEMA_VERSION;
+            case EVALUATOR_RESULTS_CSV ->
+                EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
             case SUMMARY_TEXT -> com.svedentsov.qa.pushquality.domain
                 .PushExportContracts
                 .SUMMARY_TEXT_SCHEMA_VERSION;
@@ -562,6 +619,7 @@ public final class PushEvaluationExportService {
 
     private static String formulaEscapeVersion(ExportType type) {
         return type == ExportType.ANNOTATED_CSV
+            || type == ExportType.EVALUATOR_RESULTS_CSV
             || type == ExportType.CORRECTED_CSV
             ? FORMULA_ESCAPE_VERSION
             : com.svedentsov.qa.pushquality.domain
@@ -572,6 +630,8 @@ public final class PushEvaluationExportService {
     private static String filename(UUID runId, ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> "push-quality-" + runId + "-annotated.csv";
+            case EVALUATOR_RESULTS_CSV ->
+                "push-quality-" + runId + "-evaluator-results.csv";
             case SUMMARY_TEXT -> "push-quality-" + runId + "-summary.txt";
             case CORRECTED_CSV -> "push-quality-" + runId + "-corrected.csv";
         };

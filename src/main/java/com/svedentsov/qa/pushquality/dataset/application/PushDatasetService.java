@@ -59,7 +59,8 @@ public final class PushDatasetService {
 
     public Flux<Dataset> list(UUID projectId) {
         return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-            .thenMany(datasets.listDatasets(projectId));
+            .thenMany(datasets.listDatasets(projectId)
+                .filter(PushDatasetService::externallyVisible));
     }
 
     public Mono<Dataset> get(UUID projectId, UUID datasetId) {
@@ -204,7 +205,9 @@ public final class PushDatasetService {
         UUID runId = UUID.randomUUID();
         return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
             .flatMap(identity -> requireDataset(projectId, datasetId)
-                .filter(dataset -> dataset.purpose() != DatasetPurpose.HELD_OUT)
+                .filter(dataset -> dataset.purpose() != DatasetPurpose.HELD_OUT
+                    && dataset.purpose() != DatasetPurpose.PRODUCTION_MONITORING
+                    && dataset.purpose() != DatasetPurpose.SCREENING)
                 .switchIfEmpty(Mono.error(failure(
                     UNPROCESSABLE_ENTITY,
                     "PUSH_DATASET_HELD_OUT_REQUIRES_TRUSTED_EXECUTION"
@@ -262,6 +265,7 @@ public final class PushDatasetService {
     private Mono<Dataset> requireDataset(UUID projectId, UUID datasetId) {
         if (datasetId == null) return Mono.error(failure(NOT_FOUND, "PUSH_DATASET_NOT_FOUND"));
         return datasets.findDataset(projectId, datasetId)
+            .filter(PushDatasetService::externallyVisible)
             .switchIfEmpty(Mono.error(failure(NOT_FOUND, "PUSH_DATASET_NOT_FOUND")));
     }
 
@@ -272,17 +276,26 @@ public final class PushDatasetService {
     }
 
     private static DatasetItem visible(Dataset dataset, DatasetItem item) {
-        return dataset.purpose() == DatasetPurpose.HELD_OUT ? item.redactOracle() : item;
+        return dataset.purpose() == DatasetPurpose.HELD_OUT
+            || dataset.purpose() == DatasetPurpose.PRODUCTION_MONITORING
+            ? item.redactOracle() : item;
     }
 
     private static CreateDatasetRequest validate(CreateDatasetRequest request) {
         Objects.requireNonNull(request, "request");
         if (request.purpose() == null) throw failure(BAD_REQUEST, "PUSH_DATASET_PURPOSE_REQUIRED");
+        if (request.purpose() == DatasetPurpose.SCREENING) {
+            throw failure(BAD_REQUEST, "PUSH_DATASET_SCREENING_IS_SERVER_OWNED");
+        }
         return new CreateDatasetRequest(
             required(request.name(), 160, "PUSH_DATASET_NAME_INVALID"),
             limited(request.description(), 2000, "PUSH_DATASET_DESCRIPTION_INVALID"),
             request.purpose()
         );
+    }
+
+    private static boolean externallyVisible(Dataset dataset) {
+        return dataset.purpose() != DatasetPurpose.SCREENING;
     }
 
     private static CreateItemRequest validate(CreateItemRequest request) {
@@ -298,12 +311,40 @@ public final class PushDatasetService {
         if (input == null) throw failure(BAD_REQUEST, "PUSH_DATASET_INPUT_REQUIRED");
         String locale = required(input.locale(), 32, "PUSH_DATASET_LOCALE_INVALID");
         if (!LOCALE.matcher(locale).matches()) throw failure(BAD_REQUEST, "PUSH_DATASET_LOCALE_INVALID");
+        String insightTitle = optional(
+            input.insightTitle(),
+            160,
+            "PUSH_DATASET_INSIGHT_TITLE_INVALID"
+        );
+        String insightDescription = optional(
+            input.insightDescription(),
+            2_000,
+            "PUSH_DATASET_INSIGHT_DESCRIPTION_INVALID"
+        );
+        if ((insightTitle == null) != (insightDescription == null)) {
+            throw failure(
+                BAD_REQUEST,
+                "PUSH_DATASET_INSIGHT_PAIR_REQUIRED"
+            );
+        }
         return new PushInput(
             required(input.title(), 200, "PUSH_DATASET_TITLE_INVALID"),
             required(input.body(), 1000, "PUSH_DATASET_BODY_INVALID"),
             locale,
             required(input.platform(), 32, "PUSH_DATASET_PLATFORM_INVALID"),
-            required(input.campaignType(), 64, "PUSH_DATASET_CAMPAIGN_TYPE_INVALID")
+            required(input.campaignType(), 64, "PUSH_DATASET_CAMPAIGN_TYPE_INVALID"),
+            optional(
+                input.id(),
+                128,
+                "PUSH_DATASET_USER_ID_INVALID"
+            ),
+            insightTitle,
+            insightDescription,
+            optional(
+                input.subjectGroupKey(),
+                128,
+                "PUSH_DATASET_SUBJECT_GROUP_KEY_INVALID"
+            )
         );
     }
 
@@ -382,6 +423,11 @@ public final class PushDatasetService {
             throw failure(BAD_REQUEST, code);
         }
         return result;
+    }
+
+    private static String optional(String value, int max, String code) {
+        String result = limited(value, max, code);
+        return result.isEmpty() ? null : result;
     }
 
     private static String clean(String value) {

@@ -25,13 +25,29 @@ public final class PushExportSnapshotService {
         ExportRunContext context,
         List<ExportSelection> selections
     ) {
-        return load(context, selections, null);
+        return load(context, selections, null, false);
     }
 
     public Mono<ExportSnapshot> load(
         ExportRunContext context,
         List<ExportSelection> selections,
         SnapshotSelection rowSelection
+    ) {
+        return load(context, selections, rowSelection, false);
+    }
+
+    public Mono<ExportSnapshot> loadReportable(
+        ExportRunContext context,
+        SnapshotSelection rowSelection
+    ) {
+        return load(context, List.of(), rowSelection, true);
+    }
+
+    private Mono<ExportSnapshot> load(
+        ExportRunContext context,
+        List<ExportSelection> selections,
+        SnapshotSelection rowSelection,
+        boolean reportable
     ) {
         List<ExportSelection> requested = List.copyOf(
             selections == null ? List.of() : selections
@@ -53,9 +69,10 @@ public final class PushExportSnapshotService {
         Mono<List<CorrectedSelection>> corrected = requested.isEmpty()
             ? Mono.just(List.of())
             : repository.validateCorrectedSelections(context, requested);
-        return corrected.flatMap(validated -> repository.findCompletedRun(
-                context.runId()
-            )
+        Mono<ExportRunContext> currentRun = reportable
+            ? repository.findReportableRun(context.runId())
+            : repository.findCompletedRun(context.runId());
+        return corrected.flatMap(validated -> currentRun
             .filter(current -> rowSelection == null
                 ? sameSnapshot(context, current)
                 : sameSourceSnapshot(context, current))
@@ -78,7 +95,7 @@ public final class PushExportSnapshotService {
             && expected.runId().equals(current.runId())
             && expected.sourceSha256().equals(current.sourceSha256())
             && expected.sourceState().equals(current.sourceState())
-            && expected.columnMapping().equals(current.columnMapping())
+            && expected.inputSchema().equals(current.inputSchema())
             && expected.decisionVersion() == current.decisionVersion()
             && expected.totalRows() == current.totalRows()
             && expected.profileVersion() == current.profileVersion()
@@ -95,7 +112,7 @@ public final class PushExportSnapshotService {
             && expected.runId().equals(current.runId())
             && expected.sourceSha256().equals(current.sourceSha256())
             && expected.sourceState().equals(current.sourceState())
-            && expected.columnMapping().equals(current.columnMapping())
+            && expected.inputSchema().equals(current.inputSchema())
             && expected.totalRows() == current.totalRows()
             && expected.profileVersion() == current.profileVersion()
             && expected.configFingerprint().equals(

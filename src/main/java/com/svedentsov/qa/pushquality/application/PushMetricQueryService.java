@@ -274,7 +274,50 @@ public final class PushMetricQueryService {
             from,
             to,
             null
-        );
+                );
+    }
+
+    /**
+     * Resolves a snapshot selection for an export whose run may be paused.
+     *
+     * <p>The regular dashboard selection deliberately requires a completed
+     * run. A paused audit, however, already has an issued snapshot token and
+     * a stable source watermark. Detailed evaluator exports use that token
+     * while their application service separately verifies that the job is
+     * actually paused (or the run is completed). This method only relaxes the
+     * dashboard completion guard; it does not make an actively running audit
+     * exportable.</p>
+     */
+    public Mono<SnapshotSelection> reportableSelection(
+        UUID runId,
+        String snapshotToken,
+        PushEvaluationFilter filter
+    ) {
+        PushEvaluationFilter normalized = filter == null
+            ? PushEvaluationFilter.unfiltered()
+            : filter;
+        return authorizedRun(runId).flatMap(run ->
+            snapshotToken == null || snapshotToken.isBlank()
+                ? reportableSource(run.projectId(), run.id())
+                .map(source -> new SnapshotSelection(
+                    source.projectId(),
+                    source.runId(),
+                    source.decisionVersion(),
+                    source.reviewCutoff(),
+                    source.dataWatermark(),
+                    source.configFingerprint(),
+                    normalized,
+                    normalized.fingerprint(),
+                    normalized.fingerprint(),
+                    source.totalPopulation(),
+                    true
+                ))
+                : reportableSelection(
+                run.projectId(),
+                run.id(),
+                snapshotToken,
+                normalized
+            ));
     }
 
     public Mono<TrendResponse> trends(
@@ -549,6 +592,40 @@ public final class PushMetricQueryService {
             });
     }
 
+    private Mono<SnapshotSelection> reportableSelection(
+        UUID projectId,
+        UUID runId,
+        String rawToken,
+        PushEvaluationFilter filter
+    ) {
+        return token(projectId, runId, rawToken)
+            .flatMap(token -> {
+                SnapshotIdentity identity = token.identity();
+                if (!identity.filterFingerprint().equals(
+                    filter.fingerprint()
+                )) {
+                    return Mono.error(snapshotMismatch());
+                }
+                if (!token.filter().equals(filter)) {
+                    return Mono.error(snapshotMismatch());
+                }
+                return reportableSource(projectId, runId)
+                    .map(current -> new SnapshotSelection(
+                        projectId,
+                        runId,
+                        identity.decisionVersion(),
+                        identity.reviewCutoff(),
+                        identity.dataWatermark(),
+                        identity.configFingerprint(),
+                        token.filter(),
+                        identity.filterFingerprint(),
+                        token.tokenHash(),
+                        token.filteredPopulation(),
+                        sameCurrent(identity, current)
+                    ));
+            });
+    }
+
     private Mono<SnapshotSource> anchorSource(
         UUID projectId,
         UUID runId,
@@ -672,6 +749,14 @@ public final class PushMetricQueryService {
                 FailureKind.CONFLICT,
                 "PUSH_EVALUATION_NOT_COMPLETED"
             )));
+    }
+
+    private Mono<SnapshotSource> reportableSource(
+        UUID projectId,
+        UUID runId
+    ) {
+        return repository.loadSource(projectId, runId)
+            .switchIfEmpty(Mono.error(notFound()));
     }
 
     private Mono<Run> authorizedRun(UUID runId) {

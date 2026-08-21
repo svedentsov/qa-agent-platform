@@ -67,6 +67,38 @@ public final class PushAuditContractPolicy {
         }
     }
 
+    public static void requireStartTransition(
+        RowEvaluationStatus previousStatus,
+        RowEvaluationStatus newStatus,
+        boolean contributesToBatchVerdict
+    ) {
+        if ((previousStatus != RowEvaluationStatus.COMPLETED
+            && previousStatus != RowEvaluationStatus.CANCELLED)
+            || newStatus != RowEvaluationStatus.QUEUED
+            || contributesToBatchVerdict) {
+            throw new IllegalArgumentException(
+                "row evaluation start transition is invalid"
+            );
+        }
+    }
+
+    public static void requireCancellationTransition(
+        RowEvaluationStatus previousStatus,
+        RowEvaluationStatus newStatus,
+        boolean contributesToBatchVerdict
+    ) {
+        if ((previousStatus != RowEvaluationStatus.QUEUED
+            && previousStatus != RowEvaluationStatus.VALIDATING
+            && previousStatus != RowEvaluationStatus.EVALUATING
+            && previousStatus != RowEvaluationStatus.AGGREGATING)
+            || newStatus != RowEvaluationStatus.CANCELLED
+            || contributesToBatchVerdict) {
+            throw new IllegalArgumentException(
+                "row evaluation cancellation transition is invalid"
+            );
+        }
+    }
+
     public static void positive(int value, String field) {
         if (value < 1) {
             throw new IllegalArgumentException(

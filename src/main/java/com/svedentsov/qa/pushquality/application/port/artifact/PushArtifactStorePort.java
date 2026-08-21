@@ -140,6 +140,38 @@ public interface PushArtifactStorePort {
         ));
     }
 
+    default Mono<StoredArtifact> storeGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        NormalizedContent content
+    ) {
+        return Mono.error(new UnsupportedOperationException(
+            "Golden source storage is not supported"
+        ));
+    }
+
+    default Mono<NormalizedContent> readGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        String encryptedArtifactLocator
+    ) {
+        return Mono.error(new UnsupportedOperationException(
+            "Golden source reads are not supported"
+        ));
+    }
+
+    default Mono<Void> deleteGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId
+    ) {
+        return Mono.error(new UnsupportedOperationException(
+            "Golden source cleanup is not supported"
+        ));
+    }
+
     Mono<StoredArtifact> writeExport(
         UUID projectId,
         UUID runId,

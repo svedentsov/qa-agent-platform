@@ -17,7 +17,6 @@ import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.DESCRIPTI
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.FINDING_SEVERITY_TAXONOMY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.ISSUE_CODE_TAXONOMY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.METRIC_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.PROVIDER_MARGIN_BUCKET_SET_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.QUANTILE_METHOD_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.ROW_VERDICT_TAXONOMY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.SCORE_BUCKET_SET_VERSION;
@@ -182,13 +181,6 @@ public final class PushMetricDefinitionRegistry {
             FILTERED_ROWS,
             DESCRIPTION_BUCKET_SET_VERSION
         ));
-        add(values, histogram(
-            "provider_limit_margin_histogram",
-            MetricGrain.ROW,
-            "GRAPHEMES",
-            FILTERED_ROWS,
-            PROVIDER_MARGIN_BUCKET_SET_VERSION
-        ));
         add(values, rate(
             "exact_duplicate_rate",
             MetricGrain.ROW,
@@ -257,9 +249,9 @@ public final class PushMetricDefinitionRegistry {
         definitions = java.util.Collections.unmodifiableMap(
             new LinkedHashMap<>(values)
         );
-        if (definitions.size() != 30) {
+        if (definitions.size() != 29) {
             throw new IllegalStateException(
-                "Push product metric catalog must contain 30 metrics"
+                "Push product metric catalog must contain 29 metrics"
             );
         }
     }

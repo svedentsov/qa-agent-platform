@@ -76,11 +76,41 @@ public final class PushDatasetTestRunProcessor {
     ) {
         return Mono.zip(
                 runs.loadRevisionItems(run.datasetRevisionId()).collectList(),
-                runs.loadOperationalItems(run.operationalRunId()).collectList()
+                runs.loadOperationalItems(run.operationalRunId()).collectList(),
+                optionalExactBinding(run)
             )
-            .flatMap(parts -> complete(
-                run, operational, parts.getT1(), parts.getT2()
-            ));
+            .flatMap(parts -> {
+                Optional<ExactEvaluatorBinding> exact = parts.getT3();
+                String exactFailure = exact
+                    .map(binding -> validateExactEvidence(
+                        parts.getT1(), parts.getT2(), binding
+                    ))
+                    .orElse(null);
+                if (exactFailure != null) {
+                    return runs.failRun(
+                            run.projectId(), run.id(), run.revision(),
+                            exactFailure, clock.instant()
+                        )
+                        .flatMap(this::refreshSuite)
+                        .thenReturn(true);
+                }
+                return complete(
+                    run, operational, parts.getT1(), parts.getT2()
+                );
+            });
+    }
+
+    private Mono<Optional<ExactEvaluatorBinding>> optionalExactBinding(
+        TestRun run
+    ) {
+        return Mono.defer(() -> {
+            Mono<ExactEvaluatorBinding> binding = runs.findExactBinding(
+                run.projectId(), run.id()
+            );
+            // Compatibility for isolated legacy mocks that predate the
+            // additive exact-binding port method.
+            return binding == null ? Mono.empty() : binding;
+        }).map(Optional::of).defaultIfEmpty(Optional.empty());
     }
 
     private Mono<Boolean> complete(
@@ -230,6 +260,44 @@ public final class PushDatasetTestRunProcessor {
             return result.failureCode();
         }
         return "PUSH_DATASET_EVALUATOR_ITEM_FAILED";
+    }
+
+    private static String validateExactEvidence(
+        List<RevisionItemSnapshot> snapshots,
+        List<OperationalItemResult> results,
+        ExactEvaluatorBinding binding
+    ) {
+        if (snapshots.stream().anyMatch(snapshot -> !snapshot.oracle()
+            .evaluatorExpectations().containsKey(binding.evaluatorCode()))) {
+            return "PUSH_DATASET_EXACT_ORACLE_EXPECTATION_MISSING";
+        }
+        Set<UUID> expectedItems = snapshots.stream()
+            .map(RevisionItemSnapshot::itemId)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<UUID> actualItems = new LinkedHashSet<>();
+        for (OperationalItemResult result : results) {
+            if (!actualItems.add(result.itemId())) {
+                return "PUSH_DATASET_EXACT_OUTPUT_ITEM_DUPLICATE";
+            }
+            if (!expectedItems.contains(result.itemId())
+                || result.evaluators().size() != 1) {
+                return "PUSH_DATASET_EXACT_EVALUATOR_OUTPUT_MISSING";
+            }
+            EvaluatorOutput output = result.evaluators().getFirst();
+            if (!binding.evaluatorCode().equals(output.evaluatorCode())) {
+                return "PUSH_DATASET_EXACT_EVALUATOR_CODE_MISMATCH";
+            }
+            if (!binding.evaluatorVersionId().equals(
+                output.evaluatorVersionId()
+            ) || binding.evaluatorVersionNumber()
+                != output.evaluatorVersion()) {
+                return "PUSH_DATASET_EXACT_EVALUATOR_VERSION_MISMATCH";
+            }
+        }
+        if (!actualItems.equals(expectedItems)) {
+            return "PUSH_DATASET_EXACT_EVALUATOR_OUTPUT_MISSING";
+        }
+        return null;
     }
 
     private static boolean terminal(String status) {

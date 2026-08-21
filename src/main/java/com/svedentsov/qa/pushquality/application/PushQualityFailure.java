@@ -8,7 +8,10 @@ import java.util.Objects;
  */
 public final class PushQualityFailure extends RuntimeException {
 
+    private static final String GENERIC_CODE = "PUSH_QUALITY_REQUEST_FAILED";
+
     private final FailureKind kind;
+    private final String code;
 
     public PushQualityFailure(FailureKind kind, String reason) {
         this(kind, reason, null);
@@ -21,10 +24,19 @@ public final class PushQualityFailure extends RuntimeException {
     ) {
         super(requireReason(reason), cause);
         this.kind = Objects.requireNonNull(kind, "kind");
+        this.code = stableCode(reason);
     }
 
     public FailureKind kind() {
         return kind;
+    }
+
+    /**
+     * Stable, bounded transport code. The human-readable reason may contain
+     * diagnostic context, but RFC 7807 clients must never have to parse it.
+     */
+    public String code() {
+        return code;
     }
 
     private static String requireReason(String reason) {
@@ -34,6 +46,24 @@ public final class PushQualityFailure extends RuntimeException {
             );
         }
         return reason;
+    }
+
+    private static String stableCode(String reason) {
+        String value = requireReason(reason).trim();
+        int end = 0;
+        while (end < value.length() && end < 120) {
+            char character = value.charAt(end);
+            if ((character >= 'A' && character <= 'Z')
+                || (character >= '0' && character <= '9')
+                || character == '_') {
+                end++;
+                continue;
+            }
+            break;
+        }
+        if (end == 0) return GENERIC_CODE;
+        String candidate = value.substring(0, end);
+        return candidate.indexOf('_') < 0 ? GENERIC_CODE : candidate;
     }
 
     public enum FailureKind {

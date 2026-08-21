@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.SemanticAttemptBinding;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
@@ -40,6 +41,7 @@ import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_BREAKDOWN_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
 
 /**
  * Authorized facade for reproducible score and private semantic provenance.
@@ -54,6 +56,7 @@ public final class PushScoreExplanationService {
     private static final int ROUNDING_SCALE = 3;
 
     private final PushProjectScopeAuthorizer authorizer;
+    private final PermissionDecisionService permissions;
     private final PushRunRepositoryPort runs;
     private final PushScoreExplanationPort explanations;
     private final PushSoftScoringAdapter scoring;
@@ -68,6 +71,7 @@ public final class PushScoreExplanationService {
 
     public PushScoreExplanationService(
         PushProjectScopeAuthorizer authorizer,
+        PermissionDecisionService permissions,
         PushRunRepositoryPort runs,
         PushScoreExplanationPort explanations,
         PushSoftScoringAdapter scoring,
@@ -81,6 +85,7 @@ public final class PushScoreExplanationService {
         Clock clock
     ) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
+        this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.runs = Objects.requireNonNull(runs, "runs");
         this.explanations = Objects.requireNonNull(
             explanations,
@@ -117,10 +122,12 @@ public final class PushScoreExplanationService {
 
     public Mono<ScoreExplanation> explain(UUID runId) {
         return authorized(runId)
-            .flatMap(run -> explanations
-                .aggregate(run.projectId(), run.id())
-                .switchIfEmpty(Mono.error(notFound())))
-            .map(aggregate -> explanation(aggregate, true));
+            .flatMap(run -> Mono.zip(
+                explanations.aggregate(run.projectId(), run.id())
+                    .switchIfEmpty(Mono.error(notFound())),
+                permissions.can(PUSH_QUALITY_LLM_TRACE_READ)
+            ))
+            .map(result -> explanation(result.getT1(), result.getT2()));
     }
 
     public Mono<SemanticExchange> exchange(
@@ -150,13 +157,11 @@ public final class PushScoreExplanationService {
             return Mono.error(notFound());
         }
         return authorized(runId)
-            .flatMap(run -> explanations.findAttempt(
-                    run.projectId(),
-                    run.id(),
-                    rowId,
-                    rowEvaluationId,
+            .flatMap(run -> permissions.require(PUSH_QUALITY_LLM_TRACE_READ)
+                .then(Mono.defer(() -> explanations.findAttempt(
+                    run.projectId(), run.id(), rowId, rowEvaluationId,
                     stageAttemptId
-                ))
+                ))))
             .switchIfEmpty(Mono.error(notFound()));
     }
 
@@ -549,7 +554,8 @@ public final class PushScoreExplanationService {
         return Mono.fromCallable(() -> requestFactory.create(
                 requestAttemptId(binding),
                 input,
-                instruction
+                instruction,
+                binding.attemptNumber()
             ))
             .filter(request -> exactRecordedRequest(
                 access,
