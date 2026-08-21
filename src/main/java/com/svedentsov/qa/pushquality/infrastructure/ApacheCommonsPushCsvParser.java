@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
+import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.*;
 import org.apache.commons.csv.CSVFormat;
@@ -32,6 +33,7 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     public static final int MAX_RECORD_BYTES = 65_536;
     public static final int MAX_FIELD_BYTES = 32_768;
     public static final int PREVIEW_ROWS = 20;
+    public static final int DRAFT_PREVIEW_ROWS = MAX_ROWS;
     private static final int BUFFER_BYTES = 64 * 1024;
     static final int REACTIVE_BUFFER_DEMAND = 2;
 
@@ -54,29 +56,52 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
 
     @Override
     public Preflight preflight(InputStream input) {
-        ParseSummary summary = parseInternal(input, null, ignored -> {
-        }, false);
-        ColumnMapping proposed = propose(summary.headers());
-        List<PreflightError> errors = mappingErrors(proposed);
+        return preflight(input, PREVIEW_ROWS);
+    }
+
+    @Override
+    public Preflight draftPreview(InputStream input) {
+        return preflight(input, DRAFT_PREVIEW_ROWS);
+    }
+
+    private Preflight preflight(InputStream input, int previewRowLimit) {
+        ParseSummary summary = parseInternal(
+            input,
+            null,
+            ignored -> {
+            },
+            false,
+            previewRowLimit
+        );
+        List<PreflightError> errors = mappingErrors(
+            summary.headers(),
+            summary.mapping()
+        );
         return new Preflight(
-            errors.isEmpty() ? PreflightStatus.READY : PreflightStatus.NEEDS_MAPPING,
+            errors.isEmpty()
+                ? PreflightStatus.READY
+                : PreflightStatus.NEEDS_MAPPING,
             "UTF-8",
             ",",
             summary.headers(),
             summary.totalRows(),
-            PREVIEW_ROWS,
+            previewRowLimit,
             summary.previewRows(),
-            proposed,
+            InputSchemaSnapshot.fromHeaders(
+                summary.headers(),
+                summary.mapping()
+            ),
             errors
         );
     }
 
     @Override
-    public long parse(InputStream input, ColumnMapping mapping, Consumer<CsvRow> consumer) {
-        if (mapping == null || !mapping.complete()) {
-            throw new IllegalArgumentException("Complete column mapping is required");
-        }
-        return parseInternal(input, mapping, consumer, true).totalRows();
+    public long parse(
+        InputStream input,
+        ColumnMapping mapping,
+        Consumer<CsvRow> consumer
+    ) {
+        return parseInternal(input, mapping, consumer, true, 0).totalRows();
     }
 
     @Override
@@ -96,9 +121,9 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                 "CSV input is required"
             ));
         }
-        if (mapping == null || !mapping.complete()) {
+        if (mapping != null && !mapping.complete()) {
             return Flux.error(new IllegalArgumentException(
-                "Complete column mapping is required"
+                "Push title/text mapping and a complete optional insight pair are required"
             ));
         }
         return Flux.using(
@@ -117,9 +142,10 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
 
     private ParseSummary parseInternal(
         InputStream input,
-        ColumnMapping mapping,
+        ColumnMapping requestedMapping,
         Consumer<CsvRow> consumer,
-        boolean validateContract
+        boolean requireCompleteMapping,
+        int previewRowLimit
     ) {
         if (input == null) {
             throw new IllegalArgumentException("CSV input is required");
@@ -128,35 +154,53 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
              CSVParser parser = FORMAT.parse(reader)) {
             List<String> headers = List.copyOf(parser.getHeaderNames());
             validateHeaders(headers);
-            if (validateContract) {
+            ColumnMapping mapping = requestedMapping == null
+                ? propose(headers)
+                : requestedMapping;
+            if (requireCompleteMapping) {
                 validateMapping(headers, mapping);
             }
+            boolean validateCandidates = requireCompleteMapping
+                || mapping.complete();
+            ResolvedHeaders resolvedHeaders = validateCandidates
+                ? resolveHeaders(mapping)
+                : null;
 
             int rowCount = 0;
-            List<Map<String, String>> previewRows = new ArrayList<>(PREVIEW_ROWS);
+            List<Map<String, String>> previewRows = new ArrayList<>(
+                Math.min(previewRowLimit, 1_024)
+            );
+            Map<String, Long> duplicateRows = new HashMap<>();
             for (CSVRecord record : parser) {
                 rowCount++;
                 if (rowCount > MAX_ROWS) {
                     throw contract("CSV_ROW_LIMIT", "CSV contains more than " + MAX_ROWS + " records");
                 }
                 validateRecord(record, headers.size());
-                if (!validateContract && previewRows.size() < PREVIEW_ROWS) {
-                    previewRows.add(preview(record, headers));
+                if (previewRows.size() < previewRowLimit) {
+                    previewRows.add(preview(record, headers, mapping));
                 }
-                if (validateContract) {
-                    String userId = record.get(mapping.userId());
-                    String title = record.get(mapping.title());
-                    String description = record.get(mapping.description());
-                    requireNonBlank(userId, rowCount, "userId");
-                    requireNonBlank(title, rowCount, "title");
-                    requireNonBlank(description, rowCount, "description");
-                    consumer.accept(new CsvRow(rowCount, userId, title, description));
+                if (validateCandidates) {
+                    CsvRow row = candidate(
+                        record,
+                        rowCount,
+                        resolvedHeaders,
+                        duplicateRows
+                    );
+                    if (requireCompleteMapping) {
+                        consumer.accept(row);
+                    }
                 }
             }
             if (rowCount == 0) {
                 throw contract("CSV_EMPTY", "CSV must contain at least one data record");
             }
-            return new ParseSummary(headers, rowCount, List.copyOf(previewRows));
+            return new ParseSummary(
+                headers,
+                rowCount,
+                List.copyOf(previewRows),
+                mapping
+            );
         } catch (PushCsvContractException exception) {
             throw exception;
         } catch (CharacterCodingException exception) {
@@ -204,13 +248,27 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         }
     }
 
-    private static void validateMapping(List<String> headers, ColumnMapping mapping) {
-        Set<String> headerSet = new HashSet<>(headers);
-        if (mapping == null || !mapping.complete() || !headerSet.containsAll(mapping.selectedHeaders())) {
-            throw contract("CSV_MAPPING_INVALID", "Mapped headers are missing from CSV");
+    private static void validateMapping(
+        List<String> headers,
+        ColumnMapping mapping
+    ) {
+        if (mapping == null || !mapping.complete()) {
+            throw contract(
+                "CSV_MAPPING_INCOMPLETE",
+                "push_title and push_text must be mapped; insight fields must be mapped together"
+            );
         }
-        if (new HashSet<>(mapping.selectedHeaders()).size() != mapping.selectedHeaders().size()) {
-            throw contract("CSV_MAPPING_DUPLICATE", "One CSV column cannot map to multiple required fields");
+        if (!mapping.distinct()) {
+            throw contract(
+                "CSV_MAPPING_DUPLICATE",
+                "One CSV column cannot map to multiple v2 fields"
+            );
+        }
+        if (!new HashSet<>(headers).containsAll(mapping.selectedHeaders())) {
+            throw contract(
+                "CSV_MAPPING_INVALID",
+                "Mapped headers are missing from CSV"
+            );
         }
     }
 
@@ -270,40 +328,38 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         }
     }
 
-    private static ColumnMapping propose(List<String> headers) {
-        return new ColumnMapping(
-            match(headers, "user_id", "userid", "recipient_id"),
-            match(headers, "title", "push_title"),
-            match(headers, "description", "body", "message", "push_body")
-        );
-    }
-
-    private static Map<String, String> preview(CSVRecord record, List<String> headers) {
+    private static Map<String, String> preview(
+        CSVRecord record,
+        List<String> headers,
+        ColumnMapping mapping
+    ) {
         Map<String, String> preview = new LinkedHashMap<>();
         for (int index = 0; index < headers.size(); index++) {
             String header = headers.get(index);
             String value = record.get(index);
-            preview.put(header, isRecipientHeader(header) ? maskRecipient(value) : value);
+            preview.put(header, value);
         }
         return Map.copyOf(preview);
     }
 
-    private static boolean isRecipientHeader(String header) {
-        String normalized = header.trim().toLowerCase(Locale.ROOT);
-        return List.of("user_id", "userid", "recipient_id").contains(normalized);
+    private static ResolvedHeaders resolveHeaders(ColumnMapping mapping) {
+        return new ResolvedHeaders(
+            mapping.id(),
+            mapping.insightTitle(),
+            mapping.insightDescription(),
+            mapping.pushTitle(),
+            mapping.pushText()
+        );
     }
 
-    private static String maskRecipient(String value) {
-        if (value == null || value.isEmpty()) {
-            return "";
-        }
-        int codePoints = value.codePointCount(0, value.length());
-        if (codePoints == 1) {
-            return "*";
-        }
-        int firstEnd = value.offsetByCodePoints(0, 1);
-        int lastStart = value.offsetByCodePoints(0, codePoints - 1);
-        return value.substring(0, firstEnd) + "***" + value.substring(lastStart);
+    private static ColumnMapping propose(List<String> headers) {
+        return new ColumnMapping(
+            match(headers, "id"),
+            match(headers, "insight_title"),
+            match(headers, "insight_description"),
+            match(headers, "push_title"),
+            match(headers, "push_text")
+        );
     }
 
     private static String match(List<String> headers, String... aliases) {
@@ -317,30 +373,100 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         return null;
     }
 
-    private static List<PreflightError> mappingErrors(ColumnMapping mapping) {
+    private static List<PreflightError> mappingErrors(
+        List<String> headers,
+        ColumnMapping mapping
+    ) {
         List<PreflightError> errors = new ArrayList<>();
-        if (mapping.userId() == null) {
+        addMappingError(errors, mapping.pushTitle(), "pushTitle");
+        addMappingError(errors, mapping.pushText(), "pushText");
+        if (!mapping.insightPairComplete()) {
             errors.add(new PreflightError(
-                "MAPPING_REQUIRED",
-                "userId",
-                "Select a CSV column for userId"
-            ));
-        }
-        if (mapping.title() == null) {
-            errors.add(new PreflightError(
-                "MAPPING_REQUIRED",
-                "title",
-                "Select a CSV column for title"
-            ));
-        }
-        if (mapping.description() == null) {
-            errors.add(new PreflightError(
-                "MAPPING_REQUIRED",
-                "description",
-                "Select a CSV column for description"
+                "INSIGHT_PAIR_INCOMPLETE",
+                "insight",
+                "Map both insight fields or leave both unused"
             ));
         }
         return List.copyOf(errors);
+    }
+
+    private static void addMappingError(
+        List<PreflightError> errors,
+        String header,
+        String field
+    ) {
+        if (header == null) {
+            errors.add(new PreflightError(
+                "MAPPING_REQUIRED",
+                field,
+                "Select a CSV column for " + field
+            ));
+        }
+    }
+
+    private static CsvRow candidate(
+        CSVRecord record,
+        long rowNumber,
+        ResolvedHeaders headers,
+        Map<String, Long> duplicateRows
+    ) {
+        String id = optionalValue(record, headers.id());
+        String insightTitle = optionalValue(record, headers.insightTitle());
+        String insightDescription = optionalValue(
+            record,
+            headers.insightDescription()
+        );
+        String pushTitle = record.get(headers.pushTitle());
+        String pushText = record.get(headers.pushText());
+        PushCandidateInputContract.validateId(id, rowNumber);
+        PushCandidateInputContract.validateInsightPair(
+            insightTitle,
+            insightDescription,
+            rowNumber
+        );
+        PushCandidateInputContract.validatePushText(
+            pushTitle,
+            PushCandidateInputContract.PUSH_TITLE,
+            rowNumber,
+            MAX_FIELD_BYTES
+        );
+        PushCandidateInputContract.validatePushText(
+            pushText,
+            PushCandidateInputContract.PUSH_TEXT,
+            rowNumber,
+            MAX_FIELD_BYTES
+        );
+        String duplicateKey = PushCandidateInputContract.duplicateCandidateKey(
+            id,
+            insightTitle,
+            insightDescription,
+            pushTitle,
+            pushText
+        );
+        Long firstRow = duplicateRows.putIfAbsent(duplicateKey, rowNumber);
+        if (firstRow != null) {
+            throw contract(
+                "DUPLICATE_CANDIDATE_ROW",
+                "CSV contains an exact duplicate candidate at records "
+                    + firstRow + " and " + rowNumber
+            );
+        }
+        return new CsvRow(
+            rowNumber,
+            id,
+            insightTitle,
+            insightDescription,
+            pushTitle,
+            pushText
+        );
+    }
+
+    private static String optionalValue(CSVRecord record, String header) {
+        if (header == null) {
+            return null;
+        }
+        String value = record.get(header);
+        return value == null || value.isBlank() ? null : value;
     }
 
     private static PushCsvContractException contract(String code, String message) {
@@ -354,7 +480,17 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     private record ParseSummary(
         List<String> headers,
         int totalRows,
-        List<Map<String, String>> previewRows
+        List<Map<String, String>> previewRows,
+        ColumnMapping mapping
+    ) {
+    }
+
+    private record ResolvedHeaders(
+        String id,
+        String insightTitle,
+        String insightDescription,
+        String pushTitle,
+        String pushText
     ) {
     }
 
@@ -363,7 +499,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         private final Reader reader;
         private final CSVParser parser;
         private final Iterator<CSVRecord> records;
-        private final ColumnMapping mapping;
+        private final ResolvedHeaders resolvedHeaders;
+        private final Map<String, Long> duplicateRows = new HashMap<>();
         private final int expectedWidth;
         private int rowCount;
         private boolean terminal;
@@ -381,11 +518,14 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                     openedParser.getHeaderNames()
                 );
                 validateHeaders(headers);
-                validateMapping(headers, mapping);
+                ColumnMapping effectiveMapping = mapping == null
+                    ? propose(headers)
+                    : mapping;
+                validateMapping(headers, effectiveMapping);
                 this.reader = openedReader;
                 this.parser = openedParser;
                 this.records = openedParser.iterator();
-                this.mapping = mapping;
+                this.resolvedHeaders = resolveHeaders(effectiveMapping);
                 this.expectedWidth = headers.size();
             } catch (PushCsvContractException error) {
                 closeSetup(openedParser, openedReader, input);
@@ -446,17 +586,11 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                     );
                 }
                 validateRecord(record, expectedWidth);
-                String userId = record.get(mapping.userId());
-                String title = record.get(mapping.title());
-                String description = record.get(mapping.description());
-                requireNonBlank(userId, rowCount, "userId");
-                requireNonBlank(title, rowCount, "title");
-                requireNonBlank(description, rowCount, "description");
-                sink.next(new CsvRow(
+                sink.next(candidate(
+                    record,
                     rowCount,
-                    userId,
-                    title,
-                    description
+                    resolvedHeaders,
+                    duplicateRows
                 ));
             } catch (PushCsvContractException error) {
                 terminal = true;

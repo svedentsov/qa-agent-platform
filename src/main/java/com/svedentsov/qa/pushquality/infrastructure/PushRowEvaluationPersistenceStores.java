@@ -23,6 +23,8 @@ final class PushRowEvaluationPersistenceStores {
         Mono<Resource> create(CreateCommand command);
 
         Mono<Resource> retry(RetryCommand command);
+
+        Mono<Resource> cancel(CancelCommand command);
     }
 
     interface LeaseStore {
@@ -75,6 +77,14 @@ final class PushRowEvaluationPersistenceStores {
             RetryCommand command,
             java.util.UUID commandId,
             int nextAttempt,
+            Instant occurredAt,
+            RowEvaluationStatus previousStatus
+        );
+
+        Mono<Void> cancelled(
+            CancelCommand command,
+            java.util.UUID commandId,
+            int attemptNumber,
             Instant occurredAt,
             RowEvaluationStatus previousStatus
         );

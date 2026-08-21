@@ -7,6 +7,9 @@ import com.svedentsov.qa.pushquality.application.PushProfilePublicationCompiler;
 import com.svedentsov.qa.pushquality.application.PushProfilePublicationLifecyclePort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.*;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
@@ -21,7 +24,12 @@ import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -95,6 +103,7 @@ public class PostgresPushProfilePublicationLifecycleRepository
                        latest.profile_version AS latest_version,
                        latest.availability_status,
                        latest.is_default,
+                       family.created_at AS created_at,
                        GREATEST(
                            COALESCE(draft.updated_at,
                                     family.updated_at),
@@ -256,13 +265,53 @@ public class PostgresPushProfilePublicationLifecycleRepository
     }
 
     @Override
+    public Mono<ProfileVersion> publishExactSuccessorAndMakeDefault(
+        PublishExactSuccessorCommand command
+    ) {
+        Mono<ProfileVersion> operation = advisoryLock(
+            command.idempotencyKeyHash()
+        ).then(lockFamilyForDraft(
+            command.projectId(),
+            command.draftId()
+        ).switchIfEmpty(exactFailure(
+            FailureKind.NOT_FOUND,
+            "PROFILE_DRAFT_NOT_FOUND"
+        ))).flatMap(familyId -> lockProjectDefaultAuthority(
+            command.projectId()
+        ).then(replay(
+                command.projectId(),
+                "PUBLISH",
+                command.idempotencyKeyHash(),
+                command.requestFingerprint()
+            ).flatMap(replay -> replayExactSuccessor(
+                command,
+                familyId,
+                replay
+            )).switchIfEmpty(publishExactSuccessorFresh(
+                command,
+                familyId
+            ))));
+        return transactions.transactional(operation)
+            .onErrorMap(
+                DuplicateKeyException.class,
+                error -> new PushQualityFailure(
+                    FailureKind.CONFLICT,
+                    "PROFILE_EXACT_SUCCESSOR_CONFLICT",
+                    error
+                )
+            );
+    }
+
+    @Override
     public Mono<ProfileVersion> makeDefault(
         VersionCommand command
     ) {
         Mono<ProfileVersion> operation = advisoryLock(
             command.idempotencyKeyHash()
         ).then(lockFamily(command.projectId(), command.profileFamilyId()))
-            .flatMap(ignored -> replay(
+            .flatMap(ignored -> lockProjectDefaultAuthority(
+                command.projectId()
+            ).then(replay(
                 command.projectId(),
                 "MAKE_DEFAULT",
                 command.idempotencyKeyHash(),
@@ -301,7 +350,7 @@ public class PostgresPushProfilePublicationLifecycleRepository
                             target.profileId()
                         ).flatMap(this::hydrate));
                 })
-            ));
+            )));
         return transactions.transactional(operation);
     }
 
@@ -411,6 +460,444 @@ public class PostgresPushProfilePublicationLifecycleRepository
             });
     }
 
+    private Mono<ProfileVersion> publishExactSuccessorFresh(
+        PublishExactSuccessorCommand command,
+        UUID familyId
+    ) {
+        if (!compiler.valid(command.snapshot())) {
+            return exactFailure(
+                FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_PUBLICATION_SNAPSHOT_INVALID"
+            );
+        }
+        return lockDraft(command.projectId(), command.draftId())
+            .switchIfEmpty(exactFailure(
+                FailureKind.NOT_FOUND,
+                "PROFILE_DRAFT_NOT_FOUND"
+            ))
+            .flatMap(draft -> validateExactDraft(command, draft))
+            .then(validateSourceAuthority(command, familyId, true))
+            .flatMap(source -> validateExactVersionWindow(
+                command,
+                familyId,
+                false
+            ).then(lockAndValidateActiveCatalog(
+                command,
+                source.form()
+            )).then(persistExactSuccessor(command, familyId)));
+    }
+
+    private Mono<ProfileVersion> replayExactSuccessor(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        CommandReplay replay
+    ) {
+        return validateSourceAuthority(command, familyId, false)
+            .flatMap(source -> validateExactVersionWindow(
+                command,
+                familyId,
+                true
+            ).then(lockAndValidateActiveCatalog(
+                command,
+                source.form()
+            )).then(versionByProfile(
+                command.projectId(),
+                replay.profileId()
+            )))
+            .switchIfEmpty(exactFailure(
+                FailureKind.CONFLICT,
+                "PROFILE_EXACT_SUCCESSOR_REPLAY_TARGET_MISSING"
+            ))
+            .flatMap(target -> {
+                boolean exact = target.profileFamilyId().equals(familyId)
+                    && target.version() == command.expectedTargetVersion()
+                    && target.availabilityStatus()
+                        == AvailabilityStatus.PUBLISHED
+                    && target.defaultProfile()
+                    && target.configFingerprint().equals(
+                        command.snapshot().snapshotFingerprint()
+                    )
+                    && target.snapshot().equals(command.snapshot());
+                return exact
+                    ? hydrate(target)
+                    : exactFailure(
+                        FailureKind.CONFLICT,
+                        "PROFILE_EXACT_SUCCESSOR_REPLAY_MISMATCH"
+                    );
+            });
+    }
+
+    private Mono<Void> validateExactDraft(
+        PublishExactSuccessorCommand command,
+        DraftLock draft
+    ) {
+        if (!"DRAFT".equals(draft.status())) {
+            return exactFailure(
+                FailureKind.CONFLICT,
+                "PROFILE_PUBLISHED_IMMUTABLE"
+            );
+        }
+        if (draft.revision() != command.expectedRevision()) {
+            return exactFailure(
+                FailureKind.PRECONDITION_FAILED,
+                "PROFILE_DRAFT_VERSION_CONFLICT"
+            );
+        }
+        if (!"VALID".equals(draft.validationState())
+            || !command.snapshot().formFingerprint().equals(
+                draft.configFingerprint()
+            ) || !sameJson(
+                command.snapshot().form(),
+                draft.formJson()
+            )) {
+            return exactFailure(
+                FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_DRAFT_VALIDATION_REQUIRED"
+            );
+        }
+        return Mono.empty();
+    }
+
+    private Mono<SourceAuthority> validateSourceAuthority(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        boolean verifyExpectedDefault
+    ) {
+        return database.sql("""
+                SELECT profile.version,
+                       binding.profile_family_id,
+                       binding.availability_status,
+                       defaults.profile_id IS NOT NULL AS is_default,
+                       snapshot.publication_snapshot_json
+                           ->> 'formFingerprint' AS form_fingerprint,
+                       snapshot.publication_snapshot_json
+                  FROM push_evaluation_profiles profile
+                  JOIN push_evaluation_profile_version_bindings binding
+                    ON binding.project_id = profile.project_id
+                   AND binding.profile_id = profile.id
+                  JOIN push_profile_publication_snapshots snapshot
+                    ON snapshot.project_id = profile.project_id
+                   AND snapshot.profile_id = profile.id
+                  LEFT JOIN push_evaluation_profile_defaults defaults
+                    ON defaults.project_id = profile.project_id
+                   AND defaults.profile_id = profile.id
+                 WHERE profile.project_id = :projectId
+                   AND profile.id = :profileId
+                   AND binding.profile_schema_version = :schemaVersion
+                 FOR SHARE OF profile, binding
+                """)
+            .bind("projectId", command.projectId())
+            .bind("profileId", command.expectedSourceProfileId())
+            .bind("schemaVersion", PROFILE_SCHEMA_VERSION)
+            .map((row, metadata) -> new SourceAuthority(
+                requiredUuid(row, "profile_family_id"),
+                requiredInt(row, "version"),
+                requiredText(row, "availability_status"),
+                requiredBoolean(row, "is_default"),
+                requiredText(row, "form_fingerprint"),
+                snapshot(row.get("publication_snapshot_json")).form()
+            ))
+            .one()
+            .switchIfEmpty(exactFailure(
+                FailureKind.CONFLICT,
+                "PROFILE_EXACT_SUCCESSOR_SOURCE_MISSING"
+            ))
+            .flatMap(source -> {
+                boolean exact = source.profileFamilyId().equals(familyId)
+                    && source.version()
+                        == command.expectedSourceVersion()
+                    && "PUBLISHED".equals(source.availabilityStatus())
+                    && source.formFingerprint().equals(
+                        command.expectedSourceSnapshotDigest()
+                    )
+                    && (!verifyExpectedDefault
+                        || source.defaultProfile()
+                            == command.expectedSourceDefault());
+                return exact
+                    ? Mono.just(source)
+                    : exactFailure(
+                        FailureKind.CONFLICT,
+                        "PROFILE_EXACT_SUCCESSOR_SOURCE_DRIFT"
+                    );
+            });
+    }
+
+    private Mono<Void> validateExactVersionWindow(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        boolean replay
+    ) {
+        return database.sql("""
+                SELECT COALESCE(max(profile.version), 0) AS max_version
+                  FROM push_evaluation_profile_version_bindings binding
+                  JOIN push_evaluation_profiles profile
+                    ON profile.project_id = binding.project_id
+                   AND profile.id = binding.profile_id
+                 WHERE binding.project_id = :projectId
+                   AND binding.profile_family_id = :familyId
+                   AND binding.profile_schema_version = :schemaVersion
+                """)
+            .bind("projectId", command.projectId())
+            .bind("familyId", familyId)
+            .bind("schemaVersion", PROFILE_SCHEMA_VERSION)
+            .map((row, metadata) -> requiredInt(row, "max_version"))
+            .one()
+            .flatMap(maxVersion -> maxVersion == (replay
+                    ? command.expectedTargetVersion()
+                    : command.expectedTargetVersion() - 1)
+                ? Mono.empty()
+                : exactFailure(
+                    FailureKind.CONFLICT,
+                    replay
+                        ? "PROFILE_EXACT_SUCCESSOR_REPLAY_WINDOW_DRIFT"
+                        : "PROFILE_EXACT_SUCCESSOR_VERSION_WINDOW_DRIFT"
+                ));
+    }
+
+    private Mono<Void> lockAndValidateActiveCatalog(
+        PublishExactSuccessorCommand command,
+        ConfigurableProfileForm sourceForm
+    ) {
+        return lockActiveEvaluatorCatalog().then(database.sql("""
+                SELECT definition.evaluator_code,
+                       definition.current_version_id,
+                       version.version_number
+                  FROM push_evaluator_template_definitions definition
+                  JOIN push_evaluator_template_versions version
+                    ON version.evaluator_code = definition.evaluator_code
+                   AND version.id = definition.current_version_id
+                 WHERE definition.lifecycle_state = 'ACTIVE'
+                 ORDER BY definition.evaluator_code
+                 FOR SHARE OF definition
+                """)
+            .map((row, metadata) -> new ExpectedEvaluatorHead(
+                requiredText(row, "evaluator_code"),
+                requiredUuid(row, "current_version_id"),
+                "stored-evaluator-version-"
+                    + requiredInt(row, "version_number")
+            ))
+            .all()
+            .collectList()
+            .flatMap(actualHeads -> {
+                List<ExpectedEvaluatorHead> expectedHeads = command
+                    .expectedActiveEvaluatorHeads().stream()
+                    .sorted(Comparator.comparing(
+                        ExpectedEvaluatorHead::evaluatorCode
+                    ))
+                    .toList();
+                if (actualHeads.size()
+                        != command.expectedActiveEvaluatorCount()
+                    || !actualHeads.equals(expectedHeads)
+                    || !activeCatalogDigest(actualHeads).equals(
+                        command.expectedActiveEvaluatorCatalogDigest()
+                    )) {
+                    return exactFailure(
+                        FailureKind.CONFLICT,
+                        "PROFILE_EXACT_SUCCESSOR_CATALOG_DRIFT"
+                    );
+                }
+                Map<String, UUID> currentHeads = actualHeads.stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                        ExpectedEvaluatorHead::evaluatorCode,
+                        ExpectedEvaluatorHead::evaluatorVersionId
+                    ));
+                boolean exactBindings = command.snapshot().form()
+                    .evaluatorBindings().size() == actualHeads.size()
+                    && command.snapshot().form().evaluatorBindings()
+                    .stream().allMatch(binding -> Objects.equals(
+                        currentHeads.get(binding.evaluatorCode()),
+                        binding.evaluatorVersionId()
+                    ));
+                return exactBindings
+                    ? validateExactTargetForm(
+                        command,
+                        sourceForm,
+                        actualHeads
+                    )
+                    : exactFailure(
+                        FailureKind.CONFLICT,
+                        "PROFILE_EXACT_SUCCESSOR_BINDING_DRIFT"
+                    );
+            }));
+    }
+
+    private Mono<Void> lockActiveEvaluatorCatalog() {
+        // The definition rows own lifecycle and current-version pointers, so
+        // their SHARE lock freezes the effective catalog. Immutable version
+        // rows and publication snapshots need only SELECT; row-locking them
+        // would incorrectly require mutation privileges from qa_runtime.
+        return database.sql("""
+                LOCK TABLE push_evaluator_template_definitions IN SHARE MODE
+                """)
+            .fetch()
+            .rowsUpdated()
+            .then();
+    }
+
+    private Mono<Void> validateExactTargetForm(
+        PublishExactSuccessorCommand command,
+        ConfigurableProfileForm sourceForm,
+        List<ExpectedEvaluatorHead> actualHeads
+    ) {
+        Map<String, UUID> currentHeads = actualHeads.stream()
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                ExpectedEvaluatorHead::evaluatorCode,
+                ExpectedEvaluatorHead::evaluatorVersionId
+            ));
+        List<String> sourceCodes = sourceForm.evaluatorBindings().stream()
+            .map(EvaluatorSelection::evaluatorCode)
+            .toList();
+        if (sourceCodes.size() != currentHeads.size()
+            || !currentHeads.keySet().equals(
+                java.util.Set.copyOf(sourceCodes)
+            )) {
+            return exactFailure(
+                FailureKind.CONFLICT,
+                "PROFILE_EXACT_SUCCESSOR_SOURCE_CATALOG_DRIFT"
+            );
+        }
+        List<EvaluatorSelection> reboundBindings = sourceForm
+            .evaluatorBindings().stream()
+            .map(binding -> new EvaluatorSelection(
+                binding.evaluatorCode(),
+                currentHeads.get(binding.evaluatorCode()),
+                binding.referenceBindings(),
+                binding.referenceEntryBindings()
+            ))
+            .toList();
+        PushNumericScoringContracts.ScoreFormulaDefinition reboundFormula =
+            rebindFormula(sourceForm.scoreFormula(), currentHeads);
+        ConfigurableProfileForm expectedTarget = new ConfigurableProfileForm(
+            sourceForm.schemaVersion(),
+            sourceForm.name(),
+            sourceForm.description(),
+            sourceForm.preset(),
+            sourceForm.allowances(),
+            reboundBindings,
+            reboundFormula
+        );
+        return sameCanonicalJson(
+            expectedTarget,
+            command.snapshot().form()
+        ) ? Mono.empty() : exactFailure(
+            FailureKind.CONFLICT,
+            "PROFILE_EXACT_SUCCESSOR_TARGET_FORM_DRIFT"
+        );
+    }
+
+    private static PushNumericScoringContracts.ScoreFormulaDefinition
+        rebindFormula(
+        PushNumericScoringContracts.ScoreFormulaDefinition source,
+        Map<String, UUID> currentHeads
+    ) {
+        if (source == null) {
+            return null;
+        }
+        List<PushNumericScoringContracts.EvaluatorWeight> reboundWeights =
+            source.evaluatorWeights().stream()
+                .map(weight -> new PushNumericScoringContracts
+                    .EvaluatorWeight(
+                    weight.evaluatorCode(),
+                    Objects.requireNonNull(
+                        currentHeads.get(weight.evaluatorCode()),
+                        "Formula evaluator must belong to the source form"
+                    ),
+                    weight.groupId(),
+                    weight.weight()
+                ))
+                .toList();
+        return new PushNumericScoringContracts.ScoreFormulaDefinition(
+            source.schemaVersion(),
+            source.reducer(),
+            source.groups(),
+            reboundWeights,
+            source.missingResultPolicy(),
+            source.minimumCoverage(),
+            source.displayBands(),
+            source.roundingPolicy()
+        );
+    }
+
+    private boolean sameCanonicalJson(Object expected, Object actual) {
+        return objectMapper.valueToTree(expected).equals(
+            objectMapper.valueToTree(actual)
+        );
+    }
+
+    private String activeCatalogDigest(
+        List<ExpectedEvaluatorHead> heads
+    ) {
+        try {
+            List<Map<String, Object>> canonical = heads.stream()
+                .sorted(Comparator.comparing(
+                    ExpectedEvaluatorHead::evaluatorCode
+                ))
+                .map(head -> {
+                    Map<String, Object> value = new LinkedHashMap<>();
+                    value.put("evaluatorCode", head.evaluatorCode());
+                    value.put(
+                        "evaluatorVersionId",
+                        head.evaluatorVersionId().toString()
+                    );
+                    value.put("policyVersion", head.policyVersion());
+                    return value;
+                })
+                .toList();
+            return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(
+                    objectMapper.writeValueAsString(canonical)
+                        .getBytes(StandardCharsets.UTF_8)
+                )
+            );
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Could not fingerprint the active evaluator catalog",
+                error
+            );
+        }
+    }
+
+    private Mono<ProfileVersion> persistExactSuccessor(
+        PublishExactSuccessorCommand command,
+        UUID familyId
+    ) {
+        UUID profileId = UUID.randomUUID();
+        int version = command.expectedTargetVersion();
+        return insertProfile(command, profileId, version)
+            .then(insertVersionBinding(command, familyId, profileId))
+            .then(insertPublicationSnapshot(command, familyId, profileId))
+            .then(updatePublishedDraft(command))
+            .filter(updated -> updated == 1)
+            .switchIfEmpty(exactFailure(
+                FailureKind.PRECONDITION_FAILED,
+                "PROFILE_DRAFT_VERSION_CONFLICT"
+            ))
+            .then(updatePublishedFamily(command, familyId))
+            .then(upsertExactDefault(command, familyId, profileId))
+            .then(insertExactSuccessorEvents(
+                command,
+                familyId,
+                profileId,
+                version
+            ))
+            .then(insertCommand(
+                command.projectId(),
+                "PUBLISH",
+                command.idempotencyKeyHash(),
+                command.requestFingerprint(),
+                familyId,
+                command.draftId(),
+                profileId,
+                version,
+                command.actorId(),
+                command.occurredAt()
+            ))
+            .then(versionByProfile(
+                command.projectId(),
+                profileId
+            ).flatMap(this::hydrate));
+    }
+
     private Mono<ProfileVersion> persistPublishedVersion(
         PublishProfileCommand command,
         UUID familyId,
@@ -466,6 +953,21 @@ public class PostgresPushProfilePublicationLifecycleRepository
                 )
                 """)
             .bind("idempotencyKeyHash", idempotencyKeyHash)
+            .fetch()
+            .all()
+            .then();
+    }
+
+    private Mono<Void> lockProjectDefaultAuthority(UUID projectId) {
+        return database.sql("""
+                SELECT pg_advisory_xact_lock(
+                    hashtextextended(
+                        'push-profile-default:' || :projectId,
+                        529
+                    )
+                )
+                """)
+            .bind("projectId", projectId.toString())
             .fetch()
             .all()
             .then();
@@ -602,7 +1104,39 @@ public class PostgresPushProfilePublicationLifecycleRepository
         UUID profileId,
         int version
     ) {
-        PublicationSnapshot snapshot = command.snapshot();
+        return insertProfile(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            profileId,
+            version
+        );
+    }
+
+    private Mono<Void> insertProfile(
+        PublishExactSuccessorCommand command,
+        UUID profileId,
+        int version
+    ) {
+        return insertProfile(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            profileId,
+            version
+        );
+    }
+
+    private Mono<Void> insertProfile(
+        UUID projectId,
+        PublicationSnapshot snapshot,
+        String actorId,
+        Instant occurredAt,
+        UUID profileId,
+        int version
+    ) {
         return database.sql("""
                 INSERT INTO push_evaluation_profiles (
                     id, project_id, name, version, status,
@@ -621,13 +1155,13 @@ public class PostgresPushProfilePublicationLifecycleRepository
                 )
                 """)
             .bind("id", profileId)
-            .bind("projectId", command.projectId())
+            .bind("projectId", projectId)
             .bind("name", snapshot.form().name())
             .bind("version", version)
             .bind("schemaVersion", PROFILE_SCHEMA_VERSION)
             .bind(
                 "platformProfile",
-                json(compiler.platformProfile(snapshot))
+                json(compiler.profileOptions(snapshot))
             )
             .bind("brandPolicy", json(compiler.brandPolicy(snapshot)))
             .bind("rulesJson", json(compiler.rules(snapshot)))
@@ -637,8 +1171,8 @@ public class PostgresPushProfilePublicationLifecycleRepository
                 json(compiler.modelCapabilityProfile(snapshot))
             )
             .bind("configFingerprint", snapshot.snapshotFingerprint())
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", timestamp(command.occurredAt()))
+            .bind("actorId", actorId)
+            .bind("occurredAt", timestamp(occurredAt))
             .fetch()
             .rowsUpdated()
             .then();
@@ -646,6 +1180,33 @@ public class PostgresPushProfilePublicationLifecycleRepository
 
     private Mono<Void> insertVersionBinding(
         PublishProfileCommand command,
+        UUID familyId,
+        UUID profileId
+    ) {
+        return insertVersionBinding(
+            command.projectId(),
+            command.occurredAt(),
+            familyId,
+            profileId
+        );
+    }
+
+    private Mono<Void> insertVersionBinding(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        UUID profileId
+    ) {
+        return insertVersionBinding(
+            command.projectId(),
+            command.occurredAt(),
+            familyId,
+            profileId
+        );
+    }
+
+    private Mono<Void> insertVersionBinding(
+        UUID projectId,
+        Instant occurredAt,
         UUID familyId,
         UUID profileId
     ) {
@@ -662,10 +1223,10 @@ public class PostgresPushProfilePublicationLifecycleRepository
                 )
                 """)
             .bind("profileId", profileId)
-            .bind("projectId", command.projectId())
+            .bind("projectId", projectId)
             .bind("familyId", familyId)
             .bind("schemaVersion", PROFILE_SCHEMA_VERSION)
-            .bind("publishedAt", timestamp(command.occurredAt()))
+            .bind("publishedAt", timestamp(occurredAt))
             .fetch()
             .rowsUpdated()
             .then();
@@ -676,7 +1237,39 @@ public class PostgresPushProfilePublicationLifecycleRepository
         UUID familyId,
         UUID profileId
     ) {
-        PublicationSnapshot snapshot = command.snapshot();
+        return insertPublicationSnapshot(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            familyId,
+            profileId
+        );
+    }
+
+    private Mono<Void> insertPublicationSnapshot(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        UUID profileId
+    ) {
+        return insertPublicationSnapshot(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            familyId,
+            profileId
+        );
+    }
+
+    private Mono<Void> insertPublicationSnapshot(
+        UUID projectId,
+        PublicationSnapshot snapshot,
+        String actorId,
+        Instant occurredAt,
+        UUID familyId,
+        UUID profileId
+    ) {
         return database.sql("""
                 INSERT INTO push_profile_publication_snapshots (
                     project_id, profile_id, profile_family_id,
@@ -699,7 +1292,7 @@ public class PostgresPushProfilePublicationLifecycleRepository
                     :snapshotJson, :actorId, :occurredAt
                 )
                 """)
-            .bind("projectId", command.projectId())
+            .bind("projectId", projectId)
             .bind("profileId", profileId)
             .bind("familyId", familyId)
             .bind("snapshotVersion", snapshot.snapshotVersion())
@@ -722,8 +1315,8 @@ public class PostgresPushProfilePublicationLifecycleRepository
                 snapshot.score().definitionDigest()
             )
             .bind("snapshotJson", json(snapshot))
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", timestamp(command.occurredAt()))
+            .bind("actorId", actorId)
+            .bind("occurredAt", timestamp(occurredAt))
             .fetch()
             .rowsUpdated()
             .then();
@@ -731,6 +1324,37 @@ public class PostgresPushProfilePublicationLifecycleRepository
 
     private Mono<Long> updatePublishedDraft(
         PublishProfileCommand command
+    ) {
+        return updatePublishedDraft(
+            command.projectId(),
+            command.draftId(),
+            command.expectedRevision(),
+            command.snapshot().formFingerprint(),
+            command.actorId(),
+            command.occurredAt()
+        );
+    }
+
+    private Mono<Long> updatePublishedDraft(
+        PublishExactSuccessorCommand command
+    ) {
+        return updatePublishedDraft(
+            command.projectId(),
+            command.draftId(),
+            command.expectedRevision(),
+            command.snapshot().formFingerprint(),
+            command.actorId(),
+            command.occurredAt()
+        );
+    }
+
+    private Mono<Long> updatePublishedDraft(
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        String formFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
         return database.sql("""
                 UPDATE push_evaluation_profile_drafts
@@ -746,22 +1370,51 @@ public class PostgresPushProfilePublicationLifecycleRepository
                    AND config_fingerprint = :formFingerprint
                    AND revision = :expectedRevision
                 """)
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", timestamp(command.occurredAt()))
-            .bind("projectId", command.projectId())
-            .bind("draftId", command.draftId())
+            .bind("actorId", actorId)
+            .bind("occurredAt", timestamp(occurredAt))
+            .bind("projectId", projectId)
+            .bind("draftId", draftId)
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
             .bind(
                 "formFingerprint",
-                command.snapshot().formFingerprint()
+                formFingerprint
             )
-            .bind("expectedRevision", command.expectedRevision())
+            .bind("expectedRevision", expectedRevision)
             .fetch()
             .rowsUpdated();
     }
 
     private Mono<Void> updatePublishedFamily(
         PublishProfileCommand command,
+        UUID familyId
+    ) {
+        return updatePublishedFamily(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            familyId
+        );
+    }
+
+    private Mono<Void> updatePublishedFamily(
+        PublishExactSuccessorCommand command,
+        UUID familyId
+    ) {
+        return updatePublishedFamily(
+            command.projectId(),
+            command.snapshot(),
+            command.actorId(),
+            command.occurredAt(),
+            familyId
+        );
+    }
+
+    private Mono<Void> updatePublishedFamily(
+        UUID projectId,
+        PublicationSnapshot snapshot,
+        String actorId,
+        Instant occurredAt,
         UUID familyId
     ) {
         return database.sql("""
@@ -773,14 +1426,14 @@ public class PostgresPushProfilePublicationLifecycleRepository
                  WHERE project_id = :projectId
                    AND id = :familyId
                 """)
-            .bind("name", command.snapshot().form().name())
+            .bind("name", snapshot.form().name())
             .bind(
                 "description",
-                command.snapshot().form().description()
+                snapshot.form().description()
             )
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", timestamp(command.occurredAt()))
-            .bind("projectId", command.projectId())
+            .bind("actorId", actorId)
+            .bind("occurredAt", timestamp(occurredAt))
+            .bind("projectId", projectId)
             .bind("familyId", familyId)
             .fetch()
             .rowsUpdated()
@@ -844,6 +1497,140 @@ public class PostgresPushProfilePublicationLifecycleRepository
             .fetch()
             .rowsUpdated()
             .then();
+    }
+
+    private Mono<Void> upsertExactDefault(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        UUID profileId
+    ) {
+        return database.sql("""
+                INSERT INTO push_evaluation_profile_defaults (
+                    project_id, profile_family_id, profile_id,
+                    set_by, set_at
+                ) VALUES (
+                    :projectId, :familyId, :profileId,
+                    :actorId, :occurredAt
+                )
+                ON CONFLICT (project_id)
+                DO UPDATE SET
+                    profile_family_id = EXCLUDED.profile_family_id,
+                    profile_id = EXCLUDED.profile_id,
+                    set_by = EXCLUDED.set_by,
+                    set_at = EXCLUDED.set_at
+                """)
+            .bind("projectId", command.projectId())
+            .bind("familyId", familyId)
+            .bind("profileId", profileId)
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", timestamp(command.occurredAt()))
+            .fetch()
+            .rowsUpdated()
+            .then();
+    }
+
+    private Mono<Void> insertExactSuccessorEvents(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        UUID profileId,
+        int version
+    ) {
+        Map<String, Object> publishMetadata = new LinkedHashMap<>();
+        publishMetadata.put("apiContract", "v1");
+        publishMetadata.put("profileVersion", version);
+        publishMetadata.put(
+            "snapshotFingerprint",
+            command.snapshot().snapshotFingerprint()
+        );
+        publishMetadata.put(
+            "sourceProfileId",
+            command.expectedSourceProfileId().toString()
+        );
+        publishMetadata.put(
+            "sourceVersion",
+            command.expectedSourceVersion()
+        );
+        publishMetadata.put(
+            "activeEvaluatorCatalogDigest",
+            command.expectedActiveEvaluatorCatalogDigest()
+        );
+        return insertExactSuccessorEvent(
+            command,
+            familyId,
+            profileId,
+            "PROFILE_PUBLISHED",
+            "PROFILE_VALIDATED_AND_PUBLISHED",
+            command.draftId(),
+            null,
+            command.snapshot().snapshotFingerprint(),
+            publishMetadata
+        ).then(insertExactSuccessorEvent(
+            command,
+            familyId,
+            profileId,
+            "DEFAULT_CHANGED",
+            "DEFAULT_PROFILE_SELECTED",
+            null,
+            command.snapshot().snapshotFingerprint(),
+            command.snapshot().snapshotFingerprint(),
+            Map.of(
+                "apiContract", "v1",
+                "profileVersion", version,
+                "atomicSuccessorPublication", true
+            )
+        ));
+    }
+
+    private Mono<Void> insertExactSuccessorEvent(
+        PublishExactSuccessorCommand command,
+        UUID familyId,
+        UUID profileId,
+        String eventType,
+        String reasonCode,
+        UUID draftId,
+        String oldConfigFingerprint,
+        String newConfigFingerprint,
+        Map<String, Object> metadata
+    ) {
+        DatabaseClient.GenericExecuteSpec statement = database.sql("""
+                INSERT INTO push_evaluation_profile_events (
+                    id, project_id, profile_family_id, draft_id,
+                    profile_id, event_type, reason_code, actor_id,
+                    old_config_fingerprint, new_config_fingerprint,
+                    old_prompt_digest, new_prompt_digest,
+                    request_fingerprint, metadata_json, occurred_at
+                ) VALUES (
+                    :id, :projectId, :familyId, :draftId,
+                    :profileId, :eventType, :reasonCode, :actorId,
+                    :oldConfigFingerprint, :newConfigFingerprint,
+                    NULL, NULL, :requestFingerprint,
+                    :metadataJson, :occurredAt
+                )
+                """)
+            .bind("id", UUID.randomUUID())
+            .bind("projectId", command.projectId())
+            .bind("familyId", familyId)
+            .bind("profileId", profileId)
+            .bind("eventType", eventType)
+            .bind("reasonCode", reasonCode)
+            .bind("actorId", command.actorId())
+            .bind("newConfigFingerprint", newConfigFingerprint)
+            .bind("requestFingerprint", command.requestFingerprint())
+            .bind("metadataJson", json(metadata))
+            .bind("occurredAt", timestamp(command.occurredAt()));
+        statement = bindNullable(
+            statement,
+            "draftId",
+            draftId,
+            UUID.class
+        );
+        statement = bindNullable(
+            statement,
+            "oldConfigFingerprint",
+            oldConfigFingerprint,
+            String.class
+        );
+        return statement.fetch().rowsUpdated().then();
     }
 
     private Mono<Void> upsertDefault(
@@ -1141,6 +1928,7 @@ public class PostgresPushProfilePublicationLifecycleRepository
             row.get("latest_profile_id", UUID.class),
             nullableInt(row.get("latest_version")),
             Boolean.TRUE.equals(row.get("is_default", Boolean.class)),
+            requiredInstant(row, "created_at"),
             requiredInstant(row, "effective_updated_at"),
             requiredText(row, "effective_updated_by")
         );
@@ -1337,6 +2125,13 @@ public class PostgresPushProfilePublicationLifecycleRepository
         return instant.atOffset(ZoneOffset.UTC);
     }
 
+    private static <T> Mono<T> exactFailure(
+        FailureKind kind,
+        String code
+    ) {
+        return Mono.error(new PushQualityFailure(kind, code));
+    }
+
     private record DraftLock(
         String status,
         long revision,
@@ -1349,6 +2144,16 @@ public class PostgresPushProfilePublicationLifecycleRepository
     private record CommandReplay(
         String requestFingerprint,
         UUID profileId
+    ) {
+    }
+
+    private record SourceAuthority(
+        UUID profileFamilyId,
+        int version,
+        String availabilityStatus,
+        boolean defaultProfile,
+        String formFingerprint,
+        ConfigurableProfileForm form
     ) {
     }
 

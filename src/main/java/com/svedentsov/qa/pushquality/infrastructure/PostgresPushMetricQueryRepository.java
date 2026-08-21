@@ -32,14 +32,29 @@ public class PostgresPushMetricQueryRepository
     implements PushMetricQueryPort {
 
     private static final String SOURCE_SQL = """
+        WITH report_source AS (
+            SELECT run.*,
+                   COALESCE(
+                       run.completed_at,
+                       job.pause_requested_at,
+                       run.updated_at,
+                       run.created_at
+                   ) AS observation_cutoff
+              FROM push_quality_product_runs_v1 run
+              LEFT JOIN push_evaluation_jobs job
+                ON job.project_id = run.project_id
+               AND job.run_id = run.id
+             WHERE run.project_id = :projectId
+               AND run.id = :runId
+        )
         SELECT run.project_id,
                run.id AS run_id,
                run.status,
                run.run_type,
                run.decision_version,
-               run.completed_at,
+               run.observation_cutoff AS completed_at,
                GREATEST(
-                   run.completed_at,
+                   run.observation_cutoff,
                    COALESCE(
                        (
                            SELECT max(decision.created_at)
@@ -57,11 +72,11 @@ public class PostgresPushMetricQueryRepository
                                          .contributes_to_batch_verdict
                               )
                        ),
-                       run.completed_at
+                       run.observation_cutoff
                    )
                ) AS review_cutoff,
                GREATEST(
-                   run.completed_at,
+                   run.observation_cutoff,
                    COALESCE(
                        (
                            SELECT max(evaluation.completed_at)
@@ -71,7 +86,7 @@ public class PostgresPushMetricQueryRepository
                               AND evaluation
                                   .contributes_to_batch_verdict
                        ),
-                       run.completed_at
+                       run.observation_cutoff
                    ),
                    COALESCE(
                        (
@@ -92,7 +107,7 @@ public class PostgresPushMetricQueryRepository
                                          .contributes_to_batch_verdict
                               )
                        ),
-                       run.completed_at
+                       run.observation_cutoff
                    ),
                    COALESCE(
                        (
@@ -101,7 +116,7 @@ public class PostgresPushMetricQueryRepository
                             WHERE metric.project_id = run.project_id
                               AND metric.run_id = run.id
                        ),
-                       run.completed_at
+                       run.observation_cutoff
                    ),
                    COALESCE(
                        (
@@ -110,67 +125,18 @@ public class PostgresPushMetricQueryRepository
                             WHERE cluster.project_id = run.project_id
                               AND cluster.run_id = run.id
                        ),
-                       run.completed_at
+                       run.observation_cutoff
                    )
                ) AS data_watermark,
                run.config_fingerprint,
                run.verdict AS system_batch_verdict,
                run.total_rows
-          FROM push_quality_product_runs_v1 run
-         WHERE run.project_id = :projectId
-           AND run.id = :runId
+          FROM report_source run
         """;
 
     private static final String FILTERED_CTE = """
         WITH parameters AS (
             SELECT CAST(:filterJson AS jsonb) AS filter
-        ),
-        source AS (
-            SELECT run.id,
-                   run.project_id,
-                   run.status,
-                   run.effective_source_state,
-                   run.source_expires_at,
-                   run.completed_at,
-                   run.input_snapshot_json,
-                   profile.platform_profile,
-                   COALESCE(
-                       profile.platform_profile
-                           #>> '{providerLimitProfile,providerFamily}',
-                       profile.platform_profile ->> 'providerFamily',
-                       'UNSPECIFIED'
-                   ) AS provider,
-                   COALESCE(
-                       run.input_snapshot_json ->> 'platform',
-                       'UNKNOWN'
-                   ) AS platform,
-                   COALESCE(
-                       (
-                           profile.platform_profile
-                               #>> '{providerLimitProfile,titleGraphemeHardMax}'
-                       )::integer,
-                       (
-                           profile.platform_profile
-                               ->> 'titleGraphemeHardMax'
-                       )::integer
-                   ) AS title_hard_max,
-                   COALESCE(
-                       (
-                           profile.platform_profile
-                               #>> '{providerLimitProfile,descriptionGraphemeHardMax}'
-                       )::integer,
-                       (
-                           profile.platform_profile
-                               ->> 'descriptionGraphemeHardMax'
-                       )::integer
-                   ) AS description_hard_max
-              FROM push_quality_product_runs_v1 run
-              JOIN push_evaluation_profiles profile
-                ON profile.id = run.profile_id
-               AND profile.project_id = run.project_id
-               AND profile.version = run.profile_version
-             WHERE run.project_id = :projectId
-               AND run.id = :runId
         ),
         base AS (
             SELECT snapshot.row_id,
@@ -194,42 +160,12 @@ public class PostgresPushMetricQueryRepository
                    snapshot.row_updated_at AS updated_at,
                    snapshot.row_evaluation_id,
                    snapshot.revision_number,
-                   snapshot.evaluation_status,
-                   source.platform,
-                   source.provider,
-                   source.title_hard_max,
-                   source.description_hard_max,
-                   CASE
-                       WHEN source.title_hard_max IS NULL
-                        AND source.description_hard_max IS NULL
-                       THEN NULL
-                       ELSE LEAST(
-                           COALESCE(
-                               source.title_hard_max
-                                   - (
-                                       snapshot.display_metrics_json
-                                           ->> 'titleGraphemes'
-                                   )::integer,
-                               2147483647
-                           ),
-                           COALESCE(
-                               source.description_hard_max
-                                   - (
-                                       snapshot.display_metrics_json
-                                           ->> 'descriptionGraphemes'
-                                   )::integer,
-                               2147483647
-                           )
-                       )
-                   END AS provider_margin
+                   snapshot.evaluation_status
               FROM push_quality_product_row_snapshots_v1(
                        :projectId,
                        :runId,
                        :reviewCutoff
                    ) snapshot
-              JOIN source
-                ON source.id = snapshot.run_id
-               AND source.project_id = snapshot.project_id
         ),
         filtered AS (
             SELECT base.*
@@ -345,32 +281,6 @@ public class PostgresPushMetricQueryRepository
                        OR base.review_state IN (
                            SELECT jsonb_array_elements_text(
                                parameters.filter -> 'reviewStates'
-                           )
-                       )
-                   )
-               AND (
-                       COALESCE(
-                           jsonb_array_length(
-                               parameters.filter -> 'platforms'
-                           ),
-                           0
-                       ) = 0
-                       OR upper(base.platform) IN (
-                           SELECT jsonb_array_elements_text(
-                               parameters.filter -> 'platforms'
-                           )
-                       )
-                   )
-               AND (
-                       COALESCE(
-                           jsonb_array_length(
-                               parameters.filter -> 'providers'
-                           ),
-                           0
-                       ) = 0
-                       OR upper(base.provider) IN (
-                           SELECT jsonb_array_elements_text(
-                               parameters.filter -> 'providers'
                            )
                        )
                    )
@@ -676,32 +586,6 @@ public class PostgresPushMetricQueryRepository
                        SELECT count(*) FROM filtered
                         WHERE display_metrics_json
                             ? 'descriptionGraphemes'
-                   ),
-                   'providerMarginHistogram', (
-                       SELECT jsonb_build_array(
-                           count(*) FILTER (WHERE provider_margin < 0),
-                           count(*) FILTER (
-                               WHERE provider_margin >= 0
-                                 AND provider_margin < 10
-                           ),
-                           count(*) FILTER (
-                               WHERE provider_margin >= 10
-                                 AND provider_margin < 25
-                           ),
-                           count(*) FILTER (
-                               WHERE provider_margin >= 25
-                                 AND provider_margin < 50
-                           ),
-                           count(*) FILTER (
-                               WHERE provider_margin >= 50
-                           )
-                       )
-                         FROM filtered
-                        WHERE provider_margin IS NOT NULL
-                   ),
-                   'providerMarginEvaluated', (
-                       SELECT count(*) FROM filtered
-                        WHERE provider_margin IS NOT NULL
                    ),
                    'exactDuplicateRows', (
                        SELECT count(*) FROM filtered
@@ -1235,7 +1119,16 @@ public class PostgresPushMetricQueryRepository
                   JOIN push_evaluation_profiles profile
                     ON profile.id = run.profile_id
                    AND profile.project_id = run.project_id
-                   AND profile.version = run.profile_version
+                   AND (
+                       profile.version = run.profile_version
+                       OR EXISTS (
+                           SELECT 1
+                             FROM push_evaluator_profile_publications exact_publication
+                            WHERE exact_publication.project_id = run.project_id
+                              AND exact_publication.profile_id = run.profile_id
+                              AND exact_publication.profile_version = run.profile_version
+                       )
+                   )
                  WHERE run.project_id = :projectId
                    AND run.status = 'COMPLETED'
                    AND run.completed_at >= :from

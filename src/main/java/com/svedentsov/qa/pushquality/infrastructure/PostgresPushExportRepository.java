@@ -10,7 +10,7 @@ import com.svedentsov.qa.pushquality.application.PushMetricQueryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
 import com.svedentsov.qa.pushquality.application.port.audit.PushExportAuditPort;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 import io.r2dbc.postgresql.codec.Json;
@@ -73,8 +73,27 @@ public class PostgresPushExportRepository implements ExportRepository {
                r.cluster_id, r.requires_human_review,
                r.profile_version, r.rule_version,
                r.model_capability_profile_version, r.model_fingerprint,
-               r.display_metrics_json -> 'evaluatorResults'
-                   AS evaluator_results,
+               (
+                   SELECT jsonb_agg(
+                              evaluator_result.value
+                              || jsonb_build_object(
+                                  'evaluatorName', definition.label,
+                                  'evaluatorDescription',
+                                      definition.description
+                              )
+                              ORDER BY evaluator_result.ordinality
+                          )
+                     FROM jsonb_array_elements(
+                              COALESCE(
+                                  r.display_metrics_json
+                                      -> 'evaluatorResults',
+                                  '[]'::jsonb
+                              )
+                          ) WITH ORDINALITY evaluator_result(value, ordinality)
+                     LEFT JOIN push_evaluator_template_definitions definition
+                       ON definition.evaluator_code =
+                          evaluator_result.value ->> 'evaluatorCode'
+               ) AS evaluator_results,
                COALESCE((
                    SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
                      FROM (
@@ -97,6 +116,127 @@ public class PostgresPushExportRepository implements ExportRepository {
          WHERE r.run_status = 'COMPLETED'
            AND r.effective_source_state = 'AVAILABLE'
          ORDER BY r.row_number
+        """;
+
+    private static final String EVALUATOR_RESULT_ROW_QUERY = """
+        WITH scoped_run AS (
+            SELECT run.project_id,
+                   run.id,
+                   run.profile_version,
+                   run.input_snapshot_json #> ARRAY[
+                       'profileRuntime',
+                       'evaluatorPublication',
+                       'bindings'
+                   ] AS bindings
+              FROM push_quality_product_runs_v1 run
+              LEFT JOIN push_evaluation_jobs job
+                ON job.project_id = run.project_id
+               AND job.run_id = run.id
+             WHERE run.project_id = :projectId
+               AND run.id = :runId
+               AND (
+                   run.status = 'COMPLETED'
+                   OR (
+                       run.status = 'EVALUATING'
+                       AND job.status = 'PAUSED'
+                   )
+               )
+               AND run.effective_source_state = 'AVAILABLE'
+        ),
+        evaluator_bindings AS (
+            SELECT binding.ordinality::integer AS binding_ordinal,
+                   binding.value AS binding,
+                   binding.value ->> 'evaluatorCode' AS evaluator_code,
+                   binding.value ->> 'familyCode' AS family_code
+              FROM scoped_run run
+              CROSS JOIN LATERAL jsonb_array_elements(
+                  COALESCE(run.bindings, '[]'::jsonb)
+              ) WITH ORDINALITY binding(value, ordinality)
+        )
+        SELECT source_row.id,
+               source_row.row_number,
+               source_row.user_id_hmac,
+               source_row.content_hash,
+               COALESCE(
+                   progress_evaluation.status::text,
+                   NULLIF(source_row.semantic_state::text, 'NOT_REQUESTED'),
+                   'NOT_STARTED'
+               ) AS row_status,
+               source_row.effective_verdict,
+               source_row.quality_score,
+               jsonb_agg(
+                   jsonb_build_object(
+                       'evaluatorCode', binding.evaluator_code,
+                       'evaluatorName', COALESCE(
+                           definition.label,
+                           binding.evaluator_code
+                       ),
+                       'evaluatorDescription', definition.description,
+                       'familyCode', binding.family_code,
+                       'taskType', binding.binding ->> 'taskType',
+                       'evaluatorVersionId',
+                           binding.binding ->> 'evaluatorVersionId',
+                       'evaluatorVersion',
+                           binding.binding -> 'evaluatorVersion',
+                       'resultSchemaVersion',
+                           binding.binding ->> 'resultSchemaVersion',
+                       'status', 'NOT_CALCULATED',
+                       'executionStatus', 'NOT_STARTED',
+                       'reason', 'Проверка не запускалась'
+                   ) || COALESCE(evaluator_result.value, '{}'::jsonb)
+                   ORDER BY binding.binding_ordinal
+               ) AS evaluator_results
+          FROM scoped_run run
+          JOIN push_evaluation_rows source_row
+            ON source_row.project_id = run.project_id
+           AND source_row.run_id = run.id
+          JOIN evaluator_bindings binding ON TRUE
+          LEFT JOIN LATERAL (
+              SELECT candidate.id, candidate.status
+                FROM push_row_evaluations candidate
+               WHERE candidate.project_id = source_row.project_id
+                 AND candidate.source_run_id = source_row.run_id
+                 AND candidate.source_row_id = source_row.id
+               ORDER BY candidate.revision_number DESC,
+                        candidate.created_at DESC,
+                        candidate.id DESC
+               LIMIT 1
+          ) progress_evaluation ON TRUE
+          LEFT JOIN LATERAL (
+              SELECT candidate.value
+                FROM (
+                    SELECT live.value, 0 AS priority
+                      FROM jsonb_array_elements(COALESCE(
+                           source_row.display_metrics_json
+                               -> 'liveEvaluatorResults',
+                           '[]'::jsonb
+                      )) live(value)
+                    UNION ALL
+                    SELECT canonical.value, 1 AS priority
+                      FROM jsonb_array_elements(COALESCE(
+                           source_row.display_metrics_json
+                               -> 'evaluatorResults',
+                           '[]'::jsonb
+                      )) canonical(value)
+                ) candidate
+               WHERE candidate.value ->> 'evaluatorCode'
+                   = binding.evaluator_code
+               ORDER BY candidate.priority
+               LIMIT 1
+          ) evaluator_result ON TRUE
+          LEFT JOIN push_evaluator_template_definitions definition
+            ON definition.evaluator_code = binding.evaluator_code
+         WHERE source_row.source_state = 'AVAILABLE'
+           /* ROW_FILTER */
+         GROUP BY source_row.id,
+                  source_row.row_number,
+                  source_row.user_id_hmac,
+                  source_row.content_hash,
+                  source_row.semantic_state,
+                  source_row.effective_verdict,
+                  source_row.quality_score,
+                  progress_evaluation.status
+         ORDER BY source_row.row_number
         """;
 
     private final DatabaseClient database;
@@ -132,14 +272,15 @@ public class PostgresPushExportRepository implements ExportRepository {
     @Override
     public Mono<ExportRunContext> findCompletedRun(UUID runId) {
         return database.sql("""
-                SELECT project_id, id, source_sha256,
-                       effective_source_state AS source_state,
-                       column_mapping_json, decision_version, total_rows,
-                       profile_version, config_fingerprint
-                  FROM push_quality_product_runs_v1
-                 WHERE id = :runId
-                   AND status = 'COMPLETED'
-                   AND completed_at IS NOT NULL
+                SELECT run.project_id, run.id, run.source_sha256,
+                       run.effective_source_state AS source_state,
+                       run.column_mapping_json, run.decision_version,
+                       run.total_rows, run.profile_version,
+                       run.config_fingerprint
+                  FROM push_quality_product_runs_v1 run
+                 WHERE run.id = :runId
+                   AND run.status = 'COMPLETED'
+                   AND run.completed_at IS NOT NULL
                 """)
             .bind("runId", runId)
             .map((row, metadata) -> new ExportRunContext(
@@ -147,7 +288,43 @@ public class PostgresPushExportRepository implements ExportRepository {
                 row.get("id", UUID.class),
                 row.get("source_sha256", String.class),
                 row.get("source_state", String.class),
-                mapping(row.get("column_mapping_json")),
+                inputSchema(row.get("column_mapping_json")),
+                longNumber(row.get("decision_version")),
+                number(row.get("total_rows")),
+                number(row.get("profile_version")),
+                row.get("config_fingerprint", String.class)
+            ))
+            .one();
+    }
+
+    @Override
+    public Mono<ExportRunContext> findReportableRun(UUID runId) {
+        return database.sql("""
+                SELECT run.project_id, run.id, run.source_sha256,
+                       run.effective_source_state AS source_state,
+                       run.column_mapping_json, run.decision_version,
+                       run.total_rows, run.profile_version,
+                       run.config_fingerprint
+                  FROM push_quality_product_runs_v1 run
+                  LEFT JOIN push_evaluation_jobs job
+                    ON job.project_id = run.project_id
+                   AND job.run_id = run.id
+                 WHERE run.id = :runId
+                   AND (
+                       run.status = 'COMPLETED'
+                       OR (
+                           run.status = 'EVALUATING'
+                           AND job.status = 'PAUSED'
+                       )
+                   )
+                """)
+            .bind("runId", runId)
+            .map((row, metadata) -> new ExportRunContext(
+                row.get("project_id", UUID.class),
+                row.get("id", UUID.class),
+                row.get("source_sha256", String.class),
+                row.get("source_state", String.class),
+                inputSchema(row.get("column_mapping_json")),
                 longNumber(row.get("decision_version")),
                 number(row.get("total_rows")),
                 number(row.get("profile_version")),
@@ -229,6 +406,57 @@ public class PostgresPushExportRepository implements ExportRepository {
                         rowIds.toArray(UUID[]::new)
                     )
                     .map((row, metadata) -> mapExportRow(row))
+                    .all()
+                    .collectList();
+            });
+    }
+
+    @Override
+    public Mono<List<EvaluatorExportRow>> loadEvaluatorResultRowPage(
+        UUID projectId,
+        UUID runId,
+        int afterRowNumber,
+        int limit
+    ) {
+        validateEvaluatorResultPage(afterRowNumber, limit);
+        String query = EVALUATOR_RESULT_ROW_QUERY.replace(
+            "/* ROW_FILTER */",
+            "AND source_row.row_number > :afterRowNumber"
+        ).replace(
+            "ORDER BY source_row.row_number",
+            "ORDER BY source_row.row_number LIMIT :limit"
+        );
+        return database.sql(query)
+            .bind("projectId", projectId)
+            .bind("runId", runId)
+            .bind("afterRowNumber", afterRowNumber)
+            .bind("limit", limit)
+            .map((row, metadata) -> mapEvaluatorExportRow(row))
+            .all()
+            .collectList();
+    }
+
+    @Override
+    public Mono<List<EvaluatorExportRow>> loadEvaluatorResultRowPage(
+        SnapshotSelection selection,
+        int afterRowNumber,
+        int limit
+    ) {
+        validateEvaluatorResultPage(afterRowNumber, limit);
+        return metricQueries.findRowIds(selection, afterRowNumber, limit)
+            .flatMap(rowIds -> {
+                if (rowIds.isEmpty()) {
+                    return Mono.just(List.of());
+                }
+                String query = EVALUATOR_RESULT_ROW_QUERY.replace(
+                    "/* ROW_FILTER */",
+                    "AND source_row.id = ANY(:rowIds)"
+                );
+                return database.sql(query)
+                    .bind("projectId", selection.projectId())
+                    .bind("runId", selection.runId())
+                    .bind("rowIds", rowIds.toArray(UUID[]::new))
+                    .map((row, metadata) -> mapEvaluatorExportRow(row))
                     .all()
                     .collectList();
             });
@@ -1048,6 +1276,30 @@ public class PostgresPushExportRepository implements ExportRepository {
         );
     }
 
+    private EvaluatorExportRow mapEvaluatorExportRow(Row row) {
+        return new EvaluatorExportRow(
+            row.get("id", UUID.class),
+            number(row.get("row_number")),
+            row.get("user_id_hmac", String.class),
+            row.get("content_hash", String.class),
+            row.get("row_status", String.class),
+            row.get("effective_verdict", String.class),
+            nullableDecimal(row.get("quality_score")),
+            nullableJsonString(row.get("evaluator_results"))
+        );
+    }
+
+    private static void validateEvaluatorResultPage(
+        int afterRowNumber,
+        int limit
+    ) {
+        if (afterRowNumber < 0 || limit < 1 || limit > 500) {
+            throw new IllegalArgumentException(
+                "Evaluator export row page boundary is invalid"
+            );
+        }
+    }
+
     private ExportJob job(io.r2dbc.spi.Row row) {
         return new ExportJob(
             row.get("id", UUID.class),
@@ -1121,12 +1373,15 @@ public class PostgresPushExportRepository implements ExportRepository {
         }
     }
 
-    private ColumnMapping mapping(Object raw) {
+    private InputSchemaSnapshot inputSchema(Object raw) {
         try {
-            return objectMapper.treeToValue(jsonNode(raw), ColumnMapping.class);
+            return objectMapper.treeToValue(
+                jsonNode(raw),
+                InputSchemaSnapshot.class
+            );
         } catch (Exception exception) {
             throw new IllegalStateException(
-                "Stored Push Quality column mapping is invalid",
+                "Stored Push Quality input schema is invalid",
                 exception
             );
         }
@@ -1217,6 +1472,10 @@ public class PostgresPushExportRepository implements ExportRepository {
             return BigDecimal.valueOf(number.doubleValue());
         }
         throw new IllegalStateException("Required export score is missing");
+    }
+
+    private static BigDecimal nullableDecimal(Object value) {
+        return value == null ? null : decimal(value);
     }
 
     private static Instant instant(Object value) {

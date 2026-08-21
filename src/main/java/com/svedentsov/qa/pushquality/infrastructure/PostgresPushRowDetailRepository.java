@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.application.PushRowDetailPort;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -67,9 +66,9 @@ public class PostgresPushRowDetailRepository
                route.project_id,
                source_run.source_sha256,
                source_run.config_fingerprint,
-               source_run.input_snapshot_json,
                CASE
                    WHEN source_run.source_state <> 'AVAILABLE'
+                     OR root_run.source_state <> 'AVAILABLE'
                      OR (
                         source_run.status IN (
                             'COMPLETED', 'FAILED', 'CANCELLED'
@@ -80,11 +79,22 @@ public class PostgresPushRowDetailRepository
                                 <= statement_timestamp()
                         )
                      )
+                     OR (
+                        root_run.status IN (
+                            'COMPLETED', 'FAILED', 'CANCELLED'
+                        )
+                        AND (
+                            root_run.source_expires_at IS NULL
+                            OR root_run.source_expires_at
+                                <= statement_timestamp()
+                        )
+                     )
                    THEN 'EXPIRED'
                    ELSE route_row.source_state
                END AS effective_source_state,
                route.route_row_id AS row_id,
                route_row.row_number,
+               route_row.user_id,
                route_row.user_id_hmac,
                route_row.row_version,
                route_row.initial_row_evaluation_id,
@@ -114,8 +124,48 @@ public class PostgresPushRowDetailRepository
                evaluation.latest_semantic_execution_id,
                evaluation.completed_at,
                content.content_hash,
-               content.encrypted_artifact_locator,
                CASE
+                   WHEN evaluation.contributes_to_batch_verdict
+                   THEN concat(
+                       'pushquality://projects/',
+                       evaluation.project_id,
+                       '/runs/',
+                       evaluation.source_run_id,
+                       '/normalized/',
+                       evaluation.origin_row_id
+                   )
+                   ELSE content.encrypted_artifact_locator
+               END AS encrypted_artifact_locator,
+               CASE
+                   WHEN evaluation.contributes_to_batch_verdict
+                     AND (
+                         source_run.source_state <> 'AVAILABLE'
+                         OR (
+                            source_run.status IN (
+                                'COMPLETED', 'FAILED', 'CANCELLED'
+                            )
+                            AND (
+                                source_run.source_expires_at IS NULL
+                                OR source_run.source_expires_at
+                                    <= statement_timestamp()
+                            )
+                         )
+                         OR root_run.source_state <> 'AVAILABLE'
+                         OR (
+                            root_run.status IN (
+                                'COMPLETED', 'FAILED', 'CANCELLED'
+                            )
+                            AND (
+                                root_run.source_expires_at IS NULL
+                                OR root_run.source_expires_at
+                                    <= statement_timestamp()
+                            )
+                         )
+                         OR row.content_visibility <> 'AVAILABLE'
+                     )
+                   THEN 'EXPIRED'
+                   WHEN evaluation.contributes_to_batch_verdict
+                   THEN 'AVAILABLE'
                    WHEN content.content_visibility <> 'AVAILABLE'
                      OR content.retention_deadline <= statement_timestamp()
                    THEN 'EXPIRED'
@@ -133,8 +183,7 @@ public class PostgresPushRowDetailRepository
                        WHEN evaluation.requires_human_review THEN 'PENDING'
                        ELSE 'UNREVIEWED'
                    END
-               ) AS selected_review_state,
-               profile.platform_profile
+               ) AS selected_review_state
           FROM authorized_route route
           JOIN push_evaluation_rows route_row
             ON route_row.id = route.route_row_id
@@ -148,6 +197,9 @@ public class PostgresPushRowDetailRepository
           JOIN push_quality_product_runs_v1 source_run
             ON source_run.id = evaluation.source_run_id
            AND source_run.project_id = evaluation.project_id
+          JOIN push_evaluation_runs root_run
+            ON root_run.id = route.canonical_root_run_id
+           AND root_run.project_id = route.project_id
           JOIN push_evaluation_rows row
             ON row.id = evaluation.source_row_id
            AND row.project_id = evaluation.project_id
@@ -157,10 +209,6 @@ public class PostgresPushRowDetailRepository
             ON content.id = evaluation.content_revision_id
            AND content.project_id = evaluation.project_id
            AND content.origin_row_id = evaluation.origin_row_id
-          JOIN push_evaluation_profiles profile
-            ON profile.id = source_run.profile_id
-           AND profile.project_id = source_run.project_id
-           AND profile.version = evaluation.profile_version
           LEFT JOIN push_row_review_projections projection
             ON projection.row_evaluation_id = evaluation.id
            AND projection.project_id = evaluation.project_id
@@ -891,9 +939,6 @@ public class PostgresPushRowDetailRepository
     }
 
     private Core mapCore(Row row) {
-        JsonNode input = jsonNode(row.get("input_snapshot_json"));
-        JsonNode platformProfile = jsonNode(row.get("platform_profile"));
-        ProviderLimitProfile limits = providerLimits(platformProfile);
         UUID projectId = row.get("project_id", UUID.class);
         UUID runId = row.get("run_id", UUID.class);
         ArtifactCoordinate artifact = artifactCoordinate(
@@ -927,12 +972,9 @@ public class PostgresPushRowDetailRepository
             requiredEnum(row, "cache_status", CacheStatus.class),
             row.get("latest_semantic_execution_id", UUID.class),
             requiredInt(row, "row_number"),
+            row.get("user_id", String.class),
             row.get("user_id_hmac", String.class),
             row.get("content_hash", String.class),
-            text(input, "platform", "UNKNOWN"),
-            limits.providerFamily(),
-            limits.profileVersion(),
-            limits,
             requiredEnum(
                 row,
                 "effective_source_state",
@@ -1006,39 +1048,6 @@ public class PostgresPushRowDetailRepository
             row.get("verification_status", String.class),
             resolution
         );
-    }
-
-    private ProviderLimitProfile providerLimits(JsonNode platformProfile) {
-        JsonNode source = platformProfile.path("providerLimitProfile");
-        if (!source.isObject()) {
-            source = platformProfile;
-        }
-        if (!hasAnyProviderLimit(source)) {
-            return ProviderLimitProfile.unbounded();
-        }
-        return new ProviderLimitProfile(
-            text(source, "providerFamily", "PROFILE"),
-            text(source, "profileVersion", "provider-limits-profile-v1"),
-            integer(source, "titleGraphemeHardMax"),
-            integer(source, "descriptionGraphemeHardMax"),
-            integer(source, "titleUtf8ByteHardMax"),
-            integer(source, "descriptionUtf8ByteHardMax"),
-            integer(source, "payloadUtf8ByteHardMax"),
-            integer(source, "titleGraphemeSafeMax"),
-            integer(source, "descriptionGraphemeSafeMax"),
-            integer(source, "payloadFixedUtf8Bytes", 0)
-        );
-    }
-
-    private static boolean hasAnyProviderLimit(JsonNode source) {
-        return source.hasNonNull("titleGraphemeHardMax")
-            || source.hasNonNull("descriptionGraphemeHardMax")
-            || source.hasNonNull("titleUtf8ByteHardMax")
-            || source.hasNonNull("descriptionUtf8ByteHardMax")
-            || source.hasNonNull("payloadUtf8ByteHardMax")
-            || source.hasNonNull("titleGraphemeSafeMax")
-            || source.hasNonNull("descriptionGraphemeSafeMax")
-            || source.hasNonNull("payloadFixedUtf8Bytes");
     }
 
     private JsonNode jsonNode(Object raw) {
@@ -1283,12 +1292,9 @@ public class PostgresPushRowDetailRepository
         CacheStatus cacheStatus,
         UUID semanticExecutionRef,
         int rowNumber,
+        String userId,
         String userIdHmac,
         String contentHash,
-        String platform,
-        String provider,
-        String providerProfileVersion,
-        ProviderLimitProfile providerLimits,
         SourceState sourceState,
         ContentVisibility storedContentVisibility,
         Verdict systemVerdict,
@@ -1334,12 +1340,9 @@ public class PostgresPushRowDetailRepository
                 cacheStatus,
                 semanticExecutionRef,
                 rowNumber,
+                userId,
                 userIdHmac,
                 contentHash,
-                platform,
-                provider,
-                providerProfileVersion,
-                providerLimits,
                 sourceState,
                 storedContentVisibility,
                 systemVerdict,

@@ -7,12 +7,12 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * Produces project-separated recipient pseudonyms without retaining the raw identifier.
+ * Produces project-separated recipient grouping keys. Missing optional ids do
+ * not create a synthetic subject.
  */
 @Component
 public final class PushRecipientIdentityHasher implements PushRecipientHasher {
@@ -28,8 +28,11 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
 
     @Override
     public String hash(UUID projectId, String rawUserId) {
-        if (projectId == null || rawUserId == null || rawUserId.isBlank()) {
-            throw new IllegalArgumentException("projectId and non-blank userId are required");
+        if (projectId == null) {
+            throw new IllegalArgumentException("projectId is required");
+        }
+        if (rawUserId == null || rawUserId.isBlank()) {
+            return null;
         }
         try {
             Mac derivation = Mac.getInstance("HmacSHA256");
@@ -42,9 +45,8 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
 
             Mac recipient = Mac.getInstance("HmacSHA256");
             recipient.init(new SecretKeySpec(projectKey, "HmacSHA256"));
-            byte[] canonicalId = Normalizer.normalize(rawUserId, Normalizer.Form.NFC)
-                .getBytes(StandardCharsets.UTF_8);
-            return HexFormat.of().formatHex(recipient.doFinal(canonicalId));
+            byte[] exactId = rawUserId.getBytes(StandardCharsets.UTF_8);
+            return HexFormat.of().formatHex(recipient.doFinal(exactId));
         } catch (Exception exception) {
             throw new IllegalStateException("Could not pseudonymize Push Quality recipient", exception);
         }

@@ -120,6 +120,111 @@ public class PostgresPushGlobalEvaluatorRepository
     public Flux<StoredGlobalEvaluatorVersion> findHistory(String evaluatorCode) {
         return versionQuery("""
             WHERE definition.evaluator_code = :evaluatorCode
+              AND (
+                    version.content_json ->> 'contentVersion' NOT IN (
+                        'push-evaluator-template-content-v3',
+                        'push-evaluator-template-content-v4'
+                    )
+                    OR (
+                        jsonb_path_exists(
+                            version.content_json,
+                            '$.examples[*] ? (@.kind == "GOOD")'
+                        )
+                        AND jsonb_path_exists(
+                            version.content_json,
+                            '$.examples[*] ? (@.kind == "BAD")'
+                        )
+                        AND jsonb_path_exists(
+                            version.content_json,
+                            '$.examples[*] ? (@.kind == "BOUNDARY")'
+                        )
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,anchorTemplate}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,noContextRequired}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,notApplicable}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,review}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,reviewFactCheck}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,deferred}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND (
+                            version.content_json ->> 'contentVersion'
+                                <> 'push-evaluator-template-content-v4'
+                            OR (
+                                version.content_json #>>
+                                    '{sourceTrace,traceVersion}'
+                                    = 'push-evaluator-source-trace-v1'
+                                AND CASE
+                                    WHEN jsonb_typeof(version.content_json #>
+                                        '{sourceTrace,sourceClauseIds}') = 'array'
+                                    THEN jsonb_array_length(version.content_json #>
+                                        '{sourceTrace,sourceClauseIds}')
+                                        BETWEEN 1 AND 32
+                                        AND NOT EXISTS (
+                                            SELECT 1
+                                              FROM jsonb_array_elements_text(
+                                                  version.content_json #>
+                                                  '{sourceTrace,sourceClauseIds}'
+                                              ) AS clause(value)
+                                             WHERE clause.value !~ (
+                                                 '^(?:(?:PUSH|BRAND|CORPUS|'
+                                                 || 'REMARKS|SAMOKAT_[0-9]{8})'
+                                                 || '-[0-9]{3}|SAMOKAT-'
+                                                 || '[0-9]{8}-[A-Z]'
+                                                 || '[A-Z0-9-]{2,80}|E13-D'
+                                                 || '[0-9]{2})$'
+                                             )
+                                        )
+                                        AND (
+                                            SELECT count(*) = count(
+                                                DISTINCT clause.value
+                                            )
+                                              FROM jsonb_array_elements_text(
+                                                  version.content_json #>
+                                                  '{sourceTrace,sourceClauseIds}'
+                                              ) AS clause(value)
+                                        )
+                                    ELSE false
+                                END
+                                AND CASE
+                                    WHEN jsonb_typeof(version.content_json #>
+                                        '{sourceTrace,sourceDigests}') = 'array'
+                                    THEN jsonb_array_length(version.content_json #>
+                                        '{sourceTrace,sourceDigests}')
+                                        BETWEEN 1 AND 3
+                                        AND NOT EXISTS (
+                                            SELECT 1
+                                              FROM jsonb_array_elements_text(
+                                                  version.content_json #>
+                                                  '{sourceTrace,sourceDigests}'
+                                              ) AS source_digest(value)
+                                             WHERE source_digest.value !~
+                                                 '^[0-9a-f]{64}$'
+                                        )
+                                        AND (
+                                            SELECT count(*) = count(
+                                                DISTINCT source_digest.value
+                                            )
+                                              FROM jsonb_array_elements_text(
+                                                  version.content_json #>
+                                                  '{sourceTrace,sourceDigests}'
+                                              ) AS source_digest(value)
+                                        )
+                                    ELSE false
+                                END
+                            )
+                        )
+                    )
+                  )
             ORDER BY version.version_number DESC
             """, evaluatorCode, null);
     }
@@ -151,6 +256,25 @@ public class PostgresPushGlobalEvaluatorRepository
             "definition:" + command.idempotencyKeyHash()
         ).then(replayDefinition(command))
             .switchIfEmpty(insertDefinition(command));
+        return transactions.transactional(operation);
+    }
+
+    @Override
+    public Mono<StoredGlobalEvaluatorDefinition> updateDefinition(
+        UpdateGlobalEvaluatorDefinitionCommand command
+    ) {
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
+            "definition-metadata:" + command.evaluatorCode()
+        ).then(lockDefinition(command.evaluatorCode())
+            .switchIfEmpty(notFound())
+            .flatMap(definition -> validateDefinitionUpdate(
+                definition,
+                command
+            ))
+            .flatMap(definition -> definition.label().equals(command.label())
+                && definition.description().equals(command.description())
+                ? Mono.just(definition)
+                : updateDefinitionRow(command)));
         return transactions.transactional(operation);
     }
 
@@ -221,6 +345,27 @@ public class PostgresPushGlobalEvaluatorRepository
                 definition.lifecycleState() == LifecycleState.ACTIVE
                     ? Mono.just(definition)
                     : updateActivation(command)));
+        return transactions.transactional(operation);
+    }
+
+    @Override
+    public Mono<StoredGlobalEvaluatorDefinition> deleteDefinition(
+        DeleteGlobalEvaluatorDefinitionCommand command
+    ) {
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
+            "delete:" + command.evaluatorCode()
+        ).then(lockDefinition(command.evaluatorCode())
+            .switchIfEmpty(notFound())
+            .flatMap(definition -> validateDelete(
+                definition,
+                command
+            ))
+            .flatMap(definition -> hasVersions(command.evaluatorCode())
+                .flatMap(hasVersions -> hasVersions
+                    ? conflict(
+                        "PUSH_GLOBAL_EVALUATOR_DELETE_REQUIRES_EMPTY_DRAFT"
+                    )
+                    : deleteDefinitionRow(command).thenReturn(definition))));
         return transactions.transactional(operation);
     }
 
@@ -341,6 +486,17 @@ public class PostgresPushGlobalEvaluatorRepository
         return Mono.just(definition);
     }
 
+    private Mono<StoredGlobalEvaluatorDefinition> validateDefinitionUpdate(
+        StoredGlobalEvaluatorDefinition definition,
+        UpdateGlobalEvaluatorDefinitionCommand command
+    ) {
+        if (definition.definitionRevision()
+            != command.expectedDefinitionRevision()) {
+            return precondition("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
+        }
+        return Mono.just(definition);
+    }
+
     private Mono<StoredGlobalEvaluatorDefinition> validateLabelMove(
         StoredGlobalEvaluatorDefinition definition,
         MoveGlobalEvaluatorLabelCommand command
@@ -374,6 +530,24 @@ public class PostgresPushGlobalEvaluatorRepository
         if (definition.lifecycleState() != LifecycleState.DRAFT
             && definition.lifecycleState() != LifecycleState.ACTIVE) {
             return conflict("PUSH_GLOBAL_EVALUATOR_NOT_ACTIVATABLE");
+        }
+        return Mono.just(definition);
+    }
+
+    private Mono<StoredGlobalEvaluatorDefinition> validateDelete(
+        StoredGlobalEvaluatorDefinition definition,
+        DeleteGlobalEvaluatorDefinitionCommand command
+    ) {
+        if (definition.definitionRevision()
+            != command.expectedDefinitionRevision()) {
+            return precondition("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
+        }
+        if (definition.lifecycleState() != LifecycleState.DRAFT
+            || definition.currentVersionId() != null
+            || definition.productionVersionId() != null) {
+            return conflict(
+                "PUSH_GLOBAL_EVALUATOR_DELETE_REQUIRES_EMPTY_DRAFT"
+            );
         }
         return Mono.just(definition);
     }
@@ -461,6 +635,37 @@ public class PostgresPushGlobalEvaluatorRepository
             .then();
     }
 
+    private Mono<StoredGlobalEvaluatorDefinition> updateDefinitionRow(
+        UpdateGlobalEvaluatorDefinitionCommand command
+    ) {
+        return database.sql("""
+                UPDATE push_evaluator_template_definitions
+                   SET label = :label,
+                       description = :description,
+                       definition_revision = definition_revision + 1,
+                       updated_by = :actorId,
+                       updated_at = :occurredAt
+                 WHERE evaluator_code = :evaluatorCode
+                   AND definition_revision = :expectedRevision
+                RETURNING evaluator_code, family_code, label,
+                          description, lifecycle_state,
+                          definition_revision, current_version_id,
+                          production_version_id, created_by,
+                          created_at, updated_by, updated_at
+                """)
+            .bind("label", command.label())
+            .bind("description", command.description())
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", at(command.occurredAt()))
+            .bind("evaluatorCode", command.evaluatorCode())
+            .bind("expectedRevision", command.expectedDefinitionRevision())
+            .map((row, metadata) -> definition(row))
+            .one()
+            .switchIfEmpty(precondition(
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
+            ));
+    }
+
     private Mono<Boolean> versionExists(String code, UUID versionId) {
         return database.sql("""
                 SELECT EXISTS (
@@ -476,6 +681,43 @@ public class PostgresPushGlobalEvaluatorRepository
                 row.get("present", Boolean.class)
             ))
             .one();
+    }
+
+    private Mono<Boolean> hasVersions(String evaluatorCode) {
+        return database.sql("""
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM push_evaluator_template_versions
+                     WHERE evaluator_code = :evaluatorCode
+                ) AS present
+                """)
+            .bind("evaluatorCode", evaluatorCode)
+            .map((row, metadata) -> Boolean.TRUE.equals(
+                row.get("present", Boolean.class)
+            ))
+            .one();
+    }
+
+    private Mono<Void> deleteDefinitionRow(
+        DeleteGlobalEvaluatorDefinitionCommand command
+    ) {
+        return database.sql("""
+                DELETE FROM push_evaluator_template_definitions
+                 WHERE evaluator_code = :evaluatorCode
+                   AND lifecycle_state = 'DRAFT'
+                   AND definition_revision = :expectedRevision
+                   AND current_version_id IS NULL
+                   AND production_version_id IS NULL
+                """)
+            .bind("evaluatorCode", command.evaluatorCode())
+            .bind("expectedRevision", command.expectedDefinitionRevision())
+            .fetch()
+            .rowsUpdated()
+            .filter(count -> count == 1)
+            .switchIfEmpty(precondition(
+                "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
+            ))
+            .then();
     }
 
     private boolean labelAlreadyPoints(

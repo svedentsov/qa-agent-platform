@@ -90,17 +90,93 @@ public class PostgresPushDatasetTestRunRepository
         return work.as(transactions::transactional);
     }
 
+    @Override
+    public Mono<DatasetRevision> attestContamination(
+        ContaminationAttestationCommand command
+    ) {
+        DatabaseClient.GenericExecuteSpec statement = database.sql("""
+                WITH inserted AS (
+                    INSERT INTO push_evaluator_quality_revision_contamination_events (
+                        id, project_id, revision_id, target_status,
+                        reason_code, rationale, actor_id, request_hash,
+                        idempotency_key_hash, occurred_at
+                    )
+                    SELECT :id, revision.project_id, revision.id,
+                           :targetStatus, :reasonCode, :rationale, :actor,
+                           :requestHash, :idempotencyKeyHash, :now
+                      FROM push_quality_dataset_revisions revision
+                     WHERE revision.project_id = :projectId
+                       AND revision.dataset_id = :datasetId
+                       AND revision.id = :revisionId
+                    ON CONFLICT (project_id, actor_id, idempotency_key_hash)
+                    DO NOTHING
+                    RETURNING revision_id, request_hash
+                )
+                SELECT revision_id, request_hash FROM inserted
+                UNION ALL
+                SELECT existing.revision_id, existing.request_hash
+                  FROM push_evaluator_quality_revision_contamination_events existing
+                 WHERE existing.project_id = :projectId
+                   AND existing.actor_id = :actor
+                   AND existing.idempotency_key_hash = :idempotencyKeyHash
+                   AND NOT EXISTS (SELECT 1 FROM inserted)
+                LIMIT 1
+                """)
+            .bind("id", command.id())
+            .bind("targetStatus", command.targetStatus().name())
+            .bind("rationale", command.rationale())
+            .bind("actor", command.actor())
+            .bind("requestHash", command.requestHash())
+            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
+            .bind("now", timestamp(command.now()))
+            .bind("projectId", command.projectId())
+            .bind("datasetId", command.datasetId())
+            .bind("revisionId", command.revisionId());
+        statement = nullable(
+            statement, "reasonCode", command.reasonCode(), String.class
+        );
+        Mono<DatasetRevision> work = statement
+            .map((row, ignored) -> new ContaminationReceipt(
+                required(row, "revision_id", UUID.class),
+                required(row, "request_hash", String.class)
+            ))
+            .one()
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "PUSH_DATASET_REVISION_NOT_FOUND"
+            )))
+            .flatMap(receipt -> {
+                if (!receipt.requestHash().equals(command.requestHash())
+                    || !receipt.revisionId().equals(command.revisionId())) {
+                    return Mono.error(new IllegalStateException(
+                        "PUSH_DATASET_CONTAMINATION_IDEMPOTENCY_CONFLICT"
+                    ));
+                }
+                return findRevision(
+                    command.projectId(), command.datasetId(), command.revisionId()
+                );
+            });
+        return work.as(transactions::transactional);
+    }
+
+    private record ContaminationReceipt(UUID revisionId, String requestHash) {
+    }
+
     private Mono<Void> insertRevisionItems(DatasetRevision revision) {
         return database.sql("""
                 INSERT INTO push_quality_dataset_revision_items (
-                    revision_id, item_id, ordinal, item_revision, item_name,
+                    revision_id, item_id, project_id, dataset_id,
+                    ordinal, item_revision, item_name,
                     input_snapshot, oracle_snapshot, label_status
                 )
-                SELECT :revisionId, i.id,
+                SELECT :revisionId, i.id, :projectId, :datasetId,
                        row_number() OVER (ORDER BY i.created_at, i.id)::integer,
                        i.revision, i.item_name,
                        jsonb_build_object(
                            'title', i.push_title, 'body', i.push_body,
+                           'id', i.user_id,
+                           'insightTitle', i.insight_title,
+                           'insightDescription', i.insight_description,
+                           'subjectGroupKey', i.subject_group_key,
                            'locale', i.locale, 'platform', i.platform,
                            'campaignType', i.campaign_type
                        ),
@@ -130,7 +206,7 @@ public class PostgresPushDatasetTestRunRepository
         UUID projectId, UUID datasetId, String digest
     ) {
         return database.sql("""
-                SELECT * FROM push_quality_dataset_revisions
+                SELECT * FROM push_evaluator_quality_dataset_revision_evidence
                  WHERE project_id = :projectId AND dataset_id = :datasetId
                    AND content_sha256 = :digest
                 """)
@@ -142,7 +218,7 @@ public class PostgresPushDatasetTestRunRepository
     @Override
     public Flux<DatasetRevision> listRevisions(UUID projectId, UUID datasetId) {
         return database.sql("""
-                SELECT * FROM push_quality_dataset_revisions
+                SELECT * FROM push_evaluator_quality_dataset_revision_evidence
                  WHERE project_id = :projectId AND dataset_id = :datasetId
                  ORDER BY revision_number DESC
                 """)
@@ -155,7 +231,7 @@ public class PostgresPushDatasetTestRunRepository
         UUID projectId, UUID datasetId, UUID revisionId
     ) {
         return database.sql("""
-                SELECT * FROM push_quality_dataset_revisions
+                SELECT * FROM push_evaluator_quality_dataset_revision_evidence
                  WHERE project_id = :projectId AND dataset_id = :datasetId
                    AND id = :revisionId
                 """)
@@ -241,12 +317,97 @@ public class PostgresPushDatasetTestRunRepository
         return work.as(transactions::transactional);
     }
 
+    @Override
+    public Mono<Void> createExactBinding(ExactEvaluatorBinding binding) {
+        Mono<Void> work = database.sql("""
+                INSERT INTO push_quality_dataset_test_run_bindings (
+                    run_id, project_id, dataset_id, dataset_revision_id,
+                    evaluator_code, evaluator_version_id,
+                    evaluator_version_number, artifact_digest,
+                    output_schema_digest, binding_fingerprint, created_at
+                ) VALUES (
+                    :runId, :projectId, :datasetId, :datasetRevisionId,
+                    :evaluatorCode, :evaluatorVersionId,
+                    :evaluatorVersionNumber, :artifactDigest,
+                    :outputSchemaDigest, :bindingFingerprint, :createdAt
+                )
+                ON CONFLICT (run_id, evaluator_code) DO NOTHING
+                """)
+            .bind("runId", binding.runId())
+            .bind("projectId", binding.projectId())
+            .bind("datasetId", binding.datasetId())
+            .bind("datasetRevisionId", binding.datasetRevisionId())
+            .bind("evaluatorCode", binding.evaluatorCode())
+            .bind("evaluatorVersionId", binding.evaluatorVersionId())
+            .bind("evaluatorVersionNumber", binding.evaluatorVersionNumber())
+            .bind("artifactDigest", binding.artifactDigest())
+            .bind("outputSchemaDigest", binding.outputSchemaDigest())
+            .bind("bindingFingerprint", binding.bindingFingerprint())
+            .bind("createdAt", timestamp(binding.createdAt()))
+            .fetch().rowsUpdated()
+            .then(findExactBinding(binding.projectId(), binding.runId())
+                .filter(existing -> sameExactBinding(binding, existing))
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                    "PUSH_DATASET_EXACT_BINDING_IDEMPOTENCY_CONFLICT"
+                )))
+                .then());
+        return work.as(transactions::transactional);
+    }
+
+    @Override
+    public Mono<ExactEvaluatorBinding> findExactBinding(
+        UUID projectId,
+        UUID runId
+    ) {
+        return database.sql("""
+                SELECT *
+                  FROM push_quality_dataset_test_run_bindings
+                 WHERE project_id = :projectId AND run_id = :runId
+                 ORDER BY evaluator_code
+                """)
+            .bind("projectId", projectId)
+            .bind("runId", runId)
+            .map((row, ignored) -> new ExactEvaluatorBinding(
+                required(row, "run_id", UUID.class),
+                required(row, "project_id", UUID.class),
+                required(row, "dataset_id", UUID.class),
+                required(row, "dataset_revision_id", UUID.class),
+                required(row, "evaluator_code", String.class),
+                required(row, "evaluator_version_id", UUID.class),
+                required(row, "evaluator_version_number", Integer.class),
+                required(row, "artifact_digest", String.class),
+                required(row, "output_schema_digest", String.class),
+                required(row, "binding_fingerprint", String.class),
+                instant(row, "created_at")
+            ))
+            .one();
+    }
+
+    private static boolean sameExactBinding(
+        ExactEvaluatorBinding expected,
+        ExactEvaluatorBinding existing
+    ) {
+        return expected.runId().equals(existing.runId())
+            && expected.projectId().equals(existing.projectId())
+            && expected.datasetId().equals(existing.datasetId())
+            && expected.datasetRevisionId().equals(existing.datasetRevisionId())
+            && expected.evaluatorCode().equals(existing.evaluatorCode())
+            && expected.evaluatorVersionId().equals(existing.evaluatorVersionId())
+            && expected.evaluatorVersionNumber()
+                == existing.evaluatorVersionNumber()
+            && expected.artifactDigest().equals(existing.artifactDigest())
+            && expected.outputSchemaDigest().equals(existing.outputSchemaDigest())
+            && expected.bindingFingerprint().equals(existing.bindingFingerprint());
+    }
+
     private Mono<Void> cloneRunItems(TestRun run) {
         return database.sql("""
                 INSERT INTO push_quality_dataset_test_run_items (
-                    run_id, revision_item_id, ordinal, item_snapshot, status
+                    run_id, revision_item_id, project_id, dataset_id,
+                    dataset_revision_id, ordinal, item_snapshot, status
                 )
-                SELECT :runId, item.item_id, item.ordinal,
+                SELECT :runId, item.item_id, :projectId, :datasetId,
+                       :revisionId, item.ordinal,
                        jsonb_build_object(
                            'itemId', item.item_id,
                            'name', item.item_name,
@@ -258,7 +419,10 @@ public class PostgresPushDatasetTestRunRepository
                  WHERE item.revision_id = :revisionId
                  ORDER BY item.ordinal
                 """)
-            .bind("runId", run.id()).bind("revisionId", run.datasetRevisionId())
+            .bind("runId", run.id())
+            .bind("projectId", run.projectId())
+            .bind("datasetId", run.datasetId())
+            .bind("revisionId", run.datasetRevisionId())
             .fetch().rowsUpdated().filter(count -> count == run.itemCount())
             .switchIfEmpty(Mono.error(new IllegalStateException(
                 "PUSH_DATASET_TEST_RUN_SNAPSHOT_CONFLICT"
@@ -603,6 +767,10 @@ public class PostgresPushDatasetTestRunRepository
             DatasetPurpose.valueOf(required(row, "purpose", String.class)),
             required(row, "item_count", Integer.class),
             required(row, "content_sha256", String.class),
+            ContaminationStatus.valueOf(required(
+                row, "contamination_status", String.class
+            )),
+            row.get("contamination_reason_code", String.class),
             required(row, "created_by", String.class), instant(row, "created_at")
         );
     }

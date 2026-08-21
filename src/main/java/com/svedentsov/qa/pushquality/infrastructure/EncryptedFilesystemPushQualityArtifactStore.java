@@ -35,10 +35,14 @@ import java.util.stream.Stream;
 public final class EncryptedFilesystemPushQualityArtifactStore implements PushArtifactStorePort {
 
     private static final byte[] MAGIC = {'P', 'Q', 'G', 'A', 1};
+    private static final byte[] NORMALIZED_PAYLOAD_MAGIC = {
+        'P', 'Q', 'N', 'R', 2
+    };
     private static final int IV_BYTES = 12;
     private static final int COPY_BUFFER_BYTES = 64 * 1024;
     private static final String SOURCE_CLASS = "SOURCE_CSV_V1";
-    private static final String NORMALIZED_CLASS = "NORMALIZED_ROW_V1";
+    private static final String NORMALIZED_CLASS = "NORMALIZED_ROW_V2";
+    private static final String GOLDEN_SOURCE_CLASS = "GOLDEN_SOURCE_V1";
     private static final String EXPORT_CLASS = "GENERATED_EXPORT_V1";
     private static final int MAX_EPHEMERAL_SCAVENGE = 500;
 
@@ -380,6 +384,62 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     @Override
+    public Mono<StoredArtifact> storeGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        NormalizedContent content
+    ) {
+        Objects.requireNonNull(content, "content");
+        return Mono.fromCallable(() -> storeGoldenSourceBlocking(
+                projectId, programId, sourceItemId, content
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    @Override
+    public Mono<NormalizedContent> readGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        String encryptedArtifactLocator
+    ) {
+        String expected = goldenSourceLocator(
+            projectId, programId, sourceItemId
+        );
+        if (!expected.equals(encryptedArtifactLocator)) {
+            return Mono.error(new IllegalArgumentException(
+                "Golden source locator does not match its project/program/item"
+            ));
+        }
+        return Mono.fromCallable(() -> readGoldenSourceBlocking(
+                projectId, programId, sourceItemId
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    @Override
+    public Mono<Void> deleteGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId
+    ) {
+        return Mono.fromRunnable(() -> {
+                try {
+                    Files.deleteIfExists(resolveGoldenSource(
+                        projectId, programId, sourceItemId
+                    ));
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Golden source artifact cleanup failed", exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
+    }
+
+    @Override
     public Mono<StoredArtifact> writeExport(
         UUID projectId,
         UUID runId,
@@ -631,7 +691,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         NormalizedContent content,
         Path completed
     ) throws Exception {
-        byte[] plaintext = encode(content);
+        byte[] plaintext = encodeNormalizedV2(content);
         byte[] key = properties.requireEncryptionKey();
         if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)) {
             NormalizedContent existing = readNormalizedPath(
@@ -684,6 +744,123 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             throw exception;
         }
         return normalizedArtifact(projectId, runId, rowId, plaintext);
+    }
+
+    private StoredArtifact storeGoldenSourceBlocking(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        NormalizedContent content
+    ) throws Exception {
+        byte[] plaintext = encodeNormalizedV2(content);
+        Path completed = resolveGoldenSource(
+            projectId, programId, sourceItemId
+        );
+        byte[] key = properties.requireEncryptionKey();
+        if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)) {
+            NormalizedContent existing = readGoldenSourceBlocking(
+                projectId, programId, sourceItemId
+            );
+            if (!existing.equals(content)) {
+                throw new IllegalStateException(
+                    "Golden source artifact is immutable"
+                );
+            }
+            return goldenSourceArtifact(
+                projectId, programId, sourceItemId, plaintext
+            );
+        }
+        Path partial = Files.createTempFile(
+            completed.getParent(), sourceItemId + "-", ".part"
+        );
+        byte[] iv = new byte[IV_BYTES];
+        random.nextBytes(iv);
+        try (OutputStream file = Files.newOutputStream(partial)) {
+            file.write(MAGIC);
+            file.write(iv);
+            try (OutputStream encrypted = new CipherOutputStream(
+                file,
+                cipher(
+                    Cipher.ENCRYPT_MODE, key, iv, projectId, programId,
+                    GOLDEN_SOURCE_CLASS, sourceItemId
+                )
+            )) {
+                encrypted.write(plaintext);
+            }
+            moveAtomicallyNew(partial, completed);
+        } catch (Exception exception) {
+            Files.deleteIfExists(partial);
+            if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)
+                && readGoldenSourceBlocking(
+                    projectId, programId, sourceItemId
+                ).equals(content)) {
+                return goldenSourceArtifact(
+                    projectId, programId, sourceItemId, plaintext
+                );
+            }
+            throw exception;
+        }
+        return goldenSourceArtifact(
+            projectId, programId, sourceItemId, plaintext
+        );
+    }
+
+    private NormalizedContent readGoldenSourceBlocking(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId
+    ) throws Exception {
+        byte[] key = properties.requireEncryptionKey();
+        Path path = resolveGoldenSource(projectId, programId, sourceItemId);
+        try (InputStream file = Files.newInputStream(path)) {
+            byte[] magic = file.readNBytes(MAGIC.length);
+            if (!MessageDigest.isEqual(MAGIC, magic)) {
+                throw new IllegalStateException(
+                    "Golden source artifact header is invalid"
+                );
+            }
+            byte[] iv = file.readNBytes(IV_BYTES);
+            if (iv.length != IV_BYTES) {
+                throw new IllegalStateException(
+                    "Golden source artifact IV is missing"
+                );
+            }
+            try (DataInputStream plaintext = new DataInputStream(
+                new CipherInputStream(
+                    file,
+                    cipher(
+                        Cipher.DECRYPT_MODE, key, iv, projectId, programId,
+                        GOLDEN_SOURCE_CLASS, sourceItemId
+                    )
+                )
+            )) {
+                return decodeNormalizedV2(plaintext);
+            }
+        }
+    }
+
+    private static StoredArtifact goldenSourceArtifact(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId,
+        byte[] plaintext
+    ) throws Exception {
+        return new StoredArtifact(
+            goldenSourceLocator(projectId, programId, sourceItemId),
+            sha256(plaintext), plaintext.length
+        );
+    }
+
+    private static String goldenSourceLocator(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId
+    ) {
+        Objects.requireNonNull(projectId, "projectId");
+        Objects.requireNonNull(programId, "programId");
+        Objects.requireNonNull(sourceItemId, "sourceItemId");
+        return "pushquality://projects/" + projectId + "/golden/"
+            + programId + "/source/" + sourceItemId;
     }
 
     private static StoredArtifact normalizedArtifact(
@@ -772,12 +949,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                     rowId
                 )
             ))) {
-                String title = readString(plaintext);
-                String description = readString(plaintext);
-                if (plaintext.read() != -1) {
-                    throw new IllegalStateException("Normalized row artifact has trailing data");
-                }
-                return new NormalizedContent(title, description);
+                return decodeNormalizedV2(plaintext);
             }
         }
     }
@@ -2129,6 +2301,78 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         return realRunDirectory;
     }
 
+    private Path resolveGoldenSource(
+        UUID projectId,
+        UUID programId,
+        UUID sourceItemId
+    ) throws Exception {
+        Objects.requireNonNull(projectId, "projectId");
+        Objects.requireNonNull(programId, "programId");
+        Objects.requireNonNull(sourceItemId, "sourceItemId");
+        Path root = properties.root();
+        if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)
+            && Files.isSymbolicLink(root)) {
+            throw new IllegalArgumentException(
+                "Push Quality storage root cannot be a symbolic link"
+            );
+        }
+        Files.createDirectories(root);
+        Path realRoot = root.toRealPath();
+        Path projectDirectory = realRoot.resolve(projectId.toString()).normalize();
+        rejectSymbolicLink(projectDirectory, "Golden project storage");
+        Files.createDirectories(projectDirectory);
+        Path realProject = projectDirectory.toRealPath();
+        if (!realProject.getParent().equals(realRoot)) {
+            throw new IllegalArgumentException(
+                "Golden source artifact escaped its project boundary"
+            );
+        }
+        Path goldenDirectory = realProject.resolve("golden").normalize();
+        rejectSymbolicLink(goldenDirectory, "Golden storage");
+        Files.createDirectories(goldenDirectory);
+        Path realGolden = goldenDirectory.toRealPath();
+        if (!realGolden.getParent().equals(realProject)) {
+            throw new IllegalArgumentException(
+                "Golden source artifact escaped its project boundary"
+            );
+        }
+        Path programDirectory = realGolden.resolve(programId.toString()).normalize();
+        rejectSymbolicLink(programDirectory, "Golden program storage");
+        Files.createDirectories(programDirectory);
+        Path realProgram = programDirectory.toRealPath();
+        if (!realProgram.getParent().equals(realGolden)) {
+            throw new IllegalArgumentException(
+                "Golden source artifact escaped its program boundary"
+            );
+        }
+        Path sourceDirectory = realProgram.resolve("source").normalize();
+        rejectSymbolicLink(sourceDirectory, "Golden source storage");
+        Files.createDirectories(sourceDirectory);
+        Path realSource = sourceDirectory.toRealPath();
+        if (!realSource.getParent().equals(realProgram)) {
+            throw new IllegalArgumentException(
+                "Golden source artifact escaped its source boundary"
+            );
+        }
+        Path artifact = realSource.resolve(sourceItemId + ".pqga").normalize();
+        if (!artifact.getParent().equals(realSource)) {
+            throw new IllegalArgumentException(
+                "Golden source artifact escaped its source boundary"
+            );
+        }
+        rejectSymbolicLink(artifact, "Golden source artifact");
+        return artifact;
+    }
+
+    private static void rejectSymbolicLink(Path value, String label) {
+        if (Files.exists(value, LinkOption.NOFOLLOW_LINKS)
+            && Files.isSymbolicLink(value)) {
+            throw new IllegalArgumentException(
+                label + " cannot be a symbolic link"
+            );
+        }
+    }
+
     private static Cipher cipher(
         int mode,
         byte[] key,
@@ -2281,13 +2525,42 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
     }
 
-    private static byte[] encode(NormalizedContent content) throws Exception {
+    static byte[] encodeNormalizedV2(NormalizedContent content)
+        throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.write(NORMALIZED_PAYLOAD_MAGIC);
             writeString(output, content.title());
             writeString(output, content.description());
+            writeString(output, optionalText(content.insightTitle()));
+            writeString(output, optionalText(content.insightDescription()));
         }
         return bytes.toByteArray();
+    }
+
+    static NormalizedContent decodeNormalizedV2(InputStream source)
+        throws Exception {
+        DataInputStream input = source instanceof DataInputStream dataInput
+            ? dataInput
+            : new DataInputStream(source);
+        byte[] payloadMagic = input.readNBytes(NORMALIZED_PAYLOAD_MAGIC.length);
+        if (!MessageDigest.isEqual(NORMALIZED_PAYLOAD_MAGIC, payloadMagic)) {
+            throw new IllegalStateException(
+                "Normalized row artifact schema is not v2"
+            );
+        }
+        NormalizedContent content = new NormalizedContent(
+            readString(input),
+            readString(input),
+            readString(input),
+            readString(input)
+        );
+        if (input.read() != -1) {
+            throw new IllegalStateException(
+                "Normalized row artifact has trailing data"
+            );
+        }
+        return content;
     }
 
     private static void writeString(DataOutputStream output, String value) throws Exception {
@@ -2297,6 +2570,10 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         output.writeInt(bytes.length);
         output.write(bytes);
+    }
+
+    private static String optionalText(String value) {
+        return value == null ? "" : value;
     }
 
     private static String readString(DataInputStream input) throws Exception {

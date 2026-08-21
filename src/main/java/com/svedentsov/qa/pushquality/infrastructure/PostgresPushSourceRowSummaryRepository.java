@@ -53,6 +53,7 @@ public class PostgresPushSourceRowSummaryRepository
                    route_run.effective_source_state
                        AS route_source_state,
                    route_row.origin_row_id,
+                   route_row.user_id,
                    route_row.user_id_hmac,
                    route_row.content_hash AS route_content_hash,
                    route_row.source_state AS row_source_state,
@@ -70,12 +71,10 @@ public class PostgresPushSourceRowSummaryRepository
         SELECT routed.ordinal,
                routed.row_id,
                evaluation.id AS row_evaluation_id,
+               routed.user_id,
                routed.user_id_hmac,
                CASE
                    WHEN content.id IS NULL
-                     OR content.content_visibility <> 'AVAILABLE'
-                     OR content.retention_deadline
-                        <= statement_timestamp()
                    THEN 'EXPIRED'
                    WHEN evaluation.id IS NULL THEN
                        CASE
@@ -96,13 +95,16 @@ public class PostgresPushSourceRowSummaryRepository
                         )
                      )
                    THEN 'EXPIRED'
+                   WHEN evaluation.contributes_to_batch_verdict
+                   THEN routed.row_source_state
+                   WHEN content.content_visibility <> 'AVAILABLE'
+                     OR content.retention_deadline
+                        <= statement_timestamp()
+                   THEN 'EXPIRED'
                    ELSE routed.row_source_state
                END AS effective_source_state,
                 CASE
                     WHEN content.id IS NULL
-                      OR content.content_visibility <> 'AVAILABLE'
-                      OR content.retention_deadline
-                         <= statement_timestamp()
                     THEN 'EXPIRED'
                     WHEN evaluation.id IS NULL THEN
                         CASE
@@ -111,18 +113,51 @@ public class PostgresPushSourceRowSummaryRepository
                            THEN 'EXPIRED'
                            ELSE routed.row_content_visibility
                        END
+                    WHEN source_run.source_state <> 'AVAILABLE'
+                      OR (
+                         source_run.status IN (
+                             'COMPLETED', 'FAILED', 'CANCELLED'
+                         )
+                         AND (
+                             source_run.source_expires_at IS NULL
+                             OR source_run.source_expires_at
+                                 <= statement_timestamp()
+                         )
+                      )
+                    THEN 'EXPIRED'
+                    WHEN evaluation.contributes_to_batch_verdict
+                    THEN routed.row_content_visibility
+                    WHEN content.content_visibility <> 'AVAILABLE'
+                      OR content.retention_deadline
+                         <= statement_timestamp()
+                    THEN 'EXPIRED'
                    ELSE 'AVAILABLE'
                END AS effective_content_visibility,
                content.content_hash,
-               content.encrypted_artifact_locator,
+               CASE
+                   WHEN evaluation.id IS NULL
+                     OR evaluation.contributes_to_batch_verdict
+                   THEN concat(
+                       'pushquality://projects/',
+                       routed.project_id,
+                       '/runs/',
+                       COALESCE(
+                           evaluation.source_run_id,
+                           routed.route_run_id
+                       ),
+                       '/normalized/',
+                       routed.origin_row_id
+                   )
+                   ELSE content.encrypted_artifact_locator
+               END AS encrypted_artifact_locator,
                COALESCE(
                    sensitive.has_sensitive_finding,
                    FALSE
                ) AS has_sensitive_finding,
-               COALESCE(sensitive.mask_title, FALSE)
-                   AS mask_title,
-               COALESCE(sensitive.mask_description, FALSE)
-                   AS mask_description
+               COALESCE(sensitive.has_sensitive_title, FALSE)
+                   AS has_sensitive_title,
+               COALESCE(sensitive.has_sensitive_description, FALSE)
+                   AS has_sensitive_description
           FROM routed
           LEFT JOIN push_row_evaluations evaluation
             ON evaluation.project_id = routed.project_id
@@ -151,10 +186,10 @@ public class PostgresPushSourceRowSummaryRepository
                          AS has_sensitive_finding,
                      COALESCE(bool_or(
                          evidence.item ->> 'field' = 'TITLE'
-                     ), FALSE) AS mask_title,
+                     ), FALSE) AS has_sensitive_title,
                      COALESCE(bool_or(
                          evidence.item ->> 'field' = 'DESCRIPTION'
-                     ), FALSE) AS mask_description
+                     ), FALSE) AS has_sensitive_description
                 FROM push_evaluation_findings finding
                 LEFT JOIN LATERAL jsonb_array_elements(
                     CASE
@@ -166,7 +201,6 @@ public class PostgresPushSourceRowSummaryRepository
                WHERE finding.project_id = evaluation.project_id
                  AND finding.row_evaluation_id = evaluation.id
                  AND finding.rule_code IN (
-                     'RECIPIENT_ID_EXPOSED',
                      'PII_CONFIRMED',
                      'PII_CANDIDATE',
                      'SECRET_EXPOSED'
@@ -240,15 +274,16 @@ public class PostgresPushSourceRowSummaryRepository
             "has_sensitive_finding"
         );
         EnumSet<ContentField> fields = EnumSet.noneOf(ContentField.class);
-        if (requiredBoolean(row, "mask_title")) {
+        if (requiredBoolean(row, "has_sensitive_title")) {
             fields.add(ContentField.TITLE);
         }
-        if (requiredBoolean(row, "mask_description")) {
+        if (requiredBoolean(row, "has_sensitive_description")) {
             fields.add(ContentField.DESCRIPTION);
         }
         return new StoredSourceRowSummary(
             row.get("row_id", UUID.class),
             evaluationId,
+            row.get("user_id", String.class),
             row.get("user_id_hmac", String.class),
             requiredEnum(
                 row,

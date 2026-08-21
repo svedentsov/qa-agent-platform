@@ -107,6 +107,11 @@ public class PostgresPushRowEvaluationRepository
     }
 
     @Override
+    public Mono<Resource> cancel(CancelCommand command) {
+        return transactions.transactional(commands.cancel(command));
+    }
+
+    @Override
     public Mono<ClaimedJob> claimNext(
         String leaseOwner,
         Instant claimedAt,

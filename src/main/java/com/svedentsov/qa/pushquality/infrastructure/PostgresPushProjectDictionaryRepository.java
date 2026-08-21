@@ -5,9 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushProjectDictionaryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.*;
 import io.r2dbc.spi.Row;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -21,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.DictionaryArtifactCoordinate;
@@ -33,11 +37,15 @@ import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionary
 public class PostgresPushProjectDictionaryRepository
     implements PushProjectDictionaryPort {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+        PostgresPushProjectDictionaryRepository.class
+    );
     private static final TypeReference<List<DictionaryEntry>> ENTRY_LIST =
         new TypeReference<>() {
         };
     private static final String DRAFT_COLUMNS = """
         draft.id, draft.project_id, draft.dictionary_type,
+        draft.display_name, draft.description,
         draft.base_version_id, draft.status, draft.revision,
         draft.entries_ciphertext, draft.entries_plaintext_sha256,
         draft.entries_plaintext_bytes, draft.content_digest,
@@ -46,6 +54,7 @@ public class PostgresPushProjectDictionaryRepository
         """;
     private static final String VERSION_COLUMNS = """
         version.id, version.project_id, version.dictionary_type,
+        version.display_name, version.description,
         version.version, version.status, version.entries_ciphertext,
         version.entries_plaintext_sha256,
         version.entries_plaintext_bytes,
@@ -168,6 +177,31 @@ public class PostgresPushProjectDictionaryRepository
     }
 
     @Override
+    public Mono<ProjectDictionaryDraft> abandonDraft(
+        AbandonDictionaryDraftCommand command
+    ) {
+        Mono<ProjectDictionaryDraft> operation = findDraft(
+            command.projectId(),
+            command.draftId()
+        ).filter(before -> before.status() == DraftStatus.DRAFT)
+            .filter(before -> before.revision()
+                == command.expectedRevision())
+            .flatMap(before -> executeDraftAbandon(command, before)
+                .flatMap(after -> insertEvent(
+                    after.projectId(),
+                    after.type(),
+                    after.id(),
+                    null,
+                    "DRAFT_ABANDONED",
+                    command.actorId(),
+                    before.contentDigest(),
+                    after.contentDigest(),
+                    command.occurredAt()
+                ).thenReturn(after)));
+        return transactions.transactional(operation);
+    }
+
+    @Override
     public Mono<PublishedProjectDictionaryVersion> publishDraft(
         PublishDictionaryDraftCommand command
     ) {
@@ -237,8 +271,77 @@ public class PostgresPushProjectDictionaryRepository
                 """.formatted(VERSION_COLUMNS))
             .bind("projectId", projectId)
             .bind("dictionaryType", type.name())
-            .map((row, metadata) -> version(row, ""))
+            .map((row, metadata) -> readableVersion(row))
+            .all()
+            .filter(Optional::isPresent)
+            .map(Optional::orElseThrow);
+    }
+
+    @Override
+    public Flux<DictionaryEvaluatorUsage> listEvaluatorUsages() {
+        return database.sql("""
+                SELECT reference_type.value AS dictionary_type,
+                       definition.evaluator_code,
+                       definition.label AS evaluator_label,
+                       definition.lifecycle_state,
+                       version.id AS evaluator_version_id,
+                       version.version_number,
+                       definition.current_version_id = version.id
+                           AS is_current,
+                       definition.production_version_id = version.id
+                           AS is_production
+                  FROM push_evaluator_template_definitions definition
+                  JOIN push_evaluator_template_versions version
+                    ON version.id = definition.current_version_id
+                    OR version.id = definition.production_version_id
+                 CROSS JOIN LATERAL jsonb_array_elements_text(
+                    COALESCE(
+                        version.content_json -> 'requiredReferenceTypes',
+                        '[]'::jsonb
+                    )
+                 ) reference_type(value)
+                 ORDER BY reference_type.value,
+                          lower(definition.label),
+                          definition.evaluator_code,
+                          version.version_number DESC
+                """)
+            .map((row, metadata) -> new DictionaryEvaluatorUsage(
+                ReferenceType.valueOf(requiredText(
+                    row,
+                    "dictionary_type"
+                )),
+                requiredText(row, "evaluator_code"),
+                requiredText(row, "evaluator_label"),
+                LifecycleState.valueOf(requiredText(
+                    row,
+                    "lifecycle_state"
+                )),
+                requiredUuid(row, "evaluator_version_id"),
+                requiredNumber(row, "version_number").intValue(),
+                Boolean.TRUE.equals(row.get("is_current", Boolean.class)),
+                Boolean.TRUE.equals(row.get("is_production", Boolean.class))
+            ))
             .all();
+    }
+
+    private Optional<PublishedProjectDictionaryVersion> readableVersion(
+        Row row
+    ) {
+        try {
+            return Optional.of(version(row, ""));
+        } catch (IllegalStateException error) {
+            LOGGER.warn(
+                "Skipping unreadable project dictionary version: "
+                    + "projectId={}, dictionaryType={}, versionId={}, "
+                    + "version={}",
+                row.get("project_id", UUID.class),
+                row.get("dictionary_type", String.class),
+                row.get("id", UUID.class),
+                row.get("version", Integer.class),
+                error
+            );
+            return Optional.empty();
+        }
     }
 
     private Mono<ProjectDictionaryDraft> insertDraft(
@@ -255,14 +358,16 @@ public class PostgresPushProjectDictionaryRepository
         );
         DatabaseClient.GenericExecuteSpec statement = database.sql("""
                 INSERT INTO push_project_dictionary_drafts (
-                    id, project_id, dictionary_type, base_version_id,
+                    id, project_id, dictionary_type,
+                    display_name, description, base_version_id,
                     status, revision, entries_ciphertext,
                     entries_plaintext_sha256,
                     entries_plaintext_bytes, content_digest,
                     idempotency_key_hash, request_fingerprint,
                     created_by, created_at, updated_by, updated_at
                 ) VALUES (
-                    :id, :projectId, :dictionaryType, :baseVersionId,
+                    :id, :projectId, :dictionaryType,
+                    :displayName, :description, :baseVersionId,
                     'DRAFT', 1, :entriesCiphertext,
                     :entriesPlaintextSha256,
                     :entriesPlaintextBytes, :contentDigest,
@@ -274,6 +379,8 @@ public class PostgresPushProjectDictionaryRepository
             .bind("id", command.draftId())
             .bind("projectId", command.projectId())
             .bind("dictionaryType", command.type().name())
+            .bind("displayName", command.displayName())
+            .bind("description", command.description())
             .bind("entriesCiphertext", payload.ciphertext())
             .bind(
                 "entriesPlaintextSha256",
@@ -313,12 +420,65 @@ public class PostgresPushProjectDictionaryRepository
         return database.sql("""
                 UPDATE push_project_dictionary_drafts draft
                    SET revision = revision + 1,
+                       display_name = :displayName,
+                       description = :description,
                        entries_ciphertext = :entriesCiphertext,
                        entries_plaintext_sha256 =
                            :entriesPlaintextSha256,
                        entries_plaintext_bytes =
                            :entriesPlaintextBytes,
                        content_digest = :contentDigest,
+                       updated_by = :actorId,
+                       updated_at = :occurredAt
+                 WHERE draft.project_id = :projectId
+                   AND draft.id = :draftId
+                   AND draft.status = 'DRAFT'
+                   AND draft.revision = :expectedRevision
+                RETURNING %s
+                """.formatted(DRAFT_COLUMNS.replace("draft.", "")))
+            .bind("displayName", command.displayName())
+            .bind("description", command.description())
+            .bind("entriesCiphertext", payload.ciphertext())
+            .bind(
+                "entriesPlaintextSha256",
+                payload.plaintextSha256()
+            )
+            .bind(
+                "entriesPlaintextBytes",
+                payload.plaintextBytes()
+            )
+            .bind("contentDigest", command.contentDigest())
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", timestamp(command.occurredAt()))
+            .bind("projectId", command.projectId())
+            .bind("draftId", command.draftId())
+            .bind("expectedRevision", command.expectedRevision())
+            .map((row, metadata) -> draft(row))
+            .one();
+    }
+
+    private Mono<ProjectDictionaryDraft> executeDraftAbandon(
+        AbandonDictionaryDraftCommand command,
+        ProjectDictionaryDraft before
+    ) {
+        EncryptedDictionaryPayload payload = encryptedEntries(
+            command.projectId(),
+            before.type(),
+            "DRAFT",
+            command.draftId(),
+            command.expectedRevision() + 1,
+            before.contentDigest(),
+            before.entries()
+        );
+        return database.sql("""
+                UPDATE push_project_dictionary_drafts draft
+                   SET status = 'ABANDONED',
+                       revision = revision + 1,
+                       entries_ciphertext = :entriesCiphertext,
+                       entries_plaintext_sha256 =
+                           :entriesPlaintextSha256,
+                       entries_plaintext_bytes =
+                           :entriesPlaintextBytes,
                        updated_by = :actorId,
                        updated_at = :occurredAt
                  WHERE draft.project_id = :projectId
@@ -336,7 +496,6 @@ public class PostgresPushProjectDictionaryRepository
                 "entriesPlaintextBytes",
                 payload.plaintextBytes()
             )
-            .bind("contentDigest", command.contentDigest())
             .bind("actorId", command.actorId())
             .bind("occurredAt", timestamp(command.occurredAt()))
             .bind("projectId", command.projectId())
@@ -358,29 +517,28 @@ public class PostgresPushProjectDictionaryRepository
                 draft.type()
             )
                 .then(nextVersion(draft.projectId(), draft.type()))
-                .flatMap(number -> insertVersion(
-                    command,
-                    draft,
-                    number
-                ))
-                .flatMap(version -> markPublished(command)
+                .flatMap(number -> markPublished(command, draft)
                     .filter(updated -> updated == 1)
-                    .flatMap(ignored -> insertPublishCommand(
+                    .flatMap(ignored -> insertVersion(
+                        command,
+                        draft,
+                        number
+                    ))
+                    .flatMap(version -> insertPublishCommand(
                         command,
                         version.id()
-                    ))
-                    .then(insertEvent(
-                        draft.projectId(),
-                        draft.type(),
-                        draft.id(),
-                        version.id(),
-                        "VERSION_PUBLISHED",
-                        command.actorId(),
-                        draft.contentDigest(),
-                        version.contentDigest(),
-                        command.occurredAt()
-                    ))
-                    .thenReturn(version)));
+                    ).then(insertEvent(
+                            draft.projectId(),
+                            draft.type(),
+                            draft.id(),
+                            version.id(),
+                            "VERSION_PUBLISHED",
+                            command.actorId(),
+                            draft.contentDigest(),
+                            version.contentDigest(),
+                            command.occurredAt()
+                        ))
+                        .thenReturn(version))));
     }
 
     private Mono<Void> dictionaryLock(
@@ -438,12 +596,14 @@ public class PostgresPushProjectDictionaryRepository
         );
         return database.sql("""
                 INSERT INTO push_project_dictionary_versions (
-                    id, project_id, dictionary_type, version, status,
+                    id, project_id, dictionary_type,
+                    display_name, description, version, status,
                     entries_ciphertext, entries_plaintext_sha256,
                     entries_plaintext_bytes, content_digest,
                     published_by, published_at
                 ) VALUES (
-                    :id, :projectId, :dictionaryType, :version,
+                    :id, :projectId, :dictionaryType,
+                    :displayName, :description, :version,
                     'PUBLISHED', :entriesCiphertext,
                     :entriesPlaintextSha256,
                     :entriesPlaintextBytes, :contentDigest,
@@ -457,6 +617,8 @@ public class PostgresPushProjectDictionaryRepository
             .bind("id", command.versionId())
             .bind("projectId", command.projectId())
             .bind("dictionaryType", draft.type().name())
+            .bind("displayName", draft.displayName())
+            .bind("description", draft.description())
             .bind("version", number)
             .bind("entriesCiphertext", payload.ciphertext())
             .bind(
@@ -474,11 +636,28 @@ public class PostgresPushProjectDictionaryRepository
             .one();
     }
 
-    private Mono<Long> markPublished(PublishDictionaryDraftCommand command) {
+    private Mono<Long> markPublished(
+        PublishDictionaryDraftCommand command,
+        ProjectDictionaryDraft draft
+    ) {
+        EncryptedDictionaryPayload payload = encryptedEntries(
+            command.projectId(),
+            draft.type(),
+            "DRAFT",
+            command.draftId(),
+            command.expectedRevision() + 1,
+            draft.contentDigest(),
+            draft.entries()
+        );
         return database.sql("""
                 UPDATE push_project_dictionary_drafts
                    SET status = 'PUBLISHED',
                        revision = revision + 1,
+                       entries_ciphertext = :entriesCiphertext,
+                       entries_plaintext_sha256 =
+                           :entriesPlaintextSha256,
+                       entries_plaintext_bytes =
+                           :entriesPlaintextBytes,
                        updated_by = :actorId,
                        updated_at = :occurredAt
                  WHERE project_id = :projectId
@@ -486,6 +665,15 @@ public class PostgresPushProjectDictionaryRepository
                    AND status = 'DRAFT'
                    AND revision = :expectedRevision
                 """)
+            .bind("entriesCiphertext", payload.ciphertext())
+            .bind(
+                "entriesPlaintextSha256",
+                payload.plaintextSha256()
+            )
+            .bind(
+                "entriesPlaintextBytes",
+                payload.plaintextBytes()
+            )
             .bind("actorId", command.actorId())
             .bind("occurredAt", timestamp(command.occurredAt()))
             .bind("projectId", command.projectId())
@@ -644,6 +832,8 @@ public class PostgresPushProjectDictionaryRepository
             id,
             projectId,
             type,
+            requiredText(row, "display_name"),
+            requiredText(row, "description"),
             row.get("base_version_id", UUID.class),
             DraftStatus.valueOf(requiredText(row, "status")),
             revision,
@@ -685,6 +875,8 @@ public class PostgresPushProjectDictionaryRepository
             id,
             projectId,
             type,
+            requiredText(row, prefix + "display_name"),
+            requiredText(row, prefix + "description"),
             version,
             VersionStatus.valueOf(requiredText(
                 row,

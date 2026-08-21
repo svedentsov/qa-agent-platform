@@ -200,8 +200,6 @@ public class PostgresPushReferenceSnapshotRepository
         return database.sql("""
                 SELECT %s,
                        run.input_snapshot_json
-                           ->> 'campaignType' AS campaign_type,
-                       run.input_snapshot_json
                            ->> 'campaignContext' AS campaign_context,
                        run.started_at AS run_started_at
                   FROM push_quality_product_runs_v1 run
@@ -227,7 +225,6 @@ public class PostgresPushReferenceSnapshotRepository
             .bind("runId", runId)
             .map((row, metadata) -> new BoundReferenceSnapshot(
                 snapshot(row),
-                requiredText(row, "campaign_type"),
                 nullableText(row, "campaign_context"),
                 requiredInstant(row, "run_started_at")
             ))

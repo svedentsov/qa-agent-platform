@@ -44,7 +44,16 @@ public class PostgresPushScoreExplanationRepository
               LEFT JOIN push_evaluation_profiles profile
                 ON profile.project_id = run.project_id
                AND profile.id = run.profile_id
-               AND profile.version = run.profile_version
+               AND (
+                   profile.version = run.profile_version
+                   OR EXISTS (
+                       SELECT 1
+                         FROM push_evaluator_profile_publications exact_publication
+                        WHERE exact_publication.project_id = run.project_id
+                          AND exact_publication.profile_id = run.profile_id
+                          AND exact_publication.profile_version = run.profile_version
+                   )
+               )
              WHERE run.project_id = :projectId
                AND run.id = :runId
         ),

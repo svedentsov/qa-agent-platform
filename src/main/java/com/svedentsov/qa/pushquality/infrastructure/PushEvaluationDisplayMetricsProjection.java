@@ -42,10 +42,6 @@ final class PushEvaluationDisplayMetricsProjection {
             );
             display.put("payloadUtf8Bytes", measurements.payloadUtf8Bytes());
             display.put("truncated", false);
-            display.put(
-                "providerHardLimitExceeded",
-                measurements.providerHardLimitExceeded()
-            );
         }
         display.put(
             "scoreDefinitionVersion",

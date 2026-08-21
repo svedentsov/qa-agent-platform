@@ -77,7 +77,11 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                                lease_token = gen_random_uuid(),
                                lease_expires_at = clock_timestamp()
                                    + (:leaseSeconds * interval '1 second'),
-                               attempt_count = job.attempt_count + 1,
+                               attempt_count = CASE
+                                   WHEN job.status = 'CLAIMED'
+                                   THEN job.attempt_count
+                                   ELSE job.attempt_count + 1
+                               END,
                                failure_code = NULL,
                                updated_at = clock_timestamp()
                           FROM candidate, push_evaluation_runs run

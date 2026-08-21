@@ -399,13 +399,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                     if (!admissionTime.isBefore(locked.retentionDeadline())) {
                         return Mono.error(draftExpired());
                     }
-                    ColumnMapping committedMapping = validateCommittedMapping(
+                    Preflight resolvedPreflight = resolveInputSchema(
                         current.preflight(),
-                        commit.columnMapping()
-                    );
-                    Preflight resolvedPreflight = resolvedPreflight(
-                        current.preflight(),
-                        committedMapping
+                        commit
                     );
                     return lockStartProfileAuthority(commit)
                         .flatMap(profileAuthority ->
@@ -1111,7 +1107,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                    AND btrim(source_artifact_uri) <> ''
                    AND draft_expires_at > clock_timestamp()
                 """)
-            .bind("mapping", json(commit.columnMapping()))
+            .bind("mapping", json(resolvedPreflight.inputSchema()))
             .bind("preflightSummary", json(resolvedPreflight.withoutPreview()))
             .bind("inputSnapshot", json(commit.inputSnapshot()))
             .bind("profileId", commit.profileId())
@@ -1135,58 +1131,56 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         );
     }
 
-    private ColumnMapping validateCommittedMapping(
+    private Preflight resolveInputSchema(
         Preflight preflight,
-        Map<String, Object> rawMapping
+        StartCommit commit
     ) {
-        if (!rawMapping.keySet().equals(Set.of("userId", "title", "description"))) {
+        if (preflight.status() == PreflightStatus.INVALID_SCHEMA) {
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
-                "COLUMN_MAPPING_INVALID"
+                "INPUT_SCHEMA_INVALID"
             );
         }
-        Object userId = rawMapping.get("userId");
-        Object title = rawMapping.get("title");
-        Object description = rawMapping.get("description");
-        if (!(userId instanceof String)
-            || !(title instanceof String)
-            || !(description instanceof String)) {
+        InputSchemaSnapshot requested;
+        InputSchemaSnapshot resolved;
+        try {
+            requested = requestedInputSchema(commit);
+            resolved = InputSchemaSnapshot.fromHeaders(
+                preflight.headers(),
+                requested.columnMapping()
+            );
+        } catch (RuntimeException exception) {
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
-                "COLUMN_MAPPING_INVALID"
+                "INPUT_SCHEMA_INVALID",
+                exception
             );
         }
-        ColumnMapping mapping = new ColumnMapping(
-            (String) userId,
-            (String) title,
-            (String) description
-        );
-        if (!mapping.complete()
-            || mapping.selectedHeaders().stream().distinct().count() != 3
-            || !preflight.headers().containsAll(mapping.selectedHeaders())) {
+        if (!resolved.equals(requested) || !resolved.mappingReady()) {
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
-                "COLUMN_MAPPING_INVALID"
+                "INPUT_SCHEMA_INVALID"
             );
         }
-        return mapping;
-    }
-
-    private static Preflight resolvedPreflight(
-        Preflight stored,
-        ColumnMapping committedMapping
-    ) {
         return new Preflight(
             PreflightStatus.READY,
-            stored.encoding(),
-            stored.delimiter(),
-            stored.headers(),
-            stored.totalRows(),
-            stored.previewRowLimit(),
+            preflight.encoding(),
+            preflight.delimiter(),
+            preflight.headers(),
+            preflight.totalRows(),
+            preflight.previewRowLimit(),
             List.of(),
-            committedMapping,
+            resolved,
             List.of()
         );
+    }
+
+    private InputSchemaSnapshot requestedInputSchema(StartCommit commit) {
+        Object value = commit.inputSnapshot().get("inputSchema");
+        if (value instanceof InputSchemaSnapshot snapshot) {
+            return snapshot;
+        }
+        return objectMapper.convertValue(value, InputSchemaSnapshot.class);
     }
 
     private Mono<Long> appendStartedState(
@@ -1310,8 +1304,35 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
     }
 
     private Preflight preflight(Object rawJson) {
+        return readStoredPreflight(objectMapper, rawJson);
+    }
+
+    static Preflight readStoredPreflight(
+        ObjectMapper objectMapper,
+        Object rawJson
+    ) {
         try {
             var node = objectMapper.readTree(jsonString(rawJson));
+            if (!node.hasNonNull("inputSchema")) {
+                List<String> headers = new ArrayList<>();
+                node.path("headers").forEach(header ->
+                    headers.add(header.asText()));
+                return new Preflight(
+                    PreflightStatus.INVALID_SCHEMA,
+                    node.path("encoding").asText("UTF-8"),
+                    node.path("delimiter").asText(","),
+                    headers,
+                    Math.max(0, node.path("totalRows").asInt(0)),
+                    Math.max(0, node.path("previewRowLimit").asInt(0)),
+                    List.of(),
+                    InputSchemaSnapshot.v2(),
+                    List.of(new PreflightError(
+                        "LEGACY_PUSH_RUN_UNSUPPORTED",
+                        "",
+                        "Запуск использует устаревшую входную схему"
+                    ))
+                );
+            }
             if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
                 object.remove("sourceFilename");
             }

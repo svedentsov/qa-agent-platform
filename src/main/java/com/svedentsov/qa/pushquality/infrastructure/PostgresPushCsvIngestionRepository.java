@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
 import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -103,7 +104,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                 ),
                 row.get("owner_id", String.class),
                 row.get("source_artifact_uri", String.class),
-                mapping(row.get("column_mapping_json")),
+                inputSchema(row.get("column_mapping_json")),
                 number(row.get("total_rows")),
                 number(row.get("profile_version")),
                 row.get("config_fingerprint", String.class),
@@ -199,7 +200,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                     correction.rowNumber(),
                     "row"
                 );
-        return database.sql("""
+        DatabaseClient.GenericExecuteSpec query = database.sql("""
                 SELECT EXISTS (
                     SELECT 1
                       FROM push_corrected_run_inputs input
@@ -210,7 +211,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                        AND child_row.row_number = :rowNumber
                        AND child_row.origin_row_id =
                            input.origin_row_id
-                       AND child_row.user_id_hmac = :userIdHmac
+                       AND child_row.user_id_hmac IS NOT DISTINCT FROM :userIdHmac
                        AND child_row.content_hash =
                            input.selected_content_hash
                        AND child_row.source_state = 'AVAILABLE'
@@ -238,7 +239,6 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                 """)
             .bind("expectedRowId", expectedRowId)
             .bind("rowNumber", correction.rowNumber())
-            .bind("userIdHmac", correction.userIdHmac())
             .bind("runId", context.runId())
             .bind("projectId", context.projectId())
             .bind("sourceRowId", correction.sourceRowId())
@@ -254,7 +254,13 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             .bind(
                 "artifactLocator",
                 correction.encryptedArtifactLocator()
-            )
+            );
+        query = bindNullableString(
+            query,
+            "userIdHmac",
+            correction.userIdHmac()
+        );
+        return query
             .map((row, metadata) -> Boolean.TRUE.equals(
                 row.get("matches", Boolean.class)
             ))
@@ -296,7 +302,9 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                             row
                         )
                             .doOnNext(canonicalLocator -> {
-                                if (!canonicalLocator.equals(
+                                if (shouldDeleteRedundantArtifact(
+                                    context.runType(),
+                                    canonicalLocator,
                                     row.encryptedContentLocator()
                                 )) {
                                     redundantArtifacts.add(
@@ -453,7 +461,8 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         List<IngestedRow> rows
     ) {
         return Flux.fromIterable(rows)
-            .concatMap(row -> database.sql("""
+            .concatMap(row -> {
+                DatabaseClient.GenericExecuteSpec query = database.sql("""
                     SELECT count(*) AS matching
                       FROM push_evaluation_rows
                      WHERE id = :rowId
@@ -461,7 +470,8 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                        AND run_id = :runId
                        AND row_number = :rowNumber
                        AND origin_row_id = :originRowId
-                       AND user_id_hmac = :userIdHmac
+                       AND user_id IS NOT DISTINCT FROM :userId
+                       AND user_id_hmac IS NOT DISTINCT FROM :userIdHmac
                        AND content_hash = :contentHash
                     """)
                 .bind("rowId", row.rowId())
@@ -469,11 +479,18 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                 .bind("runId", context.runId())
                 .bind("rowNumber", row.rowNumber())
                 .bind("originRowId", row.originRowId())
-                .bind("userIdHmac", row.userIdHmac())
-                .bind("contentHash", row.contentHash())
-                .map((result, metadata) ->
-                    longNumber(result.get("matching")))
-                .one(), 1)
+                .bind("contentHash", row.contentHash());
+                query = bindNullableString(query, "userId", row.userId());
+                query = bindNullableString(
+                    query,
+                    "userIdHmac",
+                    row.userIdHmac()
+                );
+                return query
+                    .map((result, metadata) ->
+                        longNumber(result.get("matching")))
+                    .one();
+            }, 1)
             .reduce(0L, Long::sum);
     }
 
@@ -551,11 +568,11 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             || context.runType() == RunType.ROW_CORRECTION;
         DatabaseClient.GenericExecuteSpec insert = database.sql("""
                 INSERT INTO push_content_revisions (
-                    id, project_id, origin_row_id, content_hash,
+                    id, project_id, origin_row_id, content_hash, insight_hash,
                     encrypted_artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
-                    :id, :projectId, :originRowId, :contentHash,
+                    :id, :projectId, :originRowId, :contentHash, :insightHash,
                     :locator, 'AVAILABLE',
                     :createdBy, :createdAt, :retentionDeadline
                 )
@@ -570,6 +587,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             .bind("locator", row.encryptedContentLocator())
             .bind("createdBy", row.createdBy())
             .bind("createdAt", timestamp(row.createdAt()));
+        insert = bindNullableString(insert, "insightHash", row.insightHash());
         insert = row.retentionDeadline() == null
             ? insert.bindNull("retentionDeadline", OffsetDateTime.class)
             : insert.bind(
@@ -589,18 +607,34 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             ));
     }
 
+    static boolean shouldDeleteRedundantArtifact(
+        RunType runType,
+        String canonicalLocator,
+        String runOwnedLocator
+    ) {
+        Objects.requireNonNull(runType, "runType");
+        Objects.requireNonNull(canonicalLocator, "canonicalLocator");
+        Objects.requireNonNull(runOwnedLocator, "runOwnedLocator");
+        // A repeated or corrected run has its own retention window.  Its
+        // normalized snapshot must therefore survive independently from the
+        // canonical revision owned by an older run in the same lineage.
+        return runType == RunType.INITIAL
+            && !canonicalLocator.equals(runOwnedLocator);
+    }
+
     private Mono<String> findCanonicalContentRevision(
         IngestionContext context,
         IngestedRow row,
         boolean reuseExisting
     ) {
-        return database.sql("""
+        DatabaseClient.GenericExecuteSpec query = database.sql("""
                 SELECT encrypted_artifact_locator
                   FROM push_content_revisions
                  WHERE id = :id
                    AND project_id = :projectId
                    AND origin_row_id = :originRowId
                    AND content_hash = :contentHash
+                   AND insight_hash IS NOT DISTINCT FROM :insightHash
                    AND (
                        :reuseExisting
                        OR encrypted_artifact_locator = :locator
@@ -611,7 +645,9 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             .bind("originRowId", row.originRowId())
             .bind("contentHash", row.contentHash())
             .bind("reuseExisting", reuseExisting)
-            .bind("locator", row.encryptedContentLocator())
+            .bind("locator", row.encryptedContentLocator());
+        query = bindNullableString(query, "insightHash", row.insightHash());
+        return query
             .map((result, metadata) -> result.get(
                 "encrypted_artifact_locator",
                 String.class
@@ -626,14 +662,14 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         IngestionContext context,
         IngestedRow row
     ) {
-        return database.sql("""
+        DatabaseClient.GenericExecuteSpec insert = database.sql("""
                 INSERT INTO push_evaluation_rows (
                     id, project_id, run_id, row_number, origin_row_id,
-                    user_id_hmac, content_hash, source_state,
+                    user_id, user_id_hmac, content_hash, insight_hash, source_state,
                     content_visibility, created_at, updated_at
                 ) VALUES (
                     :id, :projectId, :runId, :rowNumber, :originRowId,
-                    :userIdHmac, :contentHash, 'AVAILABLE',
+                    :userId, :userIdHmac, :contentHash, :insightHash, 'AVAILABLE',
                     'AVAILABLE', :createdAt, :createdAt
                 )
                 ON CONFLICT (id) DO UPDATE
@@ -642,17 +678,22 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                    AND push_evaluation_rows.run_id = EXCLUDED.run_id
                    AND push_evaluation_rows.row_number = EXCLUDED.row_number
                    AND push_evaluation_rows.origin_row_id = EXCLUDED.origin_row_id
-                   AND push_evaluation_rows.user_id_hmac = EXCLUDED.user_id_hmac
+                   AND push_evaluation_rows.user_id IS NOT DISTINCT FROM EXCLUDED.user_id
+                   AND push_evaluation_rows.user_id_hmac IS NOT DISTINCT FROM EXCLUDED.user_id_hmac
                    AND push_evaluation_rows.content_hash = EXCLUDED.content_hash
+                   AND push_evaluation_rows.insight_hash IS NOT DISTINCT FROM EXCLUDED.insight_hash
                 """)
             .bind("id", row.rowId())
             .bind("projectId", context.projectId())
             .bind("runId", context.runId())
             .bind("rowNumber", row.rowNumber())
             .bind("originRowId", row.originRowId())
-            .bind("userIdHmac", row.userIdHmac())
             .bind("contentHash", row.contentHash())
-            .bind("createdAt", timestamp(row.createdAt()))
+            .bind("createdAt", timestamp(row.createdAt()));
+        insert = bindNullableString(insert, "userId", row.userId());
+        insert = bindNullableString(insert, "userIdHmac", row.userIdHmac());
+        insert = bindNullableString(insert, "insightHash", row.insightHash());
+        return insert
             .fetch()
             .rowsUpdated()
             .flatMap(updated -> updated == 1
@@ -662,12 +703,22 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             )));
     }
 
-    private ColumnMapping mapping(Object raw) {
+    private static DatabaseClient.GenericExecuteSpec bindNullableString(
+        DatabaseClient.GenericExecuteSpec spec,
+        String name,
+        String value
+    ) {
+        return value == null
+            ? spec.bindNull(name, String.class)
+            : spec.bind(name, value);
+    }
+
+    private InputSchemaSnapshot inputSchema(Object raw) {
         try {
             String value = raw instanceof Json json ? json.asString() : String.valueOf(raw);
-            return objectMapper.readValue(value, ColumnMapping.class);
+            return objectMapper.readValue(value, InputSchemaSnapshot.class);
         } catch (Exception exception) {
-            throw new IllegalStateException("Stored Push Quality column mapping is invalid", exception);
+            throw new IllegalStateException("Stored Push Quality input schema is invalid", exception);
         }
     }
 
@@ -752,7 +803,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         RunType runType,
         String ownerId,
         String sourceArtifactUri,
-        ColumnMapping columnMapping,
+        InputSchemaSnapshot inputSchema,
         int expectedRows,
         int profileVersion,
         String configFingerprint,
@@ -769,7 +820,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                 runType,
                 ownerId,
                 sourceArtifactUri,
-                columnMapping,
+                inputSchema,
                 expectedRows,
                 profileVersion,
                 configFingerprint,

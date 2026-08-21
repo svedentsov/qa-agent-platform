@@ -129,6 +129,19 @@ final class PostgresPushRowEvaluationPersistence implements
     }
 
     @Override
+    public Mono<Resource> cancel(CancelCommand command) {
+        Objects.requireNonNull(command, "command");
+        return lockProject(command.projectId())
+            .flatMap(ignored -> findCommand(
+                command.projectId(),
+                command.idempotencyKeyHash()
+            )
+                .flatMap(existing -> replayCancel(existing, command))
+                .switchIfEmpty(Mono.defer(() ->
+                    cancelLocked(command))));
+    }
+
+    @Override
     public Mono<ClaimedJob> claimNext(
         String leaseOwner,
         Instant claimedAt,
@@ -403,7 +416,9 @@ final class PostgresPushRowEvaluationPersistence implements
                        )
                        AND NOT evaluation.contributes_to_batch_verdict
                        AND evaluation.approval_id IS NOT NULL
-                       AND run.status = 'COMPLETED'
+                       AND run.status IN (
+                           'COMPLETED', 'FAILED', 'CANCELLED'
+                       )
                        AND run.source_state = 'AVAILABLE'
                        AND run.source_expires_at > observed.now
                        AND root.source_state = 'AVAILABLE'
@@ -467,10 +482,31 @@ final class PostgresPushRowEvaluationPersistence implements
         return Mono.just(existing.resource());
     }
 
+    private Mono<Resource> replayCancel(
+        StoredCommand existing,
+        CancelCommand command
+    ) {
+        if (existing.commandType() != CommandType.CANCEL
+            || !existing.sourceRunId().equals(command.sourceRunId())
+            || !existing.sourceRowId().equals(command.sourceRowId())
+            || !existing.rowEvaluationId().equals(
+            command.rowEvaluationId())
+            || !existing.requestFingerprint().equals(
+            command.requestFingerprint())
+            || existing.operationGeneration()
+            != command.operationGeneration()) {
+            return Mono.error(conflict("IDEMPOTENCY_KEY_REUSED"));
+        }
+        return Mono.just(existing.resource());
+    }
+
     private Mono<Resource> createLocked(CreateCommand command) {
         return lockSourceRun(command.projectId(), command.sourceRunId())
             .flatMap(run -> {
-                validateSourceRun(run, command.occurredAt());
+                validateIndividualRevisionSourceRun(
+                    run,
+                    command.occurredAt()
+                );
                 return lockSourceRow(command)
                     .flatMap(row -> {
                         validateSourceRow(
@@ -572,6 +608,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 command.reason(),
                 "CREATE_" + command.mode().name(),
                 null,
+                RowEvaluationStatus.QUEUED,
                 1,
                 command.occurredAt()
             ))
@@ -614,7 +651,10 @@ final class PostgresPushRowEvaluationPersistence implements
     private Mono<Resource> retryLocked(RetryCommand command) {
         return lockSourceRun(command.projectId(), command.sourceRunId())
             .flatMap(run -> {
-                validateSourceRun(run, command.occurredAt());
+                validateTechnicalRetrySourceRun(
+                    run,
+                    command.occurredAt()
+                );
                 return lockRetryRow(command)
                     .flatMap(row -> {
                         validateRetryRow(row, command);
@@ -673,6 +713,7 @@ final class PostgresPushRowEvaluationPersistence implements
             "TECHNICAL_RETRY",
             "TECHNICAL_RETRY",
             RowEvaluationStatus.FAILED,
+            RowEvaluationStatus.QUEUED,
             nextAttempt,
             occurredAt
         )
@@ -713,6 +754,95 @@ final class PostgresPushRowEvaluationPersistence implements
                 evaluation.status()
             ))
             .then(loadResource(command.rowEvaluationId()));
+    }
+
+    private Mono<Resource> cancelLocked(CancelCommand command) {
+        return lockCancelRow(command)
+            .switchIfEmpty(Mono.error(conflict(
+                "ROW_EVALUATION_CANCEL_NOT_AVAILABLE"
+            )))
+            .flatMap(row -> {
+                if (!command.rowEvaluationId().equals(
+                    row.latestEvaluationId())) {
+                    return Mono.error(conflict(
+                        "HISTORICAL_REVISION_IMMUTABLE"
+                    ));
+                }
+                return lockCancelEvaluation(command)
+                    .switchIfEmpty(Mono.error(conflict(
+                        "ROW_EVALUATION_CANCEL_NOT_AVAILABLE"
+                    )))
+                    .flatMap(evaluation -> {
+                        if (!active(evaluation.status())) {
+                            return Mono.error(conflict(
+                                "ROW_EVALUATION_CANCEL_NOT_AVAILABLE"
+                            ));
+                        }
+                        return lockCancelJob(command)
+                            .switchIfEmpty(Mono.error(conflict(
+                                "ROW_EVALUATION_CANCEL_NOT_AVAILABLE"
+                            )))
+                            .flatMap(job -> cancelLocked(
+                                command,
+                                evaluation,
+                                job
+                            ));
+                    });
+            });
+    }
+
+    private Mono<Resource> cancelLocked(
+        CancelCommand command,
+        RetryEvaluation evaluation,
+        RetryJob job
+    ) {
+        if (!cancellableJob(job.status())) {
+            return Mono.error(conflict(
+                "ROW_EVALUATION_CANCEL_NOT_AVAILABLE"
+            ));
+        }
+        int attemptNumber = Math.max(job.attemptCount(), 1);
+        UUID commandId = UUID.randomUUID();
+        return databaseNow().flatMap(databaseNow -> {
+            Instant occurredAt = latest(command.occurredAt(), databaseNow);
+            return insertCommand(
+                commandId,
+                command.rowEvaluationId(),
+                CommandType.CANCEL,
+                command.projectId(),
+                command.sourceRunId(),
+                command.sourceRowId(),
+                command.idempotencyKeyHash(),
+                command.requestFingerprint(),
+                command.operationGeneration(),
+                command.actorId(),
+                "USER_CANCELLED",
+                "USER_CANCELLED",
+                evaluation.status(),
+                RowEvaluationStatus.CANCELLED,
+                attemptNumber,
+                occurredAt
+            )
+                .then(cancelJob(command, job, commandId, occurredAt))
+                .then(cancelAttempt(
+                    command.rowEvaluationId(),
+                    attemptNumber,
+                    occurredAt
+                ))
+                .then(cancelEvaluation(
+                    command,
+                    evaluation,
+                    occurredAt
+                ))
+                .then(auditOutbox.cancelled(
+                    command,
+                    commandId,
+                    attemptNumber,
+                    occurredAt,
+                    evaluation.status()
+                ))
+                .then(loadResource(command.rowEvaluationId()));
+        });
     }
 
     private Mono<UUID> lockProject(UUID projectId) {
@@ -932,13 +1062,30 @@ final class PostgresPushRowEvaluationPersistence implements
             .one();
     }
 
-    private void validateSourceRun(
+    private void validateIndividualRevisionSourceRun(
         LockedRun run,
         Instant occurredAt
     ) {
-        if (!"COMPLETED".equals(run.status())) {
+        if (!terminalSourceRun(run.status())) {
             throw conflict("SOURCE_RUN_NOT_COMPLETED");
         }
+        validateAvailableSource(run, occurredAt);
+    }
+
+    private void validateTechnicalRetrySourceRun(
+        LockedRun run,
+        Instant occurredAt
+    ) {
+        if (!terminalSourceRun(run.status())) {
+            throw conflict("SOURCE_RUN_NOT_COMPLETED");
+        }
+        validateAvailableSource(run, occurredAt);
+    }
+
+    private void validateAvailableSource(
+        LockedRun run,
+        Instant occurredAt
+    ) {
         if (!"AVAILABLE".equals(run.sourceState())
             || !"AVAILABLE".equals(run.rootSourceState())
             || run.sourceExpiresAt() == null
@@ -947,6 +1094,12 @@ final class PostgresPushRowEvaluationPersistence implements
             || !run.rootSourceExpiresAt().isAfter(occurredAt)) {
             throw gone("SOURCE_EXPIRED");
         }
+    }
+
+    private static boolean terminalSourceRun(String status) {
+        return "COMPLETED".equals(status)
+            || "FAILED".equals(status)
+            || "CANCELLED".equals(status);
     }
 
     private static void validateSourceRow(
@@ -985,7 +1138,8 @@ final class PostgresPushRowEvaluationPersistence implements
         ParentEvaluation parent,
         CreateCommand command
     ) {
-        if (parent.status() != RowEvaluationStatus.COMPLETED) {
+        if (parent.status() != RowEvaluationStatus.COMPLETED
+            && parent.status() != RowEvaluationStatus.CANCELLED) {
             throw conflict("SOURCE_ROW_EVALUATION_NOT_COMPLETED");
         }
         if (!parent.id().equals(row.latestEvaluationId())
@@ -1255,6 +1409,7 @@ final class PostgresPushRowEvaluationPersistence implements
         String reason,
         String reasonCode,
         RowEvaluationStatus previousStatus,
+        RowEvaluationStatus resultStatus,
         int nextAttempt,
         Instant occurredAt
     ) {
@@ -1274,9 +1429,9 @@ final class PostgresPushRowEvaluationPersistence implements
                     :sourceRowId, :rowEvaluationId,
                      :commandType, :idempotencyKeyHash,
                      :requestFingerprint, :operationGeneration,
-                     :actorId, :reason,
+                    :actorId, :reason,
                     :reasonCode, :previousStatus,
-                    'QUEUED', :nextAttempt, :occurredAt
+                    :resultStatus, :nextAttempt, :occurredAt
                 )
                 """)
             .bind("id", commandId)
@@ -1291,6 +1446,7 @@ final class PostgresPushRowEvaluationPersistence implements
             .bind("actorId", actorId)
             .bind("reason", reason)
             .bind("reasonCode", reasonCode)
+            .bind("resultStatus", resultStatus.name())
             .bind("nextAttempt", nextAttempt)
             .bind("occurredAt", timestamp(occurredAt));
         spec = previousStatus == null
@@ -1450,6 +1606,57 @@ final class PostgresPushRowEvaluationPersistence implements
             .one();
     }
 
+    private Mono<LockedRow> lockCancelRow(CancelCommand command) {
+        return database.sql("""
+                SELECT id, run_id, row_number, origin_row_id,
+                       user_id_hmac, content_hash,
+                       latest_row_evaluation_id, row_version,
+                       source_state, content_visibility
+                  FROM push_evaluation_rows
+                 WHERE project_id = :projectId
+                   AND run_id = :sourceRunId
+                   AND id = :sourceRowId
+                 FOR UPDATE
+                """)
+            .bind("projectId", command.projectId())
+            .bind("sourceRunId", command.sourceRunId())
+            .bind("sourceRowId", command.sourceRowId())
+            .map((row, metadata) -> lockedRow(row))
+            .one();
+    }
+
+    private Mono<RetryEvaluation> lockCancelEvaluation(
+        CancelCommand command
+    ) {
+        return database.sql("""
+                SELECT status, version, attempt_count,
+                       cache_status, completed_at
+                  FROM push_row_evaluations
+                 WHERE project_id = :projectId
+                   AND source_run_id = :sourceRunId
+                   AND source_row_id = :sourceRowId
+                   AND id = :rowEvaluationId
+                   AND NOT contributes_to_batch_verdict
+                 FOR UPDATE
+                """)
+            .bind("projectId", command.projectId())
+            .bind("sourceRunId", command.sourceRunId())
+            .bind("sourceRowId", command.sourceRowId())
+            .bind("rowEvaluationId", command.rowEvaluationId())
+            .map((row, metadata) -> new RetryEvaluation(
+                RowEvaluationStatus.valueOf(
+                    row.get("status", String.class)
+                ),
+                rowReaders.read(row).requiredLong("version"),
+                rowReaders.read(row).requiredInt("attempt_count"),
+                CacheStatus.valueOf(
+                    row.get("cache_status", String.class)
+                ),
+                rowReaders.read(row).nullableInstant("completed_at")
+            ))
+            .one();
+    }
+
     private Mono<RetryJob> lockRetryJob(RetryCommand command) {
         return database.sql("""
                 SELECT status, attempt_count, version,
@@ -1472,6 +1679,132 @@ final class PostgresPushRowEvaluationPersistence implements
                 rowReaders.read(row).nullableInstant("completed_at")
             ))
             .one();
+    }
+
+    private Mono<RetryJob> lockCancelJob(CancelCommand command) {
+        return database.sql("""
+                SELECT status, attempt_count, version,
+                       completed_at
+                  FROM push_row_evaluation_jobs
+                 WHERE project_id = :projectId
+                   AND source_run_id = :sourceRunId
+                   AND source_row_id = :sourceRowId
+                   AND row_evaluation_id = :rowEvaluationId
+                 FOR UPDATE
+                """)
+            .bind("projectId", command.projectId())
+            .bind("sourceRunId", command.sourceRunId())
+            .bind("sourceRowId", command.sourceRowId())
+            .bind("rowEvaluationId", command.rowEvaluationId())
+            .map((row, metadata) -> new RetryJob(
+                row.get("status", String.class),
+                rowReaders.read(row).requiredInt("attempt_count"),
+                rowReaders.read(row).requiredLong("version"),
+                rowReaders.read(row).nullableInstant("completed_at")
+            ))
+            .one();
+    }
+
+    private Mono<Void> cancelJob(
+        CancelCommand command,
+        RetryJob job,
+        UUID commandId,
+        Instant occurredAt
+    ) {
+        return database.sql("""
+                UPDATE push_row_evaluation_jobs
+                   SET status = 'CANCELLED',
+                       last_command_id = :commandId,
+                       lease_owner = NULL,
+                       lease_token = NULL,
+                       lease_expires_at = NULL,
+                       version = version + 1,
+                       failure_code = NULL,
+                       updated_at = :occurredAt,
+                       failed_at = NULL,
+                       completed_at = :occurredAt
+                 WHERE project_id = :projectId
+                   AND source_run_id = :sourceRunId
+                   AND source_row_id = :sourceRowId
+                   AND row_evaluation_id = :rowEvaluationId
+                   AND status IN ('READY', 'RUNNING', 'RETRY_WAIT')
+                   AND version = :expectedVersion
+                   AND attempt_count = :attemptCount
+                """)
+            .bind("commandId", commandId)
+            .bind("occurredAt", timestamp(occurredAt))
+            .bind("projectId", command.projectId())
+            .bind("sourceRunId", command.sourceRunId())
+            .bind("sourceRowId", command.sourceRowId())
+            .bind("rowEvaluationId", command.rowEvaluationId())
+            .bind("expectedVersion", job.version())
+            .bind("attemptCount", job.attemptCount())
+            .fetch()
+            .rowsUpdated()
+            .flatMap(updated -> requireOne(
+                updated,
+                "Row evaluation cancellation lost its job fence"
+            ));
+    }
+
+    private Mono<Void> cancelAttempt(
+        UUID rowEvaluationId,
+        int attemptNumber,
+        Instant occurredAt
+    ) {
+        return database.sql("""
+                UPDATE push_row_evaluation_attempts
+                   SET status = 'CANCELLED',
+                       completed_at = :occurredAt
+                 WHERE row_evaluation_id = :rowEvaluationId
+                   AND attempt_number = :attemptNumber
+                   AND status IN ('QUEUED', 'RUNNING')
+                """)
+            .bind("occurredAt", timestamp(occurredAt))
+            .bind("rowEvaluationId", rowEvaluationId)
+            .bind("attemptNumber", attemptNumber)
+            .fetch()
+            .rowsUpdated()
+            .then();
+    }
+
+    private Mono<Void> cancelEvaluation(
+        CancelCommand command,
+        RetryEvaluation evaluation,
+        Instant occurredAt
+    ) {
+        return database.sql("""
+                UPDATE push_row_evaluations
+                   SET status = 'CANCELLED',
+                       started_at = COALESCE(started_at, :occurredAt),
+                       completed_at = :occurredAt,
+                       failure_code = NULL,
+                       version = version + 1
+                 WHERE project_id = :projectId
+                   AND source_run_id = :sourceRunId
+                   AND source_row_id = :sourceRowId
+                   AND id = :rowEvaluationId
+                   AND status IN (
+                       'QUEUED', 'VALIDATING',
+                       'EVALUATING', 'AGGREGATING'
+                   )
+                   AND version = :expectedVersion
+                   AND attempt_count = :attemptCount
+                   AND NOT contributes_to_batch_verdict
+                """)
+            .bind("occurredAt", timestamp(occurredAt))
+            .bind("projectId", command.projectId())
+            .bind("sourceRunId", command.sourceRunId())
+            .bind("sourceRowId", command.sourceRowId())
+            .bind("rowEvaluationId", command.rowEvaluationId())
+            .bind("expectedVersion", evaluation.version())
+            .bind("attemptCount", evaluation.attemptCount())
+            .fetch()
+            .rowsUpdated()
+            .flatMap(updated -> requireOne(
+                updated,
+                "Row evaluation cancellation lost its evaluation fence"
+            ));
     }
 
     private Mono<Void> requeueFailedJob(
@@ -1753,17 +2086,7 @@ final class PostgresPushRowEvaluationPersistence implements
                        content.content_hash,
                        content.encrypted_artifact_locator,
                        content.retention_deadline,
-                       run.config_fingerprint,
-                       run.input_snapshot_json
-                           ->> 'campaignType'
-                           AS campaign_type,
-                       run.input_snapshot_json
-                           ->> 'locale' AS locale,
-                       lower(run.input_snapshot_json
-                           ->> 'platform')
-                           || '-v'
-                           || evaluation.profile_version
-                           AS platform_profile_version
+                       run.config_fingerprint
                   FROM push_row_evaluation_jobs job
                   JOIN push_row_evaluations evaluation
                     ON evaluation.id =
@@ -1811,7 +2134,9 @@ final class PostgresPushRowEvaluationPersistence implements
                    )
                     AND NOT evaluation.contributes_to_batch_verdict
                     AND evaluation.approval_id IS NOT NULL
-                   AND run.status = 'COMPLETED'
+                   AND run.status IN (
+                       'COMPLETED', 'FAILED', 'CANCELLED'
+                   )
                    AND run.source_state = 'AVAILABLE'
                    AND run.source_expires_at > :now
                    AND root.source_state = 'AVAILABLE'
@@ -1896,13 +2221,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 rowReaders.read(row).requiredInstant(
                     "retention_deadline"
                 ),
-                row.get("config_fingerprint", String.class),
-                row.get("campaign_type", String.class),
-                row.get("locale", String.class),
-                row.get(
-                    "platform_profile_version",
-                    String.class
-                )
+                row.get("config_fingerprint", String.class)
             ))
             .one();
     }
@@ -2167,9 +2486,6 @@ final class PostgresPushRowEvaluationPersistence implements
             work.modelCapabilityProfileVersion(),
             work.modelFingerprint(),
             work.approvalId(),
-            work.campaignType(),
-            work.locale(),
-            work.platformProfileVersion(),
             work.retentionDeadline(),
             leaseOwner,
             leaseToken,
@@ -2907,7 +3223,7 @@ final class PostgresPushRowEvaluationPersistence implements
             || !evaluation.rowEvaluationId().equals(
             job.resource().rowEvaluationId())
             || evaluation.rowNumber() != job.rowNumber()
-            || !evaluation.userIdHmac().equals(job.userIdHmac())
+            || !Objects.equals(evaluation.userIdHmac(), job.userIdHmac())
             || !evaluation.contentHash().equals(job.contentHash())
             || !evaluation.evaluatedAt().equals(
             completion.completedAt())) {
@@ -3121,6 +3437,19 @@ final class PostgresPushRowEvaluationPersistence implements
         return Objects.requireNonNull(latest, "timestamp");
     }
 
+    private static boolean active(RowEvaluationStatus status) {
+        return status == RowEvaluationStatus.QUEUED
+            || status == RowEvaluationStatus.VALIDATING
+            || status == RowEvaluationStatus.EVALUATING
+            || status == RowEvaluationStatus.AGGREGATING;
+    }
+
+    private static boolean cancellableJob(String status) {
+        return "READY".equals(status)
+            || "RUNNING".equals(status)
+            || "RETRY_WAIT".equals(status);
+    }
+
     private record StoredCommand(
         CommandType commandType,
         UUID sourceRunId,
@@ -3228,10 +3557,7 @@ final class PostgresPushRowEvaluationPersistence implements
         String contentHash,
         String encryptedArtifactLocator,
         Instant retentionDeadline,
-        String configFingerprint,
-        String campaignType,
-        String locale,
-        String platformProfileVersion
+        String configFingerprint
     ) {
 
         LockedWork withJob(
@@ -3271,10 +3597,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 contentHash,
                 encryptedArtifactLocator,
                 retentionDeadline,
-                configFingerprint,
-                campaignType,
-                locale,
-                platformProfileVersion
+                configFingerprint
             );
         }
     }

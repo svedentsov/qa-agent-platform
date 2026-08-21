@@ -105,6 +105,35 @@ final class PostgresPushRowEvaluationAuditOutboxWriter
     }
 
     @Override
+    public Mono<Void> cancelled(
+        CancelCommand command,
+        UUID commandId,
+        int attemptNumber,
+        Instant occurredAt,
+        RowEvaluationStatus previousStatus
+    ) {
+        return receipts.registerInCurrentTransaction(
+                PushQualityAuditReceiptBoundary.Event
+                    .ROW_EVALUATION_CANCELLED,
+                commandId,
+                occurredAt
+            )
+            .then(audit.rowEvaluationCancelled(
+                new PushQualityAuditPort.RowEvaluationCancelled(
+                    command.projectId(),
+                    command.sourceRunId(),
+                    command.rowEvaluationId(),
+                    commandId,
+                    occurredAt,
+                    attemptNumber,
+                    previousStatus,
+                    RowEvaluationStatus.CANCELLED,
+                    false
+                )
+            ));
+    }
+
+    @Override
     public Mono<Void> completed(
         ClaimedJob job,
         Completion completion,

@@ -42,7 +42,12 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
     @Override
     public Flux<Dataset> listDatasets(UUID projectId) {
         return database.sql("""
-                SELECT d.*, count(i.id) FILTER (WHERE i.lifecycle = 'ACTIVE') AS item_count
+                SELECT d.*,
+                       count(i.id) FILTER (WHERE i.lifecycle = 'ACTIVE') AS item_count,
+                       count(i.id) FILTER (
+                           WHERE i.lifecycle = 'ACTIVE'
+                             AND i.label_status IN ('LABELED', 'REVIEWED', 'ADJUDICATED')
+                       ) AS labeled_item_count
                   FROM push_quality_datasets d
              LEFT JOIN push_quality_dataset_items i
                     ON i.dataset_id = d.id AND i.project_id = d.project_id
@@ -58,7 +63,12 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
     @Override
     public Mono<Dataset> findDataset(UUID projectId, UUID datasetId) {
         return database.sql("""
-                SELECT d.*, count(i.id) FILTER (WHERE i.lifecycle = 'ACTIVE') AS item_count
+                SELECT d.*,
+                       count(i.id) FILTER (WHERE i.lifecycle = 'ACTIVE') AS item_count,
+                       count(i.id) FILTER (
+                           WHERE i.lifecycle = 'ACTIVE'
+                             AND i.label_status IN ('LABELED', 'REVIEWED', 'ADJUDICATED')
+                       ) AS labeled_item_count
                   FROM push_quality_datasets d
              LEFT JOIN push_quality_dataset_items i
                     ON i.dataset_id = d.id AND i.project_id = d.project_id
@@ -81,7 +91,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
                     :id, :projectId, :name, :description, :purpose, 'ACTIVE', 1,
                     :actor, :now, :actor, :now
                 )
-                RETURNING *, 0::bigint AS item_count
+                RETURNING *, 0::bigint AS item_count, 0::bigint AS labeled_item_count
                 """)
             .bind("id", command.id())
             .bind("projectId", command.projectId())
@@ -106,7 +116,11 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
                 RETURNING d.*,
                     (SELECT count(*) FROM push_quality_dataset_items i
                       WHERE i.dataset_id = d.id AND i.project_id = d.project_id
-                        AND i.lifecycle = 'ACTIVE') AS item_count
+                        AND i.lifecycle = 'ACTIVE') AS item_count,
+                    (SELECT count(*) FROM push_quality_dataset_items i
+                      WHERE i.dataset_id = d.id AND i.project_id = d.project_id
+                        AND i.lifecycle = 'ACTIVE'
+                        AND i.label_status IN ('LABELED', 'REVIEWED', 'ADJUDICATED')) AS labeled_item_count
                 """)
             .bind("name", command.name())
             .bind("description", command.description())
@@ -144,14 +158,16 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
 
     @Override
     public Mono<DatasetItem> createItem(CreateItemCommand command) {
-        Mono<DatasetItem> operation = database.sql("""
+        DatabaseClient.GenericExecuteSpec insert = database.sql("""
                 INSERT INTO push_quality_dataset_items (
                     id, project_id, dataset_id, item_name, push_title, push_body,
+                    user_id, insight_title, insight_description, subject_group_key,
                     locale, platform, campaign_type, overall_verdict,
                     evaluator_expectations, label_status, lifecycle, revision,
                     created_by, created_at, updated_by, updated_at
                 ) VALUES (
                     :id, :projectId, :datasetId, :itemName, :pushTitle, :pushBody,
+                    :userId, :insightTitle, :insightDescription, :subjectGroupKey,
                     :locale, :platform, :campaignType, :overallVerdict,
                     :expectations, :labelStatus, 'ACTIVE', 1,
                     :actor, :now, :actor, :now
@@ -171,7 +187,32 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .bind("expectations", json(command.oracle().evaluatorExpectations()))
             .bind("labelStatus", command.labelStatus().name())
             .bind("actor", command.actor())
-            .bind("now", timestamp(command.now()))
+            .bind("now", timestamp(command.now()));
+        insert = bindNullable(
+            insert,
+            "userId",
+            command.input().id(),
+            String.class
+        );
+        insert = bindNullable(
+            insert,
+            "insightTitle",
+            command.input().insightTitle(),
+            String.class
+        );
+        insert = bindNullable(
+            insert,
+            "insightDescription",
+            command.input().insightDescription(),
+            String.class
+        );
+        insert = bindNullable(
+            insert,
+            "subjectGroupKey",
+            command.input().subjectGroupKey(),
+            String.class
+        );
+        Mono<DatasetItem> operation = insert
             .map((row, metadata) -> item(row))
             .one()
             .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item));
@@ -180,9 +221,13 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
 
     @Override
     public Mono<DatasetItem> updateItem(UpdateItemCommand command) {
-        Mono<DatasetItem> operation = database.sql("""
+        DatabaseClient.GenericExecuteSpec update = database.sql("""
                 UPDATE push_quality_dataset_items
                    SET item_name = :itemName, push_title = :pushTitle, push_body = :pushBody,
+                       user_id = :userId,
+                       insight_title = :insightTitle,
+                       insight_description = :insightDescription,
+                       subject_group_key = :subjectGroupKey,
                        locale = :locale, platform = :platform, campaign_type = :campaignType,
                        overall_verdict = :overallVerdict,
                        evaluator_expectations = :expectations,
@@ -207,7 +252,32 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .bind("projectId", command.projectId())
             .bind("datasetId", command.datasetId())
             .bind("itemId", command.itemId())
-            .bind("expectedRevision", command.expectedRevision())
+            .bind("expectedRevision", command.expectedRevision());
+        update = bindNullable(
+            update,
+            "userId",
+            command.input().id(),
+            String.class
+        );
+        update = bindNullable(
+            update,
+            "insightTitle",
+            command.input().insightTitle(),
+            String.class
+        );
+        update = bindNullable(
+            update,
+            "insightDescription",
+            command.input().insightDescription(),
+            String.class
+        );
+        update = bindNullable(
+            update,
+            "subjectGroupKey",
+            command.input().subjectGroupKey(),
+            String.class
+        );
+        Mono<DatasetItem> operation = update
             .map((row, metadata) -> item(row))
             .one()
             .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item));
@@ -367,6 +437,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             DatasetPurpose.valueOf(required(row, "purpose", String.class)),
             DatasetStatus.valueOf(required(row, "status", String.class)),
             required(row, "revision", Long.class), required(row, "item_count", Long.class),
+            required(row, "labeled_item_count", Long.class),
             instant(row, "created_at"), instant(row, "updated_at")
         );
     }
@@ -380,7 +451,11 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             new PushInput(
                 required(row, "push_title", String.class), required(row, "push_body", String.class),
                 required(row, "locale", String.class), required(row, "platform", String.class),
-                required(row, "campaign_type", String.class)
+                required(row, "campaign_type", String.class),
+                row.get("user_id", String.class),
+                row.get("insight_title", String.class),
+                row.get("insight_description", String.class),
+                row.get("subject_group_key", String.class)
             ),
             oracle, true,
             LabelStatus.valueOf(required(row, "label_status", String.class)),
@@ -415,6 +490,15 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
 
     private static <T> T required(Row row, String name, Class<T> type) {
         return Objects.requireNonNull(row.get(name, type), name);
+    }
+
+    private static <T> DatabaseClient.GenericExecuteSpec bindNullable(
+        DatabaseClient.GenericExecuteSpec spec,
+        String name,
+        T value,
+        Class<T> type
+    ) {
+        return value == null ? spec.bindNull(name, type) : spec.bind(name, value);
     }
 
     private static Instant instant(Row row, String name) {

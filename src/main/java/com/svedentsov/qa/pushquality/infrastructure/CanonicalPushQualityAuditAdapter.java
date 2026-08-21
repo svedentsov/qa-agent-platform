@@ -45,6 +45,8 @@ public final class CanonicalPushQualityAuditAdapter
         "pushquality.row_evaluation.started";
     private static final String ROW_EVALUATION_RETRY_REQUESTED =
         "pushquality.row_evaluation.retry_requested";
+    private static final String ROW_EVALUATION_CANCELLED =
+        "pushquality.row_evaluation.cancelled";
     private static final String ROW_EVALUATION_COMPLETED =
         "pushquality.row_evaluation.completed";
     private static final String ROW_EVALUATION_FAILED =
@@ -253,6 +255,34 @@ public final class CanonicalPushQualityAuditAdapter
                 "attemptId", command.attemptId().toString(),
                 "previousStatus",
                 command.previousStatus().name(),
+                "newStatus", command.newStatus().name(),
+                "contributesToBatchVerdict",
+                command.contributesToBatchVerdict()
+            )
+        ));
+    }
+
+    @Override
+    public Mono<Void> rowEvaluationCancelled(
+        RowEvaluationCancelled command
+    ) {
+        return Mono.defer(() -> requestEvent(
+            command.projectId(),
+            command.runId(),
+            command.rowEvaluationId(),
+            command.occurredAt(),
+            ROW_EVALUATION_CANCELLED,
+            ROW_COMMAND_RECORD_TYPE,
+            sourceId(
+                command.commandId(),
+                "ROW_EVALUATION_CANCELLED"
+            ),
+            AuditOutcome.SUCCESS,
+            null,
+            "PUSH_ROW_EVALUATION",
+            Map.of(
+                "attemptNumber", command.attemptNumber(),
+                "previousStatus", command.previousStatus().name(),
                 "newStatus", command.newStatus().name(),
                 "contributesToBatchVerdict",
                 command.contributesToBatchVerdict()

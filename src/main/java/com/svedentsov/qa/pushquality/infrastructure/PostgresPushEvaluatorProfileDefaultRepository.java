@@ -34,12 +34,87 @@ public class PostgresPushEvaluatorProfileDefaultRepository
     ) {
         UUID id = UUID.randomUUID();
         return database.sql("""
-                INSERT INTO push_evaluator_profile_default_events (
-                    id, project_id, publication_id, selected_by, selected_at
-                ) VALUES (
-                    :id, :projectId, :publicationId, :selectedBy, :selectedAt
+                WITH authority AS MATERIALIZED (
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended(
+                            'push-profile-default:' || :projectId,
+                            529
+                        )
+                    )
+                ), inserted AS (
+                    INSERT INTO push_evaluator_profile_default_events (
+                        id, project_id, publication_id,
+                        selected_by, selected_at
+                    )
+                    SELECT :id, :projectId, :publicationId,
+                           :selectedBy, :selectedAt
+                      FROM authority
+                    RETURNING id, project_id, publication_id,
+                              selected_by, selected_at
                 )
-                RETURNING id, project_id, publication_id, selected_by, selected_at
+                SELECT id, project_id, publication_id,
+                       selected_by, selected_at
+                  FROM inserted
+                """)
+            .bind("id", id)
+            .bind("projectId", projectId)
+            .bind("publicationId", publicationId)
+            .bind("selectedBy", selectedBy.trim())
+            .bind("selectedAt", selectedAt.atOffset(ZoneOffset.UTC))
+            .map((row, metadata) -> event(row))
+            .one();
+    }
+
+    @Override
+    public Mono<DefaultEvent> appendIfChanged(
+        UUID projectId,
+        UUID publicationId,
+        String selectedBy,
+        Instant selectedAt
+    ) {
+        UUID id = UUID.randomUUID();
+        return database.sql("""
+                WITH authority AS MATERIALIZED (
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended(
+                            'push-profile-default:' || :projectId,
+                            529
+                        )
+                    )
+                ), latest AS MATERIALIZED (
+                    SELECT event.id, event.project_id,
+                           event.publication_id, event.selected_by,
+                           event.selected_at
+                      FROM push_evaluator_profile_default_events event
+                      CROSS JOIN authority
+                     WHERE event.project_id = :projectId
+                     ORDER BY event.selected_at DESC, event.id DESC
+                     LIMIT 1
+                ), inserted AS (
+                    INSERT INTO push_evaluator_profile_default_events (
+                        id, project_id, publication_id,
+                        selected_by, selected_at
+                    )
+                    SELECT :id, :projectId, :publicationId,
+                           :selectedBy, :selectedAt
+                      FROM authority
+                     WHERE NOT EXISTS (
+                         SELECT 1
+                           FROM latest
+                          WHERE publication_id = :publicationId
+                     )
+                    RETURNING id, project_id, publication_id,
+                              selected_by, selected_at
+                )
+                SELECT id, project_id, publication_id,
+                       selected_by, selected_at
+                  FROM inserted
+                UNION ALL
+                SELECT id, project_id, publication_id,
+                       selected_by, selected_at
+                  FROM latest
+                 WHERE publication_id = :publicationId
+                LIMIT 1
                 """)
             .bind("id", id)
             .bind("projectId", projectId)

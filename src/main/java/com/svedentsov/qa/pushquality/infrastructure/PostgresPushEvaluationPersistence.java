@@ -10,7 +10,6 @@ import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.Evalua
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStagingStore;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.FencedBatchCommitter;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
@@ -99,6 +98,7 @@ final class PostgresPushEvaluationPersistence implements
             projectId,
             runId,
             "EVALUATING",
+            false,
             false
         );
     }
@@ -108,10 +108,23 @@ final class PostgresPushEvaluationPersistence implements
         UUID projectId,
         UUID runId
     ) {
+        return loadTerminalSourceEvaluationContext(projectId, runId);
+    }
+
+    /**
+     * Loads retained immutable source context for individual row work.
+     * Terminal failed and cancelled runs remain valid sources until their
+     * canonical source retention expires.
+     */
+    private Mono<EvaluationContext> loadTerminalSourceEvaluationContext(
+        UUID projectId,
+        UUID runId
+    ) {
         return loadEvaluationContextForStatus(
             projectId,
             runId,
             "COMPLETED",
+            true,
             true
         );
     }
@@ -125,7 +138,8 @@ final class PostgresPushEvaluationPersistence implements
             projectId,
             runId,
             "AGGREGATING",
-            true
+            true,
+            false
         );
     }
 
@@ -133,7 +147,8 @@ final class PostgresPushEvaluationPersistence implements
         UUID projectId,
         UUID runId,
         String requiredStatus,
-        boolean requireAvailableSource
+        boolean requireAvailableSource,
+        boolean acceptTerminalSourceStatus
     ) {
         return database.sql("""
                 SELECT r.id, r.project_id,
@@ -147,7 +162,7 @@ final class PostgresPushEvaluationPersistence implements
                        r.input_snapshot_json,
                        r.input_snapshot_json ->> 'campaignContext'
                            AS campaign_context,
-                       p.platform_profile, p.rules_json,
+                       p.rules_json,
                        p.thresholds_json,
                        correction.parent_run_id
                            AS correction_parent_run_id,
@@ -167,10 +182,22 @@ final class PostgresPushEvaluationPersistence implements
                        correction.child_content_artifact_locator
                            AS correction_artifact_locator
                   FROM push_evaluation_runs r
+                  LEFT JOIN push_evaluation_runs root
+                    ON root.id = COALESCE(r.root_run_id, r.id)
+                   AND root.project_id = r.project_id
                   JOIN push_evaluation_profiles p
                     ON p.id = r.profile_id
                    AND p.project_id = r.project_id
-                   AND p.version = r.profile_version
+                   AND (
+                       p.version = r.profile_version
+                       OR EXISTS (
+                           SELECT 1
+                             FROM push_evaluator_profile_publications exact_publication
+                            WHERE exact_publication.project_id = r.project_id
+                              AND exact_publication.profile_id = r.profile_id
+                              AND exact_publication.profile_version = r.profile_version
+                       )
+                   )
                   LEFT JOIN push_semantic_execution_approvals approval
                     ON approval.id = r.semantic_approval_id
                    AND approval.project_id = r.project_id
@@ -190,7 +217,18 @@ final class PostgresPushEvaluationPersistence implements
                        correction.origin_row_id
                   WHERE r.id = :runId
                     AND r.project_id = :projectId
-                    AND r.status = :requiredStatus
+                    AND (
+                        (
+                            :acceptTerminalSourceStatus
+                            AND r.status IN (
+                                'COMPLETED', 'FAILED', 'CANCELLED'
+                            )
+                        )
+                        OR (
+                            NOT :acceptTerminalSourceStatus
+                            AND r.status = :requiredStatus
+                        )
+                    )
                     AND r.started_at IS NOT NULL
                     AND (
                         NOT :requireAvailableSource
@@ -206,10 +244,22 @@ final class PostgresPushEvaluationPersistence implements
                             )
                         )
                     )
+                    AND (
+                        NOT :acceptTerminalSourceStatus
+                        OR (
+                            root.source_state = 'AVAILABLE'
+                            AND root.source_expires_at
+                                > clock_timestamp()
+                        )
+                    )
                 """)
             .bind("runId", runId)
             .bind("projectId", projectId)
             .bind("requiredStatus", requiredStatus)
+            .bind(
+                "acceptTerminalSourceStatus",
+                acceptTerminalSourceStatus
+            )
             .bind(
                 "requireAvailableSource",
                 requireAvailableSource
@@ -236,7 +286,7 @@ final class PostgresPushEvaluationPersistence implements
             correction.rowNumber(),
             "row-evaluation"
         );
-        return database.sql("""
+        DatabaseClient.GenericExecuteSpec spec = database.sql("""
                 SELECT EXISTS (
                     SELECT 1
                       FROM push_corrected_run_inputs input
@@ -247,7 +297,7 @@ final class PostgresPushEvaluationPersistence implements
                        AND child_row.row_number = :rowNumber
                        AND child_row.origin_row_id =
                            input.origin_row_id
-                       AND child_row.user_id_hmac = :userIdHmac
+                       AND child_row.user_id_hmac IS NOT DISTINCT FROM :userIdHmac
                        AND child_row.content_hash =
                            input.selected_content_hash
                        AND child_row.initial_row_evaluation_id =
@@ -289,8 +339,9 @@ final class PostgresPushEvaluationPersistence implements
                 """)
             .bind("expectedRowId", expectedRowId)
             .bind("expectedEvaluationId", expectedEvaluationId)
-            .bind("rowNumber", correction.rowNumber())
-            .bind("userIdHmac", correction.userIdHmac())
+            .bind("rowNumber", correction.rowNumber());
+        spec = bindNullableString(spec, "userIdHmac", correction.userIdHmac());
+        return spec
             .bind("rootRunId", context.rootRunId())
             .bind("runId", context.runId())
             .bind("projectId", context.projectId())
@@ -824,7 +875,16 @@ final class PostgresPushEvaluationPersistence implements
                   JOIN push_evaluation_profiles profile
                     ON profile.id = run.profile_id
                    AND profile.project_id = run.project_id
-                   AND profile.version = run.profile_version
+                   AND (
+                       profile.version = run.profile_version
+                       OR EXISTS (
+                           SELECT 1
+                             FROM push_evaluator_profile_publications exact_publication
+                            WHERE exact_publication.project_id = run.project_id
+                              AND exact_publication.profile_id = run.profile_id
+                              AND exact_publication.profile_version = run.profile_version
+                       )
+                   )
                  WHERE run.id = :runId
                    AND run.project_id = :projectId
                    AND run.status = 'AGGREGATING'
@@ -1559,22 +1619,6 @@ final class PostgresPushEvaluationPersistence implements
             "NUMBER",
             "CONTENT_MEASUREMENTS_NOT_AVAILABLE"
         ));
-        Integer margin = providerMargin(
-            context.providerLimits(),
-            evaluation
-        );
-        values.add(margin == null
-            ? missingMetric(
-            evaluation,
-            "provider_limit_margin_histogram",
-            "NUMBER",
-            "PROVIDER_HARD_LIMIT_NOT_CONFIGURED"
-        )
-            : numberMetric(
-            evaluation,
-            "provider_limit_margin_histogram",
-            margin
-        ));
         evaluation.decision().softScore().dimensions()
             .entrySet()
             .stream()
@@ -1683,32 +1727,6 @@ final class PostgresPushEvaluationPersistence implements
         value.put("textValue", text);
         value.put("reasonCode", reason);
         return java.util.Collections.unmodifiableMap(value);
-    }
-
-    private static Integer providerMargin(
-        ProviderLimitProfile limits,
-        PersistedRowEvaluation evaluation
-    ) {
-        var measurements = evaluation.contentMeasurements();
-        if (!measurements.available()) {
-            return null;
-        }
-        Integer title = limits.titleGraphemeHardMax() == null
-            ? null
-            : limits.titleGraphemeHardMax()
-              - measurements.titleGraphemes();
-        Integer description =
-            limits.descriptionGraphemeHardMax() == null
-                ? null
-                : limits.descriptionGraphemeHardMax()
-                  - measurements.descriptionGraphemes();
-        if (title == null) {
-            return description;
-        }
-        if (description == null) {
-            return title;
-        }
-        return Math.min(title, description);
     }
 
     private static String rowPopulationFingerprint(
@@ -2424,7 +2442,7 @@ final class PostgresPushEvaluationPersistence implements
                    AND run_id = :runId
                    AND origin_row_id = :originRowId
                    AND content_hash = :contentHash
-                   AND user_id_hmac = :userIdHmac
+                   AND user_id_hmac IS NOT DISTINCT FROM :userIdHmac
                    AND initial_row_evaluation_id IS NULL
                 """)
             .bind("rowEvaluationId", evaluation.rowEvaluationId())
@@ -2449,8 +2467,8 @@ final class PostgresPushEvaluationPersistence implements
             .bind("projectId", context.projectId())
             .bind("runId", context.runId())
             .bind("originRowId", evaluation.originRowId())
-            .bind("contentHash", evaluation.contentHash())
-            .bind("userIdHmac", evaluation.userIdHmac());
+            .bind("contentHash", evaluation.contentHash());
+        spec = bindNullableString(spec, "userIdHmac", evaluation.userIdHmac());
         spec = evaluation.decision().maximumSeverity() == null
             ? spec.bindNull("maxSeverity", String.class)
             : spec.bind(
@@ -2484,7 +2502,7 @@ final class PostgresPushEvaluationPersistence implements
                    AND run_id = :runId
                    AND row_number = :rowNumber
                    AND origin_row_id = :originRowId
-                   AND user_id_hmac = :userIdHmac
+                   AND user_id_hmac IS NOT DISTINCT FROM :userIdHmac
                    AND content_hash = :contentHash
                    AND initial_row_evaluation_id = :rowEvaluationId
                    AND latest_row_evaluation_id = :rowEvaluationId
@@ -2529,7 +2547,6 @@ final class PostgresPushEvaluationPersistence implements
             .bind("runId", context.runId())
             .bind("rowNumber", evaluation.rowNumber())
             .bind("originRowId", evaluation.originRowId())
-            .bind("userIdHmac", evaluation.userIdHmac())
             .bind("contentHash", evaluation.contentHash())
             .bind("rowEvaluationId", evaluation.rowEvaluationId())
             .bind("systemVerdict", evaluation.decision().verdict().name())
@@ -2549,6 +2566,7 @@ final class PostgresPushEvaluationPersistence implements
                 )
             )
             .bind("evaluatedAt", timestamp(evaluation.evaluatedAt()));
+        spec = bindNullableString(spec, "userIdHmac", evaluation.userIdHmac());
         spec = evaluation.decision().maximumSeverity() == null
             ? spec.bindNull("maxSeverity", String.class)
             : spec.bind(
@@ -2601,6 +2619,16 @@ final class PostgresPushEvaluationPersistence implements
             case FULL_RESCORE -> "FULL_RESCORE";
             case ROW_CORRECTION -> "BATCH_CHILD";
         };
+    }
+
+    private static DatabaseClient.GenericExecuteSpec bindNullableString(
+        DatabaseClient.GenericExecuteSpec spec,
+        String name,
+        String value
+    ) {
+        return value == null
+            ? spec.bindNull(name, String.class)
+            : spec.bind(name, value);
     }
 
     private record CheckpointRange(int previous, int next) {

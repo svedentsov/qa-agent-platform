@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryPort;
 import com.svedentsov.qa.pushquality.application.PushPackagedEvaluatorRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.*;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain
+    .PushEvaluatorQualityContracts.CostAttributionStatus;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -71,6 +73,18 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                COALESCE(attempts.latency_millis, 0)::bigint
                    AS semantic_latency_millis,
                COALESCE(
+                   attributed_usage.usage_attributions,
+                   '[]'::jsonb
+               ) AS usage_attributions,
+               COALESCE(
+                   usage_completeness.expected_attempt_count,
+                   0
+               )::integer AS usage_expected_attempt_count,
+               COALESCE(
+                   usage_completeness.attributed_attempt_count,
+                   0
+               )::integer AS usage_attributed_attempt_count,
+               COALESCE(
                    evaluator_results.numeric_not_applicable_count,
                    0
                )::integer AS numeric_not_applicable_count,
@@ -89,10 +103,19 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                run.started_at,
                run.completed_at
           FROM push_evaluation_runs run
-          JOIN push_evaluation_profiles profile
-            ON profile.project_id = run.project_id
-           AND profile.id = run.profile_id
-           AND profile.version = run.profile_version
+              JOIN push_evaluation_profiles profile
+                ON profile.project_id = run.project_id
+               AND profile.id = run.profile_id
+               AND (
+                   profile.version = run.profile_version
+                   OR EXISTS (
+                       SELECT 1
+                         FROM push_evaluator_profile_publications exact_publication
+                        WHERE exact_publication.project_id = run.project_id
+                          AND exact_publication.profile_id = run.profile_id
+                          AND exact_publication.profile_version = run.profile_version
+                   )
+               )
           LEFT JOIN push_evaluation_profile_version_bindings binding
             ON binding.project_id = run.project_id
            AND binding.profile_id = run.profile_id
@@ -237,18 +260,32 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                        ) AS incomplete_attempt_count,
                        count(exchange.attempt_id)
                            AS llm_exchange_count,
-                       sum(attempt.input_tokens) AS input_tokens,
-                       sum(attempt.output_tokens) AS output_tokens,
+                       round(sum(
+                           CASE WHEN exchange.token_usage_confirmed
+                               THEN exchange.input_tokens
+                               ELSE attempt.input_tokens
+                           END
+                           * member.allocation_fraction
+                       )) AS input_tokens,
+                       round(sum(
+                           CASE WHEN exchange.token_usage_confirmed
+                               THEN exchange.output_tokens
+                               ELSE attempt.output_tokens
+                           END
+                           * member.allocation_fraction
+                       )) AS output_tokens,
                        sum(attempt.latency_millis) AS latency_millis
                   FROM push_semantic_stage_attempts attempt
-                  JOIN push_semantic_batches batch
-                    ON batch.project_id = attempt.project_id
-                   AND batch.run_id = attempt.run_id
-                   AND batch.id = attempt.semantic_batch_id
                   JOIN push_row_evaluations row_evaluation
                     ON row_evaluation.project_id = run.project_id
                    AND row_evaluation.source_run_id = run.id
                    AND row_evaluation.id = attempt.row_evaluation_id
+                  JOIN push_evaluator_quality_attempt_members member
+                    ON member.project_id = attempt.project_id
+                   AND member.run_id = attempt.run_id
+                   AND member.attempt_id = attempt.id
+                   AND member.evaluator_version_id
+                       = evaluator.evaluator_version_id
                   LEFT JOIN push_semantic_llm_exchanges exchange
                     ON exchange.attempt_id = attempt.id
                    AND exchange.project_id = run.project_id
@@ -259,32 +296,20 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    )
                    AND attempt.semantic_task_type
                        = evaluator.task_type
-                   AND (
-                       attempt.semantic_task_type
-                           <> 'CONFIGURABLE_EVALUATOR_EXECUTE'
-                       OR EXISTS (
-                           SELECT 1
-                             FROM jsonb_array_elements(
-                                  batch.expected_references_json
-                             ) reference
-                            WHERE right(
-                                  lower(reference ->> 'itemRef'),
-                                  length(evaluator.evaluator_code) + 1
-                            ) = ':' || lower(evaluator.evaluator_code)
-                       )
-                   )
           ) attempts ON TRUE
           LEFT JOIN LATERAL (
                 SELECT attempt.id
                   FROM push_semantic_stage_attempts attempt
-                  JOIN push_semantic_batches batch
-                    ON batch.project_id = attempt.project_id
-                   AND batch.run_id = attempt.run_id
-                   AND batch.id = attempt.semantic_batch_id
                   JOIN push_row_evaluations row_evaluation
                     ON row_evaluation.project_id = run.project_id
                    AND row_evaluation.source_run_id = run.id
                    AND row_evaluation.id = attempt.row_evaluation_id
+                  JOIN push_evaluator_quality_attempt_members member
+                    ON member.project_id = attempt.project_id
+                   AND member.run_id = attempt.run_id
+                   AND member.attempt_id = attempt.id
+                   AND member.evaluator_version_id
+                       = evaluator.evaluator_version_id
                   LEFT JOIN push_semantic_llm_exchanges exchange
                     ON exchange.attempt_id = attempt.id
                    AND exchange.project_id = run.project_id
@@ -295,56 +320,193 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    )
                    AND attempt.semantic_task_type
                        = evaluator.task_type
-                   AND (
-                       attempt.semantic_task_type
-                           <> 'CONFIGURABLE_EVALUATOR_EXECUTE'
-                       OR EXISTS (
-                           SELECT 1
-                             FROM jsonb_array_elements(
-                                  batch.expected_references_json
-                             ) reference
-                            WHERE right(
-                                  lower(reference ->> 'itemRef'),
-                                  length(evaluator.evaluator_code) + 1
-                            ) = ':' || lower(evaluator.evaluator_code)
-                       )
-                   )
                  ORDER BY attempt.started_at DESC, attempt.id DESC
                  LIMIT 1
           ) latest_attempt ON TRUE
           LEFT JOIN LATERAL (
-                SELECT COALESCE(max(jsonb_array_length(
-                           batch.expected_references_json
+                SELECT jsonb_agg(jsonb_build_object(
+                           'status', grouped.attribution_status,
+                           'allocationMethod', grouped.allocation_method,
+                           'allocationFraction',
+                               grouped.allocation_fraction,
+                           'provider', grouped.provider,
+                           'model', grouped.model,
+                           'currency', grouped.currency,
+                           'rateCardVersionId',
+                               grouped.rate_card_version_id,
+                           'attemptCount', grouped.attempt_count,
+                           'inputTokens', grouped.input_tokens,
+                           'outputTokens', grouped.output_tokens,
+                           'latencyMillis', grouped.latency_millis,
+                           'attributedCost', grouped.attributed_cost
+                       ) ORDER BY
+                           grouped.attribution_status,
+                           grouped.provider,
+                           grouped.model,
+                           grouped.currency,
+                           grouped.rate_card_version_id
+                       ) AS usage_attributions
+                  FROM (
+                       SELECT authoritative.attribution_status,
+                              authoritative.allocation_method,
+                              authoritative.allocation_fraction,
+                              authoritative.provider,
+                              authoritative.model,
+                              authoritative.currency,
+                              authoritative.rate_card_version_id,
+                              count(*)::integer AS attempt_count,
+                              sum(authoritative.input_tokens)
+                                  AS input_tokens,
+                              sum(authoritative.output_tokens)
+                                  AS output_tokens,
+                              sum(authoritative.latency_millis)::bigint
+                                  AS latency_millis,
+                              CASE WHEN bool_and(
+                                  authoritative.attributed_cost IS NOT NULL
+                              ) THEN sum(authoritative.attributed_cost)
+                              ELSE NULL::numeric END AS attributed_cost
+                         FROM (
+                               SELECT CASE
+                                          WHEN exchange.attempt_id IS NULL
+                                            OR exchange.provider_name
+                                                <> attribution.provider
+                                            OR exchange.model_name
+                                                <> attribution.model
+                                            OR NOT (
+                                                exchange.token_usage_confirmed
+                                            )
+                                         THEN 'UNAVAILABLE'
+                                         WHEN attribution.attribution_status
+                                                  IN ('EXACT', 'ALLOCATED')
+                                          AND card.id IS NULL
+                                         THEN 'UNAVAILABLE'
+                                         ELSE attribution.attribution_status
+                                     END AS attribution_status,
+                                     member.allocation_method,
+                                     member.allocation_fraction,
+                                     attribution.provider,
+                                     attribution.model,
+                                     btrim(attribution.currency) AS currency,
+                                     attribution.rate_card_version_id,
+                                     CASE WHEN exchange.token_usage_confirmed
+                                         THEN exchange.input_tokens
+                                         ELSE attempt.input_tokens
+                                     END
+                                         * COALESCE(
+                                             member.allocation_fraction,
+                                             1::numeric
+                                         ) AS input_tokens,
+                                     CASE WHEN exchange.token_usage_confirmed
+                                         THEN exchange.output_tokens
+                                         ELSE attempt.output_tokens
+                                     END
+                                         * COALESCE(
+                                             member.allocation_fraction,
+                                             1::numeric
+                                         ) AS output_tokens,
+                                     attempt.latency_millis,
+                                     CASE
+                                         WHEN attribution.attribution_status
+                                                  IN ('EXACT', 'ALLOCATED')
+                                          AND exchange.attempt_id IS NOT NULL
+                                          AND exchange.provider_name
+                                              = attribution.provider
+                                          AND exchange.model_name
+                                              = attribution.model
+                                          AND exchange.token_usage_confirmed
+                                          AND card.id IS NOT NULL
+                                         THEN (
+                                             exchange.input_tokens
+                                                 * card.input_token_rate
+                                             + exchange.output_tokens
+                                                 * card.output_token_rate
+                                         ) * COALESCE(
+                                             member.allocation_fraction,
+                                             1::numeric
+                                         ) / 1000000::numeric
+                                         ELSE NULL::numeric
+                                     END AS attributed_cost
+                                FROM push_semantic_stage_attempts attempt
+                                JOIN push_evaluator_quality_attempt_members
+                                     member
+                                  ON member.project_id = attempt.project_id
+                                 AND member.run_id = attempt.run_id
+                                 AND member.attempt_id = attempt.id
+                                 AND member.evaluator_version_id
+                                     = evaluator.evaluator_version_id
+                                JOIN push_evaluator_quality_attempt_attributions
+                                     attribution
+                                  ON attribution.project_id
+                                      = attempt.project_id
+                                 AND attribution.run_id = attempt.run_id
+                                 AND attribution.attempt_id = attempt.id
+                                 AND attribution.evaluator_version_id
+                                     = evaluator.evaluator_version_id
+                           LEFT JOIN push_semantic_llm_exchanges exchange
+                                  ON exchange.attempt_id = attempt.id
+                                 AND exchange.project_id = attempt.project_id
+                                 AND exchange.run_id = attempt.run_id
+                           LEFT JOIN push_evaluator_quality_rate_card_versions
+                                     card
+                                  ON card.id
+                                      = attribution.rate_card_version_id
+                                 AND card.provider = attribution.provider
+                                 AND card.model = attribution.model
+                                 AND card.currency = attribution.currency
+                                 AND card.effective_from
+                                     <= attempt.started_at
+                                 AND (
+                                     card.effective_until IS NULL
+                                     OR card.effective_until
+                                         > attempt.started_at
+                                 )
+                               WHERE attempt.project_id = run.project_id
+                                 AND attempt.run_id = run.id
+                                 AND attempt.semantic_task_type
+                                     = evaluator.task_type
+                         ) authoritative
+                     GROUP BY authoritative.attribution_status,
+                              authoritative.allocation_method,
+                              authoritative.allocation_fraction,
+                              authoritative.provider,
+                              authoritative.model,
+                              authoritative.currency,
+                              authoritative.rate_card_version_id
+                  ) grouped
+          ) attributed_usage
+            ON evaluator.execution_mechanism = 'LLM'
+          LEFT JOIN LATERAL (
+                SELECT count(*) AS expected_attempt_count,
+                       count(attribution.attempt_id)
+                           AS attributed_attempt_count
+                  FROM push_evaluator_quality_attempt_members member
+             LEFT JOIN push_evaluator_quality_attempt_attributions
+                       attribution
+                    ON attribution.project_id = member.project_id
+                   AND attribution.run_id = member.run_id
+                   AND attribution.attempt_id = member.attempt_id
+                   AND attribution.evaluator_version_id
+                       = member.evaluator_version_id
+                 WHERE member.project_id = run.project_id
+                   AND member.run_id = run.id
+                   AND member.evaluator_version_id
+                       = evaluator.evaluator_version_id
+          ) usage_completeness
+            ON evaluator.execution_mechanism = 'LLM'
+          LEFT JOIN LATERAL (
+                SELECT COALESCE(max((
+                           SELECT count(*)
+                             FROM push_evaluator_quality_attempt_members
+                                  member
+                            WHERE member.project_id = target.project_id
+                              AND member.run_id = target.run_id
+                              AND member.attempt_id = target.attempt_id
                        )), 0) AS member_count
-                  FROM push_semantic_stage_attempts attempt
-                  JOIN push_semantic_batches batch
-                    ON batch.project_id = attempt.project_id
-                   AND batch.run_id = attempt.run_id
-                   AND batch.id = attempt.semantic_batch_id
-                  LEFT JOIN push_semantic_llm_exchanges exchange
-                    ON exchange.attempt_id = attempt.id
-                   AND exchange.project_id = run.project_id
-                   AND exchange.run_id = run.id
-                 WHERE (
-                       evaluator.execution_mechanism = 'LLM'
-                       OR exchange.attempt_id IS NOT NULL
-                   )
-                   AND attempt.run_id = run.id
-                   AND attempt.semantic_task_type = evaluator.task_type
-                   AND (
-                       attempt.semantic_task_type
-                           <> 'CONFIGURABLE_EVALUATOR_EXECUTE'
-                       OR EXISTS (
-                           SELECT 1
-                             FROM jsonb_array_elements(
-                                  batch.expected_references_json
-                             ) reference
-                            WHERE right(
-                                  lower(reference ->> 'itemRef'),
-                                  length(evaluator.evaluator_code) + 1
-                            ) = ':' || lower(evaluator.evaluator_code)
-                       )
-                   )
+                  FROM push_evaluator_quality_attempt_members target
+                 WHERE target.project_id = run.project_id
+                   AND target.run_id = run.id
+                   AND target.evaluator_version_id
+                       = evaluator.evaluator_version_id
           ) semantic_members ON TRUE
          WHERE run.started_at IS NOT NULL
            AND run.deleted_at IS NULL
@@ -435,6 +597,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
           FROM push_evaluation_runs run
           JOIN LATERAL (
                 SELECT value ->> 'evaluatorCode' AS evaluator_code,
+                       (value ->> 'evaluatorVersionId')::uuid
+                           AS evaluator_version_id,
                        value ->> 'taskType' AS task_type,
                        NULL::jsonb AS mechanisms
                   FROM push_evaluator_profile_publications publication
@@ -446,6 +610,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                    AND publication.profile_version = run.profile_version
                 UNION ALL
                 SELECT value ->> 'evaluatorCode' AS evaluator_code,
+                       (value -> 'versionBinding'
+                           ->> 'evaluatorVersionId')::uuid
+                           AS evaluator_version_id,
                        COALESCE(
                            value ->> 'taskType',
                            'CONFIGURABLE_EVALUATOR_EXECUTE'
@@ -471,10 +638,12 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
            AND row_evaluation.source_run_id = run.id
           JOIN push_semantic_stage_attempts attempt
             ON attempt.row_evaluation_id = row_evaluation.id
-          JOIN push_semantic_batches batch
-            ON batch.project_id = attempt.project_id
-           AND batch.run_id = attempt.run_id
-           AND batch.id = attempt.semantic_batch_id
+          LEFT JOIN push_evaluator_quality_attempt_attributions attribution
+            ON attribution.project_id = attempt.project_id
+           AND attribution.run_id = attempt.run_id
+           AND attribution.attempt_id = attempt.id
+           AND attribution.evaluator_version_id
+               = evaluator.evaluator_version_id
           JOIN push_semantic_llm_exchanges exchange
             ON exchange.attempt_id = attempt.id
            AND exchange.project_id = run.project_id
@@ -486,16 +655,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
            AND attempt.semantic_task_type = evaluator.task_type
            AND (
                attempt.semantic_task_type <> 'CONFIGURABLE_EVALUATOR_EXECUTE'
-               OR EXISTS (
-                   SELECT 1
-                     FROM jsonb_array_elements(
-                          batch.expected_references_json
-                     ) reference
-                    WHERE right(
-                          lower(reference ->> 'itemRef'),
-                          length(evaluator.evaluator_code) + 1
-                    ) = ':' || lower(evaluator.evaluator_code)
-               )
+               OR attribution.attempt_id IS NOT NULL
            )
          ORDER BY attempt.started_at, attempt.id
         """;
@@ -536,6 +696,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
         if (query.status() != null) {
             sql.append(" AND run.status = :status");
         }
+        appendRunScope(sql, "run", query.runScope());
         if (query.profileId() != null) {
             sql.append(" AND run.profile_id = :profileId");
         }
@@ -593,6 +754,47 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
     }
 
     @Override
+    public Flux<ExecutionSummary> listFleet(FleetExecutionQuery query) {
+        StringBuilder sql = new StringBuilder(SELECT)
+            .append(" AND run.project_id = :projectId")
+            .append(" AND run.started_at >= :fromTime")
+            .append(" AND run.started_at <= :asOf")
+            .append(" AND run.id IN (")
+            .append(" SELECT fleet_run.id")
+            .append(" FROM push_evaluation_runs fleet_run")
+            .append(" WHERE fleet_run.project_id = :projectId")
+            .append(" AND fleet_run.started_at IS NOT NULL")
+            .append(" AND fleet_run.started_at >= :fromTime")
+            .append(" AND fleet_run.started_at <= :asOf")
+            .append(" AND fleet_run.deleted_at IS NULL");
+        appendRunScope(sql, "fleet_run", query.runScope());
+        sql.append(" ORDER BY fleet_run.started_at DESC, fleet_run.id DESC")
+            .append(" LIMIT :columnLimit")
+            .append(" )");
+        appendRunScope(sql, "run", query.runScope());
+        sql.append(" ORDER BY run.started_at DESC, run.id DESC,")
+            .append(" evaluator.evaluator_code")
+            .append(" LIMIT :resultLimit");
+
+        DatabaseClient.GenericExecuteSpec statement = database.sql(
+                sql.toString()
+            )
+            .bind("projectId", query.projectId())
+            .bind("fromTime", timestamp(query.from()))
+            .bind("asOf", timestamp(query.asOf()))
+            .bind("columnLimit", query.columnLimit())
+            .bind("resultLimit", query.resultLimit())
+            // The fleet matrix is for versioned configurable evaluators. The
+            // system-only UNION arm needs bound parameters but is disabled.
+            .bind("evaluatorCode", "__FLEET_NO_SYSTEM_EVALUATOR__")
+            .bind("systemEvaluator", false)
+            .bind("systemEvaluatorVersionId", new UUID(0L, 0L))
+            .bind("systemMechanisms", "[\"DETERMINISTIC\"]")
+            .bind("systemFamilyCode", "GENERAL");
+        return statement.map((row, ignored) -> summary(row)).all();
+    }
+
+    @Override
     public Mono<ExecutionSummary> find(
         UUID projectId,
         String evaluatorCode,
@@ -604,6 +806,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             null,
             null,
             null,
+            null,
             runId,
             null,
             null,
@@ -611,6 +814,28 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             null,
             1
         )).next();
+    }
+
+    private static void appendRunScope(
+        StringBuilder sql,
+        String alias,
+        String runScope
+    ) {
+        if (runScope == null || runScope.isBlank()
+            || "ALL".equalsIgnoreCase(runScope)) {
+            return;
+        }
+        if ("BATCH".equalsIgnoreCase(runScope)) {
+            sql.append(" AND ").append(alias)
+                .append(".run_type <> 'ROW_CORRECTION'");
+            return;
+        }
+        if ("CORRECTIONS".equalsIgnoreCase(runScope)) {
+            sql.append(" AND ").append(alias)
+                .append(".run_type = 'ROW_CORRECTION'");
+            return;
+        }
+        throw new IllegalArgumentException("Unsupported evaluator run scope");
     }
 
     @Override
@@ -681,6 +906,93 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
         }
     }
 
+    private UsageAttributionSummary usageAttribution(Row row) {
+        int expectedAttempts = integer(
+            row,
+            "usage_expected_attempt_count"
+        );
+        int attributedAttempts = integer(
+            row,
+            "usage_attributed_attempt_count"
+        );
+        Json encoded = row.get("usage_attributions", Json.class);
+        List<UsageAttributionLineage> lineage;
+        try {
+            lineage = encoded == null ? List.of() : objectMapper.readValue(
+                encoded.asString(),
+                new TypeReference<List<UsageAttributionLineage>>() {
+                }
+            );
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Could not decode evaluator usage attribution", error
+            );
+        }
+        int lineageAttempts = lineage.stream()
+            .mapToInt(UsageAttributionLineage::attemptCount)
+            .sum();
+        if (attributedAttempts > expectedAttempts
+            || lineageAttempts != attributedAttempts
+            || expectedAttempts == 0 && attributedAttempts != 0) {
+            throw new IllegalStateException(
+                "Evaluator usage attribution completeness is inconsistent"
+            );
+        }
+        if (attributedAttempts < expectedAttempts) {
+            return new UsageAttributionSummary(
+                attributedAttempts == 0
+                    ? CostAttributionStatus.UNAVAILABLE
+                    : CostAttributionStatus.PARTIAL,
+                null,
+                lineage
+            );
+        }
+        if (lineage.isEmpty()) {
+            return new UsageAttributionSummary(
+                CostAttributionStatus.UNAVAILABLE, null, List.of()
+            );
+        }
+        boolean fullyCosted = lineage.stream().allMatch(value ->
+            value.status() == CostAttributionStatus.EXACT
+                || value.status() == CostAttributionStatus.ALLOCATED
+        );
+        if (fullyCosted) {
+            long currencies = lineage.stream()
+                .map(UsageAttributionLineage::currency)
+                .distinct()
+                .count();
+            boolean completeCost = lineage.stream().allMatch(
+                value -> value.attributedCost() != null
+            );
+            if (currencies == 1 && completeCost) {
+                CostAttributionStatus status = lineage.stream().anyMatch(
+                    value -> value.status()
+                        == CostAttributionStatus.ALLOCATED
+                ) ? CostAttributionStatus.ALLOCATED
+                    : CostAttributionStatus.EXACT;
+                BigDecimal cost = lineage.stream()
+                    .map(UsageAttributionLineage::attributedCost)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                return new UsageAttributionSummary(status, cost, lineage);
+            }
+        }
+        if (lineage.stream().allMatch(value -> value.status()
+            == CostAttributionStatus.NOT_CONFIGURED)) {
+            return new UsageAttributionSummary(
+                CostAttributionStatus.NOT_CONFIGURED, null, lineage
+            );
+        }
+        if (lineage.stream().allMatch(value -> value.status()
+            == CostAttributionStatus.UNAVAILABLE)) {
+            return new UsageAttributionSummary(
+                CostAttributionStatus.UNAVAILABLE, null, lineage
+            );
+        }
+        return new UsageAttributionSummary(
+            CostAttributionStatus.PARTIAL, null, lineage
+        );
+    }
+
     private com.fasterxml.jackson.databind.JsonNode json(
         Row row,
         String column
@@ -742,6 +1054,7 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                     RoundingMode.HALF_UP
                 ).stripTrailingZeros()
             : null;
+        UsageAttributionSummary usageAttribution = usageAttribution(row);
         return new ExecutionSummary(
             projectId,
             text(row, "evaluator_code"),
@@ -788,7 +1101,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                 + "?projectId=" + projectId,
             resultSchemaVersion,
             averageScore,
-            scoreCoverage
+            scoreCoverage,
+            usageAttribution
         );
     }
 
