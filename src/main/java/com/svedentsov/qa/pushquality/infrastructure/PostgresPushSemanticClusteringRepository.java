@@ -65,7 +65,16 @@ public class PostgresPushSemanticClusteringRepository
                   JOIN push_evaluation_profiles profile
                     ON profile.id = run.profile_id
                    AND profile.project_id = run.project_id
-                   AND profile.version = run.profile_version
+                   AND (
+                       profile.version = run.profile_version
+                       OR EXISTS (
+                           SELECT 1
+                             FROM push_evaluator_profile_publications exact_publication
+                            WHERE exact_publication.project_id = run.project_id
+                              AND exact_publication.profile_id = run.profile_id
+                              AND exact_publication.profile_version = run.profile_version
+                       )
+                   )
                  WHERE run.project_id = :projectId
                    AND run.id = :runId
                    AND run.status = 'AGGREGATING'
@@ -232,6 +241,44 @@ public class PostgresPushSemanticClusteringRepository
     }
 
     @Override
+    public Mono<ClusteringReceipt> recordNotApplicable(
+        ClusteringStart start,
+        String reasonCode
+    ) {
+        String code = code(reasonCode);
+        return database.sql("""
+                UPDATE push_semantic_clustering_runs
+                   SET status = 'NOT_APPLICABLE',
+                       eligible_rows = 0,
+                       embedded_rows = 0,
+                       clustered_rows = 0,
+                       unique_content_count = 0,
+                       semantic_cluster_count = 0,
+                       near_duplicate_row_count = 0,
+                       effective_variant_count = NULL,
+                       reason_counts_json = CAST(:reasonCounts AS jsonb),
+                       failure_code = :reasonCode,
+                       completed_at = clock_timestamp()
+                 WHERE project_id = :projectId
+                   AND run_id = :runId
+                   AND config_fingerprint = :configFingerprint
+                   AND status = 'RUNNING'
+                """)
+            .bind("reasonCounts", json(Map.of(code, 1L)))
+            .bind("reasonCode", code)
+            .bind("projectId", start.projectId())
+            .bind("runId", start.runId())
+            .bind("configFingerprint", start.configFingerprint())
+            .fetch()
+            .rowsUpdated()
+            .flatMap(updated -> updated == 1
+                ? findReceipt(start.projectId(), start.runId())
+                : Mono.error(new IllegalStateException(
+                "semantic clustering not-applicable transition lost"
+            )));
+    }
+
+    @Override
     public Mono<Set<String>> loadEmbeddedContentHashes(
         ClusteringStart start
     ) {
@@ -275,7 +322,8 @@ public class PostgresPushSemanticClusteringRepository
         ClusteringStart start
     ) {
         return database.sql("""
-                SELECT source.content_hash,
+                SELECT source.user_id_hmac,
+                       source.content_hash,
                        source.id AS row_id,
                        source.row_number
                   FROM push_evaluation_rows source
@@ -288,14 +336,20 @@ public class PostgresPushSemanticClusteringRepository
                        source.content_hash
                  WHERE source.project_id = :projectId
                    AND source.run_id = :runId
+                   AND source.user_id_hmac IS NOT NULL
                    AND source.initial_row_evaluation_id IS NOT NULL
-                 ORDER BY source.content_hash, source.row_number
+                 ORDER BY source.user_id_hmac,
+                          source.content_hash,
+                          source.row_number
                 """)
             .bind("configFingerprint", start.configFingerprint())
             .bind("projectId", start.projectId())
             .bind("runId", start.runId())
             .map((row, metadata) -> Map.entry(
-                row.get("content_hash", String.class),
+                new SubjectContentKey(
+                    row.get("user_id_hmac", String.class),
+                    row.get("content_hash", String.class)
+                ),
                 new SemanticRow(
                     row.get("row_id", UUID.class),
                     number(row.get("row_number"))
@@ -303,7 +357,7 @@ public class PostgresPushSemanticClusteringRepository
             ))
             .all()
             .collect(
-                LinkedHashMap<String, List<SemanticRow>>::new,
+                LinkedHashMap<SubjectContentKey, List<SemanticRow>>::new,
                 (groups, entry) -> groups.computeIfAbsent(
                     entry.getKey(),
                     ignored -> new ArrayList<>()
@@ -311,7 +365,8 @@ public class PostgresPushSemanticClusteringRepository
             )
             .map(groups -> groups.entrySet().stream()
                 .map(entry -> new ContentMembership(
-                    entry.getKey(),
+                    entry.getKey().subjectKeyHmac(),
+                    entry.getKey().contentHash(),
                     entry.getValue()
                 ))
                 .toList());
@@ -343,7 +398,7 @@ public class PostgresPushSemanticClusteringRepository
                 assignment.clusterId(),
                 assignment.semanticNearDuplicate()
             ))
-            .then(projectMemberships(start))
+            .then(projectMemberships(start, analysis.totalRows()))
             .then(completeReceipt(start, analysis))
             .then(findReceipt(start.projectId(), start.runId()));
         return work.as(transactions::transactional);
@@ -567,8 +622,43 @@ public class PostgresPushSemanticClusteringRepository
             .then();
     }
 
-    private Mono<Void> projectMemberships(ClusteringStart start) {
+    private Mono<Void> projectMemberships(
+        ClusteringStart start,
+        int eligibleRows
+    ) {
         return database.sql("""
+                WITH subject_cluster_counts AS (
+                    SELECT source.user_id_hmac,
+                           membership.cluster_id,
+                           count(*)::double precision AS cluster_rows
+                      FROM push_semantic_cluster_memberships membership
+                      JOIN push_evaluation_rows source
+                        ON source.project_id = membership.project_id
+                       AND source.run_id = membership.run_id
+                       AND source.id = membership.row_id
+                     WHERE source.project_id = :projectId
+                       AND source.run_id = :runId
+                       AND source.user_id_hmac IS NOT NULL
+                     GROUP BY source.user_id_hmac,
+                              membership.cluster_id
+                ), subject_metrics AS (
+                    SELECT counts.user_id_hmac,
+                           sum(counts.cluster_rows)::integer
+                               AS candidate_count,
+                           exp(-sum(
+                               (counts.cluster_rows / totals.total_rows)
+                               * ln(counts.cluster_rows / totals.total_rows)
+                           )) AS effective_variant_count
+                      FROM subject_cluster_counts counts
+                      JOIN (
+                          SELECT user_id_hmac,
+                                 sum(cluster_rows) AS total_rows
+                            FROM subject_cluster_counts
+                           GROUP BY user_id_hmac
+                      ) totals USING (user_id_hmac)
+                     GROUP BY counts.user_id_hmac,
+                              totals.total_rows
+                )
                 UPDATE push_evaluation_rows source
                    SET cluster_id = membership.cluster_id,
                        display_metrics_json =
@@ -584,7 +674,29 @@ public class PostgresPushSemanticClusteringRepository
                                membership
                                    .semantic_near_duplicate,
                                'semanticClusterAnalysisVersion',
-                               cluster.algorithm_version
+                               cluster.algorithm_version,
+                               'subjectCandidateCount',
+                               subject_metrics.candidate_count,
+                               'subjectEffectiveVariantCount',
+                               subject_metrics.effective_variant_count,
+                               'userPushFindingCodes',
+                               COALESCE((
+                                   SELECT jsonb_agg(code)
+                                     FROM unnest(ARRAY[
+                                         CASE WHEN membership
+                                             .semantic_near_duplicate
+                                             THEN 'USER_PUSH_NEAR_DUPLICATE'
+                                         END,
+                                         CASE WHEN subject_metrics
+                                             .candidate_count > 1
+                                             AND subject_metrics
+                                             .effective_variant_count
+                                             < :minimumEffectiveVariants
+                                             THEN 'USER_EFFECTIVE_VARIANT_COUNT_LOW'
+                                         END
+                                     ]::text[]) code
+                                    WHERE code IS NOT NULL
+                               ), '[]'::jsonb)
                            ),
                        row_version = source.row_version + 1,
                        updated_at = clock_timestamp()
@@ -594,11 +706,14 @@ public class PostgresPushSemanticClusteringRepository
                    AND cluster.project_id =
                        membership.project_id
                    AND cluster.run_id = membership.run_id
+                  JOIN subject_metrics ON TRUE
                  WHERE source.project_id = :projectId
                    AND source.run_id = :runId
                    AND membership.project_id = source.project_id
                    AND membership.run_id = source.run_id
                    AND membership.row_id = source.id
+                   AND subject_metrics.user_id_hmac =
+                       source.user_id_hmac
                    AND (
                        source.cluster_id IS NULL
                        OR source.cluster_id =
@@ -607,9 +722,13 @@ public class PostgresPushSemanticClusteringRepository
                 """)
             .bind("projectId", start.projectId())
             .bind("runId", start.runId())
+            .bind(
+                "minimumEffectiveVariants",
+                start.profile().minimumEffectiveVariants()
+            )
             .fetch()
             .rowsUpdated()
-            .flatMap(updated -> updated == start.totalRows()
+            .flatMap(updated -> updated == eligibleRows
                 ? Mono.empty()
                 : Mono.error(new IllegalStateException(
                 "semantic cluster projection coverage mismatch"
@@ -938,5 +1057,11 @@ public class PostgresPushSemanticClusteringRepository
 
     private static OffsetDateTime timestamp(Instant value) {
         return value.atOffset(ZoneOffset.UTC);
+    }
+
+    private record SubjectContentKey(
+        String subjectKeyHmac,
+        String contentHash
+    ) {
     }
 }

@@ -75,6 +75,7 @@ public final class PostgresPushSemanticNeighbourAdapter
                    AND embedding.run_id = receipt.run_id
                    AND embedding.config_fingerprint =
                        receipt.config_fingerprint
+                   AND embedding.content_hash = ANY(:contentHashes)
                  WHERE receipt.project_id = :projectId
                    AND receipt.run_id = :runId
                    AND receipt.config_fingerprint =
@@ -103,6 +104,7 @@ public final class PostgresPushSemanticNeighbourAdapter
                 "indexedInputFingerprint",
                 request.indexedInputFingerprint()
             )
+            .bind("contentHashes", contentHashes(request))
             .map((row, metadata) -> new IndexedSnapshot(
                 number(row.get("indexed_count")),
                 Boolean.TRUE.equals(
@@ -207,6 +209,7 @@ public final class PostgresPushSemanticNeighbourAdapter
                  WHERE project_id = :projectId
                    AND run_id = :runId
                    AND config_fingerprint = :configFingerprint
+                   AND content_hash = ANY(:contentHashes)
                    AND content_hash > :afterSourceHash
                  ORDER BY content_hash
                  LIMIT :sourcePageSize
@@ -214,6 +217,7 @@ public final class PostgresPushSemanticNeighbourAdapter
             .bind("projectId", request.projectId())
             .bind("runId", request.runId())
             .bind("configFingerprint", request.configFingerprint())
+            .bind("contentHashes", contentHashes(request))
             .bind("afterSourceHash", afterSourceHash)
             .bind("sourcePageSize", sourcePageSize)
             .map((row, metadata) ->
@@ -235,6 +239,7 @@ public final class PostgresPushSemanticNeighbourAdapter
                        AND run_id = :runId
                        AND config_fingerprint =
                            :configFingerprint
+                       AND content_hash = ANY(:contentHashes)
                        AND content_hash > :afterSourceHash
                      ORDER BY content_hash
                      LIMIT :sourcePageSize
@@ -256,6 +261,7 @@ public final class PostgresPushSemanticNeighbourAdapter
                          AND candidate.run_id = :runId
                          AND candidate.config_fingerprint =
                              :configFingerprint
+                         AND candidate.content_hash = ANY(:contentHashes)
                          AND candidate.content_hash
                              <> source.content_hash
                        ORDER BY candidate.embedding
@@ -269,6 +275,7 @@ public final class PostgresPushSemanticNeighbourAdapter
             .bind("projectId", request.projectId())
             .bind("runId", request.runId())
             .bind("configFingerprint", request.configFingerprint())
+            .bind("contentHashes", contentHashes(request))
             .bind("afterSourceHash", afterSourceHash)
             .bind("sourcePageSize", sourcePageSize)
             .bind(
@@ -288,6 +295,14 @@ public final class PostgresPushSemanticNeighbourAdapter
                     : Mono.error(new IllegalStateException(
                     "semantic candidate page overflow"
                 )));
+    }
+
+    private static String[] contentHashes(
+        SemanticDuplicateRequest request
+    ) {
+        return request.contents().stream()
+            .map(content -> content.contentHash())
+            .toArray(String[]::new);
     }
 
     private static int number(Object value) {

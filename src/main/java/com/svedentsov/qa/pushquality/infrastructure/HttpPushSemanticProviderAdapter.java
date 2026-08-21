@@ -23,6 +23,8 @@ import java.util.concurrent.TimeoutException;
 public final class HttpPushSemanticProviderAdapter
     implements PushSemanticProviderPort {
 
+    private static final String PROVIDER_NAME = "OLLAMA";
+
     private final WebClient client;
     private final PushSemanticProviderSettings settings;
 
@@ -88,6 +90,11 @@ public final class HttpPushSemanticProviderAdapter
                     instanceof ProviderCallException),
                 error -> failed(Failure.UNAVAILABLE, error)
             );
+    }
+
+    @Override
+    public String providerName() {
+        return PROVIDER_NAME;
     }
 
     private static ProviderCallException failed(

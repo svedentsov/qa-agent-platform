@@ -9,6 +9,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+    .ConfigurableEvaluatorTaskOutput;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -36,6 +38,7 @@ public final class PrivatePushSemanticStageResultAdapter
     private final PushSemanticPrivateArtifactPort artifacts;
     private final PushSemanticArtifactLifecyclePort lifecycle;
     private final PushSemanticPrivatePayloadCodec codec;
+    private final PushEvaluatorProgressProjectionPort progress;
     private final Clock clock;
 
     @Autowired
@@ -43,9 +46,33 @@ public final class PrivatePushSemanticStageResultAdapter
         PushSemanticBatchMetadataPort metadata,
         PushSemanticPrivateArtifactPort artifacts,
         PushSemanticArtifactLifecyclePort lifecycle,
+        PushSemanticPrivatePayloadCodec codec,
+        PushEvaluatorProgressProjectionPort progress
+    ) {
+        this(
+            metadata,
+            artifacts,
+            lifecycle,
+            codec,
+            progress,
+            Clock.systemUTC()
+        );
+    }
+
+    PrivatePushSemanticStageResultAdapter(
+        PushSemanticBatchMetadataPort metadata,
+        PushSemanticPrivateArtifactPort artifacts,
+        PushSemanticArtifactLifecyclePort lifecycle,
         PushSemanticPrivatePayloadCodec codec
     ) {
-        this(metadata, artifacts, lifecycle, codec, Clock.systemUTC());
+        this(
+            metadata,
+            artifacts,
+            lifecycle,
+            codec,
+            PushEvaluatorProgressProjectionPort.noOp(),
+            Clock.systemUTC()
+        );
     }
 
     PrivatePushSemanticStageResultAdapter(
@@ -53,12 +80,14 @@ public final class PrivatePushSemanticStageResultAdapter
         PushSemanticPrivateArtifactPort artifacts,
         PushSemanticArtifactLifecyclePort lifecycle,
         PushSemanticPrivatePayloadCodec codec,
+        PushEvaluatorProgressProjectionPort progress,
         Clock clock
     ) {
         this.metadata = Objects.requireNonNull(metadata, "metadata");
         this.artifacts = Objects.requireNonNull(artifacts, "artifacts");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         this.codec = Objects.requireNonNull(codec, "codec");
+        this.progress = Objects.requireNonNull(progress, "progress");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -116,7 +145,23 @@ public final class PrivatePushSemanticStageResultAdapter
                 artifactId,
                 payload
             ))
+            .flatMap(result -> project(write).thenReturn(result))
             .doFinally(ignored -> Arrays.fill(payload, (byte) 0));
+    }
+
+    private Mono<Void> project(ValidatedSemanticStageResultWrite write) {
+        if (!(write.output()
+            instanceof ConfigurableEvaluatorTaskOutput output)
+            || write.access().evaluationSubjectType()
+            != PushSemanticBatchAccess.EvaluationSubjectType.ROW_REVISION) {
+            return Mono.empty();
+        }
+        return progress.project(
+            write.access().projectId(),
+            write.access().runId(),
+            write.access().evaluationSubjectId(),
+            output
+        );
     }
 
     private Mono<StageResultWriteResult> replay(

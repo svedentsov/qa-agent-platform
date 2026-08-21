@@ -70,14 +70,14 @@ public class PostgresPushSemanticExecutionApprovalAdapter
                    AND batch.versions_json
                        ->> 'evaluationProfileVersion' =
                        :evaluationProfileVersion
-                   AND run.status IN (
-                       'VALIDATING', 'EVALUATING',
-                       'AGGREGATING', 'COMPLETED'
-                   )
                    AND (
                        (
                            approval.evaluation_subject_type =
                                'BATCH_RUN'
+                           AND run.status IN (
+                               'VALIDATING', 'EVALUATING',
+                               'AGGREGATING', 'COMPLETED'
+                           )
                            AND approval.evaluation_subject_id =
                                approval.run_id
                            AND run.semantic_approval_id = approval.id
@@ -88,6 +88,9 @@ public class PostgresPushSemanticExecutionApprovalAdapter
                        (
                            approval.evaluation_subject_type =
                                'ROW_REVISION'
+                           AND run.status IN (
+                               'COMPLETED', 'FAILED', 'CANCELLED'
+                           )
                            AND EXISTS (
                                SELECT 1
                                  FROM push_row_evaluations revision
@@ -101,6 +104,8 @@ public class PostgresPushSemanticExecutionApprovalAdapter
                                        approval.id
                                    AND revision.status =
                                        'EVALUATING'
+                                   AND NOT revision
+                                       .contributes_to_batch_verdict
                             )
                        )
                    )

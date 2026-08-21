@@ -27,12 +27,21 @@ public class PostgresPushSemanticLlmExchangeAdapter
         DatabaseClient.GenericExecuteSpec statement = database.sql("""
                 INSERT INTO push_semantic_llm_exchanges (
                     attempt_id, project_id, run_id, semantic_batch_id,
-                    semantic_task_type, model_name, prompt_version,
-                    request_text, response_text, unavailable_reason
+                    semantic_task_type, provider_name, model_name,
+                    prompt_version,
+                    request_text, response_text, unavailable_reason,
+                    token_usage_confirmed, input_tokens, output_tokens,
+                    input_processing_nanos, output_processing_nanos,
+                    provider_total_duration_nanos,
+                    provider_load_duration_nanos
                 ) VALUES (
                     :attemptId, :projectId, :runId, :semanticBatchId,
-                    :taskType, :modelName, :promptVersion,
-                    :requestText, :responseText, :unavailableReason
+                    :taskType, :providerName, :modelName, :promptVersion,
+                    :requestText, :responseText, :unavailableReason,
+                    :tokenUsageConfirmed, :inputTokens, :outputTokens,
+                    :inputProcessingNanos, :outputProcessingNanos,
+                    :providerTotalDurationNanos,
+                    :providerLoadDurationNanos
                 )
                 ON CONFLICT (attempt_id) DO NOTHING
                 """)
@@ -43,7 +52,20 @@ public class PostgresPushSemanticLlmExchangeAdapter
             .bind("taskType", exchange.taskType())
             .bind("modelName", exchange.modelName())
             .bind("promptVersion", exchange.promptVersion())
-            .bind("requestText", exchange.requestText());
+            .bind("requestText", exchange.requestText())
+            .bind(
+                "tokenUsageConfirmed",
+                exchange.tokenUsageConfirmed()
+            );
+        statement = exchange.inputTokens() == null
+            ? statement.bindNull("inputTokens", Integer.class)
+            : statement.bind("inputTokens", exchange.inputTokens());
+        statement = exchange.outputTokens() == null
+            ? statement.bindNull("outputTokens", Integer.class)
+            : statement.bind("outputTokens", exchange.outputTokens());
+        statement = exchange.providerName() == null
+            ? statement.bindNull("providerName", String.class)
+            : statement.bind("providerName", exchange.providerName());
         statement = exchange.responseText() == null
             ? statement.bindNull("responseText", String.class)
             : statement.bind("responseText", exchange.responseText());
@@ -53,7 +75,45 @@ public class PostgresPushSemanticLlmExchangeAdapter
             "unavailableReason",
             exchange.unavailableReason()
         );
-        return statement.fetch().rowsUpdated().then();
+        statement = exchange.inputProcessingNanos() == null
+            ? statement.bindNull("inputProcessingNanos", Long.class)
+            : statement.bind(
+            "inputProcessingNanos",
+            exchange.inputProcessingNanos()
+        );
+        statement = exchange.outputProcessingNanos() == null
+            ? statement.bindNull("outputProcessingNanos", Long.class)
+            : statement.bind(
+            "outputProcessingNanos",
+            exchange.outputProcessingNanos()
+        );
+        statement = exchange.providerTotalDurationNanos() == null
+            ? statement.bindNull("providerTotalDurationNanos", Long.class)
+            : statement.bind(
+            "providerTotalDurationNanos",
+            exchange.providerTotalDurationNanos()
+        );
+        statement = exchange.providerLoadDurationNanos() == null
+            ? statement.bindNull("providerLoadDurationNanos", Long.class)
+            : statement.bind(
+            "providerLoadDurationNanos",
+            exchange.providerLoadDurationNanos()
+        );
+        return statement.fetch().rowsUpdated()
+            .flatMap(ignored -> find(
+                exchange.projectId(),
+                exchange.runId(),
+                exchange.semanticBatchId(),
+                exchange.attemptId()
+            )
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                    "semantic LLM exchange persistence failed"
+                )))
+                .flatMap(stored -> stored.equals(exchange)
+                    ? Mono.<Void>empty()
+                    : Mono.error(new IllegalStateException(
+                        "semantic LLM exchange idempotency mismatch"
+                    ))));
     }
 
     @Override
@@ -65,8 +125,13 @@ public class PostgresPushSemanticLlmExchangeAdapter
     ) {
         return database.sql("""
                 SELECT attempt_id, project_id, run_id, semantic_batch_id,
-                       semantic_task_type, model_name, prompt_version,
-                       request_text, response_text, unavailable_reason
+                       semantic_task_type, provider_name, model_name,
+                       prompt_version,
+                       request_text, response_text, unavailable_reason,
+                       token_usage_confirmed, input_tokens, output_tokens,
+                       input_processing_nanos, output_processing_nanos,
+                       provider_total_duration_nanos,
+                       provider_load_duration_nanos
                   FROM push_semantic_llm_exchanges
                  WHERE project_id = :projectId
                    AND run_id = :runId
@@ -86,11 +151,22 @@ public class PostgresPushSemanticLlmExchangeAdapter
                 row.get("run_id", UUID.class),
                 row.get("semantic_batch_id", UUID.class),
                 row.get("semantic_task_type", String.class),
+                row.get("provider_name", String.class),
                 row.get("model_name", String.class),
                 row.get("prompt_version", String.class),
                 row.get("request_text", String.class),
                 row.get("response_text", String.class),
-                row.get("unavailable_reason", String.class)
+                row.get("unavailable_reason", String.class),
+                Boolean.TRUE.equals(row.get(
+                    "token_usage_confirmed",
+                    Boolean.class
+                )),
+                row.get("input_tokens", Integer.class),
+                row.get("output_tokens", Integer.class),
+                row.get("input_processing_nanos", Long.class),
+                row.get("output_processing_nanos", Long.class),
+                row.get("provider_total_duration_nanos", Long.class),
+                row.get("provider_load_duration_nanos", Long.class)
             ))
             .one();
     }

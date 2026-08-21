@@ -26,6 +26,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
     private static final String COLUMNS = """
         id, semantic_batch_id, semantic_execution_id,
         row_evaluation_id, semantic_task_type, candidate_ref,
+        evaluator_version_id,
         attempt_number, status, model_fingerprint,
         prompt_version, rubric_version, output_schema_version,
         input_fingerprint, output_fingerprint, failure_reason_code,
@@ -53,6 +54,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 INSERT INTO push_semantic_stage_attempts (
                     id, row_evaluation_id, semantic_batch_id,
                     semantic_task_type, candidate_ref,
+                    evaluator_version_id,
                     attempt_number, status, model_fingerprint,
                     prompt_version, rubric_version,
                     output_schema_version,
@@ -63,6 +65,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 ) VALUES (
                     :id, :rowEvaluationId, :semanticBatchId,
                     :taskType, :candidateRef,
+                    :evaluatorVersionId,
                     :attemptNumber, :status, :modelFingerprint,
                     :promptVersion, :rubricVersion,
                     :outputSchemaVersion,
@@ -100,6 +103,12 @@ public final class PostgresPushSemanticStageAttemptAdapter
         insert = attempt.candidateRef() == null
             ? insert.bindNull("candidateRef", String.class)
             : insert.bind("candidateRef", attempt.candidateRef());
+        insert = attempt.evaluatorVersionId() == null
+            ? insert.bindNull("evaluatorVersionId", UUID.class)
+            : insert.bind(
+                "evaluatorVersionId",
+                attempt.evaluatorVersionId()
+            );
         return insert.fetch().rowsUpdated()
             .flatMap(inserted -> find(attempt.attemptId())
                 .switchIfEmpty(Mono.error(
@@ -246,6 +255,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
             attempt.rowEvaluationId(),
             attempt.taskType(),
             attempt.candidateRef(),
+            attempt.evaluatorVersionId(),
             attempt.attemptNumber(),
             attempt.status(),
             attempt.modelFingerprint(),
@@ -279,6 +289,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 String.class
             )),
             row.get("candidate_ref", String.class),
+            row.get("evaluator_version_id", UUID.class),
             required(row, "attempt_number", Integer.class),
             PushSemanticStageAttempt.AttemptStatus.valueOf(required(
                 row,

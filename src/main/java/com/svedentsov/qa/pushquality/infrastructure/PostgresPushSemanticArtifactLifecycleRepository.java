@@ -426,9 +426,9 @@ public class PostgresPushSemanticArtifactLifecycleRepository
                        :semanticBatchId, :taskType,
                        :stageAttemptId, :retentionDeadline,
                        'RESERVED', :artifactLocator, :writeToken,
-                       clock_timestamp()
+                       statement_timestamp()
                            + (:leaseSeconds * INTERVAL '1 second'),
-                       clock_timestamp(), clock_timestamp()
+                       statement_timestamp(), statement_timestamp()
                   FROM push_evaluation_runs run
                  WHERE run.id = :runId
                    AND run.project_id = :projectId
@@ -578,8 +578,16 @@ public class PostgresPushSemanticArtifactLifecycleRepository
                        artifact_plaintext_bytes = :artifactBytes,
                        write_token = NULL,
                        write_lease_expires_at = NULL,
-                       metadata_committed_at = clock_timestamp(),
-                       updated_at = clock_timestamp()
+                       metadata_committed_at = GREATEST(
+                           statement_timestamp(),
+                           created_at,
+                           updated_at
+                       ),
+                       updated_at = GREATEST(
+                           statement_timestamp(),
+                           created_at,
+                           updated_at
+                       )
                  WHERE artifact_id = :artifactId
                    AND lifecycle_status = 'RESERVED'
                    AND write_token = :writeToken
