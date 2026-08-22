@@ -31,9 +31,7 @@ public final class PushEvaluationFilterParser {
         "duplicate",
         "outlier",
         "semanticState",
-        "reviewState",
-        "platform",
-        "provider"
+        "reviewState"
     );
 
     public PushEvaluationFilter parse(
@@ -66,9 +64,7 @@ public final class PushEvaluationFilterParser {
                 bool(source, "duplicate"),
                 bool(source, "outlier"),
                 strings(source, "semanticState"),
-                strings(source, "reviewState"),
-                strings(source, "platform"),
-                strings(source, "provider")
+                strings(source, "reviewState")
             );
         } catch (ResponseStatusException error) {
             throw error;

@@ -9,6 +9,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,6 +28,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
+import java.util.List;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow.FAMILY_DEFAULT_LIMIT;
@@ -121,6 +125,54 @@ public final class PushProfileLifecycleController {
             .map(PushProfileLifecycleController::noStore);
     }
 
+    @Operation(
+        operationId =
+            "publishExactSuccessorAndMakeDefaultPushProfileV1Draft"
+    )
+    @PostMapping(
+        value = "/push-evaluation-profile-drafts/{draftId}"
+            + "/publish-exact-successor-and-make-default",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<ProfileVersion>>
+    publishExactSuccessorAndMakeDefault(
+        @PathVariable UUID projectId,
+        @PathVariable UUID draftId,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey,
+        @Valid @RequestBody PublishExactSuccessorAndMakeDefaultRequest request
+    ) {
+        return service.publishExactSuccessorAndMakeDefault(
+                projectId,
+                draftId,
+                ifMatch,
+                idempotencyKey,
+                request.expectedSourceProfileId(),
+                request.expectedSourceVersion(),
+                request.expectedSourceSnapshotDigest(),
+                request.expectedSourceDefault(),
+                request.expectedTargetVersion(),
+                request.expectedActiveEvaluatorCount(),
+                request.expectedActiveEvaluatorCatalogDigest(),
+                request.expectedActiveEvaluatorHeads().stream()
+                    .map(head -> new PushProfilePublicationLifecycleService
+                        .ExpectedEvaluatorHeadInput(
+                            head.evaluatorCode(),
+                            head.evaluatorVersionId(),
+                            head.policyVersion()
+                        ))
+                    .toList()
+            )
+            .map(PushProfileLifecycleController::noStore);
+    }
+
     @Operation(operationId = "makeDefaultPushProfileV1Version")
     @PostMapping(
         value = "/push-evaluation-profile-families/{familyId}"
@@ -182,6 +234,27 @@ public final class PushProfileLifecycleController {
 
     public record RetireProfileRequest(
         @NotBlank String reasonCode
+    ) implements StrictJsonInput {
+    }
+
+    public record PublishExactSuccessorAndMakeDefaultRequest(
+        @NotNull UUID expectedSourceProfileId,
+        @Min(1) int expectedSourceVersion,
+        @NotBlank String expectedSourceSnapshotDigest,
+        boolean expectedSourceDefault,
+        @Min(1) int expectedTargetVersion,
+        @Min(1) int expectedActiveEvaluatorCount,
+        @NotBlank String expectedActiveEvaluatorCatalogDigest,
+        @NotNull @Size(min = 1, max = 500)
+        List<@Valid PushExactSuccessorEvaluatorHeadExpectation>
+            expectedActiveEvaluatorHeads
+    ) implements StrictJsonInput {
+    }
+
+    public record PushExactSuccessorEvaluatorHeadExpectation(
+        @NotBlank String evaluatorCode,
+        @NotNull UUID evaluatorVersionId,
+        @NotBlank String policyVersion
     ) implements StrictJsonInput {
     }
 }

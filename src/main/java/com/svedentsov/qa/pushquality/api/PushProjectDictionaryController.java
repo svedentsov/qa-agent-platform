@@ -10,13 +10,16 @@ import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.Dicti
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -77,6 +80,8 @@ public final class PushProjectDictionaryController {
                 projectId,
                 request.type(),
                 request.baseVersionId(),
+                request.displayName(),
+                request.description(),
                 request.entries(),
                 idempotencyKey
             )
@@ -125,10 +130,30 @@ public final class PushProjectDictionaryController {
                 projectId,
                 draftId,
                 ifMatch,
+                request.displayName(),
+                request.description(),
                 request.entries()
             )
             .map(PushProjectDictionaryController
                 ::draftResponse);
+    }
+
+    @Operation(operationId = "deletePushProjectDictionaryDraft")
+    @DeleteMapping(
+        value = "/push-project-dictionary-drafts/{draftId}"
+    )
+    public Mono<ResponseEntity<Void>> deleteDraft(
+        @PathVariable UUID projectId,
+        @PathVariable UUID draftId,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch
+    ) {
+        return service.abandonDraft(projectId, draftId, ifMatch)
+            .thenReturn(ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build());
     }
 
     @Operation(operationId = "publishPushProjectDictionaryDraft")
@@ -210,11 +235,15 @@ public final class PushProjectDictionaryController {
     public record CreateProjectDictionaryDraftRequest(
         @NotNull ReferenceType type,
         UUID baseVersionId,
+        @NotBlank @Size(max = 160) String displayName,
+        @NotBlank @Size(max = 1000) String description,
         @NotNull List<DictionaryEntry> entries
     ) implements StrictJsonInput {
     }
 
     public record UpdateProjectDictionaryDraftRequest(
+        @NotBlank @Size(max = 160) String displayName,
+        @NotBlank @Size(max = 1000) String description,
         @NotNull List<DictionaryEntry> entries
     ) implements StrictJsonInput {
     }

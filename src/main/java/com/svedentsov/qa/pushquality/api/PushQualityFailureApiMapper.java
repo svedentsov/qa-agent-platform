@@ -46,7 +46,7 @@ public final class PushQualityFailureApiMapper implements WebFilter {
         };
         return new ResponseStatusException(
             status,
-            failure.getMessage(),
+            failure.code(),
             failure
         );
     }

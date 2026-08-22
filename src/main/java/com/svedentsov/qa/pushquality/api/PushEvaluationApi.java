@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CreatedRun;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CommandResult;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightError;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartRequest;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.EvaluationProfileOption;
@@ -20,6 +20,17 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceS
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StateTransition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.EvaluatorPlanLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorSummary;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorSummaryItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowStatusCount;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixCell;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixColumn;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
@@ -39,6 +50,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,6 +58,419 @@ import java.util.UUID;
 public final class PushEvaluationApi {
 
     private PushEvaluationApi() {
+    }
+
+    public record EvaluatorSummaryResponse(
+        UUID runId,
+        int totalRows,
+        int totalEvaluators,
+        List<EvaluatorSummaryItemResponse> items
+    ) {
+
+        public static EvaluatorSummaryResponse from(EvaluatorSummary value) {
+            return new EvaluatorSummaryResponse(
+                value.runId(),
+                value.totalRows(),
+                value.totalEvaluators(),
+                value.items().stream()
+                    .map(EvaluatorSummaryItemResponse::from)
+                    .toList()
+            );
+        }
+    }
+
+    public record EvaluatorSummaryItemResponse(
+        String evaluatorCode,
+        String evaluatorName,
+        String evaluatorDescription,
+        String familyCode,
+        String scoreGroupId,
+        String executionMechanism,
+        int expectedRows,
+        int observedRows,
+        int scoredRows,
+        int notApplicableRows,
+        int failedRows,
+        int missingRows,
+        BigDecimal coveragePercent,
+        BigDecimal averageScore,
+        long inputTokens,
+        long outputTokens,
+        long processingDurationMillis,
+        boolean usageAvailable,
+        String status
+    ) {
+
+        private static EvaluatorSummaryItemResponse from(
+            EvaluatorSummaryItem value
+        ) {
+            return new EvaluatorSummaryItemResponse(
+                value.evaluatorCode(),
+                value.evaluatorName(),
+                value.evaluatorDescription(),
+                value.familyCode(),
+                value.scoreGroupId(),
+                value.executionMechanism().name(),
+                value.expectedRows(),
+                value.observedRows(),
+                value.scoredRows(),
+                value.notApplicableRows(),
+                value.failedRows(),
+                value.missingRows(),
+                value.coveragePercent(),
+                value.averageScore(),
+                value.inputTokens(),
+                value.outputTokens(),
+                value.processingDurationMillis(),
+                value.usageAvailable(),
+                value.status().name()
+            );
+        }
+    }
+
+    public record EvaluatorRowsResponse(
+        UUID runId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        List<EvaluatorRowResponse> items
+    ) {
+
+        public static EvaluatorRowsResponse from(
+            EvaluatorRowsPage value,
+            PushSourceRowSummaryPage summaries
+        ) {
+            if (!value.rows().equals(summaries.rows())) {
+                throw new IllegalArgumentException(
+                    "evaluator rows do not match source summaries"
+                );
+            }
+            return new EvaluatorRowsResponse(
+                value.rows().runId(),
+                value.rows().page(),
+                value.rows().size(),
+                value.rows().totalItems(),
+                value.rows().totalPages(),
+                java.util.stream.IntStream.range(0, value.results().size())
+                    .mapToObj(index -> EvaluatorRowResponse.from(
+                        value.rows().runId(),
+                        value.results().get(index),
+                        summaries.summaries().get(index)
+                    ))
+                    .toList()
+            );
+        }
+    }
+
+    public record EvaluatorRowResponse(
+        UUID rowId,
+        UUID rowEvaluationId,
+        int rowNumber,
+        String id,
+        ContentProjection content,
+        String status,
+        BigDecimal score,
+        String reason,
+        long inputTokens,
+        long outputTokens,
+        long processingDurationMillis,
+        boolean usageAvailable,
+        String detailUrl
+    ) {
+
+        private static EvaluatorRowResponse from(
+            UUID runId,
+            EvaluatorRowItem value,
+            SourceRowSummary summary
+        ) {
+            if (!value.rowId().equals(summary.rowId())
+                || !java.util.Objects.equals(
+                    value.rowEvaluationId(),
+                    summary.rowEvaluationId()
+                )) {
+                throw new IllegalArgumentException(
+                    "evaluator row does not match source summary"
+                );
+            }
+            return new EvaluatorRowResponse(
+                value.rowId(),
+                value.rowEvaluationId(),
+                value.rowNumber(),
+                summary.id(),
+                summary.content(),
+                value.status().name(),
+                value.score(),
+                value.reason(),
+                value.inputTokens(),
+                value.outputTokens(),
+                value.processingDurationMillis(),
+                value.usageAvailable(),
+                "/api/v1/push-evaluations/" + runId
+                    + "/rows/" + value.rowId()
+            );
+        }
+    }
+
+    public record TriageMatrixResponse(
+        UUID runId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        String statusCountScope,
+        String attentionPolicyVersion,
+        BigDecimal attentionScoreBelow,
+        List<EvaluatorRowStatusCountResponse> statusCounts,
+        List<TriageMatrixColumnResponse> columns,
+        List<TriageMatrixRowResponse> items
+    ) {
+
+        public static TriageMatrixResponse from(
+            TriageMatrixPage value,
+            PushSourceRowSummaryPage summaries
+        ) {
+            if (!value.rows().equals(summaries.rows())) {
+                throw new IllegalArgumentException(
+                    "triage rows do not match source summaries"
+                );
+            }
+            return new TriageMatrixResponse(
+                value.rows().runId(),
+                value.rows().page(),
+                value.rows().size(),
+                value.rows().totalItems(),
+                value.rows().totalPages(),
+                "PAGE_VISIBLE_EVALUATORS",
+                "push-triage-attention-v1",
+                BigDecimal.valueOf(95),
+                value.statusCounts().stream()
+                    .map(EvaluatorRowStatusCountResponse::from)
+                    .toList(),
+                value.columns().stream()
+                    .map(TriageMatrixColumnResponse::from)
+                    .toList(),
+                java.util.stream.IntStream.range(0, value.items().size())
+                    .mapToObj(index -> TriageMatrixRowResponse.from(
+                        value.rows().runId(),
+                        value.items().get(index),
+                        summaries.summaries().get(index)
+                    ))
+                    .toList()
+            );
+        }
+    }
+
+    public record TriageMatrixColumnResponse(
+        int evaluatorOrdinal,
+        String evaluatorCode,
+        String evaluatorName,
+        String evaluatorDescription,
+        String familyCode,
+        String scoreGroupId,
+        int expectedRows,
+        int observedRows,
+        int scoredRows,
+        int notApplicableRows,
+        int failedRows,
+        int missingRows,
+        BigDecimal coveragePercent,
+        BigDecimal averageScore,
+        String status
+    ) {
+
+        private static TriageMatrixColumnResponse from(
+            TriageMatrixColumn value
+        ) {
+            return new TriageMatrixColumnResponse(
+                value.evaluatorOrdinal(),
+                value.evaluatorCode(),
+                value.evaluatorName(),
+                value.evaluatorDescription(),
+                value.familyCode(),
+                value.scoreGroupId(),
+                value.expectedRows(),
+                value.observedRows(),
+                value.scoredRows(),
+                value.notApplicableRows(),
+                value.failedRows(),
+                value.missingRows(),
+                value.coveragePercent(),
+                value.averageScore(),
+                value.status().name()
+            );
+        }
+    }
+
+    public record TriageMatrixCellResponse(
+        int evaluatorOrdinal,
+        String evaluatorCode,
+        String resultPresence,
+        String status,
+        BigDecimal score,
+        boolean hasEvidence
+    ) {
+
+        private static TriageMatrixCellResponse from(
+            TriageMatrixCell value
+        ) {
+            return new TriageMatrixCellResponse(
+                value.evaluatorOrdinal(),
+                value.evaluatorCode(),
+                value.resultPresence().name(),
+                value.status().name(),
+                value.score(),
+                value.hasEvidence()
+            );
+        }
+    }
+
+    public record TriageMatrixRowResponse(
+        RowResponse row,
+        long attentionCount,
+        BigDecimal worstNumericScore,
+        List<TriageMatrixCellResponse> cells
+    ) {
+
+        private static TriageMatrixRowResponse from(
+            UUID runId,
+            TriageMatrixRow value,
+            SourceRowSummary summary
+        ) {
+            return new TriageMatrixRowResponse(
+                RowResponse.from(
+                    runId,
+                    value.row(),
+                    summary,
+                    "/api/v1"
+                ),
+                value.attentionCount(),
+                value.worstNumericScore(),
+                value.cells().stream()
+                    .map(TriageMatrixCellResponse::from)
+                    .toList()
+            );
+        }
+    }
+
+    public record AllEvaluatorRowsResponse(
+        UUID runId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        List<EvaluatorRowStatusCountResponse> statusCounts,
+        List<AllEvaluatorRowResponse> items
+    ) {
+
+        public static AllEvaluatorRowsResponse from(
+            AllEvaluatorRowsPage value,
+            List<SourceRowSummary> summaries
+        ) {
+            Map<UUID, SourceRowSummary> summariesByRow = summaries.stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    SourceRowSummary::rowId,
+                    summary -> summary
+                ));
+            List<AllEvaluatorRowResponse> items = value.items().stream()
+                .map(item -> {
+                    SourceRowSummary summary = summariesByRow.get(item.rowId());
+                    if (summary == null) {
+                        throw new IllegalArgumentException(
+                            "all-evaluator row has no source summary"
+                        );
+                    }
+                    return AllEvaluatorRowResponse.from(
+                        value.runId(),
+                        item,
+                        summary
+                    );
+                })
+                .toList();
+            return new AllEvaluatorRowsResponse(
+                value.runId(),
+                value.page(),
+                value.size(),
+                value.totalItems(),
+                value.totalPages(),
+                value.statusCounts().stream()
+                    .map(EvaluatorRowStatusCountResponse::from)
+                    .toList(),
+                items
+            );
+        }
+    }
+
+    public record EvaluatorRowStatusCountResponse(
+        String status,
+        long count
+    ) {
+
+        public static EvaluatorRowStatusCountResponse from(
+            EvaluatorRowStatusCount value
+        ) {
+            return new EvaluatorRowStatusCountResponse(
+                value.status().name(),
+                value.count()
+            );
+        }
+    }
+
+    public record AllEvaluatorRowResponse(
+        UUID rowId,
+        UUID rowEvaluationId,
+        int rowNumber,
+        String id,
+        ContentProjection content,
+        String evaluatorCode,
+        String evaluatorName,
+        String evaluatorDescription,
+        String familyCode,
+        String status,
+        BigDecimal score,
+        String reason,
+        long evaluatorGroupCount,
+        BigDecimal evaluatorGroupAverageScore,
+        long rowGroupCount,
+        BigDecimal rowScore,
+        String detailUrl
+    ) {
+
+        private static AllEvaluatorRowResponse from(
+            UUID runId,
+            AllEvaluatorRowItem value,
+            SourceRowSummary summary
+        ) {
+            if (!value.rowId().equals(summary.rowId())
+                || !java.util.Objects.equals(
+                    value.rowEvaluationId(),
+                    summary.rowEvaluationId()
+                )) {
+                throw new IllegalArgumentException(
+                    "all-evaluator row does not match source summary"
+                );
+            }
+            return new AllEvaluatorRowResponse(
+                value.rowId(),
+                value.rowEvaluationId(),
+                value.rowNumber(),
+                summary.id(),
+                summary.content(),
+                value.evaluatorCode(),
+                value.evaluatorName(),
+                value.evaluatorDescription(),
+                value.familyCode(),
+                value.status().name(),
+                value.score(),
+                value.reason(),
+                value.evaluatorGroupCount(),
+                value.evaluatorGroupAverageScore(),
+                value.rowGroupCount(),
+                value.rowScore(),
+                "/api/v1/push-evaluations/" + runId
+                    + "/rows/" + value.rowId()
+            );
+        }
     }
 
     public record EvaluationProjectOptionResponse(UUID id, String name) {
@@ -111,6 +536,19 @@ public final class PushEvaluationApi {
         long totalTokens,
         long llmCallCount,
         long llmAverageLatencyMillis,
+        long llmTimingCallCount,
+        Long llmAverageInputProcessingMillis,
+        Long llmAverageOutputProcessingMillis,
+        Double llmAverageInputTokensPerSecond,
+        Double llmAverageOutputTokensPerSecond,
+        long llmLifecycleTimingCallCount,
+        Long llmAverageProviderTotalMillis,
+        Long llmAverageProviderLoadMillis,
+        Long llmMaximumProviderLoadMillis,
+        Long llmAverageEffectiveInputMillis,
+        Long llmAverageWarmInputMillis,
+        Double llmEffectiveInputTokensPerSecond,
+        Double llmWarmInputTokensPerSecond,
         long durationMillis,
         Double totalScore,
         String verdict,
@@ -149,6 +587,19 @@ public final class PushEvaluationApi {
                 value.totalTokens(),
                 value.llmCallCount(),
                 value.llmAverageLatencyMillis(),
+                value.llmTimingCallCount(),
+                value.llmAverageInputProcessingMillis(),
+                value.llmAverageOutputProcessingMillis(),
+                value.llmAverageInputTokensPerSecond(),
+                value.llmAverageOutputTokensPerSecond(),
+                value.llmLifecycleTimingCallCount(),
+                value.llmAverageProviderTotalMillis(),
+                value.llmAverageProviderLoadMillis(),
+                value.llmMaximumProviderLoadMillis(),
+                value.llmAverageEffectiveInputMillis(),
+                value.llmAverageWarmInputMillis(),
+                value.llmEffectiveInputTokensPerSecond(),
+                value.llmWarmInputTokensPerSecond(),
                 value.durationMillis(),
                 value.totalScore(),
                 value.verdict() == null
@@ -166,38 +617,38 @@ public final class PushEvaluationApi {
     }
 
     public record StartEvaluationRequest(
-        @Valid @NotNull ColumnMappingRequest columnMapping,
+        @Valid ColumnMappingRequest columnMapping,
         @NotNull UUID evaluationProfileId,
-        @NotBlank String campaignType,
-        @NotBlank String locale,
-        @NotBlank String platform,
-        @NotNull UUID providerProfileId,
         @Size(max = 2_000) String campaignContext,
         UUID referenceSnapshotId
     ) {
 
         public StartRequest toDomain() {
             return new StartRequest(
-                columnMapping.toDomain(),
                 evaluationProfileId,
-                campaignType,
-                locale,
-                platform,
-                providerProfileId,
                 campaignContext,
-                referenceSnapshotId
+                referenceSnapshotId,
+                columnMapping == null ? null : columnMapping.toDomain()
             );
         }
     }
 
     public record ColumnMappingRequest(
-        @NotBlank String userId,
-        @NotBlank String title,
-        @NotBlank String description
+        String id,
+        String insightTitle,
+        String insightDescription,
+        @NotBlank String pushTitle,
+        @NotBlank String pushText
     ) {
 
-        public ColumnMapping toDomain() {
-            return new ColumnMapping(userId, title, description);
+        ColumnMapping toDomain() {
+            return new ColumnMapping(
+                id,
+                insightTitle,
+                insightDescription,
+                pushTitle,
+                pushText
+            );
         }
     }
 
@@ -239,7 +690,7 @@ public final class PushEvaluationApi {
         Instant retentionDeadline,
         PreflightResponse preflight,
         List<PreflightErrorResponse> preflightErrors,
-        boolean mappingReady,
+        boolean schemaReady,
         boolean startAllowed,
         List<String> allowedActions,
         double progress,
@@ -326,8 +777,7 @@ public final class PushEvaluationApi {
                 responsePreflight.errors().stream()
                     .map(PreflightErrorResponse::from)
                     .toList(),
-                responsePreflight.proposedColumnMapping() != null
-                    && responsePreflight.proposedColumnMapping().complete(),
+                responsePreflight.startAllowed(),
                 startAllowed,
                 allowedActions(projection, startAllowed),
                 projection.progress(),
@@ -654,7 +1104,7 @@ public final class PushEvaluationApi {
         String reviewState,
         String sourceState,
         String contentVisibility,
-        String maskedUserId,
+        String id,
         ContentProjection content,
         long rowVersion,
         long reviewVersion,
@@ -702,7 +1152,7 @@ public final class PushEvaluationApi {
                 value.reviewState().name(),
                 publicSourceState(summary.sourceState()),
                 summary.contentVisibility().name(),
-                summary.maskedUserId(),
+                summary.id(),
                 summary.content(),
                 value.rowVersion(),
                 value.reviewVersion(),
@@ -738,6 +1188,9 @@ public final class PushEvaluationApi {
         int totalRows,
         int previewRowLimit,
         List<Map<String, String>> previewRows,
+        String inputSchemaVersion,
+        List<String> requiredHeaders,
+        List<String> ignoredHeaders,
         ColumnMappingResponse proposedColumnMapping,
         List<PreflightErrorResponse> errors
     ) {
@@ -751,19 +1204,32 @@ public final class PushEvaluationApi {
                 value.totalRows(),
                 value.previewRowLimit(),
                 value.previewRows(),
-                ColumnMappingResponse.from(value.proposedColumnMapping()),
+                value.inputSchema().schemaVersion(),
+                value.inputSchema().requiredHeaders(),
+                value.inputSchema().ignoredHeaders(),
+                ColumnMappingResponse.from(
+                    value.inputSchema().columnMapping()
+                ),
                 value.errors().stream().map(PreflightErrorResponse::from).toList()
             );
         }
     }
 
-    public record ColumnMappingResponse(String userId, String title, String description) {
+    public record ColumnMappingResponse(
+        String id,
+        String insightTitle,
+        String insightDescription,
+        String pushTitle,
+        String pushText
+    ) {
 
         static ColumnMappingResponse from(ColumnMapping value) {
-            return value == null ? null : new ColumnMappingResponse(
-                value.userId(),
-                value.title(),
-                value.description()
+            return new ColumnMappingResponse(
+                value.id(),
+                value.insightTitle(),
+                value.insightDescription(),
+                value.pushTitle(),
+                value.pushText()
             );
         }
     }
@@ -817,6 +1283,8 @@ public final class PushEvaluationApi {
         @NotBlank String semanticCachePolicy,
         String title,
         String description,
+        String insightTitle,
+        String insightDescription,
         @NotBlank String reason
     ) {
 
@@ -835,6 +1303,8 @@ public final class PushEvaluationApi {
                     ),
                     title,
                     description,
+                    insightTitle,
+                    insightDescription,
                     reason
                 );
             } catch (IllegalArgumentException error) {

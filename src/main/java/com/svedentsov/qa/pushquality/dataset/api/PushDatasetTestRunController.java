@@ -54,6 +54,21 @@ public final class PushDatasetTestRunController {
         return service.getRevision(projectId, datasetId, revisionId);
     }
 
+    @PostMapping(
+        "/datasets/{datasetId}/revisions/{revisionId}/contamination-attestations"
+    )
+    public Mono<DatasetRevision> attestContamination(
+        @PathVariable UUID projectId,
+        @PathVariable UUID datasetId,
+        @PathVariable UUID revisionId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @RequestBody ContaminationAttestationRequest request
+    ) {
+        return service.attestContamination(
+            projectId, datasetId, revisionId, idempotencyKey, request
+        );
+    }
+
     @PostMapping("/datasets/{datasetId}/test-runs")
     public Mono<ResponseEntity<TestRun>> launch(
         @PathVariable UUID projectId,

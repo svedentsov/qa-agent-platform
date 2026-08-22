@@ -31,6 +31,7 @@ import reactor.core.publisher.Mono;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -87,23 +88,49 @@ public final class PushExportController {
         String snapshotToken,
         @RequestParam MultiValueMap<String, String> parameters
     ) {
-        if (!"annotated_csv".equalsIgnoreCase(format)) {
+        String normalizedFormat = format.toLowerCase(Locale.ROOT);
+        if (!Set.of("annotated_csv", "evaluator_results_csv")
+            .contains(normalizedFormat)) {
             return Mono.error(new IllegalArgumentException(
-                "Only annotated_csv is supported by this endpoint"
+                "Only annotated_csv and evaluator_results_csv are "
+                    + "supported by this endpoint"
             ));
         }
-        return versions.requireRun(runId, V1)
-            .then(metricQueries.selection(
+        boolean evaluatorResults =
+            "evaluator_results_csv".equals(normalizedFormat);
+        var filter = filterParser.parse(parameters, Set.of("format"));
+        var versionCheck = versions.requireRun(runId, V1);
+        var generated = evaluatorResults
+            && filter.empty()
+            ? versionCheck.then(exports.evaluatorResults(
+            runId,
+            null,
+            DefaultDataBufferFactory.sharedInstance
+        ))
+            : versionCheck.then(evaluatorResults
+                ? metricQueries.reportableSelection(
                 runId,
                 snapshotToken,
-                filterParser.parse(parameters, Set.of("format"))
-            ))
-            .flatMap(selection -> exports.annotated(
+                filter
+            )
+                : metricQueries.selection(
                 runId,
-                selection,
-                DefaultDataBufferFactory.sharedInstance
+                snapshotToken,
+                filter
             ))
-            .map(export -> ResponseEntity.ok()
+            .flatMap(selection ->
+                evaluatorResults
+                    ? exports.evaluatorResults(
+                        runId,
+                        selection,
+                        DefaultDataBufferFactory.sharedInstance
+                    )
+                    : exports.annotated(
+                        runId,
+                        selection,
+                        DefaultDataBufferFactory.sharedInstance
+                    ));
+        return generated.map(export -> ResponseEntity.ok()
                 .contentType(csvMediaType())
                 .cacheControl(CacheControl.noStore())
                 .header(

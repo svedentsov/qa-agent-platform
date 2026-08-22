@@ -23,6 +23,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -93,6 +94,47 @@ public final class PushGlobalEvaluatorController {
     ) {
         return service.detail(evaluatorCode)
             .map(value -> detailResponse(HttpStatus.OK, value));
+    }
+
+    @Operation(operationId = "updateGlobalPushEvaluator")
+    @PutMapping(
+        value = "/{evaluatorCode}",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> update(
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @Valid @RequestBody UpdateGlobalEvaluatorRequest request
+    ) {
+        return service.updateDefinition(
+                evaluatorCode,
+                request.label(),
+                request.description(),
+                ifMatch
+            )
+            .map(value -> detailResponse(HttpStatus.OK, value));
+    }
+
+    @Operation(operationId = "deleteGlobalPushEvaluator")
+    @DeleteMapping(
+        value = "/{evaluatorCode}",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<DeleteGlobalEvaluatorResponse>> delete(
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch
+    ) {
+        return service.deleteDefinition(evaluatorCode, ifMatch)
+            .map(code -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new DeleteGlobalEvaluatorResponse(code, true)));
     }
 
     @Operation(operationId = "getGlobalPushEvaluatorVersion")
@@ -234,6 +276,12 @@ public final class PushGlobalEvaluatorController {
     ) implements StrictJsonInput {
     }
 
+    public record UpdateGlobalEvaluatorRequest(
+        @NotBlank @Size(max = 200) String label,
+        @NotBlank @Size(max = 2_000) String description
+    ) implements StrictJsonInput {
+    }
+
     public record PreviewGlobalEvaluatorRequest(
         @NotNull @Valid GlobalEvaluatorContent content,
         @Valid RuntimeConfiguration runtimeConfiguration
@@ -273,5 +321,11 @@ public final class PushGlobalEvaluatorController {
     public record ActivateGlobalEvaluatorRequest(
         @NotNull UUID versionId
     ) implements StrictJsonInput {
+    }
+
+    public record DeleteGlobalEvaluatorResponse(
+        String evaluatorCode,
+        boolean deleted
+    ) {
     }
 }

@@ -74,7 +74,8 @@ public class PushEvaluatorProfileV1PublicationController {
                     binding.evaluatorCode(),
                     binding.evaluatorVersionId(),
                     Map.of(),
-                    binding.referenceBindings()
+                    binding.referenceBindings(),
+                    binding.referenceEntryBindings()
                 ))
                 .toList();
         return service.publishBindings(
@@ -166,19 +167,25 @@ public class PushEvaluatorProfileV1PublicationController {
         @NotNull UUID evaluatorVersionId,
         Map<com.svedentsov.qa.pushquality.domain
             .PushProfileCatalogContracts.ReferenceType, UUID>
-            referenceBindings
+            referenceBindings,
+        Map<com.svedentsov.qa.pushquality.domain
+            .PushProfileCatalogContracts.ReferenceType, List<UUID>>
+            referenceEntryBindings
     ) implements StrictJsonInput {
         public EvaluatorBindingRequest {
             referenceBindings = referenceBindings == null
                 ? Map.of()
                 : Map.copyOf(referenceBindings);
+            referenceEntryBindings = referenceEntryBindings == null
+                ? Map.of()
+                : Map.copyOf(referenceEntryBindings);
         }
 
         public EvaluatorBindingRequest(
             String evaluatorCode,
             UUID evaluatorVersionId
         ) {
-            this(evaluatorCode, evaluatorVersionId, Map.of());
+            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of());
         }
     }
 

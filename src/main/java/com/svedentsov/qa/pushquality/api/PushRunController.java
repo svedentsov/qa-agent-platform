@@ -87,7 +87,7 @@ public final class PushRunController {
         @RequestPart("file") Mono<FilePart> file
     ) {
         return file.switchIfEmpty(Mono.error(
-                new IllegalArgumentException("CSV file is required")
+                new IllegalArgumentException("CSV or XLSX file is required")
             ))
             .flatMap(part -> service.upload(
                 projectId,
