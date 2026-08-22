@@ -7,6 +7,7 @@ import com.svedentsov.qa.agent.orchestration.execution.StepIdempotencyGuard;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
 import com.svedentsov.qa.pushquality.application.PushSemanticExecutionApprovalPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Component;
@@ -27,6 +28,8 @@ public final class PushSemanticExecutionApprovalGuard {
     public static final String WORKLOAD_IDENTITY = "pushquality-semantic-workload";
     public static final String APPROVAL_ID_KEY = "approvalId";
     public static final String SEMANTIC_CACHE_POLICY_KEY = "semanticCachePolicy";
+    public static final String SEMANTIC_ATTEMPT_NUMBER_KEY =
+        "semanticAttemptNumber";
 
     private final PushSemanticExecutionApprovalPort approvals;
 
@@ -86,7 +89,8 @@ public final class PushSemanticExecutionApprovalGuard {
                 command.approvalId(),
                 command.semanticExecutionId(),
                 batchAccess,
-                command.semanticCachePolicy()
+                command.semanticCachePolicy(),
+                command.attemptNumber()
             ));
     }
 
@@ -156,6 +160,10 @@ public final class PushSemanticExecutionApprovalGuard {
             SEMANTIC_CACHE_POLICY_KEY,
             command.semanticCachePolicy().name()
         );
+        business.put(
+            SEMANTIC_ATTEMPT_NUMBER_KEY,
+            command.attemptNumber()
+        );
 
         RequestIdentity identity = RequestIdentity.serverFixed(
             WORKLOAD_IDENTITY,
@@ -224,7 +232,8 @@ public final class PushSemanticExecutionApprovalGuard {
                 SemanticCachePolicy.valueOf(requiredString(
                     context,
                     SEMANTIC_CACHE_POLICY_KEY
-                ))
+                )),
+                requiredAttemptNumber(context)
             );
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
@@ -246,6 +255,26 @@ public final class PushSemanticExecutionApprovalGuard {
             );
         }
         return text;
+    }
+
+    private static int requiredAttemptNumber(AgentContext context) {
+        Object value = context.payload().get(
+            SEMANTIC_ATTEMPT_NUMBER_KEY
+        );
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException(
+                "semantic execution attempt number is invalid"
+            );
+        }
+        int attemptNumber = number.intValue();
+        if (number.doubleValue() != attemptNumber
+            || attemptNumber < 1
+            || attemptNumber > PushSemanticRetryPolicy.MAX_ATTEMPTS) {
+            throw new IllegalArgumentException(
+                "semantic execution attempt number is invalid"
+            );
+        }
+        return attemptNumber;
     }
 
     /**
@@ -297,17 +326,20 @@ public final class PushSemanticExecutionApprovalGuard {
         private final UUID semanticExecutionId;
         private final PushSemanticBatchAccess batchAccess;
         private final SemanticCachePolicy semanticCachePolicy;
+        private final int attemptNumber;
 
         private ExecutionAuthority(
             UUID approvalId,
             UUID semanticExecutionId,
             PushSemanticBatchAccess batchAccess,
-            SemanticCachePolicy semanticCachePolicy
+            SemanticCachePolicy semanticCachePolicy,
+            int attemptNumber
         ) {
             this.approvalId = approvalId;
             this.semanticExecutionId = semanticExecutionId;
             this.batchAccess = batchAccess;
             this.semanticCachePolicy = semanticCachePolicy;
+            this.attemptNumber = attemptNumber;
         }
 
         public UUID approvalId() {
@@ -324,6 +356,10 @@ public final class PushSemanticExecutionApprovalGuard {
 
         public SemanticCachePolicy semanticCachePolicy() {
             return semanticCachePolicy;
+        }
+
+        public int attemptNumber() {
+            return attemptNumber;
         }
 
         @Override

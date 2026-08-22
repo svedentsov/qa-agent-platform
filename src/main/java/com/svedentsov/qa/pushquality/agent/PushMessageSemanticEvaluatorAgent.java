@@ -30,6 +30,7 @@ import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGua
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard.GuardedStructuredOutput;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard.ProviderUsageTelemetry;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort.StageResultWriteResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder;
@@ -124,7 +125,9 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         "evaluationProfileVersion",
         "configFingerprint",
         PushSemanticExecutionApprovalGuard
-            .SEMANTIC_CACHE_POLICY_KEY
+            .SEMANTIC_CACHE_POLICY_KEY,
+        PushSemanticExecutionApprovalGuard
+            .SEMANTIC_ATTEMPT_NUMBER_KEY
     );
     private static final Set<String> BUSINESS_FIELDS =
         Set.copyOf(REQUIRED_FIELDS);
@@ -368,6 +371,10 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             PushSemanticExecutionApprovalGuard
                 .SEMANTIC_CACHE_POLICY_KEY
         ));
+        Integer attemptNumber = exactAttemptNumber(payload.get(
+            PushSemanticExecutionApprovalGuard
+                .SEMANTIC_ATTEMPT_NUMBER_KEY
+        ));
         String approvalId = payload.containsKey(
             PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
         )
@@ -386,6 +393,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             || configFingerprint == null
             || !configFingerprint.matches(SHA_256_PATTERN)
             || !validCachePolicy(cachePolicy)
+            || attemptNumber == null
             || payload.containsKey(
             PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
         ) && approvalId == null) {
@@ -470,7 +478,8 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             securedRequest = requests.create(
                 stageAttemptId,
                 batch.taskInput(),
-                profileInstruction
+                profileInstruction,
+                authority.attemptNumber()
             );
             fingerprint = fingerprints.create(
                 authority.batchAccess(),
@@ -507,6 +516,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 securedRequest,
                 inspected.guarded().structuredOutput(),
                 null,
+                inspected.usage(),
                 profileInstruction
             ).then(Mono.fromCallable(() -> decode(
                 inspected,
@@ -531,10 +541,35 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 securedRequest,
                 null,
                 "SEMANTIC_LLM_RESPONSE_UNAVAILABLE",
+                durableUsage(error),
                 profileInstruction
             )
                 .onErrorResume(ignored -> Mono.empty())
                 .then(Mono.error(error)));
+    }
+
+    private static ProviderUsageTelemetry durableUsage(Throwable error) {
+        if (error instanceof SemanticOutputRejectedException rejected
+            && rejected.usageConfirmed()) {
+            return ProviderUsageTelemetry.confirmed(
+                rejected.inputTokens(),
+                rejected.outputTokens()
+            );
+        }
+        if (error instanceof SemanticStageWriteException failedWrite
+            && failedWrite.usageConfirmed()) {
+            return ProviderUsageTelemetry.confirmed(
+                failedWrite.inputTokens(),
+                failedWrite.outputTokens()
+            );
+        }
+        if (error instanceof SemanticUsagePersistenceException failedUsage) {
+            return ProviderUsageTelemetry.confirmed(
+                failedUsage.inputTokens(),
+                failedUsage.outputTokens()
+            );
+        }
+        return ProviderUsageTelemetry.unavailable();
     }
 
     private Mono<Void> recordLlmExchange(
@@ -542,21 +577,42 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         SecuredRequest request,
         String responseText,
         String unavailableReason,
+        ProviderUsageTelemetry usage,
         PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
             profileInstruction
     ) {
         PushSemanticBatchAccess access = authority.batchAccess();
+        ProviderUsageTelemetry telemetry = java.util.Objects.requireNonNull(
+            usage,
+            "usage"
+        );
         return llmExchanges.record(new PushSemanticLlmExchangePort.Exchange(
             authority.semanticExecutionId(),
             access.projectId(),
             access.runId(),
             access.semanticBatchId(),
             access.taskType().name(),
+            provider.providerName(),
             request.requestOptions().modelName(),
             profileInstruction.versionBinding(),
             PushSemanticLlmExchangePort.visibleRequest(request),
             responseText,
-            unavailableReason
+            unavailableReason,
+            telemetry.confirmed(),
+            telemetry.confirmed() ? telemetry.inputTokens() : null,
+            telemetry.confirmed() ? telemetry.outputTokens() : null,
+            telemetry.timingsConfirmed()
+                ? telemetry.inputProcessingNanos()
+                : null,
+            telemetry.timingsConfirmed()
+                ? telemetry.outputProcessingNanos()
+                : null,
+            telemetry.lifecycleTimingsConfirmed()
+                ? telemetry.providerTotalDurationNanos()
+                : null,
+            telemetry.lifecycleTimingsConfirmed()
+                ? telemetry.providerLoadDurationNanos()
+                : null
         ));
     }
 
@@ -588,13 +644,15 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                     "semantic cache entry binding is invalid"
                 );
             }
-            PushSemanticTaskOutput output = groundingValidator.validate(
+            var grounded = groundingValidator.validate(
                 outputValidator.validate(
                     authority.batchAccess(),
                     batch.taskInput(),
                     entry.output()
                 )
-            ).validated().output();
+            );
+            traceGroundingNormalization(stageAttemptId, grounded);
+            PushSemanticTaskOutput output = grounded.output();
             ValidatedSemanticStageResultWrite write =
                 batches.validateStageResult(
                     authority.batchAccess(),
@@ -707,13 +765,15 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         CacheStatus cacheStatus
     ) {
         try {
-            PushSemanticTaskOutput output = groundingValidator.validate(
+            var grounded = groundingValidator.validate(
                 outputValidator.validate(
                     authority.batchAccess(),
                     batch.taskInput(),
                     decoded.output()
                 )
-            ).validated().output();
+            );
+            traceGroundingNormalization(stageAttemptId, grounded);
+            PushSemanticTaskOutput output = grounded.output();
             ValidatedSemanticStageResultWrite write =
                 batches.validateStageResult(
                     authority.batchAccess(),
@@ -766,6 +826,25 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                     prepared.usageConfirmed()
                 )
             );
+    }
+
+    private static void traceGroundingNormalization(
+        UUID stageAttemptId,
+        PushEvidenceGroundingValidator.GroundedOutput grounded
+    ) {
+        var receipt = grounded.normalizationReceipt();
+        if (receipt.normalizedResultCount() == 0) {
+            return;
+        }
+        LOGGER.info(
+            "Normalized grounded perfect-score evidence: "
+                + "stageAttemptId={}, validatorVersion={}, "
+                + "resultCount={}, evidenceCount={}",
+            stageAttemptId,
+            receipt.validatorVersion(),
+            receipt.normalizedResultCount(),
+            receipt.removedEvidenceCount()
+        );
     }
 
     private static ExecutionCompletion completion(
@@ -1165,6 +1244,16 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 return "SEMANTIC_PROVIDER_OUTPUT_REJECTED_"
                     + rejected.violation().name();
             }
+            if (cause instanceof PushSemanticOutputValidator
+                .ReferenceRejectedException rejected) {
+                return "SEMANTIC_OUTPUT_REJECTED_REFERENCE_"
+                    + rejected.diagnosticCode();
+            }
+            if (cause instanceof PushEvidenceGroundingValidator
+                .GroundingRejectedException rejected) {
+                return "SEMANTIC_OUTPUT_REJECTED_GROUNDING_"
+                    + rejected.violation().name();
+            }
             return "SEMANTIC_PROVIDER_OUTPUT_REJECTED_VALIDATION";
         }
     }
@@ -1292,6 +1381,15 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 )
             )
         );
+        properties.put(
+            PushSemanticExecutionApprovalGuard
+                .SEMANTIC_ATTEMPT_NUMBER_KEY,
+            Map.of(
+                "type", "integer",
+                "minimum", 1,
+                "maximum", 2
+            )
+        );
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("$schema", SCHEMA_DIALECT);
         schema.put(
@@ -1348,6 +1446,18 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         } catch (IllegalArgumentException exception) {
             return null;
         }
+    }
+
+    private static Integer exactAttemptNumber(Object value) {
+        if (!(value instanceof Number number)) {
+            return null;
+        }
+        int attemptNumber = number.intValue();
+        return number.doubleValue() == attemptNumber
+            && attemptNumber >= 1
+            && attemptNumber <= PushSemanticRetryPolicy.MAX_ATTEMPTS
+            ? attemptNumber
+            : null;
     }
 
     private static boolean validTaskType(String value) {
