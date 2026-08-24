@@ -6,11 +6,19 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Evaluato
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceContentState;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceSource;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -142,6 +150,29 @@ class PushSemanticPromptContractsTest {
                 .hasMessageContaining("sanitized source boundary");
     }
 
+    @Test
+    void acceptsCompletePinnedDictionariesBeyondLegacyThirtyTwoEntryBound() {
+        SemanticContentItem content = content("Short title", "Description");
+        List<EvaluatorReferenceMaterial> materials = List.of(
+                material(ReferenceType.EDITORIAL_LEXICON, 20, 'b'),
+                material(ReferenceType.LEGAL_REFERENCE, 20, 'c')
+        );
+
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "row-1",
+                CONTENT_HASH,
+                RULE,
+                content,
+                List.of(window(content)),
+                materials
+        );
+
+        assertThat(item.referenceMaterials()).containsExactlyElementsOf(materials);
+        assertThat(item.referenceMaterials())
+                .flatExtracting(EvaluatorReferenceMaterial::entries)
+                .hasSize(40);
+    }
+
     private static SemanticContentItem content(
             String title,
             String description
@@ -149,9 +180,6 @@ class PushSemanticPromptContractsTest {
         return new SemanticContentItem(
                 "row-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 title,
                 description,
                 List.of()
@@ -165,6 +193,38 @@ class PushSemanticPromptContractsTest {
                 0,
                 end,
                 content.title().substring(0, end)
+        );
+    }
+
+    private static EvaluatorReferenceMaterial material(
+            ReferenceType type,
+            int entryCount,
+            char digestCharacter
+    ) {
+        List<DictionaryEntry> entries = IntStream.range(0, entryCount)
+                .mapToObj(index -> new DictionaryEntry(
+                        UUID.nameUUIDFromBytes(
+                                (type.name() + ':' + index).getBytes(
+                                        StandardCharsets.UTF_8
+                                )
+                        ),
+                        "term-" + index,
+                        null,
+                        null
+                ))
+                .toList();
+        return new EvaluatorReferenceMaterial(
+                type,
+                type.name(),
+                "Опубликованная версия справочника.",
+                EvaluatorReferenceSource.PROJECT,
+                "version-" + type.name(),
+                String.valueOf(digestCharacter).repeat(64),
+                EvaluatorReferenceContentState.AVAILABLE,
+                entryCount,
+                entryCount,
+                false,
+                entries
         );
     }
 }

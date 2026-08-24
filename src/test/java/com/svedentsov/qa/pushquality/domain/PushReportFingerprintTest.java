@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
@@ -333,7 +333,7 @@ class PushReportFingerprintTest {
                 RUN_ID,
                 "e".repeat(64),
                 "AVAILABLE",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 decisionVersion,
                 totalRows,
                 7,

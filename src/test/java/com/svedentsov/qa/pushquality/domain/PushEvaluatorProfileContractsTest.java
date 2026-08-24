@@ -23,6 +23,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ScoreAnchor;
@@ -135,6 +139,27 @@ class PushEvaluatorProfileContractsTest {
         )))).isFalse();
     }
 
+    @Test
+    void promptLineageIncludesReferenceMatchProjection() {
+        EvaluatorBinding health = projectedReferenceBinding(
+            "HEALTH_CLAIM_WORDING",
+            ReferenceMatchField.VALUE
+        );
+        EvaluatorPromptLineage lineage = EvaluatorPromptLineage.materialized(
+            List.of(health),
+            "c".repeat(64)
+        );
+
+        assertThat(lineage.matchesBindings(List.of(projectedReferenceBinding(
+            "PRODUCT_PROPERTY_WORDING",
+            ReferenceMatchField.VALUE
+        )))).isFalse();
+        assertThat(lineage.matchesBindings(List.of(projectedReferenceBinding(
+            "HEALTH_CLAIM_WORDING",
+            ReferenceMatchField.NOTE
+        )))).isFalse();
+    }
+
     private static EvaluatorBinding binding(
             ReferenceType referenceType,
             UUID referenceVersionId
@@ -178,6 +203,53 @@ class PushEvaluatorProfileContractsTest {
 
     private static EvaluatorBinding numericBinding(String topDescription) {
         return numericBinding(topDescription, null);
+    }
+
+    private static EvaluatorBinding projectedReferenceBinding(
+        String eligibleEntryTerm,
+        ReferenceMatchField field
+    ) {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        RuntimeConfiguration execution = new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            List.of(
+                new InputVariable("title", InputSource.TITLE, true),
+                new InputVariable(
+                    "dictionary",
+                    InputSource.PROJECT_REFERENCE,
+                    true,
+                    ReferenceType.LEGAL_REFERENCE,
+                    REFERENCE_VERSION_ID
+                )
+            ),
+            defaults.output(),
+            defaults.failureAction(),
+            new ApplicabilityPolicy(
+                ApplicabilityPolicy.PROJECTED_MATCH_VERSION,
+                List.of(new ApplicabilityCondition(
+                    "dictionary",
+                    ApplicabilityOperator.MATCHED,
+                    List.of(),
+                    new ReferenceMatchProjection(
+                        ReferenceMatchProjection.VERSION,
+                        List.of(eligibleEntryTerm),
+                        List.of(field)
+                    )
+                ))
+            )
+        );
+        return new EvaluatorBinding(
+            "TOV_PROJECTED_REFERENCE",
+            "TONE_OF_VOICE",
+            CONFIGURABLE_EVALUATOR_EXECUTE,
+            EVALUATOR_VERSION_ID,
+            6,
+            "f".repeat(64),
+            "evaluator-version:" + EVALUATOR_VERSION_ID + ":6",
+            "1".repeat(64),
+            execution
+        );
     }
 
     private static EvaluatorBinding numericBinding(

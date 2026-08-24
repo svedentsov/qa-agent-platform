@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -33,7 +33,7 @@ class PushEvaluationQueryContractsTest {
         StatusProjection available = status(SourceState.AVAILABLE, NOW.plusSeconds(1));
 
         assertThat(available.evaluationStarted()).isFalse();
-        assertThat(available.mappingReady()).isTrue();
+        assertThat(available.schemaReady()).isTrue();
         assertThat(available.preflightErrors()).isEmpty();
         assertThat(available.startAllowed(NOW)).isTrue();
         assertThat(available.startAllowed()).isTrue();
@@ -151,7 +151,7 @@ class PushEvaluationQueryContractsTest {
                         List.of("user_id", "title", "description"),
                         2,
                         20,
-                        new ColumnMapping("user_id", "title", "description"),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 RunStatus.UPLOADED,

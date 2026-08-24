@@ -20,6 +20,8 @@ class PushRowEvaluationContractsTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "must not be present",
                 null,
+                null,
+                null,
                 "Audit reason"
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(
@@ -29,6 +31,8 @@ class PushRowEvaluationContractsTest {
         Request valid = new Request(
                 EvaluationMode.SAME_CONTENT,
                 SemanticCachePolicy.BYPASS,
+                null,
+                null,
                 null,
                 null,
                 "  Repeat after rule review  "
@@ -48,6 +52,8 @@ class PushRowEvaluationContractsTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "Title",
                 " ",
+                "Insight",
+                "Insight description",
                 "Manual correction"
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("description is required");
@@ -57,6 +63,8 @@ class PushRowEvaluationContractsTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "Corrected title",
                 "Corrected description",
+                "Corrected insight",
+                "Corrected insight description",
                 "Manual correction"
         );
 
@@ -73,6 +81,8 @@ class PushRowEvaluationContractsTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "Invalid\u0000title",
                 "Description",
+                "Insight",
+                "Insight description",
                 "Manual correction"
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("title is invalid");
@@ -80,6 +90,8 @@ class PushRowEvaluationContractsTest {
         assertThatThrownBy(() -> new Request(
                 EvaluationMode.SAME_CONTENT,
                 SemanticCachePolicy.ALLOW_REUSE,
+                null,
+                null,
                 null,
                 null,
                 "r".repeat(501)

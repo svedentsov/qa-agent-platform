@@ -7,10 +7,13 @@ import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
         .OperationCode;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
+        .FORMULA_SCHEMA_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -24,7 +27,6 @@ class PushProfileCatalogContractsTest {
                 .isEqualTo("push-quality-profile-api-v1");
         assertThat(catalog.profileSchemaVersion())
                 .isEqualTo("push-evaluation-profile-v1");
-        assertThat(catalog.locale()).isEqualTo("ru-RU");
         assertThat(catalog.readOnly()).isTrue();
         assertThat(catalog.arbitraryJsonAccepted()).isFalse();
     }
@@ -94,11 +96,6 @@ class PushProfileCatalogContractsTest {
 
         assertThat(form.schemaVersion())
                 .isEqualTo("push-evaluation-profile-v1");
-        assertThat(form.scope().locales())
-                .containsExactly(
-                        PushProfileCatalogContracts
-                                .ConfigurableProfileLocale.RU_RU
-                );
         assertThat(form.evaluatorBindings()).isEmpty();
     }
 
@@ -116,6 +113,53 @@ class PushProfileCatalogContractsTest {
                 .hasMessageContaining("evaluator codes");
     }
 
+    @Test
+    void acceptsSelectedAdvisoryEvaluatorOutsideScoreFormula() {
+        UUID scoringVersion = id("scoring-version");
+        UUID advisoryVersion = id("advisory-version");
+        var source = PushProfileCatalogContracts.recommendedPreset();
+
+        var form = new PushProfileCatalogContracts.ConfigurableProfileForm(
+                source.schemaVersion(),
+                source.name(),
+                source.description(),
+                source.preset(),
+                source.allowances(),
+                List.of(
+                        new EvaluatorSelection("CHECK_SCORING", scoringVersion),
+                        new EvaluatorSelection("CHECK_ADVISORY", advisoryVersion)
+                ),
+                new PushNumericScoringContracts.ScoreFormulaDefinition(
+                        FORMULA_SCHEMA_VERSION,
+                        PushNumericScoringContracts.Reducer.WEIGHTED_MEAN,
+                        List.of(new PushNumericScoringContracts.ScoreGroup(
+                                "QUALITY", "Качество", 100, 0
+                        )),
+                        List.of(new PushNumericScoringContracts.EvaluatorWeight(
+                                "CHECK_SCORING", scoringVersion, "QUALITY", 100
+                        )),
+                        PushNumericScoringContracts.MissingResultPolicy
+                                .EXCLUDE_WITH_COVERAGE,
+                        BigDecimal.ONE,
+                        List.of(new PushNumericScoringContracts.DisplayBand(
+                                "ALL", "Все оценки", BigDecimal.ZERO,
+                                BigDecimal.ONE, "quality-all"
+                        )),
+                        new PushNumericScoringContracts.RoundingPolicy(
+                                PushNumericScoringContracts.DisplayRoundingMode
+                                        .HALF_UP,
+                                1
+                        )
+                )
+        );
+
+        assertThat(form.evaluatorBindings()).hasSize(2);
+        assertThat(form.scoreFormula().evaluatorWeights())
+                .extracting(PushNumericScoringContracts.EvaluatorWeight
+                        ::evaluatorCode)
+                .containsExactly("CHECK_SCORING");
+    }
+
     private static PushProfileCatalogContracts.ConfigurableProfileForm
     withBindings(List<EvaluatorSelection> bindings) {
         var source = PushProfileCatalogContracts.recommendedPreset();
@@ -124,7 +168,6 @@ class PushProfileCatalogContractsTest {
                 source.name(),
                 source.description(),
                 source.preset(),
-                source.scope(),
                 source.allowances(),
                 bindings
         );

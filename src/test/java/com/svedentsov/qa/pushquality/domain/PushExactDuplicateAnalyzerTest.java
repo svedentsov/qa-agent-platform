@@ -14,7 +14,7 @@ class PushExactDuplicateAnalyzerTest {
     private final PushExactDuplicateAnalyzer analyzer = new PushExactDuplicateAnalyzer();
 
     @Test
-    void separatesExactContentGroupsFromDuplicateRecipientGroups() {
+    void reportsExactContentGroupsWithoutTreatingRepeatedIdsAsViolations() {
         UUID row1 = UUID.randomUUID();
         UUID row2 = UUID.randomUUID();
         UUID row3 = UUID.randomUUID();
@@ -26,10 +26,10 @@ class PushExactDuplicateAnalyzerTest {
                 row(row3, 3, "b", "e")
         ));
 
-        assertThat(result.analysisVersion()).isEqualTo("exact-corpus-analysis-v1");
+        assertThat(result.analysisVersion()).isEqualTo("exact-corpus-analysis-v2");
         assertThat(result.totalRows()).isEqualTo(4);
         assertThat(result.exactDuplicateGroupCount()).isEqualTo(1);
-        assertThat(result.duplicateRecipientGroupCount()).isEqualTo(1);
+        assertThat(result.duplicateRecipientGroupCount()).isZero();
         assertThat(result.rowSignals())
                 .extracting(signal -> signal.rowId())
                 .containsExactly(row1, row2, row3, row4);
@@ -39,13 +39,16 @@ class PushExactDuplicateAnalyzerTest {
         assertThat(first.exactDuplicate()).isTrue();
         assertThat(first.duplicateRecipient()).isFalse();
         assertThat(second.exactDuplicate()).isTrue();
-        assertThat(second.duplicateRecipient()).isTrue();
+        assertThat(second.duplicateRecipient()).isFalse();
         assertThat(third.exactDuplicate()).isFalse();
-        assertThat(third.duplicateRecipient()).isTrue();
+        assertThat(third.duplicateRecipient()).isFalse();
         assertThat(first.exactContentGroupFingerprint())
                 .isEqualTo(second.exactContentGroupFingerprint());
-        assertThat(second.recipientGroupFingerprint())
-                .isEqualTo(third.recipientGroupFingerprint());
+        assertThat(result.rowSignals())
+                .allSatisfy(signal -> {
+                    assertThat(signal.recipientGroupFingerprint()).isNull();
+                    assertThat(signal.recipientGroupSize()).isEqualTo(1);
+                });
     }
 
     @Test

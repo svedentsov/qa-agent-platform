@@ -12,6 +12,8 @@ class PushEvaluatorResultExportProjectionTest {
         String projected = PushEvaluatorResultExportProjection.safeJson("""
             [{
               "evaluatorCode":"QUALITY_STYLE",
+              "evaluatorName":"Дружелюбный тон",
+              "evaluatorDescription":"Оценивает тон сообщения.",
               "evaluatorVersionId":"10000000-0000-0000-0000-000000000001",
               "evaluatorVersion":2,
               "definitionDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -44,6 +46,8 @@ class PushEvaluatorResultExportProjectionTest {
 
         assertThat(projected)
             .contains("\"rawScore\":0.75")
+            .contains("\"evaluatorName\":\"Дружелюбный тон\"")
+            .contains("\"evaluatorDescription\":\"Оценивает тон сообщения.\"")
             .contains("\"reason\":\"Тон в основном нейтральный.\"")
             .contains("\"quote\":\"Ваш заказ готов\"")
             .contains("\"scoreGroupId\":\"STYLE\"")

@@ -105,7 +105,6 @@ class PushReferenceContractsTest {
     private static CampaignObjectiveRule objective(String ref) {
         return new CampaignObjectiveRule(
                 ref,
-                "PROMO",
                 "CONVERSION",
                 List.of("PRICE"),
                 List.of()

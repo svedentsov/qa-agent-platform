@@ -14,18 +14,53 @@ class PushContentFingerprintsTest {
     @Test
     void contentHashIsCanonicalForNfcButSeparatesTitleAndDescription() {
         String composed = PushContentFingerprints.normalizedContentHash(
-                new NormalizedContent("Café", "Body")
+                new NormalizedContent("Café", "Body", "Coffee", "Observed")
         );
         String decomposed = PushContentFingerprints.normalizedContentHash(
-                new NormalizedContent("Cafe\u0301", "Body")
+                new NormalizedContent(
+                        "Cafe\u0301",
+                        "Body",
+                        "Coffee",
+                        "Observed"
+                )
         );
         String differentBoundary = PushContentFingerprints.normalizedContentHash(
-                new NormalizedContent("CaféBody", "")
+                new NormalizedContent(
+                        "CaféBody",
+                        "",
+                        "Coffee",
+                        "Observed"
+                )
         );
 
         assertThat(composed).isEqualTo(decomposed);
         assertThat(differentBoundary).isNotEqualTo(composed);
         assertThat(composed).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void insightOnlyChangeInvalidatesContentAndInsightHashes() {
+        NormalizedContent first = new NormalizedContent(
+                "Offer",
+                "Body",
+                "Coffee",
+                "Bought once"
+        );
+        NormalizedContent second = new NormalizedContent(
+                "Offer",
+                "Body",
+                "Coffee",
+                "Bought every week"
+        );
+
+        assertThat(PushContentFingerprints.normalizedContentHash(first))
+                .isNotEqualTo(PushContentFingerprints.normalizedContentHash(second));
+        assertThat(PushContentFingerprints.insightHash(first))
+                .isNotEqualTo(PushContentFingerprints.insightHash(second));
+        assertThat(PushContentFingerprints.CONTENT_HASH_VERSION)
+                .isEqualTo("push-content-hash-v2");
+        assertThat(PushContentFingerprints.NORMALIZATION_VERSION)
+                .isEqualTo("push-content-normalization-v2");
     }
 
     @Test

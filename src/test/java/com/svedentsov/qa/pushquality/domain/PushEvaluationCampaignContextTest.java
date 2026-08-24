@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-    .ColumnMapping;
+    .InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
     .StartRequest;
 import org.junit.jupiter.api.Test;
@@ -12,12 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushEvaluationCampaignContextTest {
-
-    private static final ColumnMapping MAPPING = new ColumnMapping(
-        "user_id",
-        "title",
-        "description"
-    );
 
     @Test
     void normalizesAnOptionalBoundedCampaignContext() {
@@ -38,11 +32,6 @@ class PushEvaluationCampaignContextTest {
 
     private static StartRequest request(String campaignContext) {
         return new StartRequest(
-            MAPPING,
-            UUID.randomUUID(),
-            "PROMO",
-            "ru-RU",
-            "ANDROID",
             UUID.randomUUID(),
             campaignContext
         );

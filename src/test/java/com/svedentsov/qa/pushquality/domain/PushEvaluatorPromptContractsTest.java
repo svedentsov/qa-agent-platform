@@ -1,5 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -124,17 +126,17 @@ class PushEvaluatorPromptContractsTest {
                                 .VERSION,
                         List.of(new PushEvaluatorPromptContracts
                                 .ApplicabilityCondition(
-                                "campaign_type",
+                                "title",
                                 PushEvaluatorPromptContracts
                                         .ApplicabilityOperator.ONE_OF,
-                                List.of("PROMO", "SERVICE")
+                                 List.of("Скидка 20%", "Другой заголовок")
                         ))
                 )
         );
 
         assertThat(conditional.requestFingerprintMaterial())
                 .contains("push-evaluator-applicability-v1")
-                .contains("campaign_type")
+                .contains("title")
                 .contains("ONE_OF")
                 .isNotEqualTo(baseline.requestFingerprintMaterial());
 
@@ -157,6 +159,125 @@ class PushEvaluatorPromptContractsTest {
                 )
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unknown input");
+    }
+
+    @Test
+    void projectedReferenceMatchIsVersionedValidatedAndFingerprinted() {
+        var defaults = RuntimeConfiguration.DEFAULT_LLM;
+        UUID referenceVersionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000010"
+        );
+        var projection = new PushEvaluatorPromptContracts
+            .ReferenceMatchProjection(
+            PushEvaluatorPromptContracts.ReferenceMatchProjection.VERSION,
+            List.of("HEALTH_IMMUNITY_WORDING"),
+            List.of(PushEvaluatorPromptContracts.ReferenceMatchField.VALUE)
+        );
+        var projectedCondition = new PushEvaluatorPromptContracts
+            .ApplicabilityCondition(
+            "legal_reference",
+            PushEvaluatorPromptContracts.ApplicabilityOperator.MATCHED,
+            List.of(),
+            projection
+        );
+        var runtime = new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            List.of(
+                new PushEvaluatorPromptContracts.InputVariable(
+                    "title",
+                    PushEvaluatorPromptContracts.InputSource.TITLE,
+                    true
+                ),
+                new PushEvaluatorPromptContracts.InputVariable(
+                    "legal_reference",
+                    PushEvaluatorPromptContracts.InputSource.PROJECT_REFERENCE,
+                    true,
+                    PushProfileCatalogContracts.ReferenceType.LEGAL_REFERENCE,
+                    referenceVersionId
+                )
+            ),
+            defaults.output(),
+            defaults.failureAction(),
+            new PushEvaluatorPromptContracts.ApplicabilityPolicy(
+                PushEvaluatorPromptContracts.ApplicabilityPolicy
+                    .PROJECTED_MATCH_VERSION,
+                List.of(projectedCondition)
+            )
+        );
+
+        assertThat(runtime.requestFingerprintMaterial())
+            .contains("push-evaluator-applicability-v2")
+            .contains("push-evaluator-reference-match-v1")
+            .contains("HEALTH_IMMUNITY_WORDING")
+            .contains("VALUE");
+        assertThat(new PushEvaluatorPromptContracts.ApplicabilityCondition(
+            "legal_reference",
+            PushEvaluatorPromptContracts.ApplicabilityOperator.MATCHED,
+            List.of()
+        ).toString()).isEqualTo(
+            "ApplicabilityCondition[inputName=legal_reference, "
+                + "operator=MATCHED, values=[]]"
+        );
+        assertThatThrownBy(() -> new PushEvaluatorPromptContracts
+            .ApplicabilityPolicy(
+            PushEvaluatorPromptContracts.ApplicabilityPolicy.VERSION,
+            List.of(projectedCondition)
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("projection");
+    }
+
+    @Test
+    void legacyAndProjectedApplicabilityPoliciesRoundTripAsStrictJson()
+        throws Exception {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        String legacyJson = """
+            {
+              "policyVersion":"push-evaluator-applicability-v1",
+              "conditions":[{
+                "inputName":"legal_reference",
+                "operator":"PRESENT",
+                "values":[]
+              }]
+            }
+            """;
+        String projectedJson = """
+            {
+              "policyVersion":"push-evaluator-applicability-v2",
+              "conditions":[{
+                "inputName":"legal_reference",
+                "operator":"MATCHED",
+                "values":[],
+                "referenceMatchProjection":{
+                  "projectionVersion":"push-evaluator-reference-match-v1",
+                  "entryScope":"TERMS",
+                  "eligibleEntryTerms":[" HEALTH_IMMUNITY_WORDING "],
+                  "fields":["VALUE","NOTE"]
+                }
+              }]
+            }
+            """;
+
+        var legacy = mapper.readValue(
+            legacyJson,
+            PushEvaluatorPromptContracts.ApplicabilityPolicy.class
+        );
+        var projected = mapper.readValue(
+            projectedJson,
+            PushEvaluatorPromptContracts.ApplicabilityPolicy.class
+        );
+
+        assertThat(legacy.conditions().getFirst()
+            .referenceMatchProjection()).isNull();
+        assertThat(mapper.writeValueAsString(legacy))
+            .doesNotContain("referenceMatchProjection");
+        assertThat(projected.conditions().getFirst()
+            .referenceMatchProjection().eligibleEntryTerms())
+            .containsExactly("HEALTH_IMMUNITY_WORDING");
+        assertThat(mapper.readValue(
+            mapper.writeValueAsString(projected),
+            PushEvaluatorPromptContracts.ApplicabilityPolicy.class
+        )).isEqualTo(projected);
     }
 
     @Test

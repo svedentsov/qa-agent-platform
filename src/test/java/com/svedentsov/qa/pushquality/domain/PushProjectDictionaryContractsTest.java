@@ -29,6 +29,8 @@ class PushProjectDictionaryContractsTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 ReferenceType.EDITORIAL_LEXICON,
+                "Редакционный словарь",
+                "Допустимые редакционные формулировки.",
                 null,
                 PushProjectDictionaryContracts.DraftStatus.DRAFT,
                 7,
@@ -42,6 +44,7 @@ class PushProjectDictionaryContractsTest {
 
         assertThat(draft.etag())
                 .isEqualTo("\"push-project-dictionary-draft-7\"");
+        assertThat(draft.displayName()).isEqualTo("Редакционный словарь");
         assertThat(List.of(ReferenceType.values()))
                 .allMatch(PushProjectDictionaryContracts::isDictionaryType);
     }

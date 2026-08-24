@@ -98,8 +98,7 @@ class PushSemanticCacheContractsTest {
     void canonicalFormsProduceOneStableDigest() {
         EnumMap<FingerprintComponent, String> left =
                 new EnumMap<>(components());
-        left.put(FingerprintComponent.LOCALE, "ru-RU");
-        left.put(FingerprintComponent.PROVIDER, "fcm");
+        left.put(FingerprintComponent.MODEL_PROVIDER, "fcm");
         left.put(FingerprintComponent.TEMPERATURE, "1.00");
         left.put(FingerprintComponent.TOP_K, "001");
         left.put(
@@ -109,8 +108,7 @@ class PushSemanticCacheContractsTest {
 
         EnumMap<FingerprintComponent, String> right =
                 new EnumMap<>(components());
-        right.put(FingerprintComponent.LOCALE, "RU-ru");
-        right.put(FingerprintComponent.PROVIDER, "FCM");
+        right.put(FingerprintComponent.MODEL_PROVIDER, "FCM");
         right.put(FingerprintComponent.TEMPERATURE, "1");
         right.put(FingerprintComponent.TOP_K, "1");
         right.put(
@@ -183,8 +181,8 @@ class PushSemanticCacheContractsTest {
                 SemanticTaskType.CLAIM_EXTRACT,
                 components()
         ).digest()).isEqualTo(
-                "481b7a49a17eaace196b1369fb8f91a1"
-                        + "7879b156dc556364096d06a294a149c5"
+                "489f3d05328f16b7ef44033acf34c35"
+                        + "344636a80818fe064742cbae171165679"
         );
     }
 
@@ -196,24 +194,15 @@ class PushSemanticCacheContractsTest {
                 FingerprintComponent.TEMPERATURE,
                 "1E-100000000"
         );
-        EnumMap<FingerprintComponent, String> malformedLocale =
-                new EnumMap<>(components());
-        malformedLocale.put(FingerprintComponent.LOCALE, "ru-!");
         EnumMap<FingerprintComponent, String> unicodeCode =
                 new EnumMap<>(components());
-        unicodeCode.put(FingerprintComponent.PROVIDER, "paß");
+        unicodeCode.put(FingerprintComponent.MODEL_PROVIDER, "paß");
 
         assertThatThrownBy(() -> fingerprint(
                 PROJECT_ID,
                 CONTENT_HASH,
                 SemanticTaskType.CLAIM_EXTRACT,
                 decimalBomb
-        )).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> fingerprint(
-                PROJECT_ID,
-                CONTENT_HASH,
-                SemanticTaskType.CLAIM_EXTRACT,
-                malformedLocale
         )).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> fingerprint(
                 PROJECT_ID,
@@ -252,7 +241,6 @@ class PushSemanticCacheContractsTest {
 
     private static String baseValue(FingerprintComponent component) {
         return switch (component.valueKind()) {
-            case LOCALE -> "ru-RU";
             case CODE -> "PINNED";
             case VERSION -> "pinned-v1";
             case SHA256 -> "a".repeat(64);
@@ -265,7 +253,6 @@ class PushSemanticCacheContractsTest {
 
     private static String alternative(FingerprintComponent component) {
         return switch (component.valueKind()) {
-            case LOCALE -> "en-US";
             case CODE -> "CHANGED";
             case VERSION -> "changed-v2";
             case SHA256 -> "b".repeat(64);
