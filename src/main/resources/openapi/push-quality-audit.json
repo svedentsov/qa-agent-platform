@@ -1507,7 +1507,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "annotated_csv"
+                "annotated_csv",
+                "evaluator_results_csv"
               ],
               "default": "annotated_csv"
             }
@@ -2689,6 +2690,69 @@
             "$ref": "#/components/responses/PushQualityError"
           }
         }
+      },
+      "delete": {
+        "operationId": "deletePushProjectDictionaryDraft",
+        "tags": [
+          "Push Quality Project Dictionaries"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful version-isolated V1 audit response."
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
       }
     },
     "/api/v1/projects/{projectId}/push-project-dictionary-drafts/{draftId}/publish": {
@@ -3194,6 +3258,138 @@
             "$ref": "#/components/responses/PushQualityError"
           }
         }
+      },
+      "put": {
+        "operationId": "updateGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePushGlobalEvaluatorRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushGlobalEvaluatorDetailV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGlobalPushEvaluator",
+        "tags": [
+          "Push Evaluator Global Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteGlobalEvaluatorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
       }
     },
     "/api/v1/push-evaluators/{evaluatorCode}/versions/{versionId}": {
@@ -3525,6 +3721,131 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PushGlobalEvaluatorDetailV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/evaluator-results/summary": {
+      "get": {
+        "operationId": "getPushEvaluatorResultsSummaryV1",
+        "tags": [
+          "Push Quality Rows V1"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorResultsSummaryV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/cancel": {
+      "post": {
+        "operationId": "cancelPushRowEvaluationV1",
+        "tags": [
+          "Push Quality Rows V1"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RunId"
+          },
+          {
+            "$ref": "#/components/parameters/RowId"
+          },
+          {
+            "$ref": "#/components/parameters/RowEvaluationId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushRowEvaluationCreatedV1"
                 }
               }
             }
@@ -4535,7 +4856,6 @@
           "name",
           "description",
           "preset",
-          "scope",
           "allowances",
           "evaluatorBindings"
         ],
@@ -4562,9 +4882,6 @@
               "SERVICE",
               "WINBACK"
             ]
-          },
-          "scope": {
-            "$ref": "#/components/schemas/PushProfileScope"
           },
           "allowances": {
             "$ref": "#/components/schemas/PushProfileAllowances"
@@ -4782,7 +5099,8 @@
           "type",
           "draft",
           "latestPublished",
-          "editor"
+          "editor",
+          "evaluatorUsages"
         ],
         "properties": {
           "type": {
@@ -4810,6 +5128,62 @@
               "CHIPS",
               "TWO_COLUMN_TABLE"
             ]
+          },
+          "evaluatorUsages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDictionaryEvaluatorUsage"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectDictionaryEvaluatorUsage": {
+        "type": "object",
+        "required": [
+          "type",
+          "evaluatorCode",
+          "evaluatorLabel",
+          "lifecycleState",
+          "versionId",
+          "version",
+          "current",
+          "production"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ProjectDictionaryType"
+          },
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,119}$"
+          },
+          "evaluatorLabel": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "lifecycleState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "production": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -5005,6 +5379,69 @@
             "type": "integer",
             "format": "int64"
           },
+          "llmTimingCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageInputProcessingMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageOutputProcessingMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmAverageOutputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmLifecycleTimingCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageProviderTotalMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageProviderLoadMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmMaximumProviderLoadMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageEffectiveInputMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageWarmInputMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmEffectiveInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmWarmInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "durationMillis": {
             "type": "integer",
             "format": "int64"
@@ -5061,6 +5498,19 @@
           "totalTokens",
           "llmCallCount",
           "llmAverageLatencyMillis",
+          "llmTimingCallCount",
+          "llmAverageInputProcessingMillis",
+          "llmAverageOutputProcessingMillis",
+          "llmAverageInputTokensPerSecond",
+          "llmAverageOutputTokensPerSecond",
+          "llmLifecycleTimingCallCount",
+          "llmAverageProviderTotalMillis",
+          "llmAverageProviderLoadMillis",
+          "llmMaximumProviderLoadMillis",
+          "llmAverageEffectiveInputMillis",
+          "llmAverageWarmInputMillis",
+          "llmEffectiveInputTokensPerSecond",
+          "llmWarmInputTokensPerSecond",
           "durationMillis",
           "totalScore",
           "verdict",
@@ -5111,26 +5561,6 @@
           "totalItems",
           "totalPages",
           "items"
-        ],
-        "additionalProperties": false
-      },
-      "PushColumnMappingV1": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "userId",
-          "title",
-          "description"
         ],
         "additionalProperties": false
       },
@@ -5190,9 +5620,26 @@
               }
             }
           },
+          "inputSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-candidate-row-v2"
+            ]
+          },
+          "requiredHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ignoredHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "proposedColumnMapping": {
-            "$ref": "#/components/schemas/PushColumnMappingV1",
-            "nullable": true
+            "$ref": "#/components/schemas/PushColumnMappingProposalV1"
           },
           "errors": {
             "type": "array",
@@ -5209,8 +5656,11 @@
           "totalRows",
           "previewRowLimit",
           "previewRows",
-          "proposedColumnMapping",
-          "errors"
+          "inputSchemaVersion",
+          "requiredHeaders",
+          "ignoredHeaders",
+          "errors",
+          "proposedColumnMapping"
         ],
         "additionalProperties": false
       },
@@ -5221,19 +5671,6 @@
             "$ref": "#/components/schemas/PushColumnMappingV1"
           },
           "evaluationProfileId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "campaignType": {
-            "type": "string"
-          },
-          "locale": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string"
-          },
-          "providerProfileId": {
             "type": "string",
             "format": "uuid"
           },
@@ -5249,12 +5686,7 @@
           }
         },
         "required": [
-          "columnMapping",
-          "evaluationProfileId",
-          "campaignType",
-          "locale",
-          "platform",
-          "providerProfileId"
+          "evaluationProfileId"
         ],
         "additionalProperties": false
       },
@@ -5332,11 +5764,21 @@
           },
           "description": {
             "type": "string"
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "title",
-          "description"
+          "description",
+          "insightTitle",
+          "insightDescription"
         ],
         "additionalProperties": false
       },
@@ -5399,12 +5841,12 @@
             "type": "string",
             "enum": [
               "FULL",
-              "MASKED",
               "EXPIRED"
             ]
           },
-          "maskedUserId": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "nullable": true
           },
           "content": {
             "$ref": "#/components/schemas/PushSourceRowContentV1",
@@ -5485,7 +5927,7 @@
           "reviewState",
           "sourceState",
           "contentVisibility",
-          "maskedUserId",
+          "id",
           "content",
           "rowVersion",
           "reviewVersion",
@@ -6252,6 +6694,14 @@
             "type": "string",
             "nullable": true
           },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
+          },
           "reason": {
             "type": "string"
           }
@@ -6550,7 +7000,6 @@
         "enum": [
           "ALWAYS",
           "BOTH_PARTS_PRESENT",
-          "CAMPAIGN_TYPE_KNOWN",
           "ADDRESS_PRESENT",
           "UNFAMILIAR_TERM_PRESENT",
           "CLAIM_PRESENT",
@@ -7490,8 +7939,8 @@
             "enum": [
               "TITLE",
               "DESCRIPTION",
-              "LOCALE",
-              "CAMPAIGN_TYPE",
+              "INSIGHT_TITLE",
+              "INSIGHT_DESCRIPTION",
               "CAMPAIGN_CONTEXT",
               "PROJECT_REFERENCE"
             ]
@@ -7716,6 +8165,10 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
+            "nullable": true
+          },
+          "usageAttribution": {
+            "$ref": "#/components/schemas/PushEvaluatorUsageAttributionSummaryV1",
             "nullable": true
           }
         },
@@ -7990,69 +8443,6 @@
         },
         "additionalProperties": false
       },
-      "PushProfileScope": {
-        "type": "object",
-        "required": [
-          "campaignTypes",
-          "locales",
-          "platforms",
-          "providers"
-        ],
-        "properties": {
-          "campaignTypes": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "PROMO",
-                "SERVICE",
-                "WINBACK"
-              ]
-            }
-          },
-          "locales": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "ru-RU"
-              ]
-            }
-          },
-          "platforms": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "ANDROID",
-                "IOS",
-                "WEB"
-              ]
-            }
-          },
-          "providers": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "FCM",
-                "APNS",
-                "HUAWEI"
-              ]
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "PushProfileAllowances": {
         "type": "object",
         "required": [
@@ -8137,7 +8527,7 @@
           "outputSchemaDigest",
           "modelBindingVersion",
           "allowedVariables",
-          "maximumCharacters",
+          "maximumUtf8Bytes",
           "tokenBudget",
           "immutableRules"
         ],
@@ -8170,10 +8560,10 @@
               "type": "string"
             }
           },
-          "maximumCharacters": {
+          "maximumUtf8Bytes": {
             "type": "integer",
             "enum": [
-              4000
+              16375
             ]
           },
           "tokenBudget": {
@@ -8362,6 +8752,7 @@
           "latestProfileId",
           "latestVersion",
           "defaultProfile",
+          "createdAt",
           "updatedAt",
           "updatedBy"
         ],
@@ -8411,6 +8802,10 @@
           },
           "defaultProfile": {
             "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "updatedAt": {
             "type": "string",
@@ -9056,6 +9451,66 @@
           "expectedReason"
         ]
       },
+      "PushEvaluatorSourceTraceV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "traceVersion",
+          "sourceClauseIds",
+          "sourceDigests",
+          "scopeStatement",
+          "contributionOwner",
+          "overlapExclusions"
+        ],
+        "properties": {
+          "traceVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-source-trace-v1"
+            ]
+          },
+          "sourceClauseIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(?:PUSH|BRAND|CORPUS|REMARKS|SAMOKAT_20260807)-[0-9]{3}$|^E13-D[0-9]{2}$"
+            }
+          },
+          "sourceDigests": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "scopeStatement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "contributionOwner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "overlapExclusions": {
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          }
+        }
+      },
       "PushGlobalEvaluatorContentV1": {
         "type": "object",
         "additionalProperties": false,
@@ -9065,7 +9520,8 @@
             "enum": [
               "push-evaluator-template-content-v1",
               "push-evaluator-template-content-v2",
-              "push-evaluator-template-content-v3"
+              "push-evaluator-template-content-v3",
+              "push-evaluator-template-content-v4"
             ]
           },
           "objective": {
@@ -9173,6 +9629,10 @@
           "numericRubric": {
             "$ref": "#/components/schemas/PushEvaluatorNumericRubricV1",
             "nullable": true
+          },
+          "sourceTrace": {
+            "$ref": "#/components/schemas/PushEvaluatorSourceTraceV1",
+            "nullable": true
           }
         },
         "required": [
@@ -9228,6 +9688,10 @@
             "format": "uuid",
             "nullable": true
           },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -9242,6 +9706,7 @@
           "definitionRevision",
           "currentVersionId",
           "productionVersionId",
+          "createdAt",
           "updatedAt"
         ]
       },
@@ -9539,6 +10004,26 @@
           "description"
         ]
       },
+      "UpdatePushGlobalEvaluatorRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "label",
+          "description"
+        ]
+      },
       "PreviewPushGlobalEvaluatorRequestV1": {
         "type": "object",
         "additionalProperties": false,
@@ -9653,13 +10138,19 @@
             "type": "string",
             "enum": [
               "push-evaluator-template-renderer-configuration-v1",
-              "push-evaluator-template-renderer-configuration-v2"
+              "push-evaluator-template-renderer-configuration-v2",
+              "push-evaluator-template-renderer-configuration-v3"
             ]
           },
           "promptTemplate": {
             "type": "string",
             "minLength": 1,
             "maxLength": 12000
+          },
+          "additionalInstructions": {
+            "type": "string",
+            "maxLength": 12000,
+            "nullable": true
           },
           "listItemTemplate": {
             "type": "string",
@@ -9699,6 +10190,7 @@
         "required": [
           "configurationVersion",
           "promptTemplate",
+          "additionalInstructions",
           "listItemTemplate",
           "emptyListText",
           "exampleTemplate",
@@ -10154,12 +10646,66 @@
               "type": "string",
               "maxLength": 2000
             }
+          },
+          "referenceMatchProjection": {
+            "$ref": "#/components/schemas/PushEvaluatorReferenceMatchProjectionV1"
           }
         },
         "required": [
           "inputName",
           "operator",
-          "values"
+          "values",
+          "referenceMatchProjection"
+        ]
+      },
+      "PushEvaluatorReferenceMatchProjectionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectionVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-reference-match-v1"
+            ]
+          },
+          "entryScope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "TERMS"
+            ]
+          },
+          "eligibleEntryTerms": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "TERM",
+                "VALUE",
+                "NOTE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "projectionVersion",
+          "entryScope",
+          "eligibleEntryTerms",
+          "fields"
         ]
       },
       "PushEvaluatorApplicabilityPolicyV1": {
@@ -10169,7 +10715,8 @@
           "policyVersion": {
             "type": "string",
             "enum": [
-              "push-evaluator-applicability-v1"
+              "push-evaluator-applicability-v1",
+              "push-evaluator-applicability-v2"
             ]
           },
           "conditions": {
@@ -10239,6 +10786,343 @@
           "configurationVersion",
           "algorithm",
           "parameters"
+        ]
+      },
+      "PushEvaluatorResultSummaryItemV1": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "evaluatorName": {
+            "type": "string"
+          },
+          "evaluatorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "scoreGroupId": {
+            "type": "string"
+          },
+          "executionMechanism": {
+            "type": "string",
+            "enum": [
+              "LLM",
+              "DETERMINISTIC"
+            ],
+            "description": "Run-pinned evaluator execution mechanism. Missing values from legacy responses must be interpreted as LLM."
+          },
+          "expectedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "observedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "scoredRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "notApplicableRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "missingRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "coveragePercent": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "averageScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "processingDurationMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "usageAvailable": {
+            "type": "boolean",
+            "description": "True only when every evaluator-attributed attempt has membership and confirmed token usage. Consumers must hide usage values when false."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "PARTIAL",
+              "NOT_CALCULATED"
+            ]
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorName",
+          "evaluatorDescription",
+          "familyCode",
+          "scoreGroupId",
+          "expectedRows",
+          "observedRows",
+          "scoredRows",
+          "notApplicableRows",
+          "failedRows",
+          "missingRows",
+          "coveragePercent",
+          "averageScore",
+          "inputTokens",
+          "outputTokens",
+          "processingDurationMillis",
+          "usageAvailable",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorResultsSummaryV1": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "totalEvaluators": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorResultSummaryItemV1"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "totalRows",
+          "totalEvaluators",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushColumnMappingProposalV1": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "insightTitle",
+          "insightDescription",
+          "pushTitle",
+          "pushText"
+        ],
+        "additionalProperties": false
+      },
+      "PushColumnMappingV1": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushTitle": {
+            "type": "string"
+          },
+          "pushText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pushTitle",
+          "pushText"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteGlobalEvaluatorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,119}$"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "deleted"
+        ]
+      },
+      "PushEvaluatorCostAttributionStatusV1": {
+        "type": "string",
+        "enum": [
+          "EXACT",
+          "ALLOCATED",
+          "PARTIAL",
+          "NOT_CONFIGURED",
+          "UNAVAILABLE"
+        ]
+      },
+      "PushEvaluatorUsageAttributionLineageV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PushEvaluatorCostAttributionStatusV1"
+          },
+          "allocationMethod": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "nullable": true
+          },
+          "allocationFraction": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 1,
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "rateCardVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "attemptCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inputTokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "number",
+            "minimum": 0
+          },
+          "latencyMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attributedCost": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "provider",
+          "model",
+          "currency",
+          "attemptCount",
+          "inputTokens",
+          "outputTokens",
+          "latencyMillis"
+        ]
+      },
+      "PushEvaluatorUsageAttributionSummaryV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PushEvaluatorCostAttributionStatusV1"
+          },
+          "attributedCost": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "lineage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorUsageAttributionLineageV1"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "lineage"
         ]
       }
     }

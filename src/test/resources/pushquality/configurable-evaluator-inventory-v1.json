@@ -119,9 +119,9 @@
       "layer": "APPLICATION",
       "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
       "requiredSymbols": [
+        "return planner.materialize(plan)",
         "Flux.range(0, materialized.stagePlan().calls().size())",
-        ".concatMap(index -> attempts.execute(",
-        "Configurable evaluator execution failed"
+        ".concatMap(index -> attempts.execute("
       ]
     },
     {
@@ -181,7 +181,7 @@
       "requiredSymbols": [
         "listGlobalPushEvaluators",
         "catalog.data?.evaluators",
-        "PushGlobalEvaluatorEditor"
+        "PushEvaluatorDetailsDrawer"
       ]
     },
     {

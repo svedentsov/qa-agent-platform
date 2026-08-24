@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "QA Agent Platform Push Content Offline Quality Gate API",
-    "version": "1.14.0",
+    "version": "2.4.0",
     "description": "Versioned Run, Row, Export, Metrics and Profile Builder HTTP contract.",
     "x-push-quality-contract-version": 1
   },
@@ -26,6 +26,15 @@
     },
     {
       "name": "Push Quality Metrics"
+    },
+    {
+      "name": "Push Quality Calendar"
+    },
+    {
+      "name": "Push Quality Investigation"
+    },
+    {
+      "name": "Push Quality Problem Associations"
     },
     {
       "name": "Push Quality Profile Builder"
@@ -1365,6 +1374,104 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/publish-exact-successor-and-make-default": {
+      "post": {
+        "operationId": "publishExactSuccessorAndMakeDefaultPushProfileV1Draft",
+        "tags": [
+          "Push Quality Profile Builder"
+        ],
+        "summary": "publishExactSuccessorAndMakeDefaultPushProfileV1Draft",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "description": "Profile draft identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "Strong profile draft revision precondition.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key required for replaying one profile-builder command.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishExactSuccessorAndMakeDefaultRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProfileVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/make-default": {
       "post": {
         "operationId": "makeDefaultPushProfileV1Version",
@@ -2424,19 +2531,280 @@
             "schema": {
               "type": "string"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationRowsResponse"
+                }
+              }
+            }
           },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/evaluator-results/summary": {
+      "get": {
+        "operationId": "getPushEvaluatorResultsSummary",
+        "tags": [
+          "Push Quality Rows"
+        ],
+        "summary": "getPushEvaluatorResultsSummary",
+        "parameters": [
           {
-            "name": "platform",
-            "in": "query",
-            "required": false,
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorResultsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/evaluator-results/triage-matrix": {
+      "get": {
+        "operationId": "getPushEvaluatorTriageMatrix",
+        "tags": [
+          "Push Quality Rows"
+        ],
+        "summary": "getPushEvaluatorTriageMatrix",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
-            "name": "provider",
+            "name": "evaluatorCodes",
             "in": "query",
             "required": false,
+            "description": "Evaluator columns to include. Repeat the query parameter for each code.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Source-row page size for the bounded triage matrix.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorTriageMatrixPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluations/calendar": {
+      "get": {
+        "operationId": "getPushQualityCalendar",
+        "tags": [
+          "Push Quality Calendar"
+        ],
+        "summary": "getPushQualityCalendar",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "windowDays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "default": 90
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "Europe/Moscow"
+            }
+          },
+          {
+            "name": "runScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "batch",
+                "all",
+                "corrections"
+              ]
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overall-score",
+                "review-block-rate",
+                "near-duplicate-rate",
+                "execution-completeness"
+              ]
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Previously returned calendar snapshot token.",
             "schema": {
               "type": "string"
             }
@@ -2448,7 +2816,906 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushEvaluationRowsResponse"
+                  "$ref": "#/components/schemas/PushQualityCalendarResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluations/investigation": {
+      "get": {
+        "operationId": "getPushQualityInvestigation",
+        "tags": [
+          "Push Quality Investigation"
+        ],
+        "summary": "getPushQualityInvestigation",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "windowDays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "default": 90
+            }
+          },
+          {
+            "name": "runScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "batch",
+                "all",
+                "corrections"
+              ],
+              "default": "batch"
+            }
+          },
+          {
+            "name": "candidateRunId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "baselineMode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous-compatible",
+                "explicit"
+              ],
+              "default": "previous-compatible"
+            }
+          },
+          {
+            "name": "baselineRunId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "hierarchy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "macro",
+                "formula"
+              ],
+              "default": "macro"
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "delta",
+                "score",
+                "coverage",
+                "state"
+              ],
+              "default": "delta"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Previously returned investigation snapshot token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushQualityInvestigationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluations/investigation/selections/{selectionId}/rows": {
+      "get": {
+        "operationId": "listPushQualityInvestigationAffectedRows",
+        "tags": [
+          "Push Quality Investigation"
+        ],
+        "summary": "listPushQualityInvestigationAffectedRows",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque server-owned selection identifier.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "snapshotToken",
+            "in": "query",
+            "required": true,
+            "description": "Snapshot token returned by getPushQualityInvestigation.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "attention-first",
+                "row-number-asc"
+              ],
+              "default": "attention-first"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushQualityInvestigationAffectedRowsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluations/problem-associations": {
+      "get": {
+        "operationId": "getPushProblemAssociations",
+        "tags": [
+          "Push Quality Problem Associations"
+        ],
+        "summary": "getPushProblemAssociations",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "windowDays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 366,
+              "default": 90
+            }
+          },
+          {
+            "name": "segmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "profileId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "runTypes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "INITIAL",
+                  "FULL_RESCORE"
+                ]
+              }
+            }
+          },
+          {
+            "name": "rowVerdicts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "BLOCK"
+                ]
+              }
+            }
+          },
+          {
+            "name": "problemMode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_SCORE_OR_FINDING"
+              ]
+            }
+          },
+          {
+            "name": "minimumSupportRows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 10
+            }
+          },
+          {
+            "name": "minimumSupportRuns",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 3
+            }
+          },
+          {
+            "name": "includeLowSupport",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProblemAssociationsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluations/problem-associations/pairs/{leftEvaluatorCode}/{rightEvaluatorCode}/occurrences": {
+      "get": {
+        "operationId": "listPushProblemAssociationOccurrences",
+        "tags": [
+          "Push Quality Problem Associations"
+        ],
+        "summary": "listPushProblemAssociationOccurrences",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "leftEvaluatorCode",
+            "in": "path",
+            "required": true,
+            "description": "Canonical left evaluator code.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
+            }
+          },
+          {
+            "name": "rightEvaluatorCode",
+            "in": "path",
+            "required": true,
+            "description": "Canonical right evaluator code.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
+            }
+          },
+          {
+            "name": "snapshotToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LATEST_DESC"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProblemAssociationOccurrencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/evaluator-results/rows": {
+      "get": {
+        "operationId": "listAllPushEvaluatorResultRows",
+        "tags": [
+          "Push Quality Rows"
+        ],
+        "summary": "listAllPushEvaluatorResultRows",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "evaluatorCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "evaluatorCodes",
+            "in": "query",
+            "required": false,
+            "description": "Evaluator codes to include. Repeat the query parameter for each code.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          },
+          {
+            "name": "excludedEvaluatorCodes",
+            "in": "query",
+            "required": false,
+            "description": "Evaluator codes to exclude. Repeat the query parameter for each code.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COMPLETED",
+                "ABSTAINED",
+                "SKIPPED",
+                "UNAVAILABLE",
+                "FAILED",
+                "NOT_CALCULATED"
+              ]
+            }
+          },
+          {
+            "name": "minimumScore",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "maximumScore",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ROW_NUMBER",
+                "TITLE",
+                "DESCRIPTION",
+                "INSIGHT_TITLE",
+                "INSIGHT_DESCRIPTION",
+                "USER_ID",
+                "EVALUATOR_NAME",
+                "FAMILY_CODE",
+                "STATUS",
+                "SCORE",
+                "EVALUATOR_GROUP_SCORE",
+                "ROW_SCORE",
+                "REASON",
+                "EVALUATOR_CODE",
+                "EVALUATOR_DESCRIPTION"
+              ],
+              "default": "ROW_NUMBER"
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Snapshot row page size.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            },
+            "x-ui-default": 10,
+            "x-ui-page-size-options": [
+              10,
+              20,
+              50,
+              100,
+              200
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAllEvaluatorRowsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/evaluator-results/{evaluatorCode}/rows": {
+      "get": {
+        "operationId": "listPushEvaluatorResultRows",
+        "tags": [
+          "Push Quality Rows"
+        ],
+        "summary": "listPushEvaluatorResultRows",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evaluatorCode",
+            "in": "path",
+            "required": true,
+            "description": "Exact evaluator code selected from the run profile.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Snapshot row page size.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            },
+            "x-ui-default": 10,
+            "x-ui-page-size-options": [
+              10,
+              20,
+              50,
+              100,
+              200
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorRowsPage"
                 }
               }
             }
@@ -3008,6 +4275,95 @@
         }
       }
     },
+    "/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/cancel": {
+      "post": {
+        "operationId": "cancelPushRowEvaluation",
+        "tags": [
+          "Push Quality Rows"
+        ],
+        "summary": "cancelPushRowEvaluation",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "description": "Source row identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowEvaluationId",
+            "in": "path",
+            "required": true,
+            "description": "Immutable row evaluation revision.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Stable key for replaying one logical command.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushRowEvaluationCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
     "/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/review": {
       "post": {
         "operationId": "reviewPushRowEvaluation",
@@ -3232,22 +4588,6 @@
           },
           {
             "name": "semanticState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
             "in": "query",
             "required": false,
             "schema": {
@@ -3493,7 +4833,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "annotated_csv"
+                "annotated_csv",
+                "evaluator_results_csv"
               ]
             }
           },
@@ -3604,22 +4945,6 @@
           },
           {
             "name": "semanticState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
             "in": "query",
             "required": false,
             "schema": {
@@ -3794,22 +5119,6 @@
           },
           {
             "name": "semanticState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
             "in": "query",
             "required": false,
             "schema": {
@@ -4305,72 +5614,6 @@
           "RETIRED"
         ]
       },
-      "PushProfileCampaignType": {
-        "type": "string",
-        "enum": [
-          "PROMO",
-          "SERVICE",
-          "WINBACK"
-        ]
-      },
-      "PushProfileLocale": {
-        "type": "string",
-        "enum": [
-          "ru-RU"
-        ]
-      },
-      "PushProfilePlatform": {
-        "type": "string",
-        "enum": [
-          "ANDROID",
-          "IOS",
-          "WEB"
-        ]
-      },
-      "PushProfileProvider": {
-        "type": "string",
-        "enum": [
-          "FCM",
-          "APNS",
-          "HUAWEI"
-        ]
-      },
-      "PushProfileScope": {
-        "type": "object",
-        "properties": {
-          "campaignTypes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCampaignType"
-            }
-          },
-          "locales": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileLocale"
-            }
-          },
-          "platforms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePlatform"
-            }
-          },
-          "providers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileProvider"
-            }
-          }
-        },
-        "required": [
-          "campaignTypes",
-          "locales",
-          "platforms",
-          "providers"
-        ],
-        "additionalProperties": false
-      },
       "PushProfileContentAllowances": {
         "type": "object",
         "properties": {
@@ -4846,9 +6089,6 @@
           "preset": {
             "$ref": "#/components/schemas/PushProfilePresetCode"
           },
-          "scope": {
-            "$ref": "#/components/schemas/PushProfileScope"
-          },
           "allowances": {
             "$ref": "#/components/schemas/PushProfileContentAllowances"
           },
@@ -4868,7 +6108,6 @@
           "name",
           "description",
           "preset",
-          "scope",
           "allowances",
           "evaluatorBindings"
         ],
@@ -5016,6 +6255,10 @@
           "defaultProfile": {
             "type": "boolean"
           },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5035,6 +6278,7 @@
           "latestProfileId",
           "latestVersion",
           "defaultProfile",
+          "createdAt",
           "updatedAt",
           "updatedBy"
         ],
@@ -5067,12 +6311,6 @@
               "push-evaluation-profile-v1"
             ]
           },
-          "locale": {
-            "type": "string",
-            "enum": [
-              "ru-RU"
-            ]
-          },
           "readOnly": {
             "type": "boolean",
             "enum": [
@@ -5091,7 +6329,6 @@
           "catalogVersion",
           "formSchemaVersion",
           "profileSchemaVersion",
-          "locale",
           "readOnly",
           "arbitraryJsonAccepted"
         ],
@@ -5260,10 +6497,6 @@
             "type": "string",
             "maxLength": 160
           },
-          "locale": {
-            "type": "string",
-            "maxLength": 20
-          },
           "policyStatus": {
             "type": "string",
             "maxLength": 80
@@ -5291,7 +6524,6 @@
         "required": [
           "policyId",
           "policyVersion",
-          "locale",
           "policyStatus",
           "sourceDigest",
           "sourceCoverageDigest",
@@ -5480,6 +6712,84 @@
         ],
         "additionalProperties": false
       },
+      "PushExactSuccessorEvaluatorHeadExpectation": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,99}$"
+          },
+          "evaluatorVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "policyVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorVersionId",
+          "policyVersion"
+        ],
+        "additionalProperties": false
+      },
+      "PublishExactSuccessorAndMakeDefaultRequest": {
+        "type": "object",
+        "properties": {
+          "expectedSourceProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedSourceVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "expectedSourceSnapshotDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expectedSourceDefault": {
+            "type": "boolean"
+          },
+          "expectedTargetVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "expectedActiveEvaluatorCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "expectedActiveEvaluatorCatalogDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expectedActiveEvaluatorHeads": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/PushExactSuccessorEvaluatorHeadExpectation"
+            }
+          }
+        },
+        "required": [
+          "expectedSourceProfileId",
+          "expectedSourceVersion",
+          "expectedSourceSnapshotDigest",
+          "expectedSourceDefault",
+          "expectedTargetVersion",
+          "expectedActiveEvaluatorCount",
+          "expectedActiveEvaluatorCatalogDigest",
+          "expectedActiveEvaluatorHeads"
+        ],
+        "additionalProperties": false
+      },
       "RetirePushProfileRequest": {
         "type": "object",
         "properties": {
@@ -5552,6 +6862,69 @@
             "type": "integer",
             "format": "int64"
           },
+          "llmTimingCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageInputProcessingMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageOutputProcessingMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmAverageOutputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmLifecycleTimingCallCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "llmAverageProviderTotalMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageProviderLoadMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmMaximumProviderLoadMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageEffectiveInputMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmAverageWarmInputMillis": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "llmEffectiveInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "llmWarmInputTokensPerSecond": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "durationMillis": {
             "type": "integer",
             "format": "int64"
@@ -5608,6 +6981,19 @@
           "totalTokens",
           "llmCallCount",
           "llmAverageLatencyMillis",
+          "llmTimingCallCount",
+          "llmAverageInputProcessingMillis",
+          "llmAverageOutputProcessingMillis",
+          "llmAverageInputTokensPerSecond",
+          "llmAverageOutputTokensPerSecond",
+          "llmLifecycleTimingCallCount",
+          "llmAverageProviderTotalMillis",
+          "llmAverageProviderLoadMillis",
+          "llmMaximumProviderLoadMillis",
+          "llmAverageEffectiveInputMillis",
+          "llmAverageWarmInputMillis",
+          "llmEffectiveInputTokensPerSecond",
+          "llmWarmInputTokensPerSecond",
           "durationMillis",
           "totalScore",
           "verdict",
@@ -5669,11 +7055,21 @@
           },
           "description": {
             "type": "string"
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "title",
-          "description"
+          "description",
+          "insightTitle",
+          "insightDescription"
         ],
         "additionalProperties": false
       },
@@ -5736,12 +7132,12 @@
             "type": "string",
             "enum": [
               "FULL",
-              "MASKED",
               "EXPIRED"
             ]
           },
-          "maskedUserId": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "nullable": true
           },
           "content": {
             "$ref": "#/components/schemas/PushSourceRowContent",
@@ -5822,7 +7218,7 @@
           "reviewState",
           "sourceState",
           "contentVisibility",
-          "maskedUserId",
+          "id",
           "content",
           "rowVersion",
           "reviewVersion",
@@ -5918,23 +7314,3534 @@
         ],
         "additionalProperties": false
       },
-      "PushColumnMapping": {
+      "PushEvaluatorResultSummaryItem": {
         "type": "object",
         "properties": {
-          "userId": {
+          "evaluatorCode": {
             "type": "string"
           },
-          "title": {
+          "evaluatorName": {
             "type": "string"
           },
-          "description": {
+          "evaluatorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "scoreGroupId": {
+            "type": "string"
+          },
+          "executionMechanism": {
+            "type": "string",
+            "enum": [
+              "LLM",
+              "DETERMINISTIC"
+            ],
+            "description": "Run-pinned evaluator execution mechanism. Missing values from legacy responses must be interpreted as LLM."
+          },
+          "expectedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "observedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "scoredRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "notApplicableRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "missingRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "coveragePercent": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "averageScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "processingDurationMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "usageAvailable": {
+            "type": "boolean",
+            "description": "True only when every evaluator-attributed attempt has membership and confirmed token usage. Consumers must hide usage values when false."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "PARTIAL",
+              "NOT_CALCULATED"
+            ]
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorName",
+          "evaluatorDescription",
+          "familyCode",
+          "scoreGroupId",
+          "expectedRows",
+          "observedRows",
+          "scoredRows",
+          "notApplicableRows",
+          "failedRows",
+          "missingRows",
+          "coveragePercent",
+          "averageScore",
+          "inputTokens",
+          "outputTokens",
+          "processingDurationMillis",
+          "usageAvailable",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorResultsSummary": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "totalEvaluators": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorResultSummaryItem"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "totalRows",
+          "totalEvaluators",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorRow": {
+        "type": "object",
+        "properties": {
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowEvaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "content": {
+            "$ref": "#/components/schemas/PushSourceRowContent",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "ABSTAINED",
+              "SKIPPED",
+              "UNAVAILABLE",
+              "FAILED",
+              "NOT_CALCULATED"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "processingDurationMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "usageAvailable": {
+            "type": "boolean"
+          },
+          "detailUrl": {
             "type": "string"
           }
         },
         "required": [
-          "userId",
-          "title",
-          "description"
+          "rowId",
+          "rowEvaluationId",
+          "rowNumber",
+          "id",
+          "content",
+          "status",
+          "score",
+          "reason",
+          "inputTokens",
+          "outputTokens",
+          "processingDurationMillis",
+          "usageAvailable",
+          "detailUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorRowsPage": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorRow"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorTriageMatrixColumn": {
+        "type": "object",
+        "properties": {
+          "evaluatorOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "evaluatorName": {
+            "type": "string"
+          },
+          "evaluatorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "scoreGroupId": {
+            "type": "string"
+          },
+          "expectedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "observedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "scoredRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "notApplicableRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "missingRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "coveragePercent": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "averageScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "PARTIAL",
+              "NOT_CALCULATED"
+            ]
+          }
+        },
+        "required": [
+          "evaluatorOrdinal",
+          "evaluatorCode",
+          "evaluatorName",
+          "evaluatorDescription",
+          "familyCode",
+          "scoreGroupId",
+          "expectedRows",
+          "observedRows",
+          "scoredRows",
+          "notApplicableRows",
+          "failedRows",
+          "missingRows",
+          "coveragePercent",
+          "averageScore",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorTriageMatrixCell": {
+        "type": "object",
+        "properties": {
+          "evaluatorOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "resultPresence": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "ABSENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "ABSTAINED",
+              "SKIPPED",
+              "UNAVAILABLE",
+              "FAILED",
+              "NOT_CALCULATED"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "evaluatorOrdinal",
+          "evaluatorCode",
+          "resultPresence",
+          "status",
+          "score",
+          "hasEvidence"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorTriageMatrixRow": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "$ref": "#/components/schemas/PushEvaluationRow"
+          },
+          "attentionCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "worstNumericScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorTriageMatrixCell"
+            }
+          }
+        },
+        "required": [
+          "row",
+          "attentionCount",
+          "worstNumericScore",
+          "cells"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorTriageMatrixPage": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "statusCountScope": {
+            "type": "string",
+            "enum": [
+              "PAGE_VISIBLE_EVALUATORS"
+            ]
+          },
+          "attentionPolicyVersion": {
+            "type": "string",
+            "enum": [
+              "push-triage-attention-v1"
+            ]
+          },
+          "attentionScoreBelow": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "statusCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorRowStatusCount"
+            }
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorTriageMatrixColumn"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorTriageMatrixRow"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "statusCountScope",
+          "attentionPolicyVersion",
+          "attentionScoreBelow",
+          "statusCounts",
+          "columns",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationSnapshot": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataWatermark": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "token",
+          "generatedAt",
+          "dataWatermark",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationSelection": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "segmentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "runTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INITIAL",
+                "FULL_RESCORE"
+              ]
+            }
+          },
+          "rowVerdicts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "REVIEW",
+                "BLOCK"
+              ]
+            }
+          },
+          "minimumSupportRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "minimumSupportRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "includeLowSupport": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "segmentId",
+          "profileId",
+          "source",
+          "runTypes",
+          "rowVerdicts",
+          "minimumSupportRows",
+          "minimumSupportRuns",
+          "includeLowSupport"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationPopulation": {
+        "type": "object",
+        "properties": {
+          "foundRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "includedRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "excludedRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rowObservations": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "observedResults": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "eligibleResults": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "expectedResults": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "evaluatorCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "foundRuns",
+          "includedRuns",
+          "excludedRuns",
+          "rowObservations",
+          "observedResults",
+          "eligibleResults",
+          "expectedResults",
+          "evaluatorCount"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationComparability": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "UNKNOWN",
+              "NO_DATA"
+            ]
+          },
+          "segmentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "configurationFingerprint": {
+            "type": "string",
+            "nullable": true
+          },
+          "excludedRunReasonCounts": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "status",
+          "segmentId",
+          "configurationFingerprint",
+          "excludedRunReasonCounts"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationPolicy": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-problem-signal-v1"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "LOW_SCORE_OR_FINDING"
+            ]
+          },
+          "scoreBelow": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "thresholdSource": {
+            "type": "string",
+            "enum": [
+              "ANALYTICS_POLICY"
+            ]
+          },
+          "rowVerdictUsage": {
+            "type": "string",
+            "enum": [
+              "FILTER_ONLY"
+            ]
+          },
+          "unscoredTreatment": {
+            "type": "string",
+            "enum": [
+              "EXCLUDED"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "mode",
+          "scoreBelow",
+          "thresholdSource",
+          "rowVerdictUsage",
+          "unscoredTreatment"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationMetricScale": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "POPULATION_STEPS",
+              "FIXED_AROUND_ONE"
+            ]
+          },
+          "boundaries": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "boundaries"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationScales": {
+        "type": "object",
+        "properties": {
+          "jaccard": {
+            "$ref": "#/components/schemas/PushProblemAssociationMetricScale"
+          },
+          "count": {
+            "$ref": "#/components/schemas/PushProblemAssociationMetricScale"
+          },
+          "lift": {
+            "$ref": "#/components/schemas/PushProblemAssociationMetricScale"
+          }
+        },
+        "required": [
+          "jaccard",
+          "count",
+          "lift"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationSupportRange": {
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "maximum": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "defaultValue": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "minimum",
+          "maximum",
+          "defaultValue"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarMetricBand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "watch",
+              "good",
+              "excellent"
+            ]
+          },
+          "fromInclusive": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "toExclusive": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fromInclusive",
+          "toExclusive",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarMetricDefinition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "overall-score",
+              "review-block-rate",
+              "near-duplicate-rate",
+              "execution-completeness"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "SCORE",
+              "PERCENT"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "HIGHER_IS_BETTER",
+              "LOWER_IS_BETTER"
+            ]
+          },
+          "precision": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "denominatorLabel": {
+            "type": "string"
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarMetricBand"
+            }
+          },
+          "regressionThreshold": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "unit",
+          "direction",
+          "precision",
+          "denominatorLabel",
+          "bands",
+          "regressionThreshold"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarMetricValue": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "N/A",
+              "EMPTY"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "numerator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "denominator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "watch",
+              "good",
+              "excellent",
+              "missing"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "numerator",
+          "denominator",
+          "band",
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarSignal": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "informative",
+              "warning",
+              "danger"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "label",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarRun": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceFilename": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/PushRunStatus"
+          },
+          "runType": {
+            "type": "string",
+            "enum": [
+              "INITIAL",
+              "FULL_RESCORE",
+              "ROW_CORRECTION"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "processedRows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "completedChecks": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalChecks": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
+          },
+          "metric": {
+            "$ref": "#/components/schemas/PushQualityCalendarMetricValue"
+          },
+          "delta": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "comparisonStatus": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "NO_BASELINE",
+              "INCOMPATIBLE",
+              "NOT_AVAILABLE"
+            ]
+          },
+          "comparisonReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resultUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "sourceFilename",
+          "status",
+          "runType",
+          "occurredAt",
+          "totalRows",
+          "processedRows",
+          "completedChecks",
+          "totalChecks",
+          "totalScore",
+          "verdict",
+          "segment",
+          "metric",
+          "delta",
+          "comparisonStatus",
+          "comparisonReasons",
+          "resultUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "cadenceState": {
+            "type": "string",
+            "enum": [
+              "OBSERVED",
+              "NO_RUN"
+            ]
+          },
+          "runCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "completedRunCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "activeRunCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failedRunCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "segmentCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "primaryRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "metric": {
+            "$ref": "#/components/schemas/PushQualityCalendarMetricValue"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarSignal"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarRun"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "cadenceState",
+          "runCount",
+          "completedRunCount",
+          "activeRunCount",
+          "failedRunCount",
+          "segmentCount",
+          "primaryRunId",
+          "metric",
+          "signals",
+          "runs"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarWeekdaySummary": {
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "string",
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ]
+          },
+          "daysWithRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "averageValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "reviewDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "blockDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "coverageWarningDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "dayOfWeek",
+          "daysWithRuns",
+          "runs",
+          "averageValue",
+          "reviewDays",
+          "blockDays",
+          "coverageWarningDays"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarAnomaly": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "danger"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "additionalReasons": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "date",
+          "code",
+          "severity",
+          "label",
+          "runId",
+          "segment",
+          "delta",
+          "additionalReasons"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarWindow": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "weekStartsOn": {
+            "type": "string",
+            "enum": [
+              "MONDAY"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "weekStartsOn"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarAppliedFilters": {
+        "type": "object",
+        "properties": {
+          "runScope": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "all",
+              "corrections"
+            ]
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "overall-score",
+              "review-block-rate",
+              "near-duplicate-rate",
+              "execution-completeness"
+            ]
+          }
+        },
+        "required": [
+          "runScope",
+          "metric"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarCounts": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "daysWithRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "anomalyDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "activeRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "runs",
+          "daysWithRuns",
+          "anomalyDays",
+          "activeRuns"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarCapabilities": {
+        "type": "object",
+        "properties": {
+          "expectedCadence": {
+            "type": "boolean"
+          },
+          "profileFilter": {
+            "type": "boolean"
+          },
+          "formulaGroups": {
+            "type": "boolean"
+          },
+          "uiMacroGroups": {
+            "type": "boolean"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedCadence",
+          "profileFilter",
+          "formulaGroups",
+          "uiMacroGroups",
+          "metrics"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityCalendarResponse": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-calendar-v1"
+            ]
+          },
+          "anomalyPolicyVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-calendar-anomaly-v1"
+            ]
+          },
+          "snapshotToken": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataWatermark": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window": {
+            "$ref": "#/components/schemas/PushQualityCalendarWindow"
+          },
+          "appliedFilters": {
+            "$ref": "#/components/schemas/PushQualityCalendarAppliedFilters"
+          },
+          "metricDefinition": {
+            "$ref": "#/components/schemas/PushQualityCalendarMetricDefinition"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarDay"
+            }
+          },
+          "weekdaySummary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarWeekdaySummary"
+            }
+          },
+          "anomalies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityCalendarAnomaly"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PushQualityCalendarCounts"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PushQualityCalendarCapabilities"
+          },
+          "completeness": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "PARTIAL"
+            ]
+          },
+          "completenessReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "anomalyPolicyVersion",
+          "snapshotToken",
+          "projectId",
+          "generatedAt",
+          "dataWatermark",
+          "window",
+          "appliedFilters",
+          "metricDefinition",
+          "days",
+          "weekdaySummary",
+          "anomalies",
+          "counts",
+          "capabilities",
+          "completeness",
+          "completenessReasons"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationSnapshot": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataWatermark": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token",
+          "generatedAt",
+          "dataWatermark",
+          "expiresAt",
+          "isCurrent"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationCapabilities": {
+        "type": "object",
+        "properties": {
+          "export": {
+            "type": "boolean"
+          },
+          "sourcePreview": {
+            "type": "boolean"
+          },
+          "explicitBaseline": {
+            "type": "boolean"
+          },
+          "profileFilter": {
+            "type": "boolean"
+          },
+          "modelFilter": {
+            "type": "boolean"
+          },
+          "formulaGroups": {
+            "type": "boolean"
+          },
+          "uiMacroGroups": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "export",
+          "sourcePreview",
+          "explicitBaseline",
+          "profileFilter",
+          "modelFilter",
+          "formulaGroups",
+          "uiMacroGroups"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationSelection": {
+        "type": "object",
+        "properties": {
+          "windowDays": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+              7,
+              30,
+              90
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "runScope": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "all",
+              "corrections"
+            ]
+          },
+          "baselineMode": {
+            "type": "string",
+            "enum": [
+              "previous-compatible",
+              "explicit"
+            ]
+          },
+          "hierarchy": {
+            "type": "string",
+            "enum": [
+              "macro",
+              "formula"
+            ]
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "delta",
+              "score",
+              "coverage",
+              "state"
+            ]
+          },
+          "candidateRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "baselineRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "populationCompatibilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPATIBLE",
+              "DIFFERENT",
+              "NO_BASELINE"
+            ]
+          },
+          "populationCompatibilityReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "windowDays",
+          "from",
+          "to",
+          "runScope",
+          "baselineMode",
+          "hierarchy",
+          "metric",
+          "candidateRunId",
+          "baselineRunId",
+          "populationCompatibilityStatus",
+          "populationCompatibilityReason"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationSummaryFact": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "danger",
+              "warning",
+              "informative",
+              "neutral"
+            ]
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "baselineRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "nodeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "runId",
+          "baselineRunId",
+          "nodeId",
+          "parameters"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationMetricValue": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "N_A",
+              "NOT_CALCULATED",
+              "FAILED"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationCounterMetric": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "N_A",
+              "NOT_CALCULATED",
+              "FAILED"
+            ]
+          },
+          "numerator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "denominator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "percent": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "denominatorCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "numerator",
+          "denominator",
+          "percent",
+          "denominatorCode"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationRun": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shortLabel": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sourceFilename": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceState": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "EXPIRED",
+              "DELETED"
+            ]
+          },
+          "runType": {
+            "type": "string",
+            "enum": [
+              "INITIAL",
+              "FULL_RESCORE",
+              "ROW_CORRECTION"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PushRunStatus"
+          },
+          "systemBatchVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "effectiveBatchVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "score": {
+            "$ref": "#/components/schemas/PushQualityInvestigationMetricValue"
+          },
+          "formulaCoverage": {
+            "$ref": "#/components/schemas/PushQualityInvestigationCounterMetric"
+          },
+          "executionCompleteness": {
+            "$ref": "#/components/schemas/PushQualityInvestigationCounterMetric"
+          },
+          "configFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "nullable": true
+          },
+          "populationFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "nullable": true
+          },
+          "segmentId": {
+            "type": "string"
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "profileVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "nullable": true
+          },
+          "baselineRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "populationCompatibilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPATIBLE",
+              "DIFFERENT",
+              "NO_BASELINE"
+            ]
+          },
+          "populationCompatibilityReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "resultUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "shortLabel",
+          "occurredAt",
+          "completedAt",
+          "sourceFilename",
+          "sourceState",
+          "runType",
+          "status",
+          "systemBatchVerdict",
+          "effectiveBatchVerdict",
+          "score",
+          "formulaCoverage",
+          "executionCompleteness",
+          "configFingerprint",
+          "populationFingerprint",
+          "segmentId",
+          "profileId",
+          "profileVersion",
+          "baselineRunId",
+          "populationCompatibilityStatus",
+          "populationCompatibilityReason",
+          "resultUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationSegment": {
+        "type": "object",
+        "properties": {
+          "segmentId": {
+            "type": "string"
+          },
+          "runIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reasonCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "segmentId",
+          "runIds",
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationCell": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metricStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "N_A",
+              "NOT_CALCULATED",
+              "FAILED"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "format": "double",
+            "minimum": -100,
+            "maximum": 100,
+            "nullable": true
+          },
+          "populationCompatibilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPATIBLE",
+              "DIFFERENT",
+              "NO_BASELINE"
+            ]
+          },
+          "metricComparabilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "INCOMPATIBLE",
+              "NO_BASELINE"
+            ]
+          },
+          "coverageNumerator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "coverageDenominator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "coverageCode": {
+            "type": "string"
+          },
+          "executionStatus": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "PARTIAL",
+              "NOT_CALCULATED",
+              "FAILED"
+            ]
+          },
+          "systemVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "effectiveVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "frozenVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "affectedRowCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "anomalyIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selectionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "metricStatus",
+          "score",
+          "delta",
+          "populationCompatibilityStatus",
+          "metricComparabilityStatus",
+          "coverageNumerator",
+          "coverageDenominator",
+          "coverageCode",
+          "executionStatus",
+          "systemVerdict",
+          "effectiveVerdict",
+          "frozenVersion",
+          "affectedRowCount",
+          "anomalyIds",
+          "selectionId"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationHierarchyRow": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": [
+              "MACRO_GROUP",
+              "FAMILY",
+              "SCORE_GROUP",
+              "EVALUATOR"
+            ]
+          },
+          "parentNodeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "hasChildren": {
+            "type": "boolean"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationCell"
+            }
+          }
+        },
+        "required": [
+          "nodeId",
+          "nodeType",
+          "parentNodeId",
+          "code",
+          "name",
+          "depth",
+          "hasChildren",
+          "cells"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationAnomaly": {
+        "type": "object",
+        "properties": {
+          "anomalyId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "REGRESSION",
+              "COVERAGE_LOSS",
+              "EXECUTION_INCOMPLETE",
+              "NEW_HARD_GATE",
+              "FREQUENT_REVIEW",
+              "VERSION_CHANGE",
+              "FAILED_RUN",
+              "SOURCE_EXPIRED"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "danger",
+              "warning",
+              "informative",
+              "neutral"
+            ]
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "rankReasonCode": {
+            "type": "string"
+          },
+          "titleCode": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baselineRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "nodeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "evaluatorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "score",
+              "coverage",
+              "execution-completeness",
+              "version",
+              "state"
+            ],
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "format": "double",
+            "minimum": -100,
+            "maximum": 100,
+            "nullable": true
+          },
+          "denominator": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "populationCompatibilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPATIBLE",
+              "DIFFERENT",
+              "NO_BASELINE"
+            ]
+          },
+          "metricComparabilityStatus": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "INCOMPATIBLE",
+              "NO_BASELINE"
+            ]
+          },
+          "affectedRowCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "selectionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "navigationTarget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "anomalyId",
+          "type",
+          "severity",
+          "rank",
+          "rankReasonCode",
+          "titleCode",
+          "parameters",
+          "runId",
+          "baselineRunId",
+          "nodeId",
+          "evaluatorCode",
+          "metric",
+          "value",
+          "delta",
+          "denominator",
+          "populationCompatibilityStatus",
+          "metricComparabilityStatus",
+          "affectedRowCount",
+          "selectionId",
+          "navigationTarget"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationLegends": {
+        "type": "object",
+        "properties": {
+          "metricStatuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AVAILABLE",
+                "PARTIAL",
+                "N_A",
+                "NOT_CALCULATED",
+                "FAILED"
+              ]
+            }
+          },
+          "comparisonStatuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "COMPARABLE",
+                "INCOMPATIBLE",
+                "NO_BASELINE"
+              ]
+            }
+          },
+          "anomalyTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "REGRESSION",
+                "COVERAGE_LOSS",
+                "EXECUTION_INCOMPLETE",
+                "NEW_HARD_GATE",
+                "FREQUENT_REVIEW",
+                "VERSION_CHANGE",
+                "FAILED_RUN",
+                "SOURCE_EXPIRED"
+              ]
+            }
+          }
+        },
+        "required": [
+          "metricStatuses",
+          "comparisonStatuses",
+          "anomalyTypes"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationResponse": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-investigation-v1"
+            ]
+          },
+          "anomalyPolicyVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-investigation-anomaly-v1"
+            ]
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/PushQualityInvestigationSnapshot"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PushQualityInvestigationCapabilities"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/PushQualityInvestigationSelection"
+          },
+          "summaryFacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationSummaryFact"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationRun"
+            },
+            "maxItems": 16
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationSegment"
+            }
+          },
+          "hierarchyRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationHierarchyRow"
+            }
+          },
+          "anomalies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationAnomaly"
+            }
+          },
+          "legends": {
+            "$ref": "#/components/schemas/PushQualityInvestigationLegends"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "anomalyPolicyVersion",
+          "snapshot",
+          "capabilities",
+          "selection",
+          "summaryFacts",
+          "runs",
+          "segments",
+          "hierarchyRows",
+          "anomalies",
+          "legends"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationAffectedSelection": {
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": [
+              "MACRO_GROUP",
+              "FAMILY",
+              "SCORE_GROUP",
+              "EVALUATOR"
+            ]
+          },
+          "evaluatorCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "policyCode": {
+            "type": "string",
+            "enum": [
+              "push-quality-investigation-affected-v1"
+            ]
+          }
+        },
+        "required": [
+          "selectionId",
+          "runId",
+          "nodeId",
+          "nodeType",
+          "evaluatorCodes",
+          "policyCode"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationAffectedResult": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "rowEvaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "ABSTAINED",
+              "SKIPPED",
+              "UNAVAILABLE",
+              "FAILED",
+              "NOT_CALCULATED"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "reasonSummary": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "rowDetailUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "rowEvaluationId",
+          "status",
+          "score",
+          "reasonSummary",
+          "hasEvidence",
+          "rank",
+          "rowDetailUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationAffectedRow": {
+        "type": "object",
+        "properties": {
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "rowEvaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "systemVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "effectiveVerdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "WARN",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "nullable": true
+          },
+          "sourceState": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "EXPIRED",
+              "DELETED"
+            ]
+          },
+          "contentVisibility": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "EXPIRED",
+              "DELETED"
+            ]
+          },
+          "sourcePreviewAllowed": {
+            "type": "boolean"
+          },
+          "sourcePreview": {
+            "type": "string",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationAffectedResult"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "rowId",
+          "rowNumber",
+          "rowEvaluationId",
+          "systemVerdict",
+          "effectiveVerdict",
+          "sourceState",
+          "contentVisibility",
+          "sourcePreviewAllowed",
+          "sourcePreview",
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "PushQualityInvestigationAffectedRowsResponse": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-investigation-v1"
+            ]
+          },
+          "snapshotToken": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/PushQualityInvestigationAffectedSelection"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushQualityInvestigationAffectedRow"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "snapshotToken",
+          "selection",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationSupportRules": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "$ref": "#/components/schemas/PushProblemAssociationSupportRange"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/PushProblemAssociationSupportRange"
+          }
+        },
+        "required": [
+          "rows",
+          "runs"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationEvaluator": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "evaluatorName": {
+            "type": "string"
+          },
+          "evaluatorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "evaluatorVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "evaluatorFingerprint": {
+            "type": "string"
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "scoreGroupId": {
+            "type": "string"
+          },
+          "uiMacroGroupCode": {
+            "type": "string"
+          },
+          "eligibleRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "problemRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "problemPrevalence": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "ordinal",
+          "evaluatorCode",
+          "evaluatorName",
+          "evaluatorDescription",
+          "evaluatorVersion",
+          "evaluatorFingerprint",
+          "familyCode",
+          "scoreGroupId",
+          "uiMacroGroupCode",
+          "eligibleRows",
+          "problemRows",
+          "problemPrevalence"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationPair": {
+        "type": "object",
+        "properties": {
+          "leftOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rightOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "eligibleRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "leftProblemRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rightProblemRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "coAffectedRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "unionProblemRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "coProblemRate": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "jaccard": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "lift": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true
+          },
+          "supportRuns": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "latestOccurrenceAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lowSupport": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "leftOrdinal",
+          "rightOrdinal",
+          "eligibleRows",
+          "leftProblemRows",
+          "rightProblemRows",
+          "coAffectedRows",
+          "unionProblemRows",
+          "coProblemRate",
+          "jaccard",
+          "lift",
+          "supportRuns",
+          "latestOccurrenceAt",
+          "lowSupport"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationRankedPair": {
+        "type": "object",
+        "properties": {
+          "leftOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rightOrdinal": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "leftOrdinal",
+          "rightOrdinal",
+          "rank"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationClusterCapability": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "algorithm": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "available",
+          "algorithm",
+          "version",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationFacetOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "runCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "latestAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "configurationFingerprint": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "runCount",
+          "latestAt",
+          "configurationFingerprint"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationFacets": {
+        "type": "object",
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationFacetOption"
+            }
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationFacetOption"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationFacetOption"
+            }
+          },
+          "runTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationFacetOption"
+            }
+          }
+        },
+        "required": [
+          "segments",
+          "profiles",
+          "sources",
+          "runTypes"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationCapabilities": {
+        "type": "object",
+        "properties": {
+          "clusters": {
+            "type": "boolean"
+          },
+          "aggregateExport": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clusters",
+          "aggregateExport"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationsResponse": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-problem-associations-v1"
+            ]
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/PushProblemAssociationSnapshot"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/PushProblemAssociationSelection"
+          },
+          "population": {
+            "$ref": "#/components/schemas/PushProblemAssociationPopulation"
+          },
+          "comparability": {
+            "$ref": "#/components/schemas/PushProblemAssociationComparability"
+          },
+          "problemPolicy": {
+            "$ref": "#/components/schemas/PushProblemAssociationPolicy"
+          },
+          "scales": {
+            "$ref": "#/components/schemas/PushProblemAssociationScales"
+          },
+          "supportRules": {
+            "$ref": "#/components/schemas/PushProblemAssociationSupportRules"
+          },
+          "evaluators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationEvaluator"
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationPair"
+            }
+          },
+          "rankedPairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationRankedPair"
+            }
+          },
+          "clusters": {
+            "$ref": "#/components/schemas/PushProblemAssociationClusterCapability"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/PushProblemAssociationFacets"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PushProblemAssociationCapabilities"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "snapshot",
+          "selection",
+          "population",
+          "comparability",
+          "problemPolicy",
+          "scales",
+          "supportRules",
+          "evaluators",
+          "pairs",
+          "rankedPairs",
+          "clusters",
+          "facets",
+          "capabilities"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationOccurrenceResult": {
+        "type": "object",
+        "properties": {
+          "resultPresence": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "ABSENT"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "scoreScaleVersion": {
+            "type": "string",
+            "enum": [
+              "push-score-0-100-v1"
+            ]
+          },
+          "problemThreshold": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "problemBasis": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LOW_SCORE",
+                "FINDING",
+                "HARD_GATE"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          },
+          "rowEvaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "resultPresence",
+          "status",
+          "score",
+          "scoreScaleVersion",
+          "problemThreshold",
+          "problemBasis",
+          "reason",
+          "hasEvidence",
+          "rowEvaluationId"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationRunRollup": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceFilename": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "coAffectedRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "eligibleRows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "coProblemRate": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "runId",
+          "sourceFilename",
+          "completedAt",
+          "coAffectedRows",
+          "eligibleRows",
+          "coProblemRate"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationOccurrence": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceFilename": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "contentVisibility": {
+            "type": "string"
+          },
+          "systemVerdict": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectiveVerdict": {
+            "type": "string",
+            "nullable": true
+          },
+          "leftResult": {
+            "$ref": "#/components/schemas/PushProblemAssociationOccurrenceResult"
+          },
+          "rightResult": {
+            "$ref": "#/components/schemas/PushProblemAssociationOccurrenceResult"
+          }
+        },
+        "required": [
+          "runId",
+          "sourceFilename",
+          "completedAt",
+          "rowId",
+          "rowNumber",
+          "contentVisibility",
+          "systemVerdict",
+          "effectiveVerdict",
+          "leftResult",
+          "rightResult"
+        ],
+        "additionalProperties": false
+      },
+      "PushProblemAssociationOccurrencesResponse": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-problem-associations-v1"
+            ]
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "snapshotToken": {
+            "type": "string"
+          },
+          "pair": {
+            "$ref": "#/components/schemas/PushProblemAssociationPair"
+          },
+          "leftEvaluator": {
+            "$ref": "#/components/schemas/PushProblemAssociationEvaluator"
+          },
+          "rightEvaluator": {
+            "$ref": "#/components/schemas/PushProblemAssociationEvaluator"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationRunRollup"
+            }
+          },
+          "leftExcludedStatusCounts": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "rightExcludedStatusCounts": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushProblemAssociationOccurrence"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "snapshotToken",
+          "pair",
+          "leftEvaluator",
+          "rightEvaluator",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "runs",
+          "leftExcludedStatusCounts",
+          "rightExcludedStatusCounts",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushAllEvaluatorRow": {
+        "type": "object",
+        "properties": {
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowEvaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "content": {
+            "$ref": "#/components/schemas/PushSourceRowContent",
+            "nullable": true
+          },
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "evaluatorName": {
+            "type": "string"
+          },
+          "evaluatorDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "ABSTAINED",
+              "SKIPPED",
+              "UNAVAILABLE",
+              "FAILED",
+              "NOT_CALCULATED"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "evaluatorGroupCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "evaluatorGroupAverageScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "rowGroupCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "rowScore": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          },
+          "detailUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rowId",
+          "rowEvaluationId",
+          "rowNumber",
+          "id",
+          "content",
+          "evaluatorCode",
+          "evaluatorName",
+          "evaluatorDescription",
+          "familyCode",
+          "status",
+          "score",
+          "reason",
+          "evaluatorGroupCount",
+          "evaluatorGroupAverageScore",
+          "rowGroupCount",
+          "rowScore",
+          "detailUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorRowStatusCount": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "ABSTAINED",
+              "SKIPPED",
+              "UNAVAILABLE",
+              "FAILED",
+              "NOT_CALCULATED"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "PushAllEvaluatorRowsPage": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "statusCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorRowStatusCount"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushAllEvaluatorRow"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "statusCounts",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -5956,6 +10863,67 @@
           "code",
           "field",
           "message"
+        ],
+        "additionalProperties": false
+      },
+      "PushColumnMapping": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushTitle": {
+            "type": "string"
+          },
+          "pushText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pushTitle",
+          "pushText"
+        ],
+        "additionalProperties": false
+      },
+      "PushColumnMappingProposal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "pushText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "insightTitle",
+          "insightDescription",
+          "pushTitle",
+          "pushText"
         ],
         "additionalProperties": false
       },
@@ -5994,9 +10962,26 @@
               }
             }
           },
+          "inputSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-candidate-row-v2"
+            ]
+          },
+          "requiredHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ignoredHeaders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "proposedColumnMapping": {
-            "$ref": "#/components/schemas/PushColumnMapping",
-            "nullable": true
+            "$ref": "#/components/schemas/PushColumnMappingProposal"
           },
           "errors": {
             "type": "array",
@@ -6013,8 +10998,11 @@
           "totalRows",
           "previewRowLimit",
           "previewRows",
-          "proposedColumnMapping",
-          "errors"
+          "inputSchemaVersion",
+          "requiredHeaders",
+          "ignoredHeaders",
+          "errors",
+          "proposedColumnMapping"
         ],
         "additionalProperties": false
       },
@@ -6025,19 +11013,6 @@
             "$ref": "#/components/schemas/PushColumnMapping"
           },
           "evaluationProfileId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "campaignType": {
-            "type": "string"
-          },
-          "locale": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string"
-          },
-          "providerProfileId": {
             "type": "string",
             "format": "uuid"
           },
@@ -6053,12 +11028,7 @@
           }
         },
         "required": [
-          "columnMapping",
-          "evaluationProfileId",
-          "campaignType",
-          "locale",
-          "platform",
-          "providerProfileId"
+          "evaluationProfileId"
         ],
         "additionalProperties": false
       },
@@ -6334,6 +11304,14 @@
             "nullable": true
           },
           "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "insightDescription": {
             "type": "string",
             "nullable": true
           },

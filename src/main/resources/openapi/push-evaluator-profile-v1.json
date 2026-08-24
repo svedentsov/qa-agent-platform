@@ -129,6 +129,17 @@
             "type": "object",
             "description": "Exact project dictionary version UUID by required reference type. The prompt and required types remain global; only these project-owned pins belong to the profile.",
             "additionalProperties": { "type": "string", "format": "uuid" }
+          },
+          "referenceEntryBindings": {
+            "type": "object",
+            "description": "Exact entry UUIDs selected inside each pinned project dictionary version. Keys must also exist in referenceBindings.",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "format": "uuid" }
+            }
           }
         }
       },
@@ -166,14 +177,31 @@
         "properties": {
           "inputName": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
             "operator": { "type": "string", "enum": ["PRESENT", "MATCHED", "EQUALS", "ONE_OF"] },
-          "values": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "maxLength": 2000 } }
+          "values": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "maxLength": 2000 } },
+          "referenceMatchProjection": { "$ref": "#/components/schemas/PushEvaluatorReferenceMatchProjectionV1" }
+        }
+      },
+      "PushEvaluatorReferenceMatchProjectionV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["projectionVersion", "entryScope", "eligibleEntryTerms", "fields"],
+        "properties": {
+          "projectionVersion": { "type": "string", "enum": ["push-evaluator-reference-match-v1"] },
+          "entryScope": { "type": "string", "enum": ["ALL", "TERMS"] },
+          "eligibleEntryTerms": {
+            "type": "array", "minItems": 0, "maxItems": 16, "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1, "maxLength": 160 }
+          },
+          "fields": {
+            "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true,
+            "items": { "type": "string", "enum": ["TERM", "VALUE", "NOTE"] }
+          }
         }
       },
       "PushEvaluatorApplicabilityPolicyV1": {
         "type": "object", "additionalProperties": false,
         "required": ["policyVersion", "conditions"],
         "properties": {
-          "policyVersion": { "type": "string", "enum": ["push-evaluator-applicability-v1"] },
+          "policyVersion": { "type": "string", "enum": ["push-evaluator-applicability-v1", "push-evaluator-applicability-v2"] },
           "conditions": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityConditionV1" } }
         }
       },
@@ -182,7 +210,7 @@
         "required": ["configurationVersion", "algorithm", "parameters"],
         "properties": {
           "configurationVersion": { "type": "string", "enum": ["push-deterministic-evaluator-v1"] },
-          "algorithm": { "type": "string", "enum": ["AGE_MARKER_ABSENT", "MAX_EMOJI_COUNT", "EMOJI_SPACING", "FLAG_EMOJI_ABSENT", "KEYCAP_DIGIT_ABSENT", "QUESTION_MARK_ABSENT", "RAW_EXTERNAL_LINK_ABSENT", "DESCRIPTION_NOT_SHORTER_THAN_TITLE", "TITLE_CODE_POINT_LIMIT", "DESCRIPTION_CODE_POINT_LINEAR_LIMIT"] },
+          "algorithm": { "type": "string", "enum": ["AGE_MARKER_ABSENT", "MAX_EMOJI_COUNT", "EMOJI_SPACING", "FLAG_EMOJI_ABSENT", "KEYCAP_DIGIT_ABSENT", "QUESTION_MARK_ABSENT", "RAW_EXTERNAL_LINK_ABSENT", "DESCRIPTION_NOT_SHORTER_THAN_TITLE", "TITLE_CODE_POINT_LIMIT", "DESCRIPTION_CODE_POINT_LINEAR_LIMIT", "REFERENCE_CANONICAL_VALUE_FRACTION", "REFERENCE_UNQUOTED_MENTION_FRACTION", "DISCOUNT_CTA_FRACTION", "DISCOUNT_DIGIT_FRACTION", "DISCOUNT_TITLE_FRACTION", "REFERENCE_REPLACEMENT_FRACTION", "EMOJI_REFERENCE_COMPATIBILITY_FRACTION", "EMOJI_REFERENCE_PROHIBITION_FRACTION", "EXCLAMATION_CONTEXT_FRACTION", "HOLIDAY_DIRECT_MENTION_FRACTION", "SMALL_NUMBER_WORD_FRACTION", "LARGE_NUMBER_DIGIT_FRACTION", "OWN_BRAND_NAMING_FRACTION", "TITLE_PREFIX_STOP_WORD_FRACTION", "POLITE_SECOND_PERSON_FRACTION", "REFERENCE_PROHIBITION_FRACTION", "SUPERLATIVE_SUPPORT_FRACTION", "WORD_REPETITION_FRACTION", "POSITIONING_DELIVERY_FRACTION", "COURIER_NAMING_FRACTION", "DARKSTORE_TERMINOLOGY_FRACTION", "TYPOGRAPHIC_QUOTES_FRACTION", "PUNCTUATION_SPACING_FRACTION", "DASH_HYPHEN_FRACTION", "ORDINAL_NUMBER_FORMAT_FRACTION", "MONEY_FORMAT_FRACTION"] },
           "parameters": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 10000 } }
         }
       },
@@ -191,7 +219,7 @@
         "required": ["name", "source", "required"],
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-          "source": { "type": "string", "enum": ["TITLE", "DESCRIPTION", "LOCALE", "CAMPAIGN_TYPE", "CAMPAIGN_CONTEXT", "PROJECT_REFERENCE"] },
+          "source": { "type": "string", "enum": ["TITLE", "DESCRIPTION", "INSIGHT_TITLE", "INSIGHT_DESCRIPTION", "CAMPAIGN_CONTEXT", "PROJECT_REFERENCE"] },
           "required": { "type": "boolean" },
           "referenceType": {
             "type": "string",
@@ -202,6 +230,32 @@
             "type": "string",
             "format": "uuid",
             "description": "Exact immutable published dictionary version. Required only when source is PROJECT_REFERENCE; absent for every other source."
+          },
+          "inputSchemaVersion": {
+            "type": "string",
+            "enum": ["push-campaign-context-v2"],
+            "description": "Versioned JSON schema. Allowed only when source is CAMPAIGN_CONTEXT."
+          },
+          "requiredJsonPointers": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^/(?:[a-z][A-Za-z0-9]*)(?:/[a-z][A-Za-z0-9]*)*$",
+              "maxLength": 160
+            },
+            "description": "Required values inside the typed campaign context. Allowed only when source is CAMPAIGN_CONTEXT."
+          },
+          "referenceEntryIds": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Exact entries selected from the pinned PROJECT_REFERENCE version."
           }
         }
       },

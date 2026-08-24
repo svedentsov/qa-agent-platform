@@ -1,0 +1,2289 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "QA Agent Platform Push Evaluator Quality API",
+    "version": "0.1.0",
+    "description": "Approval-grade evaluator quality dynamics, comparison, evidence and annotation contracts. This early contract is intentionally additive and does not change existing Push Quality V1 semantics.",
+    "x-push-evaluator-quality-contract-version": 1
+  },
+  "security": [{ "sessionCookie": [] }, { "bearerAuth": [] }],
+  "tags": [
+    { "name": "Push Evaluator Quality" },
+    { "name": "Push Evaluator Quality Commands" },
+    { "name": "Push Quality Annotation" }
+  ],
+  "paths": {
+    "/api/v1/projects/{projectId}/push-quality/evaluator-quality/capabilities": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityCapabilitiesV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" }
+        ],
+        "responses": {
+          "200": { "description": "Server-authoritative runtime feature and action capabilities.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/evaluator-quality/matrix": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityMatrixV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/SnapshotToken" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "windowDays", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 365, "default": 30 } },
+          { "name": "runScope", "in": "query", "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityRunScopeV1" } },
+          { "name": "metric", "in": "query", "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityMatrixMetricV1" } },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 160 } },
+          { "name": "changesOnly", "in": "query", "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": {
+          "200": { "description": "A server-authoritative evaluator by operational audit-run snapshot.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityMatrixV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityDetailV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "name": "windowDays", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 365, "default": 30 } },
+          { "name": "runScope", "in": "query", "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityRunScopeV1" } },
+          { "name": "metric", "in": "query", "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" } }
+        ],
+        "responses": {
+          "200": { "description": "Canonical evaluator quality overview.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityDetailV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-policies": {
+      "get": {
+        "operationId": "listPushEvaluatorQualityPoliciesV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" }
+        ],
+        "responses": {
+          "200": { "description": "Immutable policy version history.", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyVersionV1" } } } } },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "operationId": "createPushEvaluatorQualityPolicyDraftV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyDraftV1" } } } },
+        "responses": {
+          "201": { "description": "Immutable policy draft created.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyVersionV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-policies/{version}/publish": {
+      "post": {
+        "operationId": "publishPushEvaluatorQualityPolicyV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "name": "version", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "responses": {
+          "200": { "description": "Policy published; the previous active policy is retired atomically.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyVersionV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons": {
+      "get": {
+        "operationId": "listPushEvaluatorQualityComparisonsV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": { "description": "Immutable comparison history.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonPageV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "operationId": "createPushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePushEvaluatorQualityComparisonRequestV1" } } } },
+        "responses": {
+          "202": { "description": "Comparison slots reserved and work accepted.", "headers": { "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonAcceptedV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/preflight": {
+      "post": {
+        "operationId": "preflightPushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityPreflightRequestV1" } } } },
+        "responses": {
+          "200": { "description": "Resolved immutable resources without launching work.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityPreflightV1" } } } },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/{comparisonId}": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "$ref": "#/components/parameters/ComparisonId" }
+        ],
+        "responses": {
+          "200": { "description": "Canonical immutable comparison detail.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/{comparisonId}/items": {
+      "get": {
+        "operationId": "listPushEvaluatorQualityComparisonItemsV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/EvaluatorCode" },
+          { "$ref": "#/components/parameters/ComparisonId" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "transition", "in": "query", "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityTransitionV1" } }
+        ],
+        "responses": {
+          "200": { "description": "Oracle-aware or redacted evidence page selected by server capability.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonItemPageV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/{comparisonId}/cancel": {
+      "post": {
+        "operationId": "cancelPushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/EvaluatorCode" }, { "$ref": "#/components/parameters/ComparisonId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/CorrelationId" }],
+        "responses": { "202": { "description": "Cancellation accepted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonLifecycleAcceptedV1" } } } }, "409": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/{comparisonId}/retry": {
+      "post": {
+        "operationId": "retryPushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/EvaluatorCode" }, { "$ref": "#/components/parameters/ComparisonId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/CorrelationId" }],
+        "responses": { "202": { "description": "Retry accepted for incomplete slots only.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonLifecycleAcceptedV1" } } } }, "409": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-comparisons/{comparisonId}/decisions": {
+      "post": {
+        "operationId": "decidePushEvaluatorQualityComparisonV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/EvaluatorCode" }, { "$ref": "#/components/parameters/ComparisonId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityDecisionRequestV1" } } } },
+        "responses": {
+          "201": { "description": "Human verdict event committed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityDecisionCommittedV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-baselines/head": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityBaselineHeadV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/EvaluatorCode" }],
+        "responses": {
+          "200": { "description": "Current approved and golden baseline head with its CAS revision.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityBaselineHeadV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/quality-baselines/golden-events": {
+      "post": {
+        "operationId": "changePushEvaluatorQualityGoldenBaselineV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/EvaluatorCode" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityGoldenEventRequestV1" } } } },
+        "responses": {
+          "200": { "description": "Golden baseline head changed atomically.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityBaselineHeadV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs": {
+      "post": {
+        "operationId": "createPushQualityGoldenProgramDraftV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreatePushQualityGoldenProgramDraftRequestV1" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact Golden DRAFT command.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenProgramDraftV1" } } } },
+          "201": { "description": "Golden DRAFT and its exact evaluator-plan snapshot were created atomically.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenProgramDraftV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/preflight": {
+      "get": {
+        "operationId": "getPushQualityGoldenProgramPreflightV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "name": "profilePublicationId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Read-only fail-closed readiness for one all-LLM Golden program.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenPreflightV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/eligible-participants": {
+      "get": {
+        "operationId": "listPushQualityGoldenEligibleParticipantsV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" }
+        ],
+        "responses": {
+          "200": { "description": "Active human project members eligible for at least one Golden workflow role; the current curator is excluded.", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenEligibleParticipantV1" } } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/quality-policies/plan": {
+      "get": {
+        "operationId": "getPushQualityGoldenPolicyPlanV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "name": "profilePublicationId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Read-only exact recommendation set for all active LLM evaluator quality policies.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenPolicyPlanV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/quality-policies/publish": {
+      "post": {
+        "operationId": "publishPushQualityGoldenPoliciesV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PublishPushQualityGoldenPoliciesRequestV1" } } }
+        },
+        "responses": {
+          "200": { "description": "All missing or stale all-LLM policies were published atomically, or the exact command was replayed.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenPolicyPublicationV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/participants": {
+      "post": {
+        "operationId": "assignPushQualityGoldenParticipantsV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AssignPushQualityGoldenParticipantsRequestV1" } } } },
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact four-person workflow roster.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenParticipantConfigurationV1" } } } },
+          "201": { "description": "Exactly four distinct active project members were assigned to Reviewer A, Reviewer B, adjudicator and QA lead.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenParticipantConfigurationV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/risk-decisions": {
+      "post": {
+        "operationId": "approvePushQualityGoldenRiskDecisionsV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovePushQualityGoldenRiskDecisionsRequestV1" } } } },
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact QA-lead risk decisions.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenRiskConfigurationV1" } } } },
+          "201": { "description": "The assigned QA lead recorded one human risk decision for every evaluator plan.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenRiskConfigurationV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/registry/freeze": {
+      "post": {
+        "operationId": "freezePushQualityGoldenRegistryV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact immutable registry freeze.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenRegistryV1" } } } },
+          "201": { "description": "Evaluator versions, four workflow participants, QA risk decisions and the independent-source cutoff were frozen atomically.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenRegistryV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/labeling/start": {
+      "post": {
+        "operationId": "startPushQualityGoldenProgramLabelingV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact Golden labeling start command.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenLabelingV1" } } } },
+          "201": { "description": "One closed labeling queue per evaluator and one unit per eligible Golden source were created atomically.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenLabelingV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/readiness/assess": {
+      "post": {
+        "operationId": "assessPushQualityGoldenReadinessV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact closed-wave readiness assessment.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReadinessV1" } } } },
+          "201": { "description": "Server-derived readiness for every evaluator and one common next-step recommendation were recorded atomically.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReadinessV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/labeling/expand": {
+      "post": {
+        "operationId": "expandPushQualityGoldenLabelingWaveV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact Golden wave expansion.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenWaveExpansionV1" } } } },
+          "201": { "description": "Exactly one common increment was added to every evaluator queue atomically.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenWaveExpansionV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-candidates": {
+      "post": {
+        "operationId": "materializePushQualityGoldenReleaseCandidateV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "Idempotent replay of the same immutable Golden release candidate.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseCandidateV1" } } } },
+          "201": { "description": "One immutable all-evaluator HELD_OUT candidate was materialized from the exact READY closed wave; it remains pending the separate QA-lead verdict.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseCandidateV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-status": {
+      "get": {
+        "operationId": "getPushQualityGoldenReleaseStatusV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" }
+        ],
+        "responses": {
+          "200": { "description": "Server-authoritative Golden program, system recommendation, immutable candidate and separate QA-lead verdict.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseStatusV1" } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-candidates/{candidateId}/decision": {
+      "post": {
+        "operationId": "decidePushQualityGoldenReleaseCandidateV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "name": "candidateId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseDecisionCommandV1" } } }
+        },
+        "responses": {
+          "200": { "description": "Idempotent replay of the same QA-lead verdict.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseDecisionV1" } } } },
+          "201": { "description": "The exact assigned QA lead approved or rejected the immutable candidate. Approval atomically records CLEAN evidence and publishes the program.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenReleaseDecisionV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus-imports": {
+      "post": {
+        "operationId": "importPushQualityGoldenCorpusV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/GoldenSourceCreatedAt" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact protected Golden corpus import.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenCorpusImportV1" } } } },
+          "201": { "description": "Encrypted Golden source artifacts, hash-only manifest and overlap queue committed atomically.", "headers": { "ETag": { "schema": { "type": "string" } }, "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenCorpusImportV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "413": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus-attestations": {
+      "post": {
+        "operationId": "attestPushQualityGoldenCorpusV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttestPushQualityGoldenCorpusRequestV1" } } } },
+        "responses": {
+          "200": { "description": "Idempotent replay of the exact curator corpus attestation.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenCorpusAttestationV1" } } } },
+          "201": { "description": "Append-only CLEAN or CONTAMINATED corpus evidence was recorded by the curator.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenCorpusAttestationV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus/freeze": {
+      "post": {
+        "operationId": "freezePushQualityGoldenCorpusV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "responses": {
+          "200": { "description": "The exact eligible corpus was frozen, or the same command was replayed.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenFrozenCorpusV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "428": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/overlap-candidates": {
+      "get": {
+        "operationId": "listPushQualityGoldenOverlapCandidatesV1",
+        "tags": ["Push Evaluator Quality"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "name": "pendingOnly", "in": "query", "schema": { "type": "boolean", "default": true } }
+        ],
+        "responses": {
+          "200": { "description": "Hash-only near-match review queue; raw Golden content is never returned.", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenOverlapCandidateV1" } } } } },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/overlap-candidates/{candidateId}/decision": {
+      "post": {
+        "operationId": "reviewPushQualityGoldenOverlapCandidateV1",
+        "tags": ["Push Evaluator Quality Commands"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/GoldenProgramId" },
+          { "$ref": "#/components/parameters/GoldenOverlapCandidateId" },
+          { "$ref": "#/components/parameters/IfMatch" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReviewPushQualityGoldenOverlapCandidateRequestV1" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Append-only near-match decision committed and source/program eligibility recalculated.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityGoldenOverlapDecisionV1" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "403": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "412": { "$ref": "#/components/responses/Problem" },
+          "503": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-pilots": {
+      "get": {
+        "operationId": "listPushEvaluatorQualityAnnotationPilotsV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "name": "evaluatorCode", "in": "query", "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" } }
+        ],
+        "responses": {
+          "200": { "description": "Server-authoritative annotation pilot history.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityAnnotationPilotPageV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "operationId": "createPushEvaluatorQualityAnnotationPilotV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/CorrelationId" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePushEvaluatorQualityAnnotationPilotRequestV1" } } } },
+        "responses": {
+          "202": { "description": "Exact calibration replay slots reserved; poll the returned resource until READY.", "headers": { "Location": { "schema": { "type": "string" } }, "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityAnnotationPilotV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-pilots/{pilotSnapshotId}": {
+      "get": {
+        "operationId": "getPushEvaluatorQualityAnnotationPilotV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/PilotSnapshotId" }
+        ],
+        "responses": {
+          "200": { "description": "Immutable pilot lineage and READY sample-size snapshot when available.", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityAnnotationPilotV1" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches": {
+      "get": {
+        "operationId": "listPushQualityAnnotationBatchesV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/Cursor" }, { "$ref": "#/components/parameters/Limit" }],
+        "responses": { "200": { "description": "Annotation batch catalog.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchPageV1" } } } } }
+      },
+      "post": {
+        "operationId": "createPushQualityAnnotationBatchV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePushQualityAnnotationBatchRequestV1" } } } },
+        "responses": { "201": { "description": "Draft annotation batch created.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } } } } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches/{batchId}/freeze": {
+      "post": {
+        "operationId": "freezePushQualityAnnotationBatchV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/BatchId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FreezePushQualityAnnotationBatchRequestV1" } } } },
+        "responses": { "200": { "description": "Full immutable frame frozen and exact evaluator screening runs reserved. The batch remains SCREENING until all runs complete; predictions are never exposed to annotators.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } } } }, "409": { "$ref": "#/components/responses/Problem" }, "422": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches/{batchId}/screening/reconcile": {
+      "post": {
+        "operationId": "reconcilePushQualityAnnotationScreeningV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/BatchId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Screening state refreshed. Once every exact run completes, a deterministic probability sample is selected and the batch enters LABELING.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches/{batchId}/corrections": {
+      "post": {
+        "operationId": "createPushQualityAnnotationCorrectionV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/BatchId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePushQualityAnnotationCorrectionRequestV1" } } } },
+        "responses": {
+          "201": { "description": "New blind correction batch linked to immutable published evidence.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } } } },
+          "409": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches/{batchId}/publish-revision": {
+      "post": {
+        "operationId": "publishPushQualityAnnotationRevisionV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/BatchId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Immutable adjudicated production-monitoring revision published.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } } } }, "409": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-batches/{batchId}/assignments/me": {
+      "get": {
+        "operationId": "getMyPushQualityAnnotationAssignmentV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/BatchId" }, { "name": "mode", "in": "query", "schema": { "type": "string", "enum": ["REVIEWER", "ADJUDICATOR"], "default": "REVIEWER" } }],
+        "responses": { "200": { "description": "Blind reviewer or adjudicator assignment.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationAssignmentV1" } } } }, "404": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-units/{annotationUnitId}/votes": {
+      "post": {
+        "operationId": "submitPushQualityAnnotationVoteV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/AnnotationUnitId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/IfMatch" }, { "$ref": "#/components/parameters/AssignmentLease" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationVoteRequestV1" } } } },
+        "responses": { "201": { "description": "Blind independent vote committed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationVoteResultV1" } } } }, "409": { "$ref": "#/components/responses/Problem" }, "412": { "$ref": "#/components/responses/Problem" } }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-quality/annotation-units/{annotationUnitId}/adjudication": {
+      "post": {
+        "operationId": "adjudicatePushQualityAnnotationUnitV1",
+        "tags": ["Push Quality Annotation"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }, { "$ref": "#/components/parameters/AnnotationUnitId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/IfMatch" }, { "$ref": "#/components/parameters/AssignmentLease" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationVoteRequestV1" } } } },
+        "responses": { "201": { "description": "Adjudication committed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityAnnotationVoteResultV1" } } } }, "409": { "$ref": "#/components/responses/Problem" }, "412": { "$ref": "#/components/responses/Problem" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "JSESSIONID" },
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "ProjectId": { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "EvaluatorCode": { "name": "evaluatorCode", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,119}$" } },
+      "ComparisonId": { "name": "comparisonId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "GoldenProgramId": { "name": "programId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "GoldenOverlapCandidateId": { "name": "candidateId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "PilotSnapshotId": { "name": "pilotSnapshotId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "BatchId": { "name": "batchId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "AnnotationUnitId": { "name": "annotationUnitId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "Cursor": { "name": "cursor", "in": "query", "schema": { "type": "string", "maxLength": 512 } },
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+      "SnapshotToken": { "name": "snapshotToken", "in": "query", "schema": { "type": "string", "maxLength": 512 } },
+      "IdempotencyKey": { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 16, "maxLength": 128 } },
+      "CorrelationId": { "name": "X-Correlation-Id", "in": "header", "required": false, "schema": { "type": "string", "format": "uuid" } },
+      "GoldenSourceCreatedAt": { "name": "X-Golden-Source-Created-At", "in": "header", "required": true, "schema": { "type": "string", "format": "date-time" } },
+      "IfMatch": { "name": "If-Match", "in": "header", "required": true, "schema": { "type": "string" } },
+      "AssignmentLease": { "name": "X-Assignment-Lease", "in": "header", "required": true, "schema": { "type": "string", "minLength": 32, "maxLength": 128 } }
+    },
+    "responses": {
+      "Problem": { "description": "RFC 7807 problem detail.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorQualityProblemV1" } } } }
+    },
+    "schemas": {
+      "PushEvaluatorQualityProblemV1": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["type", "title", "status"],
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string", "nullable": true },
+          "code": { "type": "string", "nullable": true },
+          "correlationId": { "type": "string", "nullable": true }
+        }
+      },
+      "PushQualityGoldenProfilePublicationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "profileId", "profileVersion", "executionPlanDigest", "bindingCount", "bindings", "publishedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "profileId": { "type": "string", "format": "uuid" },
+          "profileVersion": { "type": "integer", "format": "int64", "minimum": 1 },
+          "executionPlanDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bindingCount": { "type": "integer", "minimum": 1 },
+          "bindings": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "publishedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushQualityGoldenParticipantReadinessV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["activeHumanMembers", "annotators", "adjudicators", "qaLeads", "goldenCurators", "distinctWorkflowTeamAvailable", "independentCuratorAvailable"],
+        "properties": {
+          "activeHumanMembers": { "type": "integer", "minimum": 0 },
+          "annotators": { "type": "integer", "minimum": 0 },
+          "adjudicators": { "type": "integer", "minimum": 0 },
+          "qaLeads": { "type": "integer", "minimum": 0 },
+          "goldenCurators": { "type": "integer", "minimum": 0 },
+          "distinctWorkflowTeamAvailable": { "type": "boolean" },
+          "independentCuratorAvailable": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenEligibleParticipantV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["membershipId", "userId", "username", "displayName", "canAnnotate", "canAdjudicate", "canApprove"],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "username": { "type": "string", "minLength": 1 },
+          "displayName": { "type": "string", "minLength": 1 },
+          "canAnnotate": { "type": "boolean" },
+          "canAdjudicate": { "type": "boolean" },
+          "canApprove": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenExistingEvidenceV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["heldOutRevisions", "cleanHeldOutRevisions", "evaluatorCodesWithHeldOutOracle"],
+        "properties": {
+          "heldOutRevisions": { "type": "integer", "minimum": 0 },
+          "cleanHeldOutRevisions": { "type": "integer", "minimum": 0 },
+          "evaluatorCodesWithHeldOutOracle": { "type": "integer", "minimum": 0 },
+          "latestProgramId": { "type": "string", "format": "uuid", "nullable": true },
+          "latestProgramStatus": { "type": "string", "nullable": true },
+          "latestProgramSourceItems": { "type": "integer", "minimum": 1, "nullable": true },
+          "latestProgramUpdatedAt": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "PushQualityGoldenSamplePolicyV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["initialTargetPerEvaluator", "targetIncrement", "maximumTargetPerEvaluator", "minimumOraclePositive", "minimumOracleNegative", "minimumSliceSize", "minimumAgreementAlpha", "maximumAgreementCiHalfWidth"],
+        "properties": {
+          "initialTargetPerEvaluator": { "type": "integer", "minimum": 120 },
+          "targetIncrement": { "type": "integer", "minimum": 1 },
+          "maximumTargetPerEvaluator": { "type": "integer", "minimum": 120 },
+          "minimumOraclePositive": { "type": "integer", "minimum": 1 },
+          "minimumOracleNegative": { "type": "integer", "minimum": 1 },
+          "minimumSliceSize": { "type": "integer", "minimum": 1 },
+          "minimumAgreementAlpha": { "type": "number", "minimum": 0, "maximum": 1 },
+          "maximumAgreementCiHalfWidth": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+        }
+      },
+      "PushQualityGoldenPolicyStandardV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "numericPassThreshold", "coverageFloor", "decisionCoverageFloor", "abstainRateCeiling", "anyCoverageDropBlocks", "minimumPositiveExamples", "minimumNegativeExamples", "confidenceLevel", "maximumCiHalfWidth", "bootstrapReplications", "hardTechnicalLimits"],
+        "properties": {
+          "version": { "type": "string", "enum": ["push-quality-all-llm-policy-v1"] },
+          "numericPassThreshold": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "coverageFloor": { "type": "number", "minimum": 0, "maximum": 1 },
+          "decisionCoverageFloor": { "type": "number", "minimum": 0, "maximum": 1 },
+          "abstainRateCeiling": { "type": "number", "minimum": 0, "maximum": 1 },
+          "anyCoverageDropBlocks": { "type": "boolean" },
+          "minimumPositiveExamples": { "type": "integer", "minimum": 1 },
+          "minimumNegativeExamples": { "type": "integer", "minimum": 1 },
+          "confidenceLevel": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "maximumCiHalfWidth": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "bootstrapReplications": { "type": "integer", "minimum": 100 },
+          "hardTechnicalLimits": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } }
+        }
+      },
+      "PushQualityGoldenPolicyRecommendationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorCode", "label", "familyCode", "evaluatorVersionId", "evaluatorVersionNumber", "riskMode", "primaryMetric", "guardMetrics", "action", "recommendedPolicyContentHash"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "label": { "type": "string" },
+          "familyCode": { "type": "string" },
+          "evaluatorVersionId": { "type": "string", "format": "uuid" },
+          "evaluatorVersionNumber": { "type": "integer", "minimum": 1 },
+          "riskMode": { "type": "string", "enum": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"] },
+          "primaryMetric": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "guardMetrics": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" }, "uniqueItems": true },
+          "action": { "type": "string", "enum": ["CREATE", "REPLACE", "KEEP"] },
+          "currentPolicyVersionId": { "type": "string", "format": "uuid", "nullable": true },
+          "currentPolicyContentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true },
+          "recommendedPolicyContentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      },
+      "PushQualityGoldenPolicyPlanV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "projectId", "profilePublicationId", "activeCatalogDigest", "policySetHash", "evaluatorCount", "currentPolicyCount", "createCount", "replaceCount", "keepCount", "riskModeCounts", "standard", "recommendations", "generatedAt"],
+        "properties": {
+          "status": { "type": "string", "enum": ["READY_TO_PUBLISH"] },
+          "projectId": { "type": "string", "format": "uuid" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "activeCatalogDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "policySetHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "currentPolicyCount": { "type": "integer", "minimum": 0 },
+          "createCount": { "type": "integer", "minimum": 0 },
+          "replaceCount": { "type": "integer", "minimum": 0 },
+          "keepCount": { "type": "integer", "minimum": 0 },
+          "riskModeCounts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"],
+            "properties": {
+              "BALANCED": { "type": "integer", "minimum": 0 },
+              "FN_SENSITIVE": { "type": "integer", "minimum": 0 },
+              "FP_SENSITIVE": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "standard": { "$ref": "#/components/schemas/PushQualityGoldenPolicyStandardV1" },
+          "recommendations": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenPolicyRecommendationV1" } },
+          "generatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PublishPushQualityGoldenPoliciesRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["profilePublicationId", "confirmation"],
+        "properties": {
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "confirmation": { "type": "string", "enum": ["PUBLISH_RECOMMENDED_QUALITY_POLICIES"] }
+        }
+      },
+      "PushQualityGoldenPolicyPublicationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["projectId", "profilePublicationId", "activeCatalogDigest", "policySetHash", "evaluatorCount", "createdCount", "replacedCount", "unchangedCount", "publishedNowCount", "publishedPolicyVersionIds", "publishedAt", "idempotentReplay"],
+        "properties": {
+          "projectId": { "type": "string", "format": "uuid" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "activeCatalogDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "policySetHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "createdCount": { "type": "integer", "minimum": 0 },
+          "replacedCount": { "type": "integer", "minimum": 0 },
+          "unchangedCount": { "type": "integer", "minimum": 0 },
+          "publishedNowCount": { "type": "integer", "minimum": 0 },
+          "publishedPolicyVersionIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenEvaluatorPreflightV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorCode", "label", "familyCode", "currentVersionId", "currentVersionNumber", "profileBindingExact", "publishedPolicyAvailable", "existingAdjudicatedItems", "plannedTargetItems", "requiredNewItems", "systemRiskRecommendation"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "label": { "type": "string" },
+          "familyCode": { "type": "string" },
+          "currentVersionId": { "type": "string", "format": "uuid" },
+          "currentVersionNumber": { "type": "integer", "minimum": 1 },
+          "productionVersionId": { "type": "string", "format": "uuid", "nullable": true },
+          "productionVersionNumber": { "type": "integer", "minimum": 1, "nullable": true },
+          "contentDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true },
+          "promptDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true },
+          "missingContextOutcome": { "type": "string", "nullable": true },
+          "profileBinding": { "type": "object", "additionalProperties": true, "nullable": true },
+          "profileBindingExact": { "type": "boolean" },
+          "publishedPolicyAvailable": { "type": "boolean" },
+          "existingAdjudicatedItems": { "type": "integer", "minimum": 0 },
+          "plannedTargetItems": { "type": "integer", "minimum": 120 },
+          "requiredNewItems": { "type": "integer", "minimum": 0 },
+          "systemRiskRecommendation": { "type": "string", "enum": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"] }
+        }
+      },
+      "PushQualityGoldenBlockerV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "evaluatorCodes"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "message": { "type": "string" },
+          "evaluatorCodes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "CreatePushQualityGoldenProgramDraftRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["profilePublicationId"],
+        "properties": {
+          "profilePublicationId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PushQualityGoldenProgramDraftV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "profilePublicationId", "status", "evaluatorPlanCount", "activeCatalogDigest", "executionPlanDigest", "requestFingerprint", "aggregateRevision", "createdAt", "idempotentReplay", "location"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["DRAFT"] },
+          "evaluatorPlanCount": { "type": "integer", "minimum": 1 },
+          "activeCatalogDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "executionPlanDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "requestFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" },
+          "location": { "type": "string" }
+        }
+      },
+      "PushQualityGoldenParticipantAssignmentV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["membershipId", "userId", "role", "assignmentReason"],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "role": { "type": "string", "enum": ["REVIEWER_A", "REVIEWER_B", "ADJUDICATOR", "QA_LEAD"] },
+          "assignmentReason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      },
+      "AssignPushQualityGoldenParticipantsRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["participants"],
+        "properties": {
+          "participants": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/components/schemas/PushQualityGoldenParticipantAssignmentV1" } }
+        }
+      },
+      "PushQualityGoldenParticipantConfigurationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "status", "participantCount", "aggregateRevision", "updatedAt", "idempotentReplay"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["DRAFT"] },
+          "participantCount": { "type": "integer", "minimum": 4, "maximum": 4 },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenRiskDecisionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorCode", "qaRiskMode", "rationale"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "qaRiskMode": { "type": "string", "enum": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"] },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "ApprovePushQualityGoldenRiskDecisionsRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decisions"],
+        "properties": {
+          "decisions": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushQualityGoldenRiskDecisionV1" } }
+        }
+      },
+      "PushQualityGoldenRiskConfigurationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "status", "riskDecisionCount", "aggregateRevision", "updatedAt", "idempotentReplay"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["DRAFT"] },
+          "riskDecisionCount": { "type": "integer", "minimum": 1 },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenRegistryV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "status", "registryHash", "evaluatorPlanCount", "participantCount", "riskDecisionCount", "sourceCutoffAt", "aggregateRevision", "updatedAt", "idempotentReplay"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["REGISTRY_FROZEN"] },
+          "registryHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "evaluatorPlanCount": { "type": "integer", "minimum": 1 },
+          "participantCount": { "type": "integer", "minimum": 4, "maximum": 4 },
+          "riskDecisionCount": { "type": "integer", "minimum": 1 },
+          "sourceCutoffAt": { "type": "string", "format": "date-time" },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenLabelingV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "status", "evaluatorPlanCount", "annotationBatchCount", "sourceItemCount", "annotationUnitCount", "aggregateRevision", "updatedAt", "idempotentReplay", "location"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["LABELING"] },
+          "evaluatorPlanCount": { "type": "integer", "minimum": 1 },
+          "annotationBatchCount": { "type": "integer", "minimum": 1 },
+          "sourceItemCount": { "type": "integer", "minimum": 1 },
+          "annotationUnitCount": { "type": "integer", "minimum": 1 },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" },
+          "location": { "type": "string" }
+        }
+      },
+      "PushQualityGoldenReadinessV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["programId", "projectId", "status", "evaluatorCount", "readyCount", "insufficientCount", "currentTarget", "recommendation", "aggregateRevision", "assessedAt", "idempotentReplay"],
+        "properties": {
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["LABELING", "READY_TO_PUBLISH"] },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "readyCount": { "type": "integer", "minimum": 0 },
+          "insufficientCount": { "type": "integer", "minimum": 0 },
+          "currentTarget": { "type": "integer", "minimum": 120 },
+          "nextTarget": { "type": "integer", "minimum": 120, "nullable": true },
+          "recommendation": { "type": "string", "enum": ["READY_TO_PUBLISH", "EXPAND_BY_60", "NEW_CORPUS_REQUIRED", "MAXIMUM_REACHED"] },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "assessedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenWaveExpansionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["programId", "projectId", "status", "evaluatorCount", "previousTarget", "expandedTarget", "addedUnits", "aggregateRevision", "expandedAt", "idempotentReplay"],
+        "properties": {
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["LABELING"] },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "previousTarget": { "type": "integer", "minimum": 120 },
+          "expandedTarget": { "type": "integer", "minimum": 120 },
+          "addedUnits": { "type": "integer", "minimum": 1 },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "expandedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenReleaseCandidateV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidateId", "programId", "projectId", "datasetId", "revisionId", "status", "itemCount", "evaluatorCount", "revisionContentHash", "releaseHash", "programRevision", "materializedAt", "idempotentReplay"],
+        "properties": {
+          "candidateId": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "datasetId": { "type": "string", "format": "uuid" },
+          "revisionId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["PENDING_QA_DECISION", "APPROVED", "REJECTED"] },
+          "itemCount": { "type": "integer", "minimum": 1 },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "revisionContentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "releaseHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "materializedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenReleaseStatusV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["programId", "projectId", "status", "aggregateRevision", "evaluatorCount", "participantCount", "riskDecisionCount", "sourceItemCount", "pendingNearDuplicateCount", "overlapStatus", "contaminationStatus", "selectedItemCount"],
+        "properties": {
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["DRAFT", "REGISTRY_FROZEN", "CORPUS_FROZEN", "LABELING", "READY_TO_PUBLISH", "PUBLISHED", "CANCELLED"] },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "evaluatorCount": { "type": "integer", "minimum": 1 },
+          "participantCount": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "riskDecisionCount": { "type": "integer", "minimum": 0 },
+          "sourceItemCount": { "type": "integer", "minimum": 0 },
+          "pendingNearDuplicateCount": { "type": "integer", "minimum": 0 },
+          "overlapStatus": { "type": "string", "enum": ["PENDING", "PASS", "FAIL"] },
+          "contaminationStatus": { "type": "string", "enum": ["UNKNOWN", "CLEAN", "CONTAMINATED"] },
+          "contaminationAttestationId": { "type": "string", "format": "uuid", "nullable": true },
+          "contaminationAttestationStatus": { "type": "string", "enum": ["CLEAN", "CONTAMINATED"], "nullable": true },
+          "selectedItemCount": { "type": "integer", "minimum": 0 },
+          "systemRecommendation": { "type": "string", "enum": ["READY_TO_PUBLISH", "EXPAND_BY_60", "NEW_CORPUS_REQUIRED", "MAXIMUM_REACHED"], "nullable": true },
+          "candidateId": { "type": "string", "format": "uuid", "nullable": true },
+          "datasetId": { "type": "string", "format": "uuid", "nullable": true },
+          "revisionId": { "type": "string", "format": "uuid", "nullable": true },
+          "releaseHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true },
+          "qaLeadVerdict": { "type": "string", "enum": ["APPROVED", "REJECTED"], "nullable": true },
+          "decidedAt": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "PushQualityGoldenReleaseDecisionCommandV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "rationale"],
+        "properties": {
+          "verdict": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+          "rationale": { "type": "string", "minLength": 10, "maxLength": 2000 }
+        }
+      },
+      "PushQualityGoldenReleaseDecisionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decisionId", "candidateId", "programId", "projectId", "datasetId", "revisionId", "verdict", "systemRecommendation", "status", "releaseHash", "programRevision", "decidedAt", "idempotentReplay"],
+        "properties": {
+          "decisionId": { "type": "string", "format": "uuid" },
+          "candidateId": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "datasetId": { "type": "string", "format": "uuid" },
+          "revisionId": { "type": "string", "format": "uuid" },
+          "verdict": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+          "systemRecommendation": { "type": "string", "enum": ["READY_TO_PUBLISH"] },
+          "status": { "type": "string", "enum": ["PUBLISHED", "CANCELLED"] },
+          "releaseHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "decidedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenCorpusImportV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "programId", "projectId", "status", "artifactSha256", "rowCount", "eligibleCount", "pendingNearSourceCount", "nearCandidateCount", "importManifestHash", "programRevision", "importedAt", "idempotentReplay", "location"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["IMPORTED", "NEAR_REVIEW_REQUIRED"] },
+          "artifactSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "rowCount": { "type": "integer", "minimum": 1 },
+          "eligibleCount": { "type": "integer", "minimum": 0 },
+          "pendingNearSourceCount": { "type": "integer", "minimum": 0 },
+          "nearCandidateCount": { "type": "integer", "minimum": 0 },
+          "importManifestHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "importedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" },
+          "location": { "type": "string" }
+        }
+      },
+      "AttestPushQualityGoldenCorpusRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["targetStatus", "rationale", "evidence"],
+        "properties": {
+          "targetStatus": { "type": "string", "enum": ["CLEAN", "CONTAMINATED"] },
+          "reasonCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,159}$", "nullable": true },
+          "rationale": { "type": "string", "minLength": 10, "maxLength": 2000 },
+          "evidence": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "PushQualityGoldenCorpusAttestationV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "programId", "projectId", "eventSequence", "targetStatus", "evidenceHash", "programRevision", "occurredAt", "idempotentReplay"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "eventSequence": { "type": "integer", "format": "int64", "minimum": 1 },
+          "targetStatus": { "type": "string", "enum": ["CLEAN", "CONTAMINATED"] },
+          "reasonCode": { "type": "string", "nullable": true },
+          "evidenceHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenFrozenCorpusV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["programId", "projectId", "status", "sourceManifestHash", "sourceItemCount", "contaminationStatus", "contaminationAttestationId", "programRevision", "frozenAt", "idempotentReplay"],
+        "properties": {
+          "programId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["CORPUS_FROZEN"] },
+          "sourceManifestHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "sourceItemCount": { "type": "integer", "minimum": 1 },
+          "contaminationStatus": { "type": "string", "enum": ["CLEAN"] },
+          "contaminationAttestationId": { "type": "string", "format": "uuid" },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "frozenAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenOverlapCandidateV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "programId", "sourceItemId", "sourceOrdinal", "sourceKey", "candidateScope", "candidateKey", "candidateHash", "similarity", "status", "revision", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "sourceItemId": { "type": "string", "format": "uuid" },
+          "sourceOrdinal": { "type": "integer", "minimum": 1 },
+          "sourceKey": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "candidateScope": { "type": "string", "enum": ["WORK_SYSTEM", "EXISTING_DATASET", "PRODUCTION_RUN", "OTHER_GOLDEN_CORPUS", "IMPORT_CORPUS"] },
+          "candidateKey": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "candidateHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "similarity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "status": { "type": "string", "enum": ["PENDING", "REVIEWED"] },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ReviewPushQualityGoldenOverlapCandidateRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decision", "rationale"],
+        "properties": {
+          "decision": { "type": "string", "enum": ["ACCEPT_NOT_DUPLICATE", "EXCLUDE_DUPLICATE"] },
+          "rationale": { "type": "string", "minLength": 10, "maxLength": 2000 }
+        }
+      },
+      "PushQualityGoldenOverlapDecisionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidateId", "sourceItemId", "decision", "sourceEligibilityStatus", "remainingCandidatesForSource", "remainingSourcesForProgram", "candidateRevision", "programRevision", "reviewedAt", "idempotentReplay"],
+        "properties": {
+          "candidateId": { "type": "string", "format": "uuid" },
+          "sourceItemId": { "type": "string", "format": "uuid" },
+          "decision": { "type": "string", "enum": ["ACCEPT_NOT_DUPLICATE", "EXCLUDE_DUPLICATE"] },
+          "sourceEligibilityStatus": { "type": "string", "enum": ["ELIGIBLE", "EXCLUDED", "NEAR_REVIEW"] },
+          "remainingCandidatesForSource": { "type": "integer", "minimum": 0 },
+          "remainingSourcesForProgram": { "type": "integer", "minimum": 0 },
+          "candidateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "programRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "reviewedAt": { "type": "string", "format": "date-time" },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushQualityGoldenPreflightV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "draftStatus", "generatedAt", "profile", "activeCatalogDigest", "activeLlmEvaluatorCount", "exactProfileBindingCount", "publishedPolicyCount", "samplePolicy", "participants", "existingEvidence", "evaluators", "blockers", "draftBlockers"],
+        "properties": {
+          "status": { "type": "string", "enum": ["BLOCKED", "READY_TO_CREATE"] },
+          "draftStatus": { "type": "string", "enum": ["BLOCKED", "READY_TO_CREATE"] },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "profile": { "$ref": "#/components/schemas/PushQualityGoldenProfilePublicationV1" },
+          "activeCatalogDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "activeLlmEvaluatorCount": { "type": "integer", "minimum": 0 },
+          "exactProfileBindingCount": { "type": "integer", "minimum": 0 },
+          "publishedPolicyCount": { "type": "integer", "minimum": 0 },
+          "samplePolicy": { "$ref": "#/components/schemas/PushQualityGoldenSamplePolicyV1" },
+          "participants": { "$ref": "#/components/schemas/PushQualityGoldenParticipantReadinessV1" },
+          "existingEvidence": { "$ref": "#/components/schemas/PushQualityGoldenExistingEvidenceV1" },
+          "evaluators": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenEvaluatorPreflightV1" } },
+          "blockers": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenBlockerV1" } },
+          "draftBlockers": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityGoldenBlockerV1" } }
+        }
+      },
+      "PushEvaluatorQualityMetricStatusV1": { "type": "string", "enum": ["DEFINED", "UNDEFINED", "UNAVAILABLE", "INSUFFICIENT_EVIDENCE"] },
+      "PushEvaluatorQualityMetricCodeV1": { "type": "string", "enum": ["TRUE_POSITIVES", "FALSE_POSITIVES", "TRUE_NEGATIVES", "FALSE_NEGATIVES", "ABSTAINED", "ACCURACY", "PRECISION", "RECALL", "SPECIFICITY", "F1", "F_BETA", "FALSE_POSITIVE_RATE", "FALSE_NEGATIVE_RATE", "FALSE_DISCOVERY_RATE", "AGREEMENT", "MANUAL_AGREEMENT", "KRIPPENDORFF_ALPHA", "COVERAGE", "DECISION_COVERAGE", "ABSTAIN_RATE", "ERROR_RATE", "MISSING_RATE", "LATENCY_P50_MS", "LATENCY_P95_MS", "LATENCY_P99_MS", "LATENCY_TOTAL_MS", "INPUT_TOKENS", "OUTPUT_TOKENS", "CACHED_TOKENS", "REASONING_TOKENS", "TOTAL_TOKENS", "COST"] },
+      "PushEvaluatorQualityRunScopeV1": { "type": "string", "enum": ["batch", "all", "corrections"], "default": "batch" },
+      "PushEvaluatorQualityMatrixMetricV1": { "type": "string", "enum": ["OPERATIONAL_SCORE", "OPERATIONAL_DELTA", "COVERAGE", "ERROR_RATE"] },
+      "PushEvaluatorQualityRecommendationV1": { "type": "string", "enum": ["INITIAL_BASELINE_READY", "INCOMPARABLE", "LABEL_QUALITY_BLOCKED", "TECHNICAL_BLOCKED", "INSUFFICIENT_EVIDENCE", "QUALITY_BELOW_FLOOR", "REGRESSION_LIKELY", "IMPROVEMENT_LIKELY", "NO_MATERIAL_CHANGE", "INCONCLUSIVE_OR_MIXED"] },
+      "PushEvaluatorQualityComparisonStatusV1": { "type": "string", "enum": ["REQUESTED", "VALIDATING", "RUN_SLOTS_RESERVED", "EVIDENCE_RUNS_QUEUED", "EVIDENCE_RUNNING", "OBSERVATIONS_PROJECTING", "CALCULATING", "READY", "FAILED", "CANCELLED", "STALE"] },
+      "PushEvaluatorQualityComparisonTypeV1": { "type": "string", "enum": ["PAIR", "INITIAL_BASELINE"] },
+      "PushEvaluatorQualityComparisonPurposeV1": { "type": "string", "enum": ["APPROVAL", "EXPLORATORY"] },
+      "PushEvaluatorQualityBaselineModeV1": { "type": "string", "enum": ["PREVIOUS_APPROVED", "GOLDEN_VERSION", "MANUAL_RUN", "NONE"] },
+      "PushEvaluatorQualityHumanVerdictV1": { "type": "string", "enum": ["APPROVE", "REJECT", "NEEDS_MORE_EVIDENCE", "OVERRIDE_APPROVE", "OVERRIDE_REJECT", "REVOKE"] },
+      "PushEvaluatorQualitySourceV1": { "type": "string", "enum": ["GOLDEN", "PRODUCTION"] },
+      "PushEvaluatorQualityTransitionV1": { "type": "string", "enum": ["TRUE_POSITIVE", "FALSE_POSITIVE", "TRUE_NEGATIVE", "FALSE_NEGATIVE", "ABSTAINED", "REGRESSION", "IMPROVEMENT", "UNCHANGED_CORRECT", "UNCHANGED_INCORRECT", "MISSING", "ERROR"] },
+      "PushEvaluatorQualityClassificationV1": { "type": "string", "enum": ["TRUE_POSITIVE", "FALSE_POSITIVE", "TRUE_NEGATIVE", "FALSE_NEGATIVE", "ABSTAINED", "MISSING", "ERROR"] },
+      "PushEvaluatorQualityCostStatusV1": { "type": "string", "enum": ["EXACT", "ALLOCATED", "PARTIAL", "NOT_CONFIGURED", "UNAVAILABLE"] },
+      "PushEvaluatorQualityMetricEstimateV2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "status", "unit", "reasonCode", "sampleSize", "confidenceLevel", "ciMethod", "weighted"],
+        "properties": {
+          "code": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricStatusV1" },
+          "value": { "type": "number", "nullable": true },
+          "numerator": { "type": "number", "nullable": true },
+          "denominator": { "type": "number", "nullable": true },
+          "lowerBound": { "type": "number", "nullable": true },
+          "upperBound": { "type": "number", "nullable": true },
+          "unit": { "type": "string" },
+          "reasonCode": { "type": "string" },
+          "effectiveSampleSize": { "type": "number", "nullable": true, "description": "Statistically authoritative stratified-PSU Kish effective sample size used by the design-aware approval path; not an item-weight-only ESS." },
+          "sampleSize": { "type": "integer", "minimum": 0 },
+          "confidenceLevel": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "ciMethod": { "type": "string" },
+          "weighted": { "type": "boolean" }
+        }
+      },
+      "PushEvaluatorQualityCapabilitiesV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["canViewOracleRows", "canCreateComparison", "canCancelOrRetry", "canDecide", "canOverride", "canPinBaseline", "canAnnotate", "canAdjudicate", "canCurateGolden", "earlyUiEnabled", "fixtureModeAllowed", "readModelEnabled", "commandsEnabled", "canonicalRoutesEnabled", "reasonCodes"],
+        "properties": {
+          "canViewOracleRows": { "type": "boolean" },
+          "canCreateComparison": { "type": "boolean" },
+          "canCancelOrRetry": { "type": "boolean" },
+          "canDecide": { "type": "boolean" },
+          "canOverride": { "type": "boolean" },
+          "canPinBaseline": { "type": "boolean" },
+          "canAnnotate": { "type": "boolean" },
+          "canAdjudicate": { "type": "boolean" },
+          "canCurateGolden": { "type": "boolean", "description": "Allows the current human to materialize the exact server-approved Golden release candidate." },
+          "earlyUiEnabled": { "type": "boolean" },
+          "fixtureModeAllowed": { "type": "boolean" },
+          "readModelEnabled": { "type": "boolean" },
+          "commandsEnabled": { "type": "boolean" },
+          "canonicalRoutesEnabled": { "type": "boolean", "description": "Enables only route entries whose parity and telemetry gates were accepted." },
+          "reasonCodes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "PushEvaluatorQualityMetricThresholdV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric", "absoluteFloor", "regressionMargin", "improvementMargin", "equivalenceHalfWidth", "maximumCiHalfWidth", "minimumPositiveDenominator", "minimumNegativeDenominator"],
+        "properties": {
+          "metric": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "absoluteFloor": { "type": "number" },
+          "regressionMargin": { "type": "number", "minimum": 0 },
+          "improvementMargin": { "type": "number", "minimum": 0 },
+          "equivalenceHalfWidth": { "type": "number", "exclusiveMinimum": 0 },
+          "maximumCiHalfWidth": { "type": "number", "exclusiveMinimum": 0 },
+          "minimumPositiveDenominator": { "type": "integer", "minimum": 0 },
+          "minimumNegativeDenominator": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "PushEvaluatorQualityMandatorySliceFloorV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sliceCode", "sources", "metric", "threshold", "minimumDetectableDelta"],
+        "properties": {
+          "sliceCode": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$" },
+          "sources": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" } },
+          "metric": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "threshold": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricThresholdV1" },
+          "minimumDetectableDelta": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+        }
+      },
+      "PushEvaluatorQualityTechnicalPolicyV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["coverageFloor", "decisionCoverageFloor", "abstainRateCeiling", "allowedCoverageDrop", "allowedDecisionCoverageDrop", "allowedAbstainRateIncrease", "unexpectedMissingCeiling", "unexpectedErrorCeiling", "hardSlos", "costGateRequired"],
+        "properties": {
+          "coverageFloor": { "type": "number", "minimum": 0, "maximum": 1 },
+          "decisionCoverageFloor": { "type": "number", "minimum": 0, "maximum": 1 },
+          "abstainRateCeiling": { "type": "number", "minimum": 0, "maximum": 1 },
+          "allowedCoverageDrop": { "type": "number", "minimum": 0, "maximum": 1 },
+          "allowedDecisionCoverageDrop": { "type": "number", "minimum": 0, "maximum": 1 },
+          "allowedAbstainRateIncrease": { "type": "number", "minimum": 0, "maximum": 1 },
+          "unexpectedMissingCeiling": { "type": "integer", "minimum": 0 },
+          "unexpectedErrorCeiling": { "type": "integer", "minimum": 0 },
+          "hardSlos": { "type": "object", "additionalProperties": { "type": "number" } },
+          "costGateRequired": { "type": "boolean" }
+        }
+      },
+      "PushEvaluatorQualityStatisticalPolicyV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alpha", "confidenceLevel", "power", "bootstrapReplications", "deterministicSeed", "agreementAlphaLowerBound", "agreementMaximumCiHalfWidth", "minimumDetectableDeltas"],
+        "properties": {
+          "alpha": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "confidenceLevel": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "power": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "bootstrapReplications": { "type": "integer", "minimum": 100 },
+          "deterministicSeed": { "type": "integer", "format": "int64" },
+          "agreementAlphaLowerBound": { "type": "number" },
+          "agreementMaximumCiHalfWidth": { "type": "number", "exclusiveMinimum": 0 },
+          "minimumDetectableDeltas": { "type": "object", "additionalProperties": { "type": "number" } }
+        }
+      },
+      "PushEvaluatorQualityNumericOutcomeMappingV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["threshold", "belowThreshold", "atOrAboveThreshold"],
+        "properties": {
+          "threshold": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+          "belowThreshold": { "type": "string", "enum": ["POSITIVE", "NEGATIVE"] },
+          "atOrAboveThreshold": { "type": "string", "enum": ["POSITIVE", "NEGATIVE"] }
+        }
+      },
+      "PushEvaluatorQualityPolicyDraftV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["taskType", "riskMode", "primaryMetric", "guardMetrics", "requiredSources", "outcomeMapping", "thresholds", "technicalPolicy", "statisticalPolicy", "mandatorySliceFloors"],
+        "properties": {
+          "taskType": { "type": "string", "enum": ["BINARY", "MULTICLASS", "SCORE", "HYBRID"] },
+          "riskMode": { "type": "string", "enum": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"] },
+          "primaryMetric": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "guardMetrics": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" }, "uniqueItems": true },
+          "requiredSources": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" }, "uniqueItems": true },
+          "outcomeMapping": { "type": "object", "additionalProperties": { "type": "string" } },
+          "numericOutcomeMapping": { "$ref": "#/components/schemas/PushEvaluatorQualityNumericOutcomeMappingV1" },
+          "thresholds": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricThresholdV1" } },
+          "technicalPolicy": { "$ref": "#/components/schemas/PushEvaluatorQualityTechnicalPolicyV1" },
+          "statisticalPolicy": { "$ref": "#/components/schemas/PushEvaluatorQualityStatisticalPolicyV1" },
+          "mandatorySliceFloors": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMandatorySliceFloorV1" } }
+        }
+      },
+      "PushEvaluatorQualityPolicyVersionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "projectId", "evaluatorCode", "version", "status", "taskType", "riskMode", "primaryMetric", "policy", "contentHash", "authorId", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "evaluatorCode": { "type": "string" },
+          "version": { "type": "integer", "minimum": 1 },
+          "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "RETIRED"] },
+          "taskType": { "type": "string", "enum": ["BINARY", "MULTICLASS", "SCORE", "HYBRID"] },
+          "riskMode": { "type": "string", "enum": ["BALANCED", "FN_SENSITIVE", "FP_SENSITIVE"] },
+          "primaryMetric": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "policy": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyDraftV1" },
+          "contentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "authorId": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "publishedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "retiredAt": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityVersionRefV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["versionId", "version", "artifactDigest", "label"],
+        "properties": {
+          "versionId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "artifactDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "label": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityEvidenceRevisionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "revisionId", "manifestId", "populationFingerprint", "samplingFingerprint", "labelStatus", "labeledCount", "targetCount"],
+        "properties": {
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "revisionId": { "type": "string", "format": "uuid" },
+          "manifestId": { "type": "string", "format": "uuid" },
+          "populationFingerprint": { "type": "string" },
+          "samplingFingerprint": { "type": "string" },
+          "labelStatus": { "type": "string", "enum": ["READY", "IN_PROGRESS", "BLOCKED"] },
+          "labeledCount": { "type": "integer", "minimum": 0 },
+          "targetCount": { "type": "integer", "minimum": 1 },
+          "remainingCount": { "type": "integer", "minimum": 0 },
+          "effectiveSampleSize": { "type": "number", "nullable": true, "description": "Statistically authoritative stratified-PSU Kish effective sample size used by preflight and approval; not an item-weight-only ESS." }
+        }
+      },
+      "PushEvaluatorQualityTechnicalGateV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "status", "label", "reasonCode"],
+        "properties": {
+          "code": { "type": "string" },
+          "status": { "type": "string", "enum": ["PASS", "WARN", "BLOCK", "UNAVAILABLE"] },
+          "label": { "type": "string" },
+          "value": { "type": "number", "nullable": true },
+          "threshold": { "type": "number", "nullable": true },
+          "reasonCode": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityMetricDeltaV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "status", "reasonCode"],
+        "properties": {
+          "code": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricCodeV1" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricStatusV1" },
+          "value": { "type": "number", "nullable": true },
+          "lowerBound": { "type": "number", "nullable": true },
+          "upperBound": { "type": "number", "nullable": true },
+          "adjustedPValue": { "type": "number", "nullable": true },
+          "reasonCode": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityComparisonSliceV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "revision", "candidateMetrics", "baselineMetrics", "deltas", "technicalGates", "comparable"],
+        "properties": {
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "revision": { "$ref": "#/components/schemas/PushEvaluatorQualityEvidenceRevisionV1" },
+          "candidateMetrics": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricEstimateV2" } },
+          "baselineMetrics": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricEstimateV2" } },
+          "deltas": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricDeltaV1" } },
+          "technicalGates": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityTechnicalGateV1" } },
+          "comparable": { "type": "boolean" },
+          "comparabilityReasonCode": { "type": "string", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityDecisionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "rationale", "actor", "decidedAt", "eventId"],
+        "properties": {
+          "verdict": { "$ref": "#/components/schemas/PushEvaluatorQualityHumanVerdictV1" },
+          "rationale": { "type": "string" },
+          "actor": { "type": "string" },
+          "decidedAt": { "type": "string", "format": "date-time" },
+          "eventId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PushEvaluatorQualityComparisonSummaryV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["comparisonId", "type", "purpose", "status", "candidate", "policyVersionId", "createdAt", "projectionPending", "readModelVersion"],
+        "properties": {
+          "comparisonId": { "type": "string", "format": "uuid" },
+          "type": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonTypeV1" },
+          "purpose": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonPurposeV1" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonStatusV1" },
+          "baseline": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "candidate": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1" },
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "recommendation": { "$ref": "#/components/schemas/PushEvaluatorQualityRecommendationV1", "nullable": true },
+          "humanDecision": { "$ref": "#/components/schemas/PushEvaluatorQualityDecisionV1", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "contentHash": { "type": "string", "nullable": true },
+          "projectionPending": { "type": "boolean", "default": false },
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "failureCode": { "type": "string", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityComparisonV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["readModelVersion", "asOf", "evaluatorCode", "evaluatorName", "summary", "evidence", "capabilities", "reasonCodes", "costStatus", "policyVersionId", "policyVersion"],
+        "properties": {
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "asOf": { "type": "string", "format": "date-time" },
+          "evaluatorCode": { "type": "string" },
+          "evaluatorName": { "type": "string" },
+          "summary": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonSummaryV1" },
+          "evidence": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonSliceV1" } },
+          "capabilities": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" },
+          "reasonCodes": { "type": "array", "items": { "type": "string" } },
+          "costStatus": { "$ref": "#/components/schemas/PushEvaluatorQualityCostStatusV1" },
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "policyVersion": { "type": "integer", "minimum": 1 },
+          "metricSnapshotHash": { "type": "string", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityComparisonPageV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore", "readModelVersion", "totalItems", "capabilities"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonSummaryV1" } },
+          "nextCursor": { "type": "string", "nullable": true },
+          "hasMore": { "type": "boolean" },
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "totalItems": { "type": "integer", "minimum": 0 },
+          "capabilities": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" }
+        }
+      },
+      "PushEvaluatorQualityOperationalPointV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pointKind", "occurredAt", "operationalRunId", "score", "coverage", "technicalState", "comparable", "comparabilitySegmentId", "evaluatorVersionId"],
+        "properties": {
+          "pointKind": { "type": "string", "enum": ["OPERATIONAL"] },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "operationalRunId": { "type": "string", "format": "uuid" },
+          "score": { "type": "number", "nullable": true },
+          "coverage": { "type": "number", "nullable": true },
+          "technicalState": { "type": "string", "enum": ["HEALTHY", "WARNING", "BLOCKED", "UNKNOWN"] },
+          "comparable": { "type": "boolean" },
+          "comparabilitySegmentId": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Server-declared identity of the immutable comparability segment containing this point." },
+          "reasonCode": { "type": "string", "nullable": true },
+          "evaluatorVersionId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PushEvaluatorQualityTruthPointV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pointKind", "occurredAt", "comparisonId", "recommendation", "metrics", "sourceRevisions", "comparable", "comparabilitySegmentId"],
+        "properties": {
+          "pointKind": { "type": "string", "enum": ["TRUTH_BASED_QUALITY"] },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "comparisonId": { "type": "string", "format": "uuid" },
+          "recommendation": { "$ref": "#/components/schemas/PushEvaluatorQualityRecommendationV1" },
+          "metrics": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMetricEstimateV2" } },
+          "sourceRevisions": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityEvidenceRevisionV1" } },
+          "comparable": { "type": "boolean" },
+          "comparabilitySegmentId": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Server-declared identity of the immutable comparability segment containing this point." },
+          "humanDecision": { "$ref": "#/components/schemas/PushEvaluatorQualityDecisionV1", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityTimelinePointV1": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/PushEvaluatorQualityOperationalPointV1" },
+          { "$ref": "#/components/schemas/PushEvaluatorQualityTruthPointV1" }
+        ],
+        "discriminator": { "propertyName": "pointKind" }
+      },
+      "PushEvaluatorQualityDetailV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["readModelVersion", "asOf", "evaluatorCode", "evaluatorName", "familyCode", "currentVersion", "timeline", "comparisons", "baselineOptions", "candidateOptions", "policyOptions", "capabilities"],
+        "properties": {
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "asOf": { "type": "string", "format": "date-time" },
+          "evaluatorCode": { "type": "string" },
+          "evaluatorName": { "type": "string" },
+          "familyCode": { "type": "string" },
+          "currentVersion": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1" },
+          "approvedVersion": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "goldenVersion": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "timeline": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityTimelinePointV1" } },
+          "comparisons": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonSummaryV1" } },
+          "baselineOptions": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityBaselineOptionV1" } },
+          "candidateOptions": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1" } },
+          "policyOptions": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyRefV1" } },
+          "capabilities": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" }
+        }
+      },
+      "PushEvaluatorQualityBaselineOptionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode", "selectorId", "label", "comparable", "approvalEligible", "replayRequired"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/PushEvaluatorQualityBaselineModeV1" },
+          "selectorId": { "type": "string" },
+          "version": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "label": { "type": "string" },
+          "comparable": { "type": "boolean" },
+          "approvalEligible": { "type": "boolean" },
+          "replayRequired": { "type": "boolean" },
+          "reasonCode": { "type": "string", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityPolicyRefV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["policyVersionId", "version", "label", "published"],
+        "properties": {
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "label": { "type": "string" },
+          "published": { "type": "boolean" }
+        }
+      },
+      "PushEvaluatorQualityMatrixColumnV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationalRunId", "label", "startedAt", "status"],
+        "properties": {
+          "operationalRunId": { "type": "string", "format": "uuid" },
+          "label": { "type": "string" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "status": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityMatrixCellV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationalRunId", "state", "comparable", "technicalState", "blocker", "evaluatorVersionId", "evaluatorVersion"],
+        "properties": {
+          "operationalRunId": { "type": "string", "format": "uuid" },
+          "state": { "type": "string", "enum": ["VALUE", "INCOMPARABLE", "MISSING", "ERROR"] },
+          "value": { "type": "number", "nullable": true },
+          "delta": { "type": "number", "nullable": true },
+          "comparable": { "type": "boolean" },
+          "technicalState": { "type": "string", "enum": ["HEALTHY", "WARNING", "BLOCKED", "UNKNOWN"] },
+          "blocker": { "type": "boolean" },
+          "reasonCode": { "type": "string", "nullable": true },
+          "evaluatorVersionId": { "type": "string", "format": "uuid" },
+          "evaluatorVersion": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "PushEvaluatorQualityMatrixRowV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorCode", "evaluatorName", "familyCode", "cells", "sortRank", "fleetRank"],
+        "properties": {
+          "evaluatorCode": { "type": "string" },
+          "evaluatorName": { "type": "string" },
+          "familyCode": { "type": "string" },
+          "cells": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMatrixCellV1" } },
+          "latestComparisonId": { "type": "string", "format": "uuid", "nullable": true },
+          "latestRecommendation": { "$ref": "#/components/schemas/PushEvaluatorQualityRecommendationV1", "nullable": true },
+          "latestHumanVerdict": { "$ref": "#/components/schemas/PushEvaluatorQualityHumanVerdictV1", "nullable": true },
+          "sortRank": { "type": "integer", "minimum": 1 },
+          "fleetRank": { "type": "integer", "minimum": 1 },
+          "fdrAdjustedPValue": { "type": "number", "minimum": 0, "maximum": 1, "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityMatrixV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["snapshotToken", "expiresAt", "etag", "asOf", "readModelVersion", "cohortHash", "columns", "rows", "hasMore", "totalRows", "capabilities"],
+        "properties": {
+          "snapshotToken": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "etag": { "type": "string" },
+          "asOf": { "type": "string", "format": "date-time" },
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "cohortHash": { "type": "string" },
+          "columns": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMatrixColumnV1" } },
+          "rows": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityMatrixRowV1" } },
+          "nextCursor": { "type": "string", "nullable": true },
+          "hasMore": { "type": "boolean" },
+          "totalRows": { "type": "integer", "minimum": 0 },
+          "capabilities": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" }
+        }
+      },
+      "PushEvaluatorQualityFullEvidenceItemV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidenceKind", "itemId", "source", "sourceRunId", "sourceRowId", "rowEvaluationId", "sourceRunHref", "evidenceHref", "transition", "classification", "inputPreview", "expected", "candidateOutput", "reason", "weight"],
+        "properties": {
+          "evidenceKind": { "type": "string", "enum": ["FULL_ORACLE_EVIDENCE"] },
+          "itemId": { "type": "string" },
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "sourceRunId": { "type": "string", "format": "uuid" },
+          "sourceRowId": { "type": "string", "format": "uuid" },
+          "rowEvaluationId": { "type": "string", "format": "uuid", "nullable": true },
+          "sourceRunHref": { "type": "string", "nullable": true, "description": "Permission-filtered application-relative link to the immutable source run." },
+          "evidenceHref": { "type": "string", "nullable": true, "description": "Permission-filtered application-relative link to the concrete row evidence." },
+          "transition": { "$ref": "#/components/schemas/PushEvaluatorQualityTransitionV1" },
+          "classification": { "$ref": "#/components/schemas/PushEvaluatorQualityClassificationV1" },
+          "inputPreview": { "type": "string" },
+          "expected": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN"] },
+          "baselineOutput": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN", "ERROR", "MISSING"], "nullable": true },
+          "candidateOutput": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN", "ERROR", "MISSING"] },
+          "reason": { "type": "string" },
+          "weight": { "type": "number", "minimum": 0 }
+        }
+      },
+      "PushEvaluatorQualityRedactedEvidenceItemV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidenceKind", "itemId", "source", "sourceRunId", "sourceRowId", "rowEvaluationId", "sourceRunHref", "evidenceHref", "inputPreview", "candidateOutput", "reason"],
+        "properties": {
+          "evidenceKind": { "type": "string", "enum": ["REDACTED_OPERATIONAL_EVIDENCE"] },
+          "itemId": { "type": "string" },
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "sourceRunId": { "type": "string", "format": "uuid" },
+          "sourceRowId": { "type": "string", "format": "uuid" },
+          "rowEvaluationId": { "type": "string", "format": "uuid", "nullable": true },
+          "sourceRunHref": { "type": "string", "nullable": true, "description": "Permission-filtered application-relative link to the immutable source run." },
+          "evidenceHref": { "type": "string", "nullable": true, "description": "Permission-filtered application-relative link to the concrete row evidence." },
+          "inputPreview": { "type": "string" },
+          "candidateOutput": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN", "ERROR", "MISSING"] },
+          "reason": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityEvidenceItemV1": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/PushEvaluatorQualityFullEvidenceItemV1" },
+          { "$ref": "#/components/schemas/PushEvaluatorQualityRedactedEvidenceItemV1" }
+        ],
+        "discriminator": { "propertyName": "evidenceKind" }
+      },
+      "PushEvaluatorQualityComparisonItemPageV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore", "totalItems", "capabilities"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityEvidenceItemV1" } },
+          "nextCursor": { "type": "string", "nullable": true },
+          "hasMore": { "type": "boolean" },
+          "totalItems": { "type": "integer", "minimum": 0 },
+          "capabilities": { "$ref": "#/components/schemas/PushEvaluatorQualityCapabilitiesV1" }
+        }
+      },
+      "PushEvaluatorQualityPreflightRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "purpose", "baselineMode", "candidateVersionId", "policyVersionId", "goldenRevisionId", "productionRevisionId"],
+        "properties": {
+          "type": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonTypeV1" },
+          "purpose": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonPurposeV1" },
+          "baselineMode": { "$ref": "#/components/schemas/PushEvaluatorQualityBaselineModeV1" },
+          "baselineId": { "type": "string", "nullable": true },
+          "candidateVersionId": { "type": "string", "format": "uuid" },
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "goldenRevisionId": { "type": "string", "format": "uuid" },
+          "productionRevisionId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PushEvaluatorQualityPreflightV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["preflightId", "eligible", "type", "purpose", "candidate", "policy", "evidence", "estimatedRuns", "estimatedTokens", "costStatus", "reasonCodes", "expiresAt"],
+        "properties": {
+          "preflightId": { "type": "string", "format": "uuid" },
+          "eligible": { "type": "boolean" },
+          "type": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonTypeV1" },
+          "purpose": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonPurposeV1" },
+          "baseline": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "candidate": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1" },
+          "policy": { "$ref": "#/components/schemas/PushEvaluatorQualityPolicyRefV1" },
+          "evidence": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/components/schemas/PushEvaluatorQualityEvidenceRevisionV1" } },
+          "estimatedRuns": { "type": "integer", "minimum": 2, "maximum": 4 },
+          "estimatedTokens": { "type": "integer", "minimum": 0 },
+          "estimatedCost": { "type": "number", "nullable": true },
+          "costStatus": { "$ref": "#/components/schemas/PushEvaluatorQualityCostStatusV1" },
+          "reasonCodes": { "type": "array", "items": { "type": "string" } },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreatePushEvaluatorQualityComparisonRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["preflightId"],
+        "properties": { "preflightId": { "type": "string", "format": "uuid" } }
+      },
+      "PushEvaluatorQualityComparisonAcceptedV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["comparisonId", "status", "location", "readModelVersion"],
+        "properties": {
+          "comparisonId": { "type": "string", "format": "uuid" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonStatusV1" },
+          "location": { "type": "string" },
+          "readModelVersion": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "PushEvaluatorQualityComparisonLifecycleAcceptedV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["comparisonId", "status", "readModelVersion", "completedSlotsReused", "slotsChanged", "idempotentReplay"],
+        "properties": {
+          "comparisonId": { "type": "string", "format": "uuid" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonStatusV1" },
+          "readModelVersion": { "type": "integer", "minimum": 1 },
+          "completedSlotsReused": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "slotsChanged": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "idempotentReplay": { "type": "boolean" }
+        }
+      },
+      "PushEvaluatorQualityDecisionRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "rationale", "recommendationSnapshot", "contentHash"],
+        "properties": {
+          "verdict": { "$ref": "#/components/schemas/PushEvaluatorQualityHumanVerdictV1" },
+          "rationale": { "type": "string", "minLength": 8, "maxLength": 4000 },
+          "recommendationSnapshot": { "$ref": "#/components/schemas/PushEvaluatorQualityRecommendationV1" },
+          "contentHash": { "type": "string" }
+        }
+      },
+      "PushEvaluatorQualityDecisionCommittedV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["eventId", "aggregateRevision", "expectedReadModelVersion", "committedAt"],
+        "properties": {
+          "eventId": { "type": "string", "format": "uuid" },
+          "aggregateRevision": { "type": "integer", "minimum": 1 },
+          "expectedReadModelVersion": { "type": "integer", "minimum": 1 },
+          "committedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushEvaluatorQualityGoldenEventRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pin"],
+        "properties": {
+          "pin": { "type": "boolean" },
+          "versionId": { "type": "string", "format": "uuid", "nullable": true },
+          "rationale": { "type": "string", "minLength": 8, "maxLength": 4000, "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityBaselineHeadV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["projectId", "evaluatorCode", "aggregateRevision", "monotonicSequence", "updatedBy", "updatedAt"],
+        "properties": {
+          "projectId": { "type": "string", "format": "uuid" },
+          "evaluatorCode": { "type": "string" },
+          "approvedVersion": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "approvedDecisionId": { "type": "string", "format": "uuid", "nullable": true },
+          "goldenVersion": { "$ref": "#/components/schemas/PushEvaluatorQualityVersionRefV1", "nullable": true },
+          "aggregateRevision": { "type": "integer", "minimum": 0 },
+          "monotonicSequence": { "type": "integer", "minimum": 0 },
+          "updatedBy": { "type": "string" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushQualityAnnotationBatchStatusV1": { "type": "string", "enum": ["DRAFT", "FRAME_FROZEN", "SCREENING", "SAMPLING", "LABELING", "ADJUDICATING", "READY_TO_PUBLISH", "PUBLISHED", "CANCELLED"] },
+      "PushQualityAnnotationBatchV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batchId", "evaluatorCode", "source", "goldenProgramId", "status", "targetCount", "completedCount", "disagreementCount", "pilotSnapshotId", "createdAt"],
+        "properties": {
+          "batchId": { "type": "string", "format": "uuid" },
+          "evaluatorCode": { "type": "string" },
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "goldenProgramId": { "type": "string", "format": "uuid", "nullable": true, "description": "Owning all-evaluator Golden program for GOLDEN queues; null for production monitoring queues." },
+          "status": { "$ref": "#/components/schemas/PushQualityAnnotationBatchStatusV1" },
+          "targetCount": { "type": "integer", "minimum": 1 },
+          "completedCount": { "type": "integer", "minimum": 0 },
+          "disagreementCount": { "type": "integer", "minimum": 0 },
+          "remainingCount": { "type": "integer", "minimum": 0, "nullable": true },
+          "aggregateRevision": { "type": "integer", "minimum": 1 },
+          "publishedDatasetId": { "type": "string", "format": "uuid", "nullable": true },
+          "publishedRevisionId": { "type": "string", "format": "uuid", "nullable": true },
+          "correctionOfBatchId": { "type": "string", "format": "uuid", "nullable": true },
+          "correctionOfRevisionId": { "type": "string", "format": "uuid", "nullable": true },
+          "pilotSnapshotId": { "type": "string", "format": "uuid", "nullable": true, "description": "Null only for historical pre-V752 batches." },
+          "pilotHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true },
+          "sampleSizeMethod": { "type": "string", "nullable": true },
+          "retentionPolicyVersion": { "type": "string", "nullable": true },
+          "rawContentRetentionUntil": { "type": "string", "format": "date-time", "nullable": true },
+          "retentionHoldActive": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushQualityAnnotationBatchPageV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityAnnotationBatchV1" } },
+          "nextCursor": { "type": "string", "nullable": true },
+          "hasMore": { "type": "boolean" }
+        }
+      },
+      "CreatePushQualityAnnotationBatchRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorCode", "source", "pilotSnapshotId"],
+        "properties": {
+          "evaluatorCode": { "type": "string" },
+          "source": { "$ref": "#/components/schemas/PushEvaluatorQualitySourceV1" },
+          "pilotSnapshotId": { "type": "string", "format": "uuid", "description": "READY immutable server-derived annotation pilot; aggregate cells cannot be supplied by the caller." }
+        }
+      },
+      "CreatePushEvaluatorQualityAnnotationPilotRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Requests server-side replay of one exact candidate slot (INITIAL_BASELINE) or exact baseline and candidate slots (PAIR) on one immutable CALIBRATION revision.",
+        "required": ["evaluatorCode", "mode", "policyVersionId", "datasetId", "datasetRevisionId", "profilePublicationId", "candidateVersionId", "designEffect", "expectedUsableFraction", "simulationReplications", "deterministicSeed"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "mode": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonTypeV1" },
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "datasetId": { "type": "string", "format": "uuid" },
+          "datasetRevisionId": { "type": "string", "format": "uuid" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "baselineVersionId": { "type": "string", "format": "uuid", "nullable": true, "description": "Required only for PAIR and forbidden for INITIAL_BASELINE." },
+          "candidateVersionId": { "type": "string", "format": "uuid" },
+          "designEffect": { "type": "number", "minimum": 1 },
+          "expectedUsableFraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "simulationReplications": { "type": "integer", "minimum": 1000, "maximum": 100000 },
+          "deterministicSeed": { "type": "integer", "format": "int64" }
+        }
+      },
+      "PushEvaluatorQualityAnnotationPilotStatusV1": {
+        "type": "string",
+        "enum": ["REQUESTED", "RUN_SLOTS_RESERVED", "RUNNING", "AGGREGATING", "READY", "FAILED", "CANCELLED"]
+      },
+      "PushEvaluatorQualityAnnotationPilotV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pilotSnapshotId", "evaluatorCode", "mode", "status", "policyVersionId", "policyContentHash", "datasetId", "datasetRevisionId", "datasetContentHash", "itemLineageDigest", "profilePublicationId", "candidateVersionId", "designEffect", "expectedUsableFraction", "simulationReplications", "deterministicSeed", "aggregateRevision", "createdAt", "updatedAt"],
+        "properties": {
+          "pilotSnapshotId": { "type": "string", "format": "uuid" },
+          "evaluatorCode": { "type": "string" },
+          "mode": { "$ref": "#/components/schemas/PushEvaluatorQualityComparisonTypeV1" },
+          "status": { "$ref": "#/components/schemas/PushEvaluatorQualityAnnotationPilotStatusV1" },
+          "policyVersionId": { "type": "string", "format": "uuid" },
+          "policyContentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "datasetId": { "type": "string", "format": "uuid" },
+          "datasetRevisionId": { "type": "string", "format": "uuid" },
+          "datasetContentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "itemLineageDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "baselineVersionId": { "type": "string", "format": "uuid", "nullable": true },
+          "candidateVersionId": { "type": "string", "format": "uuid" },
+          "designEffect": { "type": "number", "minimum": 1 },
+          "expectedUsableFraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "simulationReplications": { "type": "integer", "minimum": 1000, "maximum": 100000 },
+          "deterministicSeed": { "type": "integer", "format": "int64" },
+          "readySnapshot": { "type": "object", "additionalProperties": true, "nullable": true, "readOnly": true },
+          "snapshotHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "nullable": true, "readOnly": true },
+          "sampleSizeMethod": { "type": "string", "nullable": true, "readOnly": true },
+          "targetSize": { "type": "integer", "minimum": 1, "nullable": true, "readOnly": true },
+          "observedSize": { "type": "integer", "minimum": 1, "nullable": true, "readOnly": true },
+          "remainingSize": { "type": "integer", "minimum": 0, "nullable": true, "readOnly": true },
+          "aggregateRevision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "failureCode": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "readyAt": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "PushEvaluatorQualityAnnotationPilotPageV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "hasMore"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PushEvaluatorQualityAnnotationPilotV1" } },
+          "nextCursor": { "type": "string", "nullable": true },
+          "hasMore": { "type": "boolean" }
+        }
+      },
+      "CreatePushQualityAnnotationCorrectionRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pilotSnapshotId", "reason"],
+        "properties": {
+          "pilotSnapshotId": { "type": "string", "format": "uuid", "description": "READY immutable server-derived pilot for the correction batch." },
+          "reason": { "type": "string", "minLength": 8, "maxLength": 2000 }
+        }
+      },
+      "FreezePushQualityAnnotationBatchRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceRunId", "profilePublicationId", "candidateVersionId", "deterministicSeed"],
+        "properties": {
+          "sourceRunId": { "type": "string", "format": "uuid" },
+          "profilePublicationId": { "type": "string", "format": "uuid" },
+          "baselineVersionId": { "type": "string", "format": "uuid", "nullable": true, "description": "Optional baseline. Omit only for an initial evaluator screening." },
+          "candidateVersionId": { "type": "string", "format": "uuid" },
+          "deterministicSeed": { "type": "integer", "format": "int64" }
+        }
+      },
+      "PushQualityAnnotationAssignmentV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batchId", "mode", "progress", "total", "units", "blind", "leaseToken", "assignmentRevision", "leaseExpiresAt"],
+        "properties": {
+          "batchId": { "type": "string", "format": "uuid" },
+          "mode": { "type": "string", "enum": ["REVIEWER_A", "REVIEWER_B", "ADJUDICATOR"] },
+          "progress": { "type": "integer", "minimum": 0 },
+          "total": { "type": "integer", "minimum": 0 },
+          "units": { "type": "array", "items": { "$ref": "#/components/schemas/PushQualityAnnotationUnitV1" } },
+          "blind": { "type": "boolean" },
+          "leaseToken": { "type": "string", "writeOnly": true },
+          "assignmentRevision": { "type": "integer", "minimum": 1 },
+          "leaseExpiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushQualityAnnotationUnitV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["annotationUnitId", "inputPreview", "rubric", "state", "primaryVotes"],
+        "properties": {
+          "annotationUnitId": { "type": "string", "format": "uuid" },
+          "inputPreview": { "type": "string" },
+          "rubric": { "type": "string" },
+          "state": { "type": "string", "enum": ["UNASSIGNED", "ASSIGNED", "VOTED", "DISAGREEMENT", "ADJUDICATED"] },
+          "primaryVotes": {
+            "type": "array",
+            "maxItems": 2,
+            "description": "Always empty for blind reviewers. An adjudicator receives exactly the immutable REVIEWER_A and REVIEWER_B primary votes only while the unit is in DISAGREEMENT; reviewer identities are never exposed.",
+            "items": { "$ref": "#/components/schemas/PushQualityAnnotationPrimaryVoteV1" }
+          }
+        }
+      },
+      "PushQualityAnnotationPrimaryVoteV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "label", "rationale", "submittedAt"],
+        "properties": {
+          "role": { "type": "string", "enum": ["REVIEWER_A", "REVIEWER_B"] },
+          "label": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN"] },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "submittedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushQualityAnnotationVoteRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "rationale"],
+        "properties": {
+          "label": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN"] },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "PushQualityAnnotationVoteResultV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["voteId", "unitId", "batchId", "role", "label", "unitState", "batchStatus", "batchRevision", "submittedAt"],
+        "properties": {
+          "voteId": { "type": "string", "format": "uuid" },
+          "unitId": { "type": "string", "format": "uuid" },
+          "batchId": { "type": "string", "format": "uuid" },
+          "role": { "type": "string", "enum": ["REVIEWER_A", "REVIEWER_B", "ADJUDICATOR"] },
+          "label": { "type": "string", "enum": ["PASS", "FAIL", "ABSTAIN"] },
+          "unitState": { "type": "string" },
+          "batchStatus": { "$ref": "#/components/schemas/PushQualityAnnotationBatchStatusV1" },
+          "batchRevision": { "type": "integer", "minimum": 1 },
+          "submittedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

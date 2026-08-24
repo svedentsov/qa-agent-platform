@@ -189,7 +189,7 @@
       "LabelStatus": { "type": "string", "enum": ["UNLABELED", "LABELED", "REVIEWED", "ADJUDICATED"] },
       "Dataset": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "projectId", "name", "description", "purpose", "status", "revision", "itemCount", "createdAt", "updatedAt"],
+        "required": ["id", "projectId", "name", "description", "purpose", "status", "revision", "itemCount", "labeledItemCount", "createdAt", "updatedAt"],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "projectId": { "type": "string", "format": "uuid" },
@@ -199,6 +199,7 @@
           "status": { "$ref": "#/components/schemas/DatasetStatus" },
           "revision": { "type": "integer", "format": "int64", "minimum": 1 },
           "itemCount": { "type": "integer", "format": "int64", "minimum": 0 },
+          "labeledItemCount": { "type": "integer", "format": "int64", "minimum": 0 },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }

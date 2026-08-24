@@ -124,11 +124,13 @@ const auditOperations = [
     ['POST', '/api/v1/push-evaluations/{runId}/rescore', 'rescorePushEvaluationV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/retry', 'retryPushEvaluationV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/rows', 'listPushEvaluationRowsV1'],
+    ['GET', '/api/v1/push-evaluations/{runId}/evaluator-results/summary', 'getPushEvaluatorResultsSummaryV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/rows/{rowId}', 'getPushRowDetailV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}', 'getPushRowEvaluationDetailV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/rows/{rowId}/corrected-runs', 'createCorrectedPushRunV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations', 'createPushRowEvaluationV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/retry', 'retryPushRowEvaluationV1'],
+    ['POST', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/cancel', 'cancelPushRowEvaluationV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/review', 'reviewPushRowEvaluationV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/score-explanation', 'getPushScoreExplanationV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/semantic-attempts/{stageAttemptId}/exchange', 'getPushSemanticExchangeV1'],
@@ -160,6 +162,8 @@ const sourceToTarget = new Map([
     ['StartPushEvaluationRequest', 'StartPushEvaluationRequestV1'],
     ['PushEvaluationResponse', 'PushEvaluationResponseV1'],
     ['PushEvaluationRowsResponse', 'PushEvaluationRowsResponseV1'],
+    ['PushEvaluatorResultSummaryItem', 'PushEvaluatorResultSummaryItemV1'],
+    ['PushEvaluatorResultsSummary', 'PushEvaluatorResultsSummaryV1'],
     ['PushRowDetail', 'PushRowDetailV1'],
     ['PushScoreExplanation', 'PushScoreExplanationV1'],
     ['PushSemanticExchange', 'PushSemanticExchangeV1'],
@@ -239,7 +243,7 @@ const installEvaluatorSchemas = v1 => {
     const stringArray = {type: 'array', items: {type: 'string'}};
     const digest = {type: 'string', pattern: '^[0-9a-f]{64}$'};
     const applicability = [
-        'ALWAYS', 'BOTH_PARTS_PRESENT', 'CAMPAIGN_TYPE_KNOWN',
+        'ALWAYS', 'BOTH_PARTS_PRESENT',
         'ADDRESS_PRESENT', 'UNFAMILIAR_TERM_PRESENT', 'CLAIM_PRESENT',
         'PROMOTION_CONTEXT', 'DISCOUNT_PRESENT', 'NUMBER_PRESENT',
         'BRAND_PRESENT', 'EMOJI_PRESENT', 'COUNTRY_POLICY_AVAILABLE',
@@ -306,7 +310,8 @@ const installEvaluatorSchemas = v1 => {
         PushEvaluatorInputVariableV1: objectSchema({
             name: {type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$'},
             source: enumSchema([
-                'TITLE', 'DESCRIPTION', 'LOCALE', 'CAMPAIGN_TYPE', 'CAMPAIGN_CONTEXT', 'PROJECT_REFERENCE',
+                'TITLE', 'DESCRIPTION', 'INSIGHT_TITLE', 'INSIGHT_DESCRIPTION',
+                'CAMPAIGN_CONTEXT', 'PROJECT_REFERENCE',
             ]),
             required: {type: 'boolean'},
             referenceType: {
@@ -361,10 +366,35 @@ const installEvaluatorSchemas = v1 => {
                 type: 'array', maxItems: 20, uniqueItems: true,
                 items: {type: 'string', maxLength: 2_000},
             },
+            referenceMatchProjection: ref(
+                'PushEvaluatorReferenceMatchProjectionV1',
+            ),
         }),
+        PushEvaluatorReferenceMatchProjectionV1: objectSchema({
+            projectionVersion: enumSchema([
+                'push-evaluator-reference-match-v1',
+            ]),
+            entryScope: enumSchema(['ALL', 'TERMS']),
+            eligibleEntryTerms: {
+                type: 'array', minItems: 0, maxItems: 16,
+                uniqueItems: true,
+                items: {type: 'string', minLength: 1, maxLength: 160},
+            },
+            fields: {
+                type: 'array', minItems: 1, maxItems: 3,
+                uniqueItems: true,
+                items: enumSchema(['TERM', 'VALUE', 'NOTE']),
+            },
+        }, [
+            'projectionVersion',
+            'entryScope',
+            'eligibleEntryTerms',
+            'fields',
+        ]),
         PushEvaluatorApplicabilityPolicyV1: objectSchema({
             policyVersion: enumSchema([
                 'push-evaluator-applicability-v1',
+                'push-evaluator-applicability-v2',
             ]),
             conditions: {
                 type: 'array', minItems: 1, maxItems: 12,
@@ -582,6 +612,51 @@ const installEvaluatorSchemas = v1 => {
                 type: 'array', items: ref('PushEvaluatorCapabilityV1'), minItems: 1,
             },
         }),
+        PushEvaluatorCostAttributionStatusV1: enumSchema([
+            'EXACT',
+            'ALLOCATED',
+            'PARTIAL',
+            'NOT_CONFIGURED',
+            'UNAVAILABLE',
+        ]),
+        PushEvaluatorUsageAttributionLineageV1: objectSchema(
+            {
+                status: ref('PushEvaluatorCostAttributionStatusV1'),
+                allocationMethod: {
+                    type: 'string', minLength: 1, maxLength: 80, nullable: true,
+                },
+                allocationFraction: {
+                    type: 'number', minimum: 0, exclusiveMinimum: true,
+                    maximum: 1, nullable: true,
+                },
+                provider: {type: 'string', minLength: 1, maxLength: 120},
+                model: {type: 'string', minLength: 1, maxLength: 200},
+                currency: {type: 'string', pattern: '^[A-Z]{3}$'},
+                rateCardVersionId: {
+                    type: 'string', format: 'uuid', nullable: true,
+                },
+                attemptCount: {type: 'integer', minimum: 1},
+                inputTokens: {type: 'number', minimum: 0},
+                outputTokens: {type: 'number', minimum: 0},
+                latencyMillis: {type: 'integer', format: 'int64', minimum: 0},
+                attributedCost: {type: 'number', minimum: 0, nullable: true},
+            },
+            [
+                'status', 'provider', 'model', 'currency', 'attemptCount',
+                'inputTokens', 'outputTokens', 'latencyMillis',
+            ],
+        ),
+        PushEvaluatorUsageAttributionSummaryV1: objectSchema(
+            {
+                status: ref('PushEvaluatorCostAttributionStatusV1'),
+                attributedCost: {type: 'number', minimum: 0, nullable: true},
+                lineage: {
+                    type: 'array',
+                    items: ref('PushEvaluatorUsageAttributionLineageV1'),
+                },
+            },
+            ['status', 'lineage'],
+        ),
         PushEvaluatorExecutionSummaryV1: objectSchema(
             {
                 projectId: {type: 'string', format: 'uuid'},
@@ -638,6 +713,10 @@ const installEvaluatorSchemas = v1 => {
                 },
                 scoreCoverage: {
                     type: 'number', minimum: 0, maximum: 1, nullable: true,
+                },
+                usageAttribution: {
+                    ...ref('PushEvaluatorUsageAttributionSummaryV1'),
+                    nullable: true,
                 },
             },
             [
@@ -794,8 +873,12 @@ const installGlobalEvaluatorSchemas = v1 => {
             configurationVersion: enumSchema([
                 'push-evaluator-template-renderer-configuration-v1',
                 'push-evaluator-template-renderer-configuration-v2',
+                'push-evaluator-template-renderer-configuration-v3',
             ]),
             promptTemplate: {type: 'string', minLength: 1, maxLength: 12_000},
+            additionalInstructions: {
+                type: 'string', maxLength: 12_000, nullable: true,
+            },
             listItemTemplate: {type: 'string', minLength: 1, maxLength: 500},
             emptyListText: {type: 'string', minLength: 1, maxLength: 500},
             exampleTemplate: {type: 'string', minLength: 1, maxLength: 4_000},
@@ -813,6 +896,7 @@ const installGlobalEvaluatorSchemas = v1 => {
                 'push-evaluator-template-content-v1',
                 'push-evaluator-template-content-v2',
                 'push-evaluator-template-content-v3',
+                'push-evaluator-template-content-v4',
             ]),
             objective: {type: 'string', minLength: 1, maxLength: 2_000},
             applicability: textList,
@@ -842,6 +926,10 @@ const installGlobalEvaluatorSchemas = v1 => {
                 ...ref('PushEvaluatorNumericRubricV1'),
                 nullable: true,
             },
+            sourceTrace: {
+                ...ref('PushEvaluatorSourceTraceV1'),
+                nullable: true,
+            },
         }, [
             'contentVersion',
             'objective',
@@ -867,6 +955,7 @@ const installGlobalEvaluatorSchemas = v1 => {
             definitionRevision: {type: 'integer', format: 'int64', minimum: 1},
             currentVersionId: nullableUuid,
             productionVersionId: nullableUuid,
+            createdAt: instant,
             updatedAt: instant,
         }),
         PushGlobalEvaluatorVersionSummaryV1: objectSchema({
@@ -918,6 +1007,12 @@ const installGlobalEvaluatorSchemas = v1 => {
                 items: ref('PushGlobalEvaluatorVersionSummaryV1'),
             },
         }),
+        DeleteGlobalEvaluatorResponse: objectSchema({
+            evaluatorCode: {
+                type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,119}$',
+            },
+            deleted: {type: 'boolean'},
+        }),
         PushGlobalEvaluatorCatalogV1: objectSchema({
             contractVersion: enumSchema(['push-global-evaluator-contract-v1']),
             evaluators: {
@@ -943,6 +1038,10 @@ const installGlobalEvaluatorSchemas = v1 => {
             familyCode: {
                 type: 'string', pattern: '^[A-Z][A-Z0-9_]{1,79}$',
             },
+            label: {type: 'string', minLength: 1, maxLength: 200},
+            description: {type: 'string', minLength: 1, maxLength: 2_000},
+        }),
+        UpdatePushGlobalEvaluatorRequestV1: objectSchema({
             label: {type: 'string', minLength: 1, maxLength: 200},
             description: {type: 'string', minLength: 1, maxLength: 2_000},
         }),
@@ -1184,6 +1283,19 @@ const installGlobalEvaluatorPaths = v1 => {
                 parameters: [evaluatorCode],
                 response: ref('PushGlobalEvaluatorDetailV1'),
             }),
+            put: operation({
+                operationId: 'updateGlobalPushEvaluator',
+                tag: GLOBAL_EVALUATOR_TAG,
+                parameters: [evaluatorCode, ifMatch],
+                request: ref('UpdatePushGlobalEvaluatorRequestV1'),
+                response: ref('PushGlobalEvaluatorDetailV1'),
+            }),
+            delete: operation({
+                operationId: 'deleteGlobalPushEvaluator',
+                tag: GLOBAL_EVALUATOR_TAG,
+                parameters: [evaluatorCode, ifMatch],
+                response: ref('DeleteGlobalEvaluatorResponse'),
+            }),
         },
         '/api/v1/push-evaluators/{evaluatorCode}/versions/{versionId}': {
             get: operation({
@@ -1309,6 +1421,12 @@ const installProjectDictionaryPaths = v1 => {
                 request: ref('UpdateProjectDictionaryDraftRequest'),
                 response: ref('ProjectDictionaryDraft'),
             }),
+            delete: operation({
+                operationId: 'deletePushProjectDictionaryDraft',
+                tag: PROJECT_DICTIONARY_TAG,
+                parameters: [project, draftId, ifMatch],
+                status: '204',
+            }),
         },
         '/api/v1/projects/{projectId}/push-project-dictionary-drafts/{draftId}/publish': {
             post: operation({
@@ -1411,7 +1529,11 @@ const installAuditPaths = v1 => {
     const annotatedFormat = parameter(
         'format',
         'query',
-        {type: 'string', enum: ['annotated_csv'], default: 'annotated_csv'},
+        {
+          type: 'string',
+          enum: ['annotated_csv', 'evaluator_results_csv'],
+          default: 'annotated_csv',
+        },
     );
     const exportToken = parameter(
         'X-Export-Token',
@@ -1546,6 +1668,14 @@ const installAuditPaths = v1 => {
                 response: ref('PushEvaluationRowsResponseV1'),
             }),
         },
+        '/api/v1/push-evaluations/{runId}/evaluator-results/summary': {
+            get: operation({
+                operationId: 'getPushEvaluatorResultsSummaryV1',
+                tag: rows,
+                parameters: [runId],
+                response: ref('PushEvaluatorResultsSummaryV1'),
+            }),
+        },
         '/api/v1/push-evaluations/{runId}/rows/{rowId}': {
             get: operation({
                 operationId: 'getPushRowDetailV1',
@@ -1585,6 +1715,15 @@ const installAuditPaths = v1 => {
         '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/retry': {
             post: operation({
                 operationId: 'retryPushRowEvaluationV1',
+                tag: rows,
+                parameters: [runId, rowId, rowEvaluationId, idempotency],
+                status: '202',
+                response: ref('PushRowEvaluationCreatedV1'),
+            }),
+        },
+        '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/cancel': {
+            post: operation({
+                operationId: 'cancelPushRowEvaluationV1',
                 tag: rows,
                 parameters: [runId, rowId, rowEvaluationId, idempotency],
                 status: '202',
