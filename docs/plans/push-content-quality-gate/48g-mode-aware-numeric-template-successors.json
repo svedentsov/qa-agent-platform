@@ -139,16 +139,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -336,16 +326,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -542,16 +522,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -748,16 +718,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -955,16 +915,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -1166,16 +1116,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -1373,16 +1313,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -1588,16 +1518,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -1800,16 +1720,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -2000,16 +1910,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         },
         {
           "name": "campaign_context",
@@ -2210,16 +2110,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -2417,16 +2307,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -2630,16 +2510,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -2837,16 +2707,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -3037,16 +2897,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -3230,16 +3080,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -3434,16 +3274,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -3639,16 +3469,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -3838,16 +3658,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -4036,16 +3846,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -4231,16 +4031,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -4428,16 +4218,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -4625,16 +4405,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -4824,16 +4594,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -5037,16 +4797,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -5249,16 +4999,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -5461,16 +5201,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -5662,16 +5392,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -5858,16 +5578,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -6062,16 +5772,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -6267,16 +5967,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -6472,16 +6162,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -6678,16 +6358,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -6886,16 +6556,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -7095,16 +6755,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -7302,16 +6952,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -7515,16 +7155,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -7725,16 +7355,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -7928,16 +7548,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -8137,16 +7747,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -8341,16 +7941,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -8537,16 +8127,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -8721,16 +8301,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -8917,16 +8487,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -9112,16 +8672,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -9313,16 +8863,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -9513,16 +9053,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -9709,16 +9239,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -9910,16 +9430,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -10117,16 +9627,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
@@ -10333,16 +9833,6 @@
           "name": "description",
           "source": "DESCRIPTION",
           "required": true
-        },
-        {
-          "name": "locale",
-          "source": "LOCALE",
-          "required": true
-        },
-        {
-          "name": "campaign_type",
-          "source": "CAMPAIGN_TYPE",
-          "required": false
         }
       ],
       "output": {
