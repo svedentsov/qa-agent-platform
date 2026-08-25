@@ -15,6 +15,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts
         .OutcomeState;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,12 +29,13 @@ import java.util.UUID;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
         .PUSH_QUALITY_PROFILE_READ;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROMPT_EDIT;
+        .PUSH_QUALITY_LLM_TRACE_READ;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PushEvaluatorExecutionHistoryServiceTest {
@@ -50,6 +52,7 @@ class PushEvaluatorExecutionHistoryServiceTest {
     );
 
     private PushEvaluatorExecutionHistoryPort history;
+    private PermissionDecisionService permissions;
     private PushEvaluatorExecutionHistoryService service;
 
     @BeforeEach
@@ -57,7 +60,7 @@ class PushEvaluatorExecutionHistoryServiceTest {
         PushProjectScopeAuthorizer authorizer = mock(
                 PushProjectScopeAuthorizer.class
         );
-        PermissionDecisionService permissions = mock(
+        permissions = mock(
                 PermissionDecisionService.class
         );
         history = mock(PushEvaluatorExecutionHistoryPort.class);
@@ -73,7 +76,7 @@ class PushEvaluatorExecutionHistoryServiceTest {
         );
         when(permissions.require(PUSH_QUALITY_PROFILE_READ))
                 .thenReturn(Mono.empty());
-        when(permissions.require(PUSH_QUALITY_PROMPT_EDIT))
+        when(permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
                 .thenReturn(Mono.empty());
         service = new PushEvaluatorExecutionHistoryService(
                 authorizer,
@@ -209,6 +212,20 @@ class PushEvaluatorExecutionHistoryServiceTest {
             assertThat(row.result().get("score").asInt()).isEqualTo(100);
             assertThat(row.findings()).hasSize(1);
         });
+    }
+
+    @Test
+    void detailCannotReadRowsOrLlmExchangeWithoutDedicatedTracePermission() {
+        when(permissions.require(PUSH_QUALITY_LLM_TRACE_READ)).thenReturn(
+                Mono.error(new AccessDeniedException(
+                        "LLM trace permission required"
+                ))
+        );
+
+        assertThatThrownBy(() -> service.detail(
+                PROJECT_ID, CODE, RUN_FIRST
+        ).block()).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(history);
     }
 
     private static ExecutionSummary execution(UUID runId, Instant startedAt) {

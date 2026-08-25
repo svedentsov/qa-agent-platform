@@ -23,6 +23,8 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
         .PublishProfileCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
+        .PublishExactSuccessorCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
         .VersionCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
@@ -227,6 +229,188 @@ class PushProfilePublicationLifecycleServiceTest {
         assertThat(defaultCommand.getValue().version()).isEqualTo(3);
         assertThat(defaultCommand.getValue().reasonCode()).isNull();
         assertThat(defaultCommand.getValue().actorId()).isEqualTo("user-id");
+    }
+
+    @Test
+    void publishesAndSelectsAnExpectedExactSuccessorThroughOnePortCommand() {
+        ProfileDraft draft = draft(2);
+        EvaluatorVersionBinding binding = mock(
+                EvaluatorVersionBinding.class
+        );
+        Map<String, EvaluatorVersionBinding> bindings = Map.of(
+                EVALUATOR_CODE,
+                binding
+        );
+        PublicationSnapshot snapshot = mock(PublicationSnapshot.class);
+        ProfileVersion publishedVersion = version(32);
+        StoredPublication evaluatorPublication = mock(
+                StoredPublication.class
+        );
+        PushEvaluatorProfileDefaultService.DefaultSelection selection = mock(
+                PushEvaluatorProfileDefaultService.DefaultSelection.class
+        );
+        UUID sourceProfileId = id("source-profile");
+
+        when(drafts.findDraft(PROJECT_ID, DRAFT_ID))
+                .thenReturn(Mono.just(draft));
+        when(evaluatorVersions.resolve(PROJECT_ID, draft, "user-id"))
+                .thenReturn(Mono.just(bindings));
+        when(compiler.compile(draft, bindings)).thenReturn(snapshot);
+        when(snapshot.snapshotFingerprint()).thenReturn("b".repeat(64));
+        when(lifecycle.publishExactSuccessorAndMakeDefault(any()))
+                .thenReturn(Mono.just(publishedVersion));
+        when(evaluatorPublications.publishBindings(
+                PROJECT_ID,
+                PROFILE_ID,
+                32,
+                List.of(new PushEvaluatorProfileBindingResolver
+                        .RequestedBinding(
+                        EVALUATOR_CODE,
+                        EVALUATOR_VERSION_ID
+                ))
+        )).thenReturn(Mono.just(evaluatorPublication));
+        when(evaluatorDefaults.selectIfNeeded(PROJECT_ID, PROFILE_ID, 32))
+                .thenReturn(Mono.just(selection));
+
+        ProfileVersion result = service
+                .publishExactSuccessorAndMakeDefault(
+                        PROJECT_ID,
+                        DRAFT_ID,
+                        "\"push-profile-draft-v1-2\"",
+                        "exact-successor-key-001",
+                        sourceProfileId,
+                        31,
+                        "a".repeat(64),
+                        true,
+                        32,
+                        1,
+                        "c".repeat(64),
+                        List.of(new PushProfilePublicationLifecycleService
+                                .ExpectedEvaluatorHeadInput(
+                                EVALUATOR_CODE,
+                                EVALUATOR_VERSION_ID,
+                                "stored-evaluator-version-2"
+                        ))
+                ).block();
+
+        assertThat(result).isSameAs(publishedVersion);
+        ArgumentCaptor<PublishExactSuccessorCommand> command =
+                ArgumentCaptor.forClass(
+                        PublishExactSuccessorCommand.class
+                );
+        verify(lifecycle).publishExactSuccessorAndMakeDefault(
+                command.capture()
+        );
+        assertThat(command.getValue().expectedSourceProfileId())
+                .isEqualTo(sourceProfileId);
+        assertThat(command.getValue().expectedSourceVersion()).isEqualTo(31);
+        assertThat(command.getValue().expectedSourceDefault()).isTrue();
+        assertThat(command.getValue().expectedTargetVersion()).isEqualTo(32);
+        assertThat(command.getValue().expectedActiveEvaluatorCount())
+                .isEqualTo(1);
+        assertThat(command.getValue().expectedActiveEvaluatorHeads())
+                .singleElement()
+                .satisfies(head -> {
+                    assertThat(head.evaluatorCode())
+                            .isEqualTo(EVALUATOR_CODE);
+                    assertThat(head.evaluatorVersionId())
+                            .isEqualTo(EVALUATOR_VERSION_ID);
+                    assertThat(head.policyVersion())
+                            .isEqualTo("stored-evaluator-version-2");
+                });
+        assertThat(command.getValue().idempotencyKeyHash())
+                .matches("[0-9a-f]{64}")
+                .doesNotContain("exact-successor-key-001");
+        String expectedHeadsFingerprint = PushProfilePublicationCompiler
+                .fingerprint(
+                        EVALUATOR_CODE,
+                        EVALUATOR_VERSION_ID.toString(),
+                        "stored-evaluator-version-2"
+                );
+        assertThat(command.getValue().requestFingerprint()).isEqualTo(
+                PushProfilePublicationCompiler.fingerprint(
+                        "PUBLISH_EXACT_SUCCESSOR_AND_DEFAULT",
+                        PROJECT_ID.toString(),
+                        DRAFT_ID.toString(),
+                        "2",
+                        sourceProfileId.toString(),
+                        "31",
+                        "a".repeat(64),
+                        "true",
+                        "32",
+                        "1",
+                        "c".repeat(64),
+                        expectedHeadsFingerprint,
+                        "b".repeat(64)
+                )
+        );
+
+        InOrder order = inOrder(
+                lifecycle,
+                evaluatorPublications,
+                evaluatorDefaults
+        );
+        order.verify(lifecycle)
+                .publishExactSuccessorAndMakeDefault(any());
+        order.verify(evaluatorPublications).publishBindings(
+                PROJECT_ID,
+                PROFILE_ID,
+                32,
+                List.of(new PushEvaluatorProfileBindingResolver
+                        .RequestedBinding(
+                        EVALUATOR_CODE,
+                        EVALUATOR_VERSION_ID
+                ))
+        );
+        order.verify(evaluatorDefaults).selectIfNeeded(
+            PROJECT_ID,
+            PROFILE_ID,
+            32
+        );
+    }
+
+    @Test
+    void exactSuccessorRequiresTheExpectedSourceToBeCurrentDefault() {
+        assertThatThrownBy(() -> service
+                .publishExactSuccessorAndMakeDefault(
+                        PROJECT_ID,
+                        DRAFT_ID,
+                        "\"push-profile-draft-v1-2\"",
+                        "exact-successor-key-001",
+                        id("source-profile"),
+                        31,
+                        "a".repeat(64),
+                        false,
+                        32,
+                        1,
+                        "c".repeat(64),
+                        List.of(new PushProfilePublicationLifecycleService
+                                .ExpectedEvaluatorHeadInput(
+                                EVALUATOR_CODE,
+                                EVALUATOR_VERSION_ID,
+                                "stored-evaluator-version-2"
+                        ))
+                ).block())
+                .isInstanceOfSatisfying(
+                        PushQualityFailure.class,
+                        failure -> assertThat(failure.kind()).isEqualTo(
+                                PushQualityFailure.FailureKind.BAD_REQUEST
+                        )
+                )
+                .hasMessage(
+                        "PROFILE_EXACT_SUCCESSOR_DEFAULT_SOURCE_REQUIRED"
+                );
+
+        verifyNoInteractions(
+                authorizer,
+                permissions,
+                drafts,
+                lifecycle,
+                compiler,
+                evaluatorVersions,
+                evaluatorPublications,
+                evaluatorDefaults
+        );
     }
 
     @Test
@@ -512,7 +696,6 @@ class PushProfilePublicationLifecycleServiceTest {
                 source.name(),
                 source.description(),
                 source.preset(),
-                source.scope(),
                 source.allowances(),
                 List.of(new EvaluatorSelection(
                         EVALUATOR_CODE,

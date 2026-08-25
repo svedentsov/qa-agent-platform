@@ -12,7 +12,7 @@ class PushPackagedEvaluatorRegistryTest {
     void registersEveryKnownMandatoryAndReferenceCheckAsNonConfigurable() {
         var system = PushPackagedEvaluatorRegistry.systemDefinitions();
 
-        assertThat(system).hasSize(27);
+        assertThat(system).hasSize(23);
         assertThat(system).extracting(
                 PushPackagedEvaluatorRegistry.SystemDefinition::evaluatorCode
         ).contains(
@@ -39,14 +39,10 @@ class PushPackagedEvaluatorRegistryTest {
         Set<String> emitted = Set.of(
                 PushUnresolvedPlaceholderRule.CODE,
                 PushUnicodeIntegrityRule.CODE,
-                PushProviderHardLimitRule.CODE,
-                PushProviderSafeZoneRule.CODE,
-                PushRecipientIdLeakageRule.CODE,
                 PushConfirmedPiiRule.CODE,
                 PushPiiCandidateRule.CODE,
                 PushSecretExposureRule.CODE,
-                PushDeterministicEvaluationService.EXACT_DUPLICATE_RULE,
-                PushDeterministicEvaluationService.DUPLICATE_RECIPIENT_RULE
+                PushDeterministicEvaluationService.EXACT_DUPLICATE_RULE
         );
         Set<String> expected = new java.util.HashSet<>(emitted);
         expected.addAll(PushReferenceEvaluationEngine.EVALUATOR_CODES);

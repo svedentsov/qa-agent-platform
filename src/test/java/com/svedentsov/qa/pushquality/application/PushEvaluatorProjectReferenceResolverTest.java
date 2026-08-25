@@ -5,6 +5,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .FailureAction;
@@ -14,6 +20,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchProjection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
@@ -65,7 +75,7 @@ class PushEvaluatorProjectReferenceResolverTest {
             new PushEvaluatorProjectReferenceResolver(dictionaries);
 
     @Test
-    void loadsOnlyTheExactPublishedVersionAndBoundsVisibleMatches() {
+    void loadsTheCompleteExactPublishedVersionWithoutPromptTruncation() {
         List<DictionaryEntry> entries = IntStream.range(0, 5)
                 .mapToObj(index -> new DictionaryEntry(
                         UUID.nameUUIDFromBytes(("entry-" + index).getBytes(
@@ -85,7 +95,7 @@ class PushEvaluatorProjectReferenceResolverTest {
         var resolved = resolver.resolve(
                 PROJECT_ID,
                 publication(),
-                content("Brand0 Brand1 Brand2 Brand3 Brand4")
+                content("Сообщение не обязано содержать термины справочника")
         ).block();
 
         assertThat(resolved).isNotNull();
@@ -96,9 +106,15 @@ class PushEvaluatorProjectReferenceResolverTest {
                 )
         );
         assertThat(material.sourceEntryCount()).isEqualTo(5);
+        assertThat(material.displayName()).isEqualTo("Тестовый справочник");
+        assertThat(material.description())
+            .isEqualTo("Описание тестового справочника.");
         assertThat(material.matchedEntryCount()).isEqualTo(5);
-        assertThat(material.entries()).hasSize(4);
-        assertThat(material.truncated()).isTrue();
+        assertThat(material.entries()).hasSize(5);
+        assertThat(material.entries())
+            .extracting(DictionaryEntry::term)
+            .containsExactly("Brand0", "Brand1", "Brand2", "Brand3", "Brand4");
+        assertThat(material.truncated()).isFalse();
         assertThat(material.versionRef()).isEqualTo(VERSION_ID.toString());
         verify(dictionaries).findPublished(
                 PROJECT_ID,
@@ -220,6 +236,210 @@ class PushEvaluatorProjectReferenceResolverTest {
         );
     }
 
+    @Test
+    void legacyEntryBindingDoesNotHideOtherRowsFromTheModelPrompt() {
+        UUID selectedId = UUID.fromString(
+            "60000000-0000-0000-0000-000000000001"
+        );
+        UUID otherId = UUID.fromString(
+            "60000000-0000-0000-0000-000000000002"
+        );
+        when(dictionaries.findPublished(
+            PROJECT_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID
+        )).thenReturn(Mono.just(version(
+            LEGAL_VERSION_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            List.of(
+                new DictionaryEntry(
+                    selectedId,
+                    "POLITICAL_NEUTRALITY_POLICY",
+                    "Позиция бренда по политической теме запрещена",
+                    null
+                ),
+                new DictionaryEntry(
+                    otherId,
+                    "UNRELATED_POLICY",
+                    "Другая норма",
+                    null
+                )
+            )
+        )));
+
+        InputVariable selected = InputVariable.selectedProjectReference(
+            "legal_reference",
+            true,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID,
+            List.of(selectedId)
+        );
+        var resolved = resolver.resolve(
+            PROJECT_ID,
+            publication(List.of(selected)),
+            content("Нейтральный текст без служебного кода")
+        ).block();
+
+        assertThat(resolved).isNotNull();
+        var material = resolved.materials().get(
+            new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.LEGAL_REFERENCE,
+                LEGAL_VERSION_ID,
+                List.of(selectedId)
+            )
+        );
+        assertThat(material.contentState()).isEqualTo(
+            com.svedentsov.qa.pushquality.domain
+                .PushSemanticPromptContracts
+                .EvaluatorReferenceContentState.AVAILABLE
+        );
+        assertThat(material.entries())
+            .extracting(DictionaryEntry::entryId)
+            .containsExactly(selectedId, otherId);
+        assertThat(material.matchedEntryCount()).isEqualTo(2);
+        assertThat(material.sourceEntryCount()).isEqualTo(2);
+    }
+
+    @Test
+    void separatesCompletePromptContentsFromProjectedApplicabilityMatch() {
+        UUID deliveryId = UUID.fromString(
+            "60000000-0000-0000-0000-000000000003"
+        );
+        UUID healthId = UUID.fromString(
+            "60000000-0000-0000-0000-000000000004"
+        );
+        List<DictionaryEntry> entries = List.of(
+            new DictionaryEntry(
+                deliveryId,
+                "DELIVERY_MINIMUM_WORDING",
+                "доставка от 15 минут",
+                null
+            ),
+            new DictionaryEntry(
+                healthId,
+                "HEALTH_IMMUNITY_WORDING",
+                "поддерживает нормальную работу иммунной системы",
+                null
+            )
+        );
+        when(dictionaries.findPublished(
+            PROJECT_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID
+        )).thenReturn(Mono.just(version(
+            LEGAL_VERSION_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            entries
+        )));
+
+        InputVariable selected = InputVariable.selectedProjectReference(
+            "legal_reference",
+            true,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID,
+            List.of(deliveryId)
+        );
+        ReferenceMatchProjection projection = new ReferenceMatchProjection(
+            ReferenceMatchProjection.VERSION,
+            List.of("HEALTH_IMMUNITY_WORDING"),
+            List.of(ReferenceMatchField.VALUE)
+        );
+        ApplicabilityPolicy policy = new ApplicabilityPolicy(
+            ApplicabilityPolicy.PROJECTED_MATCH_VERSION,
+            List.of(
+                new ApplicabilityCondition(
+                    "legal_reference",
+                    ApplicabilityOperator.PRESENT,
+                    List.of()
+                ),
+                new ApplicabilityCondition(
+                    "legal_reference",
+                    ApplicabilityOperator.MATCHED,
+                    List.of(),
+                    projection
+                )
+            )
+        );
+        var key = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID,
+            List.of(deliveryId)
+        );
+        var applicabilityKey = new PushEvaluatorProjectReferenceResolver
+            .ApplicabilityMatchKey(
+                key,
+                projection
+            );
+
+        var deliveryOnly = resolver.resolve(
+            PROJECT_ID,
+            publication(List.of(selected), policy),
+            content("Доставка от 15 минут")
+        ).block();
+        var healthClaim = resolver.resolve(
+            PROJECT_ID,
+            publication(List.of(selected), policy),
+            content("Витамин Д поддерживает нормальную работу иммунной системы")
+        ).block();
+
+        assertThat(deliveryOnly).isNotNull();
+        assertThat(deliveryOnly.materials()).containsOnlyKeys(key);
+        assertThat(deliveryOnly.applicabilityMatches())
+            .containsOnlyKeys(applicabilityKey);
+        assertThat(deliveryOnly.materials().get(key).entries())
+            .extracting(DictionaryEntry::entryId)
+            .containsExactly(deliveryId, healthId);
+        assertThat(deliveryOnly.applicabilityMatchPresent(applicabilityKey))
+            .isFalse();
+        assertThat(healthClaim).isNotNull();
+        assertThat(healthClaim.applicabilityMatchPresent(applicabilityKey))
+            .isTrue();
+        assertThat(healthClaim.materials().get(key).entries())
+            .extracting(DictionaryEntry::entryId)
+            .containsExactly(deliveryId, healthId);
+    }
+
+    @Test
+    void missingSelectedEntryMakesExactReferenceUnavailable() {
+        UUID missingId = UUID.fromString(
+            "60000000-0000-0000-0000-000000000009"
+        );
+        when(dictionaries.findPublished(
+            PROJECT_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID
+        )).thenReturn(Mono.just(version(
+            LEGAL_VERSION_ID,
+            ReferenceType.LEGAL_REFERENCE,
+            List.of(new DictionaryEntry(
+                UUID.randomUUID(),
+                "POLICY",
+                "Норма",
+                null
+            ))
+        )));
+
+        InputVariable selected = InputVariable.selectedProjectReference(
+            "legal_reference",
+            true,
+            ReferenceType.LEGAL_REFERENCE,
+            LEGAL_VERSION_ID,
+            List.of(missingId)
+        );
+        var resolved = resolver.resolve(
+            PROJECT_ID,
+            publication(List.of(selected)),
+            content("Текст")
+        ).block();
+
+        assertThat(resolved).isNotNull();
+        assertThat(resolved.materials().values()).singleElement()
+            .satisfies(material -> assertThat(material.contentState())
+                .isEqualTo(com.svedentsov.qa.pushquality.domain
+                    .PushSemanticPromptContracts
+                    .EvaluatorReferenceContentState.UNAVAILABLE));
+    }
+
     private static Publication publication() {
         return publication(List.of(
                 new InputVariable("title", InputSource.TITLE, true),
@@ -234,6 +454,13 @@ class PushEvaluatorProjectReferenceResolverTest {
     }
 
     private static Publication publication(List<InputVariable> inputs) {
+        return publication(inputs, null);
+    }
+
+    private static Publication publication(
+        List<InputVariable> inputs,
+        ApplicabilityPolicy applicabilityPolicy
+    ) {
         RuntimeConfiguration runtime = new RuntimeConfiguration(
                 RuntimeConfiguration.VERSION,
                 ExecutionMechanism.LLM,
@@ -243,7 +470,8 @@ class PushEvaluatorProjectReferenceResolverTest {
                         Set.of("COMPLIANT", "VIOLATION"),
                         true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                applicabilityPolicy
         );
         EvaluatorBinding binding = new EvaluatorBinding(
                 "CHECK_BRAND",
@@ -304,6 +532,8 @@ class PushEvaluatorProjectReferenceResolverTest {
                 versionId,
                 PROJECT_ID,
                 type,
+                "Тестовый справочник",
+                "Описание тестового справочника.",
                 3,
                 VersionStatus.PUBLISHED,
                 entries,
@@ -317,9 +547,6 @@ class PushEvaluatorProjectReferenceResolverTest {
         return new SemanticContentItem(
                 "row-1",
                 "d".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 title,
                 "Description",
                 List.of(),

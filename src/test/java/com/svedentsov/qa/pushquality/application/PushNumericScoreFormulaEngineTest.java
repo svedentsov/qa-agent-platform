@@ -7,6 +7,8 @@ import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .DisplayRoundingMode;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
+    .EvaluatorContribution;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .EvaluatorWeight;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .MissingResultPolicy;
@@ -156,6 +158,38 @@ class PushNumericScoreFormulaEngineTest {
             new BigDecimal("22.500"),
             new BigDecimal("10.000")
         );
+    }
+
+    @Test
+    void keepsSelectedAdvisoryEvaluatorOutsideFormulaAndCoverage() {
+        ScoreFormulaSnapshot formula = formula(
+            MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+            "1",
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new EvaluatorWeight("CHECK_A", A, "QUALITY", 100))
+        );
+        List<EvaluatorResultEnvelope> evaluatorResults = List.of(
+            completed("CHECK_A", A, "0.8"),
+            completed("CHECK_B", B, "0.1")
+        );
+
+        var score = PushNumericScoreFormulaEngine.calculate(
+            formula,
+            evaluatorResults
+        );
+        var persisted = PushNumericScoreFormulaEngine.attachContributions(
+            evaluatorResults,
+            score
+        );
+
+        assertThat(score.score()).isEqualByComparingTo("0.8");
+        assertThat(score.coverage()).isEqualByComparingTo("1");
+        assertThat(score.evaluatorContributions())
+            .extracting(EvaluatorContribution::evaluatorCode)
+            .containsExactly("CHECK_A");
+        assertThat(persisted.get(0).scoreGroupId()).isEqualTo("QUALITY");
+        assertThat(persisted.get(1).scoreGroupId()).isNull();
+        assertThat(persisted.get(1).rawScore()).isEqualByComparingTo("0.1");
     }
 
     @Test

@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -106,6 +107,51 @@ class PushEvaluatorCatalogServiceTest {
             .outcomeMapping()).isEqualTo(OutcomeMapping.NUMERIC_LLM_SCORE);
         verify(evaluators).listDefinitions();
         verify(projectAuthorizer).requireProjectAccess(PROJECT_ID);
+    }
+
+    @Test
+    void filtersArchivedDefinitionsBeforeLoadingTheirVersions() {
+        UUID archivedVersionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000099"
+        );
+        StoredGlobalEvaluatorDefinition active = definition(
+            "GLOBAL_SENTIMENT_CHECK",
+            LifecycleState.ACTIVE,
+            VERSION_ID
+        );
+        StoredGlobalEvaluatorDefinition archived = definition(
+            "ARCHIVED_LEGACY_CHECK",
+            LifecycleState.ARCHIVED,
+            archivedVersionId
+        );
+        when(evaluators.listDefinitions()).thenReturn(Flux.just(
+            active,
+            archived
+        ));
+
+        PushEvaluatorCatalogQuery activeOnly = new PushEvaluatorCatalogQuery(
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            PushEvaluatorCatalogQuery.LifecycleScope.ACTIVE,
+            PushEvaluatorCatalogQuery.Sort.POLICY_ORDER,
+            PushEvaluatorCatalogQuery.DEFAULT_LIMIT,
+            0
+        );
+
+        var catalog = service.list(PROJECT_ID, activeOnly).block();
+
+        assertThat(catalog).isNotNull();
+        assertThat(catalog.items())
+            .extracting(item -> item.evaluatorCode())
+            .containsExactly("GLOBAL_SENTIMENT_CHECK");
+        verify(evaluators, never()).findVersion(
+            "ARCHIVED_LEGACY_CHECK",
+            archivedVersionId
+        );
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -82,6 +83,29 @@ class PushEvaluatorPromptCompilerTest {
         assertThatThrownBy(() -> compiler.encode("а".repeat(9_000)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("byte limit");
+    }
+
+    @Test
+    void usesOneExactUtf8PayloadLimitIncludingArtifactOverhead() {
+        String maximumPrompt = "a".repeat(MAX_PROMPT_UTF8_BYTES);
+
+        byte[] artifact = compiler.encode(maximumPrompt);
+        try {
+            assertThat(artifact).hasSize(16_384);
+            assertThat(compiler.decode(artifact)).isEqualTo(maximumPrompt);
+        } finally {
+            Arrays.fill(artifact, (byte) 0);
+        }
+
+        assertThatThrownBy(() -> compiler.encode(maximumPrompt + "a"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("byte limit");
+    }
+
+    @Test
+    void publishesTheEffectiveUtf8LimitInPromptProtection() {
+        assertThat(compiler.protection().maximumUtf8Bytes())
+            .isEqualTo(MAX_PROMPT_UTF8_BYTES);
     }
 
     @Test

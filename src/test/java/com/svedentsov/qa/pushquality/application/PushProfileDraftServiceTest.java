@@ -111,7 +111,6 @@ class PushProfileDraftServiceTest {
                         recommended.name(),
                         recommended.description(),
                         recommended.preset(),
-                        recommended.scope(),
                         recommended.allowances(),
                         List.of(new EvaluatorSelection(
                                 "TITLE_LENGTH_LIMIT",
@@ -412,7 +411,7 @@ class PushProfileDraftServiceTest {
                 .recommendedPreset();
         return new ConfigurableProfileForm(
                 source.schemaVersion(), source.name(), source.description(),
-                source.preset(), source.scope(), source.allowances(),
+                source.preset(), source.allowances(),
                 List.of(
                         new EvaluatorSelection(
                                 "LANGUAGE_RELATION_EVALUATE",

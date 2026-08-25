@@ -21,6 +21,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ReferenceMatchProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
         .ReferenceType;
@@ -66,7 +70,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var selection = selector.select(
                 publication(bindings),
-                content("ru-RU")
+                content()
         );
 
         assertThat(selection.enabledRuleCodes()).containsExactlyInAnyOrder(
@@ -91,7 +95,7 @@ class PushConfigurableEvaluatorSelectorTest {
                         "BRAND_LANGUAGE",
                         7
                 ))),
-                content("ru-RU")
+                content()
         );
 
         assertThat(selection.calls()).singleElement().satisfies(call -> {
@@ -103,17 +107,17 @@ class PushConfigurableEvaluatorSelectorTest {
     }
 
     @Test
-    void localeComesFromTheVisibleContentInput() {
+    void visibleContentIsApplicableWithoutLaunchLocale() {
         var selection = selector.select(
                 publication(List.of(binding("CHECK_FACTS", "FACTS", 1))),
-                content("en-US")
+                content()
         );
 
         assertThat(selection.applicability())
                 .isEqualTo(EvaluationApplicability.APPLICABLE);
         assertThat(selection.calls()).singleElement().satisfies(call ->
-                assertThat(call.items().getFirst().content().locale())
-                        .isEqualTo("en-US"));
+                assertThat(call.items().getFirst().content().title())
+                        .isEqualTo("Скидка 20%"));
     }
 
     @Test
@@ -127,7 +131,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var selection = selector.select(
                 publication(List.of(deterministic)),
-                content("ru-RU")
+                content()
         );
 
         assertThat(selection.calls()).singleElement().satisfies(call ->
@@ -177,7 +181,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var selection = selector.select(
                 publication(List.of(brand, exceptions)),
-                content("ru-RU"),
+                content(),
                 resolved
         );
 
@@ -199,7 +203,7 @@ class PushConfigurableEvaluatorSelectorTest {
     }
 
     @Test
-    void exactReferenceWithoutContentMatchStillRunsTheEvaluator() {
+    void matchedReferencePolicySkipsRowsWithoutAContentMatch() {
         UUID versionId = UUID.fromString(
                 "30000000-0000-0000-0000-000000000003"
         );
@@ -216,7 +220,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var noMatch = selector.select(
                 publication(List.of(binding)),
-                content("ru-RU"),
+                content(),
                 new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
                         Map.of(key, material(
                                 ReferenceType.BRAND_DICTIONARY,
@@ -226,16 +230,12 @@ class PushConfigurableEvaluatorSelectorTest {
         );
 
         assertThat(noMatch.applicabilityFor("CHECK_REFERENCE_MATCH"))
-                .isEqualTo(EvaluationApplicability.APPLICABLE);
-        assertThat(noMatch.calls()).singleElement().satisfies(call ->
-                assertThat(call.items().getFirst().referenceMaterials())
-                        .singleElement()
-                        .satisfies(reference ->
-                                assertThat(reference.matchPresent()).isFalse()));
+                .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(noMatch.calls()).isEmpty();
 
         var matched = selector.select(
                 publication(List.of(binding)),
-                content("ru-RU"),
+                content(),
                 new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
                         Map.of(key, matchedMaterial(versionId))
                 )
@@ -244,6 +244,179 @@ class PushConfigurableEvaluatorSelectorTest {
         assertThat(matched.applicabilityFor("CHECK_REFERENCE_MATCH"))
                 .isEqualTo(EvaluationApplicability.APPLICABLE);
         assertThat(matched.calls()).hasSize(1);
+    }
+
+    @Test
+    void usesProjectedMatchForMatchedButAvailabilityForPresent() {
+        UUID versionId = UUID.fromString(
+            "30000000-0000-0000-0000-000000000009"
+        );
+        ReferenceMatchProjection projection = new ReferenceMatchProjection(
+            ReferenceMatchProjection.VERSION,
+            List.of("HEALTH_IMMUNITY_WORDING"),
+            List.of(ReferenceMatchField.VALUE)
+        );
+        EvaluatorBinding matchedBinding = binding(
+            "CHECK_PROJECTED_MATCH",
+            "GENERAL",
+            9,
+            runtimeWithProjectedMatchedReference(versionId, projection)
+        );
+        var projectedKey =
+            new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.BRAND_DICTIONARY,
+                versionId
+            );
+        var applicabilityKey = new PushEvaluatorProjectReferenceResolver
+            .ApplicabilityMatchKey(
+                projectedKey,
+                projection
+            );
+        EvaluatorReferenceMaterial visible = matchedMaterial(versionId);
+
+        var projectedMiss = selector.select(
+            publication(List.of(matchedBinding)),
+            content(),
+            new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                Map.of(projectedKey, visible),
+                Map.of(applicabilityKey, false)
+            )
+        );
+        var projectedHit = selector.select(
+            publication(List.of(matchedBinding)),
+            content(),
+            new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                Map.of(projectedKey, visible),
+                Map.of(applicabilityKey, true)
+            )
+        );
+
+        assertThat(projectedMiss.applicabilityFor("CHECK_PROJECTED_MATCH"))
+            .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(projectedMiss.calls()).isEmpty();
+        assertThat(projectedHit.applicabilityFor("CHECK_PROJECTED_MATCH"))
+            .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(projectedHit.calls()).hasSize(1);
+
+        EvaluatorBinding presentBinding = binding(
+            "CHECK_REFERENCE_PRESENT",
+            "GENERAL",
+            8,
+            runtimeWithPresentReference(versionId)
+        );
+        var legacyKey = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+            ReferenceType.BRAND_DICTIONARY,
+            versionId
+        );
+        var present = selector.select(
+            publication(List.of(presentBinding)),
+            content(),
+            new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                Map.of(legacyKey, visible)
+            )
+        );
+
+        assertThat(present.applicabilityFor("CHECK_REFERENCE_PRESENT"))
+            .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(present.calls()).hasSize(1);
+    }
+
+    @Test
+    void independentlyGatesProductPropertiesAndHealthClaimsByOwnMatch() {
+        UUID productVersionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000006"
+        );
+        UUID legalVersionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000007"
+        );
+        EvaluatorBinding product = binding(
+                "TOV_PRODUCT_PROPERTY_GROUNDING",
+                "HEALTH",
+                7,
+                runtimeWithMatchedReference(
+                        "reference_product_catalog",
+                        ReferenceType.PRODUCT_CATALOG,
+                        productVersionId
+                )
+        );
+        EvaluatorBinding health = binding(
+                "TOV_HEALTH_CLAIM_GROUNDING",
+                "HEALTH",
+                8,
+                runtimeWithMatchedReference(
+                        "reference_legal_reference",
+                        ReferenceType.LEGAL_REFERENCE,
+                        legalVersionId
+                )
+        );
+        var productKey = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.PRODUCT_CATALOG,
+                productVersionId
+        );
+        var legalKey = new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                ReferenceType.LEGAL_REFERENCE,
+                legalVersionId
+        );
+
+        var productOnly = selector.select(
+                publication(List.of(product, health)),
+                content(),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(
+                                productKey,
+                                matchedMaterial(
+                                        ReferenceType.PRODUCT_CATALOG,
+                                        productVersionId,
+                                        "Скидка"
+                                ),
+                                legalKey,
+                                material(
+                                        ReferenceType.LEGAL_REFERENCE,
+                                        legalVersionId
+                                )
+                        )
+                )
+        );
+
+        assertThat(productOnly.applicabilityFor(
+                "TOV_PRODUCT_PROPERTY_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(productOnly.applicabilityFor(
+                "TOV_HEALTH_CLAIM_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(productOnly.calls())
+                .extracting(call -> call.items().getFirst().ruleCode().name())
+                .containsExactly("TOV_PRODUCT_PROPERTY_GROUNDING");
+
+        var healthOnly = selector.select(
+                publication(List.of(product, health)),
+                content(),
+                new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
+                        Map.of(
+                                productKey,
+                                material(
+                                        ReferenceType.PRODUCT_CATALOG,
+                                        productVersionId
+                                ),
+                                legalKey,
+                                matchedMaterial(
+                                        ReferenceType.LEGAL_REFERENCE,
+                                        legalVersionId,
+                                        "Скидка"
+                                )
+                        )
+                )
+        );
+
+        assertThat(healthOnly.applicabilityFor(
+                "TOV_PRODUCT_PROPERTY_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(healthOnly.applicabilityFor(
+                "TOV_HEALTH_CLAIM_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(healthOnly.calls())
+                .extracting(call -> call.items().getFirst().ruleCode().name())
+                .containsExactly("TOV_HEALTH_CLAIM_GROUNDING");
     }
 
     @Test
@@ -268,7 +441,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var selection = selector.select(
                 publication(List.of(binding)),
-                content("ru-RU"),
+                content(),
                 new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
                         Map.of(key, material(
                                 ReferenceType.BRAND_DICTIONARY,
@@ -318,7 +491,7 @@ class PushConfigurableEvaluatorSelectorTest {
 
         var selection = selector.select(
                 publication(List.of(binding)),
-                content("ru-RU"),
+                content(),
                 new PushEvaluatorProjectReferenceResolver.ResolvedReferences(
                         Map.of(key, unavailable)
                 )
@@ -336,18 +509,18 @@ class PushConfigurableEvaluatorSelectorTest {
                 "CHECK_PROMO",
                 "GENERAL",
                 1,
-                runtimeForCampaignType("PROMO")
+                runtimeForTitle("Скидка 20%")
         );
         EvaluatorBinding service = binding(
                 "CHECK_SERVICE",
                 "GENERAL",
                 2,
-                runtimeForCampaignType("SERVICE")
+                runtimeForTitle("Другой заголовок")
         );
 
         var selection = selector.select(
                 publication(List.of(promo, service)),
-                content("ru-RU")
+                content()
         );
 
         assertThat(selection.applicability())
@@ -375,9 +548,9 @@ class PushConfigurableEvaluatorSelectorTest {
                         "CHECK_SERVICE",
                         "GENERAL",
                         1,
-                        runtimeForCampaignType("SERVICE")
+                        runtimeForTitle("Другой заголовок")
                 ))),
-                content("ru-RU")
+                content()
         );
 
         assertThat(selection.applicability())
@@ -386,6 +559,124 @@ class PushConfigurableEvaluatorSelectorTest {
                 .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
         assertThat(selection.expectations()).isEmpty();
         assertThat(selection.calls()).isEmpty();
+    }
+
+    @Test
+    void typedRequiredCampaignContextFailsClosedAsNotApplicable() {
+        EvaluatorBinding binding = binding(
+            "CHECK_SITUATIONAL_FACT",
+            "GENERAL",
+            7,
+            runtimeWithTypedCampaignContext()
+        );
+
+        var missing = selector.select(
+            publication(List.of(binding)),
+            content()
+        );
+        var incomplete = selector.select(
+            publication(List.of(binding)),
+            contentWithContext("""
+                {
+                  "schemaVersion": "push-campaign-context-v2",
+                  "audience": {
+                    "segments": ["ALL_USERS"],
+                    "sourceRef": "audience:v1"
+                  }
+                }
+                """)
+        );
+        var complete = selector.select(
+            publication(List.of(binding)),
+            contentWithContext("""
+                {
+                  "schemaVersion": "push-campaign-context-v2",
+                  "facts": [{
+                    "factId": "event-date",
+                    "statement": "Событие состоится 20 августа",
+                    "status": "CONFIRMED",
+                    "sourceRef": "campaign-facts:v3"
+                  }]
+                }
+                """)
+        );
+
+        assertThat(missing.applicabilityFor("CHECK_SITUATIONAL_FACT"))
+            .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(incomplete.applicabilityFor("CHECK_SITUATIONAL_FACT"))
+            .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(complete.applicabilityFor("CHECK_SITUATIONAL_FACT"))
+            .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(complete.calls()).hasSize(1);
+    }
+
+    @Test
+    void untypedRequiredCampaignContextFailsClosedBeforeProviderCall() {
+        EvaluatorBinding binding = binding(
+            "TOV_CULTURAL_REFERENCE_FREQUENCY",
+            "GENERAL",
+            9,
+            runtimeWithUntypedCampaignContext()
+        );
+
+        var selection = selector.select(
+            publication(List.of(binding)),
+            contentWithContext("""
+                {
+                  "schemaVersion": "push-campaign-context-v2",
+                  "facts": [{
+                    "factId": "cultural-push-count",
+                    "statement": "Данные кампании не содержат счётчик.",
+                    "status": "UNKNOWN",
+                    "sourceRef": "campaign-facts:v3"
+                  }]
+                }
+                """)
+        );
+
+        assertThat(selection.applicability())
+            .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.applicabilityFor(
+            "TOV_CULTURAL_REFERENCE_FREQUENCY"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.expectations()).isEmpty();
+        assertThat(selection.calls()).isEmpty();
+    }
+
+    @Test
+    void requiredInsightInputsAreNotApplicableForTextOnlyContent() {
+        EvaluatorBinding binding = binding(
+                "TOV_PERSONALIZATION_GROUNDING",
+                "GENERAL",
+                8,
+                runtimeWithInsight()
+        );
+
+        var missing = selector.select(
+                publication(List.of(binding)),
+                content()
+        );
+        var available = selector.select(
+                publication(List.of(binding)),
+                contentWithInsight()
+        );
+        var datasetWithoutInsight = selector.select(
+                publication(List.of(binding)),
+                datasetContentWithoutInsight()
+        );
+
+        assertThat(missing.applicabilityFor(
+                "TOV_PERSONALIZATION_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(missing.calls()).isEmpty();
+        assertThat(datasetWithoutInsight.applicabilityFor(
+                "TOV_PERSONALIZATION_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(datasetWithoutInsight.calls()).isEmpty();
+        assertThat(available.applicabilityFor(
+                "TOV_PERSONALIZATION_GROUNDING"
+        )).isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(available.calls()).hasSize(1);
     }
 
     private static Publication publication(List<EvaluatorBinding> bindings) {
@@ -474,7 +765,7 @@ class PushConfigurableEvaluatorSelectorTest {
         );
     }
 
-    private static RuntimeConfiguration runtimeForCampaignType(String value) {
+    private static RuntimeConfiguration runtimeForTitle(String value) {
         RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
         return new RuntimeConfiguration(
                 defaults.configurationVersion(),
@@ -485,7 +776,7 @@ class PushConfigurableEvaluatorSelectorTest {
                 new ApplicabilityPolicy(
                         ApplicabilityPolicy.VERSION,
                         List.of(new ApplicabilityCondition(
-                                "campaign_type",
+                                "title",
                                 ApplicabilityOperator.EQUALS,
                                 List.of(value)
                         ))
@@ -496,9 +787,21 @@ class PushConfigurableEvaluatorSelectorTest {
     private static RuntimeConfiguration runtimeWithMatchedReference(
             UUID versionId
     ) {
-        RuntimeConfiguration defaults = runtimeWithReference(
+        return runtimeWithMatchedReference(
                 "brand_dictionary",
                 ReferenceType.BRAND_DICTIONARY,
+                versionId
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithMatchedReference(
+            String referenceName,
+            ReferenceType referenceType,
+            UUID versionId
+    ) {
+        RuntimeConfiguration defaults = runtimeWithReference(
+                referenceName,
+                referenceType,
                 versionId
         );
         return new RuntimeConfiguration(
@@ -510,11 +813,134 @@ class PushConfigurableEvaluatorSelectorTest {
                 new ApplicabilityPolicy(
                         ApplicabilityPolicy.VERSION,
                         List.of(new ApplicabilityCondition(
-                                "brand_dictionary",
+                                referenceName,
                                 ApplicabilityOperator.MATCHED,
                                 List.of()
                         ))
                 )
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithProjectedMatchedReference(
+        UUID versionId,
+        ReferenceMatchProjection projection
+    ) {
+        RuntimeConfiguration defaults = runtimeWithReference(
+            "brand_dictionary",
+            ReferenceType.BRAND_DICTIONARY,
+            versionId
+        );
+        return new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            defaults.inputs(),
+            defaults.output(),
+            defaults.failureAction(),
+            new ApplicabilityPolicy(
+                ApplicabilityPolicy.PROJECTED_MATCH_VERSION,
+                List.of(
+                    new ApplicabilityCondition(
+                        "brand_dictionary",
+                        ApplicabilityOperator.PRESENT,
+                        List.of()
+                    ),
+                    new ApplicabilityCondition(
+                        "brand_dictionary",
+                        ApplicabilityOperator.MATCHED,
+                        List.of(),
+                        projection
+                    )
+                )
+            )
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithPresentReference(
+        UUID versionId
+    ) {
+        RuntimeConfiguration defaults = runtimeWithReference(
+            "brand_dictionary",
+            ReferenceType.BRAND_DICTIONARY,
+            versionId
+        );
+        return new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            defaults.inputs(),
+            defaults.output(),
+            defaults.failureAction(),
+            new ApplicabilityPolicy(
+                ApplicabilityPolicy.VERSION,
+                List.of(new ApplicabilityCondition(
+                    "brand_dictionary",
+                    ApplicabilityOperator.PRESENT,
+                    List.of()
+                ))
+            )
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithTypedCampaignContext() {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        return new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            List.of(
+                new InputVariable("title", InputSource.TITLE, true),
+                InputVariable.typedCampaignContext(
+                    "campaign_context",
+                    true,
+                    List.of("/facts")
+                )
+            ),
+            defaults.output(),
+            defaults.failureAction()
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithUntypedCampaignContext() {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        return new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            List.of(
+                new InputVariable("title", InputSource.TITLE, true),
+                new InputVariable(
+                    "campaign_context",
+                    InputSource.CAMPAIGN_CONTEXT,
+                    true
+                )
+            ),
+            defaults.output(),
+            defaults.failureAction()
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithInsight() {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        return new RuntimeConfiguration(
+                defaults.configurationVersion(),
+                defaults.mechanism(),
+                List.of(
+                        new InputVariable("title", InputSource.TITLE, true),
+                        new InputVariable(
+                                "description",
+                                InputSource.DESCRIPTION,
+                                true
+                        ),
+                        new InputVariable(
+                                "insight_title",
+                                InputSource.INSIGHT_TITLE,
+                                true
+                        ),
+                        new InputVariable(
+                                "insight_description",
+                                InputSource.INSIGHT_DESCRIPTION,
+                                true
+                        )
+                ),
+                defaults.output(),
+                defaults.failureAction()
         );
     }
 
@@ -536,8 +962,20 @@ class PushConfigurableEvaluatorSelectorTest {
     }
 
     private static EvaluatorReferenceMaterial matchedMaterial(UUID versionId) {
-        return new EvaluatorReferenceMaterial(
+        return matchedMaterial(
                 ReferenceType.BRAND_DICTIONARY,
+                versionId,
+                "Скидка"
+        );
+    }
+
+    private static EvaluatorReferenceMaterial matchedMaterial(
+            ReferenceType type,
+            UUID versionId,
+            String term
+    ) {
+        return new EvaluatorReferenceMaterial(
+                type,
                 EvaluatorReferenceSource.PROJECT,
                 versionId.toString(),
                 "e".repeat(64),
@@ -550,24 +988,61 @@ class PushConfigurableEvaluatorSelectorTest {
                         UUID.fromString(
                                 "40000000-0000-0000-0000-000000000001"
                         ),
-                        "Скидка",
+                        term,
                         null,
                         null
                 ))
         );
     }
 
-    private static SemanticContentItem content(String locale) {
+    private static SemanticContentItem content() {
         return new SemanticContentItem(
                 "row-1",
                 "d".repeat(64),
-                locale,
-                "PROMO",
-                "platform-v1",
                 "Скидка 20%",
                 "Закажите продукты сегодня",
                 List.of(),
                 List.of()
+        );
+    }
+
+    private static SemanticContentItem contentWithContext(String context) {
+        return new SemanticContentItem(
+            "row-1",
+            "d".repeat(64),
+            "Скидка 20%",
+            "Закажите продукты сегодня",
+            List.of(),
+            List.of(),
+            context
+        );
+    }
+
+    private static SemanticContentItem contentWithInsight() {
+        return new SemanticContentItem(
+                "row-1",
+                "d".repeat(64),
+                "Скидка 20%",
+                "Закажите продукты сегодня",
+                List.of(),
+                List.of(),
+                null,
+                "Кофейный интерес",
+                "Покупал кофе один раз"
+        );
+    }
+
+    private static SemanticContentItem datasetContentWithoutInsight() {
+        return new SemanticContentItem(
+                "row-1",
+                "d".repeat(64),
+                "Скидка 20%",
+                "Закажите продукты сегодня",
+                List.of(),
+                List.of(),
+                null,
+                null,
+                null
         );
     }
 

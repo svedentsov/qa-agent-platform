@@ -36,6 +36,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ScoreDirection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ReferenceType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -54,7 +56,11 @@ import static com.svedentsov.qa.pushquality.domain
 import static com.svedentsov.qa.pushquality.domain
         .PushGlobalEvaluatorContracts.NUMERIC_RENDERER_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain
+        .PushGlobalEvaluatorContracts.COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain
         .PushGlobalEvaluatorContracts.NUMERIC_RUBRIC_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -177,6 +183,39 @@ class PushGlobalEvaluatorRendererTest {
     }
 
     @Test
+    void appliesTheUnifiedUtf8LimitToLiteralAuthoring() {
+        RendererConfiguration base = rendererConfiguration();
+        String maximumPrompt = "a".repeat(MAX_PROMPT_UTF8_BYTES);
+
+        RendererConfiguration configured = new RendererConfiguration(
+                base.configurationVersion(),
+                maximumPrompt,
+                base.listItemTemplate(),
+                base.emptyListText(),
+                base.exampleTemplate(),
+                base.contextEntryTemplate(),
+                base.evidenceTemplate(),
+                base.missingContextDecisions()
+        );
+
+        assertThat(new PushGlobalEvaluatorRenderer().render(
+                "QUALITY_LITERAL_PROMPT",
+                content(CONTENT_VERSION, configured)
+        )).isEqualTo(maximumPrompt);
+        assertThatThrownBy(() -> new RendererConfiguration(
+                base.configurationVersion(),
+                maximumPrompt + "a",
+                base.listItemTemplate(),
+                base.emptyListText(),
+                base.exampleTemplate(),
+                base.contextEntryTemplate(),
+                base.evidenceTemplate(),
+                base.missingContextDecisions()
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("promptTemplate");
+    }
+
+    @Test
     void rendersStoredNumericRubricAnchorsAndExamplesWithoutBusinessStatuses() {
         String rendered = new PushGlobalEvaluatorRenderer().render(
                 "QUALITY_RELEVANCE",
@@ -202,6 +241,171 @@ class PushGlobalEvaluatorRendererTest {
                 "REVIEW",
                 "ABSTAIN"
         );
+    }
+
+    @Test
+    void composedNumericRendererIncludesEveryEditableModelFacingSection() {
+        GlobalEvaluatorContent base = numericContent();
+        RendererConfiguration legacy = base.rendererConfiguration();
+        RendererConfiguration composed = new RendererConfiguration(
+                COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION,
+                "{{additionalInstructions}}\n{{objective}}\n{{judgeRole}}\n"
+                        + "{{metricDefinition}}\n{{allowedInputs}}\n"
+                        + "{{applicability}}\n{{procedure}}\n"
+                        + "{{highScoreCriteria}}\n{{lowScoreCriteria}}\n"
+                        + "{{reasonPolicy}}\n{{evidencePolicy}}\n"
+                        + "{{exclusions}}\n{{exceptions}}\n"
+                        + "{{requiredContext}}\n{{anchors}}\n{{examples}}",
+                legacy.listItemTemplate(),
+                legacy.emptyListText(),
+                legacy.exampleTemplate(),
+                legacy.contextEntryTemplate(),
+                legacy.evidenceTemplate(),
+                legacy.missingContextDecisions(),
+                legacy.anchorTemplate(),
+                "Дополнительная закрытая таблица решений."
+        );
+        GlobalEvaluatorContent content = new GlobalEvaluatorContent(
+                base.contentVersion(),
+                base.objective(),
+                base.applicability(),
+                base.violationCriteria(),
+                base.compliantCriteria(),
+                base.exclusions(),
+                base.exceptions(),
+                base.requiredContext(),
+                base.missingContextOutcome(),
+                base.examples(),
+                composed,
+                base.numericRubric()
+        );
+
+        String rendered = new PushGlobalEvaluatorRenderer().render(
+                "QUALITY_RELEVANCE",
+                content,
+                numericRuntime()
+        );
+
+        assertThat(rendered).contains(
+                "Дополнительная закрытая таблица решений.",
+                base.objective(),
+                base.numericRubric().judgeRole(),
+                base.numericRubric().metricDefinition(),
+                base.numericRubric().allowedInputs().getFirst(),
+                base.applicability().getFirst(),
+                base.numericRubric().procedure().getFirst(),
+                base.numericRubric().highScoreCriteria().getFirst(),
+                base.numericRubric().lowScoreCriteria().getFirst(),
+                base.numericRubric().reasonPolicy(),
+                base.numericRubric().evidencePolicy(),
+                base.exclusions().getFirst(),
+                "0|Не соответствует|",
+                "GOOD|Заказ готов|Откройте приложение|1|Текст релевантен"
+        ).doesNotContain("QUALITY_RELEVANCE");
+    }
+
+    @Test
+    void simpleNumericRendererUsesOnlyTheMarkdownInstruction() {
+        GlobalEvaluatorContent base = numericContent();
+        RendererConfiguration legacy = base.rendererConfiguration();
+        String instruction = "\n# Проверка инклюзивности\n\n"
+                + "Проверь формулировку с учётом "
+                + "{{reference:EDITORIAL_LEXICON}}.\n";
+        RendererConfiguration simple = new RendererConfiguration(
+                COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION,
+                "{{additionalInstructions}}",
+                legacy.listItemTemplate(),
+                legacy.emptyListText(),
+                legacy.exampleTemplate(),
+                legacy.contextEntryTemplate(),
+                legacy.evidenceTemplate(),
+                legacy.missingContextDecisions(),
+                legacy.anchorTemplate(),
+                instruction
+        );
+        GlobalEvaluatorContent content = new GlobalEvaluatorContent(
+                base.contentVersion(),
+                base.objective(),
+                base.applicability(),
+                base.violationCriteria(),
+                base.compliantCriteria(),
+                base.exclusions(),
+                base.exceptions(),
+                base.requiredContext(),
+                Set.of(ReferenceType.EDITORIAL_LEXICON),
+                base.missingContextOutcome(),
+                base.examples(),
+                simple,
+                base.numericRubric()
+        );
+
+        assertThat(simple.linksEveryModelFacingField(true)).isTrue();
+        assertThat(new PushGlobalEvaluatorRenderer().render(
+                "QUALITY_INCLUSIVE_LANGUAGE",
+                content,
+                numericRuntime()
+        )).isEqualTo(instruction);
+    }
+
+    @Test
+    void simpleNumericRendererDoesNotInterpretConstructorMarkersInsideInstruction() {
+        GlobalEvaluatorContent base = numericContent();
+        RendererConfiguration legacy = base.rendererConfiguration();
+        String instruction = """
+            Сохраните литералы {{judgeRole}} и {{metricDefinition}}.
+            Справочник: {{reference:EDITORIAL_LEXICON}}.
+            """.trim();
+        RendererConfiguration simple = new RendererConfiguration(
+                COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION,
+                "{{additionalInstructions}}",
+                legacy.listItemTemplate(),
+                legacy.emptyListText(),
+                legacy.exampleTemplate(),
+                legacy.contextEntryTemplate(),
+                legacy.evidenceTemplate(),
+                legacy.missingContextDecisions(),
+                legacy.anchorTemplate(),
+                instruction
+        );
+        GlobalEvaluatorContent content = new GlobalEvaluatorContent(
+                base.contentVersion(),
+                base.objective(),
+                base.applicability(),
+                base.violationCriteria(),
+                base.compliantCriteria(),
+                base.exclusions(),
+                base.exceptions(),
+                base.requiredContext(),
+                Set.of(ReferenceType.EDITORIAL_LEXICON),
+                base.missingContextOutcome(),
+                base.examples(),
+                simple,
+                base.numericRubric()
+        );
+
+        assertThat(new PushGlobalEvaluatorRenderer().render(
+                "QUALITY_LITERAL_CONSTRUCTOR_MARKERS",
+                content,
+                numericRuntime()
+        )).isEqualTo(instruction);
+    }
+
+    @Test
+    void composedNumericRendererRejectsMissingConstructorPlaceholders() {
+        RendererConfiguration legacy = numericRendererConfiguration();
+        assertThatThrownBy(() -> new RendererConfiguration(
+                COMPOSED_NUMERIC_RENDERER_CONFIGURATION_VERSION,
+                "{{additionalInstructions}} {{objective}} {{judgeRole}}",
+                legacy.listItemTemplate(),
+                legacy.emptyListText(),
+                legacy.exampleTemplate(),
+                legacy.contextEntryTemplate(),
+                legacy.evidenceTemplate(),
+                legacy.missingContextDecisions(),
+                legacy.anchorTemplate(),
+                "Таблица решений"
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("documented placeholders");
     }
 
     @Test

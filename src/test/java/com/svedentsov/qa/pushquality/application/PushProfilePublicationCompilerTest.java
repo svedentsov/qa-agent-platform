@@ -19,6 +19,10 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
         .ValidationState;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
         .EvaluatorVersionBinding;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
+        .RuntimeProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
+        .ClusteringProfile;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.*;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +30,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.domain
+        .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -77,6 +84,63 @@ class PushProfilePublicationCompilerTest {
                             .isEqualTo(7);
                 });
         assertThat(compiler.valid(publication)).isTrue();
+        assertThat(publication.semanticClustering()).isNull();
+        assertThat(compiler.thresholds(publication))
+                .doesNotContainKey("semanticClustering");
+    }
+
+    @Test
+    void freezesConfiguredSemanticClusteringIntoSnapshotAndThresholds()
+            throws Exception {
+        RuntimeProfile clustering = clusteringProfile();
+        PushProfilePublicationCompiler configuredCompiler =
+                new PushProfilePublicationCompiler(
+                        new ObjectMapper().findAndRegisterModules(),
+                        validator,
+                        () -> Optional.of(clustering)
+                );
+
+        var publication = configuredCompiler.compile(
+                validDraft(),
+                Map.of(CODE, exactBinding())
+        );
+
+        assertThat(publication.semanticClustering()).isEqualTo(clustering);
+        assertThat(configuredCompiler.valid(publication)).isTrue();
+        assertThat(configuredCompiler.thresholds(publication))
+                .containsKey("semanticClustering");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> thresholds = (Map<String, Object>) configuredCompiler
+                .thresholds(publication)
+                .get("semanticClustering");
+        assertThat(thresholds)
+                .containsEntry("enabled", true)
+                .containsEntry("profileVersion", "push-semantic-clustering-v1")
+                .containsEntry("algorithmVersion", ANALYSIS_VERSION)
+                .containsEntry("candidateIndexVersion", "pgvector-hnsw-cosine-v1")
+                .containsEntry("embeddingVersion", "mxbai-embed-large:1.0.0")
+                .containsEntry("thresholdVersion", "push-near-duplicate-ru-v1")
+                .containsEntry("cosineThreshold", 0.82)
+                .containsEntry("maxCandidatesPerContent", 32)
+                .containsEntry("embeddingModelDigest", "d".repeat(64))
+                .containsEntry("normalizationVersion", "push-title-body-nfc-l2-v1")
+                .containsEntry("dimensions", 1_024)
+                .containsEntry("embeddingBatchSize", 64)
+                .containsEntry("candidatePageSize", 2_048)
+                .containsEntry("minimumEffectiveVariants", 2.0);
+
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        var restored = mapper.readValue(
+                mapper.writeValueAsBytes(publication),
+                com.svedentsov.qa.pushquality.domain
+                        .PushProfilePublicationContracts
+                        .PublicationSnapshot.class
+        );
+        assertThat(restored).isEqualTo(publication);
+        assertThat(configuredCompiler.valid(restored)).isTrue();
+        assertThat(configuredCompiler.validStoredSnapshot(
+                mapper.valueToTree(publication)
+        )).isTrue();
     }
 
     @Test
@@ -197,7 +261,6 @@ class PushProfilePublicationCompilerTest {
                 "Профиль с проектной проверкой",
                 "Точная версия одной проверки.",
                 source.preset(),
-                source.scope(),
                 source.allowances(),
                 List.of(new EvaluatorSelection(CODE, VERSION_ID))
         );
@@ -229,7 +292,6 @@ class PushProfilePublicationCompilerTest {
             "Числовой профиль",
             "Профиль с воспроизводимой формулой.",
             source.preset(),
-            source.scope(),
             source.allowances(),
             List.of(new EvaluatorSelection(CODE, VERSION_ID)),
             formula
@@ -272,6 +334,26 @@ class PushProfilePublicationCompilerTest {
                 ModelBindingMode.PROJECT_DEFAULT,
                 null,
                 "model-binding-v1"
+        );
+    }
+
+    private static RuntimeProfile clusteringProfile() {
+        return new RuntimeProfile(
+                "push-semantic-clustering-v1",
+                new ClusteringProfile(
+                        ANALYSIS_VERSION,
+                        "pgvector-hnsw-cosine-v1",
+                        "mxbai-embed-large:1.0.0",
+                        "push-near-duplicate-ru-v1",
+                        0.82,
+                        32
+                ),
+                "d".repeat(64),
+                "push-title-body-nfc-l2-v1",
+                1_024,
+                64,
+                2_048,
+                2.0
         );
     }
 

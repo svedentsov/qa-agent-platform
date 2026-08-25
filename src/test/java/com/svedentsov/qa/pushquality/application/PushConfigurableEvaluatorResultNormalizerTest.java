@@ -39,7 +39,7 @@ class PushConfigurableEvaluatorResultNormalizerTest {
         );
         String hash = "a".repeat(64);
         SemanticContentItem content = new SemanticContentItem(
-                "content-1", hash, "ru-RU", "PROMO", "android-v1",
+                "content-1", hash,
                 "Заголовок", "Текст сообщения", List.of()
         );
         ConfigurableEvaluatorTaskInput input =

@@ -61,6 +61,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,6 +75,8 @@ class PushConfigurableEvaluatorExecutionServiceTest {
             mock(PushSemanticStageAttemptExecutor.class);
     private final PushSemanticStageResultReadPort results =
             mock(PushSemanticStageResultReadPort.class);
+    private final PushEvaluatorProgressProjectionPort progress =
+            mock(PushEvaluatorProgressProjectionPort.class);
     private final PushConfigurableEvaluatorExecutionService service =
             new PushConfigurableEvaluatorExecutionService(
                     planner,
@@ -81,7 +84,8 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                     results,
                     mock(PushSemanticOutputValidator.class),
                     mock(PushEvidenceGroundingValidator.class),
-                    new PushConfigurableEvaluatorDeterministicEngine()
+                    new PushConfigurableEvaluatorDeterministicEngine(),
+                    progress
             );
 
     private EvaluationCommand command;
@@ -90,12 +94,11 @@ class PushConfigurableEvaluatorExecutionServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(progress.project(any(), any(), any(), any()))
+                .thenReturn(Mono.empty());
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 "1".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Скидка",
                 "Проверьте выгодное предложение",
                 List.of(),
@@ -217,7 +220,7 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                 .satisfies(family -> {
                     assertThat(family.status())
                             .isEqualTo(SemanticFamilyStatus.COMPLETED);
-                    assertThat(family.output())
+                    assertThat(family.outputs()).singleElement()
                             .isInstanceOfSatisfying(
                                     ConfigurableEvaluatorScoreOutput.class,
                                     output -> assertThat(
@@ -225,6 +228,88 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                                                     .score()
                                     ).isEqualByComparingTo("1")
                             );
+                });
+        verify(planner, never()).materialize(any());
+        verify(attempts, never()).execute(any(), any(), any());
+        verify(results, never()).read(any(), any(), any(), any(), any());
+        verify(progress).project(
+                eq(command.projectId()),
+                eq(command.runId()),
+                eq(command.rowEvaluationId()),
+                any(ConfigurableEvaluatorScoreOutput.class)
+        );
+    }
+
+    @Test
+    void preservesMoreThanEightIndependentResultsInOneFamily() {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("STYLE");
+        SemanticContentItem content = input.items().getFirst().content();
+        List<EvidenceSpan> windows = input.items().getFirst()
+                .evidenceWindows();
+        List<EvaluatorRuleCode> rules = java.util.stream.IntStream
+                .rangeClosed(1, 9)
+                .mapToObj(index -> EvaluatorRuleCode.of(
+                        "CHECK_STYLE_%02d".formatted(index),
+                        group
+                ))
+                .toList();
+        List<ConfigurableEvaluatorTaskInput> calls = rules.stream()
+                .map(rule -> new ConfigurableEvaluatorTaskInput(
+                        group,
+                        "configured-evaluator-v" + rule.name(),
+                        List.of(new ConfigurableEvaluatorItem(
+                                "item-" + rule.name().toLowerCase(),
+                                content.contentHash(),
+                                rule,
+                                content,
+                                windows
+                        )),
+                        null,
+                        RuntimeConfiguration.DEFAULT_DETERMINISTIC
+                ))
+                .toList();
+        Selection manyChecks = new Selection(
+                EvaluationApplicability.APPLICABLE,
+                rules.stream().map(EvaluatorRuleCode::name)
+                        .collect(java.util.stream.Collectors.toSet()),
+                List.of(new FamilyExpectation(group, rules, true)),
+                calls
+        );
+        StagePlan empty = new StagePlan(
+                PushSemanticStagePlanner.VERSION,
+                List.of(),
+                List.of(),
+                new PushSemanticPlanningBudget.BudgetSnapshot(0, 0, 0, 0)
+        );
+        when(planner.planConfigurableEvaluatorStages(
+                any(),
+                any(),
+                argThat(List::isEmpty),
+                any(),
+                any()
+        )).thenReturn(empty);
+
+        var evaluation = service.evaluate(
+                command(
+                        content,
+                        rules.stream().map(EvaluatorRuleCode::name).toList()
+                ),
+                manyChecks,
+                PushSemanticPlanningBudget.startAt(Instant.now())
+        ).block();
+
+        assertThat(evaluation).isNotNull();
+        assertThat(evaluation.semantic().families()).singleElement()
+                .satisfies(family -> {
+                    assertThat(family.status())
+                            .isEqualTo(SemanticFamilyStatus.COMPLETED);
+                    assertThat(family.outputs()).hasSize(9);
+                    assertThat(family.outputs()).allSatisfy(output ->
+                            assertThat(output.resultRuleCodes())
+                                    .hasSize(1));
+                    assertThat(family.outputs().stream()
+                            .flatMap(output -> output.resultRuleCodes().stream()))
+                            .containsExactlyElementsOf(rules);
                 });
         verify(planner, never()).materialize(any());
         verify(attempts, never()).execute(any(), any(), any());
@@ -279,6 +364,31 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                                     SemanticFamilyStatus.TIMED_OUT
                             );
                 });
+        verify(results, never()).read(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void propagatesBatchMaterializationFailureForWholeRowRetry() {
+        PlannedCall call = plannedCall(input);
+        StagePlan plan = mock(StagePlan.class);
+        when(plan.calls()).thenReturn(List.of(call));
+        when(planner.planConfigurableEvaluatorStages(
+                any(), any(), any(), any(), any()
+        )).thenReturn(plan);
+        IllegalStateException failure = new IllegalStateException(
+            "transient semantic batch persistence failure"
+        );
+        when(planner.materialize(plan)).thenReturn(Mono.error(failure));
+
+        StepVerifier.create(service.evaluate(
+                command,
+                selection,
+                PushSemanticPlanningBudget.startAt(Instant.now())
+            ))
+            .expectErrorSatisfies(error -> assertThat(error).isSameAs(failure))
+            .verify();
+
+        verify(attempts, never()).execute(any(), any(), any());
         verify(results, never()).read(any(), any(), any(), any(), any());
     }
 
@@ -340,7 +450,7 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                 .satisfies(family -> {
                     assertThat(family.status())
                             .isEqualTo(SemanticFamilyStatus.COMPLETED);
-                    assertThat(family.output())
+                    assertThat(family.outputs()).singleElement()
                         .isInstanceOfSatisfying(
                             ConfigurableEvaluatorOutput.class,
                             output -> assertThat(output.results())

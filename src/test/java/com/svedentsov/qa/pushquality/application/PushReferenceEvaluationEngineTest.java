@@ -132,7 +132,6 @@ class PushReferenceEvaluationEngineTest {
                 base.eligibility(),
                 List.of(new CampaignObjectiveRule(
                         "objective.conversion",
-                        "PROMO",
                         "CONVERSION",
                         List.of("DISCOUNT"),
                         List.of("Оформить заказ")
@@ -228,7 +227,6 @@ class PushReferenceEvaluationEngineTest {
         );
         return new BoundReferenceSnapshot(
                 snapshot,
-                "PROMO",
                 "CONVERSION MOSCOW",
                 EVALUATED_AT
         );
@@ -255,7 +253,6 @@ class PushReferenceEvaluationEngineTest {
                 List.of(new PromotionRule(
                         "promotion.summer",
                         List.of("ЛЕТО"),
-                        List.of("PROMO"),
                         START,
                         END,
                         BigDecimal.TEN,
@@ -283,20 +280,17 @@ class PushReferenceEvaluationEngineTest {
                 List.of(new EligibilityRule(
                         "eligibility.members",
                         "LOYALTY_MEMBERS",
-                        List.of("PROMO"),
                         List.of("для участников"),
                         true
                 )),
                 List.of(new CampaignObjectiveRule(
                         "objective.conversion",
-                        "PROMO",
                         "CONVERSION",
                         List.of("DISCOUNT"),
                         List.of()
                 )),
                 List.of(new DeliverySlaRule(
                         "sla.moscow",
-                        List.of("PROMO"),
                         60,
                         9_900L,
                         "RUB",

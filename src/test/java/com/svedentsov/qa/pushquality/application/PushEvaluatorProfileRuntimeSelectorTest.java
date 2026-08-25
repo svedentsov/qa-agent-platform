@@ -139,76 +139,31 @@ class PushEvaluatorProfileRuntimeSelectorTest {
 
     @Test
     void rejectsNewRunWhenAnyBoundDefinitionIsNotActive() {
-        PushEvaluatorProfilePublicationPort publications = mock(
-                PushEvaluatorProfilePublicationPort.class
-        );
-        PushEvaluatorProfileDefaultPort defaults = mock(
-                PushEvaluatorProfileDefaultPort.class
-        );
-        PushGlobalEvaluatorPort globalEvaluators = mock(
-                PushGlobalEvaluatorPort.class
-        );
-        PublishedProfile source = sourceProfile();
         UUID evaluatorVersionId = UUID.fromString(
                 "10000000-0000-0000-0000-000000000001"
         );
-        List<EvaluatorBinding> bindings = List.of(new EvaluatorBinding(
+        var selector = selectorWithSingleBinding(
                 "TOV_TITLE_LENGTH",
-                "TONE_OF_VOICE",
-                com.svedentsov.qa.pushquality.domain
-                        .PushSemanticRubricContracts.SemanticTaskType
-                        .CONFIGURABLE_EVALUATOR_EXECUTE,
                 evaluatorVersionId,
-                1,
-                "a".repeat(64),
-                "evaluator-version:" + evaluatorVersionId + ":1",
-                "a".repeat(64),
-                numericRuntime()
-        ));
-        var publication = new PushEvaluatorProfilePublicationCompiler()
-                .compileBindings(
-                        PROJECT_ID,
-                        PROFILE_ID,
-                        1,
-                        bindings,
-                        PushEvaluatorProfileContracts
-                                .RuntimeConfiguration.from(source)
-                                .withEvaluatorPromptLineage(
-                                        EvaluatorPromptLineage.materialized(
-                                                bindings,
-                                                "b".repeat(64)
-                                        )
-                                ),
-                        NOW
-                );
-        UUID publicationId = UUID.randomUUID();
-        when(defaults.findLatest(PROJECT_ID)).thenReturn(Mono.just(
-                new PushEvaluatorProfileDefaultPort.DefaultEvent(
-                        UUID.randomUUID(),
-                        PROJECT_ID,
-                        publicationId,
-                        "test",
-                        NOW
-                )
-        ));
-        when(publications.findById(PROJECT_ID, publicationId)).thenReturn(
-                Mono.just(new StoredPublication(
-                        publicationId,
-                        publication,
-                        "test",
-                        NOW
-                ))
-        );
-        mockGlobalVersion(
-                globalEvaluators, evaluatorVersionId,
                 LifecycleState.DRAFT
         );
+        StepVerifier.create(selector.selected(PROJECT_ID, PROFILE_ID))
+                .verifyComplete();
+        StepVerifier.create(selector.selectedDefault(PROJECT_ID))
+                .verifyComplete();
+    }
 
-        var selector = new PushEvaluatorProfileRuntimeSelector(
-                publications,
-                defaults,
-                globalEvaluators
+    @Test
+    void rejectsArchivedCrmPolicyScoreForEveryNewRunPath() {
+        UUID evaluatorVersionId = UUID.fromString(
+                "10000000-0000-0000-0000-000000000024"
         );
+        var selector = selectorWithSingleBinding(
+                "TOV_CRM_NUMBER_EXCEPTION",
+                evaluatorVersionId,
+                LifecycleState.ARCHIVED
+        );
+
         StepVerifier.create(selector.selected(PROJECT_ID, PROFILE_ID))
                 .verifyComplete();
         StepVerifier.create(selector.selectedDefault(PROJECT_ID))
@@ -327,17 +282,99 @@ class PushEvaluatorProfileRuntimeSelectorTest {
         UUID evaluatorVersionId,
         LifecycleState state
     ) {
+        mockGlobalVersion(
+                globalEvaluators,
+                "TOV_TITLE_LENGTH",
+                evaluatorVersionId,
+                state
+        );
+    }
+
+    private static PushEvaluatorProfileRuntimeSelector selectorWithSingleBinding(
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        LifecycleState state
+    ) {
+        PushEvaluatorProfilePublicationPort publications = mock(
+                PushEvaluatorProfilePublicationPort.class
+        );
+        PushEvaluatorProfileDefaultPort defaults = mock(
+                PushEvaluatorProfileDefaultPort.class
+        );
+        PushGlobalEvaluatorPort globalEvaluators = mock(
+                PushGlobalEvaluatorPort.class
+        );
+        List<EvaluatorBinding> bindings = List.of(new EvaluatorBinding(
+                evaluatorCode,
+                "TONE_OF_VOICE",
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticRubricContracts.SemanticTaskType
+                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                evaluatorVersionId,
+                1,
+                "a".repeat(64),
+                "evaluator-version:" + evaluatorVersionId + ":1",
+                "a".repeat(64),
+                numericRuntime()
+        ));
+        var publication = new PushEvaluatorProfilePublicationCompiler()
+                .compileBindings(
+                        PROJECT_ID,
+                        PROFILE_ID,
+                        1,
+                        bindings,
+                        PushEvaluatorProfileContracts
+                                .RuntimeConfiguration.from(sourceProfile())
+                                .withEvaluatorPromptLineage(
+                                        EvaluatorPromptLineage.materialized(
+                                                bindings,
+                                                "b".repeat(64)
+                                        )
+                                ),
+                        NOW
+                );
+        UUID publicationId = UUID.randomUUID();
+        when(defaults.findLatest(PROJECT_ID)).thenReturn(Mono.just(
+                new PushEvaluatorProfileDefaultPort.DefaultEvent(
+                        UUID.randomUUID(), PROJECT_ID, publicationId,
+                        "test", NOW
+                )
+        ));
+        when(publications.findById(PROJECT_ID, publicationId)).thenReturn(
+                Mono.just(new StoredPublication(
+                        publicationId, publication, "test", NOW
+                ))
+        );
+        mockGlobalVersion(
+                globalEvaluators,
+                evaluatorCode,
+                evaluatorVersionId,
+                state
+        );
+        return new PushEvaluatorProfileRuntimeSelector(
+                publications,
+                defaults,
+                globalEvaluators
+        );
+    }
+
+    private static void mockGlobalVersion(
+        PushGlobalEvaluatorPort globalEvaluators,
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        LifecycleState state
+    ) {
         var definition = mock(
             PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition.class
         );
         var version = mock(
             PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion.class
         );
-        when(definition.evaluatorCode()).thenReturn("TOV_TITLE_LENGTH");
+        when(definition.evaluatorCode()).thenReturn(evaluatorCode);
         when(definition.lifecycleState()).thenReturn(state);
         when(version.definition()).thenReturn(definition);
         when(globalEvaluators.findVersion(
-            "TOV_TITLE_LENGTH",
+            evaluatorCode,
             evaluatorVersionId
         )).thenReturn(Mono.just(version));
     }

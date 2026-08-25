@@ -83,7 +83,6 @@ class PushProfileDraftValidatorTest {
                 source.name(),
                 source.description(),
                 source.preset(),
-                source.scope(),
                 source.allowances(),
                 bindings
         );

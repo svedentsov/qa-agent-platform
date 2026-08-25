@@ -65,8 +65,8 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
                 "c".repeat(64),
                 "model-binding-v1",
                 List.of("title", "description"),
-                4_001,
-                2_001,
+                16_376,
+                4_097,
                 List.of("immutable")
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Prompt protection limits are invalid");
@@ -85,7 +85,7 @@ class PushEvaluatorPromptProtectionCompatibilityTest {
                 "c".repeat(64),
                 "model-binding-v1",
                 List.of("title", "description"),
-                4_000,
+                16_375,
                 tokenBudget,
                 List.of("immutable")
         );

@@ -91,9 +91,6 @@ class PushEvaluatorResultEnvelopeProjectorTest {
     private static final SemanticContentItem CONTENT = new SemanticContentItem(
             "row-1",
             CONTENT_HASH,
-            "ru-RU",
-            "PROMO",
-            "platform-v1",
             "Sale",
             "Open the offer",
             List.of()
