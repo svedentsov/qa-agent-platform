@@ -9,7 +9,7 @@ import com.svedentsov.qa.pushquality.application.port.evaluation
 import com.svedentsov.qa.pushquality.application.port.evaluation
         .PushEvaluationRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ColumnMapping;
+        .InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -42,6 +42,10 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
         .SemanticDuplicateRequest;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
+        .SemanticCluster;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
+        .RowClusterAssignment;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
         .SemanticRow;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +53,9 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +68,10 @@ import static com.svedentsov.qa.pushquality.domain.PushContentFingerprints
         .normalizedContentHash;
 import static com.svedentsov.qa.pushquality.domain
         .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushSemanticDuplicateContracts.EXACT_COSINE_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -140,6 +149,10 @@ class PushSemanticClusteringServiceTest {
                                 "SEMANTIC_CLUSTERING_FAILED"
                         )),
                         Mono.just(receipt(
+                                ClusteringStatus.NOT_APPLICABLE,
+                                "SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE"
+                        )),
+                        Mono.just(receipt(
                                 ClusteringStatus.NOT_CONFIGURED,
                                 null
                         ))
@@ -149,6 +162,7 @@ class PushSemanticClusteringServiceTest {
                 ClusteringStatus.COMPLETED,
                 ClusteringStatus.PARTIAL,
                 ClusteringStatus.FAILED,
+                ClusteringStatus.NOT_APPLICABLE,
                 ClusteringStatus.NOT_CONFIGURED
         )) {
             StepVerifier.create(service.ensureCompleted(job()))
@@ -159,7 +173,7 @@ class PushSemanticClusteringServiceTest {
         }
 
         assertThat(profileSubscriptions).hasValue(0);
-        verify(repository, times(4)).findReceipt(PROJECT_ID, RUN_ID);
+        verify(repository, times(5)).findReceipt(PROJECT_ID, RUN_ID);
         verify(repository, never()).start(any());
         verifyNoInteractions(artifacts, parser, evaluations, embeddings,
                 analyzer);
@@ -261,6 +275,120 @@ class PushSemanticClusteringServiceTest {
     }
 
     @Test
+    void missingUserIdsProduceNotApplicableWithoutEmbeddingOrSourceRead() {
+        ProfileDocument document = document(validProfile(2));
+        ClusteringReceipt notApplicable = receipt(
+                ClusteringStatus.NOT_APPLICABLE,
+                "SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE"
+        );
+        List<CorpusRow> corpus = List.of(
+                new CorpusRow(ROW_1, 1, null, "1".repeat(64)),
+                new CorpusRow(ROW_2, 2, null, "2".repeat(64)),
+                new CorpusRow(ROW_3, 3, null, "3".repeat(64))
+        );
+        when(repository.findReceipt(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
+        when(repository.loadProfileDocument(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(document));
+        when(repository.start(any())).thenReturn(Mono.empty());
+        when(evaluations.loadAggregationContext(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(context()));
+        when(evaluations.loadCorpusRows(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(corpus));
+        when(repository.loadEmbeddedContentHashes(any()))
+                .thenReturn(Mono.just(Set.of()));
+        when(repository.loadContentMemberships(any()))
+                .thenReturn(Mono.just(List.of()));
+        when(repository.recordNotApplicable(
+                any(ClusteringStart.class),
+                eq("SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE")
+        )).thenReturn(Mono.just(notApplicable));
+
+        StepVerifier.create(service.ensureCompleted(job()))
+                .assertNext(outcome -> {
+                    assertThat(outcome.receipt()).isSameAs(notApplicable);
+                    assertThat(outcome.diagnosticCodes()).containsExactly(
+                            "SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE"
+                    );
+                })
+                .verifyComplete();
+
+        verify(repository).recordNotApplicable(
+                any(ClusteringStart.class),
+                eq("SEMANTIC_CLUSTERING_USER_ID_NOT_AVAILABLE")
+        );
+        verifyNoInteractions(artifacts, parser, embeddings, analyzer);
+    }
+
+    @Test
+    void mixedInputClustersOnlyRowsThatHaveUserIds() throws Exception {
+        List<CsvRow> rows = List.of(
+                new CsvRow(1, "user-a", null, null, "Первый", "Вариант"),
+                new CsvRow(2, null, null, null, "Без id", "Не группировать"),
+                new CsvRow(3, "user-a", null, null, "Второй", "Вариант")
+        );
+        String firstHash = contentHash(rows.get(0));
+        String skippedHash = contentHash(rows.get(1));
+        String thirdHash = contentHash(rows.get(2));
+        List<CorpusRow> corpus = List.of(
+                new CorpusRow(ROW_1, 1, USER, firstHash),
+                new CorpusRow(ROW_2, 2, null, skippedHash),
+                new CorpusRow(ROW_3, 3, USER, thirdHash)
+        );
+        List<ContentMembership> memberships = List.of(
+                new ContentMembership(USER, firstHash,
+                        List.of(new SemanticRow(ROW_1, 1))),
+                new ContentMembership(USER, thirdHash,
+                        List.of(new SemanticRow(ROW_3, 3)))
+        );
+        ProfileDocument document = document(validProfile(2));
+        ClusteringReceipt completed = new ClusteringReceipt(
+                PROJECT_ID, RUN_ID, CONFIG, ClusteringStatus.COMPLETED,
+                "push-semantic-clustering-v1", INPUT,
+                3, 2, 2, 2, 2, 2.0, null, Map.of()
+        );
+        AtomicReference<SemanticDuplicateRequest> analyzed =
+                new AtomicReference<>();
+
+        when(repository.findReceipt(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
+        when(repository.loadProfileDocument(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(document));
+        when(repository.start(any())).thenReturn(Mono.empty());
+        when(evaluations.loadAggregationContext(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(context()));
+        when(evaluations.loadCorpusRows(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(corpus));
+        when(repository.loadEmbeddedContentHashes(any()))
+                .thenReturn(Mono.just(Set.of(firstHash, thirdHash)));
+        when(repository.loadContentMemberships(any()))
+                .thenReturn(Mono.just(memberships));
+        when(parser.rows(any(), any())).thenReturn(Flux.fromIterable(rows));
+        when(artifacts.streamSource(eq(PROJECT_ID), eq(RUN_ID), any()))
+                .thenReturn(Flux.empty());
+        when(analyzer.analyze(any())).thenAnswer(invocation -> {
+            SemanticDuplicateRequest request = invocation.getArgument(0);
+            analyzed.set(request);
+            return Mono.just(oneNearDuplicateCluster(request));
+        });
+        when(repository.complete(any(), any()))
+                .thenReturn(Mono.just(completed));
+
+        StepVerifier.create(service.ensureCompleted(job()))
+                .assertNext(outcome -> assertThat(outcome.receipt())
+                        .isSameAs(completed))
+                .verifyComplete();
+
+        assertThat(analyzed.get().contents().stream()
+                .flatMap(content -> content.rows().stream())
+                .map(SemanticRow::rowNumber)
+                .toList())
+                .containsExactly(1, 3);
+        verify(embeddings, never()).embed(any(), anyList());
+        verify(repository, never()).recordNotApplicable(any(), any());
+    }
+
+    @Test
     void missingAggregationContextBecomesPartialReceiptAfterStart() {
         ProfileDocument document = document(validProfile(2));
         ClusteringReceipt failed = receipt(
@@ -311,33 +439,37 @@ class PushSemanticClusteringServiceTest {
                 eq(RUN_ID),
                 any()
         );
-        verify(embeddings).verifyRuntime(any());
+        verify(embeddings, never()).verifyRuntime(any());
         verify(embeddings, never()).embed(any(), anyList());
         verifyNoInteractions(parser, analyzer);
     }
 
     @Test
-    void runtimeVerificationFailureStopsBeforeInputSubscription() {
+    void runtimeVerificationFailureStopsBeforeSourceSubscription() {
         ProfileDocument document = document(validProfile(2));
         String failureCode = "SEMANTIC_EMBEDDING_RUNTIME_MISMATCH";
         ClusteringReceipt failed = receipt(
                 ClusteringStatus.PARTIAL,
                 failureCode
         );
-        AtomicInteger inputSubscriptions = new AtomicInteger();
+        List<CorpusRow> corpus = List.of(
+                new CorpusRow(ROW_1, 1, USER, "1".repeat(64)),
+                new CorpusRow(ROW_2, 2, USER, "2".repeat(64)),
+                new CorpusRow(ROW_3, 3, USER, "3".repeat(64))
+        );
         when(repository.findReceipt(PROJECT_ID, RUN_ID))
                 .thenReturn(Mono.empty());
         when(repository.loadProfileDocument(PROJECT_ID, RUN_ID))
                 .thenReturn(Mono.just(document));
         when(repository.start(any())).thenReturn(Mono.empty());
         when(evaluations.loadAggregationContext(PROJECT_ID, RUN_ID))
-                .thenAnswer(ignored -> countedEmpty(inputSubscriptions));
+                .thenReturn(Mono.just(context()));
         when(evaluations.loadCorpusRows(PROJECT_ID, RUN_ID))
-                .thenAnswer(ignored -> countedEmpty(inputSubscriptions));
+                .thenReturn(Mono.just(corpus));
         when(repository.loadEmbeddedContentHashes(any()))
-                .thenAnswer(ignored -> countedEmpty(inputSubscriptions));
+                .thenReturn(Mono.just(Set.of()));
         when(repository.loadContentMemberships(any()))
-                .thenAnswer(ignored -> countedEmpty(inputSubscriptions));
+                .thenReturn(Mono.just(List.of()));
         when(embeddings.verifyRuntime(any())).thenReturn(Mono.error(
                 new IllegalStateException(failureCode)
         ));
@@ -355,9 +487,16 @@ class PushSemanticClusteringServiceTest {
                         .isSameAs(failed))
                 .verifyComplete();
 
-        assertThat(inputSubscriptions).hasValue(0);
         verify(embeddings).verifyRuntime(any());
         verify(embeddings, never()).embed(any(), anyList());
+        verify(repository).fail(
+                eq(document),
+                any(ClusteringStart.class),
+                eq(failureCode),
+                eq(0),
+                eq(0),
+                eq(Map.of(failureCode, 1L))
+        );
         verifyNoInteractions(artifacts, parser, analyzer);
     }
 
@@ -371,13 +510,13 @@ class PushSemanticClusteringServiceTest {
                 totalRows
         );
         List<CsvRow> rows = List.of(
-                new CsvRow(1, "u1", "existing", "body"),
-                new CsvRow(2, "u2", "alpha", "one"),
-                new CsvRow(3, "u3", "alpha", "one"),
-                new CsvRow(4, "u4", "beta", "two"),
-                new CsvRow(5, "u5", "alpha", "one"),
-                new CsvRow(6, "u6", "beta", "two"),
-                new CsvRow(7, "u7", "gamma", "three")
+                new CsvRow(1, "u1", "insight", "context", "existing", "body"),
+                new CsvRow(2, "u2", "insight", "context", "alpha", "one"),
+                new CsvRow(3, "u3", "insight", "context", "alpha", "one"),
+                new CsvRow(4, "u4", "insight", "context", "beta", "two"),
+                new CsvRow(5, "u5", "insight", "context", "alpha", "one"),
+                new CsvRow(6, "u6", "insight", "context", "beta", "two"),
+                new CsvRow(7, "u7", "insight", "context", "gamma", "three")
         );
         List<CorpusRow> corpus = rows.stream()
                 .map(row -> new CorpusRow(
@@ -475,10 +614,10 @@ class PushSemanticClusteringServiceTest {
         String failureCode = "SEMANTIC_PERSIST_FAILED";
         ProfileDocument document = document(validProfile(2), totalRows);
         List<CsvRow> rows = List.of(
-                new CsvRow(1, "u1", "alpha", "one"),
-                new CsvRow(2, "u2", "beta", "two"),
-                new CsvRow(3, "u3", "gamma", "three"),
-                new CsvRow(4, "u4", "delta", "four")
+                new CsvRow(1, "u1", "insight", "context", "alpha", "one"),
+                new CsvRow(2, "u2", "insight", "context", "beta", "two"),
+                new CsvRow(3, "u3", "insight", "context", "gamma", "three"),
+                new CsvRow(4, "u4", "insight", "context", "delta", "four")
         );
         List<CorpusRow> corpus = rows.stream()
                 .map(row -> new CorpusRow(
@@ -557,10 +696,20 @@ class PushSemanticClusteringServiceTest {
             throws Exception {
         ProfileDocument document = document(validProfile(1));
         String hashA = normalizedContentHash(
-                new NormalizedContent("alpha", "one")
+                new NormalizedContent(
+                        "alpha",
+                        "one",
+                        "insight",
+                        "context"
+                )
         );
         String hashB = normalizedContentHash(
-                new NormalizedContent("beta", "two")
+                new NormalizedContent(
+                        "beta",
+                        "two",
+                        "insight",
+                        "context"
+                )
         );
         List<CorpusRow> corpus = List.of(
                 new CorpusRow(ROW_1, 1, USER, hashA),
@@ -605,9 +754,9 @@ class PushSemanticClusteringServiceTest {
         when(repository.loadContentMemberships(any()))
                 .thenReturn(Mono.just(allMemberships));
         when(parser.rows(any(), any())).thenReturn(Flux.just(
-                new CsvRow(1, "u1", "alpha", "one"),
-                new CsvRow(2, "u2", "beta", "two"),
-                new CsvRow(3, "u3", "beta", "two")
+                new CsvRow(1, "u1", "insight", "context", "alpha", "one"),
+                new CsvRow(2, "u2", "insight", "context", "beta", "two"),
+                new CsvRow(3, "u3", "insight", "context", "beta", "two")
         ));
         when(embeddings.embed(any(), anyList()))
                 .thenAnswer(invocation -> {
@@ -677,6 +826,226 @@ class PushSemanticClusteringServiceTest {
         );
     }
 
+    @Test
+    void keepsSemanticClustersStrictlyInsideEachSubjectScope()
+            throws Exception {
+        int totalRows = 4;
+        String subjectA = "1".repeat(64);
+        String subjectB = "2".repeat(64);
+        List<CsvRow> rows = List.of(
+                new CsvRow(1, "subject-a", "Интерес", "Сигнал",
+                        "Общее предложение", "Первый вариант"),
+                new CsvRow(2, "subject-a", "Интерес", "Сигнал",
+                        "Похожее предложение", "Второй вариант"),
+                new CsvRow(3, "subject-b", "Интерес", "Сигнал",
+                        "Общее предложение", "Первый вариант"),
+                new CsvRow(4, "subject-b", "Интерес", "Сигнал",
+                        "Другое предложение", "Третий вариант")
+        );
+        String sharedHash = contentHash(rows.get(0));
+        String subjectAHash = contentHash(rows.get(1));
+        String subjectBHash = contentHash(rows.get(3));
+        assertThat(contentHash(rows.get(2))).isEqualTo(sharedHash);
+        List<CorpusRow> corpus = List.of(
+                new CorpusRow(ROW_1, 1, subjectA, sharedHash),
+                new CorpusRow(ROW_2, 2, subjectA, subjectAHash),
+                new CorpusRow(ROW_3, 3, subjectB, sharedHash),
+                new CorpusRow(rowId(4), 4, subjectB, subjectBHash)
+        );
+        List<ContentMembership> memberships = List.of(
+                new ContentMembership(subjectA, sharedHash,
+                        List.of(new SemanticRow(ROW_1, 1))),
+                new ContentMembership(subjectA, subjectAHash,
+                        List.of(new SemanticRow(ROW_2, 2))),
+                new ContentMembership(subjectB, sharedHash,
+                        List.of(new SemanticRow(ROW_3, 3))),
+                new ContentMembership(subjectB, subjectBHash,
+                        List.of(new SemanticRow(rowId(4), 4)))
+        );
+        ProfileDocument document = document(validProfile(64), totalRows);
+        List<SemanticDuplicateRequest> requests = new ArrayList<>();
+        AtomicReference<SemanticDuplicateAnalysis> merged =
+                new AtomicReference<>();
+        ClusteringReceipt completed = new ClusteringReceipt(
+                PROJECT_ID,
+                RUN_ID,
+                CONFIG,
+                ClusteringStatus.COMPLETED,
+                "push-semantic-clustering-v1",
+                INPUT,
+                totalRows,
+                totalRows,
+                totalRows,
+                totalRows,
+                totalRows,
+                2.0,
+                null,
+                Map.of()
+        );
+
+        when(repository.findReceipt(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
+        when(repository.loadProfileDocument(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(document));
+        when(repository.start(any())).thenReturn(Mono.empty());
+        when(evaluations.loadAggregationContext(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(context(totalRows)));
+        when(evaluations.loadCorpusRows(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(corpus));
+        when(repository.loadEmbeddedContentHashes(any()))
+                .thenReturn(Mono.just(Set.of(
+                        sharedHash,
+                        subjectAHash,
+                        subjectBHash
+                )));
+        when(repository.loadContentMemberships(any()))
+                .thenReturn(Mono.just(memberships));
+        when(parser.rows(any(), any())).thenReturn(Flux.fromIterable(rows));
+        when(artifacts.streamSource(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                any()
+        )).thenReturn(Flux.empty());
+        when(analyzer.analyze(any())).thenAnswer(invocation -> {
+            SemanticDuplicateRequest request = invocation.getArgument(0);
+            requests.add(request);
+            return Mono.just(oneNearDuplicateCluster(request));
+        });
+        when(repository.complete(any(), any())).thenAnswer(invocation -> {
+            merged.set(invocation.getArgument(1));
+            return Mono.just(completed);
+        });
+        when(repository.fail(
+                any(), any(), any(), any(Integer.class),
+                any(Integer.class), any()
+        )).thenAnswer(invocation -> Mono.error(new AssertionError(
+                "Unexpected clustering failure: " + invocation.getArgument(2)
+        )));
+
+        StepVerifier.create(service.ensureCompleted(job()))
+                .assertNext(outcome -> assertThat(outcome.receipt())
+                        .isSameAs(completed))
+                .verifyComplete();
+
+        assertThat(requests).hasSize(2);
+        assertThat(requests)
+                .extracting(request -> request.contents().stream()
+                        .flatMap(content -> content.rows().stream())
+                        .map(SemanticRow::rowNumber)
+                        .sorted()
+                        .toList())
+                .containsExactly(List.of(1, 2), List.of(3, 4));
+        assertThat(requests.stream()
+                .filter(request -> request.contents().stream()
+                        .anyMatch(content -> content.contentHash()
+                                .equals(sharedHash))))
+                .hasSize(2);
+        assertThat(merged.get()).isNotNull();
+        assertThat(merged.get().clusters())
+                .extracting(cluster -> cluster.rows().stream()
+                        .map(SemanticRow::rowNumber)
+                        .sorted()
+                        .toList())
+                .containsExactly(List.of(1, 2), List.of(3, 4));
+        verify(analyzer, times(2)).analyze(any());
+        verify(embeddings, never()).embed(any(), anyList());
+    }
+
+    @Test
+    void groupsMaximumRunRowsForOneSubjectWithinLinearPlanningBudget() {
+        int maximumRows = 100_000;
+        ProfileDocument document = document(validProfile(256), maximumRows);
+        List<CorpusRow> corpus = new ArrayList<>(maximumRows);
+        List<ContentMembership> memberships = new ArrayList<>(maximumRows);
+        List<CsvRow> rows = new ArrayList<>(maximumRows);
+        Set<String> hashes = new java.util.HashSet<>(maximumRows);
+        for (int index = 1; index <= maximumRows; index++) {
+            CsvRow row = new CsvRow(
+                    index,
+                    "synthetic-subject",
+                    "Интерес",
+                    "Синтетический сигнал " + index,
+                    "Заголовок " + index,
+                    "Текст " + index
+            );
+            String hash = contentHash(row);
+            UUID rowId = rowId(index);
+            rows.add(row);
+            hashes.add(hash);
+            corpus.add(new CorpusRow(rowId, index, USER, hash));
+            memberships.add(new ContentMembership(
+                    USER,
+                    hash,
+                    List.of(new SemanticRow(rowId, index))
+            ));
+        }
+        SemanticDuplicateAnalysis analysis = mock(
+                SemanticDuplicateAnalysis.class
+        );
+        ClusteringReceipt completed = new ClusteringReceipt(
+                PROJECT_ID,
+                RUN_ID,
+                CONFIG,
+                ClusteringStatus.COMPLETED,
+                "push-semantic-clustering-v1",
+                INPUT,
+                maximumRows,
+                maximumRows,
+                maximumRows,
+                maximumRows,
+                maximumRows,
+                (double) maximumRows,
+                null,
+                Map.of()
+        );
+        AtomicReference<SemanticDuplicateRequest> analyzed =
+                new AtomicReference<>();
+
+        when(repository.findReceipt(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
+        when(repository.loadProfileDocument(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(document));
+        when(repository.start(any())).thenReturn(Mono.empty());
+        when(evaluations.loadAggregationContext(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(context(maximumRows)));
+        when(evaluations.loadCorpusRows(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(corpus));
+        when(repository.loadEmbeddedContentHashes(any()))
+                .thenReturn(Mono.just(Set.copyOf(hashes)));
+        when(repository.loadContentMemberships(any()))
+                .thenReturn(Mono.just(memberships));
+        when(parser.rows(any(), any())).thenReturn(Flux.fromIterable(rows));
+        when(artifacts.streamSource(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                any()
+        )).thenReturn(Flux.empty());
+        when(analyzer.analyze(any())).thenAnswer(invocation -> {
+            analyzed.set(invocation.getArgument(0));
+            return Mono.just(analysis);
+        });
+        when(repository.complete(any(), eq(analysis)))
+                .thenReturn(Mono.just(completed));
+        when(repository.fail(
+                any(), any(), any(), any(Integer.class),
+                any(Integer.class), any()
+        )).thenAnswer(invocation -> Mono.error(new AssertionError(
+                "Unexpected clustering failure: " + invocation.getArgument(2)
+        )));
+
+        assertTimeout(Duration.ofSeconds(15), () ->
+                StepVerifier.create(service.ensureCompleted(job()))
+                        .assertNext(outcome -> assertThat(outcome.receipt())
+                                .isSameAs(completed))
+                        .verifyComplete()
+        );
+
+        assertThat(analyzed.get()).isNotNull();
+        assertThat(analyzed.get().contents()).hasSize(maximumRows);
+        verify(analyzer, times(1)).analyze(any());
+        verify(embeddings, never()).embed(any(), anyList());
+    }
+
     private static ClaimedJob job() {
         return new ClaimedJob(
                 RUN_ID,
@@ -704,12 +1073,10 @@ class PushSemanticClusteringServiceTest {
                 null,
                 RunType.INITIAL,
                 "owner-1",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 expectedRows,
                 1,
                 CONFIG,
-                null,
-                false,
                 Instant.parse("2026-07-30T12:00:00Z"),
                 null,
                 null
@@ -761,7 +1128,68 @@ class PushSemanticClusteringServiceTest {
             String contentHash,
             SemanticRow... rows
     ) {
-        return new ContentMembership(contentHash, List.of(rows));
+        return new ContentMembership(
+            "a".repeat(64),
+            contentHash,
+            List.of(rows)
+        );
+    }
+
+    private static SemanticDuplicateAnalysis oneNearDuplicateCluster(
+            SemanticDuplicateRequest request
+    ) {
+        List<SemanticRow> rows = request.contents().stream()
+                .flatMap(content -> content.rows().stream())
+                .sorted(java.util.Comparator.comparingInt(
+                        SemanticRow::rowNumber
+                ))
+                .toList();
+        UUID clusterId = UUID.nameUUIDFromBytes(
+                request.contents().getFirst().contentHash()
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+        List<String> contentHashes = request.contents().stream()
+                .map(content -> content.contentHash())
+                .toList();
+        SemanticCluster cluster = new SemanticCluster(
+                clusterId,
+                rows.size(),
+                contentHashes.size(),
+                true,
+                contentHashes,
+                rows
+        );
+        List<RowClusterAssignment> assignments = rows.stream()
+                .map(row -> new RowClusterAssignment(
+                        row.rowId(),
+                        row.rowNumber(),
+                        clusterId,
+                        rows.size(),
+                        true
+                ))
+                .toList();
+        return new SemanticDuplicateAnalysis(
+                ANALYSIS_VERSION,
+                request.profile().candidateIndexVersion(),
+                request.profile().embeddingVersion(),
+                request.profile().thresholdVersion(),
+                EXACT_COSINE_VERSION,
+                request.configFingerprint(),
+                request.indexedInputFingerprint(),
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticDuplicateContracts
+                        .requestFingerprint(request),
+                request.profile().cosineThreshold(),
+                rows.size(),
+                contentHashes.size(),
+                1,
+                1,
+                rows.size(),
+                rows.size(),
+                1.0,
+                List.of(cluster),
+                assignments
+        );
     }
 
     private static ClusteringReceipt receipt(
@@ -828,8 +1256,10 @@ class PushSemanticClusteringServiceTest {
 
     private static String contentHash(CsvRow row) {
         return normalizedContentHash(new NormalizedContent(
-                row.title(),
-                row.description()
+                row.pushTitle(),
+                row.pushText(),
+                row.insightTitle(),
+                row.insightDescription()
         ));
     }
 

@@ -268,9 +268,6 @@ class PushSemanticLlmRequestSecurityGuardTest {
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 "a".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Short title",
                 "Description",
                 List.of()

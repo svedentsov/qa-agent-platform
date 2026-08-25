@@ -94,9 +94,6 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                         new SemanticContentItem(
                                 "row-1",
                                 "b".repeat(64),
-                                "ru-RU",
-                                "PROMO",
-                                "android-v1",
                                 "Заголовок",
                                 "Описание",
                                 List.of()

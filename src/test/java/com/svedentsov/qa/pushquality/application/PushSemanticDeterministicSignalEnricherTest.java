@@ -12,7 +12,6 @@ class PushSemanticDeterministicSignalEnricherTest {
     void addsUnresolvedDemonstrativeWithoutChangingExistingSignals() {
         assertThat(PushSemanticDeterministicSignalEnricher.enrich(
                 List.of("SAFE_EXISTING_SIGNAL"),
-                "ru-RU",
                 "Сделайте это сейчас · пример 3",
                 "Перейдите в приложение для продолжения."
         )).containsExactly(
@@ -26,7 +25,6 @@ class PushSemanticDeterministicSignalEnricherTest {
     void addsExplicitTemporalContradictionOnlyForOpposingFields() {
         assertThat(PushSemanticDeterministicSignalEnricher.enrich(
                 List.of(),
-                "ru-RU",
                 "Мероприятие уже началось · пример 4",
                 "Мероприятие начнётся завтра."
         )).containsExactly(
@@ -35,20 +33,21 @@ class PushSemanticDeterministicSignalEnricherTest {
         );
         assertThat(PushSemanticDeterministicSignalEnricher.enrich(
                 List.of(),
-                "ru-RU",
                 "Подборка готова",
                 "Подборка готова: в ней собраны новые материалы."
         )).isEmpty();
     }
 
     @Test
-    void doesNotApplyRussianLexicalSignalsToAnotherLocale() {
+    void appliesRussianLexicalSignalsWithoutLaunchLocale() {
         assertThat(PushSemanticDeterministicSignalEnricher.enrich(
                 List.of(),
-                "en-US",
                 "Сделайте это сейчас",
-                "Мероприятие начнётся завтра."
-        )).isEmpty();
+                "Перейдите в приложение для продолжения."
+        )).containsExactly(
+                PushSemanticDeterministicSignalEnricher
+                        .UNRESOLVED_DEMONSTRATIVE
+        );
     }
 
     @Test
@@ -60,7 +59,6 @@ class PushSemanticDeterministicSignalEnricherTest {
                         PushSemanticDeterministicSignalEnricher
                                 .EXPLICIT_TEMPORAL_CONTRADICTION
                 ),
-                "ru-RU",
                 "Мероприятие уже началось",
                 "Сделайте это: мероприятие начнётся завтра."
         )).containsExactly(

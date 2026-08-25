@@ -454,15 +454,56 @@ class PushSemanticProviderResponseGuardTest {
         );
         envelope.put("prompt_eval_count", 321);
         envelope.put("eval_count", 45);
+        envelope.put("prompt_eval_duration", 2_000_000L);
+        envelope.put("eval_duration", 4_500_000L);
+        envelope.put("total_duration", 10_000_000L);
+        envelope.put("load_duration", 1_000_000L);
         String raw = encode(envelope);
 
         ProviderUsageTelemetry usage = responseGuard.captureUsage(raw);
 
         assertThat(usage).isEqualTo(
-                ProviderUsageTelemetry.confirmed(321, 45)
+                ProviderUsageTelemetry.confirmed(
+                        321,
+                        45,
+                        2_000_000L,
+                        4_500_000L,
+                        true,
+                        10_000_000L,
+                        1_000_000L,
+                        true
+                )
         );
         assertRejected(raw, ResponseViolation.GENERATION_LIMIT_REACHED);
 
+        envelope.remove("total_duration");
+        assertThat(responseGuard.captureUsage(encode(envelope)))
+                .isEqualTo(ProviderUsageTelemetry.confirmed(
+                        321,
+                        45,
+                        2_000_000L,
+                        4_500_000L,
+                        true
+                ));
+        envelope.put("total_duration", 10_000_000L);
+        envelope.put("load_duration", 4_000_000L);
+        assertThat(responseGuard.captureUsage(encode(envelope)))
+                .isEqualTo(ProviderUsageTelemetry.confirmed(
+                        321,
+                        45,
+                        2_000_000L,
+                        4_500_000L,
+                        true
+                ));
+        envelope.put("load_duration", 1_000_000L);
+
+        envelope.remove("eval_duration");
+        assertThat(responseGuard.captureUsage(encode(envelope)))
+                .isEqualTo(ProviderUsageTelemetry.confirmed(321, 45));
+        envelope.put("eval_duration", -1L);
+        assertThat(responseGuard.captureUsage(encode(envelope)))
+                .isEqualTo(ProviderUsageTelemetry.confirmed(321, 45));
+        envelope.put("eval_duration", 4_500_000L);
         envelope.remove("eval_count");
         assertThat(responseGuard.captureUsage(encode(envelope)))
                 .isEqualTo(ProviderUsageTelemetry.unavailable());
@@ -525,9 +566,6 @@ class PushSemanticProviderResponseGuardTest {
         SemanticContentItem content = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Короткий заголовок",
                 "Описание",
                 List.of()

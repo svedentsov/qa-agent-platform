@@ -87,7 +87,6 @@ class PushSemanticDeterministicVerificationProjectorTest {
                 description,
                 PushSemanticDeterministicSignalEnricher.enrich(
                         List.of(),
-                        "ru-RU",
                         title,
                         description
                 )
@@ -213,9 +212,6 @@ class PushSemanticDeterministicVerificationProjectorTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 deterministicSignals

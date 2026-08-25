@@ -18,14 +18,35 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RationaleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +57,15 @@ class PushSemanticDeterministicLanguageConservatismProjectorTest {
     private final PushSemanticDeterministicLanguageConservatismProjector
             projector =
             new PushSemanticDeterministicLanguageConservatismProjector();
+
+    @Test
+    void contributesVersionToConfigurableEvaluatorFingerprint() {
+        assertThat(PushSemanticOutputValidator.fingerprintVersion(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        )).contains(
+                PushSemanticDeterministicLanguageConservatismProjector.VERSION
+        );
+    }
 
     @Test
     void removesUnnaturalFindingGroundedOnlyToDecomposedUnicodeWord() {
@@ -152,6 +182,91 @@ class PushSemanticDeterministicLanguageConservatismProjectorTest {
         assertThat(project(item, signal).signals()).containsExactly(signal);
     }
 
+    @Test
+    void projectsAnIdenticalLanguageCorrectionToNoProvenDefect() {
+        ConfigurableEvaluatorScoreResult result = projectScore(
+                item(
+                        "Овощи на плиту",
+                        "Томаты, огурцы и зелень для ужина дома"
+                ),
+                new BigDecimal("0.70"),
+                "Слово «Томаты» написано неверно; нормативно «Томаты».",
+                "Томаты"
+        );
+
+        assertThat(result.score()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.evidence()).isEmpty();
+        assertThat(result.reason()).contains("не подтверждён");
+    }
+
+    @Test
+    void projectsAFieldInitialLowercasingWrittenWithLowHighQuotes() {
+        ConfigurableEvaluatorScoreResult result = projectScore(
+                item(
+                        "Овощи к ужину",
+                        "Томаты, огурцы и зелень для салата"
+                ),
+                new BigDecimal("0.65"),
+                "В слове „Томаты“ допущена буквенная ошибка; "
+                        + "нормативное написание — „томаты“.",
+                "Томаты, огурцы и зелень для салата"
+        );
+
+        assertThat(result.score()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.evidence()).isEmpty();
+        assertThat(result.reason()).contains("не подтверждён");
+    }
+
+    @Test
+    void projectsAFalseNeuterGenderClaimForCoffee() {
+        ConfigurableEvaluatorScoreResult result = projectScore(
+                item(
+                        "Бодрое начало дня",
+                        "Растворимый кофе к завтраку"
+                ),
+                new BigDecimal("0.55"),
+                "Прилагательное «Растворимый» якобы не согласуется с "
+                        + "существительным «кофе» среднего рода; "
+                        + "предлагается замена «Растворимое кофе».",
+                "Растворимый кофе к завтраку"
+        );
+
+        assertThat(result.score()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.evidence()).isEmpty();
+        assertThat(result.reason()).contains("не подтверждён");
+    }
+
+    @Test
+    void projectsAFalseNominativeClaimAgainstExistingGenitive() {
+        ConfigurableEvaluatorScoreResult result = projectScore(
+                item(
+                        "Идеальный перекус",
+                        "Сыр и колбаса для сочного бутерброда"
+                ),
+                new BigDecimal("0.75"),
+                "Слово «сочного» неверно: требуется форма "
+                        + "именительного падежа «сочный».",
+                "сочного"
+        );
+
+        assertThat(result.score()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.evidence()).isEmpty();
+    }
+
+    @Test
+    void keepsASourceBoundLanguageDefectWithDistinctCorrection() {
+        ConfigurableEvaluatorScoreResult result = projectScore(
+                item("Набор для два завтрака", "Добавьте продукты"),
+                new BigDecimal("0.58"),
+                "Фраза «для два завтрака» содержит ошибку управления; "
+                        + "нормативно «для двух завтраков».",
+                "для два завтрака"
+        );
+
+        assertThat(result.score()).isEqualByComparingTo("0.58");
+        assertThat(result.evidence()).hasSize(1);
+    }
+
     private LanguageItemResult project(
             SemanticContentItem item,
             LanguageDimensionSignal signal
@@ -182,12 +297,66 @@ class PushSemanticDeterministicLanguageConservatismProjectorTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 List.of()
         );
+    }
+
+    private ConfigurableEvaluatorScoreResult projectScore(
+            SemanticContentItem item,
+            BigDecimal score,
+            String reason,
+            String evidence
+    ) {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("STYLE_GUIDE");
+        EvaluatorRuleCode rule = EvaluatorRuleCode.of(
+                "TOV_RUSSIAN_LANGUAGE_CORRECTNESS",
+                group
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
+                FailureAction.MARK_FAILED
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        group,
+                        "evaluator-version:test:language-conservatism",
+                        List.of(new ConfigurableEvaluatorItem(
+                                item.itemRef(),
+                                item.contentHash(),
+                                rule,
+                                item,
+                                PushSemanticEvidenceIndex
+                                        .configurableEvaluatorWindows(item)
+                        )),
+                        null,
+                        runtime
+                );
+        ConfigurableEvaluatorScoreOutput output =
+                new ConfigurableEvaluatorScoreOutput(
+                        "configurable-evaluator-score-v2",
+                        group,
+                        "evaluator-version:test:language-conservatism",
+                        List.of(new ConfigurableEvaluatorScoreResult(
+                                item.itemRef(),
+                                item.contentHash(),
+                                rule,
+                                score,
+                                reason,
+                                List.of(new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        evidence,
+                                        1
+                                ))
+                        ))
+                );
+        return ((ConfigurableEvaluatorScoreOutput) projector.project(
+                input,
+                output
+        )).results().getFirst();
     }
 }

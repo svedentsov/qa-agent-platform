@@ -13,6 +13,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Configur
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
@@ -227,9 +228,6 @@ class PushSemanticTaskOutputDecoderTest {
         SemanticContentItem content = new SemanticContentItem(
             "content-1",
             CONTENT_HASH,
-            "ru-RU",
-            "PROMO",
-            "platform-v1",
             "Bad title",
             "Bad description",
             List.of()
@@ -347,7 +345,7 @@ class PushSemanticTaskOutputDecoderTest {
         String compact = """
             {"results":[{
               "score":0.6375,
-              "reason":"Критерий выполнен только частично.",
+              "reason":"Критерий выполнен только частично по наблюдаемому тексту.",
               "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
             }]}
             """;
@@ -371,12 +369,211 @@ class PushSemanticTaskOutputDecoderTest {
             assertThat(result.ruleCode().name()).isEqualTo("QUALITY_FRIENDLY");
             assertThat(result.score()).isEqualByComparingTo("0.6375");
             assertThat(result.reason())
-                .isEqualTo("Критерий выполнен только частично.");
+                .isEqualTo(
+                    "Критерий выполнен только частично по наблюдаемому тексту."
+                );
             assertThat(result.evidence()).singleElement().satisfies(evidence -> {
                 assertThat(evidence.field()).isEqualTo(SemanticContentField.TITLE);
                 assertThat(evidence.quote()).isEqualTo("Bad");
                 assertThat(evidence.occurrence()).isEqualTo(1);
             });
+        });
+    }
+
+    @Test
+    void acceptsUsefulRussianReasonForAContinuousBenefitScore() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput();
+        String response = """
+            {"results":[{
+              "score":0.67,
+              "reason":"В описании перечислены три продукта, поэтому польза есть, но дополнительные каналы пользы не названы; оценка равна 0,67.",
+              "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.score()).isEqualByComparingTo("0.67")
+        );
+    }
+
+    @Test
+    void roundsARealPartCoherenceRatioToContractPrecision() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_PART_COHERENCE",
+            "Привычка — это сила 🍫",
+            "Ritter Sport уже в каталоге. Привезём от 15 минут"
+        );
+        String response = """
+            {"results":[{
+              "score":0.3333333333333333,
+              "reason":"Мост отсутствует: описание сообщает о товаре и доставке, но не раскрывает идею заголовка.",
+              "evidence":[{"field":"description","quote":"Ritter Sport уже в каталоге. Привезём от 15 минут","occurrence":1}]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.score()).isEqualByComparingTo("0.3333")
+        );
+    }
+
+    @Test
+    void expandsARealTerseUserBenefitReasonFromGroundedEvidence() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_USER_BENEFIT",
+            "Babyfox для малыша",
+            "Молочный Babyfox уже в каталоге"
+        );
+        String response = """
+            {"results":[{
+              "score":0.5,
+              "reason":"Товар Babyfox 0,5",
+              "evidence":[
+                {"field":"description","quote":"Молочный Babyfox","occurrence":1},
+                {"field":"title","quote":"Babyfox","occurrence":1}
+              ]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.5");
+            assertThat(result.reason()).isEqualTo(
+                "Польза для пользователя связана с фрагментами "
+                    + "«Молочный Babyfox» и «Babyfox»; "
+                    + "итоговая оценка равна 0,5."
+            );
+        });
+    }
+
+    @Test
+    void repairsSentenceStartInRealSequentialAuditBenefitResponses() {
+        ConfigurableEvaluatorTaskInput breakfast = numericEvaluatorInput(
+            "TOV_USER_BENEFIT",
+            "Завтрак от Самоката",
+            "Пока Вы просыпаетесь, заказ уже в пути. "
+                + "Доставка от 15 минут ➡️"
+        );
+        String breakfastResponse = """
+            {"results":[{
+              "reason":"title содержит товар «Завтрак» (0,5); description содержит маркер доставки «Доставка от 15 минут» (0,75); максимум 0,75",
+              "evidence":[
+                {"field":"title","quote":"Завтрак","occurrence":1},
+                {"field":"description","quote":"Доставка от 15 минут","occurrence":1}
+              ],
+              "score":0.75
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput breakfastOutput =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(
+                breakfast,
+                breakfastResponse
+            );
+
+        assertThat(breakfastOutput.results().getFirst().reason()).isEqualTo(
+            "Заголовок содержит товар «Завтрак» (0,5); описание содержит "
+                + "маркер доставки «Доставка от 15 минут» (0,75); "
+                + "максимум 0,75."
+        );
+
+        ConfigurableEvaluatorTaskInput curdSnack = numericEvaluatorInput(
+            "TOV_USER_BENEFIT",
+            "Творожок без хлопот",
+            "Агуша для малыша и продукты для вас с доставкой от 15 минут 🏠"
+        );
+        String curdSnackResponse = """
+            {"results":[{
+              "reason":"title содержит товар «Творожок» (0,5); description упоминает товар «Агуша» (0,5) и маркер доставки «с доставкой от 15 минут» (0,75). Максимальный коэффициент 0,75; итоговый score 0,75.",
+              "evidence":[
+                {"field":"title","quote":"Творожок без хлопот","occurrence":1},
+                {"field":"description","quote":"Агуша для малыша","occurrence":1},
+                {"field":"description","quote":"с доставкой от 15 минут","occurrence":1}
+              ],
+              "score":0.75
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput curdSnackOutput =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(
+                curdSnack,
+                curdSnackResponse
+            );
+
+        assertThat(curdSnackOutput.results().getFirst().reason()).startsWith(
+            "Заголовок содержит товар «Творожок»"
+        ).contains("итоговая оценка 0,75.");
+    }
+
+    @Test
+    void translatesAKnownTerseBenefitLabelWithoutAcceptingArbitraryEnglish() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_USER_BENEFIT",
+            "Выгода уже здесь",
+            "Персональная скидка доступна в приложении"
+        );
+        String response = """
+            {"results":[{
+              "score":1,
+              "reason":"discount=1",
+              "evidence":[]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "Польза для пользователя связана с признаком «скидка»; "
+                    + "итоговая оценка равна 1."
+            )
+        );
+
+        String arbitraryEnglish = """
+            {"results":[{
+              "score":1,
+              "reason":"Mostly compliant.",
+              "evidence":[]
+            }]}
+            """;
+        assertThatThrownBy(() -> decodeNumeric(input, arbitraryEnglish))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+                )
+            );
+    }
+
+    @Test
+    void preservesFormatFitScoreAndEvidenceForSemanticValidation() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_FORMAT_FIT",
+            "Творожок без хлопот",
+            "Агуша для малыша и продукты для вас с доставкой"
+        );
+        String response = """
+            {"results":[{
+              "score":1,
+              "reason":"Оценка формата: связность — 0, условия — 1, понятность — 1, пригодность — 0, итоговая оценка — 0,5. Наблюдаемые признаки соответствуют частичному результату.",
+              "evidence":[]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("1");
+            assertThat(result.evidence()).isEmpty();
         });
     }
 
@@ -420,6 +617,303 @@ class PushSemanticTaskOutputDecoderTest {
                 DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
             )
         );
+    }
+
+    @Test
+    void rejectsNumericEvaluatorReasonShorterThanSixRussianWords() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        String invalid = """
+            {"results":[{
+              "score":1,
+              "reason":"Повтор доминирует",
+              "evidence":[]
+            }]}
+            """;
+
+        assertThatThrownBy(() -> decodeNumeric(input, invalid))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_REASON_LENGTH_REJECTED
+                )
+            );
+    }
+
+    @Test
+    void canonicalizesTersePassingNoDeceptionReasonObservedInSequentialAudit() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_NO_DECEPTION",
+            "Ваш уровень комфорта",
+            "Премиальные бренды с доставкой от 15 минут"
+        );
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, """
+                {"results":[{
+                  "score":1,
+                  "reason":"Премиальные бренды",
+                  "evidence":[]
+                }]}
+                """);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "После исключения соседних критериев обманное утверждение "
+                    + "не обнаружено; итоговая оценка равна 1."
+            )
+        );
+    }
+
+    @Test
+    void rejectsNumericEvaluatorReasonWithoutSentenceForm() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+
+        assertThatThrownBy(() -> decodeNumeric(input, """
+            {"results":[{
+              "score":1,
+              "reason":"объяснение начинается со строчной русской буквы.",
+              "evidence":[]
+            }]}
+            """))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_REASON_SENTENCE_FORM_REJECTED
+                )
+            );
+
+        ConfigurableEvaluatorScoreOutput canonicalized =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, """
+            {"results":[{
+              "score":1,
+              "reason":"Объяснение не содержит конечного знака предложения",
+              "evidence":[]
+            }]}
+            """);
+
+        assertThat(canonicalized.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "Объяснение не содержит конечного знака предложения."
+            )
+        );
+    }
+
+    @Test
+    void rejectsEnglishHeavyReasonBeforeTechnicalTermNormalization() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        String invalid = """
+            {"results":[{
+              "score":0.75,
+              "reason":"The title remains complete and the emoji is decorative, поэтому оценка is 0.75.",
+              "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
+            }]}
+            """;
+
+        assertThatThrownBy(() -> decodeNumeric(input, invalid))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+                )
+            );
+    }
+
+    @Test
+    void canonicalizesMultilineNumericReasonBeforePersistenceProjection() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        String response = """
+            {"results":[{
+              "score":0.5,
+              "reason":"Первая часть объяснения.\\nВторая часть объяснения.",
+              "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "Первая часть объяснения. Вторая часть объяснения."
+            )
+        );
+    }
+
+    @Test
+    void canonicalizesMissingReasonPunctuationBeforePersistenceProjection() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        String response = """
+            {"results":[{
+              "score":1,
+              "reason":"Ключевая информация расположена в начале сообщения",
+              "evidence":[]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "Ключевая информация расположена в начале сообщения."
+            )
+        );
+    }
+
+    @Test
+    void rejectsNumericEvaluatorBoilerplateInsteadOfAnExplanation() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(), instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(), null, List.of(), null, false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(), instruction.modelConfiguration()
+                )
+            )
+        );
+        String invalid = """
+            {"results":[{"score":1,"reason":"Оценка объяснена на русском языке по наблюдаемому критерию.","evidence":[]}]}
+            """;
+
+        assertThatThrownBy(() -> decoder.decodeGuarded(
+            responseGuard.inspectPinnedOllama(
+                request,
+                rawEnvelope(invalid)
+            ),
+            input
+        )).isInstanceOfSatisfying(
+            DecodeRejectedException.class,
+            failure -> assertThat(failure.violation()).isEqualTo(
+                DecodeViolation.EVALUATOR_REASON_QUALITY_REJECTED
+            )
+        );
+    }
+
+    @Test
+    void preservesSuperfluousPerfectScoreEvidenceUntilExactGrounding() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput();
+        String response = """
+            {"results":[{
+              "score":1,
+              "reason":"Отклонений от критерия не найдено; оценка равна единице.",
+              "evidence":[{"field":"title","quote":"Bad","occurrence":1}]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(
+                input,
+                response
+            );
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo(BigDecimal.ONE);
+            assertThat(result.evidence()).singleElement().satisfies(evidence -> {
+                assertThat(evidence.quote()).isEqualTo("Bad");
+                assertThat(evidence.occurrence()).isEqualTo(1);
+            });
+        });
+    }
+
+    @Test
+    void rejectsMissingEvidenceForReducedNumericScore() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput();
+        String invalid = """
+            {"results":[{
+              "score":0.6375,
+              "reason":"Найдено конкретное частичное отклонение по текущему сообщению; оценка 0,6375.",
+              "evidence":[]
+            }]}
+            """;
+
+        assertThatThrownBy(() -> decodeNumeric(input, invalid))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_EVIDENCE_SCORE_CONTRACT_REJECTED
+                )
+            );
+    }
+
+    @Test
+    void restoresExactEvidenceQuotedInReasonForReducedNumericScore() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_MESSAGE_SPECIFICITY",
+            "Утро с круассаном",
+            "Свежая выпечка к вашему кофе"
+        );
+        String response = """
+            {"results":[{
+              "score":0.96,
+              "reason":"В заголовке указано «Утро с круассаном», а в описании — «Свежая выпечка к вашему кофе», поэтому товар и сценарий конкретны.",
+              "evidence":[]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.96");
+            assertThat(result.evidence()).containsExactly(
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    "Утро с круассаном",
+                    1
+                ),
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "Свежая выпечка к вашему кофе",
+                    1
+                )
+            );
+        });
+    }
+
+    @Test
+    void acceptsMissingEvidenceWhenTheImmutableRuntimeMakesItOptional() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS,
+            false
+        );
+        String response = """
+            {"results":[{
+              "score":0.5,
+              "reason":"Название шире описанного сигнала, поэтому соответствие является только частичным.",
+              "evidence":[]
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.5");
+            assertThat(result.evidence()).isEmpty();
+        });
     }
 
     @Test
@@ -519,6 +1013,35 @@ class PushSemanticTaskOutputDecoderTest {
             .hasMessageNotContaining("secret-evidence");
     }
 
+    private PushSemanticTaskOutput decodeNumeric(
+        ConfigurableEvaluatorTaskInput input,
+        String rawOutput
+    ) {
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(), instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(), null, List.of(), null, false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(), instruction.modelConfiguration()
+                )
+            )
+        );
+        return decoder.decodeGuarded(
+            responseGuard.inspectPinnedOllama(request, rawEnvelope(rawOutput)),
+            input
+        );
+    }
+
     private PushSemanticTaskOutput decodeThroughGuard(
         SemanticTaskType taskType,
         String rawOutput
@@ -536,9 +1059,6 @@ class PushSemanticTaskOutputDecoderTest {
         SemanticContentItem item = new SemanticContentItem(
             "item-1",
             CONTENT_HASH,
-            "ru-RU",
-            "promo",
-            "android-v1",
             "20% скидка",
             "Только сегодня",
             List.of()
@@ -586,14 +1106,48 @@ class PushSemanticTaskOutputDecoderTest {
     private static ConfigurableEvaluatorTaskInput numericEvaluatorInput(
         ScoreScaleMode mode
     ) {
+        return numericEvaluatorInput(mode, true);
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericEvaluatorInput(
+        ScoreScaleMode mode,
+        boolean evidenceRequired
+    ) {
+        return numericEvaluatorInput(
+            mode,
+            evidenceRequired,
+            "QUALITY_FRIENDLY",
+            "Bad title",
+            "Bad description"
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericEvaluatorInput(
+        String ruleCode,
+        String title,
+        String description
+    ) {
+        return numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS,
+            true,
+            ruleCode,
+            title,
+            description
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericEvaluatorInput(
+        ScoreScaleMode mode,
+        boolean evidenceRequired,
+        String ruleCode,
+        String title,
+        String description
+    ) {
         SemanticContentItem content = new SemanticContentItem(
             "content-1",
             CONTENT_HASH,
-            "ru-RU",
-            "PROMO",
-            "platform-v1",
-            "Bad title",
-            "Bad description",
+            title,
+            description,
             List.of()
         );
         EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf("STYLE");
@@ -622,7 +1176,7 @@ class PushSemanticTaskOutputDecoderTest {
             new OutputConfiguration(
                 OutputConfiguration.NUMERIC_SCHEMA_VERSION,
                 Set.of(),
-                false,
+                evidenceRequired,
                 scale
             ),
             FailureAction.MARK_FAILED
@@ -633,13 +1187,13 @@ class PushSemanticTaskOutputDecoderTest {
             List.of(new ConfigurableEvaluatorItem(
                 "evaluator:item-1",
                 CONTENT_HASH,
-                EvaluatorRuleCode.of("QUALITY_FRIENDLY", family),
+                EvaluatorRuleCode.of(ruleCode, family),
                 content,
                 List.of(new EvidenceSpan(
                     SemanticContentField.TITLE,
                     0,
-                    3,
-                    "Bad"
+                    title.codePointCount(0, title.length()),
+                    title
                 ))
             )),
             "b".repeat(64),

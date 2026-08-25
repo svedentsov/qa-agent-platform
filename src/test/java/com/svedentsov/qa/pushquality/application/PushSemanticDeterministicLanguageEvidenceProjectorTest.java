@@ -182,14 +182,10 @@ class PushSemanticDeterministicLanguageEvidenceProjectorTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 PushSemanticDeterministicSignalEnricher.enrich(
                         List.of(),
-                        "ru-RU",
                         title,
                         description
                 )

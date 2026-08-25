@@ -187,9 +187,6 @@ class PushSemanticDeterministicClaimEvidenceProjectorTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 List.of()

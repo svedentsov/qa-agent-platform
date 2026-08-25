@@ -50,7 +50,7 @@ class PushSemanticDeterministicClaimEvidenceScannerTest {
     }
 
     @Test
-    void ignoresUnsupportedLocalesAndNearMisses() {
+    void ignoresEnglishTextAndNearMisses() {
         SemanticContentItem nearMiss = item(
                 "Цена 15% завтра",
                 "Доставка по тарифу"
@@ -58,9 +58,6 @@ class PushSemanticDeterministicClaimEvidenceScannerTest {
         SemanticContentItem unsupported = new SemanticContentItem(
                 nearMiss.itemRef(),
                 nearMiss.contentHash(),
-                "en-US",
-                nearMiss.campaignType(),
-                nearMiss.platformProfileVersion(),
                 "Discount 15% tomorrow",
                 "Free delivery",
                 List.of()
@@ -114,9 +111,6 @@ class PushSemanticDeterministicClaimEvidenceScannerTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 List.of()

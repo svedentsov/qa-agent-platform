@@ -17,6 +17,22 @@ import com.svedentsov.qa.pushquality.application
         .PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticStageResultPort.StageResultWriteResult;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScaleMode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -28,9 +44,13 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorReasonCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -66,11 +86,13 @@ import java.time.Instant;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,6 +139,7 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 mock(PushSemanticBatchReadPort.class);
         PushSemanticProviderPort provider =
                 mock(PushSemanticProviderPort.class);
+        when(provider.providerName()).thenReturn("OLLAMA");
         PushSemanticStageResultPort stageResults =
                 mock(PushSemanticStageResultPort.class);
         SemanticBudgetLedgerPort budgetLedger = budgetLedger();
@@ -230,6 +253,7 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                         PushSemanticLlmExchangePort.Exchange.class
                 );
         verify(exchanges).record(exchange.capture());
+        assertThat(exchange.getValue().providerName()).isEqualTo("OLLAMA");
         assertThat(exchange.getValue().requestText()).contains(
                 "[system]",
                 "[user]",
@@ -250,6 +274,12 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 .doesNotContain("contentHash")
                 .doesNotContain("ruleCode")
                 .doesNotContain("private-reasoning-sentinel");
+        assertThat(exchange.getValue().inputProcessingNanos()).isEqualTo(2L);
+        assertThat(exchange.getValue().outputProcessingNanos()).isEqualTo(4L);
+        assertThat(exchange.getValue().providerTotalDurationNanos())
+                .isEqualTo(10L);
+        assertThat(exchange.getValue().providerLoadDurationNanos())
+                .isEqualTo(1L);
         ArgumentCaptor<ValidatedSemanticStageResultWrite> write =
                 ArgumentCaptor.forClass(
                         ValidatedSemanticStageResultWrite.class
@@ -283,6 +313,117 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         order.verify(stageResults).putIfAbsent(
                 any(ValidatedSemanticStageResultWrite.class)
         );
+    }
+
+    @Test
+    void storesRawPerfectScoreEvidenceButPersistsGroundedCanonicalOutput() {
+        ConfigurableEvaluatorTaskInput input = numericConfigurableInput();
+        PushSemanticBatchAccess access = numericAccess(input);
+        PushSemanticExecutionApprovalPort approvalPort =
+                mock(PushSemanticExecutionApprovalPort.class);
+        PushSemanticBatchService batches =
+                mock(PushSemanticBatchService.class);
+        PushSemanticBatchReadPort reader =
+                mock(PushSemanticBatchReadPort.class);
+        PushSemanticProviderPort provider =
+                mock(PushSemanticProviderPort.class);
+        PushSemanticStageResultPort stageResults =
+                mock(PushSemanticStageResultPort.class);
+        PushSemanticLlmExchangePort exchanges =
+                mock(PushSemanticLlmExchangePort.class);
+        when(provider.providerName()).thenReturn("OLLAMA");
+        when(exchanges.record(any())).thenReturn(Mono.empty());
+        when(approvalPort.requireActive(APPROVAL_ID, access))
+                .thenReturn(Mono.empty());
+        when(batches.loadBatchAccess(PROJECT_ID, BATCH_ID))
+                .thenReturn(Mono.just(access));
+        when(reader.read(access)).thenReturn(Mono.just(
+                PrivateSemanticBatch.materialize(access, input)
+        ));
+        when(provider.execute(any(SecuredRequest.class)))
+                .thenReturn(Mono.just(rawNumericPerfectScoreEnvelope()));
+        when(batches.validateStageResult(
+                eq(access),
+                eq(EXECUTION_ID),
+                eq(EXECUTION_ID),
+                any(PushSemanticTaskOutput.class)
+        )).thenAnswer(invocation -> {
+            PushSemanticTaskOutput output = invocation.getArgument(3);
+            return new ValidatedSemanticStageResultWrite(
+                    STAGE_RESULT_ID,
+                    access,
+                    EXECUTION_ID,
+                    EXECUTION_ID,
+                    output,
+                    PushSemanticOutputFingerprint.digest(output),
+                    1,
+                    Instant.parse("2026-07-29T04:01:00Z")
+            );
+        });
+        when(stageResults.putIfAbsent(
+                any(ValidatedSemanticStageResultWrite.class)
+        )).thenAnswer(invocation -> {
+            ValidatedSemanticStageResultWrite write =
+                    invocation.getArgument(0);
+            return Mono.just(new StageResultWriteResult(
+                    write.stageResultId(),
+                    write.outputFingerprint(),
+                    false
+            ));
+        });
+
+        PushSemanticExecutionApprovalGuard approvalGuard =
+                new PushSemanticExecutionApprovalGuard(approvalPort);
+        PushMessageSemanticEvaluatorAgent agent = agent(
+                batches,
+                approvalGuard,
+                reader,
+                provider,
+                stageResults,
+                budgetLedger(),
+                exactStoredPromptResolver(),
+                exchanges
+        );
+        var approved = approvalGuard.authorize(new Command(
+                APPROVAL_ID,
+                EXECUTION_ID,
+                access
+        )).block();
+
+        assertThat(approved).isNotNull();
+        AgentResult result = agent.execute(approved.context()).block();
+
+        assertThat(result).isNotNull();
+        assertThat(result.status()).isEqualTo(AgentResult.Status.SUCCESS);
+        assertThat(result.details().get("evaluationFingerprint"))
+                .asString()
+                .hasSize(64);
+
+        ArgumentCaptor<PushSemanticLlmExchangePort.Exchange> exchange =
+                ArgumentCaptor.forClass(
+                        PushSemanticLlmExchangePort.Exchange.class
+                );
+        verify(exchanges).record(exchange.capture());
+        assertThat(exchange.getValue().responseText())
+                .contains("\"score\":1")
+                .contains("\"quote\":\"private\"")
+                .contains("\"occurrence\":1");
+
+        ArgumentCaptor<ValidatedSemanticStageResultWrite> write =
+                ArgumentCaptor.forClass(
+                        ValidatedSemanticStageResultWrite.class
+                );
+        verify(stageResults).putIfAbsent(write.capture());
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) write.getValue().output();
+        assertThat(canonical.results()).singleElement().satisfies(item -> {
+            assertThat(item.score()).isEqualByComparingTo(BigDecimal.ONE);
+            assertThat(item.evidence()).isEmpty();
+        });
+        assertThat(write.getValue().outputFingerprint())
+                .isEqualTo(PushSemanticOutputFingerprint.digest(canonical));
+        assertThat(PushEvidenceGroundingValidator.VERSION)
+                .isEqualTo("evidence-validator-v2");
     }
 
     @Test
@@ -1170,9 +1311,6 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 List.of(new SemanticContentItem(
                         "item-1",
                         CONTENT_HASH,
-                        "ru-RU",
-                        "PROMO",
-                        "platform-v1",
                         "private-title-sentinel",
                         "private-description-sentinel",
                         List.of()
@@ -1184,9 +1322,6 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         SemanticContentItem content = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "private-title-sentinel",
                 "private-description-sentinel",
                 List.of()
@@ -1209,6 +1344,64 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         );
     }
 
+    private static ConfigurableEvaluatorTaskInput numericConfigurableInput() {
+        SemanticContentItem content = new SemanticContentItem(
+                "item-1",
+                CONTENT_HASH,
+                "private-title-sentinel",
+                "private-description-sentinel",
+                List.of()
+        );
+        ScoreScale scale = new ScoreScale(
+                ScoreScale.CURRENT_VERSION,
+                ScoreDirection.HIGHER_IS_BETTER,
+                ScoreScaleMode.CONTINUOUS,
+                List.of(),
+                List.of(
+                        new ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Низкая оценка",
+                                "Критерий не выполнен"
+                        ),
+                        new ScoreAnchor(
+                                BigDecimal.ONE,
+                                "Высокая оценка",
+                                "Критерий полностью выполнен"
+                        )
+                )
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        scale
+                ),
+                FailureAction.MARK_FAILED
+        );
+        return new ConfigurableEvaluatorTaskInput(
+                EVALUATOR_GROUP,
+                EVALUATOR_VERSION,
+                List.of(new ConfigurableEvaluatorItem(
+                        "item-1",
+                        CONTENT_HASH,
+                        EVALUATOR_CODE,
+                        content,
+                        List.of(new EvidenceSpan(
+                                SemanticContentField.TITLE,
+                                0,
+                                7,
+                                "private"
+                        ))
+                )),
+                "b".repeat(64),
+                runtime
+        );
+    }
+
     private static PushSemanticBatchAccess access(
             ConfigurableEvaluatorTaskInput input
     ) {
@@ -1223,6 +1416,29 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 CONFIG,
                 PushSemanticTaskInputFingerprint.digest(input),
                 configurableVersions(),
+                Instant.parse("2026-07-30T04:00:00Z"),
+                List.of(new ExpectedReference(
+                        "item-1",
+                        CONTENT_HASH,
+                        null
+                ))
+        );
+    }
+
+    private static PushSemanticBatchAccess numericAccess(
+            ConfigurableEvaluatorTaskInput input
+    ) {
+        return new PushSemanticBatchAccess(
+                PROJECT_ID,
+                RUN_ID,
+                EvaluationSubjectType.BATCH_RUN,
+                RUN_ID,
+                BATCH_ID,
+                ARTIFACT_ID,
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                CONFIG,
+                PushSemanticTaskInputFingerprint.digest(input),
+                numericConfigurableVersions(),
                 Instant.parse("2026-07-30T04:00:00Z"),
                 List.of(new ExpectedReference(
                         "item-1",
@@ -1269,6 +1485,22 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
         );
     }
 
+    private static PushSemanticBatchVersions numericConfigurableVersions() {
+        return new PushSemanticBatchVersions(
+                "configurable-profile-v1",
+                "configured-language-clarity-prompt-v7",
+                "1".repeat(64),
+                "configured-language-clarity-rubric-v2",
+                "2".repeat(64),
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                "3".repeat(64),
+                "gpt-oss-20b-local-v1",
+                "4".repeat(64),
+                PushSemanticBatchSanitizer.VERSION,
+                "content-only-v1"
+        );
+    }
+
     private static PushSemanticBatchVersions cacheableVersions() {
         return new PushSemanticBatchVersions(
                 "push-content-v1",
@@ -1293,6 +1525,28 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                   "message":{
                     "role":"assistant",
                     "content":"{\\"results\\":[{\\"outcome\\":\\"COMPLIANT\\",\\"reasonCode\\":\\"RULE_COMPLIANT\\",\\"evidence\\":null,\\"rationaleCode\\":null,\\"abstainReason\\":null}]}",
+                    "thinking":"private-reasoning-sentinel"
+                  },
+                  "done_reason":"stop",
+                  "done":true,
+                  "total_duration":10,
+                  "load_duration":1,
+                  "prompt_eval_count":7,
+                  "prompt_eval_duration":2,
+                  "eval_count":3,
+                  "eval_duration":4
+                }
+                """;
+    }
+
+    private static String rawNumericPerfectScoreEnvelope() {
+        return """
+                {
+                  "model":"gpt-oss:20b",
+                  "created_at":"2026-07-29T04:00:30Z",
+                  "message":{
+                    "role":"assistant",
+                    "content":"{\\\"results\\\":[{\\\"score\\\":1,\\\"reason\\\":\\\"Критерий полностью соблюдён\\\",\\\"evidence\\\":[{\\\"field\\\":\\\"title\\\",\\\"quote\\\":\\\"private\\\",\\\"occurrence\\\":1}]}]}",
                     "thinking":"private-reasoning-sentinel"
                   },
                   "done_reason":"stop",

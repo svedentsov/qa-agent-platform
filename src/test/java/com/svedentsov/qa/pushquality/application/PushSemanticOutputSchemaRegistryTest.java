@@ -11,6 +11,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Evaluato
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
@@ -140,8 +142,18 @@ class PushSemanticOutputSchemaRegistryTest {
             result.get("properties");
 
         assertThat(resultProperties.keySet()).containsExactly(
-            "score", "reason", "evidence"
+            "reason", "evidence", "score"
         );
+        assertThat(mapper.writeValueAsString(resultProperties))
+            .startsWith("{\"reason\":")
+            .containsSubsequence(
+                "\"reason\":",
+                "\"evidence\":",
+                "\"score\":"
+            );
+        assertThat(result.get("required"))
+            .asInstanceOf(InstanceOfAssertFactories.LIST)
+            .containsExactly("reason", "evidence", "score");
         assertThat(resultProperties.get("score"))
             .asInstanceOf(InstanceOfAssertFactories.MAP)
             .containsEntry("minimum", 0)
@@ -155,6 +167,10 @@ class PushSemanticOutputSchemaRegistryTest {
                 "description",
                 PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
             );
+        assertThat(PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION)
+            .contains("первая буква должна быть прописной")
+            .contains("должно заканчиваться точкой")
+            .contains("вопросительным знаком либо многоточием");
         assertThat(mapper.writeValueAsString(schema))
             .doesNotContain("outcome")
             .doesNotContain("reasonCode")
@@ -168,7 +184,7 @@ class PushSemanticOutputSchemaRegistryTest {
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":0.6375,"reason":"Между якорями",\
+            {"results":[{"score":0.6375,"reason":"Оценка находится между якорями.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
@@ -183,6 +199,84 @@ class PushSemanticOutputSchemaRegistryTest {
             {"results":[{"score":0.12345,"reason":"Слишком точное значение",\
             "evidence":[]}]}
             """))).isNotEmpty();
+    }
+
+    @Test
+    void scopesNumericEvidenceToDeclaredPushFields() {
+        assertThat(evidenceFieldEnum(registry.responseSchema(
+            numericInput()
+        ).responseFormat().schema())).containsExactly(
+            "title",
+            "description"
+        );
+    }
+
+    @Test
+    void scopesNumericEvidenceToDeclaredInsightFields() throws Exception {
+        ConfigurableEvaluatorTaskInput input = numericInputWithSources(
+            List.of(
+                new InputVariable(
+                    "insight_title",
+                    InputSource.INSIGHT_TITLE,
+                    true
+                ),
+                new InputVariable(
+                    "insight_description",
+                    InputSource.INSIGHT_DESCRIPTION,
+                    true
+                )
+            )
+        );
+        Map<String, Object> schema = registry.responseSchema(input)
+            .responseFormat().schema();
+
+        assertThat(evidenceFieldEnum(schema)).containsExactly(
+            "insight_title",
+            "insight_description"
+        );
+        Schema validator = validators.getSchema(mapper.valueToTree(schema));
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"reason":"В описании инсайта есть ошибка.",
+            "evidence":[{"field":"insight_description",
+            "quote":"Описание инсайта","occurrence":1}],"score":0.5}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"reason":"Использовано недоступное поле пуша.",
+            "evidence":[{"field":"description","quote":"Description",
+            "occurrence":1}],"score":0.5}]}
+            """))).isNotEmpty();
+    }
+
+    @Test
+    void scopesMixedEvaluatorEvidenceToAllDeclaredMessageAndInsightFields() {
+        ConfigurableEvaluatorTaskInput input = numericInputWithSources(
+            List.of(
+                new InputVariable("title", InputSource.TITLE, true),
+                new InputVariable(
+                    "description",
+                    InputSource.DESCRIPTION,
+                    true
+                ),
+                new InputVariable(
+                    "insight_title",
+                    InputSource.INSIGHT_TITLE,
+                    true
+                ),
+                new InputVariable(
+                    "insight_description",
+                    InputSource.INSIGHT_DESCRIPTION,
+                    true
+                )
+            )
+        );
+
+        assertThat(evidenceFieldEnum(registry.responseSchema(input)
+            .responseFormat().schema())).containsExactly(
+                "title",
+                "description",
+                "insight_title",
+                "insight_description"
+            );
     }
 
     @Test
@@ -207,7 +301,7 @@ class PushSemanticOutputSchemaRegistryTest {
 
         Schema validator = validators.getSchema(mapper.valueToTree(schema));
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":1,"reason":"Соответствует",\
+            {"results":[{"score":1,"reason":"Критерий полностью соблюдён.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
@@ -217,7 +311,7 @@ class PushSemanticOutputSchemaRegistryTest {
     }
 
     @Test
-    void scopesRequiredEvidenceToNonPerfectNumericScores()
+    void keepsRequiredEvidenceOutOfTheProviderBranchDecision()
         throws Exception {
         var schema = registry.responseSchema(
             numericInput(ScoreScaleMode.CONTINUOUS, true)
@@ -231,65 +325,60 @@ class PushSemanticOutputSchemaRegistryTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>)
             ((List<?>) results.get("items")).getFirst();
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> variants = (List<Map<String, Object>>)
-            (List<?>) result.get("oneOf");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> perfect = (Map<String, Object>)
-            variants.getFirst().get("properties");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> nonPerfect = (Map<String, Object>)
-            variants.getLast().get("properties");
+        Map<String, Object> resultProperties = (Map<String, Object>)
+            result.get("properties");
 
-        assertThat(perfect.get("score"))
-            .asInstanceOf(InstanceOfAssertFactories.MAP)
-            .containsEntry("const", BigDecimal.ONE);
-        assertThat(perfect.get("evidence"))
-            .asInstanceOf(InstanceOfAssertFactories.MAP)
-            .containsEntry("minItems", 0)
-            .containsEntry("maxItems", 4);
-        assertThat(nonPerfect.get("score"))
+        assertThat(result).doesNotContainKey("oneOf");
+        assertThat(resultProperties.keySet()).containsExactly(
+            "reason", "evidence", "score"
+        );
+        assertThat(resultProperties.get("score"))
             .asInstanceOf(InstanceOfAssertFactories.MAP)
             .containsEntry("minimum", 0)
-            .containsEntry("maximum", new BigDecimal("0.9999"));
-        assertThat(nonPerfect.get("evidence"))
+            .containsEntry("maximum", 1);
+        assertThat(resultProperties.get("evidence"))
             .asInstanceOf(InstanceOfAssertFactories.MAP)
-            .containsEntry("minItems", 1)
+            .containsEntry("minItems", 0)
             .containsEntry("maxItems", 4);
 
         Schema validator = validators.getSchema(mapper.valueToTree(schema));
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":1,"reason":"Нарушений нет",\
+            {"results":[{"score":1,"reason":"Нарушений критерия не обнаружено.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":0.5,"reason":"Есть отклонение",\
-            "evidence":[]}]}
-            """))).isNotEmpty();
+            {"results":[{"score":1,"reason":"Нарушений критерия не обнаружено.",\
+            "evidence":[{"field":"description","quote":"твердые",\
+            "occurrence":1}]}]}
+            """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":0.5,"reason":"Есть отклонение",\
+            {"results":[{"score":0.5,"reason":"Обнаружено частичное отклонение.",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Обнаружено частичное отклонение.",\
             "evidence":[{"field":"title","quote":"Short",\
             "occurrence":1}]}]}
             """))).isEmpty();
     }
 
     @Test
-    void scopesRequiredEvidenceToBinaryZero() throws Exception {
+    void keepsBinaryEvidenceInvariantForTheDecoder() throws Exception {
         var schema = registry.responseSchema(
             numericInput(ScoreScaleMode.BINARY, true)
         ).responseFormat().schema();
         Schema validator = validators.getSchema(mapper.valueToTree(schema));
 
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":1,"reason":"Соответствует",\
+            {"results":[{"score":1,"reason":"Критерий полностью соблюдён.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":0,"reason":"Есть нарушение",\
+            {"results":[{"score":0,"reason":"Обнаружено явное нарушение.",\
             "evidence":[]}]}
-            """))).isNotEmpty();
+            """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
-            {"results":[{"score":0,"reason":"Есть нарушение",\
+            {"results":[{"score":0,"reason":"Обнаружено явное нарушение.",\
             "evidence":[{"field":"title","quote":"Short",\
             "occurrence":1}]}]}
             """))).isEmpty();
@@ -305,9 +394,6 @@ class PushSemanticOutputSchemaRegistryTest {
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Short title",
                 "Description",
                 List.of()
@@ -359,6 +445,18 @@ class PushSemanticOutputSchemaRegistryTest {
         ScoreScaleMode mode,
         boolean evidenceRequired
     ) {
+        return numericRuntime(
+            mode,
+            evidenceRequired,
+            RuntimeConfiguration.DEFAULT_LLM.inputs()
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime(
+        ScoreScaleMode mode,
+        boolean evidenceRequired,
+        List<InputVariable> inputs
+    ) {
         ScoreScale scale = new ScoreScale(
             ScoreScale.CURRENT_VERSION,
             ScoreDirection.HIGHER_IS_BETTER,
@@ -380,7 +478,7 @@ class PushSemanticOutputSchemaRegistryTest {
         return new RuntimeConfiguration(
             RuntimeConfiguration.NUMERIC_VERSION,
             ExecutionMechanism.LLM,
-            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            inputs,
             new OutputConfiguration(
                 OutputConfiguration.NUMERIC_SCHEMA_VERSION,
                 Set.of(),
@@ -389,6 +487,61 @@ class PushSemanticOutputSchemaRegistryTest {
             ),
             FailureAction.MARK_FAILED
         );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericInputWithSources(
+        List<InputVariable> inputs
+    ) {
+        SemanticContentItem content = new SemanticContentItem(
+            "row-1",
+            HASH,
+            "Short title",
+            "Description",
+            List.of(),
+            List.of(),
+            null,
+            "Заголовок инсайта",
+            "Описание инсайта"
+        );
+        ConfigurableEvaluatorTaskInput categorical = input();
+        ConfigurableEvaluatorItem original = categorical.items().getFirst();
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+            original.itemRef(),
+            content.contentHash(),
+            original.ruleCode(),
+            content,
+            original.evidenceWindows()
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            categorical.evaluatorGroup(),
+            categorical.evaluatorVersion(),
+            List.of(item),
+            categorical.promptSelectionDigest(),
+            numericRuntime(ScoreScaleMode.CONTINUOUS, true, inputs)
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> evidenceFieldEnum(
+        Map<String, Object> schema
+    ) {
+        Map<String, Object> rootProperties = (Map<String, Object>)
+            schema.get("properties");
+        Map<String, Object> results = (Map<String, Object>)
+            rootProperties.get("results");
+        Map<String, Object> result = (Map<String, Object>)
+            ((List<?>) results.get("items")).getFirst();
+        Map<String, Object> resultProperties = (Map<String, Object>)
+            result.get("properties");
+        Map<String, Object> evidence = (Map<String, Object>)
+            resultProperties.get("evidence");
+        Map<String, Object> evidenceItem = (Map<String, Object>)
+            evidence.get("items");
+        Map<String, Object> evidenceProperties = (Map<String, Object>)
+            evidenceItem.get("properties");
+        Map<String, Object> field = (Map<String, Object>)
+            evidenceProperties.get("field");
+        return (List<String>) field.get("enum");
     }
 
     private static String validOutput() {

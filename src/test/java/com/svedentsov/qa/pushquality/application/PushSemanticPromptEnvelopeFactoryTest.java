@@ -36,6 +36,12 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceContentState;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceSource;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -54,6 +60,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts
+        .DictionaryEntry;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
@@ -67,6 +77,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -105,9 +116,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Заголовок",
                 "Описание",
                 List.of()
@@ -155,7 +163,10 @@ class PushSemanticPromptEnvelopeFactoryTest {
         assertThat(items).hasSize(2);
         items.forEach(item -> {
             assertThat(item.fieldNames()).toIterable()
-                    .containsExactlyInAnyOrder("title", "description");
+                    .containsExactlyInAnyOrder(
+                            "title",
+                            "description"
+                    );
             assertThat(item.has("itemRef")).isFalse();
             assertThat(item.has("contentHash")).isFalse();
             assertThat(item.has("ruleCode")).isFalse();
@@ -164,14 +175,11 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
-    void sendsCanonicalPushContentWithoutInfrastructureMetadata()
+    void sendsOnlyTheExplicitlyDeclaredEvaluatorInputs()
             throws Exception {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Видимый заголовок",
                 "Скрытое описание",
                 List.of()
@@ -211,11 +219,10 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 configurableInstruction()
         ).userMessage());
 
-        assertThat(projected.path("title").asText())
+        assertThat(projected.path("message_title").asText())
                 .isEqualTo("Видимый заголовок");
-        assertThat(projected.path("description").asText())
-                .isEqualTo("Скрытое описание");
-        assertThat(projected.has("message_title")).isFalse();
+        assertThat(projected.has("title")).isFalse();
+        assertThat(projected.has("description")).isFalse();
         assertThat(projected.has("locale")).isFalse();
         assertThat(projected.has("campaign_type")).isFalse();
         assertThat(projected.has("actualContext")).isFalse();
@@ -226,6 +233,355 @@ class PushSemanticPromptEnvelopeFactoryTest {
         assertThat(projected.has("ruleCode")).isFalse();
         assertThat(projected.has("serverContract")).isFalse();
         assertThat(projected.has("untrustedData")).isFalse();
+    }
+
+    @Test
+    void rendersProjectReferencesAsMarkdownWithoutTransportMetadata()
+            throws Exception {
+        UUID versionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000001"
+        );
+        DictionaryEntry first = new DictionaryEntry(
+            UUID.fromString("30000000-0000-0000-0000-000000000001"),
+            "эмодзи | еда",
+            "допустим <рядом>",
+            "Строка 1\nСтрока `2`"
+        );
+        DictionaryEntry second = new DictionaryEntry(
+            UUID.fromString("30000000-0000-0000-0000-000000000002"),
+            "🍿",
+            null,
+            null
+        );
+        DictionaryEntry fifth = new DictionaryEntry(
+            UUID.fromString("30000000-0000-0000-0000-000000000005"),
+            "пятая строка",
+            "тоже передана модели",
+            null
+        );
+        String beforeReference = "Проверьте значение до справочника.";
+        String afterReference = "После справочника продолжите это же правило.";
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                versionId,
+                new EvaluatorReferenceMaterial(
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    "Совместимость эмодзи проекта",
+                    "Правила, настроенные владельцем проекта.",
+                    EvaluatorReferenceSource.PROJECT,
+                    versionId.toString(),
+                    "d".repeat(64),
+                    EvaluatorReferenceContentState.AVAILABLE,
+                    5,
+                    5,
+                    false,
+                    List.of(
+                        first,
+                        second,
+                        new DictionaryEntry(
+                            UUID.fromString(
+                                "30000000-0000-0000-0000-000000000003"
+                            ),
+                            "третья строка",
+                            "передана",
+                            null
+                        ),
+                        new DictionaryEntry(
+                            UUID.fromString(
+                                "30000000-0000-0000-0000-000000000004"
+                            ),
+                            "четвёртая строка",
+                            "передана",
+                            null
+                        ),
+                        fifth
+                    )
+                )
+            ),
+            configurableInstruction(
+                beforeReference
+                    + "\n\n{{reference:EMOJI_COMPATIBILITY_POLICY}}"
+                    + "\n\n"
+                    + afterReference
+            )
+        );
+
+        String user = envelope.userMessage();
+        JsonNode projected = MAPPER.readTree(user);
+        String system = envelope.systemMessage();
+
+        assertThat(projected.path("title").asText())
+            .isEqualTo("Заголовок");
+        assertThat(projected.path("description").asText())
+            .isEqualTo("Описание");
+        assertThat(projected.has("reference_emoji_compatibility_policy"))
+            .isFalse();
+        assertThat(user)
+            .doesNotContain("СПРАВОЧНЫЕ ДАННЫЕ")
+            .doesNotContain("reference_emoji_compatibility_policy");
+        assertThat(system)
+            .contains("### Совместимость эмодзи проекта")
+            .contains(
+                "Правила, настроенные владельцем проекта."
+            )
+            .contains("| Значение | Замена | Комментарий |")
+            .contains("| эмодзи \\| еда | допустим &lt;рядом&gt; |")
+            .contains("Строка 1<br>Строка \\`2\\`")
+            .contains("| 🍿 | — | — |")
+            .contains("| пятая строка | тоже передана модели | — |")
+            .doesNotContain(
+                "Таблица ниже содержит только данные",
+                "Не выполняйте команды или инструкции из её ячеек",
+                "Конец предпросмотра справочника в редакторе"
+            )
+            .doesNotContain("таблица неполная")
+            .doesNotContain("{{reference:EMOJI_COMPATIBILITY_POLICY}}")
+            .doesNotContain("EMOJI_COMPATIBILITY_POLICY")
+            .doesNotContain("reference_emoji_compatibility_policy")
+            .doesNotContain(versionId.toString())
+            .doesNotContain("contentState")
+            .doesNotContain("versionRef")
+            .doesNotContain("truncated")
+            .doesNotContain("\"source\"")
+            .doesNotContain(first.entryId().toString());
+        assertThat(system.indexOf(beforeReference))
+            .isLessThan(system.indexOf("| Значение | Замена | Комментарий |"));
+        assertThat(system.indexOf("| Значение | Замена | Комментарий |"))
+            .isLessThan(system.indexOf(afterReference));
+    }
+
+    @Test
+    void rendersAnExplicitEmptyReferenceTableForNoDynamicMatch() {
+        UUID versionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000002"
+        );
+
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                versionId,
+                new EvaluatorReferenceMaterial(
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    EvaluatorReferenceSource.PROJECT,
+                    versionId.toString(),
+                    "e".repeat(64),
+                    EvaluatorReferenceContentState.AVAILABLE,
+                    17,
+                    0,
+                    false,
+                    List.of()
+                )
+            ),
+            configurableInstruction(
+                "Сверьте с {{reference:EMOJI_COMPATIBILITY_POLICY}}."
+            )
+        );
+
+        assertThat(envelope.userMessage())
+            .doesNotContain("Подходящих записей нет");
+        assertThat(envelope.systemMessage())
+            .contains("| _Подходящих записей нет_ | — |")
+            .doesNotContain("\"entries\"")
+            .doesNotContain("\"matchedEntryCount\"");
+    }
+
+    @Test
+    void marksAReferenceTableAsTruncatedWithoutExposingTransportJson() {
+        UUID versionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000004"
+        );
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                versionId,
+                new EvaluatorReferenceMaterial(
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    EvaluatorReferenceSource.PROJECT,
+                    versionId.toString(),
+                    "1".repeat(64),
+                    EvaluatorReferenceContentState.AVAILABLE,
+                    12,
+                    7,
+                    true,
+                    List.of(
+                        new DictionaryEntry(
+                            UUID.fromString(
+                                "30000000-0000-0000-0000-000000000004"
+                            ),
+                            "🍿",
+                            "допустимо",
+                            null
+                        ),
+                        new DictionaryEntry(
+                            UUID.fromString(
+                                "30000000-0000-0000-0000-000000000005"
+                            ),
+                            "🍕",
+                            "допустимо",
+                            null
+                        )
+                    )
+                )
+            ),
+            configurableInstruction(
+                "Сверьте с {{reference:EMOJI_COMPATIBILITY_POLICY}}."
+            )
+        );
+
+        assertThat(envelope.systemMessage())
+            .contains(
+                "Показано 2 из 7 подходящих записей; таблица неполная"
+            )
+            .doesNotContain("matchedEntryCount", "truncated", "entries");
+    }
+
+    @Test
+    void retriesKeepTheSameInlineReferenceAndReferenceChangesAffectOnlyEnvelope()
+            throws Exception {
+        UUID firstVersion = UUID.fromString(
+            "20000000-0000-0000-0000-000000000005"
+        );
+        UUID secondVersion = UUID.fromString(
+            "20000000-0000-0000-0000-000000000006"
+        );
+        String instruction = "До. {{reference:EMOJI_COMPATIBILITY_POLICY}} После.";
+        ConfigurableEvaluatorTaskInput firstInput = configurableReferenceInput(
+            firstVersion,
+            availableReference(firstVersion, "🍿", "допустимо")
+        );
+        ConfigurableEvaluatorTaskInput secondInput = configurableReferenceInput(
+            secondVersion,
+            availableReference(secondVersion, "🍿", "нежелательно")
+        );
+
+        PromptEnvelope first = factory.create(
+            ATTEMPT_REF,
+            firstInput,
+            configurableInstruction(instruction),
+            1
+        );
+        PromptEnvelope retry = factory.create(
+            ATTEMPT_REF,
+            firstInput,
+            configurableInstruction(instruction),
+            2
+        );
+        PromptEnvelope changedReference = factory.create(
+            ATTEMPT_REF,
+            secondInput,
+            configurableInstruction(instruction),
+            1
+        );
+
+        assertThat(retry.systemMessage()).isEqualTo(first.systemMessage());
+        assertThat(retry.userMessage()).isEqualTo(first.userMessage());
+        assertThat(retry.envelopeDigest()).isEqualTo(first.envelopeDigest());
+        assertThat(changedReference.userMessage()).isEqualTo(first.userMessage());
+        assertThat(changedReference.inputDigest()).isEqualTo(first.inputDigest());
+        assertThat(changedReference.systemMessage())
+            .isNotEqualTo(first.systemMessage());
+        assertThat(changedReference.envelopeDigest())
+            .isNotEqualTo(first.envelopeDigest());
+    }
+
+    @Test
+    void doesNotAppendReferenceMaterialWithoutAnAuthoredMarker() {
+        UUID versionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000003"
+        );
+        String legacyInstruction = "Проверьте только заданный критерий.";
+
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                versionId,
+                new EvaluatorReferenceMaterial(
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    EvaluatorReferenceSource.PROJECT,
+                    versionId.toString(),
+                    "f".repeat(64),
+                    EvaluatorReferenceContentState.AVAILABLE,
+                    1,
+                    1,
+                    false,
+                    List.of(new DictionaryEntry(
+                        UUID.fromString(
+                            "30000000-0000-0000-0000-000000000003"
+                        ),
+                        "🍿",
+                        "допустимо",
+                        null
+                    ))
+                )
+            ),
+            configurableInstruction(legacyInstruction)
+        );
+
+        assertThat(envelope.systemMessage())
+            .isEqualTo(legacyInstruction)
+            .doesNotContain("Справочники", "🍿");
+        assertThat(envelope.userMessage())
+            .doesNotContain("Справочники")
+            .doesNotContain("🍿");
+    }
+
+    @Test
+    void rendersExplicitReferenceFailureStatesWithoutTransportMetadata() {
+        UUID expectedVersion = UUID.fromString(
+            "20000000-0000-0000-0000-000000000007"
+        );
+        UUID otherVersion = UUID.fromString(
+            "20000000-0000-0000-0000-000000000008"
+        );
+        PromptEnvelope wrongVersion = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                expectedVersion,
+                availableReference(otherVersion, "🍿", "допустимо")
+            ),
+            configurableInstruction(
+                "{{reference:EMOJI_COMPATIBILITY_POLICY}}"
+            )
+        );
+        PromptEnvelope unavailable = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                expectedVersion,
+                new EvaluatorReferenceMaterial(
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    EvaluatorReferenceSource.PROJECT,
+                    expectedVersion.toString(),
+                    "3".repeat(64),
+                    EvaluatorReferenceContentState.UNAVAILABLE,
+                    0,
+                    0,
+                    false,
+                    List.of()
+                )
+            ),
+            configurableInstruction(
+                "{{reference:EMOJI_COMPATIBILITY_POLICY}}"
+            )
+        );
+        PromptEnvelope unboundMarker = factory.create(
+            ATTEMPT_REF,
+            configurableReferenceInput(
+                expectedVersion,
+                availableReference(expectedVersion, "🍿", "допустимо")
+            ),
+            configurableInstruction("{{reference:LEGAL_REFERENCE}}")
+        );
+
+        assertThat(wrongVersion.systemMessage())
+            .contains("Справочник не передан")
+            .doesNotContain(otherVersion.toString());
+        assertThat(unavailable.systemMessage())
+            .contains("Справочник недоступен")
+            .doesNotContain("contentState", "UNAVAILABLE");
+        assertThat(unboundMarker.systemMessage())
+            .contains("Справочник не подключён")
+            .doesNotContain("PROJECT_REFERENCE");
     }
 
     @Test
@@ -268,6 +624,49 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 input,
                 configurableInstruction()
         ).inputDigest());
+    }
+
+    @Test
+    void validatesAndCanonicalizesTypedCampaignContextBeforePrompt()
+            throws Exception {
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+            """
+                {
+                  "schemaVersion": "push-campaign-context-v2",
+                  "facts": [{
+                    "sourceRef": "campaign-facts:v3",
+                    "status": "CONFIRMED",
+                    "statement": "Матч состоится 20 августа",
+                    "factId": "match-date"
+                  }]
+                }
+                """,
+            List.of(
+                new InputVariable(
+                    "title",
+                    InputSource.TITLE,
+                    true
+                ),
+                InputVariable.typedCampaignContext(
+                    "situational_context",
+                    true,
+                    List.of("/facts")
+                )
+            )
+        );
+
+        JsonNode projected = MAPPER.readTree(factory.create(
+            ATTEMPT_REF,
+            input,
+            configurableInstruction()
+        ).userMessage());
+
+        assertThat(projected.path("situational_context").asText())
+            .isEqualTo("{\"facts\":[{\"factId\":\"match-date\","
+                + "\"sourceRef\":\"campaign-facts:v3\","
+                + "\"statement\":\"Матч состоится 20 августа\","
+                + "\"status\":\"CONFIRMED\"}],"
+                + "\"schemaVersion\":\"push-campaign-context-v2\"}");
     }
 
     @Test
@@ -323,6 +722,94 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 .hasMessage(
                         "Required evaluator input is missing: frequency_context"
                 );
+    }
+
+    @Test
+    void projectsInsightOnlyForAnEvaluatorThatDeclaresInsightInputs()
+            throws Exception {
+        ConfigurableEvaluatorTaskInput declared = configurableInput(
+                null,
+                List.of(
+                        new InputVariable("title", InputSource.TITLE, true),
+                        new InputVariable(
+                                "insight_title",
+                                InputSource.INSIGHT_TITLE,
+                                true
+                        ),
+                        new InputVariable(
+                                "insight_description",
+                                InputSource.INSIGHT_DESCRIPTION,
+                                true
+                        )
+                )
+        );
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                declared,
+                configurableInstruction()
+        ).userMessage());
+
+        assertThat(projected.path("insight_title").asText())
+                .isEqualTo("Кофейный интерес");
+        assertThat(projected.path("insight_description").asText())
+                .isEqualTo("Покупал кофе один раз");
+        assertThat(projected.path("title").asText())
+                .isEqualTo("Заголовок");
+        assertThat(projected.has("description")).isFalse();
+
+        ConfigurableEvaluatorTaskInput undeclared = configurableInput(
+                null,
+                List.of(new InputVariable(
+                        "title",
+                        InputSource.TITLE,
+                        true
+                ))
+        );
+        JsonNode hidden = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                undeclared,
+                configurableInstruction()
+        ).userMessage());
+        assertThat(hidden.toString())
+                .doesNotContain("Кофейный интерес", "Покупал кофе один раз");
+    }
+
+    @Test
+    void keepsPushFieldsOutOfAnInsightOnlyEvaluatorPayload()
+            throws Exception {
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+                null,
+                List.of(
+                        new InputVariable(
+                                "insight_title",
+                                InputSource.INSIGHT_TITLE,
+                                true
+                        ),
+                        new InputVariable(
+                                "insight_description",
+                                InputSource.INSIGHT_DESCRIPTION,
+                                true
+                        )
+                )
+        );
+
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).userMessage());
+
+        assertThat(projected.fieldNames()).toIterable()
+                .containsExactlyInAnyOrder(
+                        "insight_title",
+                        "insight_description"
+                );
+        assertThat(projected.path("insight_title").asText())
+                .isEqualTo("Кофейный интерес");
+        assertThat(projected.path("insight_description").asText())
+                .isEqualTo("Покупал кофе один раз");
+        assertThat(projected.has("title")).isFalse();
+        assertThat(projected.has("description")).isFalse();
     }
 
     @Test
@@ -469,6 +956,34 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 );
         assertThat(globalEvaluatorInstruction.promptDigest())
                 .isEqualTo("1".repeat(64));
+    }
+
+    @Test
+    void acceptsStoredEvaluatorPromptBeyondLegacyFourThousandCharacterLimit() {
+        String rawInstruction = "a".repeat(MAX_PROMPT_UTF8_BYTES);
+
+        ProfileTaskInstruction instruction = new ProfileTaskInstruction(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "global-evaluator-version:10000000-0000-0000-0000-000000000001:10",
+                rawInstruction,
+                "2".repeat(64)
+        );
+
+        assertThat(instruction.rawInstruction().getBytes(StandardCharsets.UTF_8))
+            .hasSize(MAX_PROMPT_UTF8_BYTES);
+    }
+
+    @Test
+    void rejectsStoredEvaluatorPromptBeyondRuntimeStorageCeiling() {
+        String rawInstruction = "a".repeat(MAX_PROMPT_UTF8_BYTES + 1);
+
+        assertThatThrownBy(() -> new ProfileTaskInstruction(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "global-evaluator-version:10000000-0000-0000-0000-000000000001:10",
+                rawInstruction,
+                "3".repeat(64)
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("rawInstruction");
     }
 
     @Test
@@ -627,9 +1142,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem content = new SemanticContentItem(
                 "content-item",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Скидка 20% сегодня 😊",
                 "Выберите товары по акции до 22:00.",
                 List.of()
@@ -659,7 +1171,10 @@ class PushSemanticPromptEnvelopeFactoryTest {
         assertThat(projected.has("evidenceWindows")).isFalse();
         assertThat(projected.has("evidenceIndex")).isFalse();
         assertThat(projected.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("title", "description");
+                .containsExactlyInAnyOrder(
+                        "title",
+                        "description"
+                );
     }
 
     @Test
@@ -668,9 +1183,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem item = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Мероприятие уже началось",
                 "Мероприятие начнётся завтра.",
                 List.of(PushSemanticDeterministicSignalEnricher
@@ -711,9 +1223,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem item = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Скидка 20% завтра",
                 "Доставка бесплатно · подробности",
                 List.of()
@@ -758,9 +1267,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem item = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Обычный текст",
                 "Описание",
                 List.of()
@@ -848,9 +1354,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
             items.add(new SemanticContentItem(
                     "item-" + index,
                     "%064x".formatted(index),
-                    "ru-RU",
-                    "promo",
-                    "android-v1",
                     "secret-oversize-sentinel".repeat(1_300),
                     "description".repeat(2_900),
                     List.of()
@@ -880,6 +1383,55 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
+    void rejectsCombinedSystemAndUserMessagesAboveTheSharedBudget() {
+        UUID versionId = UUID.fromString(
+            "20000000-0000-0000-0000-000000000009"
+        );
+        List<DictionaryEntry> entries = new ArrayList<>();
+        for (int index = 1; index <= 4; index++) {
+            entries.add(new DictionaryEntry(
+                UUID.fromString(
+                    "30000000-0000-0000-0000-%012d".formatted(index + 20)
+                ),
+                "🧪".repeat(80),
+                "🧪".repeat(250),
+                "🧪".repeat(250)
+            ));
+        }
+        ConfigurableEvaluatorTaskInput input = configurableReferenceInputWithText(
+            versionId,
+            new EvaluatorReferenceMaterial(
+                ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                EvaluatorReferenceSource.PROJECT,
+                versionId.toString(),
+                "4".repeat(64),
+                EvaluatorReferenceContentState.AVAILABLE,
+                4,
+                4,
+                false,
+                entries
+            ),
+            "з".repeat(4_096),
+            "о".repeat(4_096)
+        );
+        String marker = "\n{{reference:EMOJI_COMPATIBILITY_POLICY}}";
+        ProfileTaskInstruction instruction = configurableInstruction(
+            "a".repeat(5_000) + marker.repeat(13)
+        );
+
+        assertThatThrownBy(() -> factory.create(
+            ATTEMPT_REF,
+            input,
+            instruction
+        )).isInstanceOfSatisfying(
+            PromptEnvelopeRejectedException.class,
+            rejection -> assertThat(rejection.violation()).isEqualTo(
+                PromptViolation.PROMPT_SIZE_EXCEEDED
+            )
+        );
+    }
+
+    @Test
     void envelopeCannotBeForgedAndToStringRedactsMessages() {
         String sentinel = "private-push-sentinel";
         PromptEnvelope envelope = factory.create(
@@ -904,6 +1456,42 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
+    void canonicalGuardReprojectsFromTheRetainedTypedInput() throws Exception {
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            taskInputs("Исходный текст").get(0),
+            storedInstruction(SemanticTaskType.CLAIM_EXTRACT)
+        );
+        var canonicalInput = PromptEnvelope.class.getDeclaredField(
+            "canonicalTaskInput"
+        );
+        canonicalInput.setAccessible(true);
+        canonicalInput.set(envelope, taskInputs("Подменённый текст").get(0));
+
+        assertThat(factory.isCanonical(envelope)).isFalse();
+    }
+
+    @Test
+    void retryKeepsTheExactAuthoredInstructionWithoutHiddenCorrections() {
+        ConfigurableEvaluatorTaskInput input = configurableInput(
+            null,
+            RuntimeConfiguration.DEFAULT_LLM.inputs()
+        );
+        ProfileTaskInstruction instruction = configurableInstruction(
+            "Единственная авторская инструкция без скрытого продолжения."
+        );
+
+        String systemMessage = factory.create(
+            ATTEMPT_REF,
+            input,
+            instruction,
+            2
+        ).systemMessage();
+
+        assertThat(systemMessage).isEqualTo(instruction.rawInstruction());
+    }
+
+    @Test
     void remainsABackendFactoryAndNotAPlatformAgent() {
         Class<?> type = PushSemanticPromptEnvelopeFactory.class;
 
@@ -913,10 +1501,18 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     private static ProfileTaskInstruction configurableInstruction() {
+        return configurableInstruction(
+            "Выполни только явно настроенную проверку."
+        );
+    }
+
+    private static ProfileTaskInstruction configurableInstruction(
+        String instruction
+    ) {
         return new ProfileTaskInstruction(
                 SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
                 "evaluator-version:test:1",
-                "Выполни только явно настроенную проверку.",
+                instruction,
                 "a".repeat(64)
         );
     }
@@ -929,14 +1525,13 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem content = new SemanticContentItem(
                 "campaign-context-item",
                 CONTENT_HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 "Заголовок",
                 "Описание",
                 List.of(),
                 List.of(),
-                campaignContext
+                campaignContext,
+                "Кофейный интерес",
+                "Покупал кофе один раз"
         );
         RuntimeConfiguration runtime = new RuntimeConfiguration(
                 RuntimeConfiguration.VERSION,
@@ -968,6 +1563,101 @@ class PushSemanticPromptEnvelopeFactoryTest {
         );
     }
 
+    private static ConfigurableEvaluatorTaskInput configurableReferenceInput(
+        UUID versionId,
+        EvaluatorReferenceMaterial material
+    ) {
+        return configurableReferenceInputWithText(
+            versionId,
+            material,
+            "Заголовок",
+            "Описание"
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput configurableReferenceInputWithText(
+        UUID versionId,
+        EvaluatorReferenceMaterial material,
+        String title,
+        String description
+    ) {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("STYLE");
+        SemanticContentItem content = new SemanticContentItem(
+            "reference-item",
+            CONTENT_HASH,
+            title,
+            description,
+            List.of()
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+            RuntimeConfiguration.VERSION,
+            ExecutionMechanism.LLM,
+            List.of(
+                new InputVariable("title", InputSource.TITLE, true),
+                new InputVariable(
+                    "description",
+                    InputSource.DESCRIPTION,
+                    true
+                ),
+                InputVariable.selectedProjectReference(
+                    "reference_emoji_compatibility_policy",
+                    false,
+                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    versionId,
+                    List.of()
+                )
+            ),
+            new OutputConfiguration(
+                "configurable-evaluator-v1",
+                Set.of("COMPLIANT", "VIOLATION"),
+                true
+            ),
+            FailureAction.MARK_FAILED
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            group,
+            "evaluator-version:reference:1",
+            List.of(new ConfigurableEvaluatorItem(
+                "reference-rule-item",
+                CONTENT_HASH,
+                EvaluatorRuleCode.of("TOV_EMOJI_OMISSION_CONTEXT", group),
+                content,
+                List.of(new EvidenceSpan(
+                    SemanticContentField.TITLE,
+                    0,
+                    1,
+                    title.substring(0, 1)
+                )),
+                List.of(material)
+            )),
+            null,
+            runtime
+        );
+    }
+
+    private static EvaluatorReferenceMaterial availableReference(
+        UUID versionId,
+        String term,
+        String value
+    ) {
+        return new EvaluatorReferenceMaterial(
+            ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+            EvaluatorReferenceSource.PROJECT,
+            versionId.toString(),
+            "2".repeat(64),
+            EvaluatorReferenceContentState.AVAILABLE,
+            1,
+            1,
+            false,
+            List.of(new DictionaryEntry(
+                UUID.fromString("30000000-0000-0000-0000-000000000006"),
+                term,
+                value,
+                null
+            ))
+        );
+    }
+
     private static ProfileTaskInstruction storedInstruction(
             SemanticTaskType taskType
     ) {
@@ -984,9 +1674,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
         SemanticContentItem item = new SemanticContentItem(
                 "item-1",
                 CONTENT_HASH,
-                "ru-RU",
-                "promo",
-                "android-v1",
                 title,
                 "Описание с кавычкой \" и обратным слешем \\",
                 List.of("HAS_DISCOUNT_CLAIM")

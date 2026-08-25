@@ -1,7 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
@@ -103,6 +106,66 @@ class PushSemanticProviderRequestFactoryTest {
     }
 
     @Test
+    void retryKeepsTheExactAuthoredInstructionWithoutHiddenCorrections() {
+        UUID attemptId = UUID.fromString(
+            "10000000-0000-4000-8000-000000000003"
+        );
+        var first = factory.create(
+            attemptId,
+            input(),
+            instruction(ModelConfiguration.DEFAULT),
+            1
+        );
+        var retry = factory.create(
+            attemptId,
+            input(),
+            instruction(ModelConfiguration.DEFAULT),
+            2
+        );
+        var finalRetry = factory.create(
+            attemptId,
+            input(),
+            instruction(ModelConfiguration.DEFAULT),
+            3
+        );
+
+        assertThat(first.promptEnvelope().systemMessage())
+            .isEqualTo(VISIBLE_PROMPT);
+        assertThat(retry.promptEnvelope().systemMessage())
+            .isEqualTo(VISIBLE_PROMPT);
+        assertThat(retry.promptEnvelope().attemptNumber()).isEqualTo(2);
+        assertThat(finalRetry.promptEnvelope().systemMessage())
+            .isEqualTo(retry.promptEnvelope().systemMessage());
+        assertThat(finalRetry.promptEnvelope().attemptNumber()).isEqualTo(3);
+        assertThat(retry.promptEnvelope().envelopeDigest())
+            .isEqualTo(first.promptEnvelope().envelopeDigest());
+        assertThat(finalRetry.promptEnvelope().envelopeDigest())
+            .isEqualTo(retry.promptEnvelope().envelopeDigest());
+        assertThat(retry.securedRequestDigest())
+            .isEqualTo(first.securedRequestDigest());
+        assertThat(finalRetry.securedRequestDigest())
+            .isEqualTo(retry.securedRequestDigest());
+    }
+
+    @Test
+    void retryDoesNotInjectEvidenceFieldTransportInstructions() {
+        var retry = factory.create(
+            UUID.fromString("10000000-0000-4000-8000-000000000004"),
+            insightInput(),
+            instruction(ModelConfiguration.DEFAULT),
+            2
+        );
+
+        assertThat(retry.promptEnvelope().systemMessage())
+            .isEqualTo(VISIBLE_PROMPT)
+            .doesNotContain(
+                "разрешённых полей",
+                "найди каждую quote",
+                "ПОВТОРНАЯ ПОПЫТКА"
+            );
+    }
+
+    @Test
     void refusesToExecuteWithoutTheExactStoredPrompt() {
         assertThatThrownBy(() -> factory.create(
                 UUID.fromString("10000000-0000-4000-8000-000000000002"),
@@ -116,9 +179,6 @@ class PushSemanticProviderRequestFactoryTest {
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 "a".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "private-title-sentinel",
                 "private-description-sentinel",
                 List.of()
@@ -139,6 +199,53 @@ class PushSemanticProviderRequestFactoryTest {
                         ))
                 )),
                 "b".repeat(64)
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput insightInput() {
+        SemanticContentItem content = new SemanticContentItem(
+            "row-insight",
+            "c".repeat(64),
+            "push title",
+            "push description",
+            List.of(),
+            List.of(),
+            null,
+            "insight title",
+            "insight description"
+        );
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+            defaults.configurationVersion(),
+            defaults.mechanism(),
+            List.of(
+                new InputVariable(
+                    "insight_title",
+                    InputSource.INSIGHT_TITLE,
+                    true
+                ),
+                new InputVariable(
+                    "insight_description",
+                    InputSource.INSIGHT_DESCRIPTION,
+                    true
+                )
+            ),
+            defaults.output(),
+            defaults.failureAction(),
+            defaults.applicabilityPolicy()
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            FAMILY,
+            "evaluator-version-8",
+            List.of(new ConfigurableEvaluatorItem(
+                content.itemRef(),
+                content.contentHash(),
+                EvaluatorRuleCode.of("INSIGHT_RUSSIAN_AGREEMENT", FAMILY),
+                content,
+                PushSemanticEvidenceIndex.configurableEvaluatorWindows(content)
+            )),
+            "d".repeat(64),
+            runtime
         );
     }
 

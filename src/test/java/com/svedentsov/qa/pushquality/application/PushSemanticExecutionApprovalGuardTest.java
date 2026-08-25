@@ -25,6 +25,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .Result;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
+        .SemanticCachePolicy;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
@@ -99,6 +101,8 @@ class PushSemanticExecutionApprovalGuardTest {
                 "configFingerprint",
                 PushSemanticExecutionApprovalGuard
                         .SEMANTIC_CACHE_POLICY_KEY,
+                PushSemanticExecutionApprovalGuard
+                        .SEMANTIC_ATTEMPT_NUMBER_KEY,
                 "mode",
                 PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY,
                 WorkflowSecurityContextKeys.REQUEST_IDENTITY,
@@ -111,8 +115,13 @@ class PushSemanticExecutionApprovalGuardTest {
                 .containsEntry("projectId", PROJECT_ID.toString())
                 .containsEntry(
                         PushSemanticExecutionApprovalGuard
-                                .SEMANTIC_CACHE_POLICY_KEY,
+                        .SEMANTIC_CACHE_POLICY_KEY,
                         "ALLOW_REUSE"
+                )
+                .containsEntry(
+                        PushSemanticExecutionApprovalGuard
+                                .SEMANTIC_ATTEMPT_NUMBER_KEY,
+                        1
                 )
                 .containsEntry(
                         PushSemanticExecutionApprovalGuard
@@ -186,7 +195,9 @@ class PushSemanticExecutionApprovalGuardTest {
         var approved = guard.authorize(new Command(
                 APPROVAL_ID,
                 EXECUTION_ID,
-                access
+                access,
+                SemanticCachePolicy.ALLOW_REUSE,
+                2
         )).block();
 
         var authority = guard.reauthorize(
@@ -199,6 +210,7 @@ class PushSemanticExecutionApprovalGuardTest {
         assertThat(authority.semanticExecutionId())
                 .isEqualTo(EXECUTION_ID);
         assertThat(authority.batchAccess()).isSameAs(access);
+        assertThat(authority.attemptNumber()).isEqualTo(2);
         assertThat(checks).hasValue(2);
 
         Map<String, Object> pipelinePayload = new LinkedHashMap<>(

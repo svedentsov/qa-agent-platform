@@ -23,7 +23,7 @@ class PushSemanticTaskRuntimePolicyTest {
         )).isEqualTo(8_192);
         assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
                 SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
-        )).isEqualTo(6_144);
+        )).isEqualTo(8_192);
         assertThat(PushSemanticTaskRuntimePolicy.contextTokens(
                 SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
         )).isEqualTo(24_576);

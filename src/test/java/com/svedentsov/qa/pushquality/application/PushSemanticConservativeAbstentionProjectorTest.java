@@ -206,9 +206,6 @@ class PushSemanticConservativeAbstentionProjectorTest {
         return new SemanticContentItem(
                 itemRef,
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 List.of()

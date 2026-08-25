@@ -149,9 +149,6 @@ class PushSemanticPrivatePayloadCodecTest {
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Short title",
                 "Description",
                 List.of()

@@ -170,7 +170,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
         );
         assertThat(simpleFingerprint.components()).containsEntry(
                 FingerprintComponent.MAX_OUTPUT_TOKENS,
-                "6144"
+                "8192"
         );
         assertThat(simpleFingerprint.components()).containsEntry(
                 FingerprintComponent.CONTEXT_WINDOW,
@@ -199,9 +199,6 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                 List.of(new SemanticContentItem(
                         SUBJECT_ID.toString(),
                         CONTENT_HASH,
-                        "ru-RU",
-                        "PROMO",
-                        "provider-limits-profile-v1",
                         "Заголовок",
                         "Описание",
                         signals

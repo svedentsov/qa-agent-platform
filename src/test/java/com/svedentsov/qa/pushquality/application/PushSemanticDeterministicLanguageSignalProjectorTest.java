@@ -86,9 +86,6 @@ class PushSemanticDeterministicLanguageSignalProjectorTest {
         SemanticContentItem withoutSignal = new SemanticContentItem(
                 item.itemRef(),
                 item.contentHash(),
-                item.locale(),
-                item.campaignType(),
-                item.platformProfileVersion(),
                 item.title(),
                 item.description(),
                 List.of()
@@ -123,9 +120,6 @@ class PushSemanticDeterministicLanguageSignalProjectorTest {
         return new SemanticContentItem(
                 "item-1",
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 "Мероприятие уже началось",
                 "Мероприятие начнётся завтра.",
                 List.of(PushSemanticDeterministicSignalEnricher

@@ -932,7 +932,6 @@ class PushSemanticCacheServiceTest {
                 new EnumMap<>(FingerprintComponent.class);
         for (FingerprintComponent component : FingerprintComponent.values()) {
             String value = switch (component.valueKind()) {
-                case LOCALE -> "ru-RU";
                 case CODE -> "PINNED";
                 case VERSION -> "pinned-v1";
                 case SHA256 -> "a".repeat(64);

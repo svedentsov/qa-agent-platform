@@ -177,9 +177,6 @@ class PushSemanticBatchServiceTest {
         SemanticContentItem email = new SemanticContentItem(
                 "item-1",
                 "a".repeat(64),
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Пишите user@example.org",
                 "Описание",
                 List.of()
@@ -317,9 +314,6 @@ class PushSemanticBatchServiceTest {
         return new SemanticContentItem(
                 "item-1",
                 "a".repeat(64),
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "Скидка",
                 "Описание",
                 List.of("HAS_DISCOUNT_CLAIM")

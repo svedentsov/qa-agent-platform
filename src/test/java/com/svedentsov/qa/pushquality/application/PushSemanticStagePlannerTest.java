@@ -123,9 +123,6 @@ class PushSemanticStagePlannerTest {
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 "a".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Да пребудет с вами вкус",
                 "Новая пицца уже в приложении.",
                 List.of(),
@@ -141,10 +138,6 @@ class PushSemanticStagePlannerTest {
                         new InputVariable("title", InputSource.TITLE, true),
                         new InputVariable(
                                 "description", InputSource.DESCRIPTION, true
-                        ),
-                        new InputVariable("locale", InputSource.LOCALE, true),
-                        new InputVariable(
-                                "campaign_type", InputSource.CAMPAIGN_TYPE, false
                         ),
                         new InputVariable(
                                 "campaign_context",
@@ -324,6 +317,56 @@ class PushSemanticStagePlannerTest {
     }
 
     @Test
+    void acceptsExactSharedEvaluatorSetWithDeterministicRuleOrder() {
+        SemanticContentItem content = content();
+        String setDigest = "7".repeat(64);
+        ConfigurableEvaluatorTaskInput grouped =
+                new ConfigurableEvaluatorTaskInput(
+                        FAMILY,
+                        "evaluator-set:" + setDigest,
+                        List.of(
+                                evaluatorItem(
+                                        content,
+                                        "row-title",
+                                        "QUALITY_TITLE_LENGTH"
+                                ),
+                                evaluatorItem(
+                                        content,
+                                        "row-description",
+                                        "QUALITY_DESCRIPTION_LENGTH"
+                                )
+                        ),
+                        setDigest,
+                        RuntimeConfiguration.DEFAULT_LLM
+                );
+
+        var plan = planner.planConfigurableEvaluatorStages(
+                context(List.of(
+                        "QUALITY_TITLE_LENGTH",
+                        "QUALITY_DESCRIPTION_LENGTH"
+                )),
+                content,
+                List.of(grouped),
+                PushSemanticPlanningBudget.startAt(NOW),
+                NOW
+        );
+
+        assertThat(plan.calls()).singleElement().satisfies(call -> {
+            ConfigurableEvaluatorTaskInput planned =
+                    (ConfigurableEvaluatorTaskInput)
+                            call.batchCommand().taskInput();
+            assertThat(planned.evaluatorVersion()).isEqualTo(
+                    "evaluator-set:" + setDigest
+            );
+            assertThat(planned.items()).extracting(item ->
+                    item.ruleCode().name()).containsExactly(
+                    "QUALITY_DESCRIPTION_LENGTH",
+                    "QUALITY_TITLE_LENGTH"
+            );
+        });
+    }
+
+    @Test
     void enforcesConfigurableCallAndWallTimeBudgetsAtomically() {
         PushSemanticPlanningBudget budget =
                 PushSemanticPlanningBudget.startAt(NOW);
@@ -455,9 +498,6 @@ class PushSemanticStagePlannerTest {
         return new SemanticContentItem(
                 "row-1",
                 "a".repeat(64),
-                "ru-RU",
-                "PROMO",
-                "platform-v1",
                 "Short title",
                 "Description",
                 List.of()

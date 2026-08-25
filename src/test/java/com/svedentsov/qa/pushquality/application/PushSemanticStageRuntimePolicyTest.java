@@ -61,9 +61,9 @@ class PushSemanticStageRuntimePolicyTest {
         assertThat(completed.latencyMillis()).isEqualTo(50);
         assertThatThrownBy(() -> completed.start(NOW.plusSeconds(1)))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> attempt(3))
+        assertThatThrownBy(() -> attempt(4))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("initial plus one retry");
+                .hasMessageContaining("initial plus two retries");
         assertThat(Arrays.stream(
                 PushSemanticStageAttempt.class.getRecordComponents()
         ).map(component -> component.getName().toLowerCase()))
@@ -76,7 +76,7 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
-    void retriesRuntimeAndSchemaFailuresOnlyOnceWithoutSemanticRepair() {
+    void retriesCorrectableRuntimeSchemaAndValidatorFailuresTwice() {
         PushSemanticRetryPolicy policy = new PushSemanticRetryPolicy();
         PushSemanticStageAttempt initial = attempt(1).start(NOW);
 
@@ -90,8 +90,28 @@ class PushSemanticStageRuntimePolicyTest {
                 FailureReason.SCHEMA_OUTPUT_INVALID,
                 false
         );
+        var thirdSchema = policy.decide(
+                attempt(3).start(NOW),
+                FailureReason.SCHEMA_OUTPUT_INVALID,
+                false
+        );
         var inventedEvidence = policy.decide(
                 initial,
+                FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
+                false
+        );
+        var referenceOwnership = policy.decide(
+                initial,
+                FailureReason.REFERENCE_OWNERSHIP_VIOLATION,
+                false
+        );
+        var repeatedInventedEvidence = policy.decide(
+                attempt(2).start(NOW),
+                FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
+                false
+        );
+        var exhaustedInventedEvidence = policy.decide(
+                attempt(3).start(NOW),
                 FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
                 false
         );
@@ -102,11 +122,25 @@ class PushSemanticStageRuntimePolicyTest {
                 Duration.ofMillis(250),
                 Duration.ofMillis(350)
         );
-        assertThat(secondSchema.retry()).isFalse();
+        assertThat(secondSchema.retry()).isTrue();
+        assertThat(secondSchema.nextAttemptNumber()).isEqualTo(3);
         assertThat(secondSchema.failedAttemptStatus())
+                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+        assertThat(thirdSchema.retry()).isFalse();
+        assertThat(thirdSchema.failedAttemptStatus())
                 .isEqualTo(AttemptStatus.INVALID_OUTPUT);
-        assertThat(inventedEvidence.retry()).isFalse();
+        assertThat(inventedEvidence.retry()).isTrue();
+        assertThat(inventedEvidence.nextAttemptNumber()).isEqualTo(2);
         assertThat(inventedEvidence.failedAttemptStatus())
+                .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
+        assertThat(referenceOwnership.retry()).isTrue();
+        assertThat(referenceOwnership.nextAttemptNumber()).isEqualTo(2);
+        assertThat(repeatedInventedEvidence.retry()).isTrue();
+        assertThat(repeatedInventedEvidence.nextAttemptNumber()).isEqualTo(3);
+        assertThat(repeatedInventedEvidence.failedAttemptStatus())
+                .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
+        assertThat(exhaustedInventedEvidence.retry()).isFalse();
+        assertThat(exhaustedInventedEvidence.failedAttemptStatus())
                 .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
     }
 
@@ -688,9 +722,6 @@ class PushSemanticStageRuntimePolicyTest {
         return new SemanticContentItem(
                 "item-" + index,
                 hash(index),
-                "ru-RU",
-                "promo",
-                "android-v1",
                 "title",
                 "description",
                 List.of()

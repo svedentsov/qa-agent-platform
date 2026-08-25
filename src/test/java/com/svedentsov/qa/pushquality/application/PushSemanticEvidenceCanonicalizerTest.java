@@ -44,6 +44,12 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
@@ -60,19 +66,101 @@ class PushSemanticEvidenceCanonicalizerTest {
             EvaluatorRuleGroup.valueOf("STYLE");
     private static final EvaluatorRuleGroup INDEPENDENCE_GROUP =
             EvaluatorRuleGroup.valueOf("INDEPENDENCE");
+    private static final EvaluatorRuleGroup NUMBERS_GROUP =
+            EvaluatorRuleGroup.valueOf("NUMBERS");
     private static final EvaluatorRuleCode SIMPLE_LANGUAGE_RULE =
             EvaluatorRuleCode.of("TOV_SIMPLE_LANGUAGE", STYLE_GROUP);
+    private static final EvaluatorRuleCode USER_BENEFIT_RULE =
+            EvaluatorRuleCode.of("TOV_USER_BENEFIT", STYLE_GROUP);
+    private static final EvaluatorRuleCode FIRST_PERSON_VOICE_RULE =
+            EvaluatorRuleCode.of("TOV_FIRST_PERSON_VOICE", STYLE_GROUP);
+    private static final EvaluatorRuleCode FRIENDLY_TONE_RULE =
+            EvaluatorRuleCode.of("TOV_FRIENDLY_TONE", STYLE_GROUP);
     private static final EvaluatorRuleCode PART_INDEPENDENCE_RULE =
             EvaluatorRuleCode.of(
                     "TOV_PART_INDEPENDENCE",
                     INDEPENDENCE_GROUP
+            );
+    private static final EvaluatorRuleCode WORD_REPETITION_RULE =
+            EvaluatorRuleCode.of("TOV_WORD_REPETITION", STYLE_GROUP);
+    private static final EvaluatorRuleCode CRM_NUMBER_EXCEPTION_RULE =
+            EvaluatorRuleCode.of(
+                    "TOV_CRM_NUMBER_EXCEPTION",
+                    NUMBERS_GROUP
             );
 
     private final PushSemanticEvidenceCanonicalizer canonicalizer =
             new PushSemanticEvidenceCanonicalizer();
 
     @Test
-    void preservesNumericQuotesAfterCaseAndOuterWhitespaceDrift() {
+    void contributesVersionToConfigurableEvaluatorFingerprint() {
+        assertThat(PushSemanticOutputValidator.fingerprintVersion(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        )).contains(PushSemanticEvidenceCanonicalizer.VERSION);
+    }
+
+    @Test
+    void preservesForbiddenEvidenceForStrictPerfectScoreValidation() {
+        SemanticContentItem content = item(
+                "content-perfect-score",
+                "Сыр ломтиками 🧀",
+                "Подобрали твёрдые и полутвёрдые сорта"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        ConfigurableEvaluatorScoreOutput output = new ConfigurableEvaluatorScoreOutput(
+                "configurable-evaluator-score-v2",
+                STYLE_GROUP,
+                "evaluator-version:test:score-v2",
+                List.of(new ConfigurableEvaluatorScoreResult(
+                        item.itemRef(),
+                        item.contentHash(),
+                        item.ruleCode(),
+                        BigDecimal.ONE,
+                        "Смысловая связь полностью соблюдена.",
+                        List.of(new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "твердые",
+                                1
+                        ))
+                ))
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
+                FailureAction.MARK_FAILED
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item),
+                                "b".repeat(64),
+                                runtime
+                        ),
+                        output
+                );
+
+        assertThat(canonical).isSameAs(output);
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "твердые",
+                        1
+                ));
+    }
+
+    @Test
+    void canonicalizesUniqueCaseButPreservesOuterWhitespaceDrift() {
         SemanticContentItem content = item(
                 "content-score",
                 "Молоко кончилось? 🍮",
@@ -111,7 +199,69 @@ class PushSemanticEvidenceCanonicalizerTest {
                         output
                 );
 
-        assertThat(canonical).isSameAs(output);
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.TITLE,
+                                "Молоко",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                " привезём свежее ",
+                                1
+                        )
+                );
+    }
+
+    @Test
+    void repairsExactNumericQuoteAssignedToTheWrongPushField() {
+        SemanticContentItem content = item(
+                "content-cross-field",
+                "Вспомнили про молоко",
+                "Оно ждёт в вашем заказе, просто добавьте в корзину"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                USER_BENEFIT_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                item,
+                List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "молоко",
+                        1
+                ))
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
+                FailureAction.MARK_FAILED
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item),
+                                "b".repeat(64),
+                                runtime
+                        ),
+                        output
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.TITLE,
+                        "молоко",
+                        1
+                ));
     }
 
     @Test
@@ -149,7 +299,7 @@ class PushSemanticEvidenceCanonicalizerTest {
     }
 
     @Test
-    void preservesNumericQuoteAfterTypographicDashDrift() {
+    void canonicalizesUniqueNumericQuoteAfterTypographicDashDrift() {
         SemanticContentItem content = item(
                 "content-dash",
                 "Miau-signal accepted",
@@ -182,9 +332,619 @@ class PushSemanticEvidenceCanonicalizerTest {
         assertThat(canonical.results().getFirst().evidence())
                 .containsExactly(new EvaluatorScoreEvidence(
                         SemanticContentField.TITLE,
-                        "Miau\u2011signal accepted",
+                        "Miau-signal accepted",
                         1
                 ));
+    }
+
+    @Test
+    void canonicalizesUniqueNumericQuoteAfterCaseAndDashDrift() {
+        SemanticContentItem content = item(
+                "content-case-dash",
+                "Ваша кофейная рутина",
+                "Дрип-пакеты и молотый кофе уже в приложении"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "дрип\u2011пакеты",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "Дрип-пакеты",
+                        1
+                ));
+    }
+
+    @Test
+    void repairsExactFirstPersonVoiceQuoteAssignedToTheWrongPushField() {
+        SemanticContentItem content = item(
+                "content-first-person-cross-field",
+                "Завтрак от Самоката",
+                "Пока Вы просыпаетесь, заказ уже в пути. "
+                        + "Доставка от 15 минут ➡️"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                FIRST_PERSON_VOICE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "от Самоката",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.TITLE,
+                        "от Самоката",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesAmbiguousCrossFieldQuoteForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-cross-field",
+                "от Самоката и ещё раз от Самоката",
+                "Описание"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                FIRST_PERSON_VOICE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "от Самоката",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void removesOneProviderAddedTerminalMarkFromAUniqueFriendlyToneQuote() {
+        SemanticContentItem content = item(
+                "content-friendly-tone-terminal-mark",
+                "Тяжёлый груз — не для вас",
+                "Закажите газированную воду Святой Источник — "
+                        + "привезём к дому 🚚"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                FRIENDLY_TONE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.TITLE,
+                                        "Тяжёлый груз — не для вас.",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.TITLE,
+                        "Тяжёлый груз — не для вас",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesAmbiguousTerminalPunctuationDriftForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-terminal-mark",
+                "точно не для вас, снова не для вас",
+                "Описание"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                FRIENDLY_TONE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "не для вас.",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void canonicalizesUniqueYoVariantFromARealBenefitResponse() {
+        SemanticContentItem content = item(
+                "content-benefit-yo",
+                "Для бутербродов",
+                "Собрали разные твёрдые сыры"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                USER_BENEFIT_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "твердые сыры",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "твёрдые сыры",
+                        1
+                ));
+    }
+
+    @Test
+    void restoresOneBoundedInflectionInAUniqueBenefitPhrase() {
+        SemanticContentItem content = item(
+                "content-benefit-inflection",
+                "Красота рядом",
+                "Средства для ухода и красоты"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                USER_BENEFIT_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "уход и красоты",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "ухода и красоты",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesAmbiguousBenefitInflectionForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-benefit-ambiguous-inflection",
+                "Красота рядом",
+                "Средства для ухода и красоты, ухода и красоты"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                USER_BENEFIT_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "уход и красоты",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void leavesAmbiguousCaseAndDashVariantForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-case-dash",
+                "Дрип-пакеты и Дрип-пакеты",
+                "Описание"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "дрип\u2011пакеты",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void expandsUniqueCrmNumberRangeEndpointToExactSourceQuote() {
+        SemanticContentItem content = item(
+                "content-crm-number-range",
+                "Где-то там шипит 🥤",
+                "Собираем каталог газировки 1,5–2 л и без сахара"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                CRM_NUMBER_EXCEPTION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                NUMBERS_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "1,5 л",
+                                        1
+                                ),
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "2 л",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "1,5–2 л",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "2 л",
+                                1
+                        )
+                );
+    }
+
+    @Test
+    void restoresUniqueCrmPercentageAndNounToExactSourceOrder() {
+        SemanticContentItem content = item(
+                "content-crm-percentage-order",
+                "Творожные снова в деле",
+                "Дарим скидку 20% на пельмени с творогом. Действует до 22:00"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                CRM_NUMBER_EXCEPTION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                NUMBERS_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "20% скидку",
+                                        1
+                                ),
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "22:00",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "скидку 20%",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "22:00",
+                                1
+                        )
+                );
+    }
+
+    @Test
+    void leavesAmbiguousCrmPercentageAndNounOrderForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-crm-percentage-order",
+                "Две скидки",
+                "Дарим скидку 20%, затем снова скидку 20%"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                CRM_NUMBER_EXCEPTION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "20% скидку",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                NUMBERS_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void leavesAmbiguousCrmNumberRangeEndpointForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-crm-number-range",
+                "Два формата",
+                "Форматы 1,5–2 л и 1,5–3 л"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                CRM_NUMBER_EXCEPTION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "1,5 л",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                NUMBERS_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
+    }
+
+    @Test
+    void doesNotExpandRangeEndpointForAnotherEvaluator() {
+        SemanticContentItem content = item(
+                "content-other-number-range",
+                "Где-то там шипит 🥤",
+                "Собираем каталог газировки 1,5–2 л и без сахара"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence shortened = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "1,5 л",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(shortened))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(shortened);
+    }
+
+    @Test
+    void preservesImpossibleNumericQuoteOccurrenceForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-occurrence",
+                "Кофе недели",
+                "Скидка действует. Доставка от 20 минут."
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "Доставка от 20 минут.",
+                                        2
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "Доставка от 20 минут.",
+                        2
+                ));
+    }
+
+    @Test
+    void leavesAmbiguousNumericDashVariantForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-ambiguous-dash",
+                "Miau-signal and Miau-signal",
+                "Cat food is ready"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "Miau\u2011signal",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
     }
 
     @Test
@@ -258,6 +1018,152 @@ class PushSemanticEvidenceCanonicalizerTest {
 
         assertThat(canonical.results().getFirst().evidence())
                 .containsExactly(inflected);
+    }
+
+    @Test
+    void restoresLongCompleteFieldAfterOneWordFinalInflectionDrift() {
+        SemanticContentItem content = item(
+                "content-full-field-inflection",
+                "Всё для этих дней",
+                "Привезём прокладки и косметику для вас"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "привезём прокладки и косметика для вас",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "Привезём прокладки и косметику для вас",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesLongFieldWithNonFinalLetterDriftForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-non-final-drift",
+                "Всё для этих дней",
+                "Привезём прокладки и косметику для вас"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence drift = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "приведём прокладки и косметику для вас",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(drift))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(drift);
+    }
+
+    @Test
+    void restoresUniqueWordFinalInflectionForWordRepetitionOnly() {
+        SemanticContentItem content = item(
+                "content-word-repetition",
+                "Большая вода 🚰",
+                "Доставим пять литров негазированной воды"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                WORD_REPETITION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "вода",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "воды",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesShortInflectionUntouchedForAnotherEvaluator() {
+        SemanticContentItem content = item(
+                "content-other-evaluator",
+                "Большая вода 🚰",
+                "Доставим пять литров негазированной воды"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence evidence = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "вода",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(evidence))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(evidence);
     }
 
     @Test
@@ -526,7 +1432,7 @@ class PushSemanticEvidenceCanonicalizerTest {
     ) {
         return new ConfigurableEvaluatorScoreOutput(
                 "configurable-evaluator-score-v2",
-                STYLE_GROUP,
+                item.ruleCode().family(),
                 "evaluator-version:test:score-v2",
                 List.of(new ConfigurableEvaluatorScoreResult(
                         item.itemRef(),
@@ -577,9 +1483,6 @@ class PushSemanticEvidenceCanonicalizerTest {
         return new SemanticContentItem(
                 itemRef,
                 HASH,
-                "ru-RU",
-                "PROMO",
-                "android-v1",
                 title,
                 description,
                 List.of()
