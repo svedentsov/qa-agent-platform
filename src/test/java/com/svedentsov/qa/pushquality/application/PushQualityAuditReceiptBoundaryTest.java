@@ -31,6 +31,7 @@ class PushQualityAuditReceiptBoundaryTest {
         UUID exportId = UUID.randomUUID();
         UUID commandId = UUID.randomUUID();
         UUID retryCommandId = UUID.randomUUID();
+        UUID cancelCommandId = UUID.randomUUID();
         UUID completedAttemptId = UUID.randomUUID();
         UUID failedAttemptId = UUID.randomUUID();
 
@@ -73,6 +74,12 @@ class PushQualityAuditReceiptBoundaryTest {
                         PushQualityAuditReceiptBoundary.Event
                                 .ROW_EVALUATION_RETRY_REQUESTED,
                         retryCommandId,
+                        OCCURRED_AT
+                ),
+                PushQualityAuditReceiptBoundary.receipt(
+                        PushQualityAuditReceiptBoundary.Event
+                                .ROW_EVALUATION_CANCELLED,
+                        cancelCommandId,
                         OCCURRED_AT
                 ),
                 PushQualityAuditReceiptBoundary.receipt(
@@ -133,6 +140,11 @@ class PushQualityAuditReceiptBoundaryTest {
                         "push_row_evaluation_command",
                         retryCommandId
                                 + ":ROW_EVALUATION_RETRY_REQUESTED"
+                ),
+                receipt(
+                        "pushquality.row_evaluation.cancelled",
+                        "push_row_evaluation_command",
+                        cancelCommandId + ":ROW_EVALUATION_CANCELLED"
                 ),
                 receipt(
                         "pushquality.row_evaluation.completed",

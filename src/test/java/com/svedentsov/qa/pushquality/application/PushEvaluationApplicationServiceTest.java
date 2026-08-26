@@ -9,7 +9,7 @@ import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.SourceAcces
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure
         .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
@@ -144,12 +144,11 @@ class PushEvaluationApplicationServiceTest {
         when(profileRuntime.resolve(
                 eq(PROJECT_ID),
                 any(PublishedProfile.class),
-                anyString(),
                 any(SemanticVersionSnapshot.class),
                 any(Instant.class)
         )).thenAnswer(invocation -> Mono.just(managedRuntime(
                 invocation.getArgument(1),
-                invocation.getArgument(4)
+                invocation.getArgument(3)
         )));
         when(evaluatorRuntimeProfiles.selected(PROJECT_ID, PROFILE_ID))
                 .thenReturn(Mono.just(storedPublication(
@@ -282,7 +281,7 @@ class PushEvaluationApplicationServiceTest {
                     new ByteArrayInputStream(csvBytes())
             ));
         });
-        when(csvParser.preflight(any())).thenReturn(preview);
+        when(csvParser.draftPreview(any())).thenReturn(preview);
 
         StepVerifier.create(service.loadDraftPreview(run.id()))
                 .expectNext(preview)
@@ -294,6 +293,7 @@ class PushEvaluationApplicationServiceTest {
                 eq(run.id()),
                 any()
         );
+        verify(csvParser).draftPreview(any());
     }
 
     @Test
@@ -384,6 +384,53 @@ class PushEvaluationApplicationServiceTest {
                 .isEqualTo("pushes.csv");
         assertThat(result.sourceFilename()).isEqualTo("pushes.csv");
         verify(repository, never()).start(any());
+    }
+
+    @Test
+    void trustedWorkerUploadPersistsItsActorWithoutRequestAuthorization()
+            throws Exception {
+        FilePart file = csvFile();
+        Preflight preflight = readyPreflight();
+        when(artifactStore.storeSource(any(), any(), any())).thenAnswer(invocation -> {
+            UUID runId = invocation.getArgument(1);
+            return Mono.just(new StoredArtifact(
+                    "pushquality://projects/" + PROJECT_ID + "/runs/"
+                            + runId + "/source",
+                    "a".repeat(64),
+                    48
+            ));
+        });
+        when(artifactStore.readSource(any(), any(), any())).thenAnswer(invocation -> {
+            ArtifactReader<?> reader = invocation.getArgument(2);
+            return Mono.just(reader.read(new ByteArrayInputStream(csvBytes())));
+        });
+        when(csvParser.preflight(any())).thenReturn(preflight);
+        when(repository.insertDraft(any(), anyLong()))
+                .thenAnswer(invocation -> Mono.deferContextual(context -> {
+                    RequestIdentity identity = context.get(
+                            RequestIdentity.CONTEXT_KEY
+                    );
+                    assertThat(identity.userId()).isEqualTo(
+                            "push-evaluator-quality-comparison-worker-v1"
+                    );
+                    assertThat(identity.trustLevel()).isEqualTo(
+                            RequestIdentity.TrustLevel.SERVER_INTERNAL
+                    );
+                    assertThat(identity.projectIds())
+                            .containsExactly(PROJECT_ID.toString());
+                    return Mono.just(invocation.getArgument(0));
+                }));
+
+        Run result = service.uploadForTrustedWorker(
+                PROJECT_ID,
+                source(file),
+                "push-evaluator-quality-comparison-worker-v1"
+        ).block();
+
+        assertThat(result).isNotNull();
+        assertThat(result.ownerId())
+                .isEqualTo("push-evaluator-quality-comparison-worker-v1");
+        verify(authorizer, never()).requireProjectAccess(any());
     }
 
     @Test
@@ -689,15 +736,15 @@ class PushEvaluationApplicationServiceTest {
         verify(repository).start(captor.capture());
         StartCommit commit = captor.getValue();
         assertThat(commit.profileVersion()).isEqualTo(3);
-        assertThat(commit.columnMapping())
-                .containsEntry("userId", "user_id")
-                .containsEntry("title", "title")
-                .containsEntry("description", "description");
+        assertThat(commit.inputSnapshot().get("inputSchema").toString())
+                .contains("push-candidate-row-v2")
+                .contains("insight_title")
+                .contains("push_text");
         assertThat(commit.inputSnapshotHash()).matches("[0-9a-f]{64}");
         assertThat(commit.configFingerprint()).matches("[0-9a-f]{64}");
         assertThat(commit.idempotencyKeyHash()).matches("[0-9a-f]{64}");
         assertThat(commit.inputSnapshot())
-                .containsEntry("schemaVersion", "push-input-snapshot-v3")
+                .containsEntry("schemaVersion", "push-input-snapshot-v5")
                 .containsKey("profileRuntime");
         assertThat(commit.inputSnapshot().toString())
                 .doesNotContain("stable-client-key");
@@ -729,7 +776,6 @@ class PushEvaluationApplicationServiceTest {
         when(runtimeResolver.resolve(
                 PROJECT_ID,
                 profile,
-                startRequest().locale(),
                 semanticVersions(),
                 NOW
         )).thenReturn(Mono.just(runtime));
@@ -790,7 +836,6 @@ class PushEvaluationApplicationServiceTest {
         verify(runtimeResolver).resolve(
                 PROJECT_ID,
                 profile,
-                startRequest().locale(),
                 semanticVersions(),
                 NOW
         );
@@ -811,7 +856,6 @@ class PushEvaluationApplicationServiceTest {
         when(runtimeResolver.resolve(
                 PROJECT_ID,
                 profile,
-                startRequest().locale(),
                 semanticVersions(),
                 NOW
         )).thenReturn(Mono.just(runtime));
@@ -878,12 +922,11 @@ class PushEvaluationApplicationServiceTest {
         when(runtimeResolver.resolve(
                 eq(PROJECT_ID),
                 eq(profile),
-                eq(startRequest().locale()),
                 eq(semanticVersions()),
                 any(Instant.class)
         )).thenAnswer(invocation -> Mono.just(managedRuntime(
                 profile,
-                invocation.getArgument(4)
+                invocation.getArgument(3)
         )));
         PushEvaluationApplicationService configurableService =
                 new PushEvaluationApplicationService(
@@ -994,15 +1037,7 @@ class PushEvaluationApplicationServiceTest {
                 changedConfigDraft.id(),
                 changedConfigDraft.etag(),
                 "configuration-key-3",
-                new StartRequest(
-                        startRequest().columnMapping(),
-                        PROFILE_ID,
-                        startRequest().campaignType(),
-                        "en-US",
-                        startRequest().platform(),
-                        PROVIDER_ID,
-                        null
-                )
+                new StartRequest(PROFILE_ID, "Другой контекст кампании")
         ).block();
 
         ArgumentCaptor<StartCommit> captor =
@@ -1074,7 +1109,6 @@ class PushEvaluationApplicationServiceTest {
         when(runtime.resolveConfigurable(
                 eq(PROJECT_ID),
                 eq(storedPublication),
-                anyString(),
                 any(),
                 any()
         )).thenReturn(Mono.just(managedRuntime(profile)));
@@ -1092,6 +1126,59 @@ class PushEvaluationApplicationServiceTest {
         verify(repository, never()).findPublishedProfile(
                 PROJECT_ID, PROFILE_ID
         );
+    }
+
+    @Test
+    void trustedWorkerStartsExactPublicationWithoutRequestAuthorization() {
+        Run draft = draft();
+        PublishedProfile profile = publishedProfile(
+                2,
+                profileFamilyId(10),
+                "ADVISORY"
+        );
+        var storedPublication = storedPublication(profile);
+        when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
+        when(profileRuntime.resolveConfigurable(
+                eq(PROJECT_ID),
+                eq(storedPublication),
+                any(),
+                any()
+        )).thenReturn(Mono.just(managedRuntime(profile)));
+        when(repository.start(any())).thenAnswer(invocation ->
+                Mono.deferContextual(context -> {
+                    RequestIdentity identity = context.get(
+                            RequestIdentity.CONTEXT_KEY
+                    );
+                    assertThat(identity.userId()).isEqualTo(
+                            "push-evaluator-quality-comparison-worker-v1"
+                    );
+                    assertThat(identity.trustLevel()).isEqualTo(
+                            RequestIdentity.TrustLevel.SERVER_INTERNAL
+                    );
+                    assertThat(identity.projectIds())
+                            .containsExactly(PROJECT_ID.toString());
+                    return Mono.just(draft);
+                }));
+
+        StepVerifier.create(service.startWithTrustedPublicationForWorker(
+                        draft.id(),
+                        draft.etag(),
+                        "trusted-worker-start",
+                        startRequest(),
+                        storedPublication,
+                        "push-evaluator-quality-comparison-worker-v1"
+                ))
+                .expectNext(draft)
+                .verifyComplete();
+
+        ArgumentCaptor<StartCommit> commit = ArgumentCaptor.forClass(
+                StartCommit.class
+        );
+        verify(repository).start(commit.capture());
+        assertThat(commit.getValue().ownerId())
+                .isEqualTo("push-evaluator-quality-comparison-worker-v1");
+        verify(authorizer, never()).requireProjectAccess(any());
+        verify(repository, never()).findPublishedProfile(any(), any());
     }
 
     @Test
@@ -1529,7 +1616,8 @@ class PushEvaluationApplicationServiceTest {
     }
 
     private static byte[] csvBytes() {
-        return "user_id,title,description\nu-1,Hello,World\n"
+        return ("id,insight_title,insight_description,push_title,push_text\n"
+                + "u-1,Interest,Observed interest,Hello,World\n")
                 .getBytes(StandardCharsets.UTF_8);
     }
 
@@ -1538,10 +1626,16 @@ class PushEvaluationApplicationServiceTest {
                 PreflightStatus.READY,
                 "UTF-8",
                 ",",
-                List.of("user_id", "title", "description"),
+                List.of(
+                        "id",
+                        "insight_title",
+                        "insight_description",
+                        "push_title",
+                        "push_text"
+                ),
                 1,
                 20,
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 List.of()
         );
     }
@@ -1551,15 +1645,23 @@ class PushEvaluationApplicationServiceTest {
                 PreflightStatus.READY,
                 "UTF-8",
                 ",",
-                List.of("user_id", "title", "description"),
+                List.of(
+                        "id",
+                        "insight_title",
+                        "insight_description",
+                        "push_title",
+                        "push_text"
+                ),
                 1,
                 20,
                 List.of(Map.of(
-                        "user_id", "u-1",
-                        "title", "Hello",
-                        "description", "World"
+                        "id", "u-1",
+                        "insight_title", "Interest",
+                        "insight_description", "Observed interest",
+                        "push_title", "Hello",
+                        "push_text", "World"
                 )),
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 List.of()
         );
     }
@@ -1677,12 +1779,7 @@ class PushEvaluationApplicationServiceTest {
 
     private static StartRequest startRequest() {
         return new StartRequest(
-                new ColumnMapping("user_id", "title", "description"),
                 PROFILE_ID,
-                "promo",
-                "ru-RU",
-                "android",
-                PROVIDER_ID,
                 null
         );
     }

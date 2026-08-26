@@ -23,10 +23,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PushMetricDefinitionRegistryTest {
 
     @Test
-    void exposesTheExactThirtyMetricStrictUnion() {
+    void exposesTheExactTwentyNineMetricStrictUnion() {
         var registry = new PushMetricDefinitionRegistry();
 
-        assertThat(registry.definitions()).hasSize(30);
+        assertThat(registry.definitions()).hasSize(29);
         assertThat(registry.definitions())
                 .extracting(definition -> definition.metricKey())
                 .containsExactly(
@@ -51,7 +51,6 @@ class PushMetricDefinitionRegistryTest {
                         "tone_distribution",
                         "title_grapheme_histogram",
                         "description_grapheme_histogram",
-                        "provider_limit_margin_histogram",
                         "exact_duplicate_rate",
                         "near_duplicate_rate",
                         "effective_variant_count",
@@ -89,9 +88,7 @@ class PushMetricDefinitionRegistryTest {
                 true,
                 null,
                 List.of("not_requested"),
-                List.of("pending"),
-                List.of("android"),
-                List.of("fcm")
+                List.of("pending")
         );
         PushEvaluationFilter second = new PushEvaluationFilter(
                 List.of("BLOCK", "REVIEW"),
@@ -106,9 +103,7 @@ class PushMetricDefinitionRegistryTest {
                 true,
                 null,
                 List.of("NOT_REQUESTED"),
-                List.of("PENDING"),
-                List.of("ANDROID"),
-                List.of("FCM")
+                List.of("PENDING")
         );
 
         assertThat(first).isEqualTo(second);
@@ -133,8 +128,6 @@ class PushMetricDefinitionRegistryTest {
                 null,
                 null,
                 List.of(),
-                List.of(),
-                List.of(),
                 List.of()
         )).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PushEvaluationFilter(
@@ -151,8 +144,6 @@ class PushMetricDefinitionRegistryTest {
                 List.of(),
                 null,
                 null,
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of()
         )).isInstanceOf(IllegalArgumentException.class)
@@ -182,8 +173,6 @@ class PushMetricDefinitionRegistryTest {
         facts.put("titleEvaluated", 4);
         facts.put("descriptionHistogram", List.of(1, 2, 0, 0, 0, 0));
         facts.put("descriptionEvaluated", 3);
-        facts.put("providerMarginHistogram", List.of(0, 1, 1, 0, 0));
-        facts.put("providerMarginEvaluated", 2);
         facts.put("exactDuplicateRows", 2);
         facts.put("effectiveVariantCount", 3);
         facts.put("clusteredRows", 0);
@@ -215,7 +204,7 @@ class PushMetricDefinitionRegistryTest {
 
         var metrics = assembler.assemble(identity, aggregate);
 
-        assertThat(metrics).hasSize(30);
+        assertThat(metrics).hasSize(29);
         assertThat(metrics).extracting(metric -> metric.metricKey())
                 .doesNotHaveDuplicates();
         var duplicateRate = metrics.stream()

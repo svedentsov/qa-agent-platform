@@ -1,9 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
@@ -46,8 +47,8 @@ class PushExportCsvWriterTest {
         UUID projectId = uuid("annotated-project");
         UUID runId = uuid("annotated-run");
         var artifacts = artifacts();
-        String source = "user_id,title,description\r\n"
-                + "=recipient,\"  +title\",@description\r\n";
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "=recipient,=insight,@insight description,\"  +title\",@description\r\n";
         artifacts.storeSource(
                 projectId,
                 runId,
@@ -57,7 +58,9 @@ class PushExportCsvWriterTest {
         ).block();
         NormalizedContent content = new NormalizedContent(
                 "  +title",
-                "@description"
+                "@description",
+                "=insight",
+                "@insight description"
         );
         ExportRow row = row(
                 runId,
@@ -87,8 +90,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "bfa3277e7288bcfcb337e1f339dfea13"
-                                + "ff317e5e4ebf47d9c5cb2d1696a750b5"
+                        "9df769c922d87dfddda6e83e918543d9"
+                                + "79e137a23204082c0c21df1f8f46c436"
                 );
 
         try (CSVParser parsed = CSVFormat.DEFAULT.builder()
@@ -97,9 +100,11 @@ class PushExportCsvWriterTest {
                 .get()
                 .parse(new StringReader(output.toString(StandardCharsets.UTF_8)))) {
             assertThat(parsed.getHeaderNames()).containsExactly(
-                    "user_id",
-                    "title",
-                    "description",
+                    "id",
+                    "insight_title",
+                    "insight_description",
+                    "push_title",
+                    "push_text",
                     "system_verdict",
                     "effective_verdict",
                     "quality_score",
@@ -115,11 +120,311 @@ class PushExportCsvWriterTest {
                     "model_fingerprint"
             );
             var record = parsed.getRecords().getFirst();
-            assertThat(record.get("user_id")).isEqualTo("'=recipient");
-            assertThat(record.get("title")).isEqualTo("'  +title");
-            assertThat(record.get("description")).isEqualTo("'@description");
+            assertThat(record.get("id"))
+                    .isEqualTo("'=recipient");
+            assertThat(record.get("insight_title")).isEqualTo("'=insight");
+            assertThat(record.get("insight_description"))
+                    .isEqualTo("'@insight description");
+            assertThat(record.get("push_title")).isEqualTo("'  +title");
+            assertThat(record.get("push_text")).isEqualTo("'@description");
             assertThat(record.get("system_verdict")).isEqualTo("WARN");
             assertThat(record.get("quality_score")).isEqualTo("75.5");
+        }
+    }
+
+    @Test
+    void detailedEvaluatorCsvHasOneRecordPerCheckWithReadableMetadata()
+            throws Exception {
+        UUID projectId = uuid("detailed-project");
+        UUID runId = uuid("detailed-run");
+        var artifacts = artifacts();
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "recipient,Push insight,Push context,Push title,Push description\r\n";
+        artifacts.storeSource(
+                projectId,
+                runId,
+                Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(
+                        source.getBytes(StandardCharsets.UTF_8)
+                ))
+        ).block();
+        NormalizedContent content = new NormalizedContent(
+                "Push title",
+                "Push description",
+                "Push insight",
+                "Push context"
+        );
+        String evaluatorResults = """
+                [{
+                  "evaluatorCode":"CHECK_ONE",
+                  "evaluatorName":"Первая проверка",
+                  "evaluatorDescription":"Описание первой проверки",
+                  "familyCode":"STYLE",
+                  "scoreGroupId":"QUALITY",
+                  "applicability":"APPLICABLE",
+                  "status":"COMPLETED",
+                  "executionStatus":"COMPLETED",
+                  "rawScore":0.75,
+                  "score":75,
+                  "reason":"=Нужна формула",
+                  "evidence":[{"field":"title","quote":"Push"}],
+                  "safeSummaryCode":"EVALUATOR_SCORE_AVAILABLE",
+                  "outcomeCode":null,
+                  "evaluatorVersion":3,
+                  "evaluatorVersionId":"00000000-0000-4000-8000-000000000003",
+                  "scoreScaleVersion":"scale-v2",
+                  "configuredFormulaWeight":2,
+                  "effectiveFormulaWeight":0.4,
+                  "weightedFormulaContribution":0.3,
+                  "scoreContribution":30,
+                  "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE",
+                  "resultSchemaVersion":"result-v2"
+                },{
+                  "evaluatorCode":"CHECK_TWO",
+                  "evaluatorName":"Вторая проверка",
+                  "evaluatorDescription":"Описание второй проверки",
+                  "familyCode":"FORMAT",
+                  "applicability":"APPLICABLE",
+                  "status":"COMPLETED",
+                  "executionStatus":"COMPLETED",
+                  "rawScore":1,
+                  "score":100,
+                  "reason":"Соответствует",
+                  "evidence":[]
+                }]
+                """;
+        ExportRow row = row(
+                runId,
+                1,
+                "a".repeat(64),
+                PushContentFingerprints.normalizedContentHash(content),
+                evaluatorResults
+        );
+        ExportRunContext context = context(projectId, runId);
+        ExportSnapshot snapshot = new ExportSnapshot(
+                context,
+                List.of(),
+                PushReportFingerprint.selectionFingerprint(
+                        projectId,
+                        runId,
+                        List.of()
+                )
+        );
+        var writer = new PushExportCsvWriter(
+                artifacts,
+                new ApacheCommonsPushCsvParser(),
+                (ignoredProject, ignoredRaw) -> "a".repeat(64),
+                new PushCsvSpreadsheetSanitizer(),
+                repository(context, row)
+        );
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        writer.writeEvaluatorResults(snapshot, output).block();
+
+        try (CSVParser parsed = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .get()
+                .parse(new StringReader(
+                        output.toString(StandardCharsets.UTF_8)
+                ))) {
+            assertThat(parsed.getHeaderNames()).containsSequence(
+                    "получатель",
+                    "заголовок_инсайта",
+                    "описание_инсайта",
+                    "заголовок_пуша",
+                    "содержимое_пуша",
+                    "статус_строки",
+                    "итоговый_вердикт_строки",
+                    "оценка_строки",
+                    "оценка_проверки",
+                    "код_проверки",
+                    "название_проверки",
+                    "описание_проверки",
+                    "группа_проверки"
+            );
+            assertThat(parsed.getHeaderNames()).contains(
+                    "статус",
+                    "балл_0_1",
+                    "балл_0_100",
+                    "итог"
+            );
+            var records = parsed.getRecords();
+            assertThat(records).hasSize(2);
+            assertThat(records.getFirst().get("получатель"))
+                    .isEqualTo("recipient");
+            assertThat(records.getFirst().get("заголовок_инсайта"))
+                    .isEqualTo("Push insight");
+            assertThat(records.getFirst().get("описание_инсайта"))
+                    .isEqualTo("Push context");
+            assertThat(records.getFirst().get("заголовок_пуша"))
+                    .isEqualTo("Push title");
+            assertThat(records.getFirst().get("оценка_строки"))
+                    .isEqualTo("75.5");
+            assertThat(records.getFirst().get("оценка_проверки"))
+                    .isEqualTo("75");
+            assertThat(records.getFirst().get("название_проверки"))
+                    .isEqualTo("Первая проверка");
+            assertThat(records.getFirst().get("описание_проверки"))
+                    .isEqualTo("Описание первой проверки");
+            assertThat(records.getFirst().get("группа_проверки"))
+                    .isEqualTo("STYLE");
+            assertThat(records.getFirst().get("балл_0_1"))
+                    .isEqualTo("0.75");
+            assertThat(records.getFirst().get("балл_0_100"))
+                    .isEqualTo("75");
+            assertThat(records.getFirst().get("итог"))
+                    .isEqualTo("'=Нужна формула");
+            assertThat(records.getFirst().get("доказательства"))
+                    .contains("Push");
+            assertThat(records.get(1).get("код_проверки"))
+                    .isEqualTo("CHECK_TWO");
+        }
+    }
+
+    @Test
+    void detailedEvaluatorCsvMarksEveryUnstartedCheckWithoutFakeScores()
+            throws Exception {
+        UUID projectId = uuid("paused-detailed-project");
+        UUID runId = uuid("paused-detailed-run");
+        var artifacts = artifacts();
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "recipient-1,,,Completed title,Completed description\r\n"
+                + "recipient-2,,,Pending title,Pending description\r\n";
+        artifacts.storeSource(
+                projectId,
+                runId,
+                Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(
+                        source.getBytes(StandardCharsets.UTF_8)
+                ))
+        ).block();
+        ExportRunContext context = new ExportRunContext(
+                projectId,
+                runId,
+                "b".repeat(64),
+                "AVAILABLE",
+                InputSchemaSnapshot.v2(),
+                1,
+                2,
+                1,
+                "c".repeat(64)
+        );
+        EvaluatorExportRow completed = new EvaluatorExportRow(
+                com.svedentsov.qa.pushquality.domain.PushStableIds.forRunRow(
+                        runId,
+                        1,
+                        "row"
+                ),
+                1,
+                "a".repeat(64),
+                PushContentFingerprints.normalizedContentHash(
+                        new NormalizedContent(
+                                "Completed title",
+                                "Completed description"
+                        )
+                ),
+                "COMPLETED",
+                "PASS",
+                BigDecimal.valueOf(90),
+                """
+                    [{"evaluatorCode":"CHECK_ONE","status":"COMPLETED",
+                      "executionStatus":"COMPLETED","score":80,
+                      "reason":"Проверка выполнена"},
+                     {"evaluatorCode":"CHECK_TWO","status":"COMPLETED",
+                      "executionStatus":"COMPLETED","score":100,
+                      "reason":"Проверка выполнена"}]
+                    """
+        );
+        EvaluatorExportRow pending = new EvaluatorExportRow(
+                com.svedentsov.qa.pushquality.domain.PushStableIds.forRunRow(
+                        runId,
+                        2,
+                        "row"
+                ),
+                2,
+                "a".repeat(64),
+                PushContentFingerprints.normalizedContentHash(
+                        new NormalizedContent(
+                                "Pending title",
+                                "Pending description"
+                        )
+                ),
+                "NOT_STARTED",
+                null,
+                null,
+                """
+                    [{"evaluatorCode":"CHECK_ONE","status":"NOT_CALCULATED",
+                      "executionStatus":"NOT_STARTED",
+                      "reason":"Проверка не запускалась"},
+                     {"evaluatorCode":"CHECK_TWO","status":"NOT_CALCULATED",
+                      "executionStatus":"NOT_STARTED",
+                      "reason":"Проверка не запускалась"}]
+                    """
+        );
+        ExportRepository repository = mock(ExportRepository.class);
+        when(repository.loadEvaluatorResultRowPage(
+                projectId,
+                runId,
+                0,
+                PushExportReportService.ROW_PAGE_SIZE
+        )).thenReturn(reactor.core.publisher.Mono.just(
+                List.of(completed, pending)
+        ));
+        when(repository.findReportableRun(runId)).thenReturn(
+                reactor.core.publisher.Mono.just(context)
+        );
+        ExportSnapshot snapshot = new ExportSnapshot(
+                context,
+                List.of(),
+                PushReportFingerprint.selectionFingerprint(
+                        projectId,
+                        runId,
+                        List.of()
+                )
+        );
+        var writer = new PushExportCsvWriter(
+                artifacts,
+                new ApacheCommonsPushCsvParser(),
+                (ignoredProject, ignoredRaw) -> "a".repeat(64),
+                new PushCsvSpreadsheetSanitizer(),
+                repository
+        );
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        writer.writeEvaluatorResults(snapshot, output).block();
+
+        try (CSVParser parsed = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .get()
+                .parse(new StringReader(
+                        output.toString(StandardCharsets.UTF_8)
+                ))) {
+            var records = parsed.getRecords();
+            assertThat(records).hasSize(4);
+            assertThat(records.subList(0, 2))
+                    .allSatisfy(record -> {
+                        assertThat(record.get("статус_строки"))
+                                .isEqualTo("COMPLETED");
+                        assertThat(record.get("статус"))
+                                .isEqualTo("COMPLETED");
+                        assertThat(record.get("оценка_проверки"))
+                                .isNotBlank();
+                    });
+            assertThat(records.subList(2, 4))
+                    .allSatisfy(record -> {
+                        assertThat(record.get("статус_строки"))
+                                .isEqualTo("NOT_STARTED");
+                        assertThat(record.get("статус"))
+                                .isEqualTo("NOT_CALCULATED");
+                        assertThat(record.get("технический_статус"))
+                                .isEqualTo("NOT_STARTED");
+                        assertThat(record.get("оценка_строки")).isBlank();
+                        assertThat(record.get("оценка_проверки")).isBlank();
+                        assertThat(record.get("балл_0_1")).isBlank();
+                        assertThat(record.get("балл_0_100")).isBlank();
+                        assertThat(record.get("итог"))
+                                .isEqualTo("Проверка не запускалась");
+                    });
         }
     }
 
@@ -129,8 +434,8 @@ class PushExportCsvWriterTest {
         UUID projectId = uuid("corrected-project");
         UUID runId = uuid("corrected-run");
         var artifacts = artifacts();
-        String source = "user_id,title,description\r\n"
-                + "u-1,original title,original description\r\n";
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "u-1,original insight,original context,original title,original description\r\n";
         artifacts.storeSource(
                 projectId,
                 runId,
@@ -140,11 +445,15 @@ class PushExportCsvWriterTest {
         ).block();
         NormalizedContent original = new NormalizedContent(
                 "original title",
-                "original description"
+                "original description",
+                "original insight",
+                "original context"
         );
         NormalizedContent edited = new NormalizedContent(
                 "=edited title",
-                "edited description"
+                "edited description",
+                "edited insight",
+                "edited context"
         );
         UUID artifactId = uuid("corrected-artifact");
         artifacts.storeNormalizedRow(
@@ -204,8 +513,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "0741195b748afa2060b3f4880395080b1"
-                                + "b2c2d639c4a727779d57055aac73adc"
+                        "3d770857a02b38ec8f9be8876a646778"
+                                + "4479fe6c1c0069b8cee4a69917d478cb"
                 );
 
         String result = output.toString(StandardCharsets.UTF_8);
@@ -235,9 +544,9 @@ class PushExportCsvWriterTest {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
         var artifacts = artifacts();
-        String source = "user_id,title,description\r\n"
-                + "u-1,first title,first description\r\n"
-                + "u-2,second title,second description\r\n";
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "u-1,first insight,first context,first title,first description\r\n"
+                + "u-2,second insight,second context,second title,second description\r\n";
         artifacts.storeSource(
                 projectId,
                 runId,
@@ -252,7 +561,9 @@ class PushExportCsvWriterTest {
                 PushContentFingerprints.normalizedContentHash(
                         new NormalizedContent(
                                 "second title",
-                                "second description"
+                                "second description",
+                                "second insight",
+                                "second context"
                         )
                 )
         );
@@ -261,11 +572,7 @@ class PushExportCsvWriterTest {
                 runId,
                 "b".repeat(64),
                 "AVAILABLE",
-                new ColumnMapping(
-                        "user_id",
-                        "title",
-                        "description"
-                ),
+                InputSchemaSnapshot.v2(),
                 2,
                 2,
                 1,
@@ -283,8 +590,6 @@ class PushExportCsvWriterTest {
                 List.of(),
                 null,
                 null,
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of()
         );
@@ -353,7 +658,7 @@ class PushExportCsvWriterTest {
                 runId,
                 "b".repeat(64),
                 "AVAILABLE",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 1,
                 1,
@@ -374,6 +679,16 @@ class PushExportCsvWriterTest {
             int rowNumber,
             String userIdHmac,
             String contentHash
+    ) {
+        return row(runId, rowNumber, userIdHmac, contentHash, null);
+    }
+
+    private static ExportRow row(
+            UUID runId,
+            int rowNumber,
+            String userIdHmac,
+            String contentHash,
+            String evaluatorResultsJson
     ) {
         return new ExportRow(
                 com.svedentsov.qa.pushquality.domain.PushStableIds.forRunRow(
@@ -407,7 +722,7 @@ class PushExportCsvWriterTest {
                 "rules-v1",
                 null,
                 null,
-                null
+                evaluatorResultsJson
         );
     }
 
@@ -422,7 +737,29 @@ class PushExportCsvWriterTest {
                 0,
                 PushExportReportService.ROW_PAGE_SIZE
         )).thenReturn(reactor.core.publisher.Mono.just(List.of(row)));
+        if (row.evaluatorResultsJson() != null) {
+            EvaluatorExportRow evaluatorRow = new EvaluatorExportRow(
+                    row.rowId(),
+                    row.rowNumber(),
+                    row.userIdHmac(),
+                    row.contentHash(),
+                    "COMPLETED",
+                    row.effectiveVerdict(),
+                    row.qualityScore(),
+                    row.evaluatorResultsJson()
+            );
+            when(repository.loadEvaluatorResultRowPage(
+                    context.projectId(),
+                    context.runId(),
+                    0,
+                    PushExportReportService.ROW_PAGE_SIZE
+            )).thenReturn(reactor.core.publisher.Mono.just(
+                    List.of(evaluatorRow)
+            ));
+        }
         when(repository.findCompletedRun(context.runId()))
+                .thenReturn(reactor.core.publisher.Mono.just(context));
+        when(repository.findReportableRun(context.runId()))
                 .thenReturn(reactor.core.publisher.Mono.just(context));
         return repository;
     }

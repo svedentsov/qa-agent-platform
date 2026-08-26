@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure
         .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -13,6 +13,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.AggregateFacts;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.PushEvaluationFilter;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotDraft;
+import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotIdentity;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSource;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotTokenRecord;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.StoredSnapshot;
@@ -110,9 +111,9 @@ class PushMetricQueryServiceTest {
         ).block();
 
         assertThat(dashboard).isNotNull();
-        assertThat(dashboard.snapshot().metrics()).hasSize(30);
+        assertThat(dashboard.snapshot().metrics()).hasSize(29);
         assertThat(dashboard.snapshot().registeredMetricCount())
-                .isEqualTo(30);
+                .isEqualTo(29);
         assertThat(dashboard.snapshot().expiresAt())
                 .isEqualTo(NOW.plusSeconds(900));
         assertThat(dashboard.etag())
@@ -201,6 +202,80 @@ class PushMetricQueryServiceTest {
                 ).isEqualTo(FailureKind.GONE));
     }
 
+    @Test
+    void resolvesSnapshotTokenForPausedDetailedExport() {
+        PushProjectScopeAuthorizer authorizer =
+                mock(PushProjectScopeAuthorizer.class);
+        PushRunRepositoryPort runs = mock(PushRunRepositoryPort.class);
+        PushMetricQueryPort repository = mock(PushMetricQueryPort.class);
+        PushMetricDefinitionRegistry registry =
+                new PushMetricDefinitionRegistry();
+        PushDashboardTokenCodec tokens = tokenCodec();
+        PushMetricQueryService service = new PushMetricQueryService(
+                authorizer,
+                runs,
+                repository,
+                registry,
+                new PushMetricSnapshotAssembler(registry),
+                tokens,
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                PushQualityOperationalMetrics.noop()
+        );
+        PushEvaluationFilter filter = PushEvaluationFilter.unfiltered();
+        SnapshotSource paused = new SnapshotSource(
+                PROJECT_ID,
+                RUN_ID,
+                RunStatus.EVALUATING,
+                RunType.INITIAL,
+                1,
+                NOW.minusSeconds(10),
+                NOW.minusSeconds(2),
+                NOW.minusSeconds(1),
+                "e".repeat(64),
+                null,
+                5
+        );
+        SnapshotIdentity identity = new SnapshotIdentity(
+                PROJECT_ID,
+                RUN_ID,
+                paused.decisionVersion(),
+                paused.reviewCutoff(),
+                paused.dataWatermark(),
+                paused.configFingerprint(),
+                filter.fingerprint(),
+                "push-metrics-v1",
+                "push-metrics-definition-v1"
+        );
+        String rawToken = tokens.token(identity, NOW.plusSeconds(900));
+        SnapshotTokenRecord token = new SnapshotTokenRecord(
+                tokens.hash(rawToken),
+                identity,
+                filter,
+                5,
+                NOW,
+                NOW.plusSeconds(900),
+                NOW
+        );
+        when(runs.findById(RUN_ID)).thenReturn(Mono.just(run()));
+        when(authorizer.requireProjectAccess(PROJECT_ID))
+                .thenReturn(Mono.just(identity()));
+        when(repository.findToken(tokens.hash(rawToken)))
+                .thenReturn(Mono.just(token));
+        when(repository.loadSource(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(paused));
+
+        var selection = service.reportableSelection(
+                RUN_ID,
+                rawToken,
+                filter
+        ).block();
+
+        assertThat(selection).isNotNull();
+        assertThat(selection.current()).isTrue();
+        assertThat(selection.filteredPopulation()).isEqualTo(5);
+        assertThat(selection.decisionVersion()).isEqualTo(1);
+    }
+
     private static SnapshotSource source(
             long decisionVersion,
             Instant reviewCutoff
@@ -234,8 +309,6 @@ class PushMetricQueryServiceTest {
                 null,
                 null,
                 List.of(),
-                List.of(),
-                List.of(),
                 List.of()
         );
     }
@@ -249,11 +322,7 @@ class PushMetricQueryServiceTest {
                 1,
                 20,
                 List.of(),
-                new ColumnMapping(
-                        "user_id",
-                        "title",
-                        "description"
-                ),
+                InputSchemaSnapshot.v2(),
                 List.of()
         );
         return new Run(

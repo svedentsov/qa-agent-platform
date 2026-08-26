@@ -97,10 +97,10 @@ class PushToneOfVoiceBudgetSoakTest {
 
         assertThat(budget.snapshot().runCalls()).isEqualTo(rows * evaluators);
         assertThat(budget.snapshot().rows()).isEqualTo(rows);
-        assertThat(limits.calls()).isEqualTo(7_752);
-        assertThat(limits.tokens()).isEqualTo(190_513_152L);
+        assertThat(limits.calls()).isEqualTo(9_728);
+        assertThat(limits.tokens()).isEqualTo(266_000_000L);
         assertThat(limits.wallTime()).isEqualTo(
-                Duration.ofSeconds(697_680)
+                Duration.ofSeconds(875_520)
         );
     }
 }

@@ -11,7 +11,7 @@ import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepositor
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportTokenCodec;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure
         .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
@@ -99,6 +99,8 @@ class PushEvaluationExportServiceTest {
         when(repository.databaseTime()).thenReturn(Mono.just(NOW));
         when(csvWriter.writeAnnotated(any(), any()))
                 .thenReturn(Mono.empty());
+        when(csvWriter.writeEvaluatorResults(any(), any()))
+                .thenReturn(Mono.empty());
         service = new PushEvaluationExportService(
                 repository,
                 snapshots,
@@ -183,6 +185,57 @@ class PushEvaluationExportServiceTest {
                 any(),
                 any()
         );
+    }
+
+    @Test
+    void evaluatorResultsUsesDetailedWriterAndDedicatedSchema() {
+        ExportRunContext pausedContext = new ExportRunContext(
+                PROJECT_ID,
+                RUN_ID,
+                "a".repeat(64),
+                "AVAILABLE",
+                InputSchemaSnapshot.v2(),
+                0,
+                1,
+                1,
+                "b".repeat(64)
+        );
+        ExportSnapshot snapshot = new ExportSnapshot(
+                pausedContext,
+                List.of(),
+                "9".repeat(64)
+        );
+        when(repository.findReportableRun(RUN_ID))
+                .thenReturn(Mono.just(snapshot.context()));
+        when(authorizer.requireProjectAccess(PROJECT_ID))
+                .thenReturn(Mono.just(identity()));
+        when(snapshots.loadReportable(snapshot.context(), null))
+                .thenReturn(Mono.just(snapshot));
+        when(reports.fingerprint(
+                ExportType.EVALUATOR_RESULTS_CSV,
+                snapshot
+        )).thenReturn(Mono.just("e".repeat(64)));
+        AtomicReference<UUID> artifactId = new AtomicReference<>();
+        AtomicBoolean writerCompleted = new AtomicBoolean();
+        stubSuccessfulSpool(snapshot, artifactId, writerCompleted);
+
+        GeneratedExport generated = service.evaluatorResults(
+                RUN_ID,
+                null,
+                DefaultDataBufferFactory.sharedInstance
+        ).block();
+
+        assertThat(generated).isNotNull();
+        assertThat(generated.reportFingerprint()).isEqualTo("e".repeat(64));
+        assertThat(generated.csvSchemaVersion())
+                .isEqualTo("push-evaluator-results-csv-v2");
+        assertThat(generated.formulaEscapeVersion())
+                .isEqualTo("push-spreadsheet-escape-v1");
+        assertThat(generated.filename()).isEqualTo(
+                "push-quality-" + RUN_ID + "-evaluator-results.csv"
+        );
+        assertThat(writerCompleted).isTrue();
+        verify(csvWriter).writeEvaluatorResults(eq(snapshot), any());
     }
 
     @Test
@@ -646,7 +699,7 @@ class PushEvaluationExportServiceTest {
                 RUN_ID,
                 "a".repeat(64),
                 sourceState,
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 1,
                 1,

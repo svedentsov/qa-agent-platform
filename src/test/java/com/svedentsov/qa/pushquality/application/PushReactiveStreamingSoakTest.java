@@ -15,9 +15,7 @@ import com.svedentsov.qa.pushquality.application.port.evaluation
 import com.svedentsov.qa.pushquality.application.port.ingestion
         .PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .ProviderLimitProfile;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -64,11 +62,7 @@ class PushReactiveStreamingSoakTest {
     private static final long MIB = 1024L * 1024L;
     private static final Instant STARTED_AT =
             Instant.parse("2026-08-01T19:00:00Z");
-    private static final ColumnMapping MAPPING = new ColumnMapping(
-            "user_id",
-            "title",
-            "description"
-    );
+    private static final InputSchemaSnapshot MAPPING = InputSchemaSnapshot.v2();
 
     @Test
     void parserProcessesMaximumInputWithBoundedDemandHeapAndLatency() {
@@ -84,7 +78,7 @@ class PushReactiveStreamingSoakTest {
                 ));
 
         long parsed = new ApacheCommonsPushCsvParser()
-                .rows(input, MAPPING)
+                .rows(input)
                 .doOnNext(row -> {
                     if (row.rowNumber() % 10_000 == 0) {
                         peakHeap.accumulateAndGet(
@@ -189,8 +183,6 @@ class PushReactiveStreamingSoakTest {
                 TOTAL_ROWS,
                 1,
                 "b".repeat(64),
-                ProviderLimitProfile.unbounded(),
-                false,
                 STARTED_AT
         );
         long baselineHeap = usedHeapAfterGc();
@@ -297,6 +289,8 @@ class PushReactiveStreamingSoakTest {
         return new CsvRow(
                 rowNumber,
                 "recipient-" + rowNumber,
+                "insight",
+                "context",
                 "title-" + rowNumber,
                 "description-" + rowNumber
         );
@@ -309,11 +303,13 @@ class PushReactiveStreamingSoakTest {
             result.add(new CorpusRow(
                     PushStableIds.forRunRow(runId, rowNumber, "row"),
                     rowNumber,
-                    hash(row.userId()),
+                    hash(row.id()),
                     PushContentFingerprints.normalizedContentHash(
                             new NormalizedContent(
-                                    row.title(),
-                                    row.description()
+                                    row.pushTitle(),
+                                    row.pushText(),
+                                    row.insightTitle(),
+                                    row.insightDescription()
                             )
                     )
             ));
@@ -325,12 +321,15 @@ class PushReactiveStreamingSoakTest {
         int first = chunk * 250 + 1;
         StringBuilder csv = new StringBuilder(16_384);
         if (chunk == 0) {
-            csv.append("user_id,title,description\r\n");
+            csv.append(
+                    "id,insight_title,insight_description,"
+                            + "push_title,push_text\r\n"
+            );
         }
         for (int rowNumber = first; rowNumber < first + 250; rowNumber++) {
             csv.append("recipient-")
                     .append(rowNumber)
-                    .append(",title-")
+                    .append(",insight,context,title-")
                     .append(rowNumber)
                     .append(",description-")
                     .append(rowNumber)

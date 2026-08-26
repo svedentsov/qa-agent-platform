@@ -3,7 +3,7 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
@@ -254,7 +254,7 @@ class PushExportProcessorTest {
                 RUN_ID,
                 "c".repeat(64),
                 sourceState,
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 1,
                 1,

@@ -1,8 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .ProviderLimitProfile;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
         .RuleEvidence;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
         .RuleFinding;
@@ -135,7 +133,6 @@ class PushSoftDimensionCalculatorTest {
     ) {
         return PushSoftDimensionCalculator.calculate(
                 new NormalizedContent(title, description),
-                ProviderLimitProfile.unbounded(),
                 List.of()
         );
     }

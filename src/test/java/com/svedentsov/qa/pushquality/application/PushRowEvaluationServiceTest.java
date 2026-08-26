@@ -20,6 +20,8 @@ import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+        .CancelCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .CreateCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .EvaluationMode;
@@ -147,6 +149,8 @@ class PushRowEvaluationServiceTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "Cafe\u0301",
                 "Description",
+                "Insight",
+                "Insight description",
                 "Manual correction"
         );
 
@@ -159,6 +163,8 @@ class PushRowEvaluationServiceTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 "€".repeat(10_922),
                 "Description",
+                "Insight",
+                "Insight description",
                 "Manual correction"
         )).title()).hasSize(10_922);
         assertThatThrownBy(() -> PushRowEvaluationService.normalize(
@@ -167,6 +173,8 @@ class PushRowEvaluationServiceTest {
                         SemanticCachePolicy.ALLOW_REUSE,
                         "€".repeat(10_923),
                         "Description",
+                        "Insight",
+                        "Insight description",
                         "Manual correction"
                 )
         )).isInstanceOf(IllegalArgumentException.class)
@@ -236,14 +244,7 @@ class PushRowEvaluationServiceTest {
     void persistsOnlyAPrivacySafeReferenceToTheUserReason() {
         authorizeCompletedRun();
         when(evaluations.findReplay(any())).thenReturn(Mono.empty());
-        RowDetailSnapshot snapshot = mock(RowDetailSnapshot.class);
-        when(snapshot.sourceState()).thenReturn(SourceState.AVAILABLE);
-        when(snapshot.storedContentVisibility())
-                .thenReturn(ContentVisibility.AVAILABLE);
-        when(snapshot.evaluationStatus())
-                .thenReturn(RowEvaluationStatus.COMPLETED);
-        when(snapshot.rowEvaluationId()).thenReturn(EVALUATION_ID);
-        when(snapshot.latestRowEvaluationId()).thenReturn(EVALUATION_ID);
+        RowDetailSnapshot snapshot = availableCompletedSnapshot();
         when(details.find(
                 eq(PROJECT_ID),
                 eq(RUN_ID),
@@ -277,8 +278,61 @@ class PushRowEvaluationServiceTest {
     }
 
     @Test
+    void cancelledSourceRunAllowsIndividualReevaluationOfCompletedRow() {
+        assertTerminalRunAllowsIndividualReevaluation(RunStatus.CANCELLED);
+    }
+
+    @Test
+    void failedSourceRunAllowsIndividualReevaluationOfCompletedRow() {
+        assertTerminalRunAllowsIndividualReevaluation(RunStatus.FAILED);
+    }
+
+    @Test
+    void activeSourceRunStillRejectsIndividualReevaluation() {
+        authorizeRun(RunStatus.EVALUATING);
+        when(evaluations.findReplay(any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.create(
+                        RUN_ID,
+                        ROW_ID,
+                        "\"push-row-4\"",
+                        "push-op-v1:row-create:g3:"
+                                + "71000000-0000-0000-0000-000000000013",
+                        sameRequest()
+                ))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error)
+                            .isInstanceOf(PushQualityFailure.class);
+                    assertThat(((PushQualityFailure) error).kind())
+                            .isEqualTo(FailureKind.CONFLICT);
+                    assertThat(error.getMessage())
+                            .contains("SOURCE_RUN_NOT_COMPLETED");
+                })
+                .verify();
+
+        verify(evaluations, never()).create(any());
+        verifyNoInteractions(details, artifacts, semanticPins);
+    }
+
+    @Test
     void technicalRetryCarriesVersionedOperationIdentity() {
-        authorizeCompletedRun();
+        assertTechnicalRetryDelegatesForTerminalRun(RunStatus.COMPLETED);
+    }
+
+    @Test
+    void technicalRetryDelegatesForCancelledSourceRun() {
+        assertTechnicalRetryDelegatesForTerminalRun(RunStatus.CANCELLED);
+    }
+
+    @Test
+    void technicalRetryDelegatesForFailedSourceRun() {
+        assertTechnicalRetryDelegatesForTerminalRun(RunStatus.FAILED);
+    }
+
+    private void assertTechnicalRetryDelegatesForTerminalRun(
+            RunStatus status
+    ) {
+        authorizeRun(status);
         when(evaluations.retry(any())).thenReturn(Mono.just(resource()));
 
         StepVerifier.create(service.retry(
@@ -304,6 +358,34 @@ class PushRowEvaluationServiceTest {
                 .matches("[0-9a-f]{64}");
     }
 
+    @Test
+    void cancellationCarriesVersionedOperationIdentity() {
+        authorizeCompletedRun();
+        when(evaluations.cancel(any())).thenReturn(Mono.just(resource()));
+
+        StepVerifier.create(service.cancel(
+                        RUN_ID,
+                        ROW_ID,
+                        EVALUATION_ID,
+                        "push-op-v1:row-cancel:g4:"
+                                + "71000000-0000-0000-0000-000000000014"
+                ))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        ArgumentCaptor<CancelCommand> command =
+                ArgumentCaptor.forClass(CancelCommand.class);
+        verify(evaluations).cancel(command.capture());
+        assertThat(command.getValue().projectId()).isEqualTo(PROJECT_ID);
+        assertThat(command.getValue().sourceRunId()).isEqualTo(RUN_ID);
+        assertThat(command.getValue().sourceRowId()).isEqualTo(ROW_ID);
+        assertThat(command.getValue().rowEvaluationId())
+                .isEqualTo(EVALUATION_ID);
+        assertThat(command.getValue().operationGeneration()).isEqualTo(4L);
+        assertThat(command.getValue().requestFingerprint())
+                .matches("[0-9a-f]{64}");
+    }
+
     private static SemanticVersionSnapshot semanticVersions() {
         return new SemanticVersionSnapshot(
                 "push-semantic-initial-prompts-v1",
@@ -314,10 +396,14 @@ class PushRowEvaluationServiceTest {
     }
 
     private void authorizeCompletedRun() {
+        authorizeRun(RunStatus.COMPLETED);
+    }
+
+    private void authorizeRun(RunStatus status) {
         Run run = mock(Run.class);
         when(run.id()).thenReturn(RUN_ID);
         when(run.projectId()).thenReturn(PROJECT_ID);
-        when(run.status()).thenReturn(RunStatus.COMPLETED);
+        when(run.status()).thenReturn(status);
         when(runs.findById(RUN_ID)).thenReturn(Mono.just(run));
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(
                 Mono.just(new RequestIdentity(
@@ -329,10 +415,58 @@ class PushRowEvaluationServiceTest {
         );
     }
 
+    private void assertTerminalRunAllowsIndividualReevaluation(
+            RunStatus status
+    ) {
+        authorizeRun(status);
+        when(evaluations.findReplay(any())).thenReturn(Mono.empty());
+        RowDetailSnapshot snapshot = availableCompletedSnapshot();
+        when(details.find(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                eq(ROW_ID),
+                isNull()
+        )).thenReturn(Mono.just(snapshot));
+        when(evaluations.create(any())).thenReturn(Mono.just(resource()));
+
+        StepVerifier.create(service.create(
+                        RUN_ID,
+                        ROW_ID,
+                        "\"push-row-4\"",
+                        "push-op-v1:row-create:g3:"
+                                + "71000000-0000-0000-0000-000000000013",
+                        sameRequest()
+                ))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        ArgumentCaptor<CreateCommand> command =
+                ArgumentCaptor.forClass(CreateCommand.class);
+        verify(evaluations).create(command.capture());
+        assertThat(command.getValue().sourceRunId()).isEqualTo(RUN_ID);
+        assertThat(command.getValue().sourceRowId()).isEqualTo(ROW_ID);
+        assertThat(command.getValue().mode())
+                .isEqualTo(EvaluationMode.SAME_CONTENT);
+    }
+
+    private static RowDetailSnapshot availableCompletedSnapshot() {
+        RowDetailSnapshot snapshot = mock(RowDetailSnapshot.class);
+        when(snapshot.sourceState()).thenReturn(SourceState.AVAILABLE);
+        when(snapshot.storedContentVisibility())
+                .thenReturn(ContentVisibility.AVAILABLE);
+        when(snapshot.evaluationStatus())
+                .thenReturn(RowEvaluationStatus.COMPLETED);
+        when(snapshot.rowEvaluationId()).thenReturn(EVALUATION_ID);
+        when(snapshot.latestRowEvaluationId()).thenReturn(EVALUATION_ID);
+        return snapshot;
+    }
+
     private static Request sameRequest() {
         return new Request(
                 EvaluationMode.SAME_CONTENT,
                 SemanticCachePolicy.ALLOW_REUSE,
+                null,
+                null,
                 null,
                 null,
                 "Repeat after rule review"

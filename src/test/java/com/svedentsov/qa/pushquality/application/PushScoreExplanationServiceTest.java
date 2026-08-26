@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
@@ -39,6 +40,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -58,6 +60,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
 
 class PushScoreExplanationServiceTest {
 
@@ -109,6 +112,37 @@ class PushScoreExplanationServiceTest {
                     assertThat(result.llmTraceAccess()).isTrue();
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void scoreExplanationRedactsTraceCapabilityWithoutDedicatedPermission() {
+        Fixture fixture = fixture();
+        when(fixture.permissions.can(PUSH_QUALITY_LLM_TRACE_READ))
+                .thenReturn(Mono.just(false));
+
+        StepVerifier.create(fixture.service.explain(RUN_ID))
+                .assertNext(result ->
+                        assertThat(result.llmTraceAccess()).isFalse()
+                )
+                .verifyComplete();
+    }
+
+    @Test
+    void semanticExchangeFailsBeforeReadingAttemptWithoutTracePermission() {
+        Fixture fixture = fixture();
+        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
+                .thenReturn(Mono.error(new AccessDeniedException(
+                        "LLM trace permission required"
+                )));
+
+        StepVerifier.create(fixture.service.exchange(
+                        RUN_ID, ROW_ID, ROW_EVALUATION_ID, ATTEMPT_ID
+                ))
+                .expectError(AccessDeniedException.class)
+                .verify();
+        verify(fixture.explanations, never()).findAttempt(
+                PROJECT_ID, RUN_ID, ROW_ID, ROW_EVALUATION_ID, ATTEMPT_ID
+        );
     }
 
     @Test
@@ -321,9 +355,6 @@ class PushScoreExplanationServiceTest {
                 List.of(new SemanticContentItem(
                         "item-1",
                         "f".repeat(64),
-                        "ru-RU",
-                        "promo",
-                        "android-v1",
                         "Заголовок",
                         "Описание",
                         List.of()
@@ -396,7 +427,8 @@ class PushScoreExplanationServiceTest {
         when(fixture.requestFactory.create(
                 executionId,
                 input,
-                instruction
+                instruction,
+                1
         ))
                 .thenReturn(actualRequest);
         when(fixture.llmExchanges.find(
@@ -476,9 +508,6 @@ class PushScoreExplanationServiceTest {
                 List.of(new SemanticContentItem(
                         "item-1",
                         "f".repeat(64),
-                        "ru-RU",
-                        "promo",
-                        "android-v1",
                         "Заголовок",
                         "Описание",
                         List.of()
@@ -611,9 +640,6 @@ class PushScoreExplanationServiceTest {
                 List.of(new SemanticContentItem(
                         "item-1",
                         "e".repeat(64),
-                        "ru-RU",
-                        "promo",
-                        "android-v1",
                         "Заголовок",
                         "Описание",
                         List.of()
@@ -828,6 +854,9 @@ class PushScoreExplanationServiceTest {
         PushProjectScopeAuthorizer authorizer = mock(
                 PushProjectScopeAuthorizer.class
         );
+        PermissionDecisionService permissions = mock(
+                PermissionDecisionService.class
+        );
         PushRunRepositoryPort runs = mock(PushRunRepositoryPort.class);
         PushScoreExplanationPort explanations = mock(
                 PushScoreExplanationPort.class
@@ -858,6 +887,12 @@ class PushScoreExplanationServiceTest {
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(
                 Mono.just(mock(RequestIdentity.class))
         );
+        when(permissions.can(PUSH_QUALITY_LLM_TRACE_READ)).thenReturn(
+                Mono.just(true)
+        );
+        when(permissions.require(PUSH_QUALITY_LLM_TRACE_READ)).thenReturn(
+                Mono.empty()
+        );
         when(explanations.aggregate(PROJECT_ID, RUN_ID)).thenReturn(
                 Mono.just(baseAggregate())
         );
@@ -869,6 +904,7 @@ class PushScoreExplanationServiceTest {
         )).thenReturn(Mono.empty());
         PushScoreExplanationService service = new PushScoreExplanationService(
                 authorizer,
+                permissions,
                 runs,
                 explanations,
                 scoring,
@@ -884,6 +920,7 @@ class PushScoreExplanationServiceTest {
         return new Fixture(
                 service,
                 authorizer,
+                permissions,
                 explanations,
                 scoring,
                 batches,
@@ -1078,6 +1115,7 @@ class PushScoreExplanationServiceTest {
     private record Fixture(
             PushScoreExplanationService service,
             PushProjectScopeAuthorizer authorizer,
+            PermissionDecisionService permissions,
             PushScoreExplanationPort explanations,
             PushSoftScoringAdapter scoring,
             PushSemanticBatchService batches,

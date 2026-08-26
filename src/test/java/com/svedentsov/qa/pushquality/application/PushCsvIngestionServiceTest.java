@@ -4,7 +4,7 @@ import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStore
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
 import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
@@ -54,7 +54,7 @@ class PushCsvIngestionServiceTest {
     Path tempDir;
 
     @Test
-    void validatesStreamsPseudonymizesAndMaterializesReplaySafeRows() {
+    void keepsExactIdsDerivesInternalSubjectKeysAndMaterializesReplaySafeRows() {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
         UUID rootRunId = UUID.randomUUID();
@@ -72,7 +72,7 @@ class PushCsvIngestionServiceTest {
                 RunType.FULL_RESCORE,
                 "owner-1",
                 "pushquality://source",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 2,
                 1,
                 "a".repeat(64),
@@ -85,9 +85,11 @@ class PushCsvIngestionServiceTest {
                 new PushRecipientIdentityHasher(properties)
         );
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-secret-1,Cafe\u0301,Первое описание\n"
-                        + "recipient-secret-2,Второй заголовок,Второе описание\n"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-secret-1,Любит кофе,Выбирает кофе по утрам,"
+                        + "Cafe\u0301,Первое описание\n"
+                        + "recipient-secret-2,Любит прогулки,Часто гуляет,"
+                        + "Второй заголовок,Второе описание\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -114,6 +116,7 @@ class PushCsvIngestionServiceTest {
                 .filter(row -> row.rowNumber() == 1)
                 .findFirst()
                 .orElseThrow();
+        assertThat(first.userId()).isEqualTo("recipient-secret-1");
         assertThat(first.originRowId()).isEqualTo(
                 com.svedentsov.qa.pushquality.domain.PushStableIds.forRunRow(
                         rootRunId,
@@ -141,11 +144,74 @@ class PushCsvIngestionServiceTest {
                 first.originRowId()
         ).block();
         assertThat(restored).isNotNull();
+        assertThat(restored.insightTitle()).isEqualTo("Любит кофе");
+        assertThat(restored.insightDescription())
+                .isEqualTo("Выбирает кофе по утрам");
         assertThat(restored.title()).isEqualTo("Café");
         assertThat(restored.description()).isEqualTo("Первое описание");
 
         service.process(job(projectId, runId)).block();
         assertThat(repository.rows).hasSize(2);
+    }
+
+    @Test
+    void materializesPushOnlyRowWithoutSyntheticSubjectOrInsightHash() {
+        UUID projectId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        byte[] key = new byte[32];
+        java.util.Arrays.fill(key, (byte) 12);
+        PushQualityStorageProperties properties = new PushQualityStorageProperties(
+                tempDir.resolve("push-only").toString(),
+                Base64.getEncoder().encodeToString(key)
+        );
+        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        var parser = new ApacheCommonsPushCsvParser();
+        byte[] csv = "push_title,push_text\nOffer,Body\n"
+                .getBytes(StandardCharsets.UTF_8);
+        var preflight = parser.preflight(new java.io.ByteArrayInputStream(csv));
+        var repository = new InMemoryIngestionRepository(new IngestionContext(
+                runId,
+                projectId,
+                runId,
+                RunType.INITIAL,
+                "owner-1",
+                "pushquality://source",
+                preflight.inputSchema(),
+                1,
+                1,
+                "a".repeat(64),
+                NOW.minusSeconds(10)
+        ));
+        var service = new PushCsvIngestionService(
+                artifacts,
+                parser,
+                repository,
+                new PushRecipientIdentityHasher(properties)
+        );
+        artifacts.storeSource(
+                projectId,
+                runId,
+                Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv))
+        ).block();
+
+        var outcome = service.process(job(projectId, runId)).block();
+
+        assertThat(outcome).isNotNull();
+        assertThat(repository.rows.values()).singleElement().satisfies(row -> {
+            assertThat(row.userId()).isNull();
+            assertThat(row.userIdHmac()).isNull();
+            assertThat(row.insightHash()).isNull();
+            var content = artifacts.readNormalizedRow(
+                    projectId,
+                    runId,
+                    row.originRowId()
+            ).block();
+            assertThat(content).isNotNull();
+            assertThat(content.title()).isEqualTo("Offer");
+            assertThat(content.description()).isEqualTo("Body");
+            assertThat(content.insightTitle()).isNull();
+            assertThat(content.insightDescription()).isNull();
+        });
     }
 
     @Test
@@ -165,8 +231,10 @@ class PushCsvIngestionServiceTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 1,
+                "user-1",
                 "a".repeat(64),
                 "b".repeat(64),
+                "c".repeat(64),
                 "pushquality://already-committed",
                 "owner-1",
                 NOW,
@@ -180,9 +248,11 @@ class PushCsvIngestionServiceTest {
                 new PushRecipientIdentityHasher(properties)
         );
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-1,First title,First body\n"
-                        + "recipient-2,Second title,Second body\n"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-1,First insight,First context,"
+                        + "First title,First body\n"
+                        + "recipient-2,Second insight,Second context,"
+                        + "Second title,Second body\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -320,7 +390,9 @@ class PushCsvIngestionServiceTest {
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         NormalizedContent edited = new NormalizedContent(
                 "Edited title",
-                "Edited body"
+                "Edited body",
+                "Edited insight",
+                "Edited insight description"
         );
         var storedRevision = artifacts.storeNormalizedRow(
                 projectId,
@@ -348,11 +420,7 @@ class PushCsvIngestionServiceTest {
                         RunType.ROW_CORRECTION,
                         "owner-1",
                         "pushquality://source",
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        ),
+                        InputSchemaSnapshot.v2(),
                         2,
                         1,
                         "a".repeat(64),
@@ -361,9 +429,11 @@ class PushCsvIngestionServiceTest {
                 )
         );
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-1,Original title,Original body\n"
-                        + "recipient-2,Second title,Second body\n"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-1,Original insight,Original context,"
+                        + "Original title,Original body\n"
+                        + "recipient-2,Second insight,Second context,"
+                        + "Second title,Second body\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -448,7 +518,8 @@ class PushCsvIngestionServiceTest {
                 repository,
                 new PushRecipientIdentityHasher(properties)
         );
-        byte[] csv = "user_id,title,description\nsecret-user,,raw secret body\n"
+        byte[] csv = ("id,insight_title,insight_description,push_title,push_text\n"
+                + "secret-user,private insight,raw private context,,raw secret body\n")
                 .getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -495,8 +566,9 @@ class PushCsvIngestionServiceTest {
         );
         ClaimedJob claim = job(projectId, runId);
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-1,First title,First body\n"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-1,First insight,First context,"
+                        + "First title,First body\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -536,7 +608,7 @@ class PushCsvIngestionServiceTest {
                 projectId,
                 "owner-1",
                 "pushquality://source",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 rows,
                 1,
                 "a".repeat(64),
@@ -550,6 +622,8 @@ class PushCsvIngestionServiceTest {
                 .PushEvaluationContracts.CsvRow(
                 rowNumber,
                 "recipient-" + rowNumber,
+                "insight-" + rowNumber,
+                "insight-description-" + rowNumber,
                 "title-" + rowNumber,
                 "description-" + rowNumber
         );

@@ -10,10 +10,9 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationR
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
         .SelectedCorrection;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchFacts;
@@ -65,6 +64,8 @@ class PushDeterministicEvaluationServiceTest {
 
     private static final Instant STARTED_AT =
             Instant.parse("2026-07-28T05:00:00Z");
+    private static final String INSIGHT_TITLE = "Insight";
+    private static final String INSIGHT_DESCRIPTION = "Insight context";
 
     @TempDir
     Path tempDir;
@@ -87,16 +88,19 @@ class PushDeterministicEvaluationServiceTest {
         List<RowSource> sourceRows = List.of(
                 new RowSource(
                         rawRecipient,
-                        "Hello " + rawRecipient,
+                        "Hello {{customer_name}}!!",
                         "Safe first body"
                 ),
                 new RowSource(rawRecipient, "Safe second title", "Safe second body")
         );
         byte[] csv = (
-                "user_id,title,description\n"
-                        + rawRecipient + ",Hello " + rawRecipient
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + rawRecipient + "," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION + ",Hello {{customer_name}}!!"
                         + ",Safe first body\n"
-                        + rawRecipient + ",Safe second title,Safe second body\n"
+                        + rawRecipient + "," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION
+                        + ",Safe second title,Safe second body\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -111,12 +115,10 @@ class PushDeterministicEvaluationServiceTest {
                 parentRunId,
                 RunType.FULL_RESCORE,
                 "owner-1",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 2,
                 1,
                 "a".repeat(64),
-                ProviderLimitProfile.unbounded(),
-                true,
                 STARTED_AT
         );
         List<CorpusRow> corpus = corpus(
@@ -128,9 +130,6 @@ class PushDeterministicEvaluationServiceTest {
         var ruleEngine = new PushDeterministicRuleEngine(List.of(
                 new PushUnresolvedPlaceholderRule(),
                 new PushUnicodeIntegrityRule(),
-                new PushProviderHardLimitRule(),
-                new PushProviderSafeZoneRule(),
-                new PushRecipientIdLeakageRule(),
                 new PushConfirmedPiiRule(),
                 new PushSecretExposureRule(),
                 new PushPiiCandidateRule()
@@ -154,11 +153,13 @@ class PushDeterministicEvaluationServiceTest {
         assertThat(repository.evaluations).hasSize(2);
         assertThat(repository.evaluations.values())
                 .extracting(evaluation -> evaluation.decision().verdict())
-                .containsOnly(Verdict.BLOCK);
+                .containsExactlyInAnyOrder(Verdict.BLOCK, Verdict.PASS);
         assertThat(repository.evaluations.values())
                 .flatExtracting(PersistedRowEvaluation::findings)
                 .extracting(finding -> finding.ruleCode())
-                .contains("RECIPIENT_ID_EXPOSED", "DUPLICATE_RECIPIENT");
+                .contains("UNRESOLVED_PLACEHOLDER")
+                .doesNotContain("RECIPIENT_ID_EXPOSED")
+                .doesNotContain("DUPLICATE_RECIPIENT");
         assertThat(repository.evaluations.values())
                 .extracting(evaluation ->
                         evaluation.contentMeasurements().available())
@@ -245,8 +246,9 @@ class PushDeterministicEvaluationServiceTest {
         );
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-1,Сделайте это,"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-1," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION + ",Сделайте это,"
                         + "Сделайте это прямо сейчас — вы обязаны купить это.\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
@@ -268,19 +270,14 @@ class PushDeterministicEvaluationServiceTest {
                 null,
                 RunType.INITIAL,
                 "owner-1",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 1,
                 "a".repeat(64),
-                ProviderLimitProfile.unbounded(),
-                true,
                 STARTED_AT,
                 null,
                 new BatchSemanticContext(
                         UUID.randomUUID(),
-                        "PROMO",
-                        "ru-RU",
-                        "android-v1",
                         STARTED_AT.plus(Duration.ofDays(7)),
                         SemanticCachePolicy.ALLOW_REUSE,
                         versions,
@@ -375,7 +372,9 @@ class PushDeterministicEvaluationServiceTest {
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         NormalizedContent edited = new NormalizedContent(
                 "Safe corrected title",
-                "Safe corrected body"
+                "Safe corrected body",
+                INSIGHT_TITLE,
+                INSIGHT_DESCRIPTION
         );
         var storedRevision = artifacts.storeNormalizedRow(
                 projectId,
@@ -402,12 +401,10 @@ class PushDeterministicEvaluationServiceTest {
                 parentRunId,
                 RunType.ROW_CORRECTION,
                 "owner-1",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 2,
                 1,
                 "a".repeat(64),
-                ProviderLimitProfile.unbounded(),
-                true,
                 STARTED_AT,
                 correction
         );
@@ -424,9 +421,13 @@ class PushDeterministicEvaluationServiceTest {
                 )
         );
         byte[] csv = (
-                "user_id,title,description\n"
-                        + "recipient-1,{{unsafe_original}},Original body\n"
-                        + "recipient-2,Second title,Second body\n"
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + "recipient-1," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION
+                        + ",{{unsafe_original}},Original body\n"
+                        + "recipient-2," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION
+                        + ",Second title,Second body\n"
         ).getBytes(StandardCharsets.UTF_8);
         artifacts.storeSource(
                 projectId,
@@ -448,7 +449,9 @@ class PushDeterministicEvaluationServiceTest {
                 PushContentFingerprints.normalizedContentHash(
                         new NormalizedContent(
                                 second.title(),
-                                second.description()
+                                second.description(),
+                                INSIGHT_TITLE,
+                                INSIGHT_DESCRIPTION
                         )
                 )
         ));
@@ -515,23 +518,9 @@ class PushDeterministicEvaluationServiceTest {
     }
 
     @Test
-    void measuresUnicodeAndProviderPayloadLimitsWithoutApproximation() {
-        ProviderLimitProfile limits = new ProviderLimitProfile(
-                "WEB_PUSH",
-                "web-push-v1",
-                10,
-                10,
-                10,
-                10,
-                8,
-                null,
-                null,
-                3
-        );
-
+    void measuresUnicodePayloadWithoutApproximation() {
         ContentMeasurements measured = ContentMeasurements.measure(
-                new NormalizedContent("🚀", "é"),
-                limits
+                new NormalizedContent("🚀", "é")
         );
 
         assertThat(measured.titleCodePoints()).isOne();
@@ -540,8 +529,7 @@ class PushDeterministicEvaluationServiceTest {
         assertThat(measured.descriptionCodePoints()).isOne();
         assertThat(measured.descriptionGraphemes()).isOne();
         assertThat(measured.descriptionUtf8Bytes()).isEqualTo(2);
-        assertThat(measured.payloadUtf8Bytes()).isEqualTo(9);
-        assertThat(measured.providerHardLimitExceeded()).isTrue();
+        assertThat(measured.payloadUtf8Bytes()).isEqualTo(6);
     }
 
     private static List<CorpusRow> corpus(
@@ -558,7 +546,12 @@ class PushDeterministicEvaluationServiceTest {
                     rowNumber,
                     hasher.hash(context.projectId(), row.userId()),
                     PushContentFingerprints.normalizedContentHash(
-                            new NormalizedContent(row.title(), row.description())
+                            new NormalizedContent(
+                                    row.title(),
+                                    row.description(),
+                                    INSIGHT_TITLE,
+                                    INSIGHT_DESCRIPTION
+                            )
                     )
             ));
         }

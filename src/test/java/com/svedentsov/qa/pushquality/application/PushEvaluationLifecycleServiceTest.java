@@ -12,7 +12,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Delet
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Disposition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.ExpireDraft;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.RetryTechnicalFailure;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -321,6 +321,19 @@ class PushEvaluationLifecycleServiceTest {
                  642,
                  3,
                  1_500,
+                 3,
+                 400L,
+                 1_100L,
+                 1_000.0,
+                 194.5,
+                 3,
+                 1_600L,
+                 100L,
+                 300L,
+                 500L,
+                 400L,
+                 800.0,
+                 1_000.0,
                  80_000,
                  84.5,
                 com.svedentsov.qa.pushquality.domain
@@ -470,7 +483,7 @@ class PushEvaluationLifecycleServiceTest {
                 List.of("user_id", "title", "description"),
                 1,
                 20,
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 List.of()
         );
     }

@@ -16,7 +16,7 @@ import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CreatedRun
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.Request;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ColumnMapping;
+        .InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .PreflightStatus;
@@ -402,11 +402,7 @@ class PushCorrectedRunServiceTest {
                         10,
                         20,
                         List.of(),
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        ),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 UUID.randomUUID(),

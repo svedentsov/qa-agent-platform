@@ -24,7 +24,7 @@ class PushDeterministicRuleEngineTest {
         ));
 
         assertThat(engine.ruleSetVersion())
-                .isEqualTo("push-deterministic-rules-v1");
+                .isEqualTo("push-deterministic-rules-v2");
         assertThat(engine.evaluate(context()))
                 .extracting(RuleFinding::ruleCode)
                 .containsExactly("FIRST_RULE", "SECOND_RULE");

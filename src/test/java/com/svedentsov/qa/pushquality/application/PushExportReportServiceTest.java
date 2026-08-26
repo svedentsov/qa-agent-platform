@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
@@ -38,7 +38,7 @@ class PushExportReportServiceTest {
                 runId,
                 "a".repeat(64),
                 "AVAILABLE",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 totalRows,
                 1,

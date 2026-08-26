@@ -2,7 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushExportPorts
         .ExportRepository;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
@@ -85,31 +85,30 @@ class PushReactiveStreamingArchitectureTest {
 
     @Test
     void reactiveCsvParserKeepsBlockingReaderOffParallelScheduler() {
-        byte[] csv = ("user_id,title,description\r\n"
-                + "u-1,first,description one\r\n"
-                + "u-2,second,description two\r\n")
+        byte[] csv = ("id,insight_title,insight_description,push_title,push_text\r\n"
+                + "u-1,segment one,context one,first,description one\r\n"
+                + "u-2,segment two,context two,second,description two\r\n")
                 .getBytes(StandardCharsets.UTF_8);
         var parser = new ApacheCommonsPushCsvParser();
 
         StepVerifier.create(parser.rows(
                                 Flux.just(DefaultDataBufferFactory
-                                        .sharedInstance.wrap(csv)),
-                                new ColumnMapping(
-                                        "user_id",
-                                        "title",
-                                        "description"
-                                )
+                                        .sharedInstance.wrap(csv))
                         )
                         .publishOn(Schedulers.parallel(), 1))
                 .expectNext(new CsvRow(
                         1,
                         "u-1",
+                        "segment one",
+                        "context one",
                         "first",
                         "description one"
                 ))
                 .expectNext(new CsvRow(
                         2,
                         "u-2",
+                        "segment two",
+                        "context two",
                         "second",
                         "description two"
                 ))
@@ -126,7 +125,7 @@ class PushReactiveStreamingArchitectureTest {
                 runId,
                 "a".repeat(64),
                 "AVAILABLE",
-                new ColumnMapping("user_id", "title", "description"),
+                InputSchemaSnapshot.v2(),
                 1,
                 1,
                 1,

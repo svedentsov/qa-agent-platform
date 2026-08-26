@@ -5,10 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -136,12 +135,11 @@ class PushRowDetailServiceTest {
         assertThat(detail.contentVisibility())
                 .isEqualTo(DetailContentVisibility.FULL);
         assertThat(detail.content().title()).isEqualTo("Доставка сегодня");
-        assertThat(detail.maskedUserId()).isEqualTo("u-***-aaaa");
+        assertThat(detail.id()).isEqualTo("user-123");
         assertThat(detail.displayMetrics())
                 .containsKeys(
                         "titleGraphemes",
-                        "descriptionGraphemes",
-                        "appliedLimits"
+                        "descriptionGraphemes"
                 )
                 .containsEntry("recipientGroupFingerprint", null)
                 .containsEntry("exactContentGroupFingerprint", null);
@@ -405,7 +403,7 @@ class PushRowDetailServiceTest {
                 .has("modelReasoning")).isFalse();
         JsonNode expiredResponseBody = objectMapper.valueToTree(detail);
         assertThat(expiredResponseBody.toString())
-                .doesNotContain("user-123");
+                .contains("\"id\":\"user-123\"");
         assertThat(expiredResponseBody.at(
                 "/displayMetrics/toneOfVoiceReduction/"
                         + "ruleBreakdown/0/evidence/excerptRedacted"
@@ -458,6 +456,103 @@ class PushRowDetailServiceTest {
                     assertThat(action.enabled()).isTrue();
                     assertThat(action.disabledReason()).isNull();
                 });
+    }
+
+    @Test
+    void activeLatestIndividualRevisionRendersCancellationOnly() {
+        when(details.find(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID
+        )).thenReturn(Mono.just(snapshot(
+                List.of(),
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                RUN_ID,
+                EVALUATION_ID,
+                EvaluationTrigger.SAME_CONTENT,
+                RowEvaluationStatus.EVALUATING,
+                false
+        )));
+        when(artifacts.readContentRevision(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                any()
+        )).thenReturn(Mono.just(new NormalizedContent(
+                "Safe title",
+                "Safe description"
+        )));
+
+        var detail = service.revision(
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID
+        ).block();
+
+        assertThat(detail).isNotNull();
+        assertThat(detail.allowedActions())
+                .filteredOn(action -> action.code().equals(
+                        "CANCEL_ROW_EVALUATION"
+                ))
+                .singleElement()
+                .satisfies(action -> {
+                    assertThat(action.enabled()).isTrue();
+                    assertThat(action.disabledReason()).isNull();
+                });
+        assertThat(detail.allowedActions())
+                .filteredOn(action -> action.code().equals(
+                        "RETRY_TECHNICAL_FAILURE"
+                ))
+                .singleElement()
+                .satisfies(action -> assertThat(action.enabled()).isFalse());
+    }
+
+    @Test
+    void cancelledLatestIndividualRevisionCanBeReevaluated() {
+        when(details.find(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID
+        )).thenReturn(Mono.just(snapshot(
+                List.of(),
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                RUN_ID,
+                EVALUATION_ID,
+                EvaluationTrigger.SAME_CONTENT,
+                RowEvaluationStatus.CANCELLED,
+                false
+        )));
+        when(artifacts.readContentRevision(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                any()
+        )).thenReturn(Mono.just(new NormalizedContent(
+                "Safe title",
+                "Safe description"
+        )));
+
+        var detail = service.revision(
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID
+        ).block();
+
+        assertThat(detail).isNotNull();
+        assertThat(detail.allowedActions())
+                .filteredOn(action -> action.code().equals(
+                        "REEVALUATE_SAME_CONTENT"
+                ))
+                .singleElement()
+                .satisfies(action -> assertThat(action.enabled()).isTrue());
+        assertThat(detail.allowedActions())
+                .filteredOn(action -> action.code().equals(
+                        "CANCEL_ROW_EVALUATION"
+                ))
+                .singleElement()
+                .satisfies(action -> assertThat(action.enabled()).isFalse());
     }
 
     @Test
@@ -644,23 +739,9 @@ class PushRowDetailServiceTest {
                 CacheStatus.BYPASSED,
                 null,
                 17,
+                "user-123",
                 "a".repeat(64),
                 "c".repeat(64),
-                "ANDROID",
-                "FCM",
-                "android-v1",
-                new ProviderLimitProfile(
-                        "FCM",
-                        "android-v1",
-                        65,
-                        240,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        0
-                ),
                 sourceState,
                 contentVisibility,
                 evaluationStatus == RowEvaluationStatus.FAILED
@@ -771,11 +852,7 @@ class PushRowDetailServiceTest {
                         1,
                         20,
                         List.of(),
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        ),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 UUID.randomUUID(),

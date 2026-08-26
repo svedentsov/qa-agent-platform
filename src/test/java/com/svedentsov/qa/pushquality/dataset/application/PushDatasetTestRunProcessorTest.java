@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +94,64 @@ class PushDatasetTestRunProcessorTest {
         });
         assertThat(command.getValue().metrics().evaluators().get("READABILITY")
             .scoreMeanAbsoluteError()).isZero();
+    }
+
+    @Test
+    void exactRunFailsClosedWhenOperationalOutputVersionDoesNotMatchBinding() {
+        UUID projectId = UUID.randomUUID();
+        UUID datasetId = UUID.randomUUID();
+        UUID revisionId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        UUID operationalId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        UUID expectedVersion = UUID.randomUUID();
+        TestRun run = run(projectId, datasetId, revisionId, runId, operationalId);
+        RevisionItemSnapshot item = new RevisionItemSnapshot(
+            itemId, 1, 1, "Push",
+            new PushInput("Title", "Body", "ru-RU", "ANDROID", "PROMO"),
+            new Oracle(Decision.PASS, Map.of(
+                "READABILITY", new EvaluatorExpectation(
+                    Decision.PASS, null, null, List.of()
+                )
+            )),
+            LabelStatus.ADJUDICATED
+        );
+        OperationalItemResult result = new OperationalItemResult(
+            1, itemId, "PASS", "COMPLETED",
+            List.of(new EvaluatorOutput(
+                "READABILITY", UUID.randomUUID(), 7, "COMPLETED",
+                "COMPLIANT", null, null, List.of()
+            )), null, NOW
+        );
+        ExactEvaluatorBinding binding = new ExactEvaluatorBinding(
+            runId, projectId, datasetId, revisionId, "READABILITY",
+            expectedVersion, 7, "b".repeat(64), "c".repeat(64),
+            "d".repeat(64), NOW.minusSeconds(30)
+        );
+        when(port.loadOperationalRun(operationalId)).thenReturn(Mono.just(
+            new OperationalRunSnapshot(
+                operationalId, "COMPLETED", null, 1, 1, NOW
+            )
+        ));
+        when(port.loadRevisionItems(revisionId)).thenReturn(Flux.just(item));
+        when(port.loadOperationalItems(operationalId)).thenReturn(Flux.just(result));
+        when(port.findExactBinding(projectId, runId)).thenReturn(Mono.just(binding));
+        when(port.failRun(any(), any(), anyLong(), any(), any()))
+            .thenReturn(Mono.just(run));
+
+        PushDatasetTestRunProcessor processor = new PushDatasetTestRunProcessor(
+            port, new PushDatasetQualityCalculator(),
+            Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+
+        StepVerifier.create(processor.process(run))
+            .expectNext(true)
+            .verifyComplete();
+
+        verify(port).failRun(
+            eq(projectId), eq(runId), eq(run.revision()),
+            eq("PUSH_DATASET_EXACT_EVALUATOR_VERSION_MISMATCH"), eq(NOW)
+        );
     }
 
     private static TestRun run(

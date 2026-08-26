@@ -8,7 +8,7 @@ import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
         .Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ColumnMapping;
+        .InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
@@ -157,8 +157,7 @@ class PushSourceRowSummaryServiceTest {
         assertThat(result.summaries()).hasSize(200);
         assertThat(result.summaries())
                 .allSatisfy(summary -> {
-                    assertThat(summary.maskedUserId())
-                            .startsWith("u-***-");
+                    assertThat(summary.id()).startsWith("user-");
                     assertThat(summary.content()).isNotNull();
                     assertThat(summary.content().title())
                             .isEqualTo(CONTENT.title());
@@ -242,10 +241,10 @@ class PushSourceRowSummaryServiceTest {
     }
 
     @Test
-    void appliesDetailMaskingFallbackAndSkipsExpiredArtifacts() {
+    void keepsSensitiveFindingContentVisibleAndSkipsExpiredArtifacts() {
         RowsPage page = page(3);
-        RowItem titleMasked = page.items().get(0);
-        RowItem fallbackMasked = page.items().get(1);
+        RowItem sensitiveTitle = page.items().get(0);
+        RowItem sensitiveFallback = page.items().get(1);
         RowItem expired = page.items().get(2);
         when(summaries.find(
                 eq(PROJECT_ID),
@@ -254,16 +253,16 @@ class PushSourceRowSummaryServiceTest {
                 eq(WATERMARK)
         )).thenReturn(Mono.just(List.of(
                 stored(
-                        titleMasked.rowId(),
-                        titleMasked.latestRowEvaluationId(),
+                        sensitiveTitle.rowId(),
+                        sensitiveTitle.latestRowEvaluationId(),
                         SourceState.AVAILABLE,
                         ContentVisibility.AVAILABLE,
                         true,
                         Set.of(ContentField.TITLE)
                 ),
                 stored(
-                        fallbackMasked.rowId(),
-                        fallbackMasked.latestRowEvaluationId(),
+                        sensitiveFallback.rowId(),
+                        sensitiveFallback.latestRowEvaluationId(),
                         SourceState.AVAILABLE,
                         ContentVisibility.AVAILABLE,
                         true,
@@ -319,6 +318,7 @@ class PushSourceRowSummaryServiceTest {
         )).thenReturn(Mono.just(List.of(new StoredSourceRowSummary(
                 row.rowId(),
                 null,
+                "user-1",
                 "a".repeat(64),
                 SourceState.AVAILABLE,
                 ContentVisibility.AVAILABLE,
@@ -394,6 +394,7 @@ class PushSourceRowSummaryServiceTest {
         return new StoredSourceRowSummary(
                 rowId,
                 evaluationId,
+                "user-" + rowId.getLeastSignificantBits(),
                 "%064x".formatted(rowId.getLeastSignificantBits()),
                 sourceState,
                 visibility,
@@ -420,11 +421,7 @@ class PushSourceRowSummaryServiceTest {
                         200,
                         20,
                         List.of(),
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        ),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 UUID.randomUUID(),
