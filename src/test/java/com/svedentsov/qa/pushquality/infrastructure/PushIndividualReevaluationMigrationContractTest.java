@@ -17,6 +17,14 @@ class PushIndividualReevaluationMigrationContractTest {
             "src/main/resources/db/migration/"
                     + "V482__Create_push_individual_reevaluation_work.sql"
     );
+    private static final Path CANCELLATION_MIGRATION = Path.of(
+            "src/main/resources/db/migration/"
+                    + "V634__Add_cancellable_push_row_evaluations.sql"
+    );
+    private static final Path CANCELLATION_AUDIT_MIGRATION = Path.of(
+            "src/main/resources/db/migration/"
+                    + "V635__Register_push_row_evaluation_cancellation_audit.sql"
+    );
 
     @Test
     void migrationAddsRevisionSpecificImmutableRequestAndDisplayFacts()
@@ -117,5 +125,37 @@ class PushIndividualReevaluationMigrationContractTest {
                         + "reasoning|chain_of_thought|raw_idempotency_key)\\s+"
         );
         assertThat(prohibitedColumn.matcher(ddl).find()).isFalse();
+    }
+
+    @Test
+    void cancellationMigrationKeepsCancellationCommandAndJobFenced()
+            throws IOException {
+        String ddl = Files.readString(CANCELLATION_MIGRATION);
+
+        assertThat(ddl)
+                .contains("'CREATE', 'TECHNICAL_RETRY', 'CANCEL'")
+                .contains("command_type = 'CANCEL'")
+                .contains("result_evaluation_status = 'CANCELLED'")
+                .contains("'COMPLETED', 'FAILED', 'CANCELLED'")
+                .contains("NEW.last_command_id")
+                .contains("command.id = NEW.last_command_id")
+                .contains("command.row_evaluation_id = OLD.row_evaluation_id")
+                .contains("NEW.version <> OLD.version + 1")
+                .contains("ROW_EVALUATION_CANCEL");
+    }
+
+    @Test
+    void cancellationAuditMigrationRegistersBothClosedSourceContracts()
+            throws IOException {
+        String ddl = Files.readString(CANCELLATION_AUDIT_MIGRATION);
+
+        assertThat(ddl)
+                .contains("pushquality.row_evaluation.cancelled")
+                .contains("push_row_evaluation_command")
+                .contains(":ROW_EVALUATION_CANCELLED$")
+                .contains("ck_audit_source_expectation_contract")
+                .contains("ck_audit_runtime_receipt_contract")
+                .contains("VALIDATE CONSTRAINT")
+                .contains("source_sequence = 0");
     }
 }

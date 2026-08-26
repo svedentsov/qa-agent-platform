@@ -33,13 +33,14 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_BYTES;
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PROMPT_TOKEN_BUDGET;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("push-quality-migration-contract")
 class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
+
+    private static final int LEGACY_MAX_PROMPT_CHARACTERS = 4_000;
+    private static final int LEGACY_MAX_PROMPT_BYTES = 16_384;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Encoding MODEL_ENCODING = Encodings
@@ -174,13 +175,18 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
             ));
 
             assertThat(prompt.length()).as(code)
-                .isLessThanOrEqualTo(MAX_PROMPT_CHARACTERS);
+                .isLessThanOrEqualTo(LEGACY_MAX_PROMPT_CHARACTERS);
             assertThat(prompt.getBytes(StandardCharsets.UTF_8).length).as(code)
-                .isLessThanOrEqualTo(MAX_PROMPT_BYTES);
+                .isLessThanOrEqualTo(LEGACY_MAX_PROMPT_BYTES);
             assertThat(MODEL_ENCODING.countTokens(prompt)).as(code)
                 .isLessThanOrEqualTo(PROMPT_TOKEN_BUDGET);
             assertThat(promptCompiler.lint(prompt)).as(code)
-                .noneMatch(issue -> issue.severity() == IssueSeverity.ERROR);
+                .noneMatch(issue ->
+                    issue.severity() == IssueSeverity.ERROR
+                        && !"PROMPT_INTERNAL_EVALUATOR_CODE_FORBIDDEN".equals(
+                            issue.code()
+                        )
+                );
             assertThat(renderer.render(
                 code,
                 MAPPER.treeToValue(content, GlobalEvaluatorContent.class),

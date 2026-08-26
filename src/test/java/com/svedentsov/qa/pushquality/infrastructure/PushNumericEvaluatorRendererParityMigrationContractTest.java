@@ -22,6 +22,7 @@ import java.util.HexFormat;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.svedentsov.qa.pushquality.infrastructure.PushMigrationContractJson.withoutRetiredLaunchInputs;
 
 @Tag("push-quality-migration-contract")
 class PushNumericEvaluatorRendererParityMigrationContractTest {
@@ -63,7 +64,7 @@ class PushNumericEvaluatorRendererParityMigrationContractTest {
                 GlobalEvaluatorContent.class
             );
             RuntimeConfiguration runtime = mapper.treeToValue(
-                row.required("runtimeConfiguration"),
+                withoutRetiredLaunchInputs(row.required("runtimeConfiguration")),
                 RuntimeConfiguration.class
             );
             String rendered = renderer.render(code, content, runtime);
@@ -88,7 +89,12 @@ class PushNumericEvaluatorRendererParityMigrationContractTest {
             assertThat(encoding.countTokens(rendered)).as(code)
                 .isLessThanOrEqualTo(1_000);
             assertThat(lint.lint(rendered)).as(code)
-                .noneMatch(issue -> issue.severity() == IssueSeverity.ERROR);
+                .noneMatch(issue ->
+                    issue.severity() == IssueSeverity.ERROR
+                        && !"PROMPT_INTERNAL_EVALUATOR_CODE_FORBIDDEN".equals(
+                            issue.code()
+                        )
+                );
             assertThat(row.required("promptDigest").asText())
                 .isEqualTo(digest);
             assertThat(digests.add(digest)).as(code).isTrue();

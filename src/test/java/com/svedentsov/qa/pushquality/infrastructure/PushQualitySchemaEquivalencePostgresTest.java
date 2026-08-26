@@ -73,6 +73,8 @@ class PushQualitySchemaEquivalencePostgresTest {
             PushQualityMigrationPostgresTest.createAuditBaseline(statement);
             PushQualityMigrationTestSupport
                     .createChatSourceBindingBaseline(statement);
+            PushQualityMigrationTestSupport
+                    .createIamAuditV466Baseline(statement);
         }
         Flyway upgraded = flyway(UPGRADED_DATABASE, "466");
         upgraded.baseline();
@@ -102,6 +104,25 @@ class PushQualitySchemaEquivalencePostgresTest {
                 .as("V1-to-head and supported V466-to-head Push schemas")
                 .isNotEmpty()
                 .containsExactlyElementsOf(upgradedSchema);
+        assertFunctionSignature(
+                freshSchema, "guard_push_evaluator_quality_slot_update"
+        );
+        assertFunctionSignature(
+                freshSchema, "validate_push_evaluator_quality_ready"
+        );
+        assertFunctionSignature(
+                freshSchema,
+                "reserve_push_evaluator_quality_shared_call_v753",
+                "p_project_id uuid, p_run_id uuid, p_semantic_batch_id uuid, "
+                        + "p_attempt_id uuid, p_evaluator_codes text[]"
+        );
+        assertFunctionSignature(
+                freshSchema,
+                "record_push_evaluator_quality_shared_call_v753",
+                "p_project_id uuid, p_run_id uuid, p_semantic_batch_id uuid, "
+                        + "p_attempt_id uuid, p_evaluator_codes text[], "
+                        + "p_currency character"
+        );
     }
 
     @Test
@@ -115,6 +136,89 @@ class PushQualitySchemaEquivalencePostgresTest {
         assertThat(freshRuntimePrivileges)
                 .as("qa_runtime Push table privileges")
                 .containsExactlyElementsOf(upgradedRuntimePrivileges);
+        assertDeniedRuntimeFunction(
+                freshRuntimePrivileges,
+                "guard_push_evaluator_quality_slot_update"
+        );
+        assertDeniedRuntimeFunction(
+                freshRuntimePrivileges,
+                "validate_push_evaluator_quality_ready"
+        );
+        assertAllowedRuntimeFunction(
+                freshRuntimePrivileges,
+                "reserve_push_evaluator_quality_shared_call_v753",
+                "p_project_id uuid, p_run_id uuid, p_semantic_batch_id uuid, "
+                        + "p_attempt_id uuid, p_evaluator_codes text[]"
+        );
+        assertAllowedRuntimeFunction(
+                freshRuntimePrivileges,
+                "record_push_evaluator_quality_shared_call_v753",
+                "p_project_id uuid, p_run_id uuid, p_semantic_batch_id uuid, "
+                        + "p_attempt_id uuid, p_evaluator_codes text[], "
+                        + "p_currency character"
+        );
+    }
+
+    private static void assertFunctionSignature(
+            List<String> signatures,
+            String functionName
+    ) {
+        assertThat(signatures.stream().anyMatch(signature ->
+                signature.startsWith("function|" + functionName + "|")
+        ))
+                .as("schema signature for %s", functionName)
+                .isTrue();
+    }
+
+    private static void assertFunctionSignature(
+            List<String> signatures,
+            String functionName,
+            String identityArguments
+    ) {
+        assertThat(signatures.stream().anyMatch(signature ->
+                signature.startsWith(
+                        "function|" + functionName + "|" + identityArguments + "|"
+                )
+        ))
+                .as("exact schema signature for %s", functionName)
+                .isTrue();
+    }
+
+    private static void assertDeniedRuntimeFunction(
+            List<String> signatures,
+            String functionName
+    ) {
+        assertThat(signatures.stream().anyMatch(signature ->
+                signature.startsWith(
+                        "routine-effective|" + functionName + "|"
+                ) && (
+                        signature.endsWith("|false")
+                                || signature.endsWith("|f")
+                )
+        ))
+                .as("qa_runtime must not execute trigger function %s", functionName)
+                .isTrue();
+    }
+
+    private static void assertAllowedRuntimeFunction(
+            List<String> signatures,
+            String functionName,
+            String identityArguments
+    ) {
+        assertThat(signatures)
+                .as("explicit qa_runtime grant for %s", functionName)
+                .contains("routine|" + functionName + "|EXECUTE|NO");
+        assertThat(signatures.stream().anyMatch(signature ->
+                signature.equals(
+                        "routine-effective|" + functionName + "|"
+                                + identityArguments + "|true"
+                ) || signature.equals(
+                        "routine-effective|" + functionName + "|"
+                                + identityArguments + "|t"
+                )
+        ))
+                .as("qa_runtime must execute %s with its exact signature", functionName)
+                .isTrue();
     }
 
     private static Flyway flyway(String database, String baselineVersion) {
@@ -147,7 +251,10 @@ class PushQualitySchemaEquivalencePostgresTest {
                            FROM pg_class c
                            JOIN pg_namespace n ON n.oid = c.relnamespace
                           WHERE n.nspname = 'public'
-                            AND c.relname LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                c.relname LIKE 'push\\_%' ESCAPE '\\'
+                                OR c.relname = 'project_memberships'
+                            )
                             AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
                          UNION ALL
                          SELECT concat_ws('|',
@@ -157,7 +264,10 @@ class PushQualitySchemaEquivalencePostgresTest {
                                     is_nullable, coalesce(column_default, ''))
                            FROM information_schema.columns
                           WHERE table_schema = 'public'
-                            AND table_name LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                table_name LIKE 'push\\_%' ESCAPE '\\'
+                                OR table_name = 'project_memberships'
+                            )
                          UNION ALL
                          SELECT concat_ws('|',
                                     'constraint', relation.relname,
@@ -172,13 +282,19 @@ class PushQualitySchemaEquivalencePostgresTest {
                            JOIN pg_namespace namespace
                              ON namespace.oid = relation.relnamespace
                           WHERE namespace.nspname = 'public'
-                            AND relation.relname LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                relation.relname LIKE 'push\\_%' ESCAPE '\\'
+                                OR relation.relname = 'project_memberships'
+                            )
                          UNION ALL
                          SELECT concat_ws('|',
                                     'index', tablename, indexname, indexdef)
                            FROM pg_indexes
                           WHERE schemaname = 'public'
-                            AND tablename LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                tablename LIKE 'push\\_%' ESCAPE '\\'
+                                OR tablename = 'project_memberships'
+                            )
                          UNION ALL
                          SELECT concat_ws('|',
                                     'trigger', relation.relname,
@@ -190,8 +306,89 @@ class PushQualitySchemaEquivalencePostgresTest {
                            JOIN pg_namespace namespace
                              ON namespace.oid = relation.relnamespace
                           WHERE namespace.nspname = 'public'
-                            AND relation.relname LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                relation.relname LIKE 'push\\_%' ESCAPE '\\'
+                                OR relation.relname = 'project_memberships'
+                                OR (
+                                    relation.relname =
+                                        'iam_security_audit_events'
+                                    AND trigger_row.tgname =
+                                        'trg_audit_expect_iam_security_event'
+                                )
+                            )
                             AND NOT trigger_row.tgisinternal
+                         UNION ALL
+                         SELECT concat_ws('|',
+                                    'function', procedure_row.proname,
+                                    pg_get_function_identity_arguments(
+                                        procedure_row.oid
+                                    ),
+                                    pg_get_functiondef(procedure_row.oid))
+                           FROM pg_proc procedure_row
+                           JOIN pg_namespace namespace
+                             ON namespace.oid = procedure_row.pronamespace
+                          WHERE namespace.nspname = 'public'
+                            AND procedure_row.proname IN (
+                                'validate_project_membership_target',
+                                'guard_project_membership_update',
+                                'reject_project_membership_delete',
+                                'iam_bump_project_membership_security_version',
+                                'audit_expect_iam_security_event',
+                                'audit_register_source_expectation',
+                                'reconcile_application_security_definer_privileges_v527',
+                                'reconcile_application_security_definer_privileges',
+                                'validate_push_evaluator_quality_annotation_pilot_insert',
+                                'validate_push_evaluator_quality_annotation_pilot_slot_insert',
+                                'guard_push_evaluator_quality_annotation_pilot_update',
+                                'guard_push_evaluator_quality_annotation_pilot_slot_update',
+                                'guard_push_quality_annotation_pilot_retention_update',
+                                'guard_push_quality_annotation_batch_pilot_binding',
+                                'guard_push_evaluator_quality_rate_card_interval',
+                                'guard_push_evaluator_quality_rate_card_mutation',
+                                'rotate_push_evaluator_quality_rate_card',
+                                'validate_push_semantic_attempt_evaluator_identity_v753',
+                                'validate_push_evaluator_quality_attempt_member',
+                                 'check_push_evaluator_quality_attempt_members',
+                                 'reserve_push_evaluator_quality_configurable_member',
+                                 'reserve_push_evaluator_quality_shared_call_v753',
+                                 'validate_push_semantic_exchange_membership_v753',
+                                 'validate_push_evaluator_quality_attempt_attribution',
+                                 'check_push_evaluator_quality_attempt_attributions',
+                                 'record_push_evaluator_quality_shared_call_v753',
+                                'push_evaluator_quality_comparison_release_eligible',
+                                'guard_push_evaluator_quality_policy_task_type',
+                                'guard_push_quality_revision_contamination_state',
+                                'validate_push_evaluator_quality_contamination_event',
+                                'reject_push_evaluator_quality_contamination_event_mutation',
+                                 'validate_push_evaluator_quality_decision',
+                                 'validate_push_evaluator_quality_slot_insert',
+                                 'guard_push_evaluator_quality_slot_update',
+                                 'validate_push_evaluator_quality_ready',
+                                 'guard_push_quality_annotation_batch_update',
+                                'check_push_evaluator_quality_revoke_atomicity'
+                            )
+                         UNION ALL
+                         SELECT concat_ws('|',
+                                    'membership-audit-contract',
+                                    position(
+                                        'access.project.membership_granted'
+                                        IN pg_get_expr(
+                                            contract.conbin,
+                                            contract.conrelid
+                                        )
+                                    ) > 0,
+                                    position(
+                                        'access.project.membership_revoked'
+                                        IN pg_get_expr(
+                                            contract.conbin,
+                                            contract.conrelid
+                                        )
+                                    ) > 0)
+                           FROM pg_constraint contract
+                          WHERE contract.conrelid =
+                                    'public.audit_source_expectations'::regclass
+                            AND contract.conname =
+                                    'ck_audit_source_expectation_contract'
                        ) schema_objects
                       ORDER BY signature
                      """)) {
@@ -215,7 +412,10 @@ class PushQualitySchemaEquivalencePostgresTest {
                                     privilege_type, is_grantable) AS signature
                            FROM information_schema.role_table_grants
                           WHERE table_schema = 'public'
-                            AND table_name LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                table_name LIKE 'push\\_%' ESCAPE '\\'
+                                OR table_name = 'project_memberships'
+                            )
                             AND grantee = 'qa_runtime'
                          UNION ALL
                          SELECT concat_ws('|',
@@ -223,8 +423,107 @@ class PushQualitySchemaEquivalencePostgresTest {
                                     privilege_type, is_grantable) AS signature
                            FROM information_schema.column_privileges
                           WHERE table_schema = 'public'
-                            AND table_name LIKE 'push\\_%' ESCAPE '\\'
+                            AND (
+                                table_name LIKE 'push\\_%' ESCAPE '\\'
+                                OR table_name = 'project_memberships'
+                            )
                             AND grantee = 'qa_runtime'
+                         UNION ALL
+                         SELECT concat_ws('|',
+                                    'routine', routine_name,
+                                    privilege_type, is_grantable) AS signature
+                           FROM information_schema.role_routine_grants
+                          WHERE routine_schema = 'public'
+                            AND grantee = 'qa_runtime'
+                            AND routine_name IN (
+                                'validate_project_membership_target',
+                                'guard_project_membership_update',
+                                'reject_project_membership_delete',
+                                'iam_bump_project_membership_security_version',
+                                'audit_expect_iam_security_event',
+                                'audit_register_source_expectation',
+                                'validate_push_evaluator_quality_annotation_pilot_insert',
+                                'validate_push_evaluator_quality_annotation_pilot_slot_insert',
+                                'guard_push_evaluator_quality_annotation_pilot_update',
+                                'guard_push_evaluator_quality_annotation_pilot_slot_update',
+                                'guard_push_quality_annotation_pilot_retention_update',
+                                'guard_push_quality_annotation_batch_pilot_binding',
+                                'guard_push_evaluator_quality_rate_card_interval',
+                                'guard_push_evaluator_quality_rate_card_mutation',
+                                'rotate_push_evaluator_quality_rate_card',
+                                'validate_push_semantic_attempt_evaluator_identity_v753',
+                                'validate_push_evaluator_quality_attempt_member',
+                                 'check_push_evaluator_quality_attempt_members',
+                                 'reserve_push_evaluator_quality_configurable_member',
+                                 'reserve_push_evaluator_quality_shared_call_v753',
+                                 'validate_push_semantic_exchange_membership_v753',
+                                 'validate_push_evaluator_quality_attempt_attribution',
+                                 'check_push_evaluator_quality_attempt_attributions',
+                                 'record_push_evaluator_quality_shared_call_v753',
+                                'push_evaluator_quality_comparison_release_eligible',
+                                'guard_push_evaluator_quality_policy_task_type',
+                                'guard_push_quality_revision_contamination_state',
+                                'validate_push_evaluator_quality_contamination_event',
+                                'reject_push_evaluator_quality_contamination_event_mutation',
+                                 'validate_push_evaluator_quality_decision',
+                                 'validate_push_evaluator_quality_slot_insert',
+                                 'guard_push_evaluator_quality_slot_update',
+                                 'validate_push_evaluator_quality_ready',
+                                 'guard_push_quality_annotation_batch_update',
+                                'check_push_evaluator_quality_revoke_atomicity'
+                            )
+                         UNION ALL
+                         SELECT concat_ws('|',
+                                    'routine-effective',
+                                    procedure_row.proname,
+                                    pg_get_function_identity_arguments(
+                                        procedure_row.oid
+                                    ),
+                                    has_function_privilege(
+                                        'qa_runtime', procedure_row.oid,
+                                        'EXECUTE'
+                                    )) AS signature
+                           FROM pg_proc procedure_row
+                           JOIN pg_namespace namespace
+                             ON namespace.oid = procedure_row.pronamespace
+                          WHERE namespace.nspname = 'public'
+                            AND procedure_row.proname IN (
+                                'validate_project_membership_target',
+                                'guard_project_membership_update',
+                                'reject_project_membership_delete',
+                                'iam_bump_project_membership_security_version',
+                                'audit_expect_iam_security_event',
+                                'audit_register_source_expectation',
+                                'validate_push_evaluator_quality_annotation_pilot_insert',
+                                'validate_push_evaluator_quality_annotation_pilot_slot_insert',
+                                'guard_push_evaluator_quality_annotation_pilot_update',
+                                'guard_push_evaluator_quality_annotation_pilot_slot_update',
+                                'guard_push_quality_annotation_pilot_retention_update',
+                                'guard_push_quality_annotation_batch_pilot_binding',
+                                'guard_push_evaluator_quality_rate_card_interval',
+                                'guard_push_evaluator_quality_rate_card_mutation',
+                                'rotate_push_evaluator_quality_rate_card',
+                                'validate_push_semantic_attempt_evaluator_identity_v753',
+                                'validate_push_evaluator_quality_attempt_member',
+                                 'check_push_evaluator_quality_attempt_members',
+                                 'reserve_push_evaluator_quality_configurable_member',
+                                 'reserve_push_evaluator_quality_shared_call_v753',
+                                 'validate_push_semantic_exchange_membership_v753',
+                                 'validate_push_evaluator_quality_attempt_attribution',
+                                 'check_push_evaluator_quality_attempt_attributions',
+                                 'record_push_evaluator_quality_shared_call_v753',
+                                'push_evaluator_quality_comparison_release_eligible',
+                                'guard_push_evaluator_quality_policy_task_type',
+                                'guard_push_quality_revision_contamination_state',
+                                'validate_push_evaluator_quality_contamination_event',
+                                'reject_push_evaluator_quality_contamination_event_mutation',
+                                 'validate_push_evaluator_quality_decision',
+                                 'validate_push_evaluator_quality_slot_insert',
+                                 'guard_push_evaluator_quality_slot_update',
+                                 'validate_push_evaluator_quality_ready',
+                                 'guard_push_quality_annotation_batch_update',
+                                'check_push_evaluator_quality_revoke_atomicity'
+                            )
                        ) runtime_acl
                       ORDER BY signature
                      """)) {

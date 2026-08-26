@@ -24,6 +24,22 @@ class PushDeterministicGlobalEvaluatorMigrationContractTest {
         "src/main/resources/db/migration/"
             + "V612__Allow_continuous_deterministic_length_scoring.sql"
     );
+    private static final Path EDITORIAL_ALGORITHMS = Path.of(
+        "src/main/resources/db/migration/"
+            + "V615__Allow_editorial_deterministic_fraction_scoring.sql"
+    );
+    private static final Path POLICY_CUTOVER = Path.of(
+        "src/main/resources/db/migration/"
+            + "V616__Retire_two_editorial_scores_to_policy.sql"
+    );
+    private static final Path CONTINUOUS_ENDPOINT_GUIDANCE = Path.of(
+        "src/main/resources/db/migration/"
+            + "V617__Allow_endpoint_guidance_for_continuous_evaluator_scales.sql"
+    );
+    private static final Path PUNCTUATION_SPACING = Path.of(
+        "src/main/resources/db/migration/"
+            + "V619__Allow_punctuation_spacing_fraction_scoring.sql"
+    );
 
     @Test
     void allowsOnlyVersionedNumericLlmOrTrustedDeterministicRuntime()
@@ -86,6 +102,68 @@ class PushDeterministicGlobalEvaluatorMigrationContractTest {
             .contains("mode <> 'CONTINUOUS'")
             .contains("ELSIF mode <> 'BINARY'")
             .contains("ineligible global evaluator runtime survived V612")
+            .doesNotContain("UPDATE push_evaluator_template_versions")
+            .doesNotContain("DELETE FROM push_evaluator_template_versions")
+            .doesNotContain("CASCADE");
+    }
+
+    @Test
+    void allowsOnlyReviewedNumericV2EditorialAlgorithms()
+        throws IOException {
+        String sql = Files.readString(EDITORIAL_ALGORITHMS);
+
+        assertThat(sql)
+            .contains("REFERENCE_CANONICAL_VALUE_FRACTION")
+            .contains("TYPOGRAPHIC_QUOTES_FRACTION")
+            .contains("MONEY_FORMAT_FRACTION")
+            .contains("ELSIF mode <> 'CONTINUOUS'")
+            .contains("ineligible global evaluator runtime survived V615")
+            .doesNotContain("UPDATE push_evaluator_template_versions")
+            .doesNotContain("DELETE FROM push_evaluator_template_versions")
+            .doesNotContain("CASCADE");
+    }
+
+    @Test
+    void retiresOnlyTheTwoPolicySignalsWithoutDeletingHistory()
+        throws IOException {
+        String sql = Files.readString(POLICY_CUTOVER);
+
+        assertThat(sql)
+            .contains("TOV_CRM_NUMBER_EXCEPTION")
+            .contains("TOV_CULTURAL_REFERENCE_FREQUENCY")
+            .contains("SET lifecycle_state = 'DRAFT'")
+            .contains("DISABLE TRIGGER trg_push_evaluator_template_definitions_guarded")
+            .contains("ENABLE TRIGGER trg_push_evaluator_template_definitions_guarded")
+            .contains("E13 policy-only codes remain selectable")
+            .doesNotContain("DELETE FROM")
+            .doesNotContain("CASCADE");
+    }
+
+    @Test
+    void continuousScalesUseEndpointGuidanceInsteadOfAHiddenValueGrid()
+        throws IOException {
+        String sql = Files.readString(CONTINUOUS_ENDPOINT_GUIDANCE);
+
+        assertThat(sql)
+            .contains("scale -> 'allowedValues' = '[]'::jsonb")
+            .contains("jsonb_array_length(scale -> 'anchors') >= 2")
+            .contains("scale #> '{anchors,0,value}' = '0'::jsonb")
+            .contains("(jsonb_array_length(scale -> 'anchors') - 1)::TEXT")
+            .doesNotContain("jsonb_array_length(scale -> 'anchors') >= 3")
+            .doesNotContain("UPDATE push_evaluator_template_versions")
+            .doesNotContain("DELETE FROM push_evaluator_template_versions")
+            .doesNotContain("CASCADE");
+    }
+
+    @Test
+    void allowsReviewedPunctuationSpacingAsAContinuousDeterministicFraction()
+        throws IOException {
+        String sql = Files.readString(PUNCTUATION_SPACING);
+
+        assertThat(sql)
+            .contains("PUNCTUATION_SPACING_FRACTION")
+            .contains("ELSIF mode <> 'CONTINUOUS'")
+            .contains("ineligible global evaluator runtime survived V619")
             .doesNotContain("UPDATE push_evaluator_template_versions")
             .doesNotContain("DELETE FROM push_evaluator_template_versions")
             .doesNotContain("CASCADE");

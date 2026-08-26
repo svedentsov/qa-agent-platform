@@ -1,10 +1,15 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationVersion;
+import org.flywaydb.core.api.configuration.ClassicConfiguration;
 import org.flywaydb.core.api.output.MigrateResult;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,17 +18,133 @@ public final class PushQualityMigrationTestSupport {
     private PushQualityMigrationTestSupport() {
     }
 
+    public static void truncateFixtureGraphWithV753LineageReset(
+            Statement statement,
+            String truncateSql
+    ) throws SQLException {
+        statement.execute("""
+                ALTER TABLE push_evaluator_quality_attempt_members
+                    DISABLE TRIGGER
+                    trg_push_evaluator_quality_attempt_member_no_truncate
+                """);
+        statement.execute("""
+                ALTER TABLE push_evaluator_quality_attempt_attributions
+                    DISABLE TRIGGER
+                    trg_push_evaluator_quality_attempt_attribution_no_truncate
+                """);
+        try {
+            statement.execute(truncateSql);
+        } finally {
+            try {
+                statement.execute("""
+                        ALTER TABLE push_evaluator_quality_attempt_attributions
+                            ENABLE TRIGGER
+                            trg_push_evaluator_quality_attempt_attribution_no_truncate
+                        """);
+            } finally {
+                statement.execute("""
+                        ALTER TABLE push_evaluator_quality_attempt_members
+                            ENABLE TRIGGER
+                            trg_push_evaluator_quality_attempt_member_no_truncate
+                        """);
+            }
+        }
+    }
+
     public static int migrateAllPending(Flyway flyway) {
-        int pending = flyway.info().pending().length;
+        MigrationInfo[] pendingMigrations = flyway.info().pending();
+        int pending = pendingMigrations.length;
         assertThat(pending)
                 .as("the selected migration path must contain pending changes")
                 .isPositive();
+
+        if (MigrationVersion.LATEST.equals(
+                flyway.getConfiguration().getTarget()
+        ) && Arrays.stream(pendingMigrations).anyMatch(info ->
+                MigrationVersion.fromVersion("638").equals(
+                        info.getVersion()
+                ))) {
+            return migrateCatalogWithExternalPublicationHistory(
+                    flyway,
+                    pending
+            );
+        }
 
         MigrateResult result = flyway.migrate();
         assertThat(result.migrationsExecuted)
                 .as("Flyway must execute every dynamically discovered migration")
                 .isEqualTo(pending);
         return pending;
+    }
+
+    private static int migrateCatalogWithExternalPublicationHistory(
+            Flyway flyway,
+            int pending
+    ) {
+        int executed = migrateTo(flyway, "637");
+        withStatement(flyway, statement ->
+                PushQualityMigrationPostgresTest
+                        .insertExternallyPublishedGlobalEvaluatorBases(
+                                statement
+                        ));
+
+        executed += migrateTo(flyway, "642");
+        withStatement(flyway, statement -> {
+            PushQualityMigrationPostgresTest
+                    .normalizeExternalCatalogPublicationTimes(statement);
+            PushQualityMigrationPostgresTest
+                    .insertExternallyPublishedCurrentVersions(statement);
+        });
+
+        executed += migrateTo(flyway, "656");
+        withStatement(flyway, statement ->
+                PushQualityMigrationPostgresTest
+                        .insertExternallyCompactedUserBenefitVersion(
+                                statement
+                        ));
+
+        MigrateResult result = flyway.migrate();
+        executed += result.migrationsExecuted;
+        assertThat(result.success)
+                .as("the final migration stage must succeed")
+                .isTrue();
+        assertThat(executed)
+                .as("Flyway must execute every dynamically discovered migration")
+                .isEqualTo(pending);
+        return executed;
+    }
+
+    private static int migrateTo(Flyway source, String target) {
+        ClassicConfiguration configuration = new ClassicConfiguration(
+                source.getConfiguration()
+        );
+        configuration.setTarget(MigrationVersion.fromVersion(target));
+        MigrateResult result = new Flyway(configuration).migrate();
+        assertThat(result.success)
+                .as("migration stage through V%s must succeed", target)
+                .isTrue();
+        return result.migrationsExecuted;
+    }
+
+    private static void withStatement(
+            Flyway flyway,
+            SqlStatementAction action
+    ) {
+        try (Connection connection = flyway.getConfiguration()
+                .getDataSource().getConnection();
+             Statement statement = connection.createStatement()) {
+            action.execute(statement);
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Cannot recreate external evaluator publication history",
+                    exception
+            );
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlStatementAction {
+        void execute(Statement statement) throws SQLException;
     }
 
     public static void assertRepeatIsNoOp(Flyway flyway) {
@@ -41,6 +162,20 @@ public final class PushQualityMigrationTestSupport {
         // Recreate non-Push prerequisites that were introduced before that
         // baseline and are referenced by later published Push migrations.
         statement.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_users (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    account_type VARCHAR(16) NOT NULL DEFAULT 'HUMAN',
+                    identity_source VARCHAR(16) NOT NULL DEFAULT 'LOCAL',
+                    username VARCHAR(100) NOT NULL,
+                    normalized_username VARCHAR(100) NOT NULL UNIQUE,
+                    display_name VARCHAR(200) NOT NULL,
+                    password_hash VARCHAR(500),
+                    status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+                    interactive_login_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+                    security_version BIGINT NOT NULL DEFAULT 1
+                )
+                """);
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS agentops_scorecards (
                     id UUID PRIMARY KEY,
@@ -135,6 +270,281 @@ public final class PushQualityMigrationTestSupport {
                         REFERENCES agent_session_artifact_bindings(binding_id)
                         ON DELETE RESTRICT
                 )
+                """);
+    }
+
+    /**
+     * Recreates the IAM audit objects that are authoritative at the supported
+     * V466 baseline. Later migrations replace the function body but rely on
+     * the existing trigger attachment and source-expectation registration API.
+     */
+    public static void createIamAuditV466Baseline(Statement statement)
+            throws SQLException {
+        statement.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_security_audit_events (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    event_type VARCHAR(100) NOT NULL,
+                    outcome VARCHAR(16) NOT NULL DEFAULT 'SUCCESS',
+                    actor_user_id UUID,
+                    actor_username VARCHAR(100),
+                    actor_type VARCHAR(16) NOT NULL DEFAULT 'HUMAN',
+                    target_type VARCHAR(40),
+                    target_id UUID,
+                    target_identifier VARCHAR(200),
+                    reason VARCHAR(1000),
+                    correlation_id VARCHAR(100),
+                    remote_address VARCHAR(64),
+                    metadata JSONB NOT NULL DEFAULT '{}'::jsonb
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS audit_source_expectations (
+                    producer_id VARCHAR(100) NOT NULL,
+                    expected_event_type VARCHAR(160) NOT NULL,
+                    expected_at TIMESTAMPTZ NOT NULL,
+                    source_system VARCHAR(80) NOT NULL,
+                    source_record_type VARCHAR(100) NOT NULL,
+                    source_record_id VARCHAR(200) NOT NULL,
+                    source_sequence BIGINT NOT NULL,
+                    registered_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                    PRIMARY KEY (
+                        source_system, source_record_type,
+                        source_record_id, source_sequence
+                    ),
+                    CONSTRAINT ck_audit_source_expectation_producer CHECK (
+                        producer_id IN (
+                            'iam-transactional-producer',
+                            'schedule-projection',
+                            'audit-retention-receipt-projector'
+                        )
+                    ),
+                    CONSTRAINT ck_audit_source_expectation_event_type CHECK (
+                        expected_event_type ~
+                            '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2,}$'
+                    ),
+                    CONSTRAINT ck_audit_source_expectation_source_id CHECK (
+                        btrim(source_record_id) <> ''
+                    ),
+                    CONSTRAINT ck_audit_source_expectation_sequence CHECK (
+                        source_sequence >= 0
+                    ),
+                    CONSTRAINT ck_audit_source_expectation_contract CHECK (
+                        producer_id = 'iam-transactional-producer'
+                        AND source_system = 'iam'
+                        AND source_record_type = 'iam_security_audit_events'
+                        AND (
+                            source_sequence = 0
+                            AND expected_event_type IN (
+                                'access.bootstrap.completed',
+                                'access.user.created',
+                                'access.user.profile_updated',
+                                'access.user.permissions_replaced',
+                                'access.user.temporary_password_reset',
+                                'access.user.password_changed',
+                                'access.user.sessions_revoked',
+                                'access.role.permissions_replaced',
+                                'access.recovery.completed'
+                            )
+                            OR source_sequence = 1
+                            AND expected_event_type = 'access.user.status_changed'
+                        )
+                    )
+                )
+                """);
+        statement.execute("""
+                DO $iam_baseline_producer_contract$
+                DECLARE
+                    current_definition TEXT;
+                BEGIN
+                    SELECT pg_get_expr(contract.conbin, contract.conrelid)
+                      INTO current_definition
+                      FROM pg_constraint contract
+                     WHERE contract.conrelid =
+                               'public.audit_source_expectations'::regclass
+                       AND contract.conname =
+                               'ck_audit_source_expectation_producer';
+
+                    IF current_definition IS NULL THEN
+                        RAISE EXCEPTION
+                            'IAM baseline source producer contract is missing';
+                    END IF;
+                    IF position(
+                        'iam-transactional-producer' IN current_definition
+                    ) = 0 THEN
+                        EXECUTE format(
+                            'ALTER TABLE public.audit_source_expectations '
+                            || 'DROP CONSTRAINT '
+                            || 'ck_audit_source_expectation_producer, '
+                            || 'ADD CONSTRAINT '
+                            || 'ck_audit_source_expectation_producer '
+                            || 'CHECK ((%s) OR '
+                            || '(producer_id = ''iam-transactional-producer'')) '
+                            || 'NOT VALID',
+                            current_definition
+                        );
+                        ALTER TABLE audit_source_expectations
+                            VALIDATE CONSTRAINT
+                                ck_audit_source_expectation_producer;
+                    END IF;
+                END;
+                $iam_baseline_producer_contract$
+                """);
+        statement.execute("""
+                DO $iam_baseline_shape_contract$
+                DECLARE
+                    current_definition TEXT;
+                    iam_definition TEXT := $iam_check$
+                        producer_id = 'iam-transactional-producer'
+                        AND source_system = 'iam'
+                        AND source_record_type = 'iam_security_audit_events'
+                        AND (
+                            source_sequence = 0
+                            AND expected_event_type IN (
+                                'access.bootstrap.completed',
+                                'access.user.created',
+                                'access.user.profile_updated',
+                                'access.user.permissions_replaced',
+                                'access.user.temporary_password_reset',
+                                'access.user.password_changed',
+                                'access.user.sessions_revoked',
+                                'access.role.permissions_replaced',
+                                'access.recovery.completed'
+                            )
+                            OR source_sequence = 1
+                            AND expected_event_type =
+                                'access.user.status_changed'
+                        )
+                    $iam_check$;
+                BEGIN
+                    SELECT pg_get_expr(contract.conbin, contract.conrelid)
+                      INTO current_definition
+                      FROM pg_constraint contract
+                     WHERE contract.conrelid =
+                               'public.audit_source_expectations'::regclass
+                       AND contract.conname =
+                               'ck_audit_source_expectation_contract';
+
+                    IF current_definition IS NULL THEN
+                        RAISE EXCEPTION
+                            'IAM baseline source shape contract is missing';
+                    END IF;
+                    IF position(
+                        'access.bootstrap.completed' IN current_definition
+                    ) = 0 THEN
+                        EXECUTE format(
+                            'ALTER TABLE public.audit_source_expectations '
+                            || 'DROP CONSTRAINT '
+                            || 'ck_audit_source_expectation_contract, '
+                            || 'ADD CONSTRAINT '
+                            || 'ck_audit_source_expectation_contract '
+                            || 'CHECK ((%s) OR (%s)) NOT VALID',
+                            current_definition,
+                            iam_definition
+                        );
+                        ALTER TABLE audit_source_expectations
+                            VALIDATE CONSTRAINT
+                                ck_audit_source_expectation_contract;
+                    END IF;
+                END;
+                $iam_baseline_shape_contract$
+                """);
+        statement.execute("""
+                CREATE OR REPLACE FUNCTION audit_register_source_expectation(
+                    expected_producer_id VARCHAR,
+                    expected_type VARCHAR,
+                    occurred_at TIMESTAMPTZ,
+                    expected_source_system VARCHAR,
+                    expected_source_record_type VARCHAR,
+                    expected_source_record_id VARCHAR,
+                    expected_source_sequence BIGINT
+                )
+                RETURNS VOID
+                LANGUAGE plpgsql
+                SECURITY DEFINER
+                SET search_path = pg_catalog, public
+                AS $$
+                DECLARE
+                    inserted_rows INTEGER;
+                BEGIN
+                    INSERT INTO public.audit_source_expectations (
+                        producer_id, expected_event_type, expected_at,
+                        source_system, source_record_type, source_record_id, source_sequence
+                    ) VALUES (
+                        expected_producer_id, expected_type, occurred_at,
+                        expected_source_system, expected_source_record_type,
+                        expected_source_record_id, expected_source_sequence
+                    )
+                    ON CONFLICT (source_system, source_record_type, source_record_id, source_sequence)
+                    DO NOTHING;
+
+                    GET DIAGNOSTICS inserted_rows = ROW_COUNT;
+                    IF inserted_rows = 0 AND NOT EXISTS (
+                        SELECT 1
+                          FROM public.audit_source_expectations expectation
+                         WHERE expectation.source_system = expected_source_system
+                           AND expectation.source_record_type = expected_source_record_type
+                           AND expectation.source_record_id = expected_source_record_id
+                           AND expectation.source_sequence = expected_source_sequence
+                           AND expectation.producer_id = expected_producer_id
+                           AND expectation.expected_event_type = expected_type
+                           AND expectation.expected_at = occurred_at
+                    ) THEN
+                        RAISE EXCEPTION 'Audit source identity was reused with a different expectation'
+                            USING ERRCODE = '23505';
+                    END IF;
+                END;
+                $$
+                """);
+        statement.execute("""
+                CREATE OR REPLACE FUNCTION audit_expect_iam_security_event()
+                RETURNS TRIGGER
+                LANGUAGE plpgsql
+                SECURITY DEFINER
+                SET search_path = pg_catalog, public
+                AS $$
+                BEGIN
+                    RETURN NEW;
+                END;
+                $$
+                """);
+        statement.execute("""
+                DROP TRIGGER IF EXISTS trg_audit_expect_iam_security_event
+                    ON iam_security_audit_events
+                """);
+        statement.execute("""
+                CREATE TRIGGER trg_audit_expect_iam_security_event
+                AFTER INSERT ON iam_security_audit_events
+                FOR EACH ROW EXECUTE FUNCTION audit_expect_iam_security_event()
+                """);
+        statement.execute("""
+                REVOKE ALL ON FUNCTION audit_expect_iam_security_event()
+                    FROM PUBLIC
+                """);
+        statement.execute("""
+                REVOKE ALL ON FUNCTION audit_register_source_expectation(
+                    VARCHAR, VARCHAR, TIMESTAMPTZ, VARCHAR,
+                    VARCHAR, VARCHAR, BIGINT
+                ) FROM PUBLIC
+                """);
+        statement.execute("""
+                DO $iam_baseline_runtime_acl$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM pg_roles WHERE rolname = 'qa_runtime'
+                    ) THEN
+                        REVOKE EXECUTE ON FUNCTION
+                            audit_expect_iam_security_event()
+                            FROM qa_runtime;
+                        REVOKE EXECUTE ON FUNCTION
+                            audit_register_source_expectation(
+                                VARCHAR, VARCHAR, TIMESTAMPTZ, VARCHAR,
+                                VARCHAR, VARCHAR, BIGINT
+                            ) FROM qa_runtime;
+                    END IF;
+                END;
+                $iam_baseline_runtime_acl$
                 """);
     }
 }

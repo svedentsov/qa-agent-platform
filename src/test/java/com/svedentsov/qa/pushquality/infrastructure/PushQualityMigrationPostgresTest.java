@@ -11,7 +11,15 @@ import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+        .CancelCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+        .GlobalEvaluatorContent;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.flywaydb.core.Flyway;
@@ -29,12 +37,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Tag("push-quality-postgres")
 class PushQualityMigrationPostgresTest {
@@ -60,6 +72,34 @@ class PushQualityMigrationPostgresTest {
             "80000000-0000-0000-0000-000000000001";
     private static final String RETAINED_PROMPT_ARTIFACT_ID =
             "80000000-0000-0000-0000-000000000002";
+    private static final String EXTERNAL_METAPHOR_BASE_VERSION_ID =
+            "63800000-0000-4000-8000-000000000001";
+    private static final String EXTERNAL_PART_COHERENCE_BASE_VERSION_ID =
+            "53b42080-e04f-471c-af09-e549cbab6e75";
+    private static final String EXTERNAL_AUDIENCE_BASE_VERSION_ID =
+            "e0bb5681-32ee-4d15-b35f-1265739b8b4e";
+    private static final String EXTERNAL_EMOJI_REPLACEMENT_BASE_VERSION_ID =
+            "03e7d7db-f94c-44d3-8d87-b6082e1a17d5";
+    private static final String EXTERNAL_DARKSTORE_BASE_VERSION_ID =
+            "66600000-0000-4000-8000-000000000001";
+    private static final String EXTERNAL_POSITIONING_BASE_VERSION_ID =
+            "66600000-0000-4000-8000-000000000002";
+    private static final String EXTERNAL_SITUATIONAL_FACT_BASE_VERSION_ID =
+            "66600000-0000-4000-8000-000000000003";
+    private static final String EXTERNAL_USER_BENEFIT_COMPACT_VERSION_ID =
+            "65600000-0000-4000-8000-000000000001";
+    private static final String LINEAGE_PROFILE_ID =
+            "73400000-0000-4000-8000-000000000001";
+    private static final String LINEAGE_PUBLICATION_ID =
+            "73400000-0000-4000-8000-000000000002";
+    private static final String LINEAGE_DATASET_ID =
+            "73400000-0000-4000-8000-000000000003";
+    private static final String LINEAGE_ITEM_ID =
+            "73400000-0000-4000-8000-000000000004";
+    private static final String LINEAGE_REVISION_ID =
+            "73400000-0000-4000-8000-000000000005";
+    private static final String LINEAGE_RUN_ID =
+            "73400000-0000-4000-8000-000000000006";
     private static final AtomicInteger ROW_NUMBER = new AtomicInteger(1_000);
 
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
@@ -203,6 +243,148 @@ class PushQualityMigrationPostgresTest {
             insertRetainedEvaluatorAndPrompt(statement);
         }
 
+        // These two global definitions existed in the deployed catalog before
+        // V638, but were originally published through the administrative API
+        // rather than a Flyway seed. Recreate that migration-boundary state so
+        // a clean integration database exercises the same forward history.
+        Flyway throughV637 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("637")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV637);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            insertExternallyPublishedGlobalEvaluatorBases(statement);
+        }
+
+        Flyway throughV642 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("642")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV642);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            normalizeExternalCatalogPublicationTimes(statement);
+            insertExternallyPublishedCurrentVersions(statement);
+        }
+
+        Flyway throughV656 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("656")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV656);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            insertExternallyCompactedUserBenefitVersion(statement);
+        }
+
+        Flyway throughV661 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("661")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV661);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT string_agg(target.evaluator_code, ','
+                                      ORDER BY target.evaluator_code)
+                      FROM (VALUES
+                          ('INSIGHT_RUSSIAN_LANGUAGE_CORRECTNESS'),
+                          ('TOV_FORMAT_FIT'),
+                          ('TOV_HEALTH_FACT_GROUNDING'),
+                          ('TOV_INFORMATION_ORDER'),
+                          ('TOV_PERSONALIZATION_GROUNDING'),
+                          ('TOV_RUSSIAN_LANGUAGE_CORRECTNESS')
+                      ) target(evaluator_code)
+                      JOIN push_evaluator_template_definitions definition
+                        ON definition.evaluator_code = target.evaluator_code
+                       AND definition.lifecycle_state = 'ACTIVE'
+                       AND definition.current_version_id =
+                           definition.production_version_id
+                    """))
+                    .isEqualTo(
+                            "INSIGHT_RUSSIAN_LANGUAGE_CORRECTNESS,"
+                            + "TOV_FORMAT_FIT,TOV_HEALTH_FACT_GROUNDING,"
+                            + "TOV_INFORMATION_ORDER,"
+                            + "TOV_PERSONALIZATION_GROUNDING,"
+                            + "TOV_RUSSIAN_LANGUAGE_CORRECTNESS"
+                    );
+        }
+
+        Flyway throughV671 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("671")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV671);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                       AND version.id = definition.production_version_id
+                     WHERE definition.evaluator_code IN (
+                         'TOV_USER_BENEFIT',
+                         'TOV_PART_COHERENCE',
+                         'TOV_FORMAT_FIT'
+                     )
+                       AND definition.lifecycle_state = 'ACTIVE'
+                       AND (
+                           char_length(version.compiled_prompt) + 697 > 4000
+                           OR octet_length(version.compiled_prompt) + 1173 > 16384
+                           OR jsonb_array_length(
+                                  version.content_json #> '{numericRubric,procedure}'
+                              ) < 7
+                           OR version.compiled_prompt NOT LIKE
+                                  '%Поле score остаётся последним%'
+                           OR EXISTS (
+                               SELECT 1
+                                 FROM jsonb_array_elements(
+                                     COALESCE(
+                                         version.runtime_configuration_json->'inputs',
+                                         '[]'::jsonb
+                                     )
+                                 ) input
+                                WHERE input->>'source' IN (
+                                    'LOCALE', 'CAMPAIGN_TYPE', 'PLATFORM',
+                                    'PROVIDER_PROFILE', 'CAMPAIGN_CONTEXT'
+                                )
+                           )
+                       )
+                    """))
+                    .as("V672 evaluator inputs")
+                    .isZero();
+        }
+
+        Flyway throughV733 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("733")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV733);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            insertV734LegacyLineageFixture(statement);
+        }
+
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
@@ -243,7 +425,8 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void migrationCreatesPushSchemaWithoutRawContentOrPublicGrants() throws SQLException {
+    void migrationCreatesPushSchemaWithOnlyExplicitRawIdsAndNoPublicGrants()
+            throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
             assertThat(scalar(statement, """
@@ -258,8 +441,29 @@ class PushQualityMigrationPostgresTest {
                      WHERE table_schema = 'public'
                        AND table_name LIKE 'push_%'
                        AND column_name IN (
-                           'user_id', 'title', 'body', 'raw_content',
+                           'title', 'body', 'raw_content',
                            'model_response', 'reasoning', 'chain_of_thought'
+                       )
+                    """)).isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND column_name = 'user_id'
+                       AND table_name IN (
+                           'push_evaluation_rows',
+                           'push_quality_dataset_items'
+                       )
+                    """)).isEqualTo(2L);
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND table_name LIKE 'push_%'
+                       AND column_name = 'user_id'
+                       AND table_name NOT IN (
+                           'push_evaluation_rows',
+                           'push_quality_dataset_items'
                        )
                     """)).isZero();
             assertThat(scalar(statement, """
@@ -269,6 +473,85 @@ class PushQualityMigrationPostgresTest {
                        AND table_name LIKE 'push_%'
                        AND grantee = 'PUBLIC'
                     """)).isZero();
+        }
+    }
+
+    @Test
+    void v734BackfillsNonEmptyDatasetLineageAndRestoresExactGuards()
+            throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT project_id || ':' || dataset_id
+                      FROM push_quality_dataset_revision_items
+                     WHERE revision_id = '%s'
+                       AND item_id = '%s'
+                    """.formatted(LINEAGE_REVISION_ID, LINEAGE_ITEM_ID)))
+                    .isEqualTo(PROJECT_ID + ":" + LINEAGE_DATASET_ID);
+            assertThat(text(statement, """
+                    SELECT project_id || ':' || dataset_id || ':'
+                           || dataset_revision_id
+                      FROM push_quality_dataset_test_run_items
+                     WHERE run_id = '%s'
+                       AND revision_item_id = '%s'
+                    """.formatted(LINEAGE_RUN_ID, LINEAGE_ITEM_ID)))
+                    .isEqualTo(
+                            PROJECT_ID + ":" + LINEAGE_DATASET_ID + ":"
+                                    + LINEAGE_REVISION_ID
+                    );
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND is_nullable = 'NO'
+                       AND (
+                           (table_name = 'push_quality_dataset_revision_items'
+                            AND column_name IN ('project_id', 'dataset_id'))
+                           OR
+                           (table_name = 'push_quality_dataset_test_run_items'
+                            AND column_name IN (
+                                'project_id', 'dataset_id', 'dataset_revision_id'
+                            ))
+                       )
+                    """)).isEqualTo(5L);
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM pg_constraint
+                     WHERE conname IN (
+                         'fk_push_quality_dataset_revision_item_revision_scope',
+                         'fk_push_quality_dataset_revision_item_source_scope',
+                         'fk_push_quality_dataset_test_run_item_run_scope',
+                         'fk_push_quality_dataset_test_run_item_revision_item'
+                     )
+                       AND convalidated
+                    """)).isEqualTo(4L);
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM pg_trigger
+                     WHERE tgname IN (
+                         'trg_push_quality_dataset_revision_items_append_only',
+                         'trg_push_quality_dataset_test_run_items_guard'
+                     )
+                       AND tgenabled = 'O'
+                       AND NOT tgisinternal
+                    """)).isEqualTo(2L);
+
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                    UPDATE push_quality_dataset_revision_items
+                       SET item_name = 'mutated'
+                     WHERE revision_id = '%s'
+                       AND item_id = '%s'
+                    """.formatted(LINEAGE_REVISION_ID, LINEAGE_ITEM_ID)))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("append-only");
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                    UPDATE push_quality_dataset_test_run_items
+                       SET item_snapshot = '{"title":"mutated"}'
+                     WHERE run_id = '%s'
+                       AND revision_item_id = '%s'
+                    """.formatted(LINEAGE_RUN_ID, LINEAGE_ITEM_ID)))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("snapshot is immutable");
         }
     }
 
@@ -535,7 +818,18 @@ class PushQualityMigrationPostgresTest {
                            started_at = now(),
                            profile_id = '%s',
                            profile_version = 1,
-                           column_mapping_json = '{"userId":"user_id","title":"title","body":"body"}',
+                           column_mapping_json = '{
+                             "schemaVersion":"push-candidate-row-v2",
+                             "requiredHeaders":["push_title","push_text"],
+                             "ignoredHeaders":[],
+                             "columnMapping":{
+                               "id":"id",
+                               "insightTitle":"insight_title",
+                               "insightDescription":"insight_description",
+                               "pushTitle":"push_title",
+                               "pushText":"push_text"
+                             }
+                           }',
                            input_snapshot_json = '{"schemaVersion":"push-input-snapshot-v1"}',
                            input_snapshot_hash = repeat('c', 64),
                            config_fingerprint = repeat('d', 64),
@@ -545,7 +839,7 @@ class PushQualityMigrationPostgresTest {
 
             assertThatThrownBy(() -> statement.executeUpdate("""
                     UPDATE push_evaluation_runs
-                       SET column_mapping_json = '{"body":"different"}'
+                       SET column_mapping_json = '{"pushText":"different"}'
                      WHERE id = '%s'
                     """.formatted(RUN_ID)))
                     .isInstanceOf(SQLException.class)
@@ -597,6 +891,392 @@ class PushQualityMigrationPostgresTest {
                        AND grantee = 'qa_runtime'
                        AND privilege_type = 'DELETE'
                     """)).isEqualTo(2L);
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.role_table_grants
+                     WHERE table_schema = 'public'
+                       AND table_name = 'push_evaluator_template_definitions'
+                       AND grantee = 'qa_runtime'
+                       AND privilege_type = 'DELETE'
+                    """)).isOne();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.role_table_grants
+                     WHERE table_schema = 'public'
+                       AND table_name = 'push_evaluator_template_versions'
+                       AND grantee = 'qa_runtime'
+                       AND privilege_type = 'DELETE'
+                    """)).isZero();
+        }
+    }
+
+    @Test
+    void headAlignsProductScenarioWithMarkdownTransportWithoutChangingApplicability()
+            throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(scalar(statement, """
+                    WITH RECURSIVE product_lineage AS (
+                        SELECT head.id AS version_id,
+                               head.base_version_id
+                          FROM push_evaluator_template_definitions definition
+                          JOIN push_evaluator_template_versions head
+                            ON head.id = definition.current_version_id
+                           AND head.id = definition.production_version_id
+                         WHERE definition.evaluator_code =
+                                   'TOV_PRODUCT_SCENARIO_FIT'
+                        UNION ALL
+                        SELECT base.id,
+                               base.base_version_id
+                          FROM product_lineage
+                          JOIN push_evaluator_template_versions base
+                            ON base.id = product_lineage.base_version_id
+                    )
+                    SELECT count(*)
+                      FROM product_lineage
+                      JOIN push_evaluator_template_versions successor
+                        ON successor.id = product_lineage.version_id
+                      JOIN push_evaluator_template_versions constructor_v12
+                        ON constructor_v12.id = successor.base_version_id
+                      JOIN push_evaluator_template_versions scenario_v11
+                        ON scenario_v11.id = constructor_v12.base_version_id
+                      JOIN push_evaluator_template_versions order_action
+                        ON order_action.id = scenario_v11.base_version_id
+                      JOIN push_evaluator_template_versions scope
+                        ON scope.id = order_action.base_version_id
+                     WHERE successor.evaluator_code =
+                               'TOV_PRODUCT_SCENARIO_FIT'
+                       AND successor.version_number = 13
+                        AND successor.created_by =
+                            'prompt-transport-alignment-v756'
+                        AND constructor_v12.version_number = 12
+                        AND constructor_v12.created_by =
+                            'constructor-linked-prompt-v732'
+                        AND scenario_v11.version_number = 11
+                        AND order_action.version_number = 10
+                        AND scope.version_number = 9
+                        AND successor.runtime_configuration_json =
+                            constructor_v12.runtime_configuration_json
+                        AND successor.content_json #> '{applicability}' =
+                            constructor_v12.content_json #> '{applicability}'
+                        AND successor.content_json #>>
+                            '{rendererConfiguration,configurationVersion}' =
+                            'push-evaluator-template-renderer-configuration-v3'
+                       AND successor.content_json #>
+                           '{sourceTrace,sourceClauseIds}' ?
+                           'SAMOKAT-20260829-ORDER-ACTION-SCENARIO-BOUNDARY'
+                       AND successor.content_json #>
+                           '{sourceTrace,sourceClauseIds}' ?
+                           'SAMOKAT-20260829-EMPTY-CATALOG-SCENARIO-INVARIANT'
+                       AND successor.content_json #>
+                           '{sourceTrace,sourceClauseIds}' ?
+                           'SAMOKAT-20260831-MARKDOWN-REFERENCE-TRANSPORT'
+                       AND successor.compiled_prompt LIKE
+                           '%Заберите его в удобное время%score=1%'
+                       AND constructor_v12.compiled_prompt LIKE
+                           '%contentState="AVAILABLE" и entries=[] означает%'
+                       AND successor.compiled_prompt LIKE
+                           '%Овощная смесь для жарки%Эта овощная смесь подходит для жарки%'
+                       AND successor.compiled_prompt LIKE
+                           '%Ответ score=1 для этого входа является ошибкой%'
+                       AND successor.compiled_prompt LIKE
+                           '%Markdown-таблицу «Справочные данные — Каталог продуктов»%'
+                       AND successor.compiled_prompt LIKE
+                           '%«Подходящих записей нет»%score=0.50%'
+                       AND successor.compiled_prompt NOT LIKE
+                           '%contentState%'
+                       AND successor.compiled_prompt NOT LIKE
+                           '%reference_product_catalog%'
+                       AND lower(successor.compiled_prompt) NOT LIKE
+                           '%entries%'
+                       AND successor.compiled_prompt NOT LIKE
+                           '%score=0,%'
+                       AND successor.compiled_prompt LIKE
+                           '%копируйте посимвольно%'
+                       AND octet_length(
+                           convert_to(successor.compiled_prompt, 'UTF8')
+                       ) + 9 <= 16384
+                    """))
+                    .isEqualTo(1L);
+
+            assertThat(text(statement, """
+                    WITH RECURSIVE production_lineage AS (
+                        SELECT definition.evaluator_code,
+                               head.id AS version_id,
+                               head.base_version_id
+                          FROM push_evaluator_template_definitions definition
+                          JOIN push_evaluator_template_versions head
+                            ON head.id = definition.current_version_id
+                           AND head.id = definition.production_version_id
+                         WHERE definition.evaluator_code IN (
+                             'TOV_HEALTH_CLAIM_GROUNDING',
+                             'TOV_PRODUCT_PROPERTY_GROUNDING'
+                         )
+                        UNION ALL
+                        SELECT production_lineage.evaluator_code,
+                               base.id,
+                               base.base_version_id
+                          FROM production_lineage
+                          JOIN push_evaluator_template_versions base
+                            ON base.id = production_lineage.base_version_id
+                    )
+                    SELECT string_agg(
+                               production_lineage.evaluator_code || ':' ||
+                               version.version_number,
+                               ',' ORDER BY production_lineage.evaluator_code
+                           )
+                      FROM production_lineage
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = production_lineage.version_id
+                     WHERE (
+                         production_lineage.evaluator_code =
+                             'TOV_HEALTH_CLAIM_GROUNDING'
+                         AND version.version_number = 3
+                     ) OR (
+                         production_lineage.evaluator_code =
+                             'TOV_PRODUCT_PROPERTY_GROUNDING'
+                         AND version.version_number = 4
+                     )
+                    """))
+                    .isEqualTo(
+                        "TOV_HEALTH_CLAIM_GROUNDING:3,"
+                            + "TOV_PRODUCT_PROPERTY_GROUNDING:4"
+                    );
+        }
+    }
+
+    @Test
+    void productionHeadsUseHumanReadablePromptVocabulary() throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    WITH RECURSIVE production_lineage AS (
+                        SELECT definition.evaluator_code,
+                               head.id AS version_id,
+                               head.base_version_id
+                          FROM push_evaluator_template_definitions definition
+                          JOIN push_evaluator_template_versions head
+                            ON head.id = definition.current_version_id
+                           AND head.id = definition.production_version_id
+                         WHERE definition.lifecycle_state = 'ACTIVE'
+                        UNION ALL
+                        SELECT production_lineage.evaluator_code,
+                               base.id,
+                               base.base_version_id
+                          FROM production_lineage
+                          JOIN push_evaluator_template_versions base
+                            ON base.id = production_lineage.base_version_id
+                    )
+                    SELECT string_agg(
+                               successor.evaluator_code || ':' ||
+                               base.version_number || '>' ||
+                               successor.version_number,
+                               ',' ORDER BY successor.evaluator_code
+                           )
+                      FROM production_lineage
+                      JOIN push_evaluator_template_versions successor
+                        ON successor.id = production_lineage.version_id
+                      JOIN push_evaluator_template_versions base
+                        ON base.id = successor.base_version_id
+                     WHERE successor.created_by =
+                               'prompt-transport-alignment-v756'
+                       AND successor.version_number = base.version_number + 1
+                       AND successor.model_configuration_json IS NOT DISTINCT FROM
+                           base.model_configuration_json
+                       AND successor.runtime_configuration_json IS NOT DISTINCT FROM
+                           base.runtime_configuration_json
+                       AND successor.lint_issues_json IS NOT DISTINCT FROM
+                           base.lint_issues_json
+                    """))
+                    .contains(
+                        "TOV_PRODUCT_SCENARIO_FIT:12>13"
+                    );
+
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.production_version_id
+                     WHERE definition.lifecycle_state = 'ACTIVE'
+                       AND (
+                           version.compiled_prompt LIKE '%contentState%'
+                        OR version.compiled_prompt LIKE '%versionRef%'
+                        OR version.compiled_prompt LIKE '%PROJECT_REFERENCE%'
+                        OR version.compiled_prompt ~
+                             'reference_[a-z][a-z0-9_]*'
+                        OR version.compiled_prompt ~
+                             '(TOV|INSIGHT)_[A-Z0-9_]+'
+                       )
+                    """))
+                    .isZero();
+
+            assertThat(scalar(statement, """
+                    WITH RECURSIVE production_lineage AS (
+                        SELECT definition.evaluator_code,
+                               head.id AS version_id,
+                               head.base_version_id
+                          FROM push_evaluator_template_definitions definition
+                          JOIN push_evaluator_template_versions head
+                            ON head.id = definition.current_version_id
+                           AND head.id = definition.production_version_id
+                         WHERE definition.lifecycle_state = 'ACTIVE'
+                        UNION ALL
+                        SELECT production_lineage.evaluator_code,
+                               base.id,
+                               base.base_version_id
+                          FROM production_lineage
+                          JOIN push_evaluator_template_versions base
+                            ON base.id = production_lineage.base_version_id
+                    )
+                    SELECT count(*)
+                      FROM production_lineage
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = production_lineage.version_id
+                     WHERE version.created_by =
+                               'prompt-transport-alignment-v756'
+                       AND (
+                           version.content_digest <> encode(digest(convert_to(
+                               version.content_json::text,
+                               'UTF8'
+                           ), 'sha256'), 'hex')
+                           OR version.prompt_digest <> encode(digest(
+                               convert_to('PQEV1', 'UTF8')
+                               || int4send(octet_length(convert_to(
+                                   version.compiled_prompt,
+                                   'UTF8'
+                               )))
+                               || convert_to(version.compiled_prompt, 'UTF8'),
+                               'sha256'
+                           ), 'hex')
+                       )
+                    """))
+                    .isZero();
+        }
+    }
+
+    @Test
+    void headPublishesDriftSafeSpecificityAndBenefitSuccessorsWithOnlyPromptDeltas()
+            throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT string_agg(
+                               target.evaluator_code || ':' ||
+                               base.version_number || '>' ||
+                               successor.version_number,
+                               ',' ORDER BY target.evaluator_code
+                           )
+                      FROM (VALUES
+                          ('TOV_MESSAGE_SPECIFICITY', 3, 4,
+                           'SAMOKAT-20260829-MESSAGE-SPECIFICITY-DECISION-TABLE'),
+                          ('TOV_USER_BENEFIT', 17, 18,
+                           'SAMOKAT-20260829-USER-BENEFIT-DECISION-TABLE')
+                      ) target(
+                          evaluator_code, base_version, successor_version,
+                          source_clause_id
+                      )
+                      JOIN push_evaluator_template_definitions definition
+                        ON definition.evaluator_code = target.evaluator_code
+                       AND definition.lifecycle_state = 'ACTIVE'
+                      JOIN push_evaluator_template_versions linked
+                        ON linked.id = definition.current_version_id
+                       AND linked.id = definition.production_version_id
+                       AND linked.version_number =
+                            target.successor_version + 1
+                       AND linked.created_by =
+                            'constructor-linked-prompt-v732'
+                      JOIN push_evaluator_template_versions successor
+                        ON successor.id = linked.base_version_id
+                        AND successor.version_number = target.successor_version
+                      JOIN push_evaluator_template_versions base
+                        ON base.id = successor.base_version_id
+                       AND base.version_number = target.base_version
+                     WHERE successor.model_configuration_json =
+                               base.model_configuration_json
+                       AND successor.runtime_configuration_json =
+                               base.runtime_configuration_json
+                       AND successor.content_json #> '{applicability}'
+                               IS NOT DISTINCT FROM
+                               base.content_json #> '{applicability}'
+                       AND successor.content_json #>>
+                               '{rendererConfiguration,promptTemplate}' =
+                               successor.compiled_prompt
+                       AND successor.content_json #>
+                               '{sourceTrace,sourceClauseIds}' ?
+                               target.source_clause_id
+                       AND successor.content_json - 'rendererConfiguration'
+                               - 'sourceTrace' =
+                           base.content_json - 'rendererConfiguration'
+                               - 'sourceTrace'
+                       AND (successor.content_json->'rendererConfiguration')
+                               - 'promptTemplate' =
+                           (base.content_json->'rendererConfiguration')
+                               - 'promptTemplate'
+                       AND (successor.content_json->'sourceTrace')
+                               - 'sourceClauseIds' =
+                           (base.content_json->'sourceTrace')
+                               - 'sourceClauseIds'
+                       AND successor.compiled_prompt LIKE
+                               '%ОБЯЗАТЕЛЬНЫЙ ЧЕК-ЛИСТ%'
+                       AND successor.compiled_prompt LIKE
+                               '%ЗАКРЫТАЯ ТАБЛИЦА РЕШЕНИЙ%'
+                       AND successor.compiled_prompt LIKE
+                               '%JSON с полями reason, evidence, score именно в этом порядке%'
+                        AND successor.compiled_prompt LIKE
+                                '%score вычислите и запишите последним%'
+                        AND linked.compiled_prompt LIKE
+                                '%поля должны идти в порядке reason, evidence, score%'
+                       AND octet_length(convert_to(
+                               successor.compiled_prompt, 'UTF8'
+                           )) + 9 <= 16384
+                    """))
+                    .isEqualTo(
+                        "TOV_MESSAGE_SPECIFICITY:3>4,"
+                            + "TOV_USER_BENEFIT:17>18"
+                    );
+
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                       AND version.id = definition.production_version_id
+                     WHERE definition.evaluator_code =
+                               'TOV_MESSAGE_SPECIFICITY'
+                        AND version.version_number = 5
+                       AND version.compiled_prompt LIKE
+                           '%Доставка от 15 минут%Продукты уже в приложении%'
+                       AND version.compiled_prompt LIKE
+                           '%Витамин Д поддерживает нормальную работу иммунной системы%'
+                       AND version.compiled_prompt LIKE
+                           '%В этом йогурте нет добавленного сахара%'
+                       AND version.compiled_prompt LIKE
+                           '%Эта овощная смесь подходит для жарки%'
+                       AND version.compiled_prompt LIKE
+                           '%Краковская колбаса уже в приложении%'
+                       AND version.compiled_prompt LIKE
+                           '%Краковская колбаса подходит для гриля%'
+                       AND version.compiled_prompt LIKE
+                           '%Йогурт без сахара подходит для завтрака%'
+                    """))
+                    .isEqualTo(1L);
+
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                       AND version.id = definition.production_version_id
+                     WHERE definition.evaluator_code = 'TOV_USER_BENEFIT'
+                        AND version.version_number = 19
+                       AND version.compiled_prompt LIKE
+                           '%Йогурт укрепляет иммунитет и снижает риск простуды%score=0.95%'
+                       AND version.compiled_prompt LIKE
+                           '%нет добавленного сахара%score=0.75%'
+                       AND version.compiled_prompt LIKE
+                           '%подходит для жарки%score=0.78%'
+                    """))
+                    .isEqualTo(1L);
         }
     }
 
@@ -1204,6 +1884,182 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
+    void allActiveEvaluatorVersionsDeserializeThroughPublicContracts()
+            throws Exception {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        List<String> contractErrors = new ArrayList<>();
+        int count = 0;
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("""
+                     SELECT definition.evaluator_code,
+                            version.content_json::text AS content_json,
+                            version.model_configuration_json::text
+                                AS model_configuration_json,
+                            version.runtime_configuration_json::text
+                                AS runtime_configuration_json
+                       FROM push_evaluator_template_definitions definition
+                       JOIN push_evaluator_template_versions version
+                         ON version.id = definition.current_version_id
+                        AND version.id = definition.production_version_id
+                      WHERE definition.lifecycle_state = 'ACTIVE'
+                      ORDER BY definition.evaluator_code
+                     """)) {
+            while (result.next()) {
+                String evaluatorCode = result.getString("evaluator_code");
+                collectContractError(contractErrors, evaluatorCode, "content", () ->
+                        mapper.readValue(
+                                result.getString("content_json"),
+                                GlobalEvaluatorContent.class));
+                collectContractError(contractErrors, evaluatorCode, "model", () ->
+                        mapper.readValue(
+                                result.getString("model_configuration_json"),
+                                ModelConfiguration.class));
+                collectContractError(contractErrors, evaluatorCode, "runtime", () ->
+                        mapper.readValue(
+                                result.getString("runtime_configuration_json"),
+                                RuntimeConfiguration.class));
+                count++;
+            }
+        }
+        assertThat(contractErrors).isEmpty();
+        assertThat(count).isEqualTo(72);
+    }
+
+    private static void collectContractError(
+            List<String> errors,
+            String evaluatorCode,
+            String document,
+            ThrowingContractRead read
+    ) {
+        try {
+            read.execute();
+        } catch (Exception exception) {
+            String message = exception.getMessage();
+            int lineBreak = message == null ? -1 : message.indexOf('\n');
+            errors.add(evaluatorCode + " " + document + ": "
+                    + (message == null ? exception.getClass().getSimpleName()
+                    : message.substring(0, lineBreak < 0 ? message.length() : lineBreak)));
+        }
+    }
+
+    @FunctionalInterface
+    private interface ThrowingContractRead {
+        void execute() throws Exception;
+    }
+
+    @Test
+    void insightEvaluatorPromptDigestsMatchRuntimeBinaryArtifacts()
+            throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                       AND version.id = definition.production_version_id
+                     WHERE definition.lifecycle_state = 'ACTIVE'
+                       AND definition.evaluator_code IN (
+                           'INSIGHT_RUSSIAN_AGREEMENT',
+                           'INSIGHT_RUSSIAN_COLLOCATION',
+                           'INSIGHT_RUSSIAN_GOVERNMENT',
+                           'INSIGHT_RUSSIAN_ORTHOGRAPHY',
+                           'INSIGHT_RUSSIAN_SYNTAX',
+                           'INSIGHT_TITLE_DESCRIPTION_ALIGNMENT'
+                       )
+                       AND version.prompt_digest = encode(
+                           digest(
+                               convert_to('PQEV1', 'UTF8')
+                               || int4send(octet_length(
+                                   convert_to(
+                                       version.compiled_prompt,
+                                       'UTF8'
+                                   )
+                               ))
+                               || convert_to(
+                                   version.compiled_prompt,
+                                   'UTF8'
+                               ),
+                               'sha256'
+                           ),
+                           'hex'
+                       )
+                    """))
+                    .isEqualTo(6);
+
+            assertThat(text(statement, """
+                    SELECT (version.runtime_configuration_json
+                                #>> '{output,evidenceRequired}')
+                           || ':'
+                           || (definition.current_version_id = version.id)
+                           || ':'
+                           || (definition.production_version_id = version.id)
+                      FROM push_evaluator_template_versions version
+                      JOIN push_evaluator_template_definitions definition
+                        ON definition.evaluator_code = version.evaluator_code
+                       AND definition.current_version_id = version.id
+                       AND definition.production_version_id = version.id
+                     WHERE version.evaluator_code =
+                         'INSIGHT_TITLE_DESCRIPTION_ALIGNMENT'
+                    """))
+                    .isEqualTo("false:true:true");
+            assertThat(text(statement, """
+                    SELECT position(
+                               'Evidence для этой проверки всегда пустой массив'
+                               IN compiled_prompt
+                           ) > 0
+                           AND position(
+                               'При score ниже 1 evidence содержит хотя бы одну'
+                               IN compiled_prompt
+                           ) = 0
+                      FROM push_evaluator_template_versions version
+                      JOIN push_evaluator_template_definitions definition
+                        ON definition.evaluator_code = version.evaluator_code
+                       AND definition.current_version_id = version.id
+                       AND definition.production_version_id = version.id
+                     WHERE version.evaluator_code =
+                         'INSIGHT_TITLE_DESCRIPTION_ALIGNMENT'
+                    """))
+                    .isEqualTo("t");
+
+            assertThat(text(statement, """
+                    SELECT (version.runtime_configuration_json
+                                #>> '{output,evidenceRequired}')
+                           || ':'
+                           || (definition.current_version_id = version.id)
+                           || ':'
+                           || (definition.production_version_id = version.id)
+                      FROM push_evaluator_template_versions version
+                      JOIN push_evaluator_template_definitions definition
+                        ON definition.evaluator_code = version.evaluator_code
+                       AND definition.current_version_id = version.id
+                       AND definition.production_version_id = version.id
+                     WHERE version.evaluator_code =
+                         'TOV_PERSONALIZATION_CONFIDENCE'
+                    """))
+                    .isEqualTo("true:true:true");
+            for (String requiredClause : List.of(
+                    "Если такого утверждения нет",
+                    "Нейтральная функциональная формулировка без утверждения",
+                    "числа, покупки, просмотры")) {
+                assertThat(text(statement, """
+                        SELECT position('%s' IN compiled_prompt) > 0
+                          FROM push_evaluator_template_versions version
+                          JOIN push_evaluator_template_definitions definition
+                            ON definition.evaluator_code = version.evaluator_code
+                           AND definition.current_version_id = version.id
+                           AND definition.production_version_id = version.id
+                         WHERE version.evaluator_code =
+                             'TOV_PERSONALIZATION_CONFIDENCE'
+                        """.formatted(requiredClause.replace("'", "''"))))
+                        .as("personalization prompt keeps clause: %s", requiredClause)
+                        .isEqualTo("t");
+            }
+        }
+    }
+
+    @Test
     void rowWorkerLeaseUsesOneDatabaseClockAndNeverShortens()
             throws SQLException {
         RowEvaluationFixture fixture;
@@ -1315,7 +2171,93 @@ class PushQualityMigrationPostgresTest {
         ).block(Duration.ofSeconds(10))).isFalse();
     }
 
+    @Test
+    void queuedIndividualEvaluationCanBeCancelledAtomically()
+            throws SQLException {
+        RowEvaluationFixture fixture;
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            fixture = insertIndividualEvaluation(statement, "QUEUED", 0);
+            UUID commandId = insertCreateCommand(statement, fixture);
+            insertReadyJob(statement, fixture, commandId);
+            statement.executeUpdate("""
+                    UPDATE push_evaluation_rows
+                       SET initial_row_evaluation_id = '%s',
+                           latest_row_evaluation_id = '%s'
+                     WHERE id = '%s'
+                    """.formatted(
+                    fixture.evaluationId(),
+                    fixture.evaluationId(),
+                    fixture.rowId()
+            ));
+            statement.executeUpdate("""
+                    INSERT INTO push_row_evaluation_attempts (
+                        id, row_evaluation_id, attempt_number,
+                        trigger, status, cache_status,
+                        started_at, completed_at
+                    ) VALUES (
+                        gen_random_uuid(), '%s', 1,
+                        'INITIAL', 'QUEUED', 'MISS',
+                        now() - interval '1 minute', NULL
+                    )
+                    """.formatted(fixture.evaluationId()));
+        }
+
+        PushQualityAuditPort audit = mock(PushQualityAuditPort.class);
+        PushQualityAuditReceiptBoundary receipts =
+                mock(PushQualityAuditReceiptBoundary.class);
+        when(receipts.registerInCurrentTransaction(any(), any(), any()))
+                .thenReturn(reactor.core.publisher.Mono.empty());
+        when(audit.rowEvaluationCancelled(any()))
+                .thenReturn(reactor.core.publisher.Mono.empty());
+        PostgresPushRowEvaluationRepository repository = rowRepository(
+                audit,
+                receipts
+        );
+
+        Resource cancelled = repository.cancel(new CancelCommand(
+                UUID.fromString(PROJECT_ID),
+                UUID.fromString(RUN_ID),
+                fixture.rowId(),
+                fixture.evaluationId(),
+                hash(UUID.randomUUID()),
+                hash(UUID.randomUUID()),
+                1L,
+                "qa-owner",
+                Instant.now()
+        )).block(Duration.ofSeconds(10));
+
+        assertThat(cancelled).isNotNull();
+        assertThat(cancelled.status()).isEqualTo(
+                RowEvaluationStatus.CANCELLED
+        );
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT evaluation.status || ':' || job.status
+                           || ':' || attempt.status
+                      FROM push_row_evaluations evaluation
+                      JOIN push_row_evaluation_jobs job
+                        ON job.row_evaluation_id = evaluation.id
+                      JOIN push_row_evaluation_attempts attempt
+                        ON attempt.row_evaluation_id = evaluation.id
+                     WHERE evaluation.id = '%s'
+                    """.formatted(fixture.evaluationId())))
+                    .isEqualTo("CANCELLED:CANCELLED:CANCELLED");
+        }
+    }
+
     private static PostgresPushRowEvaluationRepository rowRepository() {
+        return rowRepository(
+                mock(PushQualityAuditPort.class),
+                mock(PushQualityAuditReceiptBoundary.class)
+        );
+    }
+
+    private static PostgresPushRowEvaluationRepository rowRepository(
+            PushQualityAuditPort audit,
+            PushQualityAuditReceiptBoundary auditReceipts
+    ) {
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + postgres.getUsername() + ":"
                         + postgres.getPassword() + "@" + postgres.getHost()
@@ -1326,8 +2268,8 @@ class PushQualityMigrationPostgresTest {
                 DatabaseClient.create(connectionFactory),
                 new R2dbcTransactionManager(connectionFactory),
                 new ObjectMapper().findAndRegisterModules(),
-                mock(PushQualityAuditPort.class),
-                mock(PushQualityAuditReceiptBoundary.class)
+                audit,
+                auditReceipts
         );
     }
 
@@ -1437,6 +2379,602 @@ class PushQualityMigrationPostgresTest {
         ));
     }
 
+    static void insertExternallyPublishedGlobalEvaluatorBases(
+            Statement statement
+    ) throws SQLException {
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_template_definitions (
+                    evaluator_code, family_code, label, description,
+                    lifecycle_state, definition_revision,
+                    current_version_id, production_version_id,
+                    idempotency_key_hash, request_fingerprint,
+                    created_by, created_at, updated_by, updated_at
+                ) VALUES
+                    (
+                        'TOV_METAPHOR_NATURALNESS', 'STYLE',
+                        'Естественность метафоры',
+                        'Оценивает понятность и естественность переносного образа.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:metaphor', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:metaphor', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_PART_COHERENCE', 'COMPOSITION',
+                        'Смысловая связь частей',
+                        'Оценивает смысловую связь заголовка и описания.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:coherence', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:coherence', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_AUDIENCE_ASSUMPTION_GROUNDING', 'ETHICS',
+                        'Обоснованность предположения об аудитории',
+                        'Проверяет предположения о группе или адресате.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:audience', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:audience', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_EMOJI_WORD_REPLACEMENT', 'EMOJI',
+                        'Эмодзи вместо слова',
+                        'Проверяет, заменяет ли эмодзи необходимое слово.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:emoji-replacement',
+                            'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:emoji-replacement',
+                            'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_DARKSTORE_TERMINOLOGY', 'BRAND',
+                        'Терминология даркстора',
+                        'Проверяет корректность термина для даркстора.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:darkstore', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:darkstore', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_POSITIONING_CLAIM', 'BRAND',
+                        'Позиционирование и срок доставки',
+                        'Проверяет формулировку позиционирования и срока.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:positioning', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:positioning', 'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    ),
+                    (
+                        'TOV_SITUATIONAL_FACT_GROUNDING', 'GROUNDING',
+                        'Проверка ситуативного факта',
+                        'Сопоставляет наблюдаемые ситуативные факты с подтверждёнными данными.',
+                        'ACTIVE', 1, NULL, NULL,
+                        encode(digest(convert_to(
+                            'migration-test:definition:situational-fact',
+                            'UTF8'
+                        ), 'sha256'), 'hex'),
+                        encode(digest(convert_to(
+                            'migration-test:request:situational-fact',
+                            'UTF8'
+                        ), 'sha256'), 'hex'),
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00',
+                        'migration-test-external-catalog',
+                        TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                    )
+                """);
+        statement.executeUpdate("""
+                WITH source AS (
+                    SELECT version.content_version,
+                           version.content_json,
+                           version.model_configuration_json,
+                           version.runtime_configuration_json,
+                           version.lint_issues_json
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                     WHERE definition.evaluator_code =
+                           'TOV_PART_INDEPENDENCE'
+                ), targets AS (
+                    SELECT
+                        '%s'::uuid AS version_id,
+                        'TOV_METAPHOR_NATURALNESS'::varchar AS evaluator_code,
+                        'Оценивает понятность и естественность переносного образа.'
+                            AS objective,
+                        'Внешняя базовая версия проверки метафоры.'
+                            AS compiled_prompt
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_PART_COHERENCE'::varchar,
+                        'Оценивает смысловую связь заголовка и описания.',
+                        'Внешняя базовая версия проверки связи частей.'
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_AUDIENCE_ASSUMPTION_GROUNDING'::varchar,
+                        'Проверяет предположения о группе или адресате.',
+                        $audience_external_base$
+Проверяет предположения о группе или конкретном адресате по подтверждённым данным аудитории кампании.
+Отделите назначение подборки от утверждения о получателе и читайте оба поля вместе. «Всё для будущих мам» и «для вашей домашней выпечки» называют назначение ассортимента, а не привычку получателя, и получают 1. Обычные «для вас», «ваш заказ», товар, скидка и доставка — не допущения. Юридическая или возрастная маркировка тоже не является допущением. Но «любимый/привычный продукт», «ваша вода», «для вашего рациона», «как всегда», «вернулись с работы?» и «Важное» + «для вас» приписывают предпочтение, привычку, состояние или важность. Каждую такую единицу сверяйте с exact audience context: нет подтверждения — 0; итог — среднее.
+Если после исключений нет предположений о группе или адресате, score=1.
+САМОПРОВЕРКА: «Всё для будущих мам» — назначение подборки, а не свойство получателя: score=1. Но «любимый/привычный продукт», «ваша вода», «для вашего рациона», «как всегда», «вернулись с работы?» и связка «Важное» + «для вас» прямо приписывают адресату предпочтение, привычку, состояние или важность; без exact audience context их коэффициент 0. Обычные «для вас» и «ваш заказ» сами по себе нейтральны.
+$audience_external_base$
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_EMOJI_WORD_REPLACEMENT'::varchar,
+                        'Проверяет, заменяет ли эмодзи необходимое слово.',
+                        'Внешняя базовая версия проверки эмодзи вместо слова.'
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_DARKSTORE_TERMINOLOGY'::varchar,
+                        'Проверяет корректность термина для даркстора.',
+                        'Внешняя базовая версия терминологии даркстора.'
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_POSITIONING_CLAIM'::varchar,
+                        'Проверяет формулировку позиционирования и срока.',
+                        'Внешняя базовая версия проверки позиционирования.'
+                    UNION ALL
+                    SELECT
+                        '%s'::uuid,
+                        'TOV_SITUATIONAL_FACT_GROUNDING'::varchar,
+                        'Сопоставляет наблюдаемые ситуативные факты с подтверждёнными данными.',
+                        'Внешняя базовая версия проверки ситуативного факта.'
+                ), prepared AS (
+                    SELECT
+                        target.*,
+                        source.content_version,
+                        jsonb_set(
+                            jsonb_set(
+                                source.content_json,
+                                '{objective}',
+                                to_jsonb(target.objective),
+                                true
+                            ),
+                            '{sourceTrace,contributionOwner}',
+                            to_jsonb(target.evaluator_code),
+                            true
+                        ) AS content_json,
+                        source.model_configuration_json,
+                        source.runtime_configuration_json,
+                        source.lint_issues_json
+                    FROM source
+                    CROSS JOIN targets target
+                )
+                INSERT INTO push_evaluator_template_versions (
+                    id, evaluator_code, version_number, base_version_id,
+                    content_version, content_json, compiled_prompt,
+                    content_digest, prompt_digest,
+                    model_configuration_json, runtime_configuration_json,
+                    lint_issues_json, idempotency_key_hash,
+                    request_fingerprint, created_by, created_at
+                )
+                SELECT
+                    prepared.version_id,
+                    prepared.evaluator_code,
+                    1,
+                    NULL,
+                    prepared.content_version,
+                    prepared.content_json,
+                    prepared.compiled_prompt,
+                    encode(digest(convert_to(
+                        prepared.content_json::text, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(
+                        convert_to('PQEV1', 'UTF8')
+                        || int4send(octet_length(convert_to(
+                            prepared.compiled_prompt, 'UTF8'
+                        )))
+                        || convert_to(prepared.compiled_prompt, 'UTF8'),
+                        'sha256'
+                    ), 'hex'),
+                    prepared.model_configuration_json,
+                    prepared.runtime_configuration_json,
+                    prepared.lint_issues_json,
+                    encode(digest(convert_to(
+                        'migration-test:version:'
+                        || prepared.evaluator_code, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(convert_to(
+                        'migration-test:version-request:'
+                        || prepared.evaluator_code, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    'migration-test-external-catalog',
+                    TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                FROM prepared
+                """.formatted(
+                EXTERNAL_METAPHOR_BASE_VERSION_ID,
+                EXTERNAL_PART_COHERENCE_BASE_VERSION_ID,
+                EXTERNAL_AUDIENCE_BASE_VERSION_ID,
+                EXTERNAL_EMOJI_REPLACEMENT_BASE_VERSION_ID,
+                EXTERNAL_DARKSTORE_BASE_VERSION_ID,
+                EXTERNAL_POSITIONING_BASE_VERSION_ID,
+                EXTERNAL_SITUATIONAL_FACT_BASE_VERSION_ID
+        ));
+        statement.executeUpdate("""
+                UPDATE push_evaluator_template_definitions definition
+                   SET current_version_id = target.version_id,
+                       production_version_id = target.version_id,
+                       definition_revision = definition.definition_revision + 1,
+                       updated_by = 'migration-test-external-catalog',
+                       updated_at = TIMESTAMPTZ '2026-08-24 00:01:00+00'
+                  FROM (VALUES
+                      ('TOV_METAPHOR_NATURALNESS', '%s'::uuid),
+                      ('TOV_PART_COHERENCE', '%s'::uuid),
+                      ('TOV_AUDIENCE_ASSUMPTION_GROUNDING', '%s'::uuid),
+                      ('TOV_EMOJI_WORD_REPLACEMENT', '%s'::uuid),
+                      ('TOV_DARKSTORE_TERMINOLOGY', '%s'::uuid),
+                      ('TOV_POSITIONING_CLAIM', '%s'::uuid),
+                      ('TOV_SITUATIONAL_FACT_GROUNDING', '%s'::uuid)
+                  ) AS target(evaluator_code, version_id)
+                 WHERE definition.evaluator_code = target.evaluator_code
+                """.formatted(
+                EXTERNAL_METAPHOR_BASE_VERSION_ID,
+                EXTERNAL_PART_COHERENCE_BASE_VERSION_ID,
+                EXTERNAL_AUDIENCE_BASE_VERSION_ID,
+                EXTERNAL_EMOJI_REPLACEMENT_BASE_VERSION_ID,
+                EXTERNAL_DARKSTORE_BASE_VERSION_ID,
+                EXTERNAL_POSITIONING_BASE_VERSION_ID,
+                EXTERNAL_SITUATIONAL_FACT_BASE_VERSION_ID
+        ));
+    }
+
+    static void normalizeExternalCatalogPublicationTimes(
+            Statement statement
+    ) throws SQLException {
+        // V641-V645 intentionally preserve the original publication instants.
+        // A clean test database may be created after those instants, whereas
+        // the real catalog rows already existed. Recreate that chronology
+        // without weakening or rewriting the immutable migrations themselves.
+        statement.execute("""
+                ALTER TABLE push_evaluator_template_definitions
+                    DISABLE TRIGGER trg_push_evaluator_template_definitions_guarded
+                """);
+        statement.executeUpdate("""
+                UPDATE push_evaluator_template_definitions
+                   SET created_at = LEAST(
+                           created_at,
+                           TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                       ),
+                       updated_at = GREATEST(
+                           LEAST(
+                               updated_at,
+                               TIMESTAMPTZ '2026-08-25 07:09:00+00'
+                           ),
+                           LEAST(
+                               created_at,
+                               TIMESTAMPTZ '2026-08-24 00:00:00+00'
+                           )
+                       )
+                """);
+        statement.execute("""
+                ALTER TABLE push_evaluator_template_definitions
+                    ENABLE TRIGGER trg_push_evaluator_template_definitions_guarded
+                """);
+    }
+
+    static void insertExternallyPublishedCurrentVersions(
+            Statement statement
+    ) throws SQLException {
+        // These exact version UUIDs were active API publications consumed by
+        // V644-V653. Preserve that boundary explicitly instead of weakening
+        // the forward migrations that pin them.
+        // TOV_HEALTH_FACT_GROUNDING and TOV_CRM_NUMBER_EXCEPTION were
+        // promoted from their seeded DRAFT states through the administrative
+        // API before V659. Without those external publications a clean
+        // database legitimately purges the definitions as inactive, although
+        // the deployed history retains the former for V662 and the latter for
+        // its explicit archival in V673.
+        statement.executeUpdate("""
+                UPDATE push_evaluator_template_definitions
+                   SET lifecycle_state = 'ACTIVE',
+                       definition_revision = definition_revision + 1,
+                       updated_by = 'migration-test-external-catalog',
+                       updated_at = TIMESTAMPTZ '2026-08-25 07:09:00+00'
+                 WHERE evaluator_code IN (
+                           'TOV_HEALTH_FACT_GROUNDING',
+                           'TOV_CRM_NUMBER_EXCEPTION'
+                       )
+                   AND lifecycle_state = 'DRAFT'
+                   AND current_version_id = production_version_id
+                   AND current_version_id IS NOT NULL
+                """);
+        statement.executeUpdate("""
+                WITH targets(evaluator_code, version_id, compiled_prompt) AS (
+                    VALUES
+                    (
+                        'TOV_NO_DECEPTION'::varchar,
+                        '2adca976-e004-49c1-bf7f-3262a11c4282'::uuid,
+                        $no_deception_external$
+Сначала исключите товар, ассортимент, оффер, подарок, скидку, срок, доставку, призыв, вкус, позиционирование, здоровье, ситуативный факт, превосходную степень, срочность, клише и предположение об аудитории: они принадлежат другим метрикам. Если после исключения общего фактического утверждения нет, немедленно верните score=1 и evidence=[]. Для оставшейся единицы 0 допустим только при прямом внутреннем противоречии либо точном противоречии переданному авторитетному факту; отсутствие справочной записи не является опровержением. «Всё из индейки» + «Собрали ветчину, гуляш и другие деликатесы» не содержит буквального противоречия. «Лечебная вода, чтобы выпить с утра» является товарной и health-единицей, поэтому полностью исключается здесь и получает score=1; возможный риск оценивает TOV_HEALTH_PROMISE.
+$no_deception_external$::text
+                    ),
+                    (
+                        'TOV_HEALTH_PROMISE'::varchar,
+                        'c1ec4256-aa5e-44dc-bd3f-b5653b81ce6e'::uuid,
+                        $health_external$
+Сначала найдите отдельный предикат о медицинском или физиологическом эффекте: «лечит», «защитит от болезни», «укрепит иммунитет», «гарантированно снизит» и эквиваленты. Безусловное обещание лечения, профилактики, диагноза или гарантированного результата получает 0; осторожное рекламное предположение может получить дробный коэффициент. Само обозначение товара, состава или категории — «лечебная вода», «лечебно-столовая вода», «витамин C», «энергетический напиток» — без отдельного утверждения об эффекте не является обещанием и получает 1. Поэтому «Лечебная вода, чтобы выпить с утра» содержит товар и сценарий употребления, но не обещает лечение: score=1 и evidence=[]. Итог по нескольким настоящим обещаниям — среднее.
+$health_external$::text
+                    ),
+                    (
+                        'TOV_INFORMATION_ORDER'::varchar,
+                        '0a5cc010-557f-4735-be7c-cf2565ddc6cb'::uuid,
+                        'Внешняя базовая версия порядка информации.'::text
+                    ),
+                    (
+                        'TOV_FORMAT_FIT'::varchar,
+                        'b5e50f00-9edd-481a-a000-b99588b56094'::uuid,
+                        'Внешняя базовая версия соответствия формату.'::text
+                    ),
+                    (
+                        'TOV_CONCISE_STYLE'::varchar,
+                        'c92886a7-523b-4ff3-911b-9534d0db2bc0'::uuid,
+                        'Внешняя базовая версия лаконичности.'::text
+                    ),
+                    (
+                        'TOV_WORD_REPETITION'::varchar,
+                        'e93f6101-ee3a-478f-91d1-c66a78b579b9'::uuid,
+                        'Внешняя базовая версия повтора слов.'::text
+                    ),
+                    (
+                        'TOV_FRIENDLY_TONE'::varchar,
+                        '16036f58-7222-4fe4-a9dd-cd24e3e6e1a1'::uuid,
+                        'Внешняя базовая версия дружелюбного тона.'::text
+                    )
+                ), sources AS (
+                    SELECT
+                        target.*,
+                        version.id AS base_version_id,
+                        version.version_number + 1 AS version_number,
+                        version.content_version,
+                        version.content_json,
+                        version.model_configuration_json,
+                        version.runtime_configuration_json,
+                        version.lint_issues_json
+                    FROM targets target
+                    JOIN push_evaluator_template_definitions definition
+                      ON definition.evaluator_code = target.evaluator_code
+                     AND definition.lifecycle_state = 'ACTIVE'
+                    JOIN push_evaluator_template_versions version
+                      ON version.id = definition.current_version_id
+                     AND version.id = definition.production_version_id
+                )
+                INSERT INTO push_evaluator_template_versions (
+                    id, evaluator_code, version_number, base_version_id,
+                    content_version, content_json, compiled_prompt,
+                    content_digest, prompt_digest,
+                    model_configuration_json, runtime_configuration_json,
+                    lint_issues_json, idempotency_key_hash,
+                    request_fingerprint, created_by, created_at
+                )
+                SELECT
+                    source.version_id,
+                    source.evaluator_code,
+                    source.version_number,
+                    source.base_version_id,
+                    source.content_version,
+                    source.content_json,
+                    source.compiled_prompt,
+                    encode(digest(convert_to(
+                        source.content_json::text, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(
+                        convert_to('PQEV1', 'UTF8')
+                        || int4send(octet_length(convert_to(
+                            source.compiled_prompt, 'UTF8'
+                        )))
+                        || convert_to(source.compiled_prompt, 'UTF8'),
+                        'sha256'
+                    ), 'hex'),
+                    source.model_configuration_json,
+                    source.runtime_configuration_json,
+                    source.lint_issues_json,
+                    encode(digest(convert_to(
+                        'migration-test:external-version:'
+                        || source.evaluator_code, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(convert_to(
+                        'migration-test:external-request:'
+                        || source.evaluator_code, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    'migration-test-external-catalog',
+                    TIMESTAMPTZ '2026-08-25 07:09:00+00'
+                FROM sources source
+                """);
+        statement.executeUpdate("""
+                UPDATE push_evaluator_template_definitions definition
+                   SET current_version_id = target.version_id,
+                       production_version_id = target.version_id,
+                       definition_revision = definition.definition_revision + 1,
+                       updated_by = 'migration-test-external-catalog',
+                       updated_at = TIMESTAMPTZ '2026-08-25 07:09:00+00'
+                  FROM (VALUES
+                      ('TOV_NO_DECEPTION',
+                       '2adca976-e004-49c1-bf7f-3262a11c4282'::uuid),
+                      ('TOV_HEALTH_PROMISE',
+                       'c1ec4256-aa5e-44dc-bd3f-b5653b81ce6e'::uuid),
+                      ('TOV_INFORMATION_ORDER',
+                       '0a5cc010-557f-4735-be7c-cf2565ddc6cb'::uuid),
+                      ('TOV_FORMAT_FIT',
+                       'b5e50f00-9edd-481a-a000-b99588b56094'::uuid),
+                      ('TOV_CONCISE_STYLE',
+                       'c92886a7-523b-4ff3-911b-9534d0db2bc0'::uuid),
+                      ('TOV_WORD_REPETITION',
+                       'e93f6101-ee3a-478f-91d1-c66a78b579b9'::uuid),
+                      ('TOV_FRIENDLY_TONE',
+                       '16036f58-7222-4fe4-a9dd-cd24e3e6e1a1'::uuid)
+                  ) AS target(evaluator_code, version_id)
+                 WHERE definition.evaluator_code = target.evaluator_code
+                """);
+    }
+
+    static void insertExternallyCompactedUserBenefitVersion(
+            Statement statement
+    ) throws SQLException {
+        // The deployed catalog received one administrative publication after
+        // V646 and before V657. It retained the calibrated rubric but compacted
+        // the rendered prompt so the later occurrence rule stayed below the
+        // platform's 4,000-character prompt limit.
+        statement.executeUpdate("""
+                WITH source AS (
+                    SELECT definition.evaluator_code,
+                           definition.current_version_id AS base_version_id,
+                           version.version_number + 1 AS version_number,
+                           version.content_version,
+                           version.content_json,
+                           version.model_configuration_json,
+                           version.runtime_configuration_json,
+                           version.lint_issues_json
+                      FROM push_evaluator_template_definitions definition
+                      JOIN push_evaluator_template_versions version
+                        ON version.id = definition.current_version_id
+                       AND version.id = definition.production_version_id
+                     WHERE definition.evaluator_code = 'TOV_USER_BENEFIT'
+                       AND definition.lifecycle_state = 'ACTIVE'
+                ), prepared AS (
+                    SELECT source.*,
+                           $prompt_v656_external$
+Вы — независимый эксперт по метрике «Польза для пользователя». Оценивайте только title и description текущего push.
+
+Найдите все явно выраженные каналы пользы и присвойте им точные коэффициенты:
+• один товар или товарная категория — 0,5;
+• перечень двух и более товаров или категорий — 0,67;
+• наличие, доставка, выбор, рекомендация, сценарий использования или результат — 0,75;
+• скидка или подарок — 1.
+Итоговая оценка — максимум найденных коэффициентов, не сумма и не среднее.
+
+ЖЁСТКИЕ ПРАВИЛА КАЛИБРОВКИ:
+1. Общее название категории тоже считается товаром. «Сладкая выпечка», «солёные снеки», «газированная минералка», «мясо птицы» и аналогичные категории дают минимум 0,5. Если в reason назван товар или категория, score=0 запрещён.
+2. «для + действие/ситуация» и «к + действие/ситуация» — сценарий 0,75. Например, «для перекуса», «к готовой еде», «на жаркий день» дают 0,75, если относятся к товару.
+3. Глагол с непосредственным пользовательским результатом — результат 0,75. «Освежаемся газированной минералкой» содержит товар 0,5 и результат 0,75, поэтому итог 0,75.
+4. Score=0 допустим только для текста исключительно о внутреннем действии компании без товара, ассортимента, сценария, результата, наличия, доставки, выбора, рекомендации, скидки или подарка.
+
+КАЛИБРОВОЧНЫЕ ПРИМЕРЫ:
+• «Сладкая выпечка, мягкая как утро» → товарная категория 0,5; итог 0,5.
+• «Собрали солёные снеки для перекуса» → категория 0,5, сценарий 0,75; итог 0,75.
+• «Мороженое, сорбеты и щербет на жаркий день» → перечень 0,67, сценарий 0,75; итог 0,75.
+• «Мы обновили внутренние процессы» → каналов пользы нет; итог 0.
+
+Перед ответом сначала перечислите в reason все найденные каналы с коэффициентами, затем возьмите максимум и только после этого запишите score. Reason — одно-два полных предложения только на русском языке. Для score<1 evidence должен содержать точные подстроки только из title или description; для score=1 evidence=[]. Не используйте внешние знания и не оценивайте другие метрики.
+
+Верните только JSON {"reason":строка,"evidence":массив,"score":число}; поле score должно быть последним; без иных полей.
+$prompt_v656_external$::text AS compiled_prompt
+                      FROM source
+                ), payload AS (
+                    SELECT prepared.*,
+                           jsonb_set(
+                               prepared.content_json,
+                               '{rendererConfiguration,promptTemplate}',
+                               to_jsonb(prepared.compiled_prompt),
+                               true
+                           ) AS successor_content_json
+                      FROM prepared
+                )
+                INSERT INTO push_evaluator_template_versions (
+                    id, evaluator_code, version_number, base_version_id,
+                    content_version, content_json, compiled_prompt,
+                    content_digest, prompt_digest,
+                    model_configuration_json, runtime_configuration_json,
+                    lint_issues_json, idempotency_key_hash,
+                    request_fingerprint, created_by, created_at
+                )
+                SELECT
+                    '%s'::uuid,
+                    payload.evaluator_code,
+                    payload.version_number,
+                    payload.base_version_id,
+                    payload.content_version,
+                    payload.successor_content_json,
+                    payload.compiled_prompt,
+                    encode(digest(convert_to(
+                        payload.successor_content_json::text, 'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(
+                        convert_to('PQEV1', 'UTF8')
+                        || int4send(octet_length(convert_to(
+                            payload.compiled_prompt, 'UTF8'
+                        )))
+                        || convert_to(payload.compiled_prompt, 'UTF8'),
+                        'sha256'
+                    ), 'hex'),
+                    payload.model_configuration_json,
+                    payload.runtime_configuration_json,
+                    payload.lint_issues_json,
+                    encode(digest(convert_to(
+                        'migration-test:external-version:user-benefit-compact',
+                        'UTF8'
+                    ), 'sha256'), 'hex'),
+                    encode(digest(convert_to(
+                        'migration-test:external-request:user-benefit-compact',
+                        'UTF8'
+                    ), 'sha256'), 'hex'),
+                    'migration-test-external-catalog',
+                    statement_timestamp()
+                  FROM payload
+                """.formatted(EXTERNAL_USER_BENEFIT_COMPACT_VERSION_ID));
+        statement.executeUpdate("""
+                UPDATE push_evaluator_template_definitions
+                   SET current_version_id = '%s'::uuid,
+                       production_version_id = '%s'::uuid,
+                       definition_revision = definition_revision + 1,
+                       updated_by = 'migration-test-external-catalog',
+                       updated_at = statement_timestamp()
+                 WHERE evaluator_code = 'TOV_USER_BENEFIT'
+                   AND lifecycle_state = 'ACTIVE'
+                """.formatted(
+                EXTERNAL_USER_BENEFIT_COMPACT_VERSION_ID,
+                EXTERNAL_USER_BENEFIT_COMPACT_VERSION_ID
+        ));
+    }
+
     private static ClaimedJob claimedRowJob(
             RowEvaluationFixture fixture,
             UUID leaseToken,
@@ -1476,9 +3014,6 @@ class PushQualityMigrationPostgresTest {
                 null,
                 null,
                 UUID.randomUUID(),
-                "transactional",
-                "ru-RU",
-                "push-v1",
                 Instant.now().plus(Duration.ofDays(1)),
                 "row-lease-contract",
                 leaseToken,
@@ -1763,6 +3298,113 @@ class PushQualityMigrationPostgresTest {
     ) {
     }
 
+    private static void insertV734LegacyLineageFixture(Statement statement)
+            throws SQLException {
+        statement.executeUpdate("""
+                INSERT INTO push_evaluation_profiles (
+                    id, project_id, name, version, status, profile_schema_version,
+                    platform_profile, brand_policy, rules_json, thresholds_json,
+                    model_capability_profile, config_fingerprint, created_by
+                ) VALUES (
+                    '%s', '%s', 'V734 lineage fixture', 1, 'PUBLISHED',
+                    'push-evaluation-profile-v1', '{}', '{}', '{}', '{}', '{}',
+                    repeat('7', 64), 'migration-test'
+                )
+                """.formatted(LINEAGE_PROFILE_ID, PROJECT_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_profile_publications (
+                    id, project_id, profile_id, profile_version,
+                    publication_version, evaluator_bindings_json,
+                    execution_plan_digest, published_by, published_at
+                ) VALUES (
+                    '%s', '%s', '%s', 1,
+                    'push-evaluator-profile-v1-publication-v1',
+                    '[{"evaluatorCode":"TOV_TITLE_LENGTH",
+                       "evaluatorVersionId":"73400000-0000-4000-8000-000000000007",
+                       "evaluatorVersion":1,
+                       "definitionDigest":"%s",
+                       "executionConfiguration":{"mechanism":"DETERMINISTIC"}}]',
+                    repeat('8', 64), 'migration-test', now()
+                )
+                """.formatted(
+                LINEAGE_PUBLICATION_ID,
+                PROJECT_ID,
+                LINEAGE_PROFILE_ID,
+                "9".repeat(64)
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_datasets (
+                    id, project_id, name, description, purpose, status, revision,
+                    created_by, created_at, updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', 'V734 non-empty lineage fixture', '',
+                    'REGRESSION', 'ACTIVE', 1,
+                    'migration-test', now(), 'migration-test', now()
+                )
+                """.formatted(LINEAGE_DATASET_ID, PROJECT_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_items (
+                    id, project_id, dataset_id, item_name, push_title, push_body,
+                    locale, platform, campaign_type, overall_verdict,
+                    evaluator_expectations, label_status, lifecycle, revision,
+                    created_by, created_at, updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s', 'V734 lineage item', 'Title', 'Body',
+                    'ru', 'PUSH', 'PROMO', 'PASS', '{}', 'ADJUDICATED',
+                    'ACTIVE', 1, 'migration-test', now(), 'migration-test', now()
+                )
+                """.formatted(LINEAGE_ITEM_ID, PROJECT_ID, LINEAGE_DATASET_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_revisions (
+                    id, project_id, dataset_id, revision_number, dataset_revision,
+                    purpose, item_count, content_sha256, created_by, created_at
+                ) VALUES (
+                    '%s', '%s', '%s', 1, 1, 'REGRESSION', 1,
+                    repeat('a', 64), 'migration-test', now()
+                )
+                """.formatted(LINEAGE_REVISION_ID, PROJECT_ID, LINEAGE_DATASET_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_revision_items (
+                    revision_id, item_id, ordinal, item_revision, item_name,
+                    input_snapshot, oracle_snapshot, label_status
+                ) VALUES (
+                    '%s', '%s', 1, 1, 'V734 lineage item',
+                    '{"title":"Title","description":"Body"}',
+                    '{"label":"PASS"}', 'ADJUDICATED'
+                )
+                """.formatted(LINEAGE_REVISION_ID, LINEAGE_ITEM_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_test_runs (
+                    id, project_id, dataset_id, dataset_revision_id,
+                    profile_publication_id, profile_id, profile_version,
+                    execution_plan_digest, run_plan, purpose, status, revision,
+                    attempt, item_count, completed_item_count, failed_item_count,
+                    request_fingerprint, idempotency_key_hash,
+                    created_by, created_at, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', '%s', '%s', 1,
+                    repeat('b', 64), '{}', 'REGRESSION', 'PREPARING', 1,
+                    1, 1, 0, 0, repeat('c', 64), repeat('d', 64),
+                    'migration-test', now(), now()
+                )
+                """.formatted(
+                LINEAGE_RUN_ID,
+                PROJECT_ID,
+                LINEAGE_DATASET_ID,
+                LINEAGE_REVISION_ID,
+                LINEAGE_PUBLICATION_ID,
+                LINEAGE_PROFILE_ID
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_test_run_items (
+                    run_id, revision_item_id, ordinal, item_snapshot, status
+                ) VALUES (
+                    '%s', '%s', 1,
+                    '{"title":"Title","description":"Body"}', 'QUEUED'
+                )
+                """.formatted(LINEAGE_RUN_ID, LINEAGE_ITEM_ID));
+    }
+
     static void createAuditBaseline(Statement statement) throws SQLException {
         statement.execute("""
                 CREATE TABLE audit_source_expectations (
@@ -1850,6 +3492,9 @@ class PushQualityMigrationPostgresTest {
                 {"pushquality.row_evaluation.retry_requested",
                         "push_row_evaluation_command",
                         "ROW_EVALUATION_RETRY_REQUESTED"},
+                {"pushquality.row_evaluation.cancelled",
+                        "push_row_evaluation_command",
+                        "ROW_EVALUATION_CANCELLED"},
                 {"pushquality.row_evaluation.completed", "push_row_evaluation_attempt",
                         "ROW_EVALUATION_COMPLETED"},
                 {"pushquality.row_evaluation.failed", "push_row_evaluation_attempt",

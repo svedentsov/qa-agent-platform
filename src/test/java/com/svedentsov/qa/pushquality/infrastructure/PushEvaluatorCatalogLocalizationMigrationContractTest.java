@@ -24,17 +24,23 @@ class PushEvaluatorCatalogLocalizationMigrationContractTest {
     );
 
     @Test
-    void localizesEveryPackagedSystemEvaluatorAndTheLegacyDigitLabel()
+    void localizesEveryPackagedSystemEvaluatorAndLegacyLabels()
         throws IOException {
         String ddl = Files.readString(MIGRATION);
         var expectedCodes = Stream.concat(
             PushPackagedEvaluatorRegistry.systemDefinitions().stream()
                 .map(PushPackagedEvaluatorRegistry.SystemDefinition
                     ::evaluatorCode),
-            Stream.of("TOV_KEYCAP_DIGIT")
+            Stream.of(
+                "TOV_KEYCAP_DIGIT",
+                "DUPLICATE_RECIPIENT",
+                "RECIPIENT_ID_EXPOSED"
+            )
         ).toList();
         var localizedCodes = EVALUATOR_ROW.matcher(ddl).results()
             .map(result -> result.group(1))
+            .filter(code -> !"PROVIDER_HARD_LIMIT_EXCEEDED".equals(code))
+            .filter(code -> !"PROVIDER_SAFE_ZONE_EXCEEDED".equals(code))
             .toList();
 
         assertThat(localizedCodes)

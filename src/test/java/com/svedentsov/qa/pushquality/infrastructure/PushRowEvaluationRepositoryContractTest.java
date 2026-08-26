@@ -32,6 +32,11 @@ class PushRowEvaluationRepositoryContractTest {
                     + "infrastructure/"
                     + "PostgresPushSemanticExecutionApprovalAdapter.java"
     );
+    private static final Path CONTEXT_SOURCE = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/"
+                    + "infrastructure/"
+                    + "PostgresPushEvaluationPersistence.java"
+    );
     @Test
     void implementsTheIndividualEvaluationPort() {
         assertThat(PushRowEvaluationCommandPort.class)
@@ -74,6 +79,77 @@ class PushRowEvaluationRepositoryContractTest {
     }
 
     @Test
+    void terminalSourceRunsAllowIndividualReevaluation()
+            throws IOException {
+        String creation = method(
+                source(),
+                "private Mono<Resource> createLocked(",
+                "private Mono<Resource> insertCreatedRevision("
+        );
+        String validation = method(
+                source(),
+                "private void validateIndividualRevisionSourceRun(",
+                "private void validateTechnicalRetrySourceRun("
+        );
+
+        assertThat(creation)
+                .contains("validateIndividualRevisionSourceRun(");
+        assertThat(validation)
+                .contains(
+                        "terminalSourceRun(run.status())",
+                        "SOURCE_RUN_NOT_COMPLETED",
+                        "validateAvailableSource(run, occurredAt)"
+                );
+        assertThat(source())
+                .contains(
+                        "\"COMPLETED\".equals(status)",
+                        "\"FAILED\".equals(status)",
+                        "\"CANCELLED\".equals(status)"
+                );
+    }
+
+    @Test
+    void technicalRetryAllowsTerminalRunsAndKeepsIndividualFailedGuards()
+            throws IOException {
+        String retry = method(
+                source(),
+                "private Mono<Resource> retryLocked(",
+                "private Mono<Resource> retryFailedLocked("
+        );
+        String validation = method(
+                source(),
+                "private void validateTechnicalRetrySourceRun(",
+                "private void validateAvailableSource("
+        );
+        String evaluationLock = method(
+                source(),
+                "private Mono<RetryEvaluation> lockRetryEvaluation(",
+                "private Mono<LockedRow> lockCancelRow("
+        );
+
+        assertThat(retry)
+                .contains(
+                        "validateTechnicalRetrySourceRun(",
+                        "evaluation.status()",
+                        "RowEvaluationStatus.FAILED"
+                );
+        assertThat(validation)
+                .contains(
+                        "terminalSourceRun(run.status())",
+                        "SOURCE_RUN_NOT_COMPLETED",
+                        "validateAvailableSource(run, occurredAt)"
+                );
+        assertThat(evaluationLock)
+                .contains("AND NOT contributes_to_batch_verdict");
+        assertThat(source())
+                .contains(
+                        "\"COMPLETED\".equals(status)",
+                        "\"FAILED\".equals(status)",
+                        "\"CANCELLED\".equals(status)"
+                );
+    }
+
+    @Test
     void failedRetryUsesCommandThenJobThenEvaluationOrdering()
             throws IOException {
         String retry = method(
@@ -91,6 +167,33 @@ class PushRowEvaluationRepositoryContractTest {
         assertThat(retry)
                 .contains("command.rowEvaluationId()")
                 .contains("\"TECHNICAL_RETRY\"");
+    }
+
+    @Test
+    void cancellationUsesCommandAndBothWorkerFencesBeforeAudit()
+            throws IOException {
+        String cancellation = method(
+                source(),
+                "private Mono<Resource> cancelLocked(\n"
+                        + "        CancelCommand command,",
+                "private Mono<UUID> lockProject("
+        );
+
+        assertThat(cancellation.indexOf("insertCommand("))
+                .isLessThan(cancellation.indexOf("cancelJob("));
+        assertThat(cancellation.indexOf("cancelJob("))
+                .isLessThan(cancellation.indexOf("cancelEvaluation("));
+        assertThat(cancellation.indexOf("cancelEvaluation("))
+                .isLessThan(cancellation.indexOf("auditOutbox.cancelled("));
+        assertThat(cancellation)
+                .contains("CommandType.CANCEL")
+                .contains("RowEvaluationStatus.CANCELLED")
+                .contains("Math.max(job.attemptCount(), 1)");
+        assertThat(source())
+                .contains("status = 'CANCELLED'")
+                .contains("lease_token = NULL")
+                .contains("version = version + 1")
+                .contains("AND NOT contributes_to_batch_verdict");
     }
 
     @Test
@@ -144,8 +247,12 @@ class PushRowEvaluationRepositoryContractTest {
                         "clock_timestamp() AS now",
                         "COUNT(eligible.ready_at) AS queue_depth",
                         "MIN(eligible.ready_at)",
+                        "AND NOT evaluation.contributes_to_batch_verdict",
+                        "AND run.status IN (",
+                        "'COMPLETED', 'FAILED', 'CANCELLED'",
                         "PostgresPushWorkerQueueSnapshotMapper.map(row)"
-                );
+                )
+                .doesNotContain("run.status = 'COMPLETED'");
     }
 
     @Test
@@ -307,17 +414,35 @@ class PushRowEvaluationRepositoryContractTest {
     @Test
     void semanticAuthorityIsExactAndEndsWhenRevisionIsTerminal()
             throws IOException {
-        String source = Files.readString(APPROVAL_SOURCE);
+        String source = Files.readString(APPROVAL_SOURCE)
+                .replace("\r\n", "\n")
+                .replace('\r', '\n');
 
         assertThat(source)
                 .contains(
+                        "approval.evaluation_subject_type =\n"
+                                + "                               'BATCH_RUN'",
+                        "'VALIDATING', 'EVALUATING',\n"
+                                + "                               'AGGREGATING', 'COMPLETED'",
+                        "approval.evaluation_subject_type =\n"
+                                + "                               'ROW_REVISION'",
+                        "'COMPLETED', 'FAILED', 'CANCELLED'",
                         "revision.approval_id =",
                         "approval.id",
                         "revision.status =",
                         "'EVALUATING'",
+                        "AND NOT revision\n"
+                                + "                                       .contributes_to_batch_verdict",
                         "batch.task_input_fingerprint =",
                         ":taskInputFingerprint",
                         "batch.batch_fingerprint = :batchFingerprint"
+                )
+                .containsOnlyOnce(
+                        "'VALIDATING', 'EVALUATING',\n"
+                                + "                               'AGGREGATING', 'COMPLETED'"
+                )
+                .containsOnlyOnce(
+                        "'COMPLETED', 'FAILED', 'CANCELLED'"
                 );
     }
 
@@ -344,9 +469,15 @@ class PushRowEvaluationRepositoryContractTest {
                         ".model_capability_profile_version",
                         "evaluation.model_fingerprint",
                         "content.retention_deadline",
-                        "run.input_snapshot_json"
+                        "AND NOT evaluation.contributes_to_batch_verdict",
+                        "AND run.status IN (",
+                        "'COMPLETED', 'FAILED', 'CANCELLED'"
                 )
-                .doesNotContain("evaluation.calibration_profile_version");
+                .doesNotContain(
+                        "evaluation.calibration_profile_version",
+                        "run.input_snapshot_json",
+                        "run.status = 'COMPLETED'"
+                );
         assertThat(claimedJob)
                 .contains(
                         "work.approvalId()",
@@ -357,6 +488,60 @@ class PushRowEvaluationRepositoryContractTest {
                         "work.retentionDeadline()"
                 )
                 .doesNotContain("work.calibrationProfileVersion()");
+    }
+
+    @Test
+    void rowProcessorContextAcceptsOnlyRetainedTerminalParentRuns()
+            throws IOException {
+        String contextSource = Files.readString(CONTEXT_SOURCE)
+                .replace("\r\n", "\n")
+                .replace('\r', '\n');
+        String completed = method(
+                contextSource,
+                "public Mono<EvaluationContext> "
+                        + "loadCompletedEvaluationContext(",
+                "/**\n"
+                        + "     * Loads retained immutable source context"
+        );
+        String terminal = method(
+                contextSource,
+                "private Mono<EvaluationContext> "
+                        + "loadTerminalSourceEvaluationContext(",
+                "public Mono<EvaluationContext> loadAggregationContext("
+        );
+        String loader = method(
+                contextSource,
+                "private Mono<EvaluationContext> "
+                        + "loadEvaluationContextForStatus(",
+                "public Mono<Boolean> verifyPersistedCorrection("
+        );
+
+        assertThat(completed)
+                .contains("loadTerminalSourceEvaluationContext(");
+        assertThat(terminal)
+                .contains(
+                        "\"COMPLETED\"",
+                        "true,\n            true"
+                );
+        assertThat(loader)
+                .contains(
+                        ":acceptTerminalSourceStatus",
+                        "'COMPLETED', 'FAILED', 'CANCELLED'",
+                        "NOT :acceptTerminalSourceStatus",
+                        "r.status = :requiredStatus",
+                        "r.source_state = 'AVAILABLE'",
+                        "r.source_expires_at",
+                        "root.source_state = 'AVAILABLE'",
+                        "root.source_expires_at",
+                        "> clock_timestamp()"
+                );
+        assertThat(contextSource)
+                .contains(
+                        "\"EVALUATING\",\n            false,\n            false",
+                        "\"AGGREGATING\",\n            true,\n            false",
+                        "p.version = r.profile_version",
+                        "push_evaluator_profile_publications exact_publication"
+                );
     }
 
     @Test

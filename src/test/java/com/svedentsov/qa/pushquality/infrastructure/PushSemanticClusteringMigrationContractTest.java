@@ -16,6 +16,10 @@ class PushSemanticClusteringMigrationContractTest {
             "src/main/resources/db/migration/"
                     + "V496__Create_push_semantic_clustering_runtime.sql"
     );
+    private static final Path OPTIONAL_ID_MIGRATION = Path.of(
+            "src/main/resources/db/migration/"
+                    + "V632__Allow_not_applicable_push_semantic_clustering.sql"
+    );
 
     @Test
     void createsVersionedReceiptWithExplicitAvailabilityAndBounds()
@@ -78,6 +82,17 @@ class PushSemanticClusteringMigrationContractTest {
                 "(?im)^\\s*(user_id|recipient_id|title|body|"
                         + "raw_content|normalized_content)\\s+"
         ).matcher(ddl).find()).isFalse();
+    }
+
+    @Test
+    void allowsExplicitNotApplicableReceiptWhenUserIdIsAbsent()
+            throws Exception {
+        String ddl = Files.readString(OPTIONAL_ID_MIGRATION);
+
+        assertThat(ddl)
+                .contains("DROP CONSTRAINT "
+                        + "chk_push_semantic_clustering_runs_status")
+                .contains("'NOT_APPLICABLE'");
     }
 
     @Test

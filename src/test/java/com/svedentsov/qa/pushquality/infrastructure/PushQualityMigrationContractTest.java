@@ -108,6 +108,25 @@ class PushQualityMigrationContractTest {
     }
 
     @Test
+    void emptyGlobalEvaluatorDraftDeletionGrantsOnlyRequiredRuntimePrivilege()
+            throws IOException {
+        String deletion = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V725__Allow_empty_global_evaluator_draft_deletion.sql"
+        ));
+
+        assertThat(deletion)
+                .contains("IF EXISTS (SELECT 1 FROM pg_roles "
+                        + "WHERE rolname = 'qa_runtime')")
+                .contains("GRANT DELETE ON TABLE "
+                        + "push_evaluator_template_definitions")
+                .contains("TO qa_runtime")
+                .doesNotContain("GRANT DELETE ON TABLE "
+                        + "push_evaluator_template_versions")
+                .doesNotContain("GRANT TRUNCATE");
+    }
+
+    @Test
     void migrationDoesNotPersistRawRecipientOrPushContentOrModelReasoning() throws IOException {
         String ddl = Files.readString(MIGRATION);
 
