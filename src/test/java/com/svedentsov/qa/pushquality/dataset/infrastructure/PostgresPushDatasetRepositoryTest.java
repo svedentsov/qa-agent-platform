@@ -46,6 +46,24 @@ class PostgresPushDatasetRepositoryTest {
             statement.execute(Files.readString(Path.of(
                 "src/main/resources/db/migration/V613__Create_push_quality_datasets.sql"
             )));
+            String v2Migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/V622__Add_insight_aware_push_inputs.sql"
+            ));
+            statement.execute(v2Migration.substring(v2Migration.indexOf(
+                "ALTER TABLE push_quality_dataset_items"
+            )));
+            String optionalEnrichmentMigration = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                    + "V631__Make_push_candidate_enrichment_optional_and_visible.sql"
+            ));
+            statement.execute(optionalEnrichmentMigration.substring(
+                optionalEnrichmentMigration.indexOf(
+                    "ALTER TABLE push_quality_dataset_items"
+                ),
+                optionalEnrichmentMigration.indexOf(
+                    "COMMENT ON COLUMN push_evaluation_rows.user_id"
+                )
+            ));
         }
         ConnectionFactory factory = ConnectionFactories.get(
             "r2dbc:postgresql://" + POSTGRES.getUsername() + ":" + POSTGRES.getPassword()
@@ -90,11 +108,24 @@ class PostgresPushDatasetRepositoryTest {
         ));
         DatasetItem item = repository.createItem(new CreateItemCommand(
             itemId, PROJECT_ID, datasetId, "Unsafe push",
-            new PushInput("Send code", "Share SMS code", "ru-RU", "IOS", "SERVICE"),
+            new PushInput(
+                "Send code",
+                "Share SMS code",
+                "ru-RU",
+                "IOS",
+                "SERVICE",
+                "customer-secret-42",
+                "Security action",
+                "A one-time code was requested",
+                "security-cohort"
+            ),
             oracle, LabelStatus.REVIEWED, "owner", NOW.plusSeconds(1)
         )).block();
 
         assertThat(item).isNotNull();
+        assertThat(item.input().id()).isEqualTo("customer-secret-42");
+        assertThat(repository.findItem(PROJECT_ID, datasetId, itemId)
+            .block().input().id()).isEqualTo("customer-secret-42");
         assertThat(repository.findDataset(PROJECT_ID, datasetId).block().revision()).isEqualTo(2);
         assertThat(repository.findItem(OTHER_PROJECT_ID, datasetId, itemId).blockOptional()).isEmpty();
 

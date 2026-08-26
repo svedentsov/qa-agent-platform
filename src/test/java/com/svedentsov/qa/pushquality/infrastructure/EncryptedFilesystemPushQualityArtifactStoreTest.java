@@ -18,7 +18,9 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -170,6 +172,52 @@ class EncryptedFilesystemPushQualityArtifactStoreTest {
     }
 
     @Test
+    void storesGoldenSourceInSeparateImmutableAadBoundNamespace()
+        throws Exception {
+        var store = store();
+        UUID projectId = UUID.randomUUID();
+        UUID programId = UUID.randomUUID();
+        UUID sourceItemId = UUID.randomUUID();
+        NormalizedContent content = new NormalizedContent(
+            "Закрытый заголовок", "Закрытый текст", "Инсайт", "Описание инсайта"
+        );
+
+        var stored = store.storeGoldenSource(
+            projectId, programId, sourceItemId, content
+        ).block();
+
+        assertThat(stored).isNotNull();
+        assertThat(stored.locator()).isEqualTo(
+            "pushquality://projects/" + projectId + "/golden/"
+                + programId + "/source/" + sourceItemId
+        );
+        Path encrypted = tempDir.resolve(projectId.toString())
+            .resolve("golden").resolve(programId.toString())
+            .resolve("source").resolve(sourceItemId + ".pqga");
+        assertThat(Files.readString(encrypted, StandardCharsets.ISO_8859_1))
+            .doesNotContain(content.title(), content.description());
+        assertThat(store.readGoldenSource(
+            projectId, programId, sourceItemId, stored.locator()
+        ).block()).isEqualTo(content);
+
+        StepVerifier.create(store.readGoldenSource(
+                projectId, UUID.randomUUID(), sourceItemId, stored.locator()
+            ))
+            .expectError(IllegalArgumentException.class)
+            .verify();
+        StepVerifier.create(store.storeGoldenSource(
+                projectId, programId, sourceItemId,
+                new NormalizedContent("Другой", "Текст")
+            ))
+            .expectErrorMatches(error -> error.getMessage()
+                .contains("Golden source artifact is immutable"))
+            .verify();
+
+        store.deleteGoldenSource(projectId, programId, sourceItemId).block();
+        assertThat(encrypted).doesNotExist();
+    }
+
+    @Test
     void projectAndRunAreCryptographicallyBoundAndTamperingFailsClosed() throws Exception {
         var store = store();
         UUID projectId = UUID.randomUUID();
@@ -223,7 +271,12 @@ class EncryptedFilesystemPushQualityArtifactStoreTest {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
         UUID rowId = UUID.randomUUID();
-        NormalizedContent content = new NormalizedContent("Заголовок", "Описание");
+        NormalizedContent content = new NormalizedContent(
+                "Заголовок",
+                "Описание",
+                "Инсайт",
+                "Пользователь давно не открывал приложение"
+        );
 
         var stored = store.storeNormalizedRow(projectId, runId, rowId, content).block();
 
@@ -235,7 +288,9 @@ class EncryptedFilesystemPushQualityArtifactStoreTest {
                 .resolve(rowId + ".pqga");
         assertThat(new String(Files.readAllBytes(encrypted), StandardCharsets.UTF_8))
                 .doesNotContain(content.title())
-                .doesNotContain(content.description());
+                .doesNotContain(content.description())
+                .doesNotContain(content.insightTitle())
+                .doesNotContain(content.insightDescription());
         assertThat(store.readNormalizedRow(projectId, runId, rowId).block())
                 .isEqualTo(content);
 
@@ -260,6 +315,23 @@ class EncryptedFilesystemPushQualityArtifactStoreTest {
                 ))
                 .expectError()
                 .verify();
+    }
+
+    @Test
+    void normalizedV2CodecRejectsLegacyTwoFieldPayload() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            writeLegacyString(output, "Legacy title");
+            writeLegacyString(output, "Legacy body");
+        }
+
+        assertThatThrownBy(() ->
+                EncryptedFilesystemPushQualityArtifactStore
+                        .decodeNormalizedV2(new ByteArrayInputStream(
+                                bytes.toByteArray()
+                        )))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Normalized row artifact schema is not v2");
     }
 
     @Test
@@ -1246,6 +1318,15 @@ class EncryptedFilesystemPushQualityArtifactStoreTest {
             return start;
         }
         return -1;
+    }
+
+    private static void writeLegacyString(
+            DataOutputStream output,
+            String value
+    ) throws IOException {
+        byte[] valueBytes = value.getBytes(StandardCharsets.UTF_8);
+        output.writeInt(valueBytes.length);
+        output.write(valueBytes);
     }
 
     private static String sha256(byte[] value) throws Exception {

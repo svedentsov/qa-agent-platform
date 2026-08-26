@@ -3,8 +3,12 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application
         .PushEvaluatorExecutionHistoryPort.ExecutionQuery;
+import com.svedentsov.qa.pushquality.application
+        .PushEvaluatorExecutionHistoryPort.FleetExecutionQuery;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts
         .OutcomeState;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain
+        .PushEvaluatorQualityContracts.CostAttributionStatus;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -52,6 +56,9 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
     private static final UUID CURRENT_VERSION_ID = UUID.fromString(
             "50000000-0000-0000-0000-000000000402"
     );
+    private static final UUID RATE_CARD_ID = UUID.fromString(
+            "51000000-0000-0000-0000-000000000401"
+    );
     private static final String CURRENT_CODE = "CLAIM_EXTRACT";
     private static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:16-alpine")
@@ -88,7 +95,8 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                         processed_rows INTEGER NOT NULL,
                         started_at TIMESTAMPTZ,
                         completed_at TIMESTAMPTZ,
-                        deleted_at TIMESTAMPTZ
+                        deleted_at TIMESTAMPTZ,
+                        run_type VARCHAR(24) NOT NULL DEFAULT 'INITIAL'
                     )
                     """);
             statement.execute("""
@@ -168,10 +176,56 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                         attempt_id UUID PRIMARY KEY,
                         project_id UUID NOT NULL,
                         run_id UUID NOT NULL,
+                        provider_name VARCHAR(120),
+                        token_usage_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+                        input_tokens INTEGER,
+                        output_tokens INTEGER,
                         model_name VARCHAR(160) NOT NULL,
                         request_text TEXT NOT NULL,
                         response_text TEXT,
                         unavailable_reason VARCHAR(80)
+                    )
+                    """);
+            statement.execute("""
+                    CREATE TABLE push_evaluator_quality_rate_card_versions (
+                        id UUID PRIMARY KEY,
+                        provider VARCHAR(120) NOT NULL,
+                        model VARCHAR(200) NOT NULL,
+                        currency CHAR(3) NOT NULL,
+                        input_token_rate NUMERIC(30, 12) NOT NULL,
+                        output_token_rate NUMERIC(30, 12) NOT NULL,
+                        effective_from TIMESTAMPTZ NOT NULL,
+                        effective_until TIMESTAMPTZ
+                    )
+                    """);
+            statement.execute("""
+                    CREATE TABLE push_evaluator_quality_attempt_attributions (
+                        project_id UUID NOT NULL,
+                        run_id UUID NOT NULL,
+                        attempt_id UUID NOT NULL,
+                        evaluator_version_id UUID NOT NULL,
+                        attribution_status VARCHAR(24) NOT NULL,
+                        allocation_method VARCHAR(80),
+                        allocation_fraction NUMERIC(20, 16),
+                        provider VARCHAR(120) NOT NULL,
+                        model VARCHAR(200) NOT NULL,
+                        currency CHAR(3) NOT NULL,
+                        rate_card_version_id UUID,
+                        PRIMARY KEY (project_id, run_id, attempt_id,
+                                     evaluator_version_id)
+                    )
+                    """);
+            statement.execute("""
+                    CREATE TABLE push_evaluator_quality_attempt_members (
+                        project_id UUID NOT NULL,
+                        run_id UUID NOT NULL,
+                        attempt_id UUID NOT NULL,
+                        evaluator_version_id UUID NOT NULL,
+                        allocation_method VARCHAR(80) NOT NULL,
+                        allocation_fraction NUMERIC(20, 16) NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                        PRIMARY KEY (project_id, run_id, attempt_id,
+                                     evaluator_version_id)
                     )
                     """);
             fixture(statement);
@@ -206,6 +260,7 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 null,
                 null,
                 null,
+                null,
                 25
         )).collectList().block();
 
@@ -220,7 +275,19 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
             assertThat(row.outcomeState()).isEqualTo(
                     OutcomeState.VIOLATIONS_FOUND
             );
-            assertThat(row.sharedSemanticTrace()).isTrue();
+            assertThat(row.sharedSemanticTrace()).isFalse();
+            assertThat(row.usageAttribution().status())
+                    .isEqualTo(CostAttributionStatus.EXACT);
+            assertThat(row.usageAttribution().attributedCost())
+                    .isEqualByComparingTo("0.0000305");
+            assertThat(row.usageAttribution().lineage()).singleElement()
+                    .satisfies(lineage -> {
+                        assertThat(lineage.provider()).isEqualTo("OLLAMA");
+                        assertThat(lineage.model()).isEqualTo("gpt-oss:20b");
+                        assertThat(lineage.currency()).isEqualTo("USD");
+                        assertThat(lineage.rateCardVersionId())
+                                .isEqualTo(RATE_CARD_ID);
+                    });
             assertThat(row.sourceState()).isEqualTo("AVAILABLE");
             assertThat(row.runHref()).contains(RUN_ID.toString());
         });
@@ -252,6 +319,7 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 CURRENT_CODE,
                 1,
                 "COMPLETED",
+                null,
                 CURRENT_PROFILE_ID,
                 CURRENT_RUN_ID,
                 null,
@@ -281,12 +349,13 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
     }
 
     @Test
-    void exposesMandatorySystemEvaluatorForCurrentRun() {
+    void doesNotExposeRetiredRecipientLeakageEvaluatorForCurrentRun() {
         var rows = repository.list(new ExecutionQuery(
                 PROJECT_ID,
                 "RECIPIENT_ID_EXPOSED",
                 null,
                 "COMPLETED",
+                null,
                 CURRENT_PROFILE_ID,
                 CURRENT_RUN_ID,
                 null,
@@ -296,12 +365,7 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 25
         )).collectList().block();
 
-        assertThat(rows).singleElement().satisfies(row -> {
-            assertThat(row.evaluatorVersion()).isEqualTo(1);
-            assertThat(row.familyCode()).isEqualTo("PRIVACY");
-            assertThat(row.mechanisms()).containsExactly("DETERMINISTIC");
-            assertThat(row.semanticAttemptCount()).isZero();
-        });
+        assertThat(rows).isEmpty();
     }
 
     @Test
@@ -325,6 +389,7 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                     code,
                     1,
                     "COMPLETED",
+                    null,
                     CURRENT_PROFILE_ID,
                     CURRENT_RUN_ID,
                     null,
@@ -376,8 +441,42 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
         });
     }
 
+    @Test
+    void fleetRunScopeSeparatesBatchRunsFromRowCorrections() {
+        Instant from = Instant.parse("2026-08-01T00:00:00Z");
+        Instant asOf = Instant.parse("2026-09-01T00:00:00Z");
+
+        var batch = repository.listFleet(new FleetExecutionQuery(
+            PROJECT_ID, from, asOf, "BATCH", 8, 100
+        )).collectList().block();
+        var corrections = repository.listFleet(new FleetExecutionQuery(
+            PROJECT_ID, from, asOf, "CORRECTIONS", 8, 100
+        )).collectList().block();
+        var all = repository.listFleet(new FleetExecutionQuery(
+            PROJECT_ID, from, asOf, "ALL", 8, 100
+        )).collectList().block();
+
+        assertThat(batch).isNotEmpty().allSatisfy(row ->
+            assertThat(row.runId()).isEqualTo(RUN_ID)
+        );
+        assertThat(corrections).isNotEmpty().allSatisfy(row ->
+            assertThat(row.runId()).isEqualTo(CURRENT_RUN_ID)
+        );
+        assertThat(all).extracting(row -> row.runId())
+            .contains(RUN_ID, CURRENT_RUN_ID);
+    }
+
     private static void fixture(Statement statement) throws Exception {
         Instant started = Instant.parse("2026-08-05T12:00:00Z");
+        statement.execute("""
+                INSERT INTO push_evaluator_quality_rate_card_versions(
+                    id, provider, model, currency, input_token_rate,
+                    output_token_rate, effective_from, effective_until
+                ) VALUES (
+                    '%s', 'OLLAMA', 'gpt-oss:20b', 'USD', 1.5, 2.0,
+                    '2026-01-01T00:00:00Z', NULL
+                )
+                """.formatted(RATE_CARD_ID));
         String payload = """
                 {"resolvedEvaluators":[
                   {"evaluatorCode":"TOV_FRIENDLY_TONE","familyCode":"STYLE",
@@ -444,8 +543,7 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                     id, project_id, run_id, expected_references_json
                 ) VALUES (
                     '%s', '%s', '%s',
-                    '[{"itemRef":"tov:row:tov_friendly_tone"},
-                      {"itemRef":"tov:row:tov_concise_style"}]'::jsonb
+                    '[{"itemRef":"opaque:must-not-identify-evaluator"}]'::jsonb
                 )
                 """.formatted(batch, PROJECT_ID, RUN_ID));
         statement.execute("""
@@ -468,12 +566,15 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 ));
         statement.execute("""
                 INSERT INTO push_semantic_llm_exchanges(
-                    attempt_id, project_id, run_id, model_name,
+                    attempt_id, project_id, run_id, provider_name, model_name,
+                    token_usage_confirmed, input_tokens, output_tokens,
                     request_text, response_text, unavailable_reason
-                ) VALUES ('%s', '%s', '%s', 'gpt-oss:20b',
+                ) VALUES ('%s', '%s', '%s', 'OLLAMA', 'gpt-oss:20b',
+                    TRUE, 11, 7,
                     E'[system]\\nПроверь push\\n\\n[user]\\nПроверь текст',
                     '{"violations":[]}', NULL)
                 """.formatted(attempt, PROJECT_ID, RUN_ID));
+        insertAttribution(statement, RUN_ID, attempt, VERSION_ID);
         statement.execute("""
                 INSERT INTO push_evaluation_profiles(id, project_id, name, version)
                 VALUES ('%s', '%s', 'Текущий профиль', 1)
@@ -524,10 +625,10 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                 INSERT INTO push_evaluation_runs(
                     id, project_id, profile_id, profile_version, status,
                     source_state, verdict, total_rows, processed_rows,
-                    started_at, completed_at, deleted_at
+                    started_at, completed_at, deleted_at, run_type
                 ) VALUES (
                     '%s', '%s', '%s', 1, 'COMPLETED', 'AVAILABLE', 'PASS',
-                    1, 1, '%s', '%s', NULL
+                    1, 1, '%s', '%s', NULL, 'ROW_CORRECTION'
                 )
                 """.formatted(
                 CURRENT_RUN_ID, PROJECT_ID, CURRENT_PROFILE_ID,
@@ -581,13 +682,18 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
         ));
         statement.execute("""
                 INSERT INTO push_semantic_llm_exchanges(
-                    attempt_id, project_id, run_id, model_name,
+                    attempt_id, project_id, run_id, provider_name, model_name,
+                    token_usage_confirmed, input_tokens, output_tokens,
                     request_text, response_text, unavailable_reason
                 ) VALUES (
-                    '%s', '%s', '%s', 'gpt-oss:20b',
+                    '%s', '%s', '%s', 'OLLAMA', 'gpt-oss:20b',
+                    TRUE, 9, 4,
                     'Проверь утверждения', '{"claims":[]}', NULL
                 )
                 """.formatted(currentAttempt, PROJECT_ID, CURRENT_RUN_ID));
+        insertAttribution(
+                statement, CURRENT_RUN_ID, currentAttempt, CURRENT_VERSION_ID
+        );
 
         insertConfigurableExchange(
                 statement, "TOV_TITLE_LENGTH", started.plusSeconds(23)
@@ -632,11 +738,10 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
                     id, project_id, run_id, expected_references_json
                 ) VALUES (
                     '%s', '%s', '%s',
-                    '[{"itemRef":"configurable:row:%s"}]'::jsonb
+                    '[{"itemRef":"opaque:must-not-identify-evaluator"}]'::jsonb
                 )
                 """.formatted(
-                batch, PROJECT_ID, CURRENT_RUN_ID,
-                evaluatorCode.toLowerCase(java.util.Locale.ROOT)
+                batch, PROJECT_ID, CURRENT_RUN_ID
         ));
         statement.execute("""
                 INSERT INTO push_semantic_stage_attempts(
@@ -655,16 +760,69 @@ class PostgresPushEvaluatorExecutionHistoryRepositoryTest {
         ));
         statement.execute("""
                 INSERT INTO push_semantic_llm_exchanges(
-                    attempt_id, project_id, run_id, model_name,
+                    attempt_id, project_id, run_id, provider_name, model_name,
+                    token_usage_confirmed, input_tokens, output_tokens,
                     request_text, response_text, unavailable_reason
                 ) VALUES (
-                    '%s', '%s', '%s', 'gpt-oss:20b',
+                    '%s', '%s', '%s', 'OLLAMA', 'gpt-oss:20b',
+                    TRUE, 5, 3,
                     'request for %s',
                     '{"outcome":"COMPLIANT","code":"%s"}', NULL
                 )
                 """.formatted(
                 attempt, PROJECT_ID, CURRENT_RUN_ID,
                 evaluatorCode, evaluatorCode
+        ));
+        UUID evaluatorVersionId = switch (evaluatorCode) {
+            case "TOV_TITLE_LENGTH" -> UUID.fromString(
+                    "50000000-0000-0000-0000-000000000411"
+            );
+            case "TOV_COUNTRY_CONTEXT" -> UUID.fromString(
+                    "50000000-0000-0000-0000-000000000412"
+            );
+            case "TOV_FRIENDLY_TONE" -> UUID.fromString(
+                    "50000000-0000-0000-0000-000000000413"
+            );
+            case "CUSTOM_BRAND_VOICE" -> UUID.fromString(
+                    "50000000-0000-0000-0000-000000000414"
+            );
+            default -> throw new IllegalArgumentException(evaluatorCode);
+        };
+        insertAttribution(
+                statement, CURRENT_RUN_ID, attempt, evaluatorVersionId
+        );
+    }
+
+    private static void insertAttribution(
+            Statement statement,
+            UUID runId,
+            UUID attemptId,
+            UUID evaluatorVersionId
+    ) throws Exception {
+        statement.execute("""
+                INSERT INTO push_evaluator_quality_attempt_members(
+                    project_id, run_id, attempt_id, evaluator_version_id,
+                    allocation_method, allocation_fraction
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', 'SINGLE', 1
+                )
+                """.formatted(
+                PROJECT_ID, runId, attemptId, evaluatorVersionId
+        ));
+        statement.execute("""
+                INSERT INTO push_evaluator_quality_attempt_attributions(
+                    project_id, run_id, attempt_id, evaluator_version_id,
+                    attribution_status, allocation_method,
+                    allocation_fraction, provider, model, currency,
+                    rate_card_version_id
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', 'EXACT',
+                    'DIRECT_ATTEMPT_V1', 1, 'OLLAMA', 'gpt-oss:20b',
+                    'USD', '%s'
+                )
+                """.formatted(
+                PROJECT_ID, runId, attemptId, evaluatorVersionId,
+                RATE_CARD_ID
         ));
     }
 

@@ -77,7 +77,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
                 .baselineVersion("466")
                 .load();
         flyway.baseline();
-        flyway.migrate();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
 
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -93,7 +93,14 @@ class PostgresPushRetentionRepositoryPostgresTest {
 
     @BeforeEach
     void resetDatabase() throws SQLException {
-        execute("TRUNCATE TABLE push_evaluation_profiles CASCADE");
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            PushQualityMigrationTestSupport
+                    .truncateFixtureGraphWithV753LineageReset(
+                            statement,
+                            "TRUNCATE TABLE push_evaluation_profiles CASCADE"
+                    );
+        }
         execute("""
                 UPDATE push_retention_orphan_scan
                    SET cursor_key = NULL,
@@ -1025,7 +1032,18 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     'push-retention-v1', %s,
                     clock_timestamp() + interval '365 days', 'READY',
                     '{"status":"READY","previewRows":[{"title":"secret"}]}',
-                    '{"userId":"user_id","title":"title","description":"description"}',
+                    '{
+                      "schemaVersion":"push-candidate-row-v2",
+                      "requiredHeaders":["push_title","push_text"],
+                      "ignoredHeaders":[],
+                      "columnMapping":{
+                        "id":"id",
+                        "insightTitle":"insight_title",
+                        "insightDescription":"insight_description",
+                        "pushTitle":"push_title",
+                        "pushText":"push_text"
+                      }
+                    }',
                     '%s', 1, 'COMPLETED', 1, 1, 1, 90, 'PASS', 1,
                     clock_timestamp() - interval '2 days',
                     clock_timestamp() - interval '2 days',

@@ -8,7 +8,12 @@ import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
         .CreateGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .DeleteGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
         .MoveGlobalEvaluatorLabelCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .UpdateGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
@@ -107,6 +112,60 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
                     connection,
                     "V596__Create_numeric_evaluator_template_successors.sql"
             );
+            apply(
+                    connection,
+                    "V725__Allow_empty_global_evaluator_draft_deletion.sql"
+            );
+            apply(
+                    connection,
+                    "V766__Allow_global_evaluator_metadata_editing.sql"
+            );
+            // This focused repository fixture intentionally stops at V596,
+            // while the current runtime contract no longer contains the
+            // launch selectors removed by V657. Normalize only the fixture's
+            // runtime inputs so it exercises the current deserializer without
+            // reintroducing backward-compatible enum values in production.
+            statement.execute("""
+                    ALTER TABLE push_evaluator_template_versions
+                        DISABLE TRIGGER
+                        trg_push_evaluator_template_versions_append_only
+                    """);
+            statement.execute("""
+                    UPDATE push_evaluator_template_versions version
+                       SET runtime_configuration_json = jsonb_set(
+                           version.runtime_configuration_json,
+                           '{inputs}',
+                           COALESCE(
+                               (
+                                   SELECT jsonb_agg(
+                                              input.value
+                                              ORDER BY input.ordinality
+                                          )
+                                     FROM jsonb_array_elements(
+                                         COALESCE(
+                                             version.runtime_configuration_json
+                                                 -> 'inputs',
+                                             '[]'::jsonb
+                                         )
+                                     ) WITH ORDINALITY
+                                         AS input(value, ordinality)
+                                    WHERE input.value ->> 'source' IN (
+                                        'TITLE', 'DESCRIPTION',
+                                        'INSIGHT_TITLE',
+                                        'INSIGHT_DESCRIPTION',
+                                        'PROJECT_REFERENCE'
+                                    )
+                               ),
+                               '[]'::jsonb
+                           ),
+                           true
+                       )
+                    """);
+            statement.execute("""
+                    ALTER TABLE push_evaluator_template_versions
+                        ENABLE TRIGGER
+                        trg_push_evaluator_template_versions_append_only
+                    """);
         }
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -132,6 +191,116 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
         assertThat(Modifier.isFinal(
                 PostgresPushGlobalEvaluatorRepository.class.getModifiers()
         )).isFalse();
+    }
+
+    @Test
+    void grantsRuntimeDeleteOnlyForEvaluatorDefinitions() throws Exception {
+        assertThat(queryInt("""
+                SELECT count(*)
+                  FROM information_schema.role_table_grants
+                 WHERE table_schema = 'public'
+                   AND table_name = 'push_evaluator_template_definitions'
+                   AND grantee = 'qa_runtime'
+                   AND privilege_type = 'DELETE'
+                """)).isOne();
+        assertThat(queryInt("""
+                SELECT count(*)
+                  FROM information_schema.role_table_grants
+                 WHERE table_schema = 'public'
+                   AND table_name = 'push_evaluator_template_versions'
+                   AND grantee = 'qa_runtime'
+                   AND privilege_type = 'DELETE'
+                """)).isZero();
+    }
+
+    @Test
+    void deletesOnlyAnEmptyRevisionMatchedDraft() {
+        String code = "EMPTY_GLOBAL_DRAFT";
+        var created = repository.createDefinition(
+                new CreateGlobalEvaluatorDefinitionCommand(
+                        code,
+                        "GENERAL",
+                        "Временная проверка",
+                        "Пустой черновик для безопасного удаления.",
+                        LifecycleState.DRAFT,
+                        "admin",
+                        NOW,
+                        "7".repeat(64),
+                        "8".repeat(64)
+                )
+        ).block();
+
+        assertThat(created).isNotNull();
+        var deleted = repository.deleteDefinition(
+                new DeleteGlobalEvaluatorDefinitionCommand(code, 1)
+        ).block();
+
+        assertThat(deleted).isNotNull();
+        assertThat(repository.findDefinition(code).block()).isNull();
+        var protectedDefinition = repository.findDefinition(
+                "TOV_ALCOHOL_REFERENCE"
+        ).block();
+        assertThat(protectedDefinition).isNotNull();
+        assertThatThrownBy(() -> repository.deleteDefinition(
+                new DeleteGlobalEvaluatorDefinitionCommand(
+                        "TOV_ALCOHOL_REFERENCE",
+                        protectedDefinition.definitionRevision()
+                )
+        ).block()).isInstanceOf(com.svedentsov.qa.pushquality.application
+                .PushQualityFailure.class)
+                .hasMessage(
+                        "PUSH_GLOBAL_EVALUATOR_DELETE_REQUIRES_EMPTY_DRAFT"
+                );
+    }
+
+    @Test
+    void updatesDefinitionMetadataOnlyForTheExpectedRevision() {
+        String code = "EDITABLE_GLOBAL_METADATA";
+        var created = repository.createDefinition(
+                new CreateGlobalEvaluatorDefinitionCommand(
+                        code,
+                        "GENERAL",
+                        "Исходное название",
+                        "Исходное описание.",
+                        LifecycleState.DRAFT,
+                        "admin",
+                        NOW,
+                        "c".repeat(64),
+                        "d".repeat(64)
+                )
+        ).block();
+
+        assertThat(created).isNotNull();
+        var updated = repository.updateDefinition(
+                new UpdateGlobalEvaluatorDefinitionCommand(
+                        code,
+                        1,
+                        "  Новое название  ",
+                        "  Новое описание.  ",
+                        "admin",
+                        NOW.plusSeconds(1)
+                )
+        ).block();
+
+        assertThat(updated).isNotNull();
+        assertThat(updated.label()).isEqualTo("Новое название");
+        assertThat(updated.description()).isEqualTo("Новое описание.");
+        assertThat(updated.definitionRevision()).isEqualTo(2);
+        assertThatThrownBy(() -> repository.updateDefinition(
+                new UpdateGlobalEvaluatorDefinitionCommand(
+                        code,
+                        1,
+                        "Устаревшее название",
+                        "Устаревшее описание.",
+                        "admin",
+                        NOW.plusSeconds(2)
+                )
+        ).block()).isInstanceOf(PushQualityFailure.class)
+                .hasMessage("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
+
+        repository.deleteDefinition(
+                new DeleteGlobalEvaluatorDefinitionCommand(code, 2)
+        ).block();
     }
 
     @Test

@@ -97,10 +97,7 @@ class PushEvaluationContextRowMapperTest {
         ProfileRuntimeSnapshot profileRuntime = profileRuntime();
         values.put("input_snapshot_json", Json.of(
                 OBJECT_MAPPER.writeValueAsString(Map.of(
-                        "campaignType", "PROMOTIONAL",
                         "campaignContext", "Три отправки за семь дней",
-                        "locale", "ru-RU",
-                        "platform", "ANDROID",
                         "semanticVersions", Map.of(
                                 "promptVersion", "prompt-v4",
                                 "rubricVersion", "rubric-v3",
@@ -119,23 +116,16 @@ class PushEvaluationContextRowMapperTest {
         assertThat(result.rootRunId()).isEqualTo(rootRunId);
         assertThat(result.parentRunId()).isEqualTo(parentRunId);
         assertThat(result.runType()).isEqualTo(RunType.ROW_CORRECTION);
-        assertThat(result.columnMapping().selectedHeaders())
-                .containsExactly("user_id", "title", "description");
-        assertThat(result.providerLimits().providerFamily()).isEqualTo("FCM");
-        assertThat(result.providerLimits().profileVersion()).isEqualTo("fcm-v2");
-        assertThat(result.providerLimits().titleGraphemeHardMax())
-                .isEqualTo(65);
-        assertThat(result.providerLimits().payloadFixedUtf8Bytes())
-                .isEqualTo(12);
-        assertThat(result.duplicateRecipientHardGate()).isFalse();
+        assertThat(result.inputSchema().requiredHeaders())
+                .containsExactly(
+                        "push_title", "push_text"
+                );
         assertThat(result.startedAt()).isEqualTo(startedAt);
         assertThat(result.selectedCorrection().rowEvaluationId())
                 .isEqualTo(rowEvaluationId);
         assertThat(result.selectedCorrection().rowNumber()).isEqualTo(7);
         assertThat(result.batchSemantic().approvalId())
                 .isEqualTo(semanticApprovalId);
-        assertThat(result.batchSemantic().platformProfileVersion())
-                .isEqualTo("android-v3");
         assertThat(result.batchSemantic().retentionDeadline())
                 .isEqualTo(retentionDeadline);
         assertThat(result.batchSemantic().cachePolicy())
@@ -156,7 +146,6 @@ class PushEvaluationContextRowMapperTest {
                 UUID.randomUUID(),
                 RunType.INITIAL
         );
-        values.put("platform_profile", Json.of("{}"));
         values.put("rules_json", Json.of("{}"));
         values.put(
                 "thresholds_json",
@@ -165,15 +154,12 @@ class PushEvaluationContextRowMapperTest {
 
         var result = mapper.map(row(values));
 
-        assertThat(result.providerLimits().providerFamily())
-                .isEqualTo("UNSPECIFIED");
-        assertThat(result.duplicateRecipientHardGate()).isTrue();
         assertThat(result.selectedCorrection()).isNull();
         assertThat(result.batchSemantic()).isNull();
     }
 
     @Test
-    void rejectsAnInvalidPersistedColumnMappingAtItsOwnerBoundary() {
+    void rejectsAnInvalidPersistedInputSchemaSnapshotAtItsOwnerBoundary() {
         Map<String, Object> values = requiredValues(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -184,7 +170,7 @@ class PushEvaluationContextRowMapperTest {
 
         assertThatThrownBy(() -> mapper.map(row(values)))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Stored column mapping is invalid");
+                .hasMessage("Stored input schema is invalid");
     }
 
     private static Map<String, Object> requiredValues(
@@ -202,9 +188,18 @@ class PushEvaluationContextRowMapperTest {
         values.put("owner_id", "owner-42");
         values.put("column_mapping_json", Json.of("""
                 {
-                  "userId": "user_id",
-                  "title": "title",
-                  "description": "description"
+                  "schemaVersion": "push-candidate-row-v2",
+                  "requiredHeaders": [
+                    "push_title", "push_text"
+                  ],
+                  "ignoredHeaders": [],
+                  "columnMapping": {
+                    "id": "id",
+                    "insightTitle": "insight_title",
+                    "insightDescription": "insight_description",
+                    "pushTitle": "push_title",
+                    "pushText": "push_text"
+                  }
                 }
                 """));
         values.put("total_rows", 21);

@@ -497,6 +497,48 @@ class PostgresPushExportRepositoryPostgresTest {
     }
 
     @Test
+    void evaluatorResultsAreEnrichedWithGlobalCheckMetadata()
+            throws Exception {
+        Seed seed = seedCompletedRun(
+                ACTIVE_RUN_BASE.plus(Duration.ofMinutes(5))
+        );
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(statement.executeUpdate("""
+                    UPDATE push_evaluation_rows
+                       SET display_metrics_json = jsonb_build_object(
+                           'evaluatorResults',
+                           jsonb_build_array(jsonb_build_object(
+                               'evaluatorCode', 'TOV_TITLE_LENGTH',
+                               'status', 'COMPLETED',
+                               'rawScore', 1,
+                               'score', 100,
+                               'reason', 'Заголовок соответствует правилу'
+                           ))
+                       )
+                     WHERE id = '%s'
+                    """.formatted(seed.rowId()))).isEqualTo(1);
+        }
+
+        ExportRow row = repository.loadRowPage(
+                PROJECT_ID,
+                seed.runId(),
+                0,
+                250
+        ).block().getFirst();
+        var result = new ObjectMapper()
+                .readTree(row.evaluatorResultsJson())
+                .get(0);
+
+        assertThat(result.get("evaluatorCode").asText())
+                .isEqualTo("TOV_TITLE_LENGTH");
+        assertThat(result.get("evaluatorName").asText()).isNotBlank();
+        assertThat(result.get("evaluatorDescription").asText()).isNotBlank();
+        assertThat(result.get("reason").asText())
+                .isEqualTo("Заголовок соответствует правилу");
+    }
+
+    @Test
     void filteredExportRowsUseTheSharedIndexedSnapshotSelection()
             throws SQLException {
         Seed seed = seedCompletedRun(
@@ -519,8 +561,6 @@ class PostgresPushExportRepositoryPostgresTest {
                 List.of(),
                 null,
                 null,
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of()
         );
@@ -561,8 +601,6 @@ class PostgresPushExportRepositoryPostgresTest {
                 List.of(),
                 null,
                 null,
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of()
         );
@@ -985,7 +1023,18 @@ class PostgresPushExportRepositoryPostgresTest {
                         repeat('4', 64), 'AVAILABLE', '%s',
                         NULL, '%s', '%s', 'push-retention-v1',
                         'READY', '{}',
-                        '{"userId":"user_id","title":"title","description":"description"}',
+                        '{
+                          "schemaVersion":"push-candidate-row-v2",
+                          "requiredHeaders":["push_title","push_text"],
+                          "ignoredHeaders":[],
+                          "columnMapping":{
+                            "id":"id",
+                            "insightTitle":"insight_title",
+                            "insightDescription":"insight_description",
+                            "pushTitle":"push_title",
+                            "pushText":"push_text"
+                          }
+                        }',
                         '%s', 1, 'COMPLETED', 1, 1, 1, 0, 91, 'PASS', 1,
                         '%s', '%s', '%s', '%s', '%s', 'INITIAL',
                         repeat('5', 64), repeat('6', 64), 1

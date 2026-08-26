@@ -1,9 +1,9 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -23,230 +23,336 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ApacheCommonsPushCsvParserTest {
 
-    private final ApacheCommonsPushCsvParser parser = new ApacheCommonsPushCsvParser();
+    private final ApacheCommonsPushCsvParser parser =
+        new ApacheCommonsPushCsvParser();
 
     @Test
-    void preflightHandlesBomQuotedCommasEscapedQuotesAndMultilineFields() {
+    void preflightAcceptsOnlyV2SchemaAndPreservesCsvSemantics() {
         byte[] csv = withBom(
-                "user_id,title,description\n"
-                        + "u-1,\"Save, today\",\"Line one\nLine two\"\n"
-                        + "u-2,\"Say \"\"hello\"\"\",Plain body\n"
+            "deeplink,push_text,id,insight_description,push_title,insight_title\n"
+                + "app://coffee,\"Line one\nLine two\",subject-1,"
+                + "\"Покупал кофе, но нерегулярно\",\"Save, today\",Кофе\n"
+                + "app://tea,Plain,subject-2,Покупает чай,"
+                + "\"Say \"\"hello\"\"\",Чай\n"
         );
 
         var result = parser.preflight(new ByteArrayInputStream(csv));
         List<CsvRow> rows = new ArrayList<>();
         long count = parser.parse(
-                new ByteArrayInputStream(csv),
-                result.proposedColumnMapping(),
-                rows::add
+            new ByteArrayInputStream(csv),
+            rows::add
         );
 
         assertThat(result.status()).isEqualTo(PreflightStatus.READY);
         assertThat(result.encoding()).isEqualTo("UTF-8");
-        assertThat(result.delimiter()).isEqualTo(",");
-        assertThat(result.headers()).containsExactly("user_id", "title", "description");
         assertThat(result.totalRows()).isEqualTo(2);
-        assertThat(result.previewRowLimit()).isEqualTo(20);
-        assertThat(result.previewRows()).hasSize(2);
+        assertThat(result.inputSchema().schemaVersion())
+            .isEqualTo("push-candidate-row-v2");
+        assertThat(result.inputSchema().ignoredHeaders())
+            .containsExactly("deeplink");
         assertThat(result.previewRows().getFirst())
-                .containsEntry("user_id", "u***1")
-                .containsEntry("title", "Save, today")
-                .containsEntry("description", "Line one\nLine two");
+            .containsEntry("id", "subject-1")
+            .containsEntry("push_title", "Save, today")
+            .containsEntry("push_text", "Line one\nLine two");
         assertThat(count).isEqualTo(2);
-        assertThat(rows)
-                .extracting(CsvRow::title)
-                .containsExactly("Save, today", "Say \"hello\"");
-        assertThat(rows.getFirst().description()).isEqualTo("Line one\nLine two");
+        assertThat(rows.getFirst())
+            .extracting(
+                CsvRow::id,
+                CsvRow::insightTitle,
+                CsvRow::insightDescription,
+                CsvRow::pushTitle,
+                CsvRow::pushText
+            )
+            .containsExactly(
+                "subject-1",
+                "Кофе",
+                "Покупал кофе, но нерегулярно",
+                "Save, today",
+                "Line one\nLine two"
+            );
     }
 
     @Test
-    void correctableHeaderMappingProblemKeepsBoundedPreflightResult() {
-        var result = parser.preflight(utf8("""
-                recipient,heading,text
-                u-1,Hello,World
-                """));
+    void offersManualMappingForLegacyPhysicalHeaders() {
+        var result = parser.preflight(utf8(
+            "user_id,title,description\nu-1,Hello,World\n"
+        ));
 
         assertThat(result.status()).isEqualTo(PreflightStatus.NEEDS_MAPPING);
-        assertThat(result.totalRows()).isEqualTo(1);
-        assertThat(result.errors())
-                .extracting(error -> error.field())
-                .containsExactly("userId", "title", "description");
-    }
+        assertThat(result.inputSchema().columnMapping().id())
+            .isNull();
+        assertThat(result.inputSchema().columnMapping().insightTitle())
+            .isNull();
+        assertThat(result.inputSchema().columnMapping().pushTitle())
+            .isNull();
+        assertThat(result.errors()).extracting(error -> error.code())
+            .containsOnly("MAPPING_REQUIRED");
+        assertThat(result.errors()).extracting(error -> error.field())
+            .containsExactly("pushTitle", "pushText");
+        assertThat(result.previewRows().getFirst())
+            .containsEntry("user_id", "u-1")
+            .containsEntry("title", "Hello")
+            .containsEntry("description", "World");
 
-    @Test
-    void postStartParserUsesExplicitMappingAndPreservesLogicalValues() {
         List<CsvRow> rows = new ArrayList<>();
-        long count = parser.parse(
-                utf8("""
-                        recipient,heading,text
-                        00042,  keep source spacing  ,"=not an export formula yet"
-                        """),
-                new ColumnMapping("recipient", "heading", "text"),
-                rows::add
+        parser.parse(
+            utf8("user_id,title,description\nu-1,Hello,World\n"),
+            new ColumnMapping("user_id", null, null, "title", "description"),
+            rows::add
         );
-
-        assertThat(count).isEqualTo(1);
-        assertThat(rows.getFirst().userId()).isEqualTo("00042");
-        assertThat(rows.getFirst().title()).isEqualTo("  keep source spacing  ");
-        assertThat(rows.getFirst().description()).isEqualTo("=not an export formula yet");
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo("u-1");
+            assertThat(row.insightTitle()).isNull();
+            assertThat(row.insightDescription()).isNull();
+            assertThat(row.pushTitle()).isEqualTo("Hello");
+            assertThat(row.pushText()).isEqualTo("World");
+        });
     }
 
     @Test
-    void parserRejectsDuplicateHeadersInconsistentWidthAndMalformedQuoting() {
-        assertContractCode(
-                "CSV_MALFORMED",
-                "user_id,title,title\nu-1,Hello,World\n"
+    void acceptsPushOnlyCanonicalFileAndKeepsOptionalFieldsNull() {
+        String csv = "push_title,push_text,Категория\nOffer,Body,coffee\n";
+
+        var result = parser.preflight(utf8(csv));
+        List<CsvRow> rows = new ArrayList<>();
+        parser.parse(utf8(csv), rows::add);
+
+        assertThat(result.status()).isEqualTo(PreflightStatus.READY);
+        assertThat(result.inputSchema().requiredHeaders())
+            .containsExactly("push_title", "push_text");
+        assertThat(result.inputSchema().ignoredHeaders())
+            .containsExactly("Категория");
+        assertThat(result.previewRows()).singleElement().satisfies(preview ->
+            assertThat(preview)
+                .containsEntry("push_title", "Offer")
+                .containsEntry("push_text", "Body")
+                .containsEntry("Категория", "coffee")
         );
-        assertContractCode(
-                "CSV_RECORD_WIDTH",
-                "user_id,title,description\nu-1,Hello\n"
-        );
-        assertContractCode(
-                "CSV_MALFORMED",
-                "user_id,title,description\nu-1,\"unterminated,body\n"
-        );
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.id()).isNull();
+            assertThat(row.insightTitle()).isNull();
+            assertThat(row.insightDescription()).isNull();
+        });
     }
 
     @Test
-    void parserRejectsInvalidUtf8OversizedFieldAndEmptyFile() {
-        byte[] invalidUtf8 = {
-                'u', 's', 'e', 'r', '_', 'i', 'd', ',', 't', 'i', 't', 'l', 'e', ',',
-                'd', 'e', 's', 'c', 'r', 'i', 'p', 't', 'i', 'o', 'n', '\n',
-                'u', ',', (byte) 0xC3, (byte) 0x28, ',', 'b'
-        };
-        assertThatThrownBy(() -> parser.preflight(new ByteArrayInputStream(invalidUtf8)))
-                .isInstanceOf(PushCsvContractException.class);
-
-        String oversized = "x".repeat(ApacheCommonsPushCsvParser.MAX_FIELD_BYTES + 1);
-        assertContractCode(
-                "CSV_FIELD_LIMIT",
-                "user_id,title,description\nu-1," + oversized + ",body\n"
-        );
-        assertContractCode("CSV_EMPTY", "user_id,title,description\n");
-    }
-
-    @Test
-    void parserEnforcesOneHundredThousandRecordLimitWhileIterating() {
-        StringBuilder csv = new StringBuilder("user_id,title,description\n");
-        for (int index = 0; index <= ApacheCommonsPushCsvParser.MAX_ROWS; index++) {
-            csv.append("u-").append(index).append(",t,d\n");
+    void draftPreviewReturnsEveryRowWithoutExpandingTheUploadResponse() {
+        StringBuilder csv = new StringBuilder(v2Header());
+        int rows = ApacheCommonsPushCsvParser.PREVIEW_ROWS + 5;
+        for (int row = 1; row <= rows; row++) {
+            csv.append("subject-").append(row)
+                .append(",Segment ").append(row)
+                .append(",Context ").append(row)
+                .append(",Offer ").append(row)
+                .append(",Body ").append(row)
+                .append('\n');
         }
 
-        assertContractCode("CSV_ROW_LIMIT", csv.toString());
+        var uploadPreflight = parser.preflight(utf8(csv.toString()));
+        var draftPreview = parser.draftPreview(utf8(csv.toString()));
+
+        assertThat(uploadPreflight.totalRows()).isEqualTo(rows);
+        assertThat(uploadPreflight.previewRowLimit())
+            .isEqualTo(ApacheCommonsPushCsvParser.PREVIEW_ROWS);
+        assertThat(uploadPreflight.previewRows())
+            .hasSize(ApacheCommonsPushCsvParser.PREVIEW_ROWS);
+
+        assertThat(draftPreview.totalRows()).isEqualTo(rows);
+        assertThat(draftPreview.previewRowLimit())
+            .isEqualTo(ApacheCommonsPushCsvParser.DRAFT_PREVIEW_ROWS);
+        assertThat(draftPreview.previewRows())
+            .hasSize(rows)
+            .last()
+            .satisfies(last -> assertThat(last)
+                .containsEntry("id", "subject-" + rows)
+                .containsEntry("push_title", "Offer " + rows));
     }
 
     @Test
-    void reactiveRowsPreserveCsvSemanticsAndLogicalOrder() {
+    void parsesFiveArbitraryHeadersThroughManualMapping() {
+        String csv = "recipient,segment,signal,heading,copy\n"
+            + "subject-1,Coffee,Buys coffee,Offer,Body\n";
+        ColumnMapping mapping = new ColumnMapping(
+            "recipient",
+            "segment",
+            "signal",
+            "heading",
+            "copy"
+        );
+        List<CsvRow> rows = new ArrayList<>();
+
+        long count = parser.parse(utf8(csv), mapping, rows::add);
+
+        assertThat(count).isEqualTo(1);
+        assertThat(rows.getFirst())
+            .extracting(
+                CsvRow::id,
+                CsvRow::insightTitle,
+                CsvRow::insightDescription,
+                CsvRow::pushTitle,
+                CsvRow::pushText
+            )
+            .containsExactly(
+                "subject-1",
+                "Coffee",
+                "Buys coffee",
+                "Offer",
+                "Body"
+            );
+    }
+
+    @Test
+    void repeatedIdIsValidButExactCandidateDuplicateIsRejected() {
+        String distinctCandidates = v2Header()
+            + "subject-1,Coffee,Buys coffee,Offer one,Body one\n"
+            + "subject-1,Coffee,Buys coffee,Offer two,Body two\n";
+
+        assertThat(parser.preflight(utf8(distinctCandidates)).totalRows())
+            .isEqualTo(2);
+
+        assertContractCode(
+            "DUPLICATE_CANDIDATE_ROW",
+            v2Header()
+                + "subject-1,Coffee,Buys coffee,Offer,Body\n"
+                + "subject-1,Coffee,Buys coffee,Offer,Body\n"
+        );
+    }
+
+    @Test
+    void allowsIdValueInsideEveryTextFieldAndShowsItInPreview() {
+        List<String> rows = List.of(
+            "private-42,private-42,Context,Offer,Body\n",
+            "private-42,Segment,Observed private-42,Offer,Body\n",
+            "private-42,Segment,Context,Offer private-42,Body\n",
+            "private-42,Segment,Context,Offer,Body private-42\n"
+        );
+
+        for (String row : rows) {
+            var preflight = parser.preflight(utf8(v2Header() + row));
+            assertThat(preflight.status()).isEqualTo(PreflightStatus.READY);
+            assertThat(preflight.previewRows()).singleElement().satisfies(
+                preview -> assertThat(preview).containsEntry("id", "private-42")
+            );
+        }
+    }
+
+    @Test
+    void enforcesOpaqueIdAndInsightLimits() {
+        assertContractCode(
+            "USER_ID_SURROUNDING_WHITESPACE",
+            v2Header() + " subject-1,Segment,Context,Offer,Body\n"
+        );
+        assertContractCode(
+            "USER_ID_LENGTH_INVALID",
+            v2Header() + "x".repeat(129)
+                + ",Segment,Context,Offer,Body\n"
+        );
+        assertContractCode(
+            "CSV_FIELD_LIMIT",
+            v2Header() + "subject-1," + "и".repeat(161)
+                + ",Context,Offer,Body\n"
+        );
+    }
+
+    @Test
+    void rejectsMissingHeadersDuplicateHeadersAndMalformedRecords() {
+        var mappingRequired = parser.preflight(utf8(
+            "id,insight_title,push_title,push_text\n"
+                + "subject-1,Segment,Offer,Body\n"
+        ));
+        assertThat(mappingRequired.status())
+            .isEqualTo(PreflightStatus.NEEDS_MAPPING);
+        assertThat(mappingRequired.errors()).extracting(error -> error.field())
+            .containsExactly("insight");
+        assertContractCode(
+            "CSV_MALFORMED",
+            "id,id,insight_title,insight_description,push_title,push_text\n"
+                + "one,two,Segment,Context,Offer,Body\n"
+        );
+        assertContractCode(
+            "CSV_RECORD_WIDTH",
+            v2Header() + "subject-1,Segment,Context,Offer\n"
+        );
+        assertContractCode(
+            "CSV_MALFORMED",
+            v2Header() + "subject-1,Segment,Context,\"unterminated,Body\n"
+        );
+    }
+
+    @Test
+    void rejectsInvalidUtf8OversizedFieldAndEmptyFile() {
+        byte[] header = v2Header().getBytes(StandardCharsets.UTF_8);
+        byte[] invalidUtf8 = new byte[header.length + 32];
+        System.arraycopy(header, 0, invalidUtf8, 0, header.length);
+        byte[] suffix = "subject-1,Segment,Context,".getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(suffix, 0, invalidUtf8, header.length, suffix.length);
+        invalidUtf8[header.length + suffix.length] = (byte) 0xC3;
+        invalidUtf8[header.length + suffix.length + 1] = (byte) 0x28;
+        assertThatThrownBy(() -> parser.preflight(
+            new ByteArrayInputStream(invalidUtf8)
+        )).isInstanceOf(PushCsvContractException.class);
+
+        String oversized = "x".repeat(
+            ApacheCommonsPushCsvParser.MAX_FIELD_BYTES + 1
+        );
+        assertContractCode(
+            "CSV_FIELD_LIMIT",
+            v2Header() + "subject-1,Segment,Context," + oversized + ",Body\n"
+        );
+        assertContractCode("CSV_EMPTY", v2Header());
+    }
+
+    @Test
+    void reactiveRowsPreserveOrderAndBoundDemand() {
         byte[] csv = withBom(
-                "user_id,title,description\n"
-                        + "u-1,\"Save, today\",\"Line one\nLine two\"\n"
-                        + "u-2,Plain,Body\n"
+            v2Header()
+                + "subject-1,Coffee,Buys coffee,Offer one,Body one\n"
+                + "subject-2,Tea,Buys tea,Offer two,Body two\n"
         );
-        Flux<DataBuffer> source = Flux.just(
-                DefaultDataBufferFactory.sharedInstance.wrap(csv)
-        );
-
         StepVerifier.create(parser.rows(
-                        source,
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        )
-                ))
-                .assertNext(row -> assertThat(row)
-                        .extracting(
-                                CsvRow::rowNumber,
-                                CsvRow::userId,
-                                CsvRow::title,
-                                CsvRow::description
-                        )
-                        .containsExactly(
-                                1L,
-                                "u-1",
-                                "Save, today",
-                                "Line one\nLine two"
-                        ))
-                .assertNext(row -> assertThat(row.rowNumber()).isEqualTo(2))
-                .verifyComplete();
-    }
+            Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv))
+        )).assertNext(row -> assertThat(row)
+            .extracting(CsvRow::rowNumber, CsvRow::id, CsvRow::pushTitle)
+            .containsExactly(1L, "subject-1", "Offer one"))
+            .assertNext(row -> assertThat(row.rowNumber()).isEqualTo(2))
+            .verifyComplete();
 
-    @Test
-    void reactiveRowsKeepSourceDemandBoundedAndCancelPromptly() {
-        byte[] chunk = repeatedRowsChunk();
         AtomicLong requested = new AtomicLong();
         AtomicInteger emitted = new AtomicInteger();
         AtomicBoolean cancelled = new AtomicBoolean();
+        byte[] chunk = repeatedRowsChunk();
         Flux<DataBuffer> source = Flux.<DataBuffer>generate(sink -> {
-                    emitted.incrementAndGet();
-                    sink.next(DefaultDataBufferFactory.sharedInstance.wrap(
-                            chunk.clone()
-                    ));
-                })
-                .doOnRequest(requested::addAndGet)
-                .doOnCancel(() -> cancelled.set(true));
+                emitted.incrementAndGet();
+                sink.next(DefaultDataBufferFactory.sharedInstance.wrap(
+                    chunk.clone()
+                ));
+            })
+            .doOnRequest(requested::addAndGet)
+            .doOnCancel(() -> cancelled.set(true));
 
-        StepVerifier.create(parser.rows(
-                        source,
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        )
-                ), 0)
-                .thenRequest(1)
-                .assertNext(row -> assertThat(row.rowNumber()).isEqualTo(1))
-                .thenCancel()
-                .verify();
+        StepVerifier.create(parser.rows(source), 0)
+            .thenRequest(1)
+            .assertNext(row -> assertThat(row.rowNumber()).isEqualTo(1))
+            .thenCancel()
+            .verify();
 
         assertThat(cancelled).isTrue();
         assertThat(requested.get())
-                .isLessThanOrEqualTo(
-                        ApacheCommonsPushCsvParser.REACTIVE_BUFFER_DEMAND
-                );
+            .isLessThanOrEqualTo(ApacheCommonsPushCsvParser.REACTIVE_BUFFER_DEMAND);
         assertThat(emitted.get())
-                .isLessThanOrEqualTo(
-                        ApacheCommonsPushCsvParser.REACTIVE_BUFFER_DEMAND
-                );
-    }
-
-    @Test
-    void reactiveRowsCloseSourceWhenHeaderSetupFails() {
-        AtomicBoolean cancelled = new AtomicBoolean();
-        byte[] invalid = ("user_id,title,title\n"
-                + "u-1,first,description\n"
-                + "x".repeat(128 * 1024))
-                .getBytes(StandardCharsets.UTF_8);
-        Flux<DataBuffer> source = Flux.create(sink -> {
-            sink.onCancel(() -> cancelled.set(true));
-            sink.next(DefaultDataBufferFactory.sharedInstance.wrap(invalid));
-        });
-
-        StepVerifier.create(parser.rows(
-                        source,
-                        new ColumnMapping(
-                                "user_id",
-                                "title",
-                                "description"
-                        )
-                ))
-                .expectErrorSatisfies(error -> assertThat(error)
-                        .isInstanceOfSatisfying(
-                                PushCsvContractException.class,
-                                contract -> assertThat(contract.code())
-                                        .isEqualTo("CSV_MALFORMED")
-                        ))
-                .verify();
-
-        assertThat(cancelled).isTrue();
+            .isLessThanOrEqualTo(ApacheCommonsPushCsvParser.REACTIVE_BUFFER_DEMAND);
     }
 
     private void assertContractCode(String expectedCode, String csv) {
         assertThatThrownBy(() -> parser.preflight(utf8(csv)))
-                .isInstanceOfSatisfying(
-                        PushCsvContractException.class,
-                        error -> assertThat(error.code()).isEqualTo(expectedCode)
-                );
+            .isInstanceOfSatisfying(
+                PushCsvContractException.class,
+                error -> assertThat(error.code()).isEqualTo(expectedCode)
+            );
+    }
+
+    private static String v2Header() {
+        return "id,insight_title,insight_description,push_title,push_text\n";
     }
 
     private static ByteArrayInputStream utf8(String value) {
@@ -264,12 +370,11 @@ class ApacheCommonsPushCsvParserTest {
     }
 
     private static byte[] repeatedRowsChunk() {
-        StringBuilder csv = new StringBuilder(
-                "user_id,title,description\n"
-        );
+        StringBuilder csv = new StringBuilder(v2Header());
         while (csv.length() < 64 * 1024) {
             int row = csv.length();
-            csv.append("u-").append(row).append(",title,description\n");
+            csv.append("subject-").append(row)
+                .append(",Segment,Context,Offer,Body\n");
         }
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }

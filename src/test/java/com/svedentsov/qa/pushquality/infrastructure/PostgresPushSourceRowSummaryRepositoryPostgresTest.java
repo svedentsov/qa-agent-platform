@@ -39,6 +39,9 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     private static final UUID RUN_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000003"
     );
+    private static final UUID CHILD_RUN_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000004"
+    );
     private static final UUID ROW_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000011"
     );
@@ -47,6 +50,9 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     );
     private static final UUID ROW_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000013"
+    );
+    private static final UUID CHILD_ROW_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000014"
     );
     private static final UUID ORIGIN_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000021"
@@ -57,11 +63,17 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     private static final UUID ORIGIN_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000023"
     );
+    private static final UUID CHILD_ORIGIN_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000024"
+    );
     private static final UUID EVALUATION_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000031"
     );
     private static final UUID EVALUATION_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000033"
+    );
+    private static final UUID CHILD_EVALUATION_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000034"
     );
     private static final UUID CONTENT_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000041"
@@ -71,6 +83,9 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     );
     private static final UUID CONTENT_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000043"
+    );
+    private static final UUID CHILD_CONTENT_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000044"
     );
     private static final UUID ARTIFACT_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000051"
@@ -141,14 +156,16 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         assertThat(result.getFirst().rowEvaluationId()).isNull();
         assertThat(result.getFirst().contentArtifactRunId()).isEqualTo(RUN_ID);
         assertThat(result.getFirst().contentArtifactId())
-                .isEqualTo(ARTIFACT_TWO_ID);
+                .isEqualTo(ORIGIN_TWO_ID);
         assertThat(result.getFirst().contentHash()).isEqualTo("b".repeat(64));
+        assertThat(result.getFirst().userId()).isEqualTo("user-2");
         StoredSourceRowSummary evaluated = result.get(1);
         assertThat(evaluated.rowEvaluationId())
                 .isEqualTo(EVALUATION_ONE_ID);
         assertThat(evaluated.contentArtifactRunId()).isEqualTo(RUN_ID);
         assertThat(evaluated.contentArtifactId())
                 .isEqualTo(ARTIFACT_ONE_ID);
+        assertThat(evaluated.userId()).isEqualTo("user-1");
         assertThat(evaluated.hasSensitiveFinding()).isTrue();
         assertThat(evaluated.sensitiveFields())
                 .containsExactly(ContentField.TITLE);
@@ -157,7 +174,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     }
 
     @Test
-    void bindsMaskingToTheSnapshotWatermarkAndExactScope() {
+    void bindsSensitiveFindingMetadataToSnapshotWatermarkAndExactScope() {
         StoredSourceRowSummary before = repository.find(
                 PROJECT_ID,
                 RUN_ID,
@@ -212,7 +229,28 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                 .isEqualTo(ContentVisibility.EXPIRED);
         assertThat(expired.contentArtifactId())
                 .isEqualTo(ARTIFACT_THREE_ID);
+        assertThat(expired.userId()).isEqualTo("user-3");
         assertThat(expired.userIdHmac()).isEqualTo("3".repeat(64));
+    }
+
+    @Test
+    void readsBatchContentFromTheChildRunAfterCanonicalParentExpiry() {
+        StoredSourceRowSummary child = repository.find(
+                PROJECT_ID,
+                CHILD_RUN_ID,
+                List.of(new RowSelection(
+                        0,
+                        CHILD_ROW_ID,
+                        CHILD_EVALUATION_ID
+                )),
+                AFTER_FINDING
+        ).block().getFirst();
+
+        assertThat(child.contentVisibility())
+                .isEqualTo(ContentVisibility.AVAILABLE);
+        assertThat(child.contentArtifactRunId()).isEqualTo(CHILD_RUN_ID);
+        assertThat(child.contentArtifactId()).isEqualTo(CHILD_ORIGIN_ID);
+        assertThat(child.contentHash()).isEqualTo("d".repeat(64));
     }
 
     private static void createSchema(Statement statement)
@@ -260,6 +298,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                     project_id UUID NOT NULL,
                     run_id UUID NOT NULL,
                     origin_row_id UUID NOT NULL,
+                    user_id TEXT,
                     user_id_hmac VARCHAR(64) NOT NULL,
                     content_hash VARCHAR(64) NOT NULL,
                     source_state VARCHAR(24) NOT NULL,
@@ -285,7 +324,8 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                     root_run_id UUID NOT NULL,
                     source_row_id UUID NOT NULL,
                     origin_row_id UUID NOT NULL,
-                    content_revision_id UUID NOT NULL
+                    content_revision_id UUID NOT NULL,
+                    contributes_to_batch_verdict BOOLEAN NOT NULL
                 )
                 """);
         statement.execute("""
@@ -313,21 +353,36 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                     statement_timestamp() + interval '1 day'
                 )
                 """.formatted(RUN_ID, PROJECT_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluation_runs (
+                    id, project_id, root_run_id, source_state,
+                    source_artifact_uri, status, started_at,
+                    source_expires_at
+                ) VALUES (
+                    '%s', '%s', '%s', 'AVAILABLE',
+                    'pushquality://child-source', 'COMPLETED',
+                    statement_timestamp() - interval '1 minute',
+                    statement_timestamp() + interval '1 day'
+                )
+                """.formatted(CHILD_RUN_ID, PROJECT_ID, RUN_ID));
         statement.executeUpdate(rowInsert(
                 ROW_ONE_ID,
                 ORIGIN_ONE_ID,
+                "user-1",
                 "1".repeat(64),
                 "a".repeat(64)
         ));
         statement.executeUpdate(rowInsert(
                 ROW_TWO_ID,
                 ORIGIN_TWO_ID,
+                "user-2",
                 "2".repeat(64),
                 "b".repeat(64)
         ));
         statement.executeUpdate(rowInsert(
                 ROW_THREE_ID,
                 ORIGIN_THREE_ID,
+                "user-3",
                 "3".repeat(64),
                 "c".repeat(64)
         ));
@@ -365,6 +420,59 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                 CONTENT_THREE_ID
         ));
         statement.executeUpdate("""
+                INSERT INTO push_evaluation_rows (
+                    id, project_id, run_id, origin_row_id,
+                    user_id, user_id_hmac, content_hash,
+                    source_state, content_visibility
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', 'child-user', '%s', '%s',
+                    'AVAILABLE', 'AVAILABLE'
+                )
+                """.formatted(
+                CHILD_ROW_ID,
+                PROJECT_ID,
+                CHILD_RUN_ID,
+                CHILD_ORIGIN_ID,
+                "4".repeat(64),
+                "d".repeat(64)
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_content_revisions (
+                    id, project_id, origin_row_id, content_hash,
+                    encrypted_artifact_locator, content_visibility,
+                    retention_deadline
+                ) VALUES (
+                    '%s', '%s', '%s', '%s',
+                    'pushquality://projects/%s/runs/%s/normalized/%s',
+                    'DELETED', statement_timestamp() - interval '1 second'
+                )
+                """.formatted(
+                CHILD_CONTENT_ID,
+                PROJECT_ID,
+                CHILD_ORIGIN_ID,
+                "d".repeat(64),
+                PROJECT_ID,
+                RUN_ID,
+                CHILD_ORIGIN_ID
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_row_evaluations (
+                    id, project_id, source_run_id, root_run_id,
+                    source_row_id, origin_row_id, content_revision_id,
+                    contributes_to_batch_verdict
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', '%s', '%s', '%s', TRUE
+                )
+                """.formatted(
+                CHILD_EVALUATION_ID,
+                PROJECT_ID,
+                CHILD_RUN_ID,
+                RUN_ID,
+                CHILD_ROW_ID,
+                CHILD_ORIGIN_ID,
+                CHILD_CONTENT_ID
+        ));
+        statement.executeUpdate("""
                 INSERT INTO push_evaluation_findings (
                     id, project_id, row_evaluation_id, rule_code,
                     evidence, created_at
@@ -380,16 +488,17 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     private static String rowInsert(
             UUID rowId,
             UUID originRowId,
+            String userId,
             String userIdHmac,
             String contentHash
     ) {
         return """
                 INSERT INTO push_evaluation_rows (
                     id, project_id, run_id, origin_row_id,
-                    user_id_hmac, content_hash,
+                    user_id, user_id_hmac, content_hash,
                     source_state, content_visibility
                 ) VALUES (
-                    '%s', '%s', '%s', '%s', '%s', '%s',
+                    '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                     'AVAILABLE', 'AVAILABLE'
                 )
                 """.formatted(
@@ -397,6 +506,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                 PROJECT_ID,
                 RUN_ID,
                 originRowId,
+                userId,
                 userIdHmac,
                 contentHash
         );
@@ -440,9 +550,10 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         return """
                 INSERT INTO push_row_evaluations (
                     id, project_id, source_run_id, root_run_id,
-                    source_row_id, origin_row_id, content_revision_id
+                    source_row_id, origin_row_id, content_revision_id,
+                    contributes_to_batch_verdict
                 ) VALUES (
-                    '%s', '%s', '%s', '%s', '%s', '%s', '%s'
+                    '%s', '%s', '%s', '%s', '%s', '%s', '%s', FALSE
                 )
                 """.formatted(
                 evaluationId,

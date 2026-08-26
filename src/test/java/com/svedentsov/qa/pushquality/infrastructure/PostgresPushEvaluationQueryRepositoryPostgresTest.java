@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.JobStatus;
@@ -11,6 +12,25 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHist
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryPage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortOrder;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowStatusCount;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .EvaluatorSummaryStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageMatrixCell;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
 import io.r2dbc.spi.ConnectionFactories;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -19,10 +39,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,6 +69,9 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
     private static final UUID TOMBSTONE_RUN_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000005"
     );
+    private static final UUID LEGACY_RUN_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000006"
+    );
     private static final UUID EXPIRED_ROW_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000014"
     );
@@ -67,11 +93,20 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
     private static final UUID MISMATCHED_EVALUATION_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000023"
     );
+    private static final UUID ACTIVE_EVALUATION_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000024"
+    );
     private static final UUID ATTEMPT_ONE_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000031"
     );
     private static final UUID ATTEMPT_TWO_ID = UUID.fromString(
             "52000000-0000-0000-0000-000000000032"
+    );
+    private static final UUID BATCH_ONE_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000041"
+    );
+    private static final UUID BATCH_TWO_ID = UUID.fromString(
+            "52000000-0000-0000-0000-000000000042"
     );
 
     private static final PostgreSQLContainer<?> POSTGRES =
@@ -81,6 +116,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     .withPassword("qa");
 
     private static PostgresPushEvaluationQueryRepository repository;
+    private static DatabaseClient database;
 
     @BeforeAll
     static void prepareDatabase() throws SQLException {
@@ -90,14 +126,15 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
             createMinimalReadSchema(statement);
             seedReadModel(statement);
         }
-        repository = new PostgresPushEvaluationQueryRepository(
-                DatabaseClient.create(ConnectionFactories.get(
+        database = DatabaseClient.create(ConnectionFactories.get(
                         "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
                                 + POSTGRES.getPassword() + "@"
                                 + POSTGRES.getHost() + ":"
                                 + POSTGRES.getMappedPort(5432) + "/"
                                 + POSTGRES.getDatabaseName()
-                )),
+                ));
+        repository = new PostgresPushEvaluationQueryRepository(
+                database,
                 new ObjectMapper().findAndRegisterModules()
         );
     }
@@ -119,12 +156,19 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(status.retentionDeadline()).isNull();
         assertThat(status.partialFailureCount()).isEqualTo(1);
         assertThat(status.preflight().headers())
-                .containsExactly("user_id", "title", "description");
+                .containsExactly(
+                        "id",
+                        "insight_title",
+                        "insight_description",
+                        "push_title",
+                        "push_text"
+                );
         assertThat(status.preflight().previewRows()).isEmpty();
         assertThat(status.job()).isNotNull();
         assertThat(status.job().status()).isEqualTo(JobStatus.QUEUED);
         assertThat(status.job().checkpointRowNumber()).isEqualTo(2);
         assertThat(status.processedRows()).isEqualTo(2);
+        assertThat(status.totalScore()).isEqualTo(86.0);
         assertThat(status.job().attemptCount()).isEqualTo(2);
         assertThat(status.timeline())
                 .extracting(value -> value.newStatus())
@@ -149,6 +193,23 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 PROJECT_ID,
                 TOMBSTONE_RUN_ID
         ).blockOptional()).isEmpty();
+    }
+
+    @Test
+    void legacyThreeFieldRunFailsWithAnExplicitGoneResponse() {
+        assertThatThrownBy(() -> repository.findStatus(
+                OTHER_PROJECT_ID,
+                LEGACY_RUN_ID
+        ).block())
+                .isInstanceOf(PushQualityFailure.class)
+                .satisfies(error -> {
+                    PushQualityFailure failure = (PushQualityFailure) error;
+                    assertThat(failure.kind())
+                            .isEqualTo(PushQualityFailure.FailureKind.GONE);
+                    assertThat(failure.getMessage())
+                            .contains("устаревшем формате")
+                            .contains("пятью обязательными полями");
+                });
     }
 
     @Test
@@ -180,9 +241,11 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 .isEqualTo(900);
         assertThat(first.items().getFirst().completedChecks()).isEqualTo(1);
         assertThat(first.items().getFirst().totalChecks()).isEqualTo(2);
-        assertThat(first.items().get(1).latestRowEvaluationId()).isNull();
-        assertThat(first.items().get(1).latestRevisionStatus()).isNull();
-        assertThat(first.items().get(1).completedChecks()).isZero();
+        assertThat(first.items().get(1).latestRowEvaluationId())
+                .isEqualTo(ACTIVE_EVALUATION_ID);
+        assertThat(first.items().get(1).latestRevisionStatus())
+                .isEqualTo(RowEvaluationStatus.EVALUATING);
+        assertThat(first.items().get(1).completedChecks()).isEqualTo(2);
         assertThat(first.items().get(1).totalChecks()).isEqualTo(2);
 
         assertThat(second).isNotNull();
@@ -194,6 +257,611 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
 
         assertThat(repository.findRows(OTHER_PROJECT_ID, RUN_ID, 0, 2).blockOptional())
                 .isEmpty();
+    }
+
+    @Test
+    void validatedLiveResultIsVisibleBeforeItsRowCompletes() {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        PostgresPushEvaluatorProgressProjection progress =
+                new PostgresPushEvaluatorProgressProjection(database, mapper);
+        EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf(
+                "TONE_OF_VOICE"
+        );
+        ConfigurableEvaluatorScoreOutput output =
+                new ConfigurableEvaluatorScoreOutput(
+                        "configurable-evaluator-score-v2",
+                        family,
+                        "evaluator-version:30000000-0000-0000-0000-000000000002:2",
+                        List.of(new ConfigurableEvaluatorScoreResult(
+                                "evaluator:row-2:tov_description",
+                                "d".repeat(64),
+                                EvaluatorRuleCode.of(
+                                        "TOV_DESCRIPTION",
+                                        family
+                                ),
+                                new BigDecimal("0.73"),
+                                "Описание частично соответствует требованию.",
+                                List.of()
+                        ))
+                );
+
+        progress.project(
+                PROJECT_ID,
+                RUN_ID,
+                ACTIVE_EVALUATION_ID,
+                output
+        ).block();
+        try {
+            var evaluatorRows = repository.findEvaluatorRows(
+                    PROJECT_ID,
+                    RUN_ID,
+                    "TOV_DESCRIPTION",
+                    0,
+                    10
+            ).block();
+            assertThat(evaluatorRows).isNotNull();
+            assertThat(evaluatorRows.results().getFirst().inputTokens())
+                    .isEqualTo(200);
+            assertThat(evaluatorRows.results().getFirst().outputTokens())
+                    .isEqualTo(142);
+            assertThat(evaluatorRows.results().getFirst()
+                    .processingDurationMillis()).isEqualTo(900);
+            assertThat(evaluatorRows.results().getFirst().usageAvailable())
+                    .isTrue();
+            assertThat(evaluatorRows.results().get(1).rowEvaluationId())
+                    .isEqualTo(ACTIVE_EVALUATION_ID);
+            assertThat(evaluatorRows.results().get(1).status())
+                    .isEqualTo(EvaluatorRowStatus.COMPLETED);
+            assertThat(evaluatorRows.results().get(1).score())
+                    .isEqualByComparingTo("73.000");
+            assertThat(evaluatorRows.results().get(1).reason())
+                    .isEqualTo(
+                            "Описание частично соответствует требованию."
+                    );
+            assertThat(evaluatorRows.results().get(1).inputTokens()).isZero();
+            assertThat(evaluatorRows.results().get(1).outputTokens()).isZero();
+            assertThat(evaluatorRows.results().get(1)
+                    .processingDurationMillis()).isZero();
+            assertThat(evaluatorRows.results().get(1).usageAvailable())
+                    .isFalse();
+
+            var summary = repository.findEvaluatorSummary(
+                    PROJECT_ID,
+                    RUN_ID
+            ).block();
+            assertThat(summary).isNotNull();
+            var description = summary.items().stream()
+                    .filter(item -> item.evaluatorCode().equals(
+                            "TOV_DESCRIPTION"
+                    ))
+                    .findFirst()
+                    .orElseThrow();
+            var titleLength = summary.items().stream()
+                    .filter(item -> item.evaluatorCode().equals(
+                            "TOV_TITLE_LENGTH"
+                    ))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(titleLength.executionMechanism())
+                    .isEqualTo(ExecutionMechanism.DETERMINISTIC);
+            assertThat(description.executionMechanism())
+                    .isEqualTo(ExecutionMechanism.LLM);
+            assertThat(description.observedRows()).isEqualTo(2);
+            assertThat(description.scoredRows()).isEqualTo(2);
+            assertThat(description.missingRows()).isEqualTo(1);
+            assertThat(description.averageScore())
+                    .isEqualByComparingTo("86.500");
+            assertThat(description.usageAvailable()).isTrue();
+            assertThat(description.inputTokens()).isEqualTo(200);
+            assertThat(description.outputTokens()).isEqualTo(142);
+            assertThat(description.processingDurationMillis()).isEqualTo(900);
+            assertThat(description.status())
+                    .isEqualTo(EvaluatorSummaryStatus.PARTIAL);
+
+            var matrix = repository.findAllEvaluatorRows(
+                    PROJECT_ID,
+                    RUN_ID,
+                    null,
+                    "TOV_DESCRIPTION",
+                    null,
+                    false,
+                    0,
+                    10
+            ).block();
+            assertThat(matrix).isNotNull();
+            assertThat(matrix.items().stream()
+                    .filter(item -> item.rowNumber() == 2)
+                    .findFirst()
+                    .orElseThrow().score()).isEqualByComparingTo("73.000");
+        } finally {
+            database.sql("""
+                    UPDATE push_evaluation_rows
+                       SET display_metrics_json = display_metrics_json
+                           - 'liveEvaluatorResults'
+                     WHERE id = :rowId
+                    """)
+                    .bind("rowId", ROW_TWO_ID)
+                    .fetch()
+                    .rowsUpdated()
+                    .block();
+        }
+    }
+
+    @Test
+    void allEvaluatorRowsCoverTheCompleteMatrixWithServerFilters() {
+        AllEvaluatorRowsPage first = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                false,
+                0,
+                3
+        ).block();
+        AllEvaluatorRowsPage second = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                false,
+                1,
+                3
+        ).block();
+
+        assertThat(first).isNotNull();
+        assertThat(first.totalItems()).isEqualTo(6);
+        assertThat(first.totalPages()).isEqualTo(2);
+        assertThat(first.statusCounts()).containsExactly(
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.COMPLETED,
+                        5
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.ABSTAINED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.SKIPPED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.UNAVAILABLE,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.FAILED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.NOT_CALCULATED,
+                        1
+                )
+        );
+        assertThat(first.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(1, 1, 2);
+        assertThat(first.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsExactly(
+                        "TOV_TITLE_LENGTH",
+                        "TOV_DESCRIPTION",
+                        "TOV_TITLE_LENGTH"
+                );
+        assertThat(first.items().getFirst().status())
+                .isEqualTo(EvaluatorRowStatus.COMPLETED);
+        assertThat(first.items().getFirst().score()).isEqualByComparingTo("88");
+        assertThat(first.items().getFirst().reason())
+                .isEqualTo("Заголовок соответствует лимиту");
+        assertThat(first.items().getFirst().evaluatorGroupCount())
+                .isEqualTo(3);
+        assertThat(first.items().getFirst().evaluatorGroupAverageScore())
+                .isEqualByComparingTo("30");
+        assertThat(first.items().getFirst().rowGroupCount()).isEqualTo(2);
+        assertThat(first.items().getFirst().rowScore())
+                .isEqualByComparingTo("91.250");
+        assertThat(first.items().get(1).status())
+                .isEqualTo(EvaluatorRowStatus.NOT_CALCULATED);
+        assertThat(first.items().get(1).evaluatorGroupCount()).isEqualTo(3);
+        assertThat(first.items().get(1).evaluatorGroupAverageScore())
+                .isEqualByComparingTo("99");
+        assertThat(first.items().get(1).rowGroupCount()).isEqualTo(2);
+        assertThat(first.items().get(1).rowScore())
+                .isEqualByComparingTo("91.250");
+        assertThat(second).isNotNull();
+        assertThat(second.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(2, 3, 3);
+
+        AllEvaluatorRowsPage descending = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                true,
+                0,
+                3
+        ).block();
+        assertThat(descending).isNotNull();
+        assertThat(descending.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(3, 3, 2);
+
+        AllEvaluatorRowsPage bySourceTitle = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                AllEvaluatorRowsSortField.TITLE,
+                false,
+                List.of(ROW_THREE_ID, ROW_ONE_ID, ROW_TWO_ID),
+                0,
+                4
+        ).block();
+        assertThat(bySourceTitle).isNotNull();
+        assertThat(bySourceTitle.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(3, 3, 1, 1);
+
+        AllEvaluatorRowsPage byEvaluatorName =
+                repository.findAllEvaluatorRows(
+                        PROJECT_ID,
+                        RUN_ID,
+                        null,
+                        null,
+                        null,
+                        AllEvaluatorRowsSortField.EVALUATOR_NAME,
+                        true,
+                        List.of(),
+                        0,
+                        3
+                ).block();
+        assertThat(byEvaluatorName).isNotNull();
+        assertThat(byEvaluatorName.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsOnly("TOV_DESCRIPTION");
+
+        AllEvaluatorRowsPage byEvaluatorNameThenScore =
+                repository.findAllEvaluatorRows(
+                        PROJECT_ID,
+                        RUN_ID,
+                        null,
+                        List.of(),
+                        List.of(),
+                        null,
+                        null,
+                        List.of(
+                                new AllEvaluatorRowsSortOrder(
+                                        AllEvaluatorRowsSortField.EVALUATOR_NAME,
+                                        true
+                                ),
+                                new AllEvaluatorRowsSortOrder(
+                                        AllEvaluatorRowsSortField.SCORE,
+                                        false
+                                )
+                        ),
+                        Map.of(),
+                        0,
+                        10
+                ).block();
+        assertThat(byEvaluatorNameThenScore).isNotNull();
+        assertThat(byEvaluatorNameThenScore.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsExactly(
+                        "TOV_DESCRIPTION",
+                        "TOV_DESCRIPTION",
+                        "TOV_DESCRIPTION",
+                        "TOV_TITLE_LENGTH",
+                        "TOV_TITLE_LENGTH",
+                        "TOV_TITLE_LENGTH"
+                );
+        assertThat(byEvaluatorNameThenScore.items())
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(
+                        new BigDecimal("98"),
+                        new BigDecimal("100"),
+                        null,
+                        new BigDecimal("0"),
+                        new BigDecimal("2"),
+                        new BigDecimal("88")
+                );
+
+        AllEvaluatorRowsPage evaluator = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                "TOV_DESCRIPTION",
+                null,
+                false,
+                0,
+                10
+        ).block();
+        assertThat(evaluator).isNotNull();
+        assertThat(evaluator.totalItems()).isEqualTo(3);
+        assertThat(evaluator.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsOnly("TOV_DESCRIPTION");
+        assertThat(evaluator.items())
+                .extracting(AllEvaluatorRowItem::evaluatorGroupCount)
+                .containsOnly(3L);
+        assertThat(evaluator.items())
+                .extracting(AllEvaluatorRowItem::rowGroupCount)
+                .containsOnly(1L);
+
+        AllEvaluatorRowsPage excludedEvaluator =
+                repository.findAllEvaluatorRows(
+                        PROJECT_ID,
+                        RUN_ID,
+                        null,
+                        List.of(),
+                        List.of("TOV_DESCRIPTION"),
+                        List.of(),
+                        null,
+                        null,
+                        List.of(new AllEvaluatorRowsSortOrder(
+                                AllEvaluatorRowsSortField.ROW_NUMBER,
+                                false
+                        )),
+                        Map.of(),
+                        0,
+                        10
+                ).block();
+        assertThat(excludedEvaluator).isNotNull();
+        assertThat(excludedEvaluator.totalItems()).isEqualTo(3);
+        assertThat(excludedEvaluator.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsOnly("TOV_TITLE_LENGTH");
+
+        AllEvaluatorRowsPage completed = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                "соответствует лимиту",
+                null,
+                EvaluatorRowStatus.COMPLETED,
+                false,
+                0,
+                10
+        ).block();
+        assertThat(completed).isNotNull();
+        assertThat(completed.totalItems()).isEqualTo(1);
+        assertThat(completed.statusCounts()).isEqualTo(first.statusCounts());
+        assertThat(completed.items()).hasSize(1);
+        assertThat(completed.items().getFirst().evaluatorGroupCount())
+                .isEqualTo(1);
+        assertThat(completed.items().getFirst().rowGroupCount()).isEqualTo(1);
+        assertThat(completed.items().getFirst().evaluatorGroupAverageScore())
+                .isEqualByComparingTo("88");
+        assertThat(completed.items().getFirst().rowScore())
+                .isEqualByComparingTo("91.250");
+
+        AllEvaluatorRowsPage scoreRange = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                new BigDecimal("80"),
+                new BigDecimal("90"),
+                AllEvaluatorRowsSortField.SCORE,
+                false,
+                List.of(),
+                0,
+                10
+        ).block();
+        assertThat(scoreRange).isNotNull();
+        assertThat(scoreRange.totalItems()).isEqualTo(1);
+        assertThat(scoreRange.items())
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("88"));
+
+        AllEvaluatorRowsPage byEvaluatorGroupScoreDescending =
+                repository.findAllEvaluatorRows(
+                        PROJECT_ID,
+                        RUN_ID,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        AllEvaluatorRowsSortField.EVALUATOR_GROUP_SCORE,
+                        true,
+                        List.of(),
+                        0,
+                        10
+                ).block();
+        assertThat(byEvaluatorGroupScoreDescending).isNotNull();
+        assertThat(byEvaluatorGroupScoreDescending.items())
+                .extracting(AllEvaluatorRowItem::evaluatorCode)
+                .containsExactly(
+                        "TOV_DESCRIPTION",
+                        "TOV_DESCRIPTION",
+                        "TOV_DESCRIPTION",
+                        "TOV_TITLE_LENGTH",
+                        "TOV_TITLE_LENGTH",
+                        "TOV_TITLE_LENGTH"
+                );
+        assertThat(byEvaluatorGroupScoreDescending.items())
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(
+                        new BigDecimal("100"),
+                        new BigDecimal("98"),
+                        null,
+                        new BigDecimal("88"),
+                        new BigDecimal("2"),
+                        new BigDecimal("0")
+                );
+
+        AllEvaluatorRowsPage byRowScore = repository.findAllEvaluatorRows(
+                PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                null,
+                null,
+                AllEvaluatorRowsSortField.ROW_SCORE,
+                false,
+                List.of(),
+                0,
+                10
+        ).block();
+        assertThat(byRowScore).isNotNull();
+        assertThat(byRowScore.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(2, 2, 3, 3, 1, 1);
+        assertThat(byRowScore.items().subList(0, 2))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("2"), new BigDecimal("98"));
+        assertThat(byRowScore.items().subList(2, 4))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("0"), new BigDecimal("100"));
+        assertThat(byRowScore.items().subList(4, 6))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("88"), null);
+
+        AllEvaluatorRowsPage byRowScoreDescending =
+                repository.findAllEvaluatorRows(
+                        PROJECT_ID,
+                        RUN_ID,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        AllEvaluatorRowsSortField.ROW_SCORE,
+                        true,
+                        List.of(),
+                        0,
+                        10
+                ).block();
+        assertThat(byRowScoreDescending).isNotNull();
+        assertThat(byRowScoreDescending.items())
+                .extracting(AllEvaluatorRowItem::rowNumber)
+                .containsExactly(1, 1, 2, 2, 3, 3);
+        assertThat(byRowScoreDescending.items().subList(0, 2))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("88"), null);
+        assertThat(byRowScoreDescending.items().subList(2, 4))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("98"), new BigDecimal("2"));
+        assertThat(byRowScoreDescending.items().subList(4, 6))
+                .extracting(AllEvaluatorRowItem::score)
+                .containsExactly(new BigDecimal("100"), new BigDecimal("0"));
+
+        assertThat(repository.findAllEvaluatorRows(
+                OTHER_PROJECT_ID,
+                RUN_ID,
+                null,
+                null,
+                null,
+                false,
+                0,
+                10
+        ).blockOptional()).isEmpty();
+    }
+
+    @Test
+    void triageMatrixPagesRowsBeforeBuildingEvaluatorIntersections() {
+        var first = repository.findTriageMatrix(
+                PROJECT_ID,
+                RUN_ID,
+                List.of(),
+                0,
+                2
+        ).block();
+        var second = repository.findTriageMatrix(
+                PROJECT_ID,
+                RUN_ID,
+                List.of(),
+                1,
+                2
+        ).block();
+
+        assertThat(first).isNotNull();
+        assertThat(first.rows().totalItems()).isEqualTo(3);
+        assertThat(first.rows().totalPages()).isEqualTo(2);
+        assertThat(first.rows().items()).extracting(RowItem::rowNumber)
+                .containsExactly(1, 2);
+        assertThat(first.columns()).extracting(column -> column.evaluatorCode())
+                .containsExactly("TOV_TITLE_LENGTH", "TOV_DESCRIPTION");
+        assertThat(first.columns()).allSatisfy(column -> {
+            assertThat(column.expectedRows()).isEqualTo(3);
+            assertThat(column.observedRows() + column.missingRows())
+                    .isEqualTo(column.expectedRows());
+            assertThat(column.scoredRows()
+                    + column.notApplicableRows()
+                    + column.failedRows())
+                    .isLessThanOrEqualTo(column.observedRows());
+        });
+        assertThat(first.items()).hasSize(2);
+        assertThat(first.items()).allSatisfy(item ->
+                assertThat(item.cells()).hasSize(2)
+        );
+        assertThat(first.items().getFirst().cells())
+                .extracting(TriageMatrixCell::evaluatorCode)
+                .containsExactly("TOV_TITLE_LENGTH", "TOV_DESCRIPTION");
+        assertThat(first.items().getFirst().cells().getFirst().score())
+                .isEqualByComparingTo("88");
+        assertThat(first.items().getFirst().cells().get(1).resultPresence())
+                .isEqualTo(
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorRunSummaryContracts
+                                .TriageResultPresence.ABSENT
+                );
+        assertThat(first.items().getFirst().attentionCount()).isEqualTo(1);
+        assertThat(first.items().getFirst().worstNumericScore())
+                .isEqualByComparingTo("88");
+        assertThat(first.statusCounts()).containsExactly(
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.COMPLETED,
+                        3
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.ABSTAINED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.SKIPPED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.UNAVAILABLE,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.FAILED,
+                        0
+                ),
+                new EvaluatorRowStatusCount(
+                        EvaluatorRowStatus.NOT_CALCULATED,
+                        1
+                )
+        );
+
+        assertThat(second).isNotNull();
+        assertThat(second.rows().items()).extracting(RowItem::rowNumber)
+                .containsExactly(3);
+        assertThat(second.items()).hasSize(1);
+        assertThat(second.items().getFirst().cells()).hasSize(2);
+
+        var evaluatorSlice = repository.findTriageMatrix(
+                PROJECT_ID,
+                RUN_ID,
+                List.of("TOV_DESCRIPTION"),
+                0,
+                2
+        ).block();
+        assertThat(evaluatorSlice).isNotNull();
+        assertThat(evaluatorSlice.rows().totalItems()).isEqualTo(3);
+        assertThat(evaluatorSlice.columns())
+                .extracting(column -> column.evaluatorCode())
+                .containsExactly("TOV_DESCRIPTION");
+        assertThat(evaluatorSlice.items()).allSatisfy(item ->
+                assertThat(item.cells()).hasSize(1)
+        );
     }
 
     @Test
@@ -218,6 +886,30 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 .isEqualTo(SourceState.EXPIRED);
         assertThat(rows.items().getFirst().contentVisibility())
                 .isEqualTo(ContentVisibility.EXPIRED);
+    }
+
+    @Test
+    void historyIncludesIntermediateScoreForAnActiveRun() {
+        RunHistoryPage history = repository.findHistory(
+                PROJECT_ID,
+                0,
+                20
+        ).block();
+
+        assertThat(history).isNotNull();
+        RunHistoryItem active = history.items().stream()
+                .filter(item -> item.runId().equals(RUN_ID))
+                .findFirst()
+                .orElseThrow();
+        RunHistoryItem completed = history.items().stream()
+                .filter(item -> item.runId().equals(EXPIRED_RUN_ID))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(active.status()).isEqualTo(RunStatus.VALIDATING);
+        assertThat(active.totalScore()).isEqualTo(86.0);
+        assertThat(completed.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(completed.totalScore()).isEqualTo(90.0);
     }
 
     @Test
@@ -246,16 +938,65 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(evaluated.outputTokens()).isEqualTo(642);
         assertThat(evaluated.totalTokens()).isEqualTo(1842);
         assertThat(evaluated.processedRows()).isEqualTo(2);
-        assertThat(evaluated.completedChecks()).isEqualTo(1);
+        assertThat(evaluated.completedChecks()).isEqualTo(5);
         assertThat(evaluated.totalChecks()).isEqualTo(6);
         assertThat(evaluated.llmCallCount()).isEqualTo(2);
         assertThat(evaluated.llmAverageLatencyMillis()).isEqualTo(850);
+        assertThat(evaluated.llmTimingCallCount()).isEqualTo(2);
+        assertThat(evaluated.llmAverageInputProcessingMillis())
+                .isEqualTo(300);
+        assertThat(evaluated.llmAverageOutputProcessingMillis())
+                .isEqualTo(1500);
+        assertThat(evaluated.llmAverageInputTokensPerSecond())
+                .isEqualTo(2000.0);
+        assertThat(evaluated.llmAverageOutputTokensPerSecond())
+                .isEqualTo(214.0);
+        assertThat(evaluated.llmLifecycleTimingCallCount()).isEqualTo(2);
+        assertThat(evaluated.llmAverageProviderTotalMillis())
+                .isEqualTo(3_300);
+        assertThat(evaluated.llmAverageProviderLoadMillis())
+                .isEqualTo(600);
+        assertThat(evaluated.llmMaximumProviderLoadMillis())
+                .isEqualTo(1_000);
+        assertThat(evaluated.llmAverageEffectiveInputMillis())
+                .isEqualTo(1_800);
+        assertThat(evaluated.llmAverageWarmInputMillis())
+                .isEqualTo(1_200);
+        assertThat(evaluated.llmEffectiveInputTokensPerSecond())
+                .isBetween(333.332, 333.334);
+        assertThat(evaluated.llmWarmInputTokensPerSecond())
+                .isEqualTo(500.0);
         assertThat(evaluated.durationMillis()).isGreaterThan(60_000);
         assertThat(withoutSemanticCalls.totalTokens()).isZero();
         assertThat(withoutSemanticCalls.completedChecks()).isZero();
         assertThat(withoutSemanticCalls.totalChecks()).isZero();
         assertThat(withoutSemanticCalls.llmCallCount()).isZero();
         assertThat(withoutSemanticCalls.llmAverageLatencyMillis()).isZero();
+        assertThat(withoutSemanticCalls.llmTimingCallCount()).isZero();
+        assertThat(withoutSemanticCalls.llmAverageInputProcessingMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageOutputProcessingMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageInputTokensPerSecond())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageOutputTokensPerSecond())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmLifecycleTimingCallCount())
+                .isZero();
+        assertThat(withoutSemanticCalls.llmAverageProviderTotalMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageProviderLoadMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmMaximumProviderLoadMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageEffectiveInputMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmAverageWarmInputMillis())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmEffectiveInputTokensPerSecond())
+                .isNull();
+        assertThat(withoutSemanticCalls.llmWarmInputTokensPerSecond())
+                .isNull();
         assertThat(withoutSemanticCalls.durationMillis()).isBetween(999L, 1_001L);
     }
 
@@ -395,6 +1136,14 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 )
                 """);
         statement.execute("""
+                CREATE TABLE push_semantic_batches (
+                    id UUID PRIMARY KEY,
+                    project_id UUID NOT NULL,
+                    run_id UUID NOT NULL,
+                    expected_references_json JSONB NOT NULL
+                )
+                """);
+        statement.execute("""
                 CREATE TABLE push_semantic_stage_attempts (
                     id UUID PRIMARY KEY,
                     project_id UUID NOT NULL,
@@ -409,10 +1158,31 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 )
                 """);
         statement.execute("""
+                CREATE TABLE push_evaluator_quality_attempt_members (
+                    project_id UUID NOT NULL,
+                    run_id UUID NOT NULL,
+                    attempt_id UUID NOT NULL,
+                    evaluator_version_id UUID NOT NULL,
+                    allocation_method VARCHAR(80) NOT NULL,
+                    allocation_fraction NUMERIC(20, 16) NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL,
+                    PRIMARY KEY (
+                        project_id, run_id, attempt_id, evaluator_version_id
+                    )
+                )
+                """);
+        statement.execute("""
                 CREATE TABLE push_semantic_llm_exchanges (
                     attempt_id UUID PRIMARY KEY,
                     project_id UUID NOT NULL,
-                    run_id UUID NOT NULL
+                    run_id UUID NOT NULL,
+                    token_usage_confirmed BOOLEAN NOT NULL,
+                    input_tokens INTEGER,
+                    output_tokens INTEGER,
+                    input_processing_nanos BIGINT,
+                    output_processing_nanos BIGINT,
+                    provider_total_duration_nanos BIGINT,
+                    provider_load_duration_nanos BIGINT
                 )
                 """);
         statement.execute("""
@@ -421,6 +1191,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     project_id UUID NOT NULL,
                     run_id UUID NOT NULL,
                     row_number INTEGER NOT NULL,
+                    user_id VARCHAR(512),
                     system_verdict VARCHAR(16),
                     effective_verdict VARCHAR(16),
                     quality_score NUMERIC(6,3),
@@ -439,9 +1210,31 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     updated_at TIMESTAMPTZ NOT NULL
                 )
                 """);
+        statement.execute("""
+                CREATE TABLE push_evaluator_template_definitions (
+                    evaluator_code VARCHAR(120) PRIMARY KEY,
+                    label VARCHAR(200) NOT NULL,
+                    description VARCHAR(2000) NOT NULL
+                )
+                """);
     }
 
     private static void seedReadModel(Statement statement) throws SQLException {
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_template_definitions (
+                    evaluator_code, label, description
+                ) VALUES
+                    (
+                        'TOV_TITLE_LENGTH',
+                        'Длина заголовка',
+                        'Проверяет длину заголовка пуша'
+                    ),
+                    (
+                        'TOV_DESCRIPTION',
+                        'Текст сообщения',
+                        'Проверяет основной текст пуша'
+                    )
+                """);
         statement.executeUpdate("""
                 INSERT INTO push_evaluation_runs (
                     id, project_id, audit_api_version,
@@ -459,18 +1252,30 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                       "sourceFilename":"push-quality-annotated.csv",
                       "encoding":"UTF-8",
                       "delimiter":",",
-                      "headers":["user_id","title","description"],
+                      "headers":[
+                        "id","insight_title","insight_description",
+                        "push_title","push_text"
+                      ],
                       "totalRows":3,
                       "previewRowLimit":20,
                       "previewRows":[{
-                        "user_id":"private-recipient",
-                        "title":"private title",
-                        "description":"private body"
+                        "id":"private-recipient",
+                        "insight_title":"private segment",
+                        "insight_description":"private reason",
+                        "push_title":"private title",
+                        "push_text":"private body"
                       }],
-                      "proposedColumnMapping":{
-                        "userId":"user_id",
-                        "title":"title",
-                        "description":"description"
+                      "inputSchema":{
+                        "schemaVersion":"push-candidate-row-v2",
+                        "requiredHeaders":["push_title","push_text"],
+                        "ignoredHeaders":[],
+                        "columnMapping":{
+                          "id":"id",
+                          "insightTitle":"insight_title",
+                          "insightDescription":"insight_description",
+                          "pushTitle":"push_title",
+                          "pushText":"push_text"
+                        }
                       },
                       "errors":[]
                     }$json$::jsonb,
@@ -492,7 +1297,10 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                             "evaluatorVersionId":"30000000-0000-0000-0000-000000000001",
                             "evaluatorVersion":1,
                             "familyCode":"TONE_OF_VOICE",
-                            "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE"
+                            "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE",
+                            "executionConfiguration":{
+                              "mechanism":"DETERMINISTIC"
+                            }
                           },{
                             "evaluatorCode":"TOV_DESCRIPTION",
                             "evaluatorVersionId":"30000000-0000-0000-0000-000000000002",
@@ -529,6 +1337,39 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                   FROM push_evaluation_runs
                  WHERE id = '%s'
                 """.formatted(EXPIRED_RUN_ID, RUN_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluation_runs (
+                    id, project_id, audit_api_version, source_sha256,
+                    source_state, retention_deadline,
+                    preflight_summary_json, status, progress, total_rows,
+                    processed_rows, partial_failure_count, total_score, verdict,
+                    decision_version, run_type, version, created_at, uploaded_at,
+                    started_at, updated_at, completed_at, failure_code
+                )
+                SELECT
+                    '%s', '%s', 'V1', source_sha256, 'DELETED',
+                    retention_deadline,
+                    $json${
+                      "status":"READY",
+                      "encoding":"UTF-8",
+                      "delimiter":",",
+                      "headers":["id","short_title","short_text"],
+                      "totalRows":1,
+                      "previewRowLimit":20,
+                      "previewRows":[],
+                      "proposedColumnMapping":{
+                        "userId":"id",
+                        "title":"short_title",
+                        "description":"short_text"
+                      },
+                      "errors":[]
+                    }$json$::jsonb,
+                    'COMPLETED', 1, 1, 1, 0, 90, 'PASS', 1,
+                    run_type, 2, created_at, uploaded_at, started_at,
+                    updated_at, completed_at, NULL
+                  FROM push_evaluation_runs
+                 WHERE id = '%s'
+                """.formatted(LEGACY_RUN_ID, OTHER_PROJECT_ID, RUN_ID));
         statement.executeUpdate("""
                 INSERT INTO push_evaluation_runs (
                     id, project_id, source_artifact_uri, source_sha256,
@@ -593,6 +1434,10 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 (
                     '%s', '%s', '%s', '%s', 3, 'FAILED',
                     '2026-07-28T08:01:30Z'
+                ),
+                (
+                    '%s', '%s', '%s', '%s', 1, 'EVALUATING',
+                    '2026-07-28T08:01:40Z'
                 )
                 """.formatted(
                         INITIAL_EVALUATION_ID,
@@ -606,7 +1451,11 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                         MISMATCHED_EVALUATION_ID,
                         PROJECT_ID,
                         UUID.randomUUID(),
-                        ROW_ONE_ID
+                        ROW_ONE_ID,
+                        ACTIVE_EVALUATION_ID,
+                        PROJECT_ID,
+                        RUN_ID,
+                        ROW_TWO_ID
                 ));
         statement.executeUpdate(rowInsert(
                 RUN_ID,
@@ -641,6 +1490,98 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 null
         ));
         statement.executeUpdate("""
+                UPDATE push_evaluation_rows
+                   SET quality_score = CASE row_number
+                       WHEN 1 THEN 91.250
+                       WHEN 2 THEN 80.750
+                       WHEN 3 THEN 80.750
+                       ELSE quality_score
+                   END
+                 WHERE run_id = '%s'
+                """.formatted(RUN_ID));
+        statement.executeUpdate("""
+                UPDATE push_evaluation_rows
+                   SET display_metrics_json = CASE row_number
+                       WHEN 2 THEN $json${
+                         "evaluatorResults":[
+                           {
+                             "evaluatorCode":"TOV_TITLE_LENGTH",
+                             "status":"COMPLETED",
+                             "applicable":true,
+                             "executionStatus":"COMPLETED",
+                             "score":2,
+                             "reason":"Низкая тестовая оценка"
+                           },
+                           {
+                             "evaluatorCode":"TOV_DESCRIPTION",
+                             "status":"COMPLETED",
+                             "applicable":true,
+                             "executionStatus":"COMPLETED",
+                             "score":98,
+                             "reason":"Высокая тестовая оценка"
+                           }
+                         ]
+                       }$json$::jsonb
+                       WHEN 3 THEN $json${
+                         "evaluatorResults":[
+                           {
+                             "evaluatorCode":"TOV_TITLE_LENGTH",
+                             "status":"COMPLETED",
+                             "applicable":true,
+                             "executionStatus":"COMPLETED",
+                             "score":0,
+                             "reason":"Минимальная тестовая оценка"
+                           },
+                           {
+                             "evaluatorCode":"TOV_DESCRIPTION",
+                             "status":"COMPLETED",
+                             "applicable":true,
+                             "executionStatus":"COMPLETED",
+                             "score":100,
+                             "reason":"Максимальная тестовая оценка"
+                           }
+                         ]
+                       }$json$::jsonb
+                       ELSE display_metrics_json
+                   END
+                 WHERE run_id = '%s'
+                   AND row_number IN (2, 3)
+                """.formatted(RUN_ID));
+        statement.executeUpdate("""
+                UPDATE push_evaluation_rows
+                   SET display_metrics_json = $json${
+                         "evaluatorResults":[{
+                           "evaluatorCode":"TOV_TITLE_LENGTH",
+                           "status":"COMPLETED",
+                           "applicable":true,
+                           "executionStatus":"COMPLETED",
+                           "score":88,
+                           "reason":"Заголовок соответствует лимиту"
+                         }]
+                       }$json$::jsonb
+                 WHERE id = '%s'
+                """.formatted(ROW_ONE_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_semantic_batches (
+                    id, project_id, run_id, expected_references_json
+                ) VALUES
+                    (
+                        '%s', '%s', '%s',
+                        '[{"itemRef":"evaluator:row-1:tov_title_length"}]'
+                    ),
+                    (
+                        '%s', '%s', '%s',
+                        '[{"itemRef":"evaluator:row-1:tov_description"}]'
+                    )
+                """.formatted(
+                        BATCH_ONE_ID,
+                        PROJECT_ID,
+                        RUN_ID,
+                        BATCH_TWO_ID,
+                        PROJECT_ID,
+                        RUN_ID
+                ));
+        statement.executeUpdate("""
                 INSERT INTO push_semantic_stage_attempts (
                     id, project_id, run_id, row_evaluation_id,
                     semantic_batch_id, semantic_task_type, status,
@@ -648,13 +1589,13 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 ) VALUES
                     (
                         '%s', '%s', '%s', '%s',
-                        gen_random_uuid(),
+                        '%s',
                         'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
                         1000, 500, 800
                     ),
                     (
                         '%s', '%s', '%s', '%s',
-                        gen_random_uuid(),
+                        '%s',
                         'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
                         200, 142, 900
                     )
@@ -663,17 +1604,54 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                         PROJECT_ID,
                         RUN_ID,
                         INITIAL_EVALUATION_ID,
+                        BATCH_ONE_ID,
                         ATTEMPT_TWO_ID,
                         PROJECT_ID,
                         RUN_ID,
-                        LATEST_EVALUATION_ID
+                        LATEST_EVALUATION_ID,
+                        BATCH_TWO_ID
+                ));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_quality_attempt_members (
+                    project_id, run_id, attempt_id, evaluator_version_id,
+                    allocation_method, allocation_fraction, created_at
+                ) VALUES
+                    (
+                        '%s', '%s', '%s',
+                        '30000000-0000-0000-0000-000000000001',
+                        'SINGLE', 1, clock_timestamp()
+                    ),
+                    (
+                        '%s', '%s', '%s',
+                        '30000000-0000-0000-0000-000000000002',
+                        'SINGLE', 1, clock_timestamp()
+                    )
+                """.formatted(
+                        PROJECT_ID,
+                        RUN_ID,
+                        ATTEMPT_ONE_ID,
+                        PROJECT_ID,
+                        RUN_ID,
+                        ATTEMPT_TWO_ID
                 ));
         statement.executeUpdate("""
                 INSERT INTO push_semantic_llm_exchanges (
-                    attempt_id, project_id, run_id
+                    attempt_id, project_id, run_id,
+                    token_usage_confirmed, input_tokens, output_tokens,
+                    input_processing_nanos, output_processing_nanos,
+                    provider_total_duration_nanos,
+                    provider_load_duration_nanos
                 ) VALUES
-                    ('%s', '%s', '%s'),
-                    ('%s', '%s', '%s')
+                    (
+                        '%s', '%s', '%s',
+                        TRUE, 1000, 500,
+                        500000000, 2000000000, 5000000000, 1000000000
+                    ),
+                    (
+                        '%s', '%s', '%s',
+                        TRUE, 200, 142,
+                        100000000, 1000000000, 1600000000, 200000000
+                    )
                 """.formatted(
                         ATTEMPT_ONE_ID,
                         PROJECT_ID,

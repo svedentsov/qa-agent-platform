@@ -159,7 +159,7 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                 .baselineVersion("466")
                 .load();
         flyway.baseline();
-        flyway.migrate();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
 
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"

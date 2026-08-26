@@ -17,6 +17,7 @@ import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.HumanReque
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.PreflightCompleted;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.PreflightFailed;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationCompleted;
+import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationCancelled;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationFailed;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationRetryRequested;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationStarted;
@@ -79,6 +80,7 @@ class CanonicalPushQualityAuditAdapterTest {
         UUID parentRowEvaluationId = UUID.randomUUID();
         UUID commandId = UUID.randomUUID();
         UUID retryCommandId = UUID.randomUUID();
+        UUID cancelCommandId = UUID.randomUUID();
         UUID firstAttemptId = UUID.randomUUID();
         UUID retryAttemptId = UUID.randomUUID();
         RequestIdentity human = RequestIdentity.authenticated(
@@ -156,11 +158,24 @@ class CanonicalPushQualityAuditAdapterTest {
                                 false
                         )
                 ))
+                .then(adapter.rowEvaluationCancelled(
+                        new RowEvaluationCancelled(
+                                projectId,
+                                runId,
+                                rowEvaluationId,
+                                cancelCommandId,
+                                OCCURRED_AT.plusSeconds(6),
+                                2,
+                                RowEvaluationStatus.EVALUATING,
+                                RowEvaluationStatus.CANCELLED,
+                                false
+                        )
+                ))
                 .then(adapter.exportRequested(new ExportRequested(
                         projectId,
                         runId,
                         exportId,
-                        OCCURRED_AT.plusSeconds(6),
+                        OCCURRED_AT.plusSeconds(7),
                         ExportType.CORRECTED_CSV,
                         12,
                         hash('d'),
@@ -170,8 +185,8 @@ class CanonicalPushQualityAuditAdapterTest {
 
         security.runAs(human, operations).block();
 
-        List<AuditEventDraft> drafts = capturedDrafts(outbox, 7);
-        List<TrustedAuditContext> contexts = capturedContexts(outbox, 7);
+        List<AuditEventDraft> drafts = capturedDrafts(outbox, 8);
+        List<TrustedAuditContext> contexts = capturedContexts(outbox, 8);
 
         assertDraft(
                 drafts.get(0),
@@ -283,6 +298,22 @@ class CanonicalPushQualityAuditAdapterTest {
         );
         assertDraft(
                 drafts.get(6),
+                "pushquality.row_evaluation.cancelled",
+                AuditOutcome.SUCCESS,
+                null,
+                "PUSH_ROW_EVALUATION",
+                rowEvaluationId,
+                CanonicalPushQualityAuditAdapter.ROW_COMMAND_RECORD_TYPE,
+                cancelCommandId + ":ROW_EVALUATION_CANCELLED",
+                Map.of(
+                        "attemptNumber", 2,
+                        "previousStatus", "EVALUATING",
+                        "newStatus", "CANCELLED",
+                        "contributesToBatchVerdict", false
+                )
+        );
+        assertDraft(
+                drafts.get(7),
                 "pushquality.export.requested",
                 AuditOutcome.SUCCESS,
                 null,
@@ -626,6 +657,7 @@ class CanonicalPushQualityAuditAdapterTest {
                         EvaluationStarted.class,
                         RowEvaluationStarted.class,
                         RowEvaluationRetryRequested.class,
+                        RowEvaluationCancelled.class,
                         RowEvaluationCompleted.class,
                         RowEvaluationFailed.class,
                         ExportRequested.class,

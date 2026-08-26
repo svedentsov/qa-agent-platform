@@ -5,6 +5,8 @@ import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
         .ReferenceType;
 import com.svedentsov.qa.pushquality.domain
+        .PushProjectDictionaryContracts.AbandonDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain
         .PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
 import com.svedentsov.qa.pushquality.domain
         .PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
@@ -41,6 +43,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Tag("push-quality-postgres")
 class PostgresPushProjectDictionaryRepositoryTest {
 
+    private static final String DISPLAY_NAME = "Замены";
+    private static final String DESCRIPTION =
+            "Нежелательные варианты и рекомендуемые замены.";
+
     private static final UUID PROJECT_ID = UUID.fromString(
             "10000000-0000-0000-0000-000000000001"
     );
@@ -57,6 +63,7 @@ class PostgresPushProjectDictionaryRepositoryTest {
 
     private static PostgresPushProjectDictionaryRepository
             repository;
+    private static MetadataBackfillSnapshot metadataBackfill;
 
     @BeforeAll
     static void prepareDatabase() throws Exception {
@@ -73,11 +80,94 @@ class PostgresPushProjectDictionaryRepositoryTest {
                     INSERT INTO test_case_projects(id)
                     VALUES ('%s'), ('%s')
                     """.formatted(PROJECT_ID, OTHER_PROJECT_ID));
+            statement.execute("""
+                    CREATE TABLE push_evaluator_template_versions (
+                        id UUID PRIMARY KEY,
+                        version_number INTEGER NOT NULL,
+                        content_json JSONB NOT NULL
+                    );
+                    CREATE TABLE push_evaluator_template_definitions (
+                        evaluator_code VARCHAR(120) PRIMARY KEY,
+                        label VARCHAR(200) NOT NULL,
+                        lifecycle_state VARCHAR(20) NOT NULL,
+                        current_version_id UUID,
+                        production_version_id UUID
+                    );
+                    """);
             apply(
                     connection,
                     "V529__Create_tone_of_voice_project_references.sql"
             );
             convertHistoricalTablesToGenericSchema(statement);
+            statement.execute("""
+                    INSERT INTO push_project_dictionary_versions (
+                        id, project_id, dictionary_type, version, status,
+                        entries_ciphertext, entries_plaintext_sha256,
+                        entries_plaintext_bytes, content_digest,
+                        published_by, published_at
+                    ) VALUES (
+                        '90000000-0000-0000-0000-000000000001',
+                        '%s', 'EDITORIAL_LEXICON', 1, 'PUBLISHED',
+                        decode(repeat('01', 33), 'hex'), repeat('a', 64),
+                        2, repeat('b', 64), 'historical-owner', now()
+                    );
+                    INSERT INTO push_project_dictionary_drafts (
+                        id, project_id, dictionary_type, base_version_id,
+                        status, revision, entries_ciphertext,
+                        entries_plaintext_sha256, entries_plaintext_bytes,
+                        content_digest, idempotency_key_hash,
+                        request_fingerprint, created_by, created_at,
+                        updated_by, updated_at
+                    ) VALUES (
+                        '90000000-0000-0000-0000-000000000002',
+                        '%s', 'PAIN_WORD_LIST', NULL, 'DRAFT', 1,
+                        decode(repeat('02', 33), 'hex'), repeat('c', 64),
+                        2, repeat('d', 64), repeat('e', 64),
+                        repeat('f', 64), 'historical-owner', now(),
+                        'historical-owner', now()
+                    )
+                    """.formatted(PROJECT_ID, PROJECT_ID));
+            connection.setAutoCommit(false);
+            try {
+                apply(
+                        connection,
+                        "V763__Version_project_dictionary_metadata.sql"
+                );
+                apply(
+                        connection,
+                        "V765__Allow_project_dictionary_draft_abandonment.sql"
+                );
+                connection.commit();
+            } catch (Exception error) {
+                connection.rollback();
+                throw error;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+            try (ResultSet rows = statement.executeQuery("""
+                    SELECT
+                        (SELECT display_name || '|' || description
+                           FROM push_project_dictionary_versions
+                          WHERE id =
+                            '90000000-0000-0000-0000-000000000001'),
+                        (SELECT display_name || '|' || description
+                           FROM push_project_dictionary_drafts
+                          WHERE id =
+                            '90000000-0000-0000-0000-000000000002'),
+                        (SELECT tgenabled
+                           FROM pg_trigger
+                          WHERE tgrelid =
+                            'push_project_dictionary_versions'::regclass
+                            AND tgname =
+                            'trg_guard_push_project_dictionary_version_update')
+                    """)) {
+                assertThat(rows.next()).isTrue();
+                metadataBackfill = new MetadataBackfillSnapshot(
+                        rows.getString(1),
+                        rows.getString(2),
+                        rows.getString(3)
+                );
+            }
         }
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -111,7 +201,9 @@ class PostgresPushProjectDictionaryRepositoryTest {
                         push_project_dictionary_events,
                         push_project_dictionary_commands,
                         push_project_dictionary_drafts,
-                        push_project_dictionary_versions
+                        push_project_dictionary_versions,
+                        push_evaluator_template_definitions,
+                        push_evaluator_template_versions
                     """);
         }
     }
@@ -119,6 +211,19 @@ class PostgresPushProjectDictionaryRepositoryTest {
     @AfterAll
     static void stopDatabase() {
         POSTGRES.stop();
+    }
+
+    @Test
+    void v763BackfillsHistoricalMetadataAndRestoresTheExactGuard() {
+        assertThat(metadataBackfill.versionMetadata()).isEqualTo(
+                "Редакционный словарь|"
+                    + "Допустимые редакционные формулировки."
+        );
+        assertThat(metadataBackfill.draftMetadata()).isEqualTo(
+                "Нежелательные слова|"
+                    + "Слова, требующие предупреждения или замены."
+        );
+        assertThat(metadataBackfill.triggerState()).isEqualTo("O");
     }
 
     @Test
@@ -138,6 +243,8 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 id("ignored-draft"),
                 PROJECT_ID,
                 create.type(),
+                create.displayName(),
+                create.description(),
                 null,
                 create.entries(),
                 create.contentDigest(),
@@ -156,6 +263,8 @@ class PostgresPushProjectDictionaryRepositoryTest {
                         id("reused-key-draft"),
                         PROJECT_ID,
                         create.type(),
+                        create.displayName(),
+                        create.description(),
                         null,
                         create.entries(),
                         create.contentDigest(),
@@ -177,6 +286,8 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 PROJECT_ID,
                 draftId,
                 1,
+                "Обновлённые замены",
+                "Обновлённое описание справочника.",
                 List.of(changed),
                 "e".repeat(64),
                 "editor",
@@ -188,6 +299,8 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 PROJECT_ID,
                 draftId,
                 1,
+                "Обновлённые замены",
+                "Обновлённое описание справочника.",
                 List.of(changed),
                 "e".repeat(64),
                 "editor",
@@ -222,11 +335,49 @@ class PostgresPushProjectDictionaryRepositoryTest {
         assertThat(publishReplay).isEqualTo(version);
         assertThat(version.version()).isEqualTo(1);
         assertThat(version.entries()).containsExactly(changed);
+        var publishedDraft = repository.findDraft(
+                PROJECT_ID,
+                draftId
+        ).block();
+        assertThat(publishedDraft).isNotNull();
+        assertThat(publishedDraft.status().name()).isEqualTo("PUBLISHED");
+        assertThat(publishedDraft.revision()).isEqualTo(3);
+        assertThat(publishedDraft.displayName())
+                .isEqualTo("Обновлённые замены");
+        assertThat(publishedDraft.description())
+                .isEqualTo("Обновлённое описание справочника.");
+        assertThat(publishedDraft.entries()).containsExactly(changed);
+        assertThat(singleLong("""
+                SELECT revision
+                  FROM push_project_dictionary_drafts
+                 WHERE id = '%s'
+                """.formatted(draftId))).isEqualTo(3);
         assertThat(repository.findPublished(
                 OTHER_PROJECT_ID,
                 version.type(),
                 version.id()
         ).block()).isNull();
+        assertThat(repository.listPublished(
+                PROJECT_ID,
+                version.type()
+        ).collectList().block()).containsExactly(version);
+        UUID unreadableVersionId = id("unreadable-version");
+        execute("""
+                INSERT INTO push_project_dictionary_versions (
+                    id, project_id, dictionary_type,
+                    display_name, description, version, status,
+                    entries_ciphertext, entries_plaintext_sha256,
+                    entries_plaintext_bytes, content_digest,
+                    published_by, published_at
+                )
+                SELECT '%s', project_id, dictionary_type,
+                       display_name, description, version + 1,
+                       status, entries_ciphertext,
+                       entries_plaintext_sha256, entries_plaintext_bytes,
+                       content_digest, published_by, published_at
+                  FROM push_project_dictionary_versions
+                 WHERE id = '%s'
+                """.formatted(unreadableVersionId, version.id()));
         assertThat(repository.listPublished(
                 PROJECT_ID,
                 version.type()
@@ -251,6 +402,105 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 """.formatted("9".repeat(64), version.id())))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("immutable");
+        assertThatThrownBy(() -> execute("""
+                DELETE FROM push_project_dictionary_versions
+                 WHERE id = '%s'
+                """.formatted(version.id())))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("immutable");
+    }
+
+    @Test
+    void abandonsOnlyTheExactDraftRevisionAndAllowsANewDraft()
+            throws Exception {
+        UUID draftId = id("abandon-draft");
+        var created = repository.createDraft(create(
+                draftId,
+                null,
+                "2".repeat(64),
+                "3".repeat(64),
+                "4".repeat(64)
+        )).block();
+        assertThat(created).isNotNull();
+
+        var abandoned = repository.abandonDraft(
+                new AbandonDictionaryDraftCommand(
+                        PROJECT_ID,
+                        draftId,
+                        1,
+                        "owner",
+                        NOW.plusSeconds(1)
+                )
+        ).block();
+
+        assertThat(abandoned).isNotNull();
+        assertThat(abandoned.status().name()).isEqualTo("ABANDONED");
+        assertThat(abandoned.revision()).isEqualTo(2);
+        assertThat(repository.findActiveDraft(
+                PROJECT_ID,
+                ReferenceType.WORD_REPLACEMENTS
+        ).block()).isNull();
+        assertThat(repository.abandonDraft(
+                new AbandonDictionaryDraftCommand(
+                        PROJECT_ID,
+                        draftId,
+                        1,
+                        "owner",
+                        NOW.plusSeconds(2)
+                )
+        ).block()).isNull();
+
+        var replacement = repository.createDraft(create(
+                id("replacement-draft"),
+                null,
+                "5".repeat(64),
+                "6".repeat(64),
+                "7".repeat(64)
+        )).block();
+        assertThat(replacement).isNotNull();
+        assertThat(replacement.status().name()).isEqualTo("DRAFT");
+        assertThat(singleLong("""
+                SELECT count(*)
+                  FROM push_project_dictionary_events
+                 WHERE project_id = '%s'
+                   AND event_type = 'DRAFT_ABANDONED'
+                """.formatted(PROJECT_ID))).isEqualTo(1);
+    }
+
+    @Test
+    void exposesReverseLinksForEveryRequiredDictionaryType()
+            throws Exception {
+        UUID versionId = id("evaluator-version");
+        execute("""
+                INSERT INTO push_evaluator_template_versions (
+                    id, version_number, content_json
+                ) VALUES (
+                    '%s', 29,
+                    '{"requiredReferenceTypes":["EDITORIAL_LEXICON","EXCEPTIONS"]}'::jsonb
+                );
+                INSERT INTO push_evaluator_template_definitions (
+                    evaluator_code, label, lifecycle_state,
+                    current_version_id, production_version_id
+                ) VALUES (
+                    'TOV_HUMOR_SAFETY', 'Безопасность юмора', 'ACTIVE',
+                    '%s', '%s'
+                );
+                """.formatted(versionId, versionId, versionId));
+
+        var usages = repository.listEvaluatorUsages().collectList().block();
+
+        assertThat(usages).hasSize(2)
+            .extracting(usage -> usage.type().name())
+            .containsExactly("EDITORIAL_LEXICON", "EXCEPTIONS");
+        assertThat(usages).allSatisfy(usage -> {
+            assertThat(usage.evaluatorCode())
+                .isEqualTo("TOV_HUMOR_SAFETY");
+            assertThat(usage.evaluatorLabel())
+                .isEqualTo("Безопасность юмора");
+            assertThat(usage.versionId()).isEqualTo(versionId);
+            assertThat(usage.current()).isTrue();
+            assertThat(usage.production()).isTrue();
+        });
     }
 
     private static CreateDictionaryDraftCommand create(
@@ -264,6 +514,8 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 draftId,
                 PROJECT_ID,
                 ReferenceType.WORD_REPLACEMENTS,
+                DISPLAY_NAME,
+                DESCRIPTION,
                 baseVersionId,
                 List.of(new DictionaryEntry(
                         id("entry-1"),
@@ -329,6 +581,9 @@ class PostgresPushProjectDictionaryRepositoryTest {
                     RENAME COLUMN reference_type TO dictionary_type;
                 ALTER TABLE push_project_dictionary_events
                     RENAME COLUMN reference_type TO dictionary_type;
+                ALTER TABLE push_project_dictionary_events
+                    RENAME CONSTRAINT chk_push_tov_ref_event_type
+                    TO chk_push_project_dictionary_event_type;
                 ALTER FUNCTION guard_push_tov_reference_version_mutation()
                     RENAME TO guard_push_project_dictionary_version_mutation;
                 ALTER TRIGGER trg_guard_push_tov_reference_version_update
@@ -370,5 +625,12 @@ class PostgresPushProjectDictionaryRepositoryTest {
              Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }
+    }
+
+    private record MetadataBackfillSnapshot(
+            String versionMetadata,
+            String draftMetadata,
+            String triggerState
+    ) {
     }
 }

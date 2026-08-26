@@ -97,9 +97,6 @@ class PushSemanticPrivateAdaptersTest {
                         List.of(new SemanticContentItem(
                                 "item-1",
                                 "a".repeat(64),
-                                "ru-RU",
-                                "promo",
-                                "android-v1",
                                 "Discount",
                                 "Short description",
                                 List.of("HAS_DISCOUNT_CLAIM")

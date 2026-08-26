@@ -61,8 +61,10 @@ class HttpPushSemanticProviderAdapterTest {
         });
         try {
             var adapter = adapter(server, Duration.ofSeconds(2), 262_144);
+            var secured = securedRequest();
 
-            String actual = adapter.execute(securedRequest()).block();
+            assertThat(adapter.providerName()).isEqualTo("OLLAMA");
+            String actual = adapter.execute(secured).block();
 
             assertThat(actual).isEqualTo(rawEnvelope);
             JsonNode request = JSON.readTree(captured.get());
@@ -82,10 +84,16 @@ class HttpPushSemanticProviderAdapterTest {
             assertThat(request.path("messages")).hasSize(2);
             assertThat(request.path("messages").get(0).path("role")
                     .asText()).isEqualTo("system");
+            assertThat(request.path("messages").get(0).path("content")
+                    .asText()).isEqualTo(
+                            secured.promptEnvelope().systemMessage()
+                    );
             assertThat(request.path("messages").get(1).path("role")
                     .asText()).isEqualTo("user");
             assertThat(request.path("messages").get(1).path("content")
-                    .asText()).contains("private-title-sentinel");
+                    .asText()).isEqualTo(
+                            secured.promptEnvelope().userMessage()
+                    ).contains("private-title-sentinel");
             assertThat(request.path("format").path("type").asText())
                     .isEqualTo("object");
             JsonNode options = request.path("options");
@@ -218,9 +226,6 @@ class HttpPushSemanticProviderAdapterTest {
                         List.of(new SemanticContentItem(
                                 "item-1",
                                 "a".repeat(64),
-                                "ru-RU",
-                                "PROMO",
-                                "platform-v1",
                                 "private-title-sentinel",
                                 "private-description-sentinel",
                                 List.of()

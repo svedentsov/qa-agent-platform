@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,6 +13,58 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PushRowDetailRepositoryProjectionTest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    @Test
+    void canonicalRootRetentionParticipatesInRowActionAvailability()
+            throws Exception {
+        String source = Files.readString(Path.of(
+                "src/main/java/com/svedentsov/qa/pushquality/"
+                        + "infrastructure/"
+                        + "PostgresPushRowDetailRepository.java"
+        ));
+
+        assertThat(source)
+                .contains("JOIN push_evaluation_runs root_run")
+                .contains("root_run.source_state <> 'AVAILABLE'")
+                .contains("root_run.source_expires_at")
+                .contains("root_run.id = route.canonical_root_run_id");
+    }
+
+    @Test
+    void activeRunWithoutRetentionDeadlineKeepsRowContentVisible()
+            throws Exception {
+        String source = Files.readString(Path.of(
+                "src/main/java/com/svedentsov/qa/pushquality/"
+                        + "infrastructure/"
+                        + "PostgresPushRowDetailRepository.java"
+        ));
+        int projectionStart = source.indexOf(
+                "END AS encrypted_artifact_locator,"
+        );
+        int projectionEnd = source.indexOf(
+                "END AS effective_content_visibility,",
+                projectionStart
+        );
+
+        assertThat(projectionStart).isGreaterThanOrEqualTo(0);
+        assertThat(projectionEnd).isGreaterThan(projectionStart);
+
+        String visibilityProjection = source.substring(
+                projectionStart,
+                projectionEnd
+        );
+        assertThat(visibilityProjection)
+                .containsSubsequence(
+                        "source_run.source_state <> 'AVAILABLE'",
+                        "source_run.status IN (",
+                        "source_run.source_expires_at IS NULL"
+                )
+                .containsSubsequence(
+                        "root_run.source_state <> 'AVAILABLE'",
+                        "root_run.status IN (",
+                        "root_run.source_expires_at IS NULL"
+                );
+    }
 
     @Test
     void usesTheAuthoritativeSourceRowSemanticClusterProjection() throws Exception {

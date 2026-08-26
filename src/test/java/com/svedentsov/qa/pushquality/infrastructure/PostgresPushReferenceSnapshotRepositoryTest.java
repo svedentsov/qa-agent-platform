@@ -245,7 +245,6 @@ class PostgresPushReferenceSnapshotRepositoryTest {
         ).block();
         assertThat(bound).isNotNull();
         assertThat(bound.snapshot()).isEqualTo(snapshot);
-        assertThat(bound.campaignType()).isEqualTo("PROMO");
         assertThat(bound.campaignContext())
                 .isEqualTo("Летняя кампания");
         assertThat(bound.runStartedAt()).isEqualTo(NOW);

@@ -168,12 +168,7 @@ public class PostgresPushCorrectedRunReviewSnapshotTest {
 
     @BeforeEach
     public void seedParentBatch() throws SQLException {
-        execute("""
-                TRUNCATE TABLE
-                    push_evaluation_profiles,
-                    push_content_revisions
-                CASCADE
-                """);
+        resetFixtureGraph();
         seedProfile();
         seedParentRun();
         seedParentContent();
@@ -407,9 +402,16 @@ public class PostgresPushCorrectedRunReviewSnapshotTest {
                     'AVAILABLE', '%s', 'push-retention-v1', '%s',
                     '%s', 'READY', '{}',
                     '{
-                      "userId":"user_id",
-                      "title":"title",
-                      "description":"description"
+                      "schemaVersion":"push-candidate-row-v2",
+                      "requiredHeaders":["push_title","push_text"],
+                      "ignoredHeaders":[],
+                      "columnMapping":{
+                        "id":"id",
+                        "insightTitle":"insight_title",
+                        "insightDescription":"insight_description",
+                        "pushTitle":"push_title",
+                        "pushText":"push_text"
+                      }
                     }'::jsonb,
                     '{
                       "campaignType":"PROMO",
@@ -1053,6 +1055,22 @@ public class PostgresPushCorrectedRunReviewSnapshotTest {
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
             statement.execute(sql);
+        }
+    }
+
+    private static void resetFixtureGraph() throws SQLException {
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            PushQualityMigrationTestSupport
+                    .truncateFixtureGraphWithV753LineageReset(
+                            statement,
+                            """
+                            TRUNCATE TABLE
+                                push_evaluation_profiles,
+                                push_content_revisions
+                            CASCADE
+                            """
+                    );
         }
     }
 

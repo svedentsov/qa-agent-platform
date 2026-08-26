@@ -75,7 +75,7 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                 )
                 .locations("classpath:db/migration")
                 .load();
-        assertThat(flyway.migrate().success).isTrue();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
 
         seedCompletedRun();
         ConnectionFactory connectionFactory = ConnectionFactories.get(

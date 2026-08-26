@@ -13,6 +13,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Delet
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.ExpireDraft;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.RetryTechnicalFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -65,14 +66,24 @@ class PostgresPushEvaluationCommandRepositoryTest {
               "status":"READY",
               "encoding":"UTF-8",
               "delimiter":",",
-              "headers":["user_id","title","description"],
+              "headers":[
+                "id","insight_title","insight_description",
+                "push_title","push_text"
+              ],
               "totalRows":100,
               "previewRowLimit":10,
               "previewRows":[],
-              "proposedColumnMapping":{
-                "userId":"user_id",
-                "title":"title",
-                "description":"description"
+              "inputSchema":{
+                "schemaVersion":"push-candidate-row-v2",
+                "requiredHeaders":["push_title","push_text"],
+                "ignoredHeaders":[],
+                "columnMapping":{
+                  "id":"id",
+                  "insightTitle":"insight_title",
+                  "insightDescription":"insight_description",
+                  "pushTitle":"push_title",
+                  "pushText":"push_text"
+                }
               },
               "errors":[]
             }
@@ -82,19 +93,29 @@ class PostgresPushEvaluationCommandRepositoryTest {
               "status":"NEEDS_MAPPING",
               "encoding":"UTF-8",
               "delimiter":",",
-              "headers":["recipient","headline","copy"],
+              "headers":[
+                "recipient","segment","reason","headline","copy"
+              ],
               "totalRows":100,
               "previewRowLimit":10,
               "previewRows":[],
-              "proposedColumnMapping":{
-                "userId":null,
-                "title":null,
-                "description":null
+              "inputSchema":{
+                "schemaVersion":"push-candidate-row-v2",
+                "requiredHeaders":["push_title","push_text"],
+                "ignoredHeaders":[
+                  "recipient","segment","reason","headline","copy"
+                ],
+                "columnMapping":{
+                  "id":null,
+                  "insightTitle":null,
+                  "insightDescription":null,
+                  "pushTitle":null,
+                  "pushText":null
+                }
               },
               "errors":[
-                {"code":"MAPPING_REQUIRED","field":"userId","message":"Select userId"},
-                {"code":"MAPPING_REQUIRED","field":"title","message":"Select title"},
-                {"code":"MAPPING_REQUIRED","field":"description","message":"Select description"}
+                {"code":"MAPPING_REQUIRED","field":"pushTitle","message":"Select pushTitle"},
+                {"code":"MAPPING_REQUIRED","field":"pushText","message":"Select pushText"}
               ]
             }
             """;
@@ -751,11 +772,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
         StepVerifier.create(runs.start(startCommit(
                         expiredRunId,
                         deadline,
-                        Map.of(
-                                "userId", "user_id",
-                                "title", "title",
-                                "description", "description"
-                        ),
+                        ColumnMapping.canonical(),
                         "d"
                 )))
                 .expectErrorSatisfies(error -> {
@@ -781,10 +798,12 @@ class PostgresPushEvaluationCommandRepositoryTest {
         Run started = runs.start(startCommit(
                 mappingRunId,
                 mappingUploadedAt.plusSeconds(60),
-                Map.of(
-                        "userId", "recipient",
-                        "title", "headline",
-                        "description", "copy"
+                new ColumnMapping(
+                        "recipient",
+                        "segment",
+                        "reason",
+                        "headline",
+                        "copy"
                 ),
                 "e"
         )).block();
@@ -793,9 +812,14 @@ class PostgresPushEvaluationCommandRepositoryTest {
         assertThat(started.status()).isEqualTo(RunStatus.VALIDATING);
         assertThat(started.preflight().status()).isEqualTo(PreflightStatus.READY);
         assertThat(started.preflight().errors()).isEmpty();
-        assertThat(started.preflight().proposedColumnMapping()).isEqualTo(
-                new ColumnMapping("recipient", "headline", "copy")
-        );
+        assertThat(started.preflight().inputSchema().columnMapping())
+                .isEqualTo(new ColumnMapping(
+                        "recipient",
+                        "segment",
+                        "reason",
+                        "headline",
+                        "copy"
+                ));
         assertThat(text("""
                 SELECT preflight_status || ':' ||
                        (preflight_summary_json ->> 'status')
@@ -881,7 +905,18 @@ class PostgresPushEvaluationCommandRepositoryTest {
                             '%s', '%s', 'owner-1',
                             'pushquality://source/%s', repeat('f', 64), 'AVAILABLE',
                             '%s', 'READY', '%s'::jsonb,
-                            '{"userId":"user_id","title":"title","description":"description"}',
+                            '{
+                              "schemaVersion":"push-candidate-row-v2",
+                              "requiredHeaders":["push_title","push_text"],
+                              "ignoredHeaders":[],
+                              "columnMapping":{
+                                "id":"id",
+                                "insightTitle":"insight_title",
+                                "insightDescription":"insight_description",
+                                "pushTitle":"push_title",
+                                "pushText":"push_text"
+                              }
+                            }',
                             '{"schemaVersion":"push-input-snapshot-v1"}',
                             '%s', 1, '%s', 0.2,
                             100, %d,
@@ -1229,7 +1264,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
     private static StartCommit startCommit(
             UUID runId,
             Instant startedAt,
-            Map<String, Object> mapping,
+            ColumnMapping mapping,
             String idempotencyCharacter
     ) {
         return new StartCommit(
@@ -1239,10 +1274,14 @@ class PostgresPushEvaluationCommandRepositoryTest {
                 0,
                 PROFILE_ID,
                 1,
-                mapping,
                 Map.of(
-                        "schemaVersion", "push-input-snapshot-v1",
-                        "columnMapping", mapping
+                        "schemaVersion", "push-input-snapshot-v4",
+                        "inputSchema", new InputSchemaSnapshot(
+                                "push-candidate-row-v2",
+                                java.util.List.of("push_title", "push_text"),
+                                java.util.List.of(),
+                                mapping
+                        )
                 ),
                 "1".repeat(64),
                 "2".repeat(64),

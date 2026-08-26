@@ -149,7 +149,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
                 .baselineVersion("466")
                 .load();
         flyway.baseline();
-        flyway.migrate();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
 
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -544,9 +544,16 @@ public class PostgresPushCorrectedRunRepositoryTest {
                     clock_timestamp() + interval '365 days',
                     'READY', '{}',
                     '{
-                      "userId":"user_id",
-                      "title":"title",
-                      "description":"description"
+                      "schemaVersion":"push-candidate-row-v2",
+                      "requiredHeaders":["push_title","push_text"],
+                      "ignoredHeaders":[],
+                      "columnMapping":{
+                        "id":"id",
+                        "insightTitle":"insight_title",
+                        "insightDescription":"insight_description",
+                        "pushTitle":"push_title",
+                        "pushText":"push_text"
+                      }
                     }'::jsonb,
                     '{
                       "campaignType":"PROMO",

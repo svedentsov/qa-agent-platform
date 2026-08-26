@@ -3,7 +3,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CancelRun;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.ExpireDraft;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightError;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
@@ -332,7 +332,7 @@ class PushEvaluationLifecyclePostgresTest {
                 SELECT input_snapshot_json ->> 'schemaVersion'
                   FROM push_evaluation_runs
                  WHERE id = '%s'
-                """.formatted(runId))).isEqualTo("push-input-snapshot-v1");
+                """.formatted(runId))).isEqualTo("push-input-snapshot-v4");
         clearInvocations(audit);
         Run replay = instrumentedRepository.start(command).block();
         assertThat(replay).isNotNull();
@@ -1104,17 +1104,17 @@ class PushEvaluationLifecyclePostgresTest {
         UUID runId = UUID.randomUUID();
         Instant uploadedAt = databaseClock().minusSeconds(60);
         Preflight needsMapping = new Preflight(
-                PreflightStatus.NEEDS_MAPPING,
+                PreflightStatus.INVALID_SCHEMA,
                 "UTF-8",
                 ",",
                 java.util.List.of("recipient", "heading", "text"),
                 1,
                 20,
-                new ColumnMapping(null, null, null),
+                InputSchemaSnapshot.v2(),
                 java.util.List.of(new PreflightError(
-                        "MAPPING_REQUIRED",
-                        "userId",
-                        "Select a column"
+                        "CSV_REQUIRED_HEADERS_MISSING",
+                        "headers",
+                        "Required v2 headers are missing"
                 ))
         );
         repository.insertDraft(new Run(
@@ -1479,7 +1479,8 @@ class PushEvaluationLifecyclePostgresTest {
                 uploadedAt.plusSeconds(10),
                 "4",
                 "5",
-                "6"
+                runId.toString().replace("-", "")
+                    + runId.toString().replace("-", "")
         )).block();
 
         ClaimedJob first = workRepository.claimNext(
@@ -1530,6 +1531,57 @@ class PushEvaluationLifecyclePostgresTest {
     }
 
     @Test
+    void expiredLeaseReclaimDoesNotConsumeApplicationRetryBudget()
+            throws Exception {
+        fenceOutstandingWorkerJobs();
+        UUID runId = UUID.randomUUID();
+        Instant uploadedAt = databaseClock().minusSeconds(60);
+        repository.insertDraft(draft(runId, uploadedAt), 48L).block();
+        repository.start(startCommit(
+                runId,
+                uploadedAt.plusSeconds(10),
+                "4",
+                "5",
+                runId.toString().replace("-", "")
+                    + runId.toString().replace("-", "")
+        )).block();
+
+        ClaimedJob interrupted = workRepository.claimNext(
+                "worker-before-restart",
+                uploadedAt.plusSeconds(11),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(interrupted).isNotNull();
+        assertThat(interrupted.attemptCount()).isEqualTo(1);
+
+        execute("""
+                UPDATE push_evaluation_jobs
+                   SET lease_expires_at = clock_timestamp()
+                       - interval '1 second'
+                 WHERE run_id = '%s'
+                """.formatted(runId));
+
+        ClaimedJob recovered = workRepository.claimNext(
+                "worker-after-restart",
+                databaseClock(),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(recovered).isNotNull();
+        assertThat(recovered.runId()).isEqualTo(runId);
+        assertThat(recovered.attemptCount()).isEqualTo(1);
+        assertThat(recovered.leaseToken())
+                .isNotEqualTo(interrupted.leaseToken());
+        assertThat(recovered.checkpointRowNumber())
+                .isEqualTo(interrupted.checkpointRowNumber());
+
+        assertThat(workRepository.fail(
+                recovered,
+                "TEST_CLEANUP",
+                databaseClock()
+        ).block()).isTrue();
+    }
+
+    @Test
     void ingestionRepositoryLoadsFrozenMappingAndPersistsRowsIdempotently()
             throws SQLException {
         UUID runId = UUID.randomUUID();
@@ -1545,16 +1597,18 @@ class PushEvaluationLifecyclePostgresTest {
 
         IngestionContext context = ingestionRepository.loadContext(PROJECT_ID, runId).block();
         assertThat(context).isNotNull();
-        assertThat(context.columnMapping())
-                .isEqualTo(new ColumnMapping("user_id", "title", "description"));
+        assertThat(context.inputSchema())
+                .isEqualTo(InputSchemaSnapshot.v2());
         UUID originRowId = UUID.randomUUID();
         IngestedRow row = new IngestedRow(
                 UUID.randomUUID(),
                 originRowId,
                 UUID.randomUUID(),
                 1,
+                "user-1",
                 "a".repeat(64),
                 "b".repeat(64),
+                "c".repeat(64),
                 "pushquality://projects/" + PROJECT_ID + "/runs/" + runId
                         + "/normalized/" + originRowId,
                 "owner-1",
@@ -1614,7 +1668,7 @@ class PushEvaluationLifecyclePostgresTest {
     }
 
     @Test
-    void fullRescoreIngestionDeletesOnlyTheRedundantChildArtifact()
+    void fullRescoreIngestionKeepsRunOwnedArtifactWhenCanonicalRevisionIsReused()
             throws SQLException {
         fenceOutstandingWorkerJobs();
         UUID rootRunId = UUID.randomUUID();
@@ -1703,8 +1757,7 @@ class PushEvaluationLifecyclePostgresTest {
                   FROM push_content_revisions
                  WHERE id = '%s'
                 """.formatted(contentRevisionId))).isEqualTo(rootLocator);
-        assertThat(artifacts.deletedPublished)
-                .containsExactly(originRowId);
+        assertThat(artifacts.deletedPublished).isEmpty();
         assertThat(ingestionRepository.countRows(
                 PROJECT_ID,
                 childRunId
@@ -1818,8 +1871,10 @@ class PushEvaluationLifecyclePostgresTest {
                 originRowId,
                 UUID.randomUUID(),
                 1,
+                "user-1",
                 "c".repeat(64),
                 "d".repeat(64),
+                "e".repeat(64),
                 "pushquality://projects/" + PROJECT_ID + "/runs/" + runId
                         + "/normalized/" + originRowId,
                 "owner-1",
@@ -1909,7 +1964,18 @@ class PushEvaluationLifecyclePostgresTest {
                         repeat('1', 64), 'AVAILABLE', '%s',
                         NULL, '%s', '%s', 'push-retention-v1',
                         'READY', '{}',
-                        '{"userId":"user_id","title":"title","description":"description"}',
+                        '{
+                          "schemaVersion":"push-candidate-row-v2",
+                      "requiredHeaders":["push_title","push_text"],
+                          "ignoredHeaders":[],
+                          "columnMapping":{
+                            "id":"id",
+                            "insightTitle":"insight_title",
+                            "insightDescription":"insight_description",
+                            "pushTitle":"push_title",
+                            "pushText":"push_text"
+                          }
+                        }',
                         '%s', 1, 'FAILED', 1, 1, 1, 0, 0,
                         '%s', '%s', '%s', '%s', '%s', 'INITIAL',
                         repeat('2', 64), repeat('3', 64), 1
@@ -1920,7 +1986,18 @@ class PushEvaluationLifecyclePostgresTest {
                         repeat('4', 64), 'AVAILABLE', '%s',
                         NULL, '%s', '%s', 'push-retention-v1',
                         'READY', '{}',
-                        '{"userId":"user_id","title":"title","description":"description"}',
+                        '{
+                          "schemaVersion":"push-candidate-row-v2",
+                          "requiredHeaders":["push_title","push_text"],
+                          "ignoredHeaders":[],
+                          "columnMapping":{
+                            "id":"id",
+                            "insightTitle":"insight_title",
+                            "insightDescription":"insight_description",
+                            "pushTitle":"push_title",
+                            "pushText":"push_text"
+                          }
+                        }',
                         '%s', 1, 'FAILED', 1, 1, 1, 0, 0,
                         '%s', '%s', '%s', '%s', '%s', 'INITIAL',
                         repeat('5', 64), repeat('6', 64), 1
@@ -2113,8 +2190,10 @@ class PushEvaluationLifecyclePostgresTest {
                 originRowId,
                 contentRevisionId,
                 1,
+                "user-1",
                 "d".repeat(64),
                 "e".repeat(64),
+                "f".repeat(64),
                 "pushquality://projects/" + PROJECT_ID + "/runs/" + runId
                         + "/rows/" + originRowId,
                 "owner-1",
@@ -2476,10 +2555,16 @@ class PushEvaluationLifecyclePostgresTest {
                         PreflightStatus.READY,
                         "UTF-8",
                         ",",
-                        java.util.List.of("user_id", "title", "description"),
+                        java.util.List.of(
+                                "id",
+                                "insight_title",
+                                "insight_description",
+                                "push_title",
+                                "push_text"
+                        ),
                         1,
                         20,
-                        new ColumnMapping("user_id", "title", "description"),
+                        InputSchemaSnapshot.v2(),
                         java.util.List.of()
                 ),
                 null,
@@ -2534,8 +2619,10 @@ class PushEvaluationLifecyclePostgresTest {
                 originRowId,
                 contentRevisionId,
                 1,
+                "user-1",
                 "a".repeat(64),
                 "b".repeat(64),
+                "c".repeat(64),
                 locator,
                 "owner-1",
                 createdAt,
@@ -2628,7 +2715,8 @@ class PushEvaluationLifecyclePostgresTest {
             UUID profileId
     ) {
         Map<String, Object> input = new java.util.LinkedHashMap<>();
-        input.put("schemaVersion", "push-input-snapshot-v1");
+        input.put("schemaVersion", "push-input-snapshot-v4");
+        input.put("inputSchema", InputSchemaSnapshot.v2());
         input.put("campaignType", "PROMO");
         input.put("locale", "ru-RU");
         input.put("platform", "ANDROID");
@@ -2642,11 +2730,6 @@ class PushEvaluationLifecyclePostgresTest {
                 0,
                 profileId,
                 1,
-                Map.of(
-                        "userId", "user_id",
-                        "title", "title",
-                        "description", "description"
-                ),
                 Map.copyOf(input),
                 inputHashCharacter.repeat(64),
                 configHashCharacter.repeat(64),
@@ -2762,7 +2845,8 @@ class PushEvaluationLifecyclePostgresTest {
                 publication
         );
         Map<String, Object> input = new java.util.LinkedHashMap<>();
-        input.put("schemaVersion", "push-input-snapshot-v1");
+        input.put("schemaVersion", "push-input-snapshot-v4");
+        input.put("inputSchema", InputSchemaSnapshot.v2());
         input.put("campaignType", "PROMO");
         input.put("locale", "ru-RU");
         input.put("platform", "ANDROID");
@@ -2774,11 +2858,6 @@ class PushEvaluationLifecyclePostgresTest {
                 0,
                 profileId,
                 1,
-                Map.of(
-                        "userId", "user_id",
-                        "title", "title",
-                        "description", "description"
-                ),
                 Map.copyOf(input),
                 "c".repeat(64),
                 "d".repeat(64),
@@ -2956,12 +3035,8 @@ class PushEvaluationLifecyclePostgresTest {
                 PROFILE_ID,
                 1,
                 Map.of(
-                        "userId", "user_id",
-                        "title", "title",
-                        "description", "description"
-                ),
-                Map.of(
-                        "schemaVersion", "push-input-snapshot-v1",
+                        "schemaVersion", "push-input-snapshot-v4",
+                        "inputSchema", InputSchemaSnapshot.v2(),
                         "profileRuntime", defaultProfileRuntime(startedAt)
                 ),
                 inputHashCharacter.repeat(64),
