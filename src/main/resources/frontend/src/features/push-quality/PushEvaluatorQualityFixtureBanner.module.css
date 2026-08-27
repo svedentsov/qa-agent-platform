@@ -1,0 +1,62 @@
+.banner {
+  flex: 0 0 auto;
+  margin: 8px var(--page-side-padding) 0;
+}
+
+.content,
+.message,
+.selector {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.content {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.message {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.message > span {
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.selector {
+  flex: 0 0 auto;
+  gap: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.selector > :last-child {
+  min-width: 220px;
+}
+
+@media (max-width: 760px) {
+  .banner {
+    margin-inline: 16px;
+  }
+
+  .content {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .selector {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .selector > :last-child {
+    width: 100%;
+    min-width: 0;
+  }
+}
