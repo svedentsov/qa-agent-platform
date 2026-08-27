@@ -1,0 +1,41 @@
+.root {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  padding-inline: 0;
+}
+
+.editor {
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: hsl(var(--background));
+}
+
+.editor :global([data-knowledge-editor-scroll='true']) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 260px;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.referenceMenuCapture {
+  display: contents;
+}
+
+.referenceMenu > button {
+  height: 28px;
+  min-height: 28px;
+  padding-inline: 6px;
+}

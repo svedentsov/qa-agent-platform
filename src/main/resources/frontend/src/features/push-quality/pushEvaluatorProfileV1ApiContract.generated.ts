@@ -9,6 +9,7 @@ export type PushEvaluatorProfileV1RequestedBinding = {
   evaluatorCode: string;
   evaluatorVersionId: string;
   referenceBindings?: Record<string, string>;
+  referenceEntryBindings?: Record<string, Array<string>>;
 };
 
 export type PushEvaluatorProfileV1EvaluatorBinding = {
@@ -37,25 +38,36 @@ export type PushEvaluatorApplicabilityConditionV1 = {
   inputName: string;
   operator: "PRESENT" | "MATCHED" | "EQUALS" | "ONE_OF";
   values: Array<string>;
+  referenceMatchProjection?: PushEvaluatorReferenceMatchProjectionV1;
+};
+
+export type PushEvaluatorReferenceMatchProjectionV1 = {
+  projectionVersion: "push-evaluator-reference-match-v1";
+  entryScope: "ALL" | "TERMS";
+  eligibleEntryTerms: Array<string>;
+  fields: Array<"TERM" | "VALUE" | "NOTE">;
 };
 
 export type PushEvaluatorApplicabilityPolicyV1 = {
-  policyVersion: "push-evaluator-applicability-v1";
+  policyVersion: "push-evaluator-applicability-v1" | "push-evaluator-applicability-v2";
   conditions: Array<PushEvaluatorApplicabilityConditionV1>;
 };
 
 export type PushEvaluatorDeterministicConfigurationV1 = {
   configurationVersion: "push-deterministic-evaluator-v1";
-  algorithm: "AGE_MARKER_ABSENT" | "MAX_EMOJI_COUNT" | "EMOJI_SPACING" | "FLAG_EMOJI_ABSENT" | "KEYCAP_DIGIT_ABSENT" | "QUESTION_MARK_ABSENT" | "RAW_EXTERNAL_LINK_ABSENT" | "DESCRIPTION_NOT_SHORTER_THAN_TITLE" | "TITLE_CODE_POINT_LIMIT" | "DESCRIPTION_CODE_POINT_LINEAR_LIMIT";
+  algorithm: "AGE_MARKER_ABSENT" | "MAX_EMOJI_COUNT" | "EMOJI_SPACING" | "FLAG_EMOJI_ABSENT" | "KEYCAP_DIGIT_ABSENT" | "QUESTION_MARK_ABSENT" | "RAW_EXTERNAL_LINK_ABSENT" | "DESCRIPTION_NOT_SHORTER_THAN_TITLE" | "TITLE_CODE_POINT_LIMIT" | "DESCRIPTION_CODE_POINT_LINEAR_LIMIT" | "REFERENCE_CANONICAL_VALUE_FRACTION" | "REFERENCE_UNQUOTED_MENTION_FRACTION" | "DISCOUNT_CTA_FRACTION" | "DISCOUNT_DIGIT_FRACTION" | "DISCOUNT_TITLE_FRACTION" | "REFERENCE_REPLACEMENT_FRACTION" | "EMOJI_REFERENCE_COMPATIBILITY_FRACTION" | "EMOJI_REFERENCE_PROHIBITION_FRACTION" | "EXCLAMATION_CONTEXT_FRACTION" | "HOLIDAY_DIRECT_MENTION_FRACTION" | "SMALL_NUMBER_WORD_FRACTION" | "LARGE_NUMBER_DIGIT_FRACTION" | "OWN_BRAND_NAMING_FRACTION" | "TITLE_PREFIX_STOP_WORD_FRACTION" | "POLITE_SECOND_PERSON_FRACTION" | "REFERENCE_PROHIBITION_FRACTION" | "SUPERLATIVE_SUPPORT_FRACTION" | "WORD_REPETITION_FRACTION" | "POSITIONING_DELIVERY_FRACTION" | "COURIER_NAMING_FRACTION" | "DARKSTORE_TERMINOLOGY_FRACTION" | "TYPOGRAPHIC_QUOTES_FRACTION" | "PUNCTUATION_SPACING_FRACTION" | "DASH_HYPHEN_FRACTION" | "ORDINAL_NUMBER_FORMAT_FRACTION" | "MONEY_FORMAT_FRACTION";
   parameters: Record<string, number>;
 };
 
 export type PushEvaluatorRuntimeInputV1 = {
   name: string;
-  source: "TITLE" | "DESCRIPTION" | "LOCALE" | "CAMPAIGN_TYPE" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
+  source: "TITLE" | "DESCRIPTION" | "INSIGHT_TITLE" | "INSIGHT_DESCRIPTION" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
   required: boolean;
   referenceType?: "COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST";
   referenceVersionId?: string;
+  inputSchemaVersion?: "push-campaign-context-v2";
+  requiredJsonPointers?: Array<string>;
+  referenceEntryIds?: Array<string>;
 };
 
 export type PushEvaluatorRuntimeOutputV1 = {

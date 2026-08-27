@@ -1,40 +1,38 @@
 import {
-  Field,
-  Input,
-  MessageBar,
-  MessageBarBody,
-  MessageBarTitle,
-  Radio,
-  Select,
-  Spinner,
-  Text,
-  Textarea,
-} from '@fluentui/react-components';
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushField,
+  PushFieldset,
+  PushInput,
+  PushPageState,
+  PushSelect,
+  PushSpinner,
+  PushStatusBadge,
+  type PushStatusTone,
+  PushText,
+  PushTextarea,
+} from './PushQualityPlatformUi';
 import {
-  Add20Regular,
-  ArrowLeft20Regular,
-  History20Regular,
-  LockClosed20Regular,
-  Save20Regular,
-  Warning20Regular,
-} from '@fluentui/react-icons';
+  ArrowLeft,
+  History,
+  Lock,
+  Plus,
+  Save,
+} from 'lucide-react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../../api';
 import { confirmAction } from '@/components/confirmation/confirmAction';
-import { SectionHeader } from '../../components/containers';
-import { Button } from '../../components/elements';
-import {
-  AppPageState,
-  AppStatusBadge,
-  type AppStatusTone,
-} from '../../components/fluent';
+import { Button, Checkbox } from '../../components/elements';
 import {
   CHECKBOX_COLUMN_WIDTH,
   DATE_TIME_COLUMN_WIDTH,
   DEFAULT_TABLE_PAGE_SIZE,
   DateCell,
+  TABLE_STATUS_COLUMN_PRESET,
+  TableStatusBadge,
+  type TableStatusTone,
   TABLE_PAGE_SIZE_OPTIONS,
   type ColumnDef,
   type SortState,
@@ -43,9 +41,8 @@ import {
   FilterButton,
   FilterDropdown,
   SearchInput,
-  TableToolbarButton,
 } from '../../components/table-toolbar';
-import { useRouter } from '../../hooks/useRouter';
+import { useNavigationBlocker, useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import {
   abandonPushProfileDraft,
@@ -80,11 +77,15 @@ import {
   PUSH_PROFILE_ROOT,
   pushProfileErrorMessage,
   pushProfileFormErrors,
+  pushProfileFormValidation,
   pushProfileWithProject,
 } from './pushProfileModel';
 import { pushProfileKeys } from './pushProfileQueryKeys';
+import { PUSH_QUALITY_COLUMN_LABELS } from './pushQualityLabels';
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import { PushDataTable } from './PushDataTable';
+import { PushQualityNavigationLink } from './PushQualityNavigationLink';
+import { PushQualityResizableRailLayout } from './PushQualityResizableRailLayout';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import {
   usePushProfileDraftResources,
@@ -99,10 +100,10 @@ type ProfileCapabilityCode = PushProfileCapabilities['operations'][number]['code
 const PUSH_PROFILE_DRAFT_ACTIONS_ID = 'push-profile-draft-navigation-actions';
 
 const PUSH_PROFILE_DRAFT_SECTIONS = [
-  { id: 'identity', label: 'Название и применение', panelId: 'profile-draft-section-identity' },
+  { id: 'identity', label: 'Название и область применения', panelId: 'profile-draft-section-identity' },
   { id: 'evaluators', label: 'Проверки', panelId: 'profile-draft-section-evaluators' },
-  { id: 'formula', label: 'Формула оценки', panelId: 'profile-draft-section-formula' },
-  { id: 'publication', label: 'Публикация', panelId: 'profile-draft-section-publication' },
+  { id: 'formula', label: 'Расчёт оценки', panelId: 'profile-draft-section-formula' },
+  { id: 'publication', label: 'Проверка и публикация', panelId: 'profile-draft-section-publication' },
 ] as const;
 
 type PushProfileDraftSection = (typeof PUSH_PROFILE_DRAFT_SECTIONS)[number]['id'];
@@ -111,6 +112,39 @@ const profileDraftSectionFromHash = (hash: string): PushProfileDraftSection => {
   const panelId = hash.replace(/^#/, '');
   return PUSH_PROFILE_DRAFT_SECTIONS.find((item) => item.panelId === panelId)?.id
     ?? 'identity';
+};
+
+const scrollProfileDraftSection = (
+  panelId: string,
+  behavior: ScrollBehavior = 'auto',
+): void => {
+  const target = document.getElementById(panelId);
+  if (!target) return;
+
+  const rail = target.closest<HTMLElement>('aside[aria-label="Сводка профиля"]');
+  const railOwnsScroll = Boolean(
+    rail
+    && (
+      window.getComputedStyle(rail).position === 'sticky'
+      || rail.scrollHeight > rail.clientHeight + 1
+    ),
+  );
+  const container = railOwnsScroll
+    ? rail
+    : target.closest<HTMLElement>('[data-push-profile-v1-ui]');
+  if (!container) return;
+
+  const containerBounds = container.getBoundingClientRect();
+  const targetBounds = target.getBoundingClientRect();
+  const top = Math.max(
+    0,
+    container.scrollTop + targetBounds.top - containerBounds.top - 8,
+  );
+  if (typeof container.scrollTo === 'function') {
+    container.scrollTo({ top, behavior });
+  } else {
+    container.scrollTop = top;
+  }
 };
 
 const capabilityAllowed = (
@@ -130,17 +164,36 @@ const formatDate = (value: string): string => new Date(value).toLocaleString(
   { dateStyle: 'medium', timeStyle: 'short' },
 );
 
+const RU_PLURAL_RULES = new Intl.PluralRules('ru-RU');
+
+const selectedEvaluatorsLabel = (count: number): string => {
+  const plural = RU_PLURAL_RULES.select(count);
+  const noun = plural === 'one'
+    ? 'проверка'
+    : plural === 'few'
+      ? 'проверки'
+      : 'проверок';
+  return `${plural === 'one' ? 'Выбрана' : 'Выбрано'} ${count} ${noun}`;
+};
+
+const missingResultPolicyLabel = (
+  policy: PushScoreFormulaDefinition['missingResultPolicy'],
+): string => ({
+  EXCLUDE_WITH_COVERAGE: 'Рассчитать по имеющимся результатам и показать покрытие',
+  NO_SCORE_IF_INCOMPLETE: 'Не рассчитывать итоговую оценку',
+}[policy] ?? policy);
+
 const statusLabel = (status: string): string => ({
   DRAFT: 'Черновик',
   PUBLISHED: 'Опубликован',
   RETIRED: 'Выведен из использования',
-  ABANDONED: 'Отменён',
-  DIRTY: 'Есть непроверенные изменения',
-  VALID: 'Готов к публикации',
-  INVALID: 'Нужно исправить',
+  ABANDONED: 'Черновик отменён',
+  DIRTY: 'Изменения не проверены',
+  VALID: 'Можно публиковать',
+  INVALID: 'Требуются исправления',
 }[status] ?? status);
 
-const statusTone = (status: string): AppStatusTone => ({
+const statusTone = (status: string): PushStatusTone => ({
   DRAFT: 'warning',
   PUBLISHED: 'success',
   RETIRED: 'neutral',
@@ -148,18 +201,40 @@ const statusTone = (status: string): AppStatusTone => ({
   DIRTY: 'warning',
   VALID: 'success',
   INVALID: 'danger',
-}[status] as AppStatusTone | undefined) ?? 'neutral';
+}[status] as PushStatusTone | undefined) ?? 'neutral';
 
-const ProfileLoading = ({ label = 'Загружаем конструктор профилей…' }) => (
-  <AppPageState kind="loading" title={label} />
+const tableStatusTone = (status: string): TableStatusTone => {
+  const tone = statusTone(status);
+  if (tone === 'brand') return 'accent';
+  if (tone === 'informative') return 'info';
+  return tone;
+};
+
+const validationFieldLabel = (fieldPath: string): string => {
+  const labels: Array<[string, string]> = [
+    ['evaluatorBindings', 'Проверки'],
+    ['scoreFormula', 'Расчёт оценки'],
+    ['allowances', 'Допустимый контент'],
+    ['description', 'Описание'],
+    ['name', 'Название профиля'],
+  ];
+  return labels.find(([path]) => (
+    fieldPath === path
+    || fieldPath.startsWith(`${path}.`)
+    || fieldPath.startsWith(`${path}[`)
+  ))?.[1] ?? 'Настройки профиля';
+};
+
+const ProfileLoading = ({ label = 'Загружаем профили…' }) => (
+  <PushPageState kind="loading" title={label} />
 );
 
 const ProfileError = ({ error, onRetry }: { error: unknown; onRetry?: () => void }) => (
-  <AppPageState
+  <PushPageState
     kind="error"
     title="Не удалось загрузить данные профилей"
     description={pushProfileErrorMessage(error)}
-    actionLabel={onRetry ? 'Повторить' : undefined}
+    actionLabel={onRetry ? 'Повторить загрузку' : undefined}
     onAction={onRetry}
   />
 );
@@ -178,7 +253,7 @@ const PushProfileCatalogView = ({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [catalogSort, setCatalogSort] = useState<SortState>({
-    field: '',
+    field: 'name',
     desc: false,
   });
 
@@ -197,21 +272,25 @@ const PushProfileCatalogView = ({
     const matchesStatus = statusFilter === 'ALL' || family.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
-  const openFamily = (family: PushProfileFamily) => {
+  const familyHref = (family: PushProfileFamily): string | null => {
     if (family.draftId) {
-      navigate(pushProfileWithProject(
+      return pushProfileWithProject(
         `${PUSH_PROFILE_ROOT}/drafts/${encodeURIComponent(family.draftId)}`,
         projectId,
-      ));
-      return;
+      );
     }
     if (family.latestVersion) {
-      navigate(pushProfileWithProject(
+      return pushProfileWithProject(
         `${PUSH_PROFILE_ROOT}/${encodeURIComponent(family.profileFamilyId)}`
           + `/versions/${family.latestVersion}`,
         projectId,
-      ));
+      );
     }
+    return null;
+  };
+  const openFamily = (family: PushProfileFamily) => {
+    const href = familyHref(family);
+    if (href) navigate(href);
   };
   const columns: ColumnDef<PushProfileFamily>[] = [
     {
@@ -225,43 +304,84 @@ const PushProfileCatalogView = ({
     {
       key: 'name',
       label: 'Профиль',
-      width: 'minmax(240px, 1fr)',
+      width: 'minmax(220px, 1fr)',
       sortable: true,
       visible: true,
       order: 1,
       render: (family) => (
-        <button
-          type="button"
+        <PushQualityNavigationLink
           className={styles.profileNameLink}
+          href={familyHref(family) ?? '#'}
           title={family.name}
           onClick={(event) => {
             event.stopPropagation();
-            openFamily(family);
           }}
+          onNavigate={() => openFamily(family)}
         >
           {family.name}
-        </button>
+        </PushQualityNavigationLink>
+      ),
+    },
+    {
+      key: 'description',
+      label: 'Описание',
+      width: 'minmax(280px, 1.4fr)',
+      sortable: true,
+      visible: true,
+      order: 2,
+      render: (family) => (
+        <span className={styles.profileDescription} title={family.description}>
+          {family.description || '—'}
+        </span>
       ),
     },
     {
       key: 'status',
       label: 'Статус',
-      width: '224px',
+      ...TABLE_STATUS_COLUMN_PRESET,
       sortable: true,
       visible: true,
-      order: 2,
-      stretch: false,
+      order: 3,
       render: (family) => (
-        <div className={styles.badgeGroup}>
-          <AppStatusBadge tone={statusTone(family.status)}>
-            {statusLabel(family.status)}
-          </AppStatusBadge>
-          {family.defaultProfile && (
-            <AppStatusBadge tone="brand">По умолчанию</AppStatusBadge>
-          )}
-          <Text size={100}>{family.latestVersion ? `v${family.latestVersion}` : 'Без версии'}</Text>
-        </div>
+        <TableStatusBadge
+          tone={tableStatusTone(family.status)}
+          data-status={family.status}
+          title={statusLabel(family.status)}
+        >
+          {statusLabel(family.status)}
+        </TableStatusBadge>
       ),
+    },
+    {
+      key: 'latestVersion',
+      label: 'Версия',
+      width: '72px',
+      sortable: true,
+      visible: true,
+      order: 4,
+      align: 'right',
+      render: (family) => family.latestVersion ? `v${family.latestVersion}` : '—',
+    },
+    {
+      key: 'defaultProfile',
+      label: 'Назначение',
+      width: '112px',
+      sortable: true,
+      visible: true,
+      order: 5,
+      render: (family) => family.defaultProfile
+        ? <TableStatusBadge tone="accent">По умолчанию</TableStatusBadge>
+        : '—',
+    },
+    {
+      key: 'createdAt',
+      label: 'Создано',
+      width: DATE_TIME_COLUMN_WIDTH,
+      sortable: true,
+      visible: true,
+      order: 6,
+      stretch: false,
+      render: (family) => <DateCell date={family.createdAt} includeTime />,
     },
     {
       key: 'updatedAt',
@@ -269,8 +389,7 @@ const PushProfileCatalogView = ({
       width: DATE_TIME_COLUMN_WIDTH,
       sortable: true,
       visible: true,
-      order: 3,
-      cellTooltip: false,
+      order: 7,
       stretch: false,
       render: (family) => <DateCell date={family.updatedAt} includeTime />,
     },
@@ -280,7 +399,7 @@ const PushProfileCatalogView = ({
       width: '48px',
       sortable: false,
       visible: true,
-      order: 4,
+      order: 8,
       align: 'center',
       renderHeader: () => <span className={styles.visuallyHidden}>Действия</span>,
     },
@@ -294,16 +413,18 @@ const PushProfileCatalogView = ({
       <h2 className={styles.visuallyHidden}>Профили проверок</h2>
 
       {families.isError && families.data && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
+        <PushFeedbackBanner intent="warning">
+          <PushFeedbackBody>
             Показаны ранее загруженные профили. Обновление временно недоступно.
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
 
       <PushDataTable
         ariaLabel="Профили проверок"
         tableId="push-profile-v1-catalog"
+        columnOrderRevision={2}
+        columnVisibilityRevision={2}
         className={styles.profileTable}
         data={visibleItems}
         defaultColumns={columns}
@@ -319,49 +440,54 @@ const PushProfileCatalogView = ({
           field,
           desc: current.field === field ? !current.desc : false,
         }))}
-        onRowClick={(family) => openFamily(family)}
-        emptyMessage="Профилей пока нет. Создайте черновик, затем зафиксируйте нужные проверки и их точные версии."
+        emptyMessage="Профилей пока нет. Создайте профиль, выберите проверки и опубликуйте его."
         renderActions={(family) => (
           <div className={styles.rowActions}>
             {family.draftId && canEdit && (
               <Button
+                as="a"
+                href={pushProfileWithProject(
+                  `${PUSH_PROFILE_ROOT}/drafts/${encodeURIComponent(family.draftId)}`,
+                  projectId,
+                )}
                 size="small"
                 appearance="subtle"
-                icon={<Save20Regular />}
-                aria-label="Продолжить черновик"
-                title="Продолжить черновик"
-                onClick={() => navigate(pushProfileWithProject(
-                  `${PUSH_PROFILE_ROOT}/drafts/${encodeURIComponent(family.draftId!)}`,
-                  projectId,
-                ))}
+                icon={<Save />}
+                aria-label="Открыть черновик"
+                title="Открыть черновик"
+                onClick={(event) => event.stopPropagation()}
               />
             )}
             {family.latestVersion && (!family.draftId || !canEdit) && (
               <Button
-                size="small"
-                appearance="subtle"
-                icon={<History20Regular />}
-                aria-label="История и настройки"
-                title="История и настройки"
-                onClick={() => navigate(pushProfileWithProject(
+                as="a"
+                href={pushProfileWithProject(
                   `${PUSH_PROFILE_ROOT}/${encodeURIComponent(family.profileFamilyId)}`
                     + `/versions/${family.latestVersion}`,
                   projectId,
-                ))}
+                )}
+                size="small"
+                appearance="subtle"
+                icon={<History />}
+                aria-label="История и настройки"
+                title="История и настройки"
+                onClick={(event) => event.stopPropagation()}
               />
             )}
             {family.latestVersion && family.draftId && canEdit && (
               <Button
-                size="small"
-                appearance="subtle"
-                icon={<History20Regular />}
-                aria-label={`История и настройки профиля ${family.name}`}
-                title="История и настройки"
-                onClick={() => navigate(pushProfileWithProject(
+                as="a"
+                href={pushProfileWithProject(
                   `${PUSH_PROFILE_ROOT}/${encodeURIComponent(family.profileFamilyId)}`
                     + `/versions/${family.latestVersion}`,
                   projectId,
-                ))}
+                )}
+                size="small"
+                appearance="subtle"
+                icon={<History />}
+                aria-label={`История и настройки профиля ${family.name}`}
+                title="История и настройки"
+                onClick={(event) => event.stopPropagation()}
               />
             )}
           </div>
@@ -371,10 +497,10 @@ const PushProfileCatalogView = ({
           left: (
             <>
               <SearchInput
-                aria-label="Поиск профилей проверок"
+                aria-label="Поиск профилей"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Поиск профилей..."
+                onChange={setSearch}
+                placeholder="Найти профиль…"
               />
               <FilterButton
                 tooltip={statusFilter === 'ALL' ? 'Фильтры' : 'Фильтры: 1'}
@@ -400,21 +526,6 @@ const PushProfileCatalogView = ({
               />
             </>
           ),
-          right: (
-            <>
-              <TableToolbarButton
-                icon={<History20Regular />}
-                iconOnly={false}
-                tooltip="Показать профили прежних версий"
-                onClick={() => navigate(pushProfileWithProject(
-                  '/ai-agent-testing/push-quality/profiles',
-                  projectId,
-                ))}
-              >
-                Прежние версии
-              </TableToolbarButton>
-            </>
-          ),
         }}
       />
 
@@ -422,96 +533,8 @@ const PushProfileCatalogView = ({
   );
 };
 
-const PushProfileCreateView = ({
-  projectId,
-  canEdit,
-}: {
-  projectId: string;
-  canEdit: boolean;
-}) => {
-  const { navigate } = useRouter();
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const create = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const envelope = await createPushProfileDraft(
-        projectId,
-        'RECOMMENDED',
-        createPushProfileIdempotencyKey('create'),
-      );
-      queryClient.setQueryData(
-        pushProfileKeys.draft(projectId, envelope.resource.id),
-        envelope,
-      );
-      await queryClient.invalidateQueries({ queryKey: pushProfileKeys.families(projectId) });
-      navigate(pushProfileWithProject(
-        `${PUSH_PROFILE_ROOT}/drafts/${encodeURIComponent(envelope.resource.id)}`,
-        projectId,
-      ));
-    } catch (caught) {
-      setError(pushProfileErrorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className={styles.createView}>
-      <Button
-        appearance="subtle"
-        icon={<ArrowLeft20Regular />}
-        onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}
-      >
-        К профилям
-      </Button>
-      <SectionHeader
-        title="Создать профиль проверки"
-        subtitle="Сервер заполнит безопасные начальные значения; их можно изменить обычными полями до проверки и публикации."
-        level={2}
-        size="small"
-        spacing="compact"
-      />
-      {error && <ProfileError error={new Error(error)} />}
-      {!canEdit ? (
-        <AppPageState
-          kind="empty"
-          title="Нет права на создание профиля"
-          description="Обратитесь к администратору проекта за правом редактирования."
-        />
-      ) : (
-        <section className={styles.presetPanel} aria-labelledby="profile-preset-title">
-          <h3 id="profile-preset-title">Выберите назначение</h3>
-          <Radio
-            checked
-            readOnly
-            value="RECOMMENDED"
-            label="Рекомендуемый — сбалансированный старт для промо, сервисных и winback push-кампаний."
-          />
-          <p className={styles.muted}>
-            Специализированные пресеты появятся после проверки рекомендуемого. Сейчас API честно поддерживает только его.
-          </p>
-          <div className={styles.createSummary}>
-            <strong>Что будет создано</strong>
-            <ul>
-              <li>Каждая проверка выбирается из общей библиотеки</li>
-              <li>Профиль хранит точную версию каждой выбранной проверки</li>
-              <li>Промпт и остальные параметры каждой проверки настраиваются в библиотеке</li>
-            </ul>
-          </div>
-          <Button appearance="primary" disabled={busy} onClick={() => { void create(); }}>
-            {busy ? 'Создаём…' : 'Создать рекомендуемый черновик'}
-          </Button>
-        </section>
-      )}
-    </div>
-  );
-};
-
 type FormUpdater = (update: (current: PushProfileForm) => PushProfileForm) => void;
+type DraftNotice = { intent: 'success' | 'warning'; message: string };
 
 const distributedWeights = (count: number): number[] => {
   if (count < 1) return [];
@@ -554,23 +577,14 @@ const normalizedScoreFormula = (
       ...weight,
       evaluatorVersionId: exactByCode.get(weight.evaluatorCode)!.evaluatorVersionId,
     }));
-  const configuredCodes = new Set(configured.map(weight => weight.evaluatorCode));
-  const fallbackGroup = formula.groups[0]?.groupId ?? 'QUALITY';
-  const withNew = [
-    ...configured,
-    ...bindings.filter(binding => !configuredCodes.has(binding.evaluatorCode)).map(binding => ({
-      ...binding,
-      groupId: fallbackGroup,
-      weight: 1,
-    })),
-  ];
-  const occupiedIds = new Set(withNew.map(weight => weight.groupId));
+  if (configured.length === 0) return defaultScoreFormula(bindings);
+  const occupiedIds = new Set(configured.map(weight => weight.groupId));
   let groups = formula.groups.filter(group => occupiedIds.has(group.groupId));
   if (groups.length === 0) {
     groups = [{ groupId: 'QUALITY', label: 'Общее качество', weight: 100, order: 0 }];
   }
   const validGroupIds = new Set(groups.map(group => group.groupId));
-  const safeWeights = withNew.map(weight => validGroupIds.has(weight.groupId)
+  const safeWeights = configured.map(weight => validGroupIds.has(weight.groupId)
     ? weight
     : { ...weight, groupId: groups[0].groupId });
   const groupWeights = distributedWeights(groups.length);
@@ -587,25 +601,35 @@ const normalizedScoreFormula = (
   return { ...formula, groups, evaluatorWeights };
 };
 
-const ProfileIdentityPanel = ({ form, update }: {
+const ProfileIdentityPanel = ({ form, update, validation }: {
   form: PushProfileForm;
   update: FormUpdater;
+  validation: ReturnType<typeof pushProfileFormValidation>;
 }) => (
-  <section id="profile-draft-section-identity" className={styles.panel} aria-labelledby="profile-identity-title">
+  <section
+    id="profile-draft-section-identity"
+    className={`${styles.panel} ${styles.identityPanel}`}
+    aria-labelledby="profile-identity-title"
+  >
     <div className={styles.panelHeading}>
-      <div><span>1</span><h3 id="profile-identity-title">Название и применение</h3></div>
-      <p>Кому и для каких push-уведомлений подходит профиль.</p>
+      <div><h3 id="profile-identity-title">Название профиля</h3></div>
+      <p>Укажите понятное название и описание набора проверок.</p>
     </div>
     <div className={styles.formGrid}>
-      <Field label="Название профиля" required>
-        <Input
+      <PushField
+        label="Название профиля"
+        required
+        validationMessage={validation.fieldErrors.name?.[0]}
+        validationState={validation.fieldErrors.name ? 'error' : 'none'}
+      >
+        <PushInput
           value={form.name}
           maxLength={160}
           onChange={(_, data) => update((current) => ({ ...current, name: data.value }))}
         />
-      </Field>
-      <Field label="Описание">
-        <Textarea
+      </PushField>
+      <PushField label="Описание">
+        <PushTextarea
           value={form.description ?? ''}
           maxLength={1000}
           resize="vertical"
@@ -614,84 +638,32 @@ const ProfileIdentityPanel = ({ form, update }: {
             description: data.value || null,
           }))}
         />
-      </Field>
+      </PushField>
     </div>
-    <div className={styles.scopeGrid}>
-      <ProfileCheckboxGroup
-        legend="Типы кампаний"
-        options={[
-          ['PROMO', 'Промо'], ['SERVICE', 'Сервисные'], ['WINBACK', 'Возврат пользователей'],
-        ]}
-        selected={form.scope.campaignTypes}
-        onChange={(values) => update((current) => ({
-          ...current,
-          scope: { ...current.scope, campaignTypes: values as PushProfileForm['scope']['campaignTypes'] },
-        }))}
-      />
-      <ProfileCheckboxGroup
-        legend="Платформы"
-        options={[['ANDROID', 'Android'], ['IOS', 'iOS'], ['WEB', 'Web']]}
-        selected={form.scope.platforms}
-        onChange={(values) => update((current) => ({
-          ...current,
-          scope: { ...current.scope, platforms: values as PushProfileForm['scope']['platforms'] },
-        }))}
-      />
-      <ProfileCheckboxGroup
-        legend="Провайдеры"
-        options={[['FCM', 'FCM'], ['APNS', 'APNS'], ['HUAWEI', 'Huawei']]}
-        selected={form.scope.providers}
-        onChange={(values) => update((current) => ({
-          ...current,
-          scope: { ...current.scope, providers: values as PushProfileForm['scope']['providers'] },
-        }))}
-      />
+    <div className={styles.identityCoverage}>
+      <PushFieldset legend="Допустимый контент" className={styles.allowances}>
+        <div className={styles.allowanceOptions}>
+          {([
+            ['emojiAllowed', 'Emoji'],
+            ['discountsAllowed', 'Скидки'],
+            ['freeDeliveryAllowed', 'Бесплатная доставка'],
+            ['limitedUrgencyAllowed', 'Ограниченная срочность'],
+          ] as const).map(([key, label]) => (
+            <Checkbox
+              key={key}
+              checked={form.allowances[key]}
+              onChange={(event) => update((current) => ({
+                ...current,
+                allowances: { ...current.allowances, [key]: event.target.checked },
+              }))}
+            >
+              {label}
+            </Checkbox>
+          ))}
+        </div>
+      </PushFieldset>
     </div>
-    <fieldset className={styles.allowances}>
-      <legend>Что допустимо в контенте</legend>
-      {([
-        ['emojiAllowed', 'Emoji'],
-        ['discountsAllowed', 'Скидки'],
-        ['freeDeliveryAllowed', 'Бесплатная доставка'],
-        ['limitedUrgencyAllowed', 'Ограниченная срочность'],
-      ] as const).map(([key, label]) => (
-        <label key={key}>
-          <input
-            type="checkbox"
-            checked={form.allowances[key]}
-            onChange={(event) => update((current) => ({
-              ...current,
-              allowances: { ...current.allowances, [key]: event.target.checked },
-            }))}
-          />
-          {label}
-        </label>
-      ))}
-    </fieldset>
   </section>
-);
-
-const ProfileCheckboxGroup = ({ legend, options, selected, onChange }: {
-  legend: string;
-  options: Array<readonly [string, string]>;
-  selected: string[];
-  onChange: (values: string[]) => void;
-}) => (
-  <fieldset className={styles.checkboxGroup}>
-    <legend>{legend}</legend>
-    {options.map(([value, label]) => (
-      <label key={value}>
-        <input
-          type="checkbox"
-          checked={selected.includes(value)}
-          onChange={(event) => onChange(event.target.checked
-            ? [...selected, value]
-            : selected.filter((item) => item !== value))}
-        />
-        {label}
-      </label>
-    ))}
-  </fieldset>
 );
 
 const DraftEvaluatorVersionSelect = ({
@@ -728,9 +700,9 @@ const DraftEvaluatorVersionSelect = ({
     if (preferred) onChange(preferred.evaluatorVersionId);
   }, [onChange, value, versions]);
 
-  if (history.isLoading) return <Spinner size="tiny" label="Загружаем версии…" />;
+  if (history.isLoading) return <PushSpinner size="tiny" label="Загружаем версии…" />;
   if (history.isError) {
-    return <Text size={200}>Не удалось загрузить сохранённые версии</Text>;
+    return <PushText size={200}>Не удалось загрузить сохранённые версии</PushText>;
   }
   return (
     <select
@@ -738,12 +710,12 @@ const DraftEvaluatorVersionSelect = ({
       value={value}
       onChange={event => onChange(event.target.value)}
     >
-      <option value="">Выберите точную версию</option>
+      <option value="">Выберите версию</option>
       {versions.map(version => (
         <option key={version.evaluatorVersionId} value={version.evaluatorVersionId}>
           {version.policyVersion}
           {version.evaluatorVersionId === evaluator.versionRef.evaluatorVersionId
-            ? ' · текущая глобальная'
+            ? ' · текущая'
             : ''}
         </option>
       ))}
@@ -794,7 +766,7 @@ const FormulaGroupMembersTable = ({
       visible: true,
       order: 1,
       render: member => (
-        <Select
+        <PushSelect
           aria-label={`Группа проверки ${member.evaluatorCode}`}
           value={member.groupId}
           onChange={event => onMoveMember(member.evaluatorCode, event.target.value)}
@@ -802,7 +774,7 @@ const FormulaGroupMembersTable = ({
           {groups.map(option => (
             <option key={option.groupId} value={option.groupId}>{option.label}</option>
           ))}
-        </Select>
+        </PushSelect>
       ),
     },
     {
@@ -813,7 +785,7 @@ const FormulaGroupMembersTable = ({
       visible: true,
       order: 2,
       render: member => (
-        <Input
+        <PushInput
           aria-label={`Вес проверки ${member.evaluatorCode}`}
           type="number"
           min={1}
@@ -835,24 +807,25 @@ const FormulaGroupMembersTable = ({
       configurable={false}
       contained
       pagination={false}
+      responsiveCards
       getItemId={member => member.evaluatorCode}
       emptyMessage={search
-        ? 'Проверки по заданному запросу не найдены.'
-        : 'В этой группе пока нет проверок.'}
+        ? 'В этой группе нет проверки с таким кодом.'
+        : 'В группе нет проверок. Перенесите сюда проверку из другой группы.'}
       toolbar={{
         className: styles.formulaMemberToolbar,
         left: (
           <SearchInput
             aria-label={`Поиск проверок в группе ${group.label}`}
             value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder="Поиск проверок..."
+            onChange={setSearch}
+            placeholder="Найти по коду…"
           />
         ),
         right: (
-          <Text size={200} className={styles.evaluatorTableCount}>
+          <PushText size={200} className={styles.evaluatorTableCount}>
             Показано {visibleMembers.length} из {members.length}
-          </Text>
+          </PushText>
         ),
       }}
     />
@@ -874,7 +847,6 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
     && formula!.groups.every(group => formula!.evaluatorWeights
       .filter(weight => weight.groupId === group.groupId)
       .reduce((sum, weight) => sum + weight.weight, 0) === 100)
-    && formula!.evaluatorWeights.length === form.evaluatorBindings.length
     && formula!.evaluatorWeights.every(weight => form.evaluatorBindings.some(binding => (
       binding.evaluatorCode === weight.evaluatorCode
       && binding.evaluatorVersionId === weight.evaluatorVersionId
@@ -901,10 +873,10 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
   if (!formula) {
     return (
       <section className={styles.subPanel} aria-labelledby="score-formula-title">
-        <h4 id="score-formula-title">Числовая формула</h4>
+        <h4 id="score-formula-title">Расчёт итоговой оценки</h4>
         <p className={styles.muted}>
-          Объедините проверки в группы, задайте веса и минимальное покрытие.
-          Модель возвращает только оценку 0–1, объяснение и доказательства.
+          Объедините проверки в группы и задайте их влияние на итог.
+          Оценка рассчитывается по шкале от 0 до 1; объяснения и подтверждения сохраняются отдельно.
         </p>
         <Button
           disabled={form.evaluatorBindings.length === 0}
@@ -913,7 +885,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
             scoreFormula: defaultScoreFormula(current.evaluatorBindings),
           }))}
         >
-          Настроить числовую формулу
+          Настроить расчёт оценки
         </Button>
       </section>
     );
@@ -932,41 +904,47 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
   const canSplit = formula.groups.some(group => (
     formula.evaluatorWeights.filter(weight => weight.groupId === group.groupId).length > 1
   ));
+  const previewBandLabel = preview.data
+    ? formula.displayBands.find(band => band.bandCode === preview.data?.bandCode)?.label
+      ?? preview.data.bandCode
+    : null;
   return (
     <section className={`${styles.subPanel} ${styles.formulaLabBuilder}`} aria-labelledby="score-formula-title">
       <div className={styles.formulaHeading}>
         <div>
-          <h4 id="score-formula-title">Числовая формула</h4>
+          <h4 id="score-formula-title">Расчёт итоговой оценки</h4>
           <p className={styles.muted}>
-            Двухуровневое средневзвешенное: проверки → группы → итог.
-            Произвольный код не выполняется.
+            Итог зависит от веса проверок внутри групп и веса самих групп.
           </p>
         </div>
         <Button
           appearance="subtle"
           onClick={() => update(current => ({ ...current, scoreFormula: undefined }))}
         >
-          Вернуть историческую формулу
+          Вернуться к равным весам
         </Button>
       </div>
 
       <div className={styles.twoColumnSettings}>
-        <Field label="Политика неполных результатов">
-          <Select
-            aria-label="Политика неполных результатов"
+        <PushField label="Если часть проверок не вернула результат">
+          <PushSelect
+            aria-label="Как учитывать проверки без результата"
             value={formula.missingResultPolicy}
             onChange={event => updateFormula(current => ({
               ...current,
               missingResultPolicy: event.target.value as PushScoreFormulaDefinition['missingResultPolicy'],
             }))}
           >
-            <option value="EXCLUDE_WITH_COVERAGE">Исключить из оценки и показать coverage</option>
-            <option value="NO_SCORE_IF_INCOMPLETE">Не рассчитывать итог при неполных данных</option>
-          </Select>
-        </Field>
-        <Field label="Минимальное покрытие" hint="Доля 0–1. Ошибка модели снижает coverage, но не становится нулевой оценкой.">
-          <Input
-            aria-label="Минимальное покрытие формулы"
+            <option value="EXCLUDE_WITH_COVERAGE">Рассчитать по имеющимся</option>
+            <option value="NO_SCORE_IF_INCOMPLETE">Не рассчитывать итоговую оценку</option>
+          </PushSelect>
+        </PushField>
+        <PushField
+          label="Минимальное покрытие (от 0 до 1)"
+          hint="Покрытие — доля проверок с результатом. Ошибка проверки уменьшает покрытие, но не считается нулевой оценкой."
+        >
+          <PushInput
+            aria-label="Минимальное покрытие расчёта оценки"
             type="number"
             min={0.01}
             max={1}
@@ -977,7 +955,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
               minimumCoverage: Number(data.value),
             }))}
           />
-        </Field>
+        </PushField>
       </div>
 
       <div className={styles.weightSummary} data-valid={groupWeightTotal === 100}>
@@ -1014,7 +992,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
         </Button>
       </div>
 
-      <div className={styles.formulaOverview} aria-label="Сводка формулы">
+      <div className={styles.formulaOverview} aria-label="Сводка расчёта оценки">
         <article>
           <span>Групп</span>
           <strong>{formula.groups.length}</strong>
@@ -1023,12 +1001,12 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
         <article>
           <span>Проверок</span>
           <strong>{formula.evaluatorWeights.length}</strong>
-          <small>Все проверки закреплены за группами</small>
+          <small>Распределены по группам</small>
         </article>
         <article>
           <span>Минимальное покрытие</span>
           <strong>{Math.round(formula.minimumCoverage * 100)}%</strong>
-          <small>Ошибки не подменяются нулевой оценкой</small>
+          <small>Порог для расчёта итога</small>
         </article>
       </div>
 
@@ -1042,11 +1020,11 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
             <fieldset className={`${styles.groupSelector} ${styles.formulaGroup}`} key={group.groupId}>
               <legend>{group.label}</legend>
               <div className={styles.formulaGroupHeader}>
-                <Field label="Код группы">
-                  <Input value={group.groupId} readOnly />
-                </Field>
-                <Field label="Название">
-                  <Input
+                <PushField label="Служебный код группы">
+                  <PushInput value={group.groupId} readOnly />
+                </PushField>
+                <PushField label="Название группы">
+                  <PushInput
                     aria-label={`Название группы ${group.groupId}`}
                     value={group.label}
                     onChange={(_, data) => updateFormula(current => ({
@@ -1056,9 +1034,9 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
                         : candidate),
                     }))}
                   />
-                </Field>
-                <Field label="Вес группы, %">
-                  <Input
+                </PushField>
+                <PushField label="Вес группы, %">
+                  <PushInput
                     aria-label={`Вес группы ${group.groupId}`}
                     type="number"
                     min={1}
@@ -1071,7 +1049,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
                         : candidate),
                     }))}
                   />
-                </Field>
+                </PushField>
                 <Button
                   disabled={formula.groups.length === 1}
                   onClick={() => updateFormula(current => {
@@ -1121,11 +1099,11 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
       </div>
 
       <div className={styles.formulaBands}>
-        <h4>Диапазоны отображения</h4>
+        <h4>Диапазоны итоговой оценки</h4>
         {formula.displayBands.map((band, index) => (
           <div className={styles.formulaBand} key={band.bandCode}>
             <code>{band.bandCode}</code>
-            <Input
+            <PushInput
               aria-label={`Название диапазона ${band.bandCode}`}
               value={band.label}
               onChange={(_, data) => updateFormula(current => ({
@@ -1136,7 +1114,7 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
               }))}
             />
             <span>{band.lowerInclusive.toFixed(2)} –</span>
-            <Input
+            <PushInput
               aria-label={`Верхняя граница диапазона ${band.bandCode}`}
               type="number"
               min={band.lowerInclusive + 0.01}
@@ -1160,37 +1138,49 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
         ))}
       </div>
 
-      <aside className={styles.formulaResultPanel} aria-label="Результат формулы">
+      <aside className={styles.formulaResultPanel} aria-label="Предпросмотр итоговой оценки">
         <div className={styles.formulaResultScore}>
-          <span>Предпросмотр результата</span>
+          <span>Предпросмотр оценки</span>
           <strong>{preview.data ? preview.data.displayScore : '—'}</strong>
-          <small>из 100 · {preview.data?.bandCode ?? 'ожидаем корректную конфигурацию'}</small>
+          <small>
+            {preview.data
+              ? `из 100 · ${previewBandLabel}`
+              : 'Настройте расчёт для предпросмотра'}
+          </small>
         </div>
-        {preview.isFetching && <Spinner size="tiny" label="Пересчитываем на сервере…" />}
+        {preview.isFetching && <PushSpinner size="tiny" label="Пересчитываем оценку…" />}
         {!previewInputValid && (
-          <Text role="status">Исправьте веса: в каждой группе и между группами сумма должна быть 100%.</Text>
+          <PushText role="status">
+            Проверьте версии, веса и тестовые значения. Сумма весов должна быть 100%,
+            а оценки — от 0 до 1.
+          </PushText>
         )}
         {preview.isError && (
-          <MessageBar intent="error">
-            <MessageBarBody>{pushProfileErrorMessage(preview.error)}</MessageBarBody>
-          </MessageBar>
+          <PushFeedbackBanner intent="error" title="Не удалось пересчитать оценку">
+            <PushFeedbackBody>
+              {pushProfileErrorMessage(preview.error)} Измените настройки и попробуйте снова.
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
         )}
         {preview.data?.groups.map(group => (
           <div className={styles.formulaResultGroup} key={group.groupId}>
             <span>{group.label}</span>
             <strong>{group.displayScore}</strong>
-            <small>Вклад {(group.weightedContribution * 100).toFixed(formula.roundingPolicy.displayScale)}</small>
+            <small>
+              Вклад в итог: {(group.weightedContribution * 100).toLocaleString('ru-RU', {
+                maximumFractionDigits: formula.roundingPolicy.displayScale,
+              })}
+            </small>
           </div>
         ))}
-        {preview.data && <Text size={100}>Расчёт выполнен backend · {preview.data.engineVersion}</Text>}
       </aside>
 
       <details className={styles.formulaPreview}>
-        <summary>Тестовые значения и техническая формула</summary>
+        <summary>Проверка на примере и технические данные</summary>
         <div className={styles.formulaExample}>
           {formula.evaluatorWeights.map(weight => (
-            <Field key={weight.evaluatorCode} label={`Оценка ${weight.evaluatorCode}, 0–1`}>
-              <Input
+            <PushField key={weight.evaluatorCode} label={`Оценка ${weight.evaluatorCode}, 0–1`}>
+              <PushInput
                 aria-label={`Пример оценки проверки ${weight.evaluatorCode}`}
                 type="number"
                 min={0}
@@ -1202,33 +1192,38 @@ const ScoreFormulaBuilder = ({ projectId, form, update }: {
                   [weight.evaluatorCode]: Number(data.value),
                 }))}
               />
-            </Field>
+            </PushField>
           ))}
           {!previewInputValid && (
-            <Text role="status">Сначала исправьте веса и точные версии формулы.</Text>
+            <PushText role="status">
+              Проверьте версии, веса и тестовые значения перед расчётом примера.
+            </PushText>
           )}
           {preview.isFetching && (
-            <Spinner size="tiny" label="Backend рассчитывает пример…" />
+            <PushSpinner size="tiny" label="Рассчитываем пример…" />
           )}
           {preview.isError && (
-            <MessageBar intent="error">
-              <MessageBarBody>
-                Сервер не смог рассчитать пример: {pushProfileErrorMessage(preview.error)}
-              </MessageBarBody>
-            </MessageBar>
+            <PushFeedbackBanner intent="error" title="Не удалось рассчитать пример">
+              <PushFeedbackBody>
+                {pushProfileErrorMessage(preview.error)} Проверьте настройки и попробуйте снова.
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {preview.data && (
             <div data-score-formula-server-preview="true">
-              <strong>Итог backend: {preview.data.displayScore}</strong>
-              <Text>Диапазон: {preview.data.bandCode}</Text>
+              <strong>Итоговая оценка: {preview.data.displayScore}</strong>
+              <PushText>Диапазон: {previewBandLabel}</PushText>
               {preview.data.groups.map(group => (
-                <Text key={group.groupId}>
-                  {group.label}: {group.displayScore} · вклад {(
+                <PushText key={group.groupId}>
+                  {group.label}: {group.displayScore} · вклад в итог {(
                     group.weightedContribution * 100
-                  ).toFixed(formula.roundingPolicy.displayScale)}
-                </Text>
+                  ).toLocaleString('ru-RU', {
+                    maximumFractionDigits: formula.roundingPolicy.displayScale,
+                  })}
+                </PushText>
               ))}
-              <Text size={100}>Digest: {preview.data.formulaDigest}</Text>
+              <PushText size={100}>Версия расчёта: {preview.data.engineVersion}</PushText>
+              <PushText size={100}>Контрольная сумма: {preview.data.formulaDigest}</PushText>
             </div>
           )}
         </div>
@@ -1244,16 +1239,19 @@ const EvaluatorConfigurationPanel = ({
   form,
   update,
   onContentReady,
+  validationMessages = [],
 }: {
   projectId: string;
   form: PushProfileForm;
   update: FormUpdater;
   onContentReady?: () => void;
+  validationMessages?: string[];
 }) => {
   const [evaluatorSearch, setEvaluatorSearch] = useState('');
   const [evaluatorSelectionFilter, setEvaluatorSelectionFilter] = useState<
     'ALL' | 'SELECTED' | 'NOT_SELECTED'
   >('ALL');
+  const [paginationTarget, setPaginationTarget] = useState<HTMLElement | null>(null);
   const evaluators = useQuery({
     queryKey: pushQualityKeys.evaluatorCatalog(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
     queryFn: () => listPushEvaluators(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
@@ -1286,10 +1284,11 @@ const EvaluatorConfigurationPanel = ({
     type,
     referenceVersionQueries[index]?.data ?? [],
   ]));
-  const selected = new Map(form.evaluatorBindings.map(binding => [
+  const selected = useMemo(() => new Map(form.evaluatorBindings.map(binding => [
     binding.evaluatorCode,
     binding.evaluatorVersionId,
-  ]));
+  ])), [form.evaluatorBindings]);
+  const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
   const visibleEvaluators = useMemo(() => {
     const query = evaluatorSearch.trim().toLocaleLowerCase('ru');
     return (evaluators.data?.items ?? []).filter(evaluator => {
@@ -1306,13 +1305,24 @@ const EvaluatorConfigurationPanel = ({
       return matchesSearch && matchesSelection;
     });
   }, [evaluatorSearch, evaluatorSelectionFilter, evaluators.data?.items, selected]);
-  const setSelected = (evaluator: PushEvaluatorSummaryV1, enabled: boolean) => {
-    const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
-    if (enabled && !evaluatorVersionId) return;
+  const evaluatorsByCode = useMemo(() => new Map(
+    (evaluators.data?.items ?? []).map(evaluator => [evaluator.evaluatorCode, evaluator]),
+  ), [evaluators.data?.items]);
+  const setSelectedIds = (nextSelectedIds: Set<string>) => {
     update(current => {
-      const evaluatorBindings = enabled
-        ? [...current.evaluatorBindings, {
-          evaluatorCode: evaluator.evaluatorCode,
+      const currentBindings = new Map(current.evaluatorBindings.map(binding => [
+        binding.evaluatorCode,
+        binding,
+      ]));
+      const evaluatorBindings = Array.from(nextSelectedIds).flatMap(evaluatorCode => {
+        const evaluator = evaluatorsByCode.get(evaluatorCode);
+        if (!evaluator) return [];
+        const existing = currentBindings.get(evaluatorCode);
+        if (existing) return [existing];
+        const evaluatorVersionId = evaluator?.versionRef.evaluatorVersionId;
+        if (!evaluatorVersionId) return [];
+        return [{
+          evaluatorCode,
           evaluatorVersionId,
           referenceBindings: Object.fromEntries(
             (evaluator.requiredReferenceTypes ?? []).flatMap(type => {
@@ -1320,10 +1330,8 @@ const EvaluatorConfigurationPanel = ({
               return latest ? [[type, latest.id]] : [];
             }),
           ),
-        }]
-        : current.evaluatorBindings.filter(binding => (
-          binding.evaluatorCode !== evaluator.evaluatorCode
-        ));
+        }];
+      });
       return {
         ...current,
         evaluatorBindings,
@@ -1335,9 +1343,22 @@ const EvaluatorConfigurationPanel = ({
   };
   const setVersion = (evaluatorCode: string, evaluatorVersionId: string) => {
     update(current => {
+      const evaluator = evaluatorsByCode.get(evaluatorCode);
+      const requiredReferenceTypes = evaluator?.versionRef.evaluatorVersionId
+        === evaluatorVersionId
+        ? new Set(evaluator.requiredReferenceTypes ?? [])
+        : new Set<string>();
       const evaluatorBindings = current.evaluatorBindings.map(binding => (
         binding.evaluatorCode === evaluatorCode
-          ? { ...binding, evaluatorVersionId }
+          ? {
+            ...binding,
+            evaluatorVersionId,
+            referenceBindings: Object.fromEntries(
+              Object.entries(binding.referenceBindings ?? {}).filter(([type]) => (
+                requiredReferenceTypes.has(type)
+              )),
+            ),
+          }
           : binding
       ));
       return {
@@ -1369,16 +1390,16 @@ const EvaluatorConfigurationPanel = ({
   }));
   const columns: ColumnDef<PushEvaluatorSummaryV1>[] = [
     {
-      key: 'references', label: 'Справочники', width: 'minmax(220px, 1.4fr)',
-      sortable: false, visible: true, order: 4,
+      key: 'references', label: 'Связанные справочники', width: 'minmax(220px, 1.4fr)',
+      sortable: false, visible: true, order: 5,
       render: evaluator => {
         if ((evaluator.requiredReferenceTypes ?? []).length === 0) {
-          return <Text size={200}>Не требуются</Text>;
+          return <PushText size={200}>Не требуются</PushText>;
         }
         const binding = form.evaluatorBindings.find(item => (
           item.evaluatorCode === evaluator.evaluatorCode
         ));
-        if (!binding) return <Text size={200}>После выбора проверки</Text>;
+        if (!binding) return <PushText size={200}>Сначала выберите проверку</PushText>;
         return (
           <div className={styles.evaluatorReferenceBindings}>
             {(evaluator.requiredReferenceTypes ?? []).map(type => {
@@ -1410,41 +1431,29 @@ const EvaluatorConfigurationPanel = ({
       },
     },
     {
-      key: 'selected', label: 'Выбрана', width: CHECKBOX_COLUMN_WIDTH,
+      key: 'checkbox', label: 'Выбор', width: CHECKBOX_COLUMN_WIDTH,
       sortable: false, visible: true, order: 0, align: 'center',
-      render: evaluator => (
-        <input
-          type="checkbox"
-          aria-label={`Включить проверку «${evaluator.label}»`}
-          checked={selected.has(evaluator.evaluatorCode)}
-          disabled={!evaluator.versionRef.evaluatorVersionId}
-          title={evaluator.versionRef.evaluatorVersionId
-            ? undefined
-            : 'Проверка выполняется системой всегда и не добавляется в профиль'}
-          onChange={event => setSelected(evaluator, event.target.checked)}
-        />
-      ),
     },
     {
-      key: 'label', label: 'Проверка', width: 'minmax(260px, 3fr)',
+      key: 'label', label: PUSH_QUALITY_COLUMN_LABELS.evaluatorName, width: 'minmax(180px, 1.25fr)',
       sortable: false, visible: true, order: 1,
-      render: evaluator => (
-        <div className={styles.evaluatorNameCell}>
-          <strong>{evaluator.label}</strong>
-          <small>{evaluator.description}</small>
-        </div>
-      ),
+      render: evaluator => <span>{evaluator.label}</span>,
+    },
+    {
+      key: 'description', label: PUSH_QUALITY_COLUMN_LABELS.evaluatorDescription, width: 'minmax(240px, 2fr)',
+      sortable: false, visible: true, order: 2,
+      render: evaluator => <PushText size={200}>{evaluator.description}</PushText>,
     },
     {
       key: 'familyCode', label: 'Группа', width: 'minmax(150px, 1.2fr)',
-      sortable: false, visible: true, order: 2,
-      render: evaluator => <Text size={200}>{evaluator.familyCode}</Text>,
+      sortable: false, visible: true, order: 3,
+      render: evaluator => <PushText size={200}>{evaluator.familyCode}</PushText>,
     },
     {
-      key: 'version', label: 'Точная версия', width: 'minmax(240px, 1.5fr)',
-      sortable: false, visible: true, order: 3,
+      key: 'version', label: 'Версия проверки', width: 'minmax(240px, 1.5fr)',
+      sortable: false, visible: true, order: 4,
       render: evaluator => !evaluator.versionRef.evaluatorVersionId ? (
-        <Text size={200}>Выполняется системой всегда</Text>
+        <PushText size={200}>Входит в профиль автоматически</PushText>
       ) : selected.has(evaluator.evaluatorCode) ? (
         <DraftEvaluatorVersionSelect
           projectId={projectId}
@@ -1452,20 +1461,46 @@ const EvaluatorConfigurationPanel = ({
           value={selected.get(evaluator.evaluatorCode) ?? ''}
           onChange={value => setVersion(evaluator.evaluatorCode, value)}
         />
-      ) : <Text size={200}>После выбора</Text>,
+      ) : <PushText size={200}>Сначала выберите проверку</PushText>,
     },
   ];
 
   return (
-    <section id="profile-draft-section-evaluators" className={styles.panel} aria-labelledby="profile-evaluator-migration-title">
-      <div className={styles.panelHeading}>
-        <div><span>2</span><h3 id="profile-evaluator-migration-title">Проверки</h3></div>
-        <p>Выберите проверки и их точные версии. Остальные параметры принадлежат выбранной версии проверки.</p>
+    <section
+      id="profile-draft-section-evaluators"
+      className={`${styles.panel} table-section-shell`}
+      data-table-section="true"
+      aria-labelledby="profile-evaluator-migration-title"
+    >
+      <div
+        className={`${styles.panelHeading} table-section-heading`}
+        data-table-section-heading="true"
+      >
+        <div><h3 id="profile-evaluator-migration-title">Проверки</h3></div>
+        <div
+          ref={setPaginationTarget}
+          className="table-section-heading-pagination-target"
+        />
       </div>
+      <p className={styles.panelDescription}>
+        Выберите проверки и версии, которые войдут в профиль.
+        Настройки каждой проверки берутся из выбранной версии.
+      </p>
+      {validationMessages.length > 0 && (
+        <PushFeedbackBanner intent="warning" title="Выберите проверки">
+          <PushFeedbackBody>
+            {validationMessages.join(' ')}
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
+      )}
       {evaluators.isLoading ? (
-        <Spinner size="tiny" label="Загружаем проверки…" />
+        <PushSpinner size="tiny" label="Загружаем проверки…" />
       ) : evaluators.isError ? (
-        <MessageBar intent="error"><MessageBarBody>{pushProfileErrorMessage(evaluators.error)}</MessageBarBody></MessageBar>
+        <PushFeedbackBanner intent="error" title="Не удалось загрузить проверки">
+          <PushFeedbackBody>
+            {pushProfileErrorMessage(evaluators.error)} Повторите загрузку страницы.
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       ) : (
           <PushDataTable
             ariaLabel="Проверки профиля"
@@ -1473,22 +1508,36 @@ const EvaluatorConfigurationPanel = ({
             className={styles.evaluatorTable}
             data={visibleEvaluators}
             defaultColumns={columns}
-            configurable={false}
+            configurable
+            columnSettingsIconOnly
             contained
-            pagination={false}
+            responsiveCards
+            stablePaginationHeight
+            pagination={{
+              initialPageSize: 10,
+              pageSizeOptions: [10, 20, 50, 100],
+              storageKey: 'push-profile-draft-evaluators-page-size-v1',
+              showSummaryLabel: false,
+              variant: 'numbered',
+              placement: 'header',
+            }}
+            paginationClassName="table-section-heading-pagination"
+            paginationTarget={paginationTarget}
             getItemId={evaluator => evaluator.evaluatorCode}
+            selectedIds={selectedIds}
+            onSelectIds={setSelectedIds}
             emptyMessage={evaluatorSearch || evaluatorSelectionFilter !== 'ALL'
-              ? 'Проверки по заданным условиям не найдены.'
-              : 'Активных проверок пока нет.'}
+              ? 'По этому запросу и фильтру ничего не найдено. Измените условия поиска.'
+              : 'В библиотеке нет активных проверок. Сначала добавьте или активируйте проверку.'}
             toolbar={{
               className: styles.evaluatorToolbar,
               left: (
                 <>
                   <SearchInput
-                    aria-label="Поиск проверок профиля"
+                    aria-label="Поиск проверок по названию, описанию или коду"
                     value={evaluatorSearch}
-                    onChange={event => setEvaluatorSearch(event.target.value)}
-                    placeholder="Поиск проверок..."
+                    onChange={setEvaluatorSearch}
+                    placeholder="Название, описание или код…"
                   />
                   <FilterButton
                     tooltip={evaluatorSelectionFilter === 'ALL' ? 'Фильтры' : 'Фильтры: 1'}
@@ -1502,7 +1551,7 @@ const EvaluatorConfigurationPanel = ({
                           label: 'Выбор',
                           options: [
                             { value: 'SELECTED', label: 'Выбранные' },
-                            { value: 'NOT_SELECTED', label: 'Не выбранные' },
+                            { value: 'NOT_SELECTED', label: 'Невыбранные' },
                           ],
                         }]}
                         values={{
@@ -1520,9 +1569,9 @@ const EvaluatorConfigurationPanel = ({
                 </>
               ),
               right: (
-                <Text size={200} className={styles.evaluatorTableCount}>
-                  Показано {visibleEvaluators.length} из {evaluators.data?.items.length ?? 0}
-                </Text>
+                <PushText size={200} className={styles.evaluatorTableCount}>
+                  {selectedEvaluatorsLabel(selected.size)}
+                </PushText>
               ),
             }}
           />
@@ -1531,16 +1580,29 @@ const EvaluatorConfigurationPanel = ({
   );
 };
 
-const ProfileFormulaPanel = ({ projectId, form, update }: {
+const ProfileFormulaPanel = ({
+  projectId,
+  form,
+  update,
+  validationMessages = [],
+}: {
   projectId: string;
   form: PushProfileForm;
   update: FormUpdater;
+  validationMessages?: string[];
 }) => (
   <section id="profile-draft-section-formula" className={styles.panel} aria-labelledby="profile-formula-title">
     <div className={styles.panelHeading}>
-      <div><span>3</span><h3 id="profile-formula-title">Формула оценки</h3></div>
-      <p>Соберите проверки в группы, задайте веса и сразу проверьте итог на сервере.</p>
+      <div><h3 id="profile-formula-title">Расчёт оценки</h3></div>
+      <p>Настройте вклад проверок в итоговую оценку и проверьте результат на примере.</p>
     </div>
+    {validationMessages.length > 0 && (
+      <PushFeedbackBanner intent="warning" title="Исправьте расчёт оценки">
+        <PushFeedbackBody>
+          {validationMessages.join(' ')}
+        </PushFeedbackBody>
+      </PushFeedbackBanner>
+    )}
     <ScoreFormulaBuilder projectId={projectId} form={form} update={update} />
   </section>
 );
@@ -1573,19 +1635,23 @@ const DraftValidationPanel = ({ draft, localErrors }: {
   draft: PushProfileDraft;
   localErrors: string[];
 }) => (
-  <section id="profile-draft-section-publication" className={styles.panel} aria-labelledby="profile-validation-title">
+  <section
+    id="profile-draft-section-publication"
+    className={styles.draftSummarySection}
+    aria-labelledby="profile-validation-title"
+  >
     <div className={styles.panelHeading}>
-      <div><span>4</span><h3 id="profile-validation-title">Проверка и публикация</h3></div>
-      <p>Сервер повторно проверит форму и неизменяемые контракты.</p>
+      <div><h3 id="profile-validation-title">Проверка и публикация</h3></div>
+      <p>Перед публикацией изменения сохранятся, а профиль будет проверен ещё раз.</p>
     </div>
     <div className={styles.validationStatus}>
-      <AppStatusBadge tone={statusTone(draft.validationState)}>
+      <PushStatusBadge tone={statusTone(draft.validationState)}>
         {statusLabel(draft.validationState)}
-      </AppStatusBadge>
-      <span>Редакция черновика {draft.revision}</span>
+      </PushStatusBadge>
+      <span>Редакция черновика: {draft.revision}</span>
     </div>
     {localErrors.length > 0 && (
-      <ProfileNotice tone="warning" title="Сначала исправьте форму">
+      <ProfileNotice tone="warning" title="Исправьте обязательные настройки">
         <ul>{localErrors.map((error) => <li key={error}>{error}</li>)}</ul>
       </ProfileNotice>
     )}
@@ -1594,23 +1660,114 @@ const DraftValidationPanel = ({ draft, localErrors }: {
         {draft.validationIssues.map((issue, index) => (
           <article key={`${issue.code}-${issue.fieldPath}-${index}`} data-severity={issue.severity}>
             <strong>{issue.message}</strong>
-            <span>{issue.fieldPath}</span>
+            <span>{validationFieldLabel(issue.fieldPath)}</span>
             <p>{issue.correction}</p>
           </article>
         ))}
       </div>
     )}
-    <ProfileNotice
-      tone="informative"
-      icon={<Warning20Regular aria-hidden="true" />}
-    >
-      <p>
-        Публикация остаётся в advisory-режиме: замечания видны пользователю,
-        но не блокируют отправку автоматически.
-      </p>
+      <ProfileNotice
+        tone="informative"
+        icon={<Lock aria-hidden="true" />}
+      >
+        <p>
+          После публикации эта версия станет неизменяемой.
+          Для новых правок потребуется создать следующий черновик.
+        </p>
     </ProfileNotice>
   </section>
 );
+
+const ProfileDraftSummary = ({
+  draft,
+  form,
+  formDirty,
+  localErrors,
+  busy,
+  canPublish,
+  onSave,
+  onAbandon,
+}: {
+  draft: PushProfileDraft;
+  form: PushProfileForm;
+  formDirty: boolean;
+  localErrors: string[];
+  busy: string | null;
+  canPublish: boolean;
+  onSave: () => void | Promise<void>;
+  onAbandon: () => void | Promise<void>;
+}) => {
+  const groupCount = form.scoreFormula?.groups.length ?? 0;
+  const groupWeight = form.scoreFormula?.groups.reduce(
+    (sum, group) => sum + group.weight,
+    0,
+  ) ?? 0;
+  const minimumCoverage = form.scoreFormula
+    ? `${(form.scoreFormula.minimumCoverage * 100).toLocaleString('ru-RU')}%`
+    : 'Не настроено';
+  const readinessState = localErrors.length > 0 ? 'INVALID' : draft.validationState;
+
+  return (
+    <>
+      <section
+        className={styles.draftSummarySection}
+        aria-labelledby="profile-draft-summary-title"
+      >
+        <div className={styles.draftSummaryHeading}>
+          <h2 id="profile-draft-summary-title">Сводка профиля</h2>
+          <PushStatusBadge tone={statusTone(readinessState)}>
+            {statusLabel(readinessState)}
+          </PushStatusBadge>
+        </div>
+        <p
+          className={styles.draftSaveState}
+          data-dirty={formDirty || undefined}
+          role="status"
+          aria-live="polite"
+        >
+          {formDirty ? 'Изменения не сохранены' : 'Черновик сохранён'}
+        </p>
+        <dl className={styles.draftSummaryFacts}>
+          <div><dt>Редакция</dt><dd>{draft.revision}</dd></div>
+          <div><dt>Проверок</dt><dd>{form.evaluatorBindings.length}</dd></div>
+          <div><dt>Групп</dt><dd>{groupCount}</dd></div>
+          <div><dt>Сумма весов групп</dt><dd>{groupCount > 0 ? `${groupWeight}%` : '—'}</dd></div>
+          <div><dt>Минимальное покрытие</dt><dd>{minimumCoverage}</dd></div>
+        </dl>
+      </section>
+
+      <section
+        className={`${styles.draftSummarySection} ${styles.draftSummaryActions}`}
+        aria-labelledby="profile-draft-save-title"
+      >
+        <h3 id="profile-draft-save-title">Черновик</h3>
+        <Button
+          icon={<Save />}
+          fullWidth
+          disabled={busy !== null || localErrors.length > 0}
+          onClick={() => { void onSave(); }}
+        >
+          {busy === 'save' ? 'Сохраняем черновик…' : 'Сохранить черновик'}
+        </Button>
+        <Button
+          variant="danger-ghost"
+          fullWidth
+          disabled={busy !== null}
+          onClick={() => { void onAbandon(); }}
+        >
+          Отказаться от черновика
+        </Button>
+        {!canPublish && (
+          <p className={styles.draftPermissionNote} role="note">
+            У вас нет права на публикацию профиля. Черновик можно сохранить и проверить.
+          </p>
+        )}
+      </section>
+
+      <DraftValidationPanel draft={draft} localErrors={localErrors} />
+    </>
+  );
+};
 
 const PushProfileDraftView = ({
   projectId,
@@ -1618,12 +1775,14 @@ const PushProfileDraftView = ({
   resources,
   canEditProfile,
   canPublish,
+  onSectionChange,
 }: {
   projectId: string;
   draftId: string;
   resources: ReturnType<typeof usePushProfileDraftResources>;
   canEditProfile: boolean;
   canPublish: boolean;
+  onSectionChange: (section: PushProfileDraftSection) => void;
 }) => {
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
@@ -1636,12 +1795,44 @@ const PushProfileDraftView = ({
   const [form, setForm] = useState<PushProfileForm | null>(
     () => resources.draft.data?.resource.form ?? null,
   );
-  const [formDirty, setFormDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<DraftNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [navigationActionsTarget, setNavigationActionsTarget] = useState<HTMLElement | null>(null);
+  const formDirty = useMemo(() => Boolean(
+    form
+    && draft
+    && JSON.stringify(form) !== JSON.stringify(draft.form),
+  ), [draft, form]);
+  const formDirtyRef = useRef(formDirty);
+  const leaveConfirmationRef = useRef<Promise<boolean> | null>(null);
+  formDirtyRef.current = formDirty;
+
+  useNavigationBlocker(async (request) => {
+    if (!formDirtyRef.current) return true;
+    const target = new URL(request.target, window.location.origin);
+    const current = new URL(
+      `${request.fromPathname}${request.fromSearch}`,
+      window.location.origin,
+    );
+    if (target.pathname === current.pathname && target.search === current.search) {
+      return true;
+    }
+
+    if (!leaveConfirmationRef.current) {
+      leaveConfirmationRef.current = confirmAction({
+        title: 'Покинуть страницу без сохранения?',
+        message: 'Несохранённые изменения в профиле будут потеряны.',
+        confirmLabel: 'Покинуть страницу',
+        cancelLabel: 'Остаться в редакторе',
+        tone: 'warning',
+      }).finally(() => {
+        leaveConfirmationRef.current = null;
+      });
+    }
+    return leaveConfirmationRef.current;
+  });
 
   useEffect(() => {
     setNavigationActionsTarget(document.getElementById(PUSH_PROFILE_DRAFT_ACTIONS_ID));
@@ -1658,10 +1849,7 @@ const PushProfileDraftView = ({
     if (!window.location.hash) return;
     const panelId = window.location.hash.replace(/^#/, '');
     window.requestAnimationFrame(() => {
-      document.getElementById(panelId)?.scrollIntoView?.({
-        behavior,
-        block: 'start',
-      });
+      scrollProfileDraftSection(panelId, behavior);
     });
   }, []);
 
@@ -1691,9 +1879,63 @@ const PushProfileDraftView = ({
     };
   }, [alignDeepLinkedSection, draft?.id]);
 
+  useEffect(() => {
+    if (!draft?.id) return undefined;
+    const workspace = document.querySelector<HTMLElement>('[data-push-profile-v1-ui]');
+    if (!workspace) return undefined;
+    const rail = workspace.querySelector<HTMLElement>('aside[aria-label="Сводка профиля"]');
+    let frame: number | null = null;
+
+    const scheduleMainSectionUpdate = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const railIsIndependent = Boolean(
+          rail
+          && (
+            window.getComputedStyle(rail).position === 'sticky'
+            || rail.scrollHeight > rail.clientHeight + 1
+          ),
+        );
+        const sections = railIsIndependent
+          ? PUSH_PROFILE_DRAFT_SECTIONS.filter(section => section.id !== 'publication')
+          : PUSH_PROFILE_DRAFT_SECTIONS;
+        const activationLine = workspace.getBoundingClientRect().top + 24;
+        let activeSection = sections[0];
+        sections.forEach((section) => {
+          const panel = document.getElementById(section.panelId);
+          if (panel && panel.getBoundingClientRect().top <= activationLine) {
+            activeSection = section;
+          }
+        });
+        if (
+          workspace.scrollHeight > workspace.clientHeight
+          && workspace.scrollTop + workspace.clientHeight >= workspace.scrollHeight - 8
+        ) {
+          activeSection = sections[sections.length - 1];
+        }
+        onSectionChange(activeSection.id);
+      });
+    };
+    const handleRailScroll = () => onSectionChange('publication');
+
+    workspace.addEventListener('scroll', scheduleMainSectionUpdate, { passive: true });
+    rail?.addEventListener('scroll', handleRailScroll, { passive: true });
+    return () => {
+      workspace.removeEventListener('scroll', scheduleMainSectionUpdate);
+      rail?.removeEventListener('scroll', handleRailScroll);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [draft?.id, onSectionChange]);
+
   const update: FormUpdater = (updater) => {
-    setForm((current) => current ? updater(current) : current);
-    setFormDirty(true);
+    setForm((current) => {
+      if (!current) return current;
+      const next = updater(current);
+      formDirtyRef.current = !draft
+        || JSON.stringify(next) !== JSON.stringify(draft.form);
+      return next;
+    });
     setNotice(null);
   };
 
@@ -1703,7 +1945,7 @@ const PushProfileDraftView = ({
     setDraft(envelope.resource);
     setForm(envelope.resource.form);
     setEtag(envelope.etag);
-    setFormDirty(false);
+    formDirtyRef.current = false;
     queryClient.setQueryData(pushProfileKeys.draft(projectId, draftId), envelope);
   };
 
@@ -1728,7 +1970,9 @@ const PushProfileDraftView = ({
   };
 
   const persistAll = async (): Promise<string> => {
-    if (!etag) throw new Error('Не удалось определить редакцию черновика. Перезагрузите страницу.');
+    if (!etag) {
+      throw new Error('Не удалось определить текущую версию черновика. Обновите страницу и повторите попытку.');
+    }
     const currentEtag = await saveFormInternal(etag);
     setEtag(currentEtag);
     return currentEtag;
@@ -1755,7 +1999,10 @@ const PushProfileDraftView = ({
       const latest = await getPushProfileDraft(projectId, draftId);
       applyDraftEnvelope(latest);
       setConflict(false);
-      setNotice('Загружена последняя серверная редакция.');
+      setNotice({
+        intent: 'success',
+        message: 'Загружена последняя версия черновика.',
+      });
     } catch (caught) {
       showMutationError(caught);
     } finally {
@@ -1765,7 +2012,7 @@ const PushProfileDraftView = ({
 
   const saveForm = () => run('save', async () => {
     await persistAll();
-    setNotice('Черновик сохранён на сервере.');
+    setNotice({ intent: 'success', message: 'Черновик сохранён.' });
   });
 
   const validate = () => run('validate', async () => {
@@ -1778,8 +2025,8 @@ const PushProfileDraftView = ({
     );
     applyDraftEnvelope(envelope);
     setNotice(envelope.resource.validationState === 'VALID'
-      ? 'Серверная проверка пройдена. Профиль можно публиковать.'
-      : 'Проверка завершена: исправьте отмеченные поля.');
+      ? { intent: 'success', message: 'Проверка пройдена. Профиль готов к публикации.' }
+      : { intent: 'warning', message: 'Проверка завершена. Исправьте отмеченные настройки.' });
   });
 
   const publish = () => run('publish', async () => {
@@ -1793,7 +2040,10 @@ const PushProfileDraftView = ({
     );
     applyDraftEnvelope(validation);
     if (validation.resource.validationState !== 'VALID') {
-      setNotice('Публикация остановлена: серверная проверка нашла ошибки.');
+      setNotice({
+        intent: 'warning',
+        message: 'Профиль не опубликован: проверка нашла ошибки. Исправьте отмеченные настройки.',
+      });
       return;
     }
     const version = await publishPushProfileDraft(
@@ -1811,16 +2061,18 @@ const PushProfileDraftView = ({
 
   const abandon = async () => {
     const confirmed = await confirmAction({
-      title: 'Отменить черновик?',
-      message: 'Опубликованные версии не изменятся.',
-      confirmLabel: 'Отменить черновик',
-      cancelLabel: 'Продолжить редактирование',
+      title: 'Отказаться от черновика?',
+      message: 'Черновик станет недоступен для редактирования. Опубликованные версии профиля не изменятся.',
+      confirmLabel: 'Отказаться от черновика',
+      cancelLabel: 'Остаться в редакторе',
       tone: 'warning',
     });
     if (!confirmed) return;
 
     await run('abandon', async () => {
-      if (!etag) throw new Error('Не удалось определить редакцию черновика.');
+      if (!etag) {
+        throw new Error('Не удалось определить текущую версию черновика. Обновите страницу и повторите попытку.');
+      }
       await abandonPushProfileDraft(
         projectId,
         draftId,
@@ -1828,6 +2080,7 @@ const PushProfileDraftView = ({
         createPushProfileIdempotencyKey('abandon'),
       );
       await queryClient.invalidateQueries({ queryKey: pushProfileKeys.families(projectId) });
+      formDirtyRef.current = false;
       navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId));
     });
   };
@@ -1836,106 +2089,111 @@ const PushProfileDraftView = ({
     return <ProfileError error={resources.draft.error} onRetry={() => { void resources.draft.refetch(); }} />;
   }
   if (resources.draft.isLoading || !draft || !form || !etag) {
-    return <ProfileLoading label="Загружаем черновик и сохранённые настройки…" />;
+    return <ProfileLoading label="Загружаем черновик профиля…" />;
   }
   if (!canEditProfile) {
     return (
       <div className={styles.emptyState}>
-        <LockClosed20Regular aria-hidden="true" />
-        <h3>Черновик доступен только для чтения</h3>
-        <Button onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}>
+        <Lock aria-hidden="true" />
+        <h3>Редактирование недоступно</h3>
+        <p>Для изменения черновика требуется право на редактирование профилей.</p>
+        <Button
+          as="a"
+          href={pushProfileWithProject(PUSH_PROFILE_ROOT, projectId)}
+        >
           К списку профилей
         </Button>
       </div>
     );
   }
 
-  const localErrors = pushProfileFormErrors(form);
+  const localValidation = pushProfileFormValidation(form);
+  const localErrors = localValidation.errors;
   return (
-    <div className={styles.draftView} data-push-profile-v1-draft={draft.id}>
+    <div
+      className={styles.draftView}
+      data-push-profile-v1-draft={draft.id}
+      data-push-profile-draft-layout="split"
+    >
       {navigationActionsTarget && createPortal(
         <>
           <Button
             disabled={busy !== null || localErrors.length > 0}
             onClick={() => { void validate(); }}
           >
-            {busy === 'validate' ? 'Проверяем…' : 'Сохранить и проверить'}
+            {busy === 'validate' ? 'Проверяем черновик…' : 'Проверить черновик'}
           </Button>
           <Button
             appearance="primary"
             disabled={busy !== null || localErrors.length > 0 || !canPublish}
             onClick={() => { void publish(); }}
           >
-            {busy === 'publish' ? 'Публикуем…' : 'Проверить и опубликовать'}
+            {busy === 'publish' ? 'Публикуем профиль…' : 'Опубликовать профиль'}
           </Button>
         </>,
         navigationActionsTarget,
       )}
-      <header className={styles.editorHeader}>
-        <div>
-          <Button
-            appearance="subtle"
-            icon={<ArrowLeft20Regular />}
-            onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}
-          >
-            К профилям
-          </Button>
-          <span className={styles.eyebrow}>Черновик · редакция {draft.revision}</span>
-          <h2>{form.name}</h2>
-          <p>Все элементы ниже сохраняются через типизированные API-команды.</p>
-        </div>
-        <div className={styles.headerActions}>
-          <Button disabled={busy !== null} onClick={() => { void abandon(); }}>Отменить черновик</Button>
-          <Button
-            icon={<Save20Regular />}
-            disabled={busy !== null || localErrors.length > 0}
-            onClick={() => { void saveForm(); }}
-          >
-            {busy === 'save' ? 'Сохраняем…' : 'Сохранить всё'}
-          </Button>
-        </div>
-      </header>
-
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>
-            <MessageBarTitle>{conflict ? 'Черновик изменён в другом месте' : 'Операция не выполнена'}</MessageBarTitle>
-            {error}
-            {conflict && (
-              <Button size="small" disabled={busy !== null} onClick={() => { void reloadLatest(); }}>
-                Загрузить последнюю редакцию
-              </Button>
+      <PushQualityResizableRailLayout
+        storageKey="push-quality-profile-editor-rail-width-v1"
+        resizeAriaLabel="Изменить ширину сводки профиля"
+        railAriaLabel="Сводка профиля"
+        mainClassName={styles.draftMain}
+        railClassName={styles.draftSummaryRail}
+        main={(
+          <>
+            {error && (
+              <PushFeedbackBanner
+                intent="error"
+                title={conflict ? 'Черновик уже изменён' : 'Операция не выполнена'}
+              >
+                <PushFeedbackBody>
+                  {error}
+                  {conflict && (
+                    <>
+                      <p>Несохранённые изменения в этой вкладке будут заменены.</p>
+                      <Button size="small" disabled={busy !== null} onClick={() => { void reloadLatest(); }}>
+                        Загрузить версию с сервера
+                      </Button>
+                    </>
+                  )}
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {notice && (
-        <MessageBar intent={notice.includes('остановлена') || notice.includes('исправьте') ? 'warning' : 'success'}>
-          <MessageBarBody>{notice}</MessageBarBody>
-        </MessageBar>
-      )}
+            {notice && (
+              <PushFeedbackBanner intent={notice.intent}>
+                <PushFeedbackBody>{notice.message}</PushFeedbackBody>
+              </PushFeedbackBanner>
+            )}
 
-      <ProfileIdentityPanel form={form} update={update} />
-      <EvaluatorConfigurationPanel
-        projectId={projectId}
-        form={form}
-        update={update}
-        onContentReady={alignDeepLinkedSection}
-      />
-      <ProfileFormulaPanel projectId={projectId} form={form} update={update} />
-      <DraftValidationPanel draft={draft} localErrors={localErrors} />
-
-      <footer className={styles.draftStatusFooter}>
-        <div>
-          <strong>{formDirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены'}</strong>
-          <span>{form.evaluatorBindings.length} проверок с точными версиями</span>
-        </div>
-        {!canPublish && (
-          <span role="note">
-            Публикация недоступна: требуется отдельное право на публикацию профиля.
-          </span>
+            <ProfileIdentityPanel form={form} update={update} validation={localValidation} />
+            <EvaluatorConfigurationPanel
+              projectId={projectId}
+              form={form}
+              update={update}
+              onContentReady={alignDeepLinkedSection}
+              validationMessages={localValidation.fieldErrors.evaluators}
+            />
+            <ProfileFormulaPanel
+              projectId={projectId}
+              form={form}
+              update={update}
+              validationMessages={localValidation.fieldErrors.formula}
+            />
+          </>
         )}
-      </footer>
+        rail={(
+          <ProfileDraftSummary
+            draft={draft}
+            form={form}
+            formDirty={formDirty}
+            localErrors={localErrors}
+            busy={busy}
+            canPublish={canPublish}
+            onSave={saveForm}
+            onAbandon={abandon}
+          />
+        )}
+      />
     </div>
   );
 };
@@ -2021,14 +2279,14 @@ const PushProfileVersionView = ({
   const evaluatorBindingColumns: ColumnDef<PublishedEvaluatorBindingRow>[] = [
     {
       key: 'label',
-      label: 'Проверка',
+      label: PUSH_QUALITY_COLUMN_LABELS.evaluatorName,
       width: 'minmax(260px, 3fr)',
       sortable: false,
       visible: true,
       order: 0,
       render: (binding) => (
         <div className={styles.evaluatorNameCell}>
-          <strong>{binding.evaluator?.label ?? binding.evaluatorCode}</strong>
+          <span>{binding.evaluator?.label ?? binding.evaluatorCode}</span>
           {binding.evaluator?.description && (
             <small>{binding.evaluator.description}</small>
           )}
@@ -2052,14 +2310,14 @@ const PushProfileVersionView = ({
       visible: true,
       order: 2,
       render: (binding) => (
-        <Text size={200}>
+        <PushText size={200}>
           {binding.evaluator?.familyCode ?? 'Не указана'}
-        </Text>
+        </PushText>
       ),
     },
     {
       key: 'evaluatorVersionId',
-      label: 'Точная версия',
+      label: 'Версия проверки',
       width: 'minmax(300px, 2fr)',
       sortable: false,
       visible: true,
@@ -2079,22 +2337,37 @@ const PushProfileVersionView = ({
       sortable: true,
       visible: true,
       order: 0,
-      render: (item) => <strong>Версия {item.version}</strong>,
+      render: (item) => (
+        <a
+          className={styles.profileNameLink}
+          href={pushProfileWithProject(
+            `${PUSH_PROFILE_ROOT}/${encodeURIComponent(familyId)}/versions/${item.version}`,
+            projectId,
+          )}
+          onClick={(event) => event.stopPropagation()}
+        >
+          Версия {item.version}
+        </a>
+      ),
     },
     {
       key: 'availabilityStatus',
       label: 'Статус',
-      width: 'minmax(210px, 1.4fr)',
+      ...TABLE_STATUS_COLUMN_PRESET,
       sortable: true,
       visible: true,
       order: 1,
       render: (item) => (
         <div className={styles.badgeGroup}>
-          <AppStatusBadge tone={statusTone(item.availabilityStatus)}>
+          <TableStatusBadge
+            tone={tableStatusTone(item.availabilityStatus)}
+            data-status={item.availabilityStatus}
+            title={statusLabel(item.availabilityStatus)}
+          >
             {statusLabel(item.availabilityStatus)}
-          </AppStatusBadge>
+          </TableStatusBadge>
           {item.defaultProfile && (
-            <AppStatusBadge tone="brand">По умолчанию</AppStatusBadge>
+            <TableStatusBadge tone="accent">По умолчанию</TableStatusBadge>
           )}
         </div>
       ),
@@ -2127,6 +2400,10 @@ const PushProfileVersionView = ({
     `${PUSH_PROFILE_ROOT}/${encodeURIComponent(familyId)}/versions/${item.version}`,
     projectId,
   ));
+  const versionHref = (item: PushProfileVersion): string => pushProfileWithProject(
+    `${PUSH_PROFILE_ROOT}/${encodeURIComponent(familyId)}/versions/${item.version}`,
+    projectId,
+  );
 
   return (
     <div className={styles.versionView} data-push-profile-v1-version={published.version}>
@@ -2137,11 +2414,11 @@ const PushProfileVersionView = ({
           <p>Версия {published.version} · опубликована {formatDate(published.publishedAt)} пользователем {published.publishedBy}</p>
         </div>
         <div className={styles.familyHeader}>
-          <AppStatusBadge tone={statusTone(published.availabilityStatus)}>
+          <PushStatusBadge tone={statusTone(published.availabilityStatus)}>
             {statusLabel(published.availabilityStatus)}
-          </AppStatusBadge>
+          </PushStatusBadge>
           {published.defaultProfile && (
-            <AppStatusBadge tone="brand">По умолчанию</AppStatusBadge>
+            <PushStatusBadge tone="brand">По умолчанию</PushStatusBadge>
           )}
         </div>
       </header>
@@ -2163,12 +2440,14 @@ const PushProfileVersionView = ({
             detailingIds={new Set([published.profileId])}
             renderActions={(item) => (
               <Button
+                as="a"
+                href={versionHref(item)}
                 size="small"
                 appearance="subtle"
-                icon={<History20Regular />}
+                icon={<History />}
                 aria-label={`Открыть версию ${item.version}`}
                 title={`Открыть версию ${item.version}`}
-                onClick={() => openVersion(item)}
+                onClick={(event) => event.stopPropagation()}
               />
             )}
             emptyMessage="История версий пока пуста."
@@ -2177,16 +2456,12 @@ const PushProfileVersionView = ({
         <main className={styles.versionContent}>
           <section className={styles.panel}>
             <div className={styles.panelHeading}>
-              <div><span>1</span><h3>Название и применение</h3></div>
-              <p>Кому и для каких push-уведомлений подходит эта версия профиля.</p>
+              <div><span>1</span><h3>Профиль</h3></div>
+              <p>Название и описание сохранённой версии профиля.</p>
             </div>
             <dl className={styles.compactFacts}>
               <div><dt>Название</dt><dd>{detail.form.name}</dd></div>
               <div><dt>Описание</dt><dd>{detail.form.description || 'Не задано'}</dd></div>
-              <div><dt>Типы кампаний</dt><dd>{detail.form.scope.campaignTypes.join(', ') || 'Все'}</dd></div>
-              <div><dt>Локали</dt><dd>{detail.form.scope.locales.join(', ') || 'Все'}</dd></div>
-              <div><dt>Платформы</dt><dd>{detail.form.scope.platforms.join(', ') || 'Все'}</dd></div>
-              <div><dt>Провайдеры</dt><dd>{detail.form.scope.providers.join(', ') || 'Все'}</dd></div>
             </dl>
           </section>
           <section className={styles.panel}>
@@ -2195,11 +2470,11 @@ const PushProfileVersionView = ({
               <p>Профиль запускает каждую выбранную проверку отдельно по сохранённой версии.</p>
             </div>
             {evaluators.isError && (
-              <MessageBar intent="warning">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="warning">
+                <PushFeedbackBody>
                   Названия части проверок временно недоступны. Точные коды и версии сохранены ниже без потери данных.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
             <PushDataTable
               ariaLabel="Проверки и версии"
@@ -2217,10 +2492,10 @@ const PushProfileVersionView = ({
             />
             {detail.form.scoreFormula ? (
               <div className={styles.subPanel}>
-                <h4>Сохранённая числовая формула</h4>
+                <h4>Сохранённый расчёт оценки</h4>
                 <dl className={styles.compactFacts}>
                   <div>
-                    <dt>Движок</dt>
+                    <dt>Способ расчёта</dt>
                     <dd>Двухуровневое средневзвешенное</dd>
                   </div>
                   <div>
@@ -2229,7 +2504,7 @@ const PushProfileVersionView = ({
                   </div>
                   <div>
                     <dt>Неполные данные</dt>
-                    <dd>{detail.form.scoreFormula.missingResultPolicy}</dd>
+                    <dd>{missingResultPolicyLabel(detail.form.scoreFormula.missingResultPolicy)}</dd>
                   </div>
                 </dl>
                 <div className={styles.readonlyChips}>
@@ -2240,14 +2515,14 @@ const PushProfileVersionView = ({
                   ))}
                 </div>
                 <details className={styles.formulaPreview}>
-                  <summary>Точная конфигурация формулы</summary>
+                  <summary>Технические данные расчёта</summary>
                   <pre>{JSON.stringify(detail.form.scoreFormula, null, 2)}</pre>
                 </details>
               </div>
             ) : (
-              <Text size={200} className={styles.muted}>
-                Эта историческая версия использует прежнее равновесное агрегирование.
-              </Text>
+              <PushText size={200} className={styles.muted}>
+                В этой версии все проверки имеют одинаковый вес.
+              </PushText>
             )}
           </section>
 
@@ -2287,13 +2562,13 @@ const PushProfileVersionView = ({
                 >
                   {busy === 'default' ? 'Назначаем…' : 'Использовать по умолчанию'}
                 </Button>
-                <Field label="Код причины вывода">
-                  <Input
+                <PushField label="Код причины вывода">
+                  <PushInput
                     value={retirementReason}
                     disabled={published.availabilityStatus !== 'PUBLISHED'}
                     onChange={(_, data) => setRetirementReason(data.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
                   />
-                </Field>
+                </PushField>
                 <Button
                   disabled={busy !== null || published.availabilityStatus !== 'PUBLISHED' || !retirementReason}
                   onClick={() => { void run('retire', async () => {
@@ -2318,7 +2593,8 @@ const PushProfileVersionView = ({
 };
 
 export const PushProfileWorkspace: React.FC = () => {
-  const { navigate, pathname, search } = useRouter();
+  const { navigate, replace, pathname, search } = useRouter();
+  const queryClient = useQueryClient();
   const storedProjectId = useTestCasesStore((state) => state.selectedProjectId);
   const setStoredProjectId = useTestCasesStore((state) => state.setSelectedProjectId);
   const requestedProjectId = useMemo(
@@ -2329,6 +2605,9 @@ export const PushProfileWorkspace: React.FC = () => {
   const [draftSection, setDraftSection] = useState<PushProfileDraftSection>(() => (
     profileDraftSectionFromHash(window.location.hash)
   ));
+  const creatingProfileRef = useRef(false);
+  const [profileCreationBusy, setProfileCreationBusy] = useState(false);
+  const [profileCreationError, setProfileCreationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (requestedProjectId && requestedProjectId !== projectId) {
@@ -2352,6 +2631,15 @@ export const PushProfileWorkspace: React.FC = () => {
   const draftProfileName = draftResources.draft.data?.resource.form.name.trim();
 
   useEffect(() => {
+    if (!isCreate) return;
+    replace(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId));
+  }, [isCreate, projectId, replace]);
+
+  useEffect(() => {
+    setProfileCreationError(null);
+  }, [projectId]);
+
+  useEffect(() => {
     if (!draftMatch) return undefined;
     const syncSectionFromHash = () => {
       setDraftSection(profileDraftSectionFromHash(window.location.hash));
@@ -2367,16 +2655,11 @@ export const PushProfileWorkspace: React.FC = () => {
     setDraftSection(item.id);
     navigate(`${pathname}${search}#${item.panelId}`);
     window.requestAnimationFrame(() => {
-      document.getElementById(item.panelId)?.scrollIntoView?.({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      scrollProfileDraftSection(item.panelId, 'smooth');
     });
   };
 
   const onProjectChange = (nextProjectId: string) => {
-    setProjectId(nextProjectId);
-    setStoredProjectId(nextProjectId || null);
     navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, nextProjectId));
   };
 
@@ -2396,6 +2679,35 @@ export const PushProfileWorkspace: React.FC = () => {
   const canPublish = capabilities
     ? capabilityAllowed(capabilities, 'PUBLISH_PROFILE')
     : false;
+  const createRecommendedProfile = useCallback(async () => {
+    if (creatingProfileRef.current || !projectId || !canEditProfile) return;
+    creatingProfileRef.current = true;
+    setProfileCreationBusy(true);
+    setProfileCreationError(null);
+    try {
+      const envelope = await createPushProfileDraft(
+        projectId,
+        'RECOMMENDED',
+        createPushProfileIdempotencyKey('create'),
+      );
+      queryClient.setQueryData(
+        pushProfileKeys.draft(projectId, envelope.resource.id),
+        envelope,
+      );
+      await queryClient.invalidateQueries({
+        queryKey: pushProfileKeys.families(projectId),
+      });
+      navigate(pushProfileWithProject(
+        `${PUSH_PROFILE_ROOT}/drafts/${encodeURIComponent(envelope.resource.id)}`,
+        projectId,
+      ));
+    } catch (caught) {
+      setProfileCreationError(pushProfileErrorMessage(caught));
+    } finally {
+      creatingProfileRef.current = false;
+      setProfileCreationBusy(false);
+    }
+  }, [canEditProfile, navigate, projectId, queryClient]);
 
   return (
     <PushQualitySectionShell
@@ -2407,6 +2719,7 @@ export const PushProfileWorkspace: React.FC = () => {
       projectId={projectId}
       onProjectChange={onProjectChange}
       contextNavigation={draftMatch ? {
+        kind: 'anchors',
         ariaLabel: 'Разделы черновика профиля',
         selectedValue: draftSection,
         items: [...PUSH_PROFILE_DRAFT_SECTIONS],
@@ -2415,13 +2728,12 @@ export const PushProfileWorkspace: React.FC = () => {
       navigationActions={isCatalog && canEditProfile ? (
           <Button
             appearance="primary"
-            icon={<Add20Regular />}
-            onClick={() => navigate(pushProfileWithProject(
-              `${PUSH_PROFILE_ROOT}/new`,
-              projectId,
-            ))}
+            icon={profileCreationBusy ? <PushSpinner size="tiny" /> : <Plus />}
+            disabled={profileCreationBusy || !projectId}
+            aria-busy={profileCreationBusy}
+            onClick={() => { void createRecommendedProfile(); }}
           >
-            Создать профиль
+            {profileCreationBusy ? 'Создаём…' : 'Создать профиль'}
           </Button>
         ) : draftMatch && canEditProfile ? (
           <div
@@ -2432,9 +2744,10 @@ export const PushProfileWorkspace: React.FC = () => {
           />
         ) : versionMatch ? (
           <Button
+            as="a"
+            href={pushProfileWithProject(PUSH_PROFILE_ROOT, projectId)}
             appearance="subtle"
-            icon={<ArrowLeft20Regular />}
-            onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}
+            icon={<ArrowLeft />}
           >
             К профилям
           </Button>
@@ -2442,15 +2755,25 @@ export const PushProfileWorkspace: React.FC = () => {
       contentClassName={styles.shellContent}
     >
       <div
-        className={`${styles.workspace} ${isCatalog ? styles.workspaceCatalog : ''}`}
+        className={`${styles.workspace} ${isCatalog ? styles.workspaceCatalog : ''} ${
+          draftMatch ? styles.workspaceDraft : ''
+        }`}
         data-push-profile-v1-ui="api-backed-v1"
+        data-push-quality-scroll-container="true"
       >
+        {isCatalog && profileCreationError && (
+          <PushFeedbackBanner intent="error" title="Не удалось создать профиль">
+            <PushFeedbackBody>
+              {profileCreationError} Повторите попытку.
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
+        )}
         {cachedFoundationError && (
-          <MessageBar intent="warning">
-            <MessageBarBody>
+          <PushFeedbackBanner intent="warning">
+            <PushFeedbackBody>
               Показаны ранее загруженные данные профилей. Обновление временно недоступно.
-            </MessageBarBody>
-          </MessageBar>
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
         )}
         {loading ? (
           <ProfileLoading />
@@ -2469,10 +2792,7 @@ export const PushProfileWorkspace: React.FC = () => {
             canEdit={canEditProfile}
           />
         ) : isCreate ? (
-          <PushProfileCreateView
-            projectId={projectId}
-            canEdit={canEditProfile}
-          />
+          <ProfileLoading label="Возвращаем к списку профилей…" />
         ) : draftMatch ? (
           <PushProfileDraftView
             projectId={projectId}
@@ -2480,6 +2800,7 @@ export const PushProfileWorkspace: React.FC = () => {
             resources={draftResources}
             canEditProfile={canEditProfile}
             canPublish={canPublish}
+            onSectionChange={setDraftSection}
           />
         ) : versionMatch ? (
           <PushProfileVersionView
@@ -2491,7 +2812,10 @@ export const PushProfileWorkspace: React.FC = () => {
         ) : (
           <div className={styles.emptyState}>
             <h3>Страница профиля не найдена</h3>
-            <Button onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}>
+            <Button
+              as="a"
+              href={pushProfileWithProject(PUSH_PROFILE_ROOT, projectId)}
+            >
               К профилям
             </Button>
           </div>

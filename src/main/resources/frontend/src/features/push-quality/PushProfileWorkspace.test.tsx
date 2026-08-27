@@ -41,10 +41,16 @@ const mocks = vi.hoisted(() => ({
   updateReferenceDraft: vi.fn(),
   publishReferenceDraft: vi.fn(),
   listEvaluators: vi.fn(),
+  getEvaluator: vi.fn(),
   getPublication: vi.fn(),
   getDefault: vi.fn(),
   publish: vi.fn(),
   selectDefault: vi.fn(),
+  confirmAction: vi.fn(),
+}));
+
+vi.mock('@/components/confirmation/confirmAction', () => ({
+  confirmAction: mocks.confirmAction,
 }));
 
 vi.mock('./api', () => ({
@@ -77,6 +83,7 @@ vi.mock('./pushProfileApi', () => ({
 
 vi.mock('./pushEvaluatorApi', () => ({
   listPushEvaluators: mocks.listEvaluators,
+  getPushEvaluator: mocks.getEvaluator,
 }));
 
 vi.mock('./pushEvaluatorProfileV1Api', () => ({
@@ -96,7 +103,6 @@ const catalog: PushProfileCatalog = {
   catalogVersion: 'push-profile-catalog-ru-v1',
   formSchemaVersion: 'push-profile-builder-form-v1',
   profileSchemaVersion: 'push-evaluation-profile-v1',
-  locale: 'ru-RU',
   readOnly: true,
   arbitraryJsonAccepted: false,
 };
@@ -121,9 +127,6 @@ const form: PushProfileForm = {
   name: 'Профиль проверок',
   description: 'Серверный профиль',
   preset: 'RECOMMENDED',
-  scope: {
-    campaignTypes: ['PROMO'], locales: ['ru-RU'], platforms: ['ANDROID'], providers: ['FCM'],
-  },
   allowances: {
     emojiAllowed: true, discountsAllowed: true, freeDeliveryAllowed: true, limitedUrgencyAllowed: false,
   },
@@ -251,6 +254,12 @@ describe('PushProfileWorkspace', () => {
       configurable: true,
       value: vi.fn(),
     });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    window.localStorage.removeItem('push-quality-profile-editor-rail-width-v1');
+    window.localStorage.removeItem('push-profile-draft-evaluators-page-size-v1');
     useTestCasesStore.getState().setSelectedProjectId(projectId);
     mocks.listProjects.mockResolvedValue([{ id: projectId, name: 'Проект' }]);
     mocks.getCatalog.mockResolvedValue(catalog);
@@ -261,8 +270,10 @@ describe('PushProfileWorkspace', () => {
     mocks.listReferenceVersions.mockResolvedValue([]);
     mocks.listVersions.mockResolvedValue([]);
     mocks.listEvaluators.mockResolvedValue(evaluatorCatalog);
+    mocks.getEvaluator.mockResolvedValue({ versionHistory: [] });
     mocks.getPublication.mockRejectedValue({ status: 404 });
     mocks.getDefault.mockRejectedValue({ status: 404 });
+    mocks.confirmAction.mockResolvedValue(false);
     mocks.previewFormula.mockImplementation((
       _project: string,
       formula: NonNullable<PushProfileForm['scoreFormula']>,
@@ -297,10 +308,11 @@ describe('PushProfileWorkspace', () => {
     cleanup();
     vi.restoreAllMocks();
     delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
     window.history.replaceState({}, '', '/');
   });
 
-  it('opens the creation screen before creating a profile draft', async () => {
+  it('creates a recommended draft from the catalog and opens the unified editor', async () => {
     mocks.createDraft.mockResolvedValue({ resource: draft(), etag: '"push-profile-draft-v1-1"' });
     mocks.listFamilies.mockResolvedValue([{
       profileFamilyId: familyId,
@@ -312,9 +324,19 @@ describe('PushProfileWorkspace', () => {
       latestProfileId: '50000000-0000-0000-0000-000000000001',
       latestVersion: 1,
       defaultProfile: true,
+      createdAt: '2026-08-03T23:59:58Z',
       updatedAt: '2026-08-04T00:00:00Z',
       updatedBy: 'owner',
     }]);
+    localStorage.setItem('table-settings-push-profile-v1-catalog', JSON.stringify({
+      columns: [
+        { key: 'checkbox', visible: true, order: 0 },
+        { key: 'name', visible: true, order: 1 },
+        { key: 'status', visible: true, order: 2 },
+        { key: 'updatedAt', visible: true, order: 3 },
+        { key: 'actions', visible: true, order: 4 },
+      ],
+    }));
     window.history.replaceState({}, '', `/ai-agent-testing/push-quality/profiles?projectId=${projectId}`);
     renderPushQualityTest(<PushProfileBuilderPage />);
 
@@ -322,15 +344,42 @@ describe('PushProfileWorkspace', () => {
     const profileTable = screen.getByRole('table', {
       name: 'Профили проверок',
     });
-    expect(within(profileTable).getByText(
-      /^04\.08\.2026 \d{2}:\d{2}:\d{2}$/,
-    ).tagName).toBe('TIME');
-    expect(within(profileTable).getByRole('columnheader', { name: 'Профиль' })
-      .querySelector('button')).toBeTruthy();
+    const profileTimes = profileTable.querySelectorAll('time');
+    expect(profileTimes).toHaveLength(2);
+    expect(Array.from(profileTimes).every(time => (
+      /^0[34]\.08\.2026 \d{2}:\d{2}:\d{2}$/.test(time.textContent ?? '')
+    ))).toBe(true);
+    const profileHeader = within(profileTable).getByRole('columnheader', {
+      name: 'Профиль',
+    });
+    expect(profileHeader.querySelector('button')).toBeTruthy();
+    expect(profileHeader.getAttribute('aria-sort')).toBe('ascending');
+    expect(within(profileTable).getAllByRole('columnheader').map(
+      header => header.textContent,
+    )).toEqual([
+      '',
+      'Профиль',
+      'Описание',
+      'Статус',
+      'Версия',
+      'Назначение',
+      'Создано',
+      'Обновлено',
+      '',
+    ]);
     expect(within(profileTable).getByRole('columnheader', { name: 'Статус' })
       .querySelector('button')).toBeTruthy();
     expect(within(profileTable).getByRole('columnheader', { name: 'Обновлено' })
       .querySelector('button')).toBeTruthy();
+    const publishedStatus = within(profileTable).getByText('Опубликован').closest(
+      '[data-table-status-badge="true"]',
+    ) as HTMLElement;
+    expect(publishedStatus.getAttribute('data-tone')).toBe('success');
+    expect(publishedStatus.closest('[role="cell"]')?.textContent)
+      .toBe('Опубликован');
+    expect(within(profileTable).getByText('Серверный профиль')).toBeTruthy();
+    expect(within(profileTable).getByText('v1')).toBeTruthy();
+    expect(within(profileTable).getByText('По умолчанию')).toBeTruthy();
     const profileCheckboxes = within(profileTable).getAllByRole('checkbox');
     expect(profileCheckboxes).toHaveLength(2);
     fireEvent.click(profileCheckboxes[1]);
@@ -341,19 +390,13 @@ describe('PushProfileWorkspace', () => {
     expect(screen.queryByText(/Произвольный JSON отключён/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Создать профиль' }));
     await waitFor(() => expect(window.location.pathname).toBe(
-      '/ai-agent-testing/push-quality/profiles/new',
-    ));
-    expect(window.location.search).toContain(`projectId=${projectId}`);
-    expect(mocks.createDraft).not.toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: 'Создать профиль проверки' }))
-      .toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Создать рекомендуемый черновик' }));
-    await waitFor(() => expect(window.location.pathname).toBe(
       `/ai-agent-testing/push-quality/profiles/drafts/${draftId}`,
     ));
+    expect(window.location.search).toContain(`projectId=${projectId}`);
     expect(mocks.createDraft).toHaveBeenCalledWith(projectId, 'RECOMMENDED', 'test-create');
     expect(await screen.findByRole('heading', { name: 'Проверки' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Создать профиль проверки' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Создать рекомендуемый черновик' })).toBeNull();
   });
 
   it('keeps cached profiles visible when every active profile request fails', async () => {
@@ -367,6 +410,7 @@ describe('PushProfileWorkspace', () => {
       latestProfileId: '50000000-0000-0000-0000-000000000001',
       latestVersion: 1,
       defaultProfile: true,
+      createdAt: '2026-08-03T23:59:58Z',
       updatedAt: '2026-08-04T00:00:00Z',
       updatedBy: 'owner',
     }]);
@@ -406,6 +450,7 @@ describe('PushProfileWorkspace', () => {
       latestProfileId: `50000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
       latestVersion: 1,
       defaultProfile: index === 0,
+      createdAt: '2026-08-03T23:59:58Z',
       updatedAt: '2026-08-04T00:00:00Z',
       updatedBy: 'owner',
     })));
@@ -436,6 +481,7 @@ describe('PushProfileWorkspace', () => {
       latestProfileId: null,
       latestVersion: null,
       defaultProfile: false,
+      createdAt: '2026-08-03T23:59:58Z',
       updatedAt: '2026-08-04T00:00:00Z',
       updatedBy: 'owner',
     }]);
@@ -446,9 +492,25 @@ describe('PushProfileWorkspace', () => {
     );
 
     renderPushQualityTest(<PushProfileBuilderPage />);
-    fireEvent.click(await screen.findByRole('button', {
+    const profileLink = await screen.findByRole('link', {
       name: 'Профиль с черновиком',
-    }));
+    });
+    const profileRow = profileLink.closest<HTMLElement>(
+      '[data-table-row="true"]',
+    );
+    const statusCell = profileRow?.querySelector<HTMLElement>(
+      '[data-column-key="status"]',
+    );
+    expect(profileRow).toBeTruthy();
+    expect(statusCell).toBeTruthy();
+    expect(profileLink.className).toContain('profileNameLink');
+
+    fireEvent.click(statusCell as HTMLElement);
+    expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/profiles',
+    );
+
+    fireEvent.click(profileLink);
 
     await waitFor(() => expect(window.location.pathname).toBe(
       `/ai-agent-testing/push-quality/profiles/drafts/${draftId}`,
@@ -456,20 +518,36 @@ describe('PushProfileWorkspace', () => {
     expect(window.location.search).toContain(`projectId=${projectId}`);
   });
 
-  it('creates a recommended server draft and preserves project scope', async () => {
-    mocks.createDraft.mockResolvedValue({ resource: draft(), etag: '"push-profile-draft-v1-1"' });
+  it('redirects the retired new-profile route without creating data', async () => {
     window.history.replaceState({}, '', `/ai-agent-testing/push-quality/profiles/new?projectId=${projectId}`);
     renderPushQualityTest(<PushProfileBuilderPage />);
 
-    expect(document.querySelector('[data-push-quality-layout]')
-      ?.getAttribute('data-push-quality-layout')).toBe('detail-first');
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Создать рекомендуемый черновик' }));
     await waitFor(() => expect(window.location.pathname).toBe(
-      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}`,
+      '/ai-agent-testing/push-quality/profiles',
     ));
     expect(window.location.search).toContain(`projectId=${projectId}`);
-    expect(mocks.createDraft).toHaveBeenCalledWith(projectId, 'RECOMMENDED', 'test-create');
+    expect(mocks.createDraft).not.toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: 'Профили проверок' })).toBeTruthy();
+  });
+
+  it('keeps the profile catalog available when draft creation fails', async () => {
+    mocks.createDraft.mockRejectedValue(new Error('draft service unavailable'));
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const createButton = await screen.findByRole('button', { name: 'Создать профиль' });
+    fireEvent.click(createButton);
+
+    expect(await screen.findByText('Не удалось создать профиль')).toBeTruthy();
+    expect(screen.getByText(/draft service unavailable.*Повторите попытку/)).toBeTruthy();
+    expect(window.location.pathname).toBe('/ai-agent-testing/push-quality/profiles');
+    expect(screen.getByRole('table', { name: 'Профили проверок' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Создать профиль' }) as HTMLButtonElement).disabled)
+      .toBe(false);
   });
 
   it('keeps evaluator configuration in the library and removes legacy profile sections', async () => {
@@ -483,45 +561,175 @@ describe('PushProfileWorkspace', () => {
     expect(await screen.findByRole('heading', {
       name: 'Проверки',
     })).toBeTruthy();
+    const splitLayout = document.querySelector<HTMLElement>(
+      '[data-push-profile-draft-layout="split"]',
+    );
+    expect(splitLayout).not.toBeNull();
+    expect(within(splitLayout!).getByRole('complementary', {
+      name: 'Сводка профиля',
+    })).toBeTruthy();
+    expect(await within(splitLayout!).findByRole('table', {
+      name: 'Проверки профиля',
+    })).toBeTruthy();
+    const railSeparator = within(splitLayout!).getByRole('separator', {
+      name: 'Изменить ширину сводки профиля',
+    });
+    expect(railSeparator.getAttribute('aria-orientation')).toBe('vertical');
+    expect(railSeparator.getAttribute('aria-valuenow')).toBe('304');
+    fireEvent.keyDown(railSeparator, { key: 'ArrowLeft' });
+    expect(railSeparator.getAttribute('aria-valuenow')).toBe('328');
     const draftActions = await screen.findByRole('group', { name: 'Действия с черновиком' });
-    expect(within(draftActions).getByRole('button', { name: 'Сохранить и проверить' })).toBeTruthy();
-    expect(within(draftActions).getByRole('button', { name: 'Проверить и опубликовать' })).toBeTruthy();
+    expect(within(draftActions).getByRole('button', { name: 'Проверить черновик' })).toBeTruthy();
+    expect(within(draftActions).getByRole('button', { name: 'Опубликовать профиль' })).toBeTruthy();
     expect(draftActions.closest('[data-push-quality-navigation-row="true"]')).toBeTruthy();
     const draftNavigation = screen.getByRole('navigation', {
       name: 'Разделы черновика профиля',
     });
     expect(draftNavigation.closest('[data-push-quality-layout]')
       ?.getAttribute('data-push-quality-layout')).toBe('detail-first');
-    expect(within(draftNavigation).getAllByRole('tab')).toHaveLength(4);
-    expect(within(draftNavigation).queryByRole('tab', { name: 'Оценки' })).toBeNull();
+    expect(within(draftNavigation).getAllByRole('link')).toHaveLength(4);
+    expect(within(draftNavigation).queryByRole('link', { name: 'Оценки' })).toBeNull();
     for (const [name, panelId] of [
-      ['Название и применение', 'profile-draft-section-identity'],
+      ['Название и область применения', 'profile-draft-section-identity'],
       ['Проверки', 'profile-draft-section-evaluators'],
-      ['Формула оценки', 'profile-draft-section-formula'],
-      ['Публикация', 'profile-draft-section-publication'],
+      ['Расчёт оценки', 'profile-draft-section-formula'],
+      ['Проверка и публикация', 'profile-draft-section-publication'],
     ] as const) {
       expect(document.getElementById(panelId)).toBeTruthy();
-      fireEvent.click(within(draftNavigation).getByRole('tab', { name }));
+      fireEvent.click(within(draftNavigation).getByRole('link', { name }));
       await waitFor(() => expect(window.location.hash).toBe(`#${panelId}`));
-      expect(within(draftNavigation).getByRole('tab', {
+      expect(within(draftNavigation).getByRole('link', {
         name,
-        selected: true,
+        current: 'location',
       })).toBeTruthy();
     }
-    for (const [heading, number] of [
-      ['Название и применение', '1'],
-      ['Проверки', '2'],
-      ['Формула оценки', '3'],
-      ['Проверка и публикация', '4'],
+    for (const heading of [
+      'Название профиля',
+      'Проверки',
+      'Расчёт оценки',
+      'Проверка и публикация',
     ] as const) {
-      expect(screen.getByRole('heading', { name: heading })
-        .parentElement?.querySelector('span')?.textContent).toBe(number);
+      expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
-    expect(within(draftNavigation).queryByRole('tab', { name: /Tone of Voice/i })).toBeNull();
-    expect(within(draftNavigation).queryByRole('tab', { name: /Калибровка|Проверка точности/i })).toBeNull();
+    expect(within(draftNavigation).queryByRole('link', { name: /Tone of Voice/i })).toBeNull();
+    expect(within(draftNavigation).queryByRole('link', { name: /Калибровка|Проверка точности/i })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Правила Tone of Voice' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Быстрая проверка|Полная калибровка/i })).toBeNull();
-    expect(screen.getByText(/выберите проверки и их точные версии/i)).toBeTruthy();
+    expect(screen.getByText(/выберите проверки и версии, которые войдут в профиль/i)).toBeTruthy();
+    expect(screen.getByText(/после публикации эта версия станет неизменяемой/i)).toBeTruthy();
+    expect(screen.queryByText(/advisory|backend|coverage/i)).toBeNull();
+  });
+
+  it('explains the consequence before abandoning a draft', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Отказаться от черновика',
+    }));
+
+    await waitFor(() => expect(mocks.confirmAction).toHaveBeenCalledWith({
+      title: 'Отказаться от черновика?',
+      message: 'Черновик станет недоступен для редактирования. Опубликованные версии профиля не изменятся.',
+      confirmLabel: 'Отказаться от черновика',
+      cancelLabel: 'Остаться в редакторе',
+      tone: 'warning',
+    }));
+    expect(mocks.abandonDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps shared table selection synchronized with evaluator bindings', async () => {
+    mocks.getDraft.mockResolvedValue({
+      resource: {
+        ...draft(),
+        form: { ...form, evaluatorBindings: [] },
+      },
+      etag: '"push-profile-draft-v1-1"',
+    });
+    mocks.listEvaluators.mockResolvedValue({
+      ...evaluatorCatalog,
+      items: evaluatorCatalog.items.map((evaluator, index) => ({
+        ...evaluator,
+        versionRef: {
+          ...evaluator.versionRef,
+          evaluatorVersionId: `40000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+        },
+      })),
+    });
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const table = await screen.findByRole('table', { name: 'Проверки профиля' });
+    expect(screen.getByText('Выбрано 0 проверок')).toBeTruthy();
+
+    fireEvent.click(within(table).getByRole('checkbox', { name: 'Выбрать все строки' }));
+
+    await waitFor(() => expect(screen.getByText('Выбрано 7 проверок')).toBeTruthy());
+    expect(within(table).getAllByRole('checkbox').slice(1).every(checkbox => (
+      (checkbox as HTMLInputElement).checked
+    ))).toBe(true);
+
+    fireEvent.click(within(table).getByRole('checkbox', {
+      name: 'Выбрать строку TOV_FRIENDLY_TONE',
+    }));
+
+    await waitFor(() => expect(screen.getByText('Выбрано 6 проверок')).toBeTruthy());
+  });
+
+  it('drops hidden inactive evaluator bindings when table selection changes', async () => {
+    mocks.getDraft.mockResolvedValue({
+      resource: {
+        ...draft(),
+        form: {
+          ...form,
+          evaluatorBindings: [
+            ...form.evaluatorBindings,
+            {
+              evaluatorCode: 'TOV_QUESTION_MARK',
+              evaluatorVersionId: '43000000-0000-4000-8000-000000000002',
+            },
+            {
+              evaluatorCode: 'TOV_RETIRED_EVALUATOR',
+              evaluatorVersionId: '43000000-0000-4000-8000-000000000001',
+            },
+          ],
+        },
+      },
+      etag: '"push-profile-draft-v1-1"',
+    });
+    mocks.updateDraft.mockImplementation((
+      _project: string,
+      _draft: string,
+      _etag: string,
+      submittedForm: PushProfileForm,
+    ) => Promise.resolve({
+      resource: { ...draft(2), form: submittedForm },
+      etag: '"push-profile-draft-v1-2"',
+    }));
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const table = await screen.findByRole('table', { name: 'Проверки профиля' });
+    fireEvent.click(within(table).getByRole('checkbox', {
+      name: 'Выбрать строку TOV_QUESTION_MARK',
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+
+    await waitFor(() => expect(mocks.updateDraft).toHaveBeenCalledTimes(1));
+    const savedForm = mocks.updateDraft.mock.calls[0][3] as PushProfileForm;
+    expect(savedForm.evaluatorBindings).toEqual(form.evaluatorBindings);
   });
 
   it('shows the draft profile name as the current breadcrumb', async () => {
@@ -539,9 +747,9 @@ describe('PushProfileWorkspace', () => {
       name: form.name,
       level: 1,
     });
-    expect(within(breadcrumbs).getAllByRole('button').map(button => button.textContent))
+    expect(within(breadcrumbs).getAllByRole('link').map(link => link.textContent))
       .toEqual(['Аудит push-контента', 'Профили проверки', form.name]);
-    expect(within(breadcrumbs).getByRole('button', {
+    expect(within(breadcrumbs).getByRole('link', {
       name: form.name,
       current: 'page',
     })).toBeTruthy();
@@ -552,6 +760,14 @@ describe('PushProfileWorkspace', () => {
       resource: {
         ...draft(),
         form: { ...form, name: '' },
+        validationState: 'INVALID',
+        validationIssues: [{
+          severity: 'ERROR',
+          code: 'PROFILE_EVALUATORS_REQUIRED',
+          fieldPath: 'evaluatorBindings',
+          message: 'В профиле не выбрано ни одной проверки.',
+          correction: 'Выберите хотя бы одну проверку.',
+        }],
       },
       etag: '"push-profile-draft-v1-1"',
     });
@@ -569,7 +785,17 @@ describe('PushProfileWorkspace', () => {
     expect(publication.querySelector('[data-app-status-badge="true"]')).toBeTruthy();
     expect(publication.querySelector('[data-profile-notice="warning"]')).toBeTruthy();
     expect(publication.querySelector('[data-profile-notice="informative"]')).toBeTruthy();
-    expect(publication.querySelector('[class*="fui-MessageBar"]')).toBeNull();
+    expect(publication.querySelector(
+      '[data-app-status-badge="true"][data-variant]',
+    )).toBeTruthy();
+    const nameInput = screen.getByRole('textbox', { name: 'Название профиля' });
+    const nameErrorId = nameInput.getAttribute('aria-errormessage');
+    const nameError = nameErrorId ? document.getElementById(nameErrorId) : null;
+    expect(nameInput.getAttribute('aria-invalid')).toBe('true');
+    expect(nameError?.textContent).toBe('Укажите название профиля.');
+    expect(nameError?.getAttribute('role')).toBe('alert');
+    expect(within(publication).getByText('Проверки')).toBeTruthy();
+    expect(publication.textContent).not.toContain('evaluatorBindings');
   });
 
   it('realigns a formula deep link after evaluator content has loaded', async () => {
@@ -580,11 +806,142 @@ describe('PushProfileWorkspace', () => {
     );
     renderPushQualityTest(<PushProfileBuilderPage />);
 
-    await screen.findByRole('heading', { name: 'Формула оценки' });
-    await waitFor(() => expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
+    await screen.findByRole('heading', { name: 'Расчёт оценки' });
+    await waitFor(() => expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith({
       behavior: 'auto',
-      block: 'start',
+      top: 0,
     }));
+  });
+
+  it('asks before leaving a draft with unsaved changes', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    const nameInput = await screen.findByRole('textbox', { name: 'Название профиля' });
+    fireEvent.change(nameInput, { target: { value: 'Локально изменённый профиль' } });
+    const breadcrumbs = screen.getByRole('navigation', { name: 'Хлебные крошки' });
+    const catalogLink = within(breadcrumbs).getByRole('link', { name: 'Профили проверки' });
+
+    fireEvent.click(catalogLink);
+
+    await waitFor(() => expect(mocks.confirmAction).toHaveBeenCalledOnce());
+    expect(window.location.pathname).toContain(`/profiles/drafts/${draftId}`);
+
+    mocks.confirmAction.mockResolvedValueOnce(true);
+    fireEvent.click(catalogLink);
+
+    await waitFor(() => expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/profiles',
+    ));
+  });
+
+  it('removes stale reference bindings when the evaluator version changes', async () => {
+    const previousVersionId = '41000000-0000-4000-8000-000000000013';
+    const currentVersionId = '41000000-0000-4000-8000-000000000014';
+    const evaluator = {
+      ...evaluatorItem(
+        'TOV_METAPHOR_NATURALNESS',
+        'Естественность метафоры',
+        'LEXICAL_STYLE',
+        'SEMANTIC',
+      ),
+      lifecycleState: 'ACTIVE',
+      definitionRevision: 14,
+      definitionEtag: '"push-evaluator-definition-v1-14"',
+      requiredReferenceTypes: [],
+      versionRef: {
+        policyId: 'push-tov-policy-ru',
+        policyVersion: 'stored-evaluator-version-14',
+        policyDigest: 'a'.repeat(64),
+        evaluatorCode: 'TOV_METAPHOR_NATURALNESS',
+        evaluatorVersionId: currentVersionId,
+        definitionDigest: 'b'.repeat(64),
+      },
+    };
+    const staleForm: PushProfileForm = {
+      ...form,
+      evaluatorBindings: [{
+        evaluatorCode: evaluator.evaluatorCode,
+        evaluatorVersionId: previousVersionId,
+        referenceBindings: {
+          EDITORIAL_LEXICON: '42000000-0000-4000-8000-000000000001',
+        },
+      }],
+    };
+    mocks.getDraft.mockResolvedValue({
+      resource: { ...draft(), form: staleForm },
+      etag: '"push-profile-draft-v1-1"',
+    });
+    mocks.listEvaluators.mockResolvedValue({
+      ...evaluatorCatalog,
+      total: 1,
+      filteredTotal: 1,
+      items: [evaluator],
+    });
+    mocks.getEvaluator.mockResolvedValue({
+      summary: evaluator,
+      contextRequirements: [],
+      referenceRequirements: [],
+      ownership: {
+        sourceDecisionOwner: 'EDITORIAL_POLICY_OWNER',
+        findingOwner: 'EDITORIAL_POLICY_OWNER',
+        penaltyOwner: 'EDITORIAL_POLICY_OWNER',
+      },
+      sourceClauses: [],
+      implementation: {
+        mechanisms: ['SEMANTIC'],
+        deterministicImplementationVersion: '',
+        semanticTaskType: 'METAPHOR_NATURALNESS',
+        promptView: '',
+        executableCodeExposed: false,
+      },
+      versionHistory: [
+        evaluator.versionRef,
+        {
+          ...evaluator.versionRef,
+          policyVersion: 'stored-evaluator-version-13',
+          evaluatorVersionId: previousVersionId,
+        },
+      ],
+      securityDisclosure: {
+        rawPromptIncluded: false,
+        protectedEnvelopeIncluded: false,
+        providerPayloadIncluded: false,
+        chainOfThoughtIncluded: false,
+      },
+    });
+    mocks.updateDraft.mockImplementation((
+      _project: string,
+      _draft: string,
+      _etag: string,
+      submittedForm: PushProfileForm,
+    ) => Promise.resolve({
+      resource: { ...draft(2), form: submittedForm },
+      etag: '"push-profile-draft-v1-2"',
+    }));
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles/drafts/${draftId}?projectId=${projectId}`,
+    );
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    fireEvent.change(await screen.findByRole('combobox', {
+      name: 'Версия проверки «Естественность метафоры»',
+    }), { target: { value: currentVersionId } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+
+    await waitFor(() => expect(mocks.updateDraft).toHaveBeenCalledTimes(1));
+    const savedForm = mocks.updateDraft.mock.calls[0][3] as PushProfileForm;
+    expect(savedForm.evaluatorBindings).toEqual([{
+      evaluatorCode: evaluator.evaluatorCode,
+      evaluatorVersionId: currentVersionId,
+      referenceBindings: {},
+    }]);
   });
 
   it('builds and saves a typed numeric score formula with exact evaluator pins', async () => {
@@ -605,10 +962,10 @@ describe('PushProfileWorkspace', () => {
     renderPushQualityTest(<PushProfileBuilderPage />);
 
     fireEvent.click(await screen.findByRole('button', {
-      name: 'Настроить числовую формулу',
+      name: 'Настроить расчёт оценки',
     }));
 
-    expect(screen.getByText(/Двухуровневое средневзвешенное/)).toBeTruthy();
+    expect(screen.getByText(/Итог зависит от веса проверок внутри групп/)).toBeTruthy();
     expect(screen.getAllByText('100%', { selector: 'strong' })).toHaveLength(2);
     expect(screen.getByRole('table', {
       name: 'Проверки группы Общее качество',
@@ -647,16 +1004,16 @@ describe('PushProfileWorkspace', () => {
       expect.objectContaining({ schemaVersion: 'push-profile-score-formula-v2' }),
       { TOV_TITLE_LENGTH: 0.75 },
     ));
-    expect(await screen.findByText('Итог backend: 75')).toBeTruthy();
-    expect(screen.getByText(`Digest: ${'a'.repeat(64)}`)).toBeTruthy();
+    expect(await screen.findByText('Итоговая оценка: 75')).toBeTruthy();
+    expect(screen.getByText(`Контрольная сумма: ${'a'.repeat(64)}`)).toBeTruthy();
 
     fireEvent.change(screen.getByRole('spinbutton', {
-      name: 'Минимальное покрытие формулы',
+      name: 'Минимальное покрытие расчёта оценки',
     }), { target: { value: '0.8' } });
     fireEvent.change(screen.getByRole('textbox', {
       name: 'Название группы QUALITY',
     }), { target: { value: 'Качество сообщения' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить всё' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
 
     await waitFor(() => expect(mocks.updateDraft).toHaveBeenCalledTimes(1));
     const savedForm = mocks.updateDraft.mock.calls[0][3] as PushProfileForm;
@@ -707,19 +1064,19 @@ describe('PushProfileWorkspace', () => {
     });
     const validateButton = await within(draftActions).findByRole(
       'button',
-      { name: 'Сохранить и проверить' },
+      { name: 'Проверить черновик' },
       { timeout: 5_000 },
     ) as HTMLButtonElement;
     const publishButton = await within(draftActions).findByRole(
       'button',
-      { name: 'Проверить и опубликовать' },
+      { name: 'Опубликовать профиль' },
       { timeout: 5_000 },
     ) as HTMLButtonElement;
 
     expect(validateButton.disabled).toBe(false);
     expect(publishButton.disabled).toBe(true);
     expect(screen.getByText(
-      'Публикация недоступна: требуется отдельное право на публикацию профиля.',
+      'У вас нет права на публикацию профиля. Черновик можно сохранить и проверить.',
     ).closest('[role="note"]')).toBeTruthy();
   });
 
@@ -736,7 +1093,7 @@ describe('PushProfileWorkspace', () => {
     renderPushQualityTest(<PushProfileBuilderPage />);
 
     const table = await screen.findByRole('table', { name: 'Проверки и версии' });
-    const backButton = screen.getByRole('button', { name: 'К профилям' });
+    const backButton = screen.getByRole('link', { name: 'К профилям' });
     const sectionNavigation = screen.getByRole('navigation', {
       name: 'Разделы аудита push-контента',
     });

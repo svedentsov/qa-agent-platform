@@ -1,20 +1,20 @@
 import {
-  Button,
-  Field,
-  Input,
-  Spinner,
-  Text,
-  Textarea,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushField,
+  PushInput,
+  PushSpinner,
+  PushStatusBadge,
+  type PushStatusTone,
+  PushTextarea,
+} from './PushQualityPlatformUi';
 import {
-  Add20Regular,
-  ArrowClockwise20Regular,
-  ArrowDown20Regular,
-  ArrowUp20Regular,
-  FullScreenMaximize20Regular,
-  FullScreenMinimize20Regular,
-  Open20Regular,
-} from '@fluentui/react-icons';
+  ExternalLink,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -27,9 +27,12 @@ import {
   CHECKBOX_COLUMN_WIDTH,
   type ColumnDef,
   DateCell,
+  orderTableData,
+  type SortState,
   useTableSelection,
 } from '../../components/table';
 import type { ContextMenuItem } from '../../components/menu';
+import { confirmAction } from '../../components/confirmation';
 import {
   FilterButton,
   FilterControlsPanel,
@@ -38,29 +41,32 @@ import {
   SearchInput,
   TableToolbarButton,
 } from '../../components/table-toolbar';
-import {
-  AppDetailsDrawer,
-  AppStatusBadge,
-  type AppStatusTone,
-} from '../../components/fluent';
 import { useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { listPushEvaluationProjects } from './api';
 import {
   createGlobalPushEvaluator,
   createGlobalPushEvaluatorIdempotencyKey,
+  deleteGlobalPushEvaluator,
+  getGlobalPushEvaluator,
   listGlobalPushEvaluators,
   type PushGlobalEvaluatorDefinitionSummaryV1,
 } from './pushGlobalEvaluatorApi';
-import { PushGlobalEvaluatorEditor } from './PushGlobalEvaluatorCatalogPage';
 import { PushDataTable } from './PushDataTable';
-import { pushErrorText } from './pushQualityLabels';
+import { PushEvaluatorDetailsDrawer } from './PushEvaluatorDetailsDrawer';
+import {
+  PUSH_QUALITY_COLUMN_LABELS,
+  pushErrorText,
+  pushEvaluatorLifecycleLabel,
+  pushMachineValueLabel,
+} from './pushQualityLabels';
 import {
   pushIdentityQuery,
   pushQualityKeys,
   resolvePushQualityProjectId,
 } from './pushQualityQueryKeys';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
+import { PushQualityNavigationLink } from './PushQualityNavigationLink';
 import styles from './PushEvaluatorLibraryWorkspace.module.css';
 
 type CreateDraft = {
@@ -75,6 +81,25 @@ const EMPTY_CREATE_DRAFT: CreateDraft = {
   familyCode: 'GENERAL',
   label: '',
   description: '',
+};
+
+const DEFAULT_EVALUATOR_SORT_STATE: SortState = {
+  field: 'label',
+  desc: false,
+};
+
+const evaluatorSortValue = (
+  item: PushGlobalEvaluatorDefinitionSummaryV1,
+  field: string,
+): string | number | null | undefined => {
+  if (field === 'familyCode') return pushMachineValueLabel(item.familyCode);
+  if (field === 'createdAt' || field === 'updatedAt') {
+    return Date.parse(item[field]);
+  }
+  const value = item[field as keyof PushGlobalEvaluatorDefinitionSummaryV1];
+  return typeof value === 'string' || typeof value === 'number' || value == null
+    ? value
+    : undefined;
 };
 
 const normalizedCode = (value: string): string => value
@@ -111,19 +136,16 @@ const matches = (
   ].some(value => value.toLocaleLowerCase('ru-RU').includes(needle));
 };
 
-const lifecycleLabel = (state: string): string => ({
-  ACTIVE: 'Активна',
-  ARCHIVED: 'В архиве',
-  DRAFT: 'Черновик',
-}[state] ?? state);
-
-const lifecycleTone = (state: string): AppStatusTone => ({
+const lifecycleTone = (state: string): PushStatusTone => ({
   ACTIVE: 'success',
   ARCHIVED: 'neutral',
   DRAFT: 'warning',
-}[state] as AppStatusTone | undefined) ?? 'neutral';
+}[state] as PushStatusTone | undefined) ?? 'neutral';
 
-const evaluatorColumns: ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] = [
+const evaluatorColumns = (
+  projectId: string,
+  onOpen: (item: PushGlobalEvaluatorDefinitionSummaryV1) => void,
+): ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] => [
   {
     key: 'checkbox',
     label: '',
@@ -135,20 +157,32 @@ const evaluatorColumns: ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] = [
   },
   {
     key: 'label',
-    label: 'Название',
+    label: PUSH_QUALITY_COLUMN_LABELS.evaluatorName,
     width: 'minmax(200px, 1.1fr)',
     sortable: true,
     visible: true,
     order: 1,
-    render: item => (
-      <strong className={styles.evaluatorCellText} title={item.label}>
-        {item.label}
-      </strong>
-    ),
+    render: item => {
+      const href = selectedHref(
+        projectId,
+        item.evaluatorCode,
+        item.currentVersionId ?? '',
+      );
+      return (
+        <PushQualityNavigationLink
+          className={`${styles.evaluatorLink} ${styles.evaluatorCellText}`}
+          href={href}
+          title={item.label}
+          onNavigate={() => onOpen(item)}
+        >
+          {item.label}
+        </PushQualityNavigationLink>
+      );
+    },
   },
   {
     key: 'description',
-    label: 'Описание',
+    label: PUSH_QUALITY_COLUMN_LABELS.evaluatorDescription,
     width: 'minmax(300px, 1.7fr)',
     sortable: true,
     visible: true,
@@ -171,11 +205,19 @@ const evaluatorColumns: ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] = [
   {
     key: 'familyCode',
     label: 'Группа',
-    width: 'minmax(130px, .7fr)',
+    width: 'minmax(180px, 1fr)',
     sortable: true,
     visible: true,
     order: 4,
-    render: item => <code>{item.familyCode}</code>,
+    sortValue: item => pushMachineValueLabel(item.familyCode),
+    render: item => {
+      const label = pushMachineValueLabel(item.familyCode);
+      return (
+        <span className={styles.evaluatorCellText} title={label}>
+          {label}
+        </span>
+      );
+    },
   },
   {
     key: 'lifecycleState',
@@ -185,9 +227,9 @@ const evaluatorColumns: ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] = [
     visible: true,
     order: 5,
     render: item => (
-      <AppStatusBadge tone={lifecycleTone(item.lifecycleState)}>
-        {lifecycleLabel(item.lifecycleState)}
-      </AppStatusBadge>
+      <PushStatusBadge tone={lifecycleTone(item.lifecycleState)}>
+        {pushEvaluatorLifecycleLabel(item.lifecycleState)}
+      </PushStatusBadge>
     ),
   },
   {
@@ -222,12 +264,22 @@ const evaluatorColumns: ColumnDef<PushGlobalEvaluatorDefinitionSummaryV1>[] = [
       : <span>—</span>,
   },
   {
+    key: 'createdAt',
+    label: 'Создано',
+    width: '152px',
+    sortable: true,
+    visible: true,
+    order: 9,
+    sortValue: item => Date.parse(item.createdAt),
+    render: item => <DateCell date={item.createdAt} includeTime />,
+  },
+  {
     key: 'updatedAt',
     label: 'Обновлено',
     width: '152px',
     sortable: true,
     visible: true,
-    order: 9,
+    order: 10,
     sortValue: item => Date.parse(item.updatedAt),
     render: item => <DateCell date={item.updatedAt} includeTime />,
   },
@@ -253,14 +305,21 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
   const [showFilters, setShowFilters] = useState(false);
   const [lifecycleFilter, setLifecycleFilter] = useState('');
   const [familyFilter, setFamilyFilter] = useState('');
+  const [sortState, setSortState] = useState<SortState>(
+    DEFAULT_EVALUATOR_SORT_STATE,
+  );
   const [showCreate, setShowCreate] = useState(false);
-  const [peekExpanded, setPeekExpanded] = useState(false);
   const [createDraft, setCreateDraft] = useState<CreateDraft>(
     EMPTY_CREATE_DRAFT,
   );
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [processingEvaluatorCode, setProcessingEvaluatorCode] = useState('');
+  const [catalogActionError, setCatalogActionError] = useState('');
+  const [catalogActionNotice, setCatalogActionNotice] = useState('');
+  const [detailDirty, setDetailDirty] = useState(false);
   const lastSelectedCodeRef = useRef(selectedCode);
+  const leaveConfirmationRef = useRef<Promise<boolean> | null>(null);
 
   const projects = useQuery({
     queryKey: pushQualityKeys.projects(),
@@ -297,18 +356,25 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     storedProjectId,
   ]);
 
-  const items = useMemo(
+  const filteredItems = useMemo(
     () => (catalog.data?.evaluators ?? [])
       .filter(item => matches(item, query))
       .filter(item => !lifecycleFilter
         || item.lifecycleState === lifecycleFilter)
-      .filter(item => !familyFilter || item.familyCode === familyFilter)
-      .sort((left, right) => left.label.localeCompare(
-        right.label,
-        'ru-RU',
-      )),
+      .filter(item => !familyFilter || item.familyCode === familyFilter),
     [catalog.data?.evaluators, familyFilter, lifecycleFilter, query],
   );
+  const items = useMemo(() => orderTableData({
+    data: filteredItems,
+    sortStates: [sortState],
+    getSortValue: evaluatorSortValue,
+  }), [filteredItems, sortState]);
+  const handleSort = useCallback((field: string) => {
+    setSortState(current => ({
+      field,
+      desc: current.field === field ? !current.desc : false,
+    }));
+  }, []);
   const familyOptions = useMemo(
     () => Array.from(new Set(
       (catalog.data?.evaluators ?? []).map(item => item.familyCode),
@@ -340,41 +406,72 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     if (selectedCode) lastSelectedCodeRef.current = selectedCode;
   }, [selectedCode]);
 
+  const canLeaveDetail = useCallback(async (): Promise<boolean> => {
+    if (!detailDirty) return true;
+    if (!leaveConfirmationRef.current) {
+      leaveConfirmationRef.current = confirmAction({
+        title: 'Перейти без сохранения?',
+        message: 'В проверке есть несохранённые изменения. Если продолжить, они будут потеряны.',
+        confirmLabel: 'Продолжить без сохранения',
+        cancelLabel: 'Остаться в редакторе',
+        tone: 'warning',
+      }).finally(() => {
+        leaveConfirmationRef.current = null;
+      });
+    }
+    return leaveConfirmationRef.current;
+  }, [detailDirty]);
+
   const changeProject = (next: string) => {
-    setProjectId(next);
-    setStoredProjectId(next || null);
-    navigate(selectedHref(next, selectedCode, selectedVersionId));
+    void canLeaveDetail().then(canLeave => {
+      if (!canLeave) return;
+      setDetailDirty(false);
+      setProjectId(next);
+      setStoredProjectId(next || null);
+      navigate(selectedHref(next, selectedCode, selectedVersionId));
+    });
   };
 
-  const select = useCallback((
+  const select = useCallback(async (
     item: PushGlobalEvaluatorDefinitionSummaryV1,
   ) => {
+    if (item.evaluatorCode === selectedCode || !await canLeaveDetail()) return;
+    setDetailDirty(false);
     lastSelectedCodeRef.current = item.evaluatorCode;
     replace(selectedHref(
       projectId,
       item.evaluatorCode,
       item.currentVersionId ?? '',
     ));
-  }, [projectId, replace]);
-
-  const getEvaluatorContextMenuItems = useCallback((
-    item: PushGlobalEvaluatorDefinitionSummaryV1,
-  ): ContextMenuItem[] => [{
-    key: 'open-evaluator',
-    label: 'Открыть проверку',
-    icon: <Open20Regular />,
-    onClick: () => select(item),
-  }], [select]);
+  }, [canLeaveDetail, projectId, replace, selectedCode]);
 
   const selectByIndex = useCallback((index: number) => {
     const item = items[index];
-    if (item) select(item);
+    if (item) void select(item);
   }, [items, select]);
 
-  const closeDetail = useCallback(() => {
-    setPeekExpanded(false);
+  const closeDetail = useCallback(async () => {
+    if (!await canLeaveDetail()) return false;
+    setDetailDirty(false);
     replace(selectedHref(projectId));
-  }, [projectId, replace]);
+    return true;
+  }, [canLeaveDetail, projectId, replace]);
+
+  const changeEvaluatorVersion = useCallback((versionId: string) => {
+    if (selected && versionId !== selectedVersionId) {
+      replace(selectedHref(
+        projectId,
+        selected.evaluatorCode,
+        versionId,
+      ));
+    }
+  }, [projectId, replace, selected, selectedVersionId]);
+
+  const handleEvaluatorChanged = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: ['push-quality', 'global-evaluator-catalog'],
+    });
+  }, [queryClient]);
 
   const restoreSelectedRowFocus = useCallback(() => {
     const selectedRow = Array.from(
@@ -408,6 +505,18 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     return () => document.removeEventListener('keydown', navigatePeek);
   }, [items.length, selectByIndex, selectedCode, selectedIndex]);
 
+  const openCreatePanel = useCallback(() => {
+    void canLeaveDetail().then(canLeave => {
+      if (!canLeave) return;
+      setDetailDirty(false);
+      setCreateDraft(EMPTY_CREATE_DRAFT);
+      setCreateError('');
+      setCatalogActionError('');
+      setCatalogActionNotice('');
+      setShowCreate(true);
+    });
+  }, [canLeaveDetail]);
+
   const create = async () => {
     setCreateBusy(true);
     setCreateError('');
@@ -427,6 +536,8 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       });
       setShowCreate(false);
       setCreateDraft(EMPTY_CREATE_DRAFT);
+      setCatalogActionError('');
+      setCatalogActionNotice(`Проверка «${createDraft.label.trim()}» создана.`);
       navigate(selectedHref(projectId, evaluatorCode));
     } catch (caught) {
       setCreateError(pushErrorText(
@@ -438,6 +549,96 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     }
   };
 
+  const deleteEvaluator = useCallback(async (
+    item: PushGlobalEvaluatorDefinitionSummaryV1,
+  ) => {
+    const isEmptyDraft = item.lifecycleState === 'DRAFT'
+      && !item.currentVersionId
+      && !item.productionVersionId;
+    if (!canManageGlobalCatalog || !isEmptyDraft || processingEvaluatorCode) {
+      return;
+    }
+    const accepted = await confirmAction({
+      title: `Удалить проверку «${item.label}»?`,
+      message: 'Будет удалён пустой черновик без версий. '
+        + 'Это действие нельзя отменить через интерфейс.',
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+    });
+    if (!accepted) return;
+
+    setProcessingEvaluatorCode(item.evaluatorCode);
+    setCatalogActionError('');
+    setCatalogActionNotice('');
+    try {
+      const detail = await getGlobalPushEvaluator(item.evaluatorCode);
+      await deleteGlobalPushEvaluator(item.evaluatorCode, detail.etag);
+      if (selectedCode === item.evaluatorCode) {
+        setDetailDirty(false);
+        replace(selectedHref(projectId));
+      }
+      setSelectedIds(new Set());
+      await queryClient.invalidateQueries({
+        queryKey: ['push-quality', 'global-evaluator-catalog'],
+      });
+      setCatalogActionNotice(`Проверка «${item.label}» удалена.`);
+    } catch (caught) {
+      setCatalogActionError(pushErrorText(
+        caught,
+        'Не удалось удалить проверку.',
+      ));
+    } finally {
+      setProcessingEvaluatorCode('');
+    }
+  }, [
+    canManageGlobalCatalog,
+    processingEvaluatorCode,
+    projectId,
+    queryClient,
+    replace,
+    selectedCode,
+    setSelectedIds,
+  ]);
+
+  const getEvaluatorContextMenuItems = useCallback((
+    item: PushGlobalEvaluatorDefinitionSummaryV1,
+  ): ContextMenuItem[] => {
+    const actions: ContextMenuItem[] = [{
+      key: 'open-evaluator',
+      label: 'Открыть',
+      icon: <ExternalLink size={16} />,
+      onClick: () => { void select(item); },
+    }];
+    if (!canManageGlobalCatalog) return actions;
+    const canDelete = item.lifecycleState === 'DRAFT'
+      && !item.currentVersionId
+      && !item.productionVersionId;
+    return [...actions, {
+      key: 'edit-evaluator',
+      label: 'Редактировать',
+      icon: <Pencil size={16} />,
+      onClick: () => { void select(item); },
+    }, {
+      key: 'create-evaluator',
+      label: 'Новая проверка',
+      icon: <Plus size={16} />,
+      onClick: openCreatePanel,
+    }, {
+      key: 'delete-evaluator',
+      label: 'Удалить',
+      icon: <Trash2 size={16} />,
+      onClick: () => { void deleteEvaluator(item); },
+      variant: 'danger',
+      disabled: !canDelete || Boolean(processingEvaluatorCode),
+    }];
+  }, [
+    canManageGlobalCatalog,
+    deleteEvaluator,
+    openCreatePanel,
+    processingEvaluatorCode,
+    select,
+  ]);
+
   return (
     <PushQualitySectionShell
       activeSection="evaluators"
@@ -445,13 +646,13 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       projectId={projectId}
       onProjectChange={changeProject}
       actions={canManageGlobalCatalog ? (
-        <Button
+        <PushButton
           appearance="primary"
-          icon={<Add20Regular />}
+          icon={<Plus />}
           onClick={() => setShowCreate(value => !value)}
         >
           Новая проверка
-        </Button>
+        </PushButton>
       ) : undefined}
     >
       <div className={styles.workspace}>
@@ -463,47 +664,47 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
               В проектах настраиваются только привязки профиля и справочники.
             </p>
             <div className={styles.globalCreateGrid}>
-              <Field label="Код">
-                <Input
+              <PushField label="Код">
+                <PushInput
                   value={createDraft.evaluatorCode}
                   onChange={(_, data) => setCreateDraft(value => ({
                     ...value,
                     evaluatorCode: data.value,
                   }))}
                 />
-              </Field>
-              <Field label="Группа каталога">
-                <Input
+              </PushField>
+              <PushField label="Группа каталога">
+                <PushInput
                   value={createDraft.familyCode}
                   onChange={(_, data) => setCreateDraft(value => ({
                     ...value,
                     familyCode: data.value,
                   }))}
                 />
-              </Field>
-              <Field label="Название">
-                <Input
+              </PushField>
+              <PushField label="Название">
+                <PushInput
                   value={createDraft.label}
                   onChange={(_, data) => setCreateDraft(value => ({
                     ...value,
                     label: data.value,
                   }))}
                 />
-              </Field>
-              <Field label="Описание">
-                <Textarea
+              </PushField>
+              <PushField label="Описание">
+                <PushTextarea
                   value={createDraft.description}
                   onChange={(_, data) => setCreateDraft(value => ({
                     ...value,
                     description: data.value,
                   }))}
                 />
-              </Field>
+              </PushField>
             </div>
             {createError && <p className={styles.globalError}>{createError}</p>}
             <div className={styles.globalCreateActions}>
-              <Button onClick={() => setShowCreate(false)}>Отмена</Button>
-              <Button
+              <PushButton onClick={() => setShowCreate(false)}>Отмена</PushButton>
+              <PushButton
                 appearance="primary"
                 disabled={createBusy
                   || !createDraft.label.trim()
@@ -511,7 +712,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
                 onClick={() => void create()}
               >
                 {createBusy ? 'Создаём…' : 'Создать'}
-              </Button>
+              </PushButton>
             </div>
           </section>
         )}
@@ -522,6 +723,16 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
             aria-label="Список проверок"
             data-evaluator-library-area="catalog"
           >
+            {catalogActionError && (
+              <PushFeedbackBanner intent="error" title="Действие не выполнено">
+                {catalogActionError}
+              </PushFeedbackBanner>
+            )}
+            {catalogActionNotice && (
+              <PushFeedbackBanner intent="success" title="Операция завершена">
+                {catalogActionNotice}
+              </PushFeedbackBanner>
+            )}
             {catalog.isError && (
               <p className={styles.globalError}>
                 {pushErrorText(catalog.error, 'Не удалось загрузить каталог.')}
@@ -532,7 +743,12 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
               tableId="push-global-evaluator-catalog"
               className={styles.globalCatalogTable}
               data={items}
-              defaultColumns={evaluatorColumns}
+              sortState={sortState}
+              onSort={handleSort}
+              defaultColumns={useMemo(
+                () => evaluatorColumns(projectId, item => { void select(item); }),
+                [projectId, select],
+              )}
               configurable
               getItemId={item => item.evaluatorCode}
               selectedIds={selectedIds}
@@ -541,9 +757,12 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
               onSelectIds={setSelectedIds}
               isAllSelected={isAllSelected}
               isIndeterminate={isIndeterminate}
-              onRowClick={select}
+              onRowClick={item => { void select(item); }}
               getAdditionalContextMenuItems={getEvaluatorContextMenuItems}
               detailingIds={selectedCode ? new Set([selectedCode]) : undefined}
+              processingIds={processingEvaluatorCode
+                ? new Set([processingEvaluatorCode])
+                : undefined}
               isLoading={catalog.isLoading}
               emptyMessage={query || activeFilters > 0
                 ? 'Проверки по заданным параметрам не найдены.'
@@ -557,7 +776,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
                       aria-label="Поиск проверок"
                       placeholder="Поиск на текущей странице..."
                       value={query}
-                      onChange={event => setQuery(event.target.value)}
+                      onChange={setQuery}
                     />
                     <FilterButton
                       tooltip={activeFilters > 0
@@ -578,8 +797,8 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
                   <TableToolbarButton
                     type="button"
                     icon={catalog.isFetching
-                      ? <Spinner size="tiny" />
-                      : <ArrowClockwise20Regular />}
+                      ? <PushSpinner size="tiny" />
+                      : <RefreshCw />}
                     tooltip="Обновить"
                     aria-label="Обновить каталог проверок"
                     disabled={catalog.isFetching}
@@ -623,120 +842,27 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
             />
           </section>
 
-          <AppDetailsDrawer
+          <PushEvaluatorDetailsDrawer
             open={Boolean(selectedCode)}
-            onOpenChange={open => { if (!open) closeDetail(); }}
-            title={(
-              <div className={styles.evaluatorDrawerTitle}>
-                <Text
-                  className={styles.peekTitle}
-                  title={selected?.label ?? selectedCode}
-                  weight="semibold"
-                >
-                  {selected?.label ?? selectedCode}
-                </Text>
-                {selected && (
-                  <dl
-                    className={styles.evaluatorHeaderParameters}
-                    aria-label="Параметры проверки"
-                  >
-                    <dt>Код</dt>
-                    <dd>{selected.evaluatorCode}</dd>
-                    <dt>Состояние</dt>
-                    <dd>{lifecycleLabel(selected.lifecycleState)}</dd>
-                  </dl>
-                )}
-              </div>
-            )}
-            ariaLabel={selected?.label || selectedCode || 'Описание проверки'}
-            size="large"
-            modalType="non-modal"
+            evaluator={selected}
+            evaluatorCode={selectedCode}
+            evaluatorVersionId={selectedVersionId}
+            canManageGlobalCatalog={canManageGlobalCatalog}
+            loading={catalog.isLoading}
             restoreFocusTarget={restoreSelectedRowFocus}
-            suppressRestoreFocusRingOnEscape
-            variant="peek"
-            headerClassName={styles.evaluatorDrawerHeader}
-            drawerClassName={styles.evaluatorWorkspaceDrawer}
-            expanded={peekExpanded}
-            headerActions={(
-              <>
-                <Button
-                  appearance="subtle"
-                  icon={<ArrowUp20Regular />}
-                  aria-label="Предыдущая проверка (K)"
-                  title="Предыдущая проверка (K)"
-                  disabled={selectedIndex <= 0}
-                  onClick={() => selectByIndex(selectedIndex - 1)}
-                />
-                <Button
-                  appearance="subtle"
-                  icon={<ArrowDown20Regular />}
-                  aria-label="Следующая проверка (J)"
-                  title="Следующая проверка (J)"
-                  disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
-                  onClick={() => selectByIndex(selectedIndex + 1)}
-                />
-                <Button
-                  appearance="subtle"
-                  icon={peekExpanded
-                    ? <FullScreenMinimize20Regular />
-                    : <FullScreenMaximize20Regular />}
-                  aria-label={peekExpanded ? 'Свернуть панель' : 'Развернуть панель'}
-                  title={peekExpanded ? 'Свернуть панель' : 'Развернуть панель'}
-                  onClick={() => setPeekExpanded(value => !value)}
-                />
-              </>
-            )}
-          >
-            <section
-              className={styles.drawerContent}
-              aria-label="Редактор выбранной проверки"
-              data-evaluator-library-area="editor"
-            >
-              {catalog.isLoading && <Spinner label="Загружаем проверку…" />}
-              {selected && canManageGlobalCatalog && (
-                <PushGlobalEvaluatorEditor
-                  evaluatorCode={selected.evaluatorCode}
-                  evaluatorVersionId={selectedVersionId}
-                  onEvaluatorVersionChange={versionId => {
-                    if (versionId !== selectedVersionId) {
-                      replace(selectedHref(
-                        projectId,
-                        selected.evaluatorCode,
-                        versionId,
-                      ));
-                    }
-                  }}
-                  onEvaluatorChanged={() => {
-                    void queryClient.invalidateQueries({
-                      queryKey: ['push-quality', 'global-evaluator-catalog'],
-                    });
-                  }}
-                />
-              )}
-              {selected && !canManageGlobalCatalog && (
-                <section className={styles.globalCatalogReadOnly}>
-                  <h2>{selected.label}</h2>
-                  <code>{selected.evaluatorCode}</code>
-                  <p>{selected.description}</p>
-                  <dl>
-                    <div><dt>Группа</dt><dd>{selected.familyCode}</dd></div>
-                    <div><dt>Состояние</dt><dd>{selected.lifecycleState}</dd></div>
-                    <div><dt>Ревизия</dt><dd>{selected.definitionRevision}</dd></div>
-                  </dl>
-                  <p>
-                    Редактирование глобального каталога доступно только
-                    администратору. В профиле проекта можно выбрать точную версию,
-                    группу оценки, вес, формулу и справочники.
-                  </p>
-                </section>
-              )}
-              {!catalog.isLoading && selectedCode && !selected && (
-                <p className={styles.globalError} role="alert">
-                  Выбранная проверка не найдена в глобальном каталоге.
-                </p>
-              )}
-            </section>
-          </AppDetailsDrawer>
+            onClose={closeDetail}
+            previous={{
+              disabled: selectedIndex <= 0,
+              onClick: () => selectByIndex(selectedIndex - 1),
+            }}
+            next={{
+              disabled: selectedIndex < 0 || selectedIndex >= items.length - 1,
+              onClick: () => selectByIndex(selectedIndex + 1),
+            }}
+            onEvaluatorVersionChange={changeEvaluatorVersion}
+            onEvaluatorChanged={handleEvaluatorChanged}
+            onDirtyChange={setDetailDirty}
+          />
         </div>
       </div>
     </PushQualitySectionShell>

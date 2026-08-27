@@ -1,0 +1,257 @@
+.section {
+  min-width: 0;
+  padding: 24px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.sectionHeading {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.sectionHeading h2,
+.lane h3 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.sectionHeading p {
+  max-width: 72ch;
+  margin: 5px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.excludedNotice {
+  margin: -6px 0 16px;
+  padding: 8px 10px;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 6px;
+  background: hsl(var(--muted));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.lanes {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+  gap: 20px;
+}
+
+.lane {
+  min-width: 0;
+}
+
+.lane > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.lane > header > span {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+
+.segments {
+  display: grid;
+  gap: 14px;
+}
+
+.segment {
+  min-width: 0;
+}
+
+.segmentHeader {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.segmentHeader h4 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.segmentHeader code {
+  overflow: hidden;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableScroll {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+}
+
+.tableScroll table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableScroll th,
+.tableScroll td {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tableScroll th {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  font-weight: 500;
+}
+
+.tableScroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableScroll tbody tr[data-selected='true'] td {
+  background: hsl(var(--accent));
+}
+
+.tableScroll td:first-child span,
+.tableScroll td:first-child code {
+  display: block;
+}
+
+.selectedRun {
+  display: block;
+  color: hsl(var(--primary));
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .tableScroll tbody tr[data-selected='true'] td {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.tableScroll td:first-child code {
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+
+.truthList {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  background: hsl(var(--border-subtle));
+  list-style: none;
+}
+
+.truthList li {
+  min-width: 0;
+  padding: 12px;
+  background: hsl(var(--background));
+}
+
+.truthHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.truthHeader a {
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.truthHeader a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.truthHeader a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.truthList dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.truthList dl > div {
+  min-width: 0;
+}
+
+.truthList dt {
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+
+.truthList dd {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: 0;
+  padding: 20px;
+  color: hsl(var(--muted-foreground));
+  border: 1px dashed hsl(var(--border-subtle));
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .lanes {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .section {
+    padding: 20px 16px;
+  }
+
+  .truthList dl {
+    grid-template-columns: 1fr 1fr;
+  }
+}

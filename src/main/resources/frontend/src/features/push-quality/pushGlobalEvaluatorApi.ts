@@ -4,12 +4,11 @@ import type {
   CreatePushGlobalEvaluatorRequestV1,
   CreatePushGlobalEvaluatorVersionRequestV1,
   MovePushGlobalEvaluatorLabelRequestV1,
-  PreviewPushGlobalEvaluatorRequestV1,
   PushGlobalEvaluatorVersionLabelV1,
   PushGlobalEvaluatorCatalogV1,
   PushGlobalEvaluatorDetailV1,
-  PushGlobalEvaluatorPreviewV1,
   PushGlobalEvaluatorVersionV1,
+  UpdatePushGlobalEvaluatorRequestV1,
 } from './pushQualityAuditApiContract.generated';
 
 export type {
@@ -21,15 +20,20 @@ export type {
   PushGlobalEvaluatorDetailV1,
   PushGlobalEvaluatorExampleV1,
   PushEvaluatorNumericRubricV1,
-  PushGlobalEvaluatorPreviewV1,
   PushGlobalEvaluatorRendererConfigurationV1,
   PushGlobalEvaluatorVersionSummaryV1,
   PushGlobalEvaluatorVersionV1,
+  UpdatePushGlobalEvaluatorRequestV1,
 } from './pushQualityAuditApiContract.generated';
 
 export type PushGlobalEvaluatorEnvelope<T> = {
   resource: T;
   etag: string;
+};
+
+export type DeletePushGlobalEvaluatorResponseV1 = {
+  evaluatorCode: string;
+  deleted: boolean;
 };
 
 const BASE = '/api/v1/push-evaluators';
@@ -120,6 +124,28 @@ export const getGlobalPushEvaluator = async (
   };
 };
 
+export const updateGlobalPushEvaluator = async (
+  evaluatorCode: string,
+  etag: string,
+  body: UpdatePushGlobalEvaluatorRequestV1,
+): Promise<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1>> => {
+  const response = await request<PushGlobalEvaluatorDetailV1>(
+    codePath(evaluatorCode),
+    {
+      method: 'PUT',
+      headers: { 'If-Match': etag },
+      body: JSON.stringify(body),
+    },
+  );
+  return {
+    resource: response.data,
+    etag: response.etag ?? fallbackEtag(
+      evaluatorCode,
+      response.data.definition.definitionRevision,
+    ),
+  };
+};
+
 export const getGlobalPushEvaluatorVersion = async (
   evaluatorCode: string,
   versionId: string,
@@ -135,24 +161,6 @@ export const getGlobalPushEvaluatorVersion = async (
     ),
   };
 };
-
-export const previewGlobalPushEvaluator = (
-  evaluatorCode: string,
-  body: PreviewPushGlobalEvaluatorRequestV1,
-): Promise<PushGlobalEvaluatorPreviewV1> => getPreview(
-  `${codePath(evaluatorCode)}/preview`,
-  body,
-);
-
-const getPreview = async (
-  path: string,
-  body: PreviewPushGlobalEvaluatorRequestV1,
-): Promise<PushGlobalEvaluatorPreviewV1> => (
-  await request<PushGlobalEvaluatorPreviewV1>(path, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-).data;
 
 export const createGlobalPushEvaluator = async (
   body: CreatePushGlobalEvaluatorRequestV1,
@@ -171,6 +179,19 @@ export const createGlobalPushEvaluator = async (
     ),
   };
 };
+
+export const deleteGlobalPushEvaluator = async (
+  evaluatorCode: string,
+  etag: string,
+): Promise<DeletePushGlobalEvaluatorResponseV1> => (
+  await request<DeletePushGlobalEvaluatorResponseV1>(
+    codePath(evaluatorCode),
+    {
+      method: 'DELETE',
+      headers: { 'If-Match': etag },
+    },
+  )
+).data;
 
 export const createGlobalPushEvaluatorVersion = async (
   evaluatorCode: string,

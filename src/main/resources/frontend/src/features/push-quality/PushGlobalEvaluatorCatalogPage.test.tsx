@@ -12,7 +12,7 @@ import type {
 const mocks = vi.hoisted(() => ({
   detail: vi.fn(),
   version: vi.fn(),
-  preview: vi.fn(),
+  update: vi.fn(),
   createVersion: vi.fn(),
   moveLabel: vi.fn(),
   activate: vi.fn(),
@@ -21,11 +21,30 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./pushGlobalEvaluatorApi', () => ({
   getGlobalPushEvaluator: mocks.detail,
   getGlobalPushEvaluatorVersion: mocks.version,
-  previewGlobalPushEvaluator: mocks.preview,
+  updateGlobalPushEvaluator: mocks.update,
   createGlobalPushEvaluatorVersion: mocks.createVersion,
   moveGlobalPushEvaluatorLabel: mocks.moveLabel,
   activateGlobalPushEvaluator: mocks.activate,
   createGlobalPushEvaluatorIdempotencyKey: (operation: string) => `test-${operation}`,
+}));
+
+vi.mock('./PushEvaluatorInstructionEditor', () => ({
+  PushEvaluatorInstructionEditor: ({
+    value,
+    readOnly,
+    onChange,
+  }: {
+    value: string;
+    readOnly?: boolean;
+    onChange: (value: string) => void;
+  }) => (
+    <textarea
+      aria-label="Инструкция"
+      value={value}
+      readOnly={readOnly}
+      onChange={event => onChange(event.target.value)}
+    />
+  ),
 }));
 
 const timestamp = '2026-08-10T12:00:00Z';
@@ -77,6 +96,7 @@ const content = (objective: string): PushGlobalEvaluatorContentV1 => ({
   ],
   rendererConfiguration: {
     configurationVersion: 'push-evaluator-template-renderer-configuration-v1',
+    additionalInstructions: null,
     promptTemplate: [
       '{{evaluatorCode}}',
       '{{objective}}',
@@ -104,6 +124,43 @@ const content = (objective: string): PushGlobalEvaluatorContentV1 => ({
     anchorTemplate: null,
   },
 });
+
+const legacyLiteralNumericContent = (
+  objective: string,
+): PushGlobalEvaluatorContentV1 => {
+  const base = content(objective);
+  return {
+    ...base,
+    contentVersion: 'push-evaluator-template-content-v3',
+    violationCriteria: [],
+    compliantCriteria: [],
+    examples: [
+      { ...base.examples[0], kind: 'GOOD', expectedOutcome: null,
+        expectedReasonCodes: [], expectedScore: 1, expectedReason: 'Соответствует.' },
+      { ...base.examples[1], kind: 'BAD', expectedOutcome: null,
+        expectedReasonCodes: [], expectedScore: 0, expectedReason: 'Не соответствует.' },
+      { ...base.examples[2], kind: 'BOUNDARY', expectedOutcome: null,
+        expectedReasonCodes: [], expectedScore: 0.5, expectedReason: 'Пограничный случай.' },
+    ],
+    rendererConfiguration: {
+      ...base.rendererConfiguration!,
+      configurationVersion: 'push-evaluator-template-renderer-configuration-v2',
+      promptTemplate: 'ЦЕЛЬНАЯ ИНСТРУКЦИЯ БЕЗ PLACEHOLDERS.',
+      anchorTemplate: '{{value}} — {{label}}: {{description}}',
+    },
+    numericRubric: {
+      rubricVersion: 'push-evaluator-numeric-rubric-v1',
+      judgeRole: 'Эксперт.',
+      metricDefinition: objective,
+      allowedInputs: ['title', 'description'],
+      procedure: ['Сопоставьте текст с критерием.'],
+      highScoreCriteria: ['Критерий выполнен.'],
+      lowScoreCriteria: ['Критерий не выполнен.'],
+      reasonPolicy: 'Одно русское предложение.',
+      evidencePolicy: 'Точная цитата при снижении.',
+    },
+  };
+};
 
 const definition = (evaluatorCode: string, versionId: string) => ({
   evaluatorCode,
@@ -146,6 +203,7 @@ const version = (
     versionNumber?: number;
     current?: boolean;
     production?: boolean;
+    numericLegacy?: boolean;
   } = {},
 ): PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1> => ({
   etag: `"push-global-evaluator-${evaluatorCode}-1"`,
@@ -160,12 +218,38 @@ const version = (
     versionId,
     version: options.versionNumber ?? 1,
     baseVersionId: null,
-    content: content(`Цель ${evaluatorCode}`),
+    content: options.numericLegacy
+      ? legacyLiteralNumericContent(`Цель ${evaluatorCode}`)
+      : content(`Цель ${evaluatorCode}`),
     compiledPrompt: `Compiled ${evaluatorCode}`,
     contentDigest: 'a'.repeat(64),
     promptDigest: 'b'.repeat(64),
     modelConfiguration: { temperature: 0, maxOutputTokens: 512 },
-    runtimeConfiguration: {
+    runtimeConfiguration: options.numericLegacy ? {
+      configurationVersion: 'push-configurable-evaluator-runtime-v2',
+      mechanism: 'LLM',
+      inputs: [
+        { name: 'title', source: 'TITLE', required: true },
+        { name: 'description', source: 'DESCRIPTION', required: true },
+      ],
+      output: {
+        schemaVersion: 'configurable-evaluator-score-v2',
+        allowedOutcomes: [],
+        evidenceRequired: true,
+        scoreScale: {
+          scaleVersion: 'push-evaluator-score-scale-v2',
+          direction: 'HIGHER_IS_BETTER',
+          mode: 'CONTINUOUS',
+          allowedValues: [],
+          anchors: [
+            { value: 0, label: 'Нет', description: 'Не соответствует.' },
+            { value: 0.5, label: 'Частично', description: 'Погранично.' },
+            { value: 1, label: 'Да', description: 'Соответствует.' },
+          ],
+        },
+      },
+      failureAction: 'MARK_FAILED',
+    } : {
       configurationVersion: 'push-configurable-evaluator-runtime-v1',
       mechanism: 'LLM',
       inputs: [
@@ -192,6 +276,9 @@ const renderEditor = (
   evaluatorVersionId = '10000000-0000-4000-8000-000000000001',
   callbacks: {
     onEvaluatorVersionChange?: (versionId: string) => void;
+    onSelectedVersionSummaryChange?: (
+      version: PushGlobalEvaluatorDetailV1['versions'][number] | null,
+    ) => void;
     onDirtyChange?: (dirty: boolean) => void;
     onEvaluatorChanged?: () => void;
   } = {},
@@ -224,25 +311,36 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
       if (versionId !== expected) throw new Error('version belongs to another template');
       return version(evaluatorCode, versionId);
     });
-    mocks.preview.mockImplementation(async (_code: string, request: {
-      content: PushGlobalEvaluatorContentV1;
-      runtimeConfiguration: PushGlobalEvaluatorVersionV1['runtimeConfiguration'];
-    }) => ({
-      contractVersion: 'push-global-evaluator-contract-v1',
-      content: request.content,
-      compiledPrompt: `Preview: ${request.content.objective}`,
-      contentDigest: 'c'.repeat(64),
-      promptDigest: 'd'.repeat(64),
-      lintIssues: [],
-    }));
+    mocks.update.mockImplementation(async (
+      evaluatorCode: string,
+      _etag: string,
+      body: { label: string; description: string },
+    ) => {
+      const updated = detail(
+        evaluatorCode,
+        evaluatorCode === 'CHECK_A'
+          ? '10000000-0000-4000-8000-000000000001'
+          : '20000000-0000-4000-8000-000000000002',
+      );
+      updated.resource.definition = {
+        ...updated.resource.definition,
+        ...body,
+        definitionRevision: 2,
+      };
+      updated.etag = `"push-global-evaluator-${evaluatorCode}-2"`;
+      return updated;
+    });
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('не запрашивает versionId предыдущего шаблона при смене координат редактора', async () => {
     const view = renderEditor();
 
-    await screen.findByDisplayValue('Цель CHECK_A');
+    await screen.findByLabelText('Инструкция');
     view.rerender(
       <>
         <ConfirmationDialogHost />
@@ -253,7 +351,7 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
       </>,
     );
 
-    await screen.findByDisplayValue('Цель CHECK_B');
+    await screen.findByDisplayValue('Compiled CHECK_B');
     expect(mocks.version).toHaveBeenCalledWith(
       'CHECK_B',
       '20000000-0000-4000-8000-000000000002',
@@ -272,7 +370,7 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
       '90000000-0000-4000-8000-000000000009',
       { onEvaluatorVersionChange },
     );
-    await screen.findByDisplayValue('Цель CHECK_A');
+    await screen.findByDisplayValue('Compiled CHECK_A');
 
     await waitFor(() => expect(onEvaluatorVersionChange).toHaveBeenCalledWith(
       '10000000-0000-4000-8000-000000000001',
@@ -285,16 +383,69 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
     expect(screen.queryByText('CHECK_B', { exact: true })).toBeNull();
   });
 
-  it('показывает точный UUID и digest выбранной глобальной версии', async () => {
+  it('передаёт выбранный номер версии в заголовок панели', async () => {
+    const onSelectedVersionSummaryChange = vi.fn();
+    renderEditor(
+      'CHECK_A',
+      '10000000-0000-4000-8000-000000000001',
+      { onSelectedVersionSummaryChange },
+    );
+
+    await screen.findByDisplayValue('Compiled CHECK_A');
+    await waitFor(() => expect(onSelectedVersionSummaryChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        versionId: '10000000-0000-4000-8000-000000000001',
+        version: 1,
+      }),
+    ));
+  });
+
+  it('скрывает служебные идентификаторы и ревизию выбранной версии', async () => {
     const versionId = '10000000-0000-4000-8000-000000000001';
     renderEditor('CHECK_A', versionId);
 
-    await screen.findByDisplayValue('Цель CHECK_A');
-    const identity = screen.getByRole('group', {
+    await screen.findByDisplayValue('Compiled CHECK_A');
+    expect(screen.queryByRole('group', {
       name: 'Идентификаторы глобальной версии',
-    });
-    expect(identity.textContent).toContain(versionId);
-    expect(identity.textContent).toContain('b'.repeat(64));
+    })).toBeNull();
+    expect(screen.queryByText('UUID версии')).toBeNull();
+    expect(screen.queryByText('Хеш промпта')).toBeNull();
+    expect(screen.queryByText(/ревизия\s+\d+/u)).toBeNull();
+    expect(document.body.textContent).not.toContain(versionId);
+    expect(document.body.textContent).not.toContain('b'.repeat(64));
+  });
+
+  it('редактирует и отдельно сохраняет название и описание проверки', async () => {
+    renderEditor();
+
+    const name = await screen.findByRole('textbox', { name: 'Название' });
+    const description = screen.getByRole('textbox', { name: 'Описание' });
+
+    expect((name as HTMLInputElement).value).toBe('Шаблон CHECK_A');
+    expect((description as HTMLTextAreaElement).value).toBe('Описание CHECK_A');
+    expect((name as HTMLInputElement).readOnly).toBe(false);
+    expect((description as HTMLTextAreaElement).readOnly).toBe(false);
+    expect(screen.getByRole('region', { name: 'Название и описание' })).toBeTruthy();
+
+    const save = screen.getByRole('button', { name: 'Сохранить сведения' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: '  Новое название  ' } });
+    fireEvent.change(description, { target: { value: '  Новое описание  ' } });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(save);
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      'CHECK_A',
+      '"push-global-evaluator-CHECK_A-1"',
+      {
+        label: 'Новое название',
+        description: 'Новое описание',
+      },
+    ));
+    expect(await screen.findByDisplayValue('Новое название')).toBeTruthy();
+    expect(screen.getByDisplayValue('Новое описание')).toBeTruthy();
+    expect(screen.getByText('Название и описание сохранены.')).toBeTruthy();
+    expect((save as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('не теряет изменённый шаблон при выборе исторической версии', async () => {
@@ -324,52 +475,66 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
     ));
 
     renderEditor('CHECK_A', currentId);
-    const objective = await screen.findByDisplayValue('Цель CHECK_A');
-    fireEvent.change(objective, { target: { value: 'Несохранённая цель' } });
+    const instruction = await screen.findByDisplayValue('Compiled CHECK_A');
+    fireEvent.change(instruction, {
+      target: { value: 'Несохранённая инструкция' },
+    });
 
     fireEvent.change(screen.getByLabelText('Версия'), {
       target: { value: historicalId },
     });
-    expect(await screen.findByRole('alertdialog', { name: 'Закрыть без сохранения?' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Сменить версию без сохранения?' }))
       .toBeTruthy();
-    expect(screen.getByDisplayValue('Несохранённая цель')).toBeTruthy();
+    expect(screen.getByDisplayValue('Несохранённая инструкция')).toBeTruthy();
     expect(mocks.version).not.toHaveBeenCalledWith(
       'CHECK_A',
       historicalId,
     );
   });
 
-  it('переводит категориальный шаблон в числовую rubric v3 и строит точный preview', async () => {
+  it('переводит категориальный шаблон в числовую rubric v3 с единой инструкцией', async () => {
     renderEditor();
-    await screen.findByDisplayValue('Цель CHECK_A');
+    await screen.findByDisplayValue('Compiled CHECK_A');
 
     fireEvent.click(screen.getByRole('button', { name: 'Перевести в числовую рубрику' }));
-    expect(screen.getByRole('heading', { name: 'Числовая рубрика judge' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Шкала и якоря' })).toBeTruthy();
-    expect((screen.getByLabelText('Режим шкалы') as HTMLSelectElement).value)
-      .toBe('CONTINUOUS');
-    expect(screen.getAllByLabelText(/Значение якоря/u)).toHaveLength(5);
+    expect(screen.queryByText(
+      'Единая инструкция готова к редактированию',
+    )).toBeNull();
+    expect((screen.getByLabelText('Инструкция') as HTMLTextAreaElement).value)
+      .toBe('Compiled CHECK_A');
+    expect(screen.queryByLabelText(
+      'Дополнительные специализированные инструкции',
+    )).toBeNull();
+    expect(screen.queryByText('Дополнительные параметры')).toBeNull();
+    expect(screen.queryByLabelText('Цель проверки')).toBeNull();
+    expect(screen.queryByLabelText('Когда применять')).toBeNull();
+    expect(screen.queryByLabelText('Точное определение метрики')).toBeNull();
+    expect(screen.queryByLabelText('Режим шкалы')).toBeNull();
+    expect(screen.queryByLabelText('Разрешённые исключения')).toBeNull();
+    expect(screen.queryByText('Контекст и границы')).toBeNull();
+    expect(screen.queryByText('Примеры решений')).toBeNull();
+    expect(screen.queryByText('Структура промпта')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Точное определение метрики'), {
-      target: { value: 'Измерь релевантность текста цели сообщения.' },
+    fireEvent.change(screen.getByLabelText('Инструкция'), {
+      target: {
+        value: '\n# Проверка релевантности\n\n'
+          + 'Сверьте сообщение с {{reference:LEGAL_REFERENCE}} '
+          + 'и {{reference:PRODUCT_CATALOG}}.\n',
+      },
     });
-    fireEvent.change(screen.getByLabelText('Разрешённые исключения'), {
-      target: { value: 'Солёненького без явного алкоголя — соответствие.' },
-    });
-    fireEvent.change(screen.getByLabelText('Типы проектных справочников'), {
-      target: { value: 'LEGAL_REFERENCE\nPRODUCT_CATALOG' },
-    });
-    fireEvent.change(screen.getByLabelText('Пустой список'), {
-      target: { value: '— Пусто.' },
-    });
-    expect(screen.queryByLabelText('Ожидаемый результат')).toBeNull();
-    expect(screen.getAllByLabelText('Ожидаемый score').map(input => (
-      (input as HTMLInputElement).value
-    ))).toEqual(['1', '0', '0.5']);
-    fireEvent.click(screen.getByRole('button', { name: 'Preview и lint' }));
+    expect(screen.queryByRole('button', { name: 'Проверить инструкцию' }))
+      .toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Запрос к модели' }))
+      .toBeNull();
+    expect(screen.queryByText('1. Инструкция проверки')).toBeNull();
+    expect(screen.queryByText(
+      '2. Сообщение пользователя — данные и справочники',
+    )).toBeNull();
+    expect(screen.queryByText('Какие данные получит модель')).toBeNull();
 
-    await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
-    expect(mocks.preview.mock.calls[0][1]).toMatchObject({
+    fireEvent.click(screen.getByRole('button', { name: 'Создать версию' }));
+    await waitFor(() => expect(mocks.createVersion).toHaveBeenCalledTimes(1));
+    expect(mocks.createVersion.mock.calls[0][3]).toMatchObject({
       runtimeConfiguration: {
         configurationVersion: 'push-configurable-evaluator-runtime-v2',
         output: {
@@ -382,13 +547,22 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
         },
       },
       content: {
-      exceptions: ['Солёненького без явного алкоголя — соответствие.'],
+      objective: 'Цель CHECK_A',
+      exceptions: [],
       requiredReferenceTypes: ['LEGAL_REFERENCE', 'PRODUCT_CATALOG'],
       contentVersion: 'push-evaluator-template-content-v3',
       numericRubric: {
-        metricDefinition: 'Измерь релевантность текста цели сообщения.',
+        metricDefinition: 'Цель CHECK_A',
       },
-      rendererConfiguration: { emptyListText: '— Пусто.' },
+      rendererConfiguration: {
+        configurationVersion:
+          'push-evaluator-template-renderer-configuration-v3',
+        emptyListText: '— Нет.',
+        additionalInstructions: '\n# Проверка релевантности\n\n'
+          + 'Сверьте сообщение с {{reference:LEGAL_REFERENCE}} '
+          + 'и {{reference:PRODUCT_CATALOG}}.\n',
+        promptTemplate: '{{additionalInstructions}}',
+      },
       examples: [
         { kind: 'GOOD', expectedOutcome: null, expectedScore: 1 },
         { kind: 'BAD', expectedOutcome: null, expectedScore: 0 },
@@ -396,9 +570,137 @@ describe('PushGlobalEvaluatorCatalogPage', () => {
       ],
       },
     });
-    expect(await screen.findByText('Preview построен, ошибок lint нет.')).toBeTruthy();
-    expect(screen.getAllByText('Preview: Цель CHECK_A', { exact: true }))
-      .toHaveLength(2);
-    expect(screen.getByText('Изменения относительно v1')).toBeTruthy();
+  });
+
+  it('переносит исторический literal-промпт в единую инструкцию без потери текста', async () => {
+    mocks.version.mockResolvedValue(version(
+      'CHECK_A',
+      '10000000-0000-4000-8000-000000000001',
+      { numericLegacy: true },
+    ));
+    renderEditor();
+
+    await screen.findByLabelText('Инструкция');
+    expect(screen.getByText('Исторический формат настройки')).toBeTruthy();
+    expect((screen.getByLabelText('Инструкция') as HTMLTextAreaElement).value)
+      .toBe('Compiled CHECK_A');
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Перейти на единую инструкцию',
+    }));
+
+    expect(screen.queryByText(
+      'Единая инструкция готова к редактированию',
+    )).toBeNull();
+    expect((screen.getByLabelText('Инструкция') as HTMLTextAreaElement).value)
+      .toBe('Compiled CHECK_A');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Создать версию' }));
+    await waitFor(() => expect(mocks.createVersion).toHaveBeenCalledTimes(1));
+    expect(mocks.createVersion.mock.calls[0][3]).toMatchObject({
+      content: {
+        objective: 'Цель CHECK_A',
+        applicability: ['APPLICABLE'],
+        exclusions: ['Не додумывать факты.'],
+        examples: [
+          { kind: 'GOOD', expectedScore: 1 },
+          { kind: 'BAD', expectedScore: 0 },
+          { kind: 'BOUNDARY', expectedScore: 0.5 },
+        ],
+        numericRubric: {
+          judgeRole: 'Эксперт.',
+          metricDefinition: 'Цель CHECK_A',
+          procedure: ['Сопоставьте текст с критерием.'],
+        },
+        rendererConfiguration: {
+          configurationVersion:
+            'push-evaluator-template-renderer-configuration-v3',
+          additionalInstructions:
+            'Compiled CHECK_A',
+          promptTemplate: '{{additionalInstructions}}',
+        },
+      },
+    });
+  });
+
+  it('требует явного перехода на единую инструкцию для старого renderer v3', async () => {
+    const broken = version(
+      'CHECK_A',
+      '10000000-0000-4000-8000-000000000001',
+      { numericLegacy: true },
+    );
+    broken.resource.content.rendererConfiguration!.configurationVersion =
+      'push-evaluator-template-renderer-configuration-v3';
+    mocks.version.mockResolvedValue(broken);
+
+    renderEditor();
+
+    expect(await screen.findByText(
+      'Исторический формат настройки',
+    )).toBeTruthy();
+    expect(screen.queryByRole('button', {
+      name: 'Проверить инструкцию',
+    })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Запрос к модели' }))
+      .toBeNull();
+    expect(screen.queryByText(
+      'Единая инструкция готова к редактированию',
+    )).toBeNull();
+  });
+
+  it('не создаёт отдельный preview после изменения авторитетной инструкции', async () => {
+    renderEditor();
+    await screen.findByDisplayValue('Compiled CHECK_A');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Перевести в числовую рубрику' }));
+    fireEvent.change(screen.getByLabelText('Инструкция'), {
+      target: { value: 'Новая единая инструкция' },
+    });
+
+    expect((screen.getByLabelText('Инструкция') as HTMLTextAreaElement).value)
+      .toBe('Новая единая инструкция');
+    expect(screen.queryByRole('heading', { name: 'Запрос к модели' }))
+      .toBeNull();
+    expect(screen.queryByText('Предпросмотр инструкции устарел')).toBeNull();
+  });
+
+  it('не называет literal-промпт исторической версии результатом полей конструктора', async () => {
+    const currentId = '10000000-0000-4000-8000-000000000012';
+    const historicalId = '10000000-0000-4000-8000-000000000010';
+    const evaluatorDetail = detail('CHECK_A', currentId);
+    evaluatorDetail.resource.versions = [
+      { ...evaluatorDetail.resource.versions[0], version: 12 },
+      {
+        ...evaluatorDetail.resource.versions[0],
+        versionId: historicalId,
+        version: 10,
+        current: false,
+        production: false,
+      },
+    ];
+    mocks.detail.mockResolvedValue(evaluatorDetail);
+    mocks.version.mockImplementation(async (_code: string, versionId: string) => (
+      versionId === historicalId
+        ? version('CHECK_A', historicalId, {
+          versionNumber: 10,
+          current: false,
+          production: false,
+          numericLegacy: true,
+        })
+        : version('CHECK_A', currentId, { versionNumber: 12 })
+    ));
+
+    renderEditor('CHECK_A', historicalId);
+
+    expect(await screen.findByDisplayValue('Compiled CHECK_A')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Запрос к модели' }))
+      .toBeNull();
+    expect(screen.queryByText(
+      '1. Сохранённая инструкция исторической версии',
+    )).toBeNull();
+    expect(screen.queryByRole('button', {
+      name: 'Проверить инструкцию',
+    })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Открыть текущую v12' }))
+      .toHaveLength(1);
   });
 });

@@ -7,7 +7,6 @@ import type {
   PushProfileFamilySummary as GeneratedPushProfileFamily,
   PushProfileForm as GeneratedPushProfileForm,
   PushProfileOperationCode as GeneratedPushProfileOperationCode,
-  PushProfileScope as GeneratedPushProfileScope,
   PushScoreFormulaDefinition as GeneratedPushScoreFormulaDefinition,
   PushScoreFormulaPreview as GeneratedPushScoreFormulaPreview,
   PushScoreFormulaSnapshot as GeneratedPushScoreFormulaSnapshot,
@@ -31,7 +30,6 @@ export type PushProjectDictionaryType =
 
 export type PushProfileReferenceType = PushProjectDictionaryType;
 
-export type PushProfileScope = GeneratedPushProfileScope;
 export type PushProfileEvaluatorBinding = GeneratedPushProfileEvaluatorBinding;
 export type PushProfileForm = GeneratedPushProfileForm;
 export type PushScoreFormulaDefinition = GeneratedPushScoreFormulaDefinition;
@@ -57,6 +55,8 @@ export interface PushProjectDictionaryDraft {
   id: string;
   projectId: string;
   type: PushProjectDictionaryType;
+  displayName: string;
+  description: string;
   baseVersionId: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ABANDONED';
   revision: number;
@@ -72,6 +72,8 @@ export interface PushProjectDictionaryVersion {
   id: string;
   projectId: string;
   type: PushProjectDictionaryType;
+  displayName: string;
+  description: string;
   version: number;
   status: 'PUBLISHED' | 'RETIRED';
   entries: PushProjectDictionaryEntry[];
@@ -80,11 +82,23 @@ export interface PushProjectDictionaryVersion {
   publishedAt: string;
 }
 
+export interface PushProjectDictionaryEvaluatorUsage {
+  type: PushProjectDictionaryType;
+  evaluatorCode: string;
+  evaluatorLabel: string;
+  lifecycleState: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  versionId: string;
+  version: number;
+  current: boolean;
+  production: boolean;
+}
+
 export interface PushProjectDictionaryState {
   type: PushProjectDictionaryType;
   editor: 'CHIPS' | 'TWO_COLUMN_TABLE';
   draft: PushProjectDictionaryDraft | null;
   latestPublished: PushProjectDictionaryVersion | null;
+  evaluatorUsages: PushProjectDictionaryEvaluatorUsage[];
 }
 
 export type PushProfileEnvelope<T> = { resource: T; etag: string };
@@ -359,6 +373,8 @@ export const createPushProjectDictionaryDraft = async (
   projectId: string,
   type: PushProjectDictionaryType,
   baseVersionId: string | null,
+  displayName: string,
+  description: string,
   entries: PushProjectDictionaryEntry[],
   idempotencyKey: string,
 ): Promise<PushProfileEnvelope<PushProjectDictionaryDraft>> => {
@@ -367,7 +383,13 @@ export const createPushProjectDictionaryDraft = async (
     {
       method: 'POST',
       headers: idempotencyHeaders(idempotencyKey),
-      body: JSON.stringify({ type, baseVersionId, entries }),
+      body: JSON.stringify({
+        type,
+        baseVersionId,
+        displayName,
+        description,
+        entries,
+      }),
     },
   );
   return {
@@ -380,6 +402,8 @@ export const updatePushProjectDictionaryDraft = async (
   projectId: string,
   draftId: string,
   etag: string,
+  displayName: string,
+  description: string,
   entries: PushProjectDictionaryEntry[],
 ): Promise<PushProfileEnvelope<PushProjectDictionaryDraft>> => {
   const response = await request<PushProjectDictionaryDraft>(
@@ -387,13 +411,27 @@ export const updatePushProjectDictionaryDraft = async (
     {
       method: 'PATCH',
       headers: { 'If-Match': etag },
-      body: JSON.stringify({ entries }),
+      body: JSON.stringify({ displayName, description, entries }),
     },
   );
   return {
     resource: response.data,
     etag: response.etag ?? dictionaryEtag(response.data.revision),
   };
+};
+
+export const deletePushProjectDictionaryDraft = async (
+  projectId: string,
+  draftId: string,
+  etag: string,
+): Promise<void> => {
+  await request<void>(
+    `${profileBase(projectId)}/push-project-dictionary-drafts/${encodeURIComponent(draftId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'If-Match': etag },
+    },
+  );
 };
 
 export const publishPushProjectDictionaryDraft = async (

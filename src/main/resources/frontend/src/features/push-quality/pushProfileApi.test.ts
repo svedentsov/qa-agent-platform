@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createPushProfileDraft,
   createPushProfileVersionDraft,
+  createPushProjectDictionaryDraft,
+  deletePushProjectDictionaryDraft,
   previewPushProfileScoreFormula,
   publishPushProjectDictionaryDraft,
+  updatePushProjectDictionaryDraft,
   updatePushProfileDraft,
   type PushProfileDraft,
   type PushProfileForm,
@@ -28,13 +31,9 @@ const form = {
   name: 'Профиль проверок',
   description: null,
   preset: 'RECOMMENDED',
-  scope: {
-    campaignTypes: ['PROMO'], locales: ['ru-RU'], platforms: ['ANDROID'], providers: ['FCM'],
-  },
   allowances: {
     emojiAllowed: true, discountsAllowed: true, freeDeliveryAllowed: true, limitedUrgencyAllowed: false,
   },
-  evaluations: [],
   evaluatorBindings: [{
     evaluatorCode: 'TITLE_LENGTH',
     evaluatorVersionId: '40000000-0000-4000-8000-000000000001',
@@ -215,6 +214,108 @@ describe('push profile API v1', () => {
         headers: expect.objectContaining({
           'If-Match': '"push-project-dictionary-draft-7"',
           'Idempotency-Key': 'reference-publish-key',
+        }),
+      }),
+    );
+  });
+
+  it('abandons a mutable dictionary draft with the exact draft revision', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await deletePushProjectDictionaryDraft(
+      projectId,
+      draftId,
+      '"push-project-dictionary-draft-7"',
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/projects/${projectId}/push-project-dictionary-drafts/${draftId}`,
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({
+          'If-Match': '"push-project-dictionary-draft-7"',
+        }),
+      }),
+    );
+  });
+
+  it('sends authored dictionary presentation metadata on create and update', async () => {
+    const dictionaryDraft = {
+      id: draftId,
+      projectId,
+      type: 'EDITORIAL_LEXICON',
+      displayName: 'Редакторский словарь проекта',
+      description: 'Формулировки, настроенные владельцем проекта.',
+      baseVersionId: null,
+      status: 'DRAFT',
+      revision: 1,
+      entries: [],
+      contentDigest: 'a'.repeat(64),
+      createdBy: 'owner',
+      createdAt: '2026-09-01T00:00:00Z',
+      updatedBy: 'owner',
+      updatedAt: '2026-09-01T00:00:00Z',
+    } as const;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(dictionaryDraft, {
+        status: 201,
+        headers: { ETag: '"push-project-dictionary-draft-1"' },
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        ...dictionaryDraft,
+        displayName: 'Обновлённый словарь проекта',
+        description: 'Новое описание из редактора справочника.',
+        revision: 2,
+      }, {
+        headers: { ETag: '"push-project-dictionary-draft-2"' },
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createPushProjectDictionaryDraft(
+      projectId,
+      'EDITORIAL_LEXICON',
+      null,
+      dictionaryDraft.displayName,
+      dictionaryDraft.description,
+      [],
+      'dictionary-create-key',
+    );
+    await updatePushProjectDictionaryDraft(
+      projectId,
+      draftId,
+      '"push-project-dictionary-draft-1"',
+      'Обновлённый словарь проекта',
+      'Новое описание из редактора справочника.',
+      [],
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `/api/v1/projects/${projectId}/push-project-dictionary-drafts`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'EDITORIAL_LEXICON',
+          baseVersionId: null,
+          displayName: dictionaryDraft.displayName,
+          description: dictionaryDraft.description,
+          entries: [],
+        }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `/api/v1/projects/${projectId}/push-project-dictionary-drafts/${draftId}`,
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({
+          'If-Match': '"push-project-dictionary-draft-1"',
+        }),
+        body: JSON.stringify({
+          displayName: 'Обновлённый словарь проекта',
+          description: 'Новое описание из редактора справочника.',
+          entries: [],
         }),
       }),
     );

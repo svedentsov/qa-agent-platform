@@ -10,20 +10,38 @@
   margin: 8px var(--page-side-padding) 0;
 }
 
+.intro {
+  max-width: 72ch;
+}
+
+.intro p {
+  max-width: 68ch;
+  color: hsl(var(--muted-foreground));
+}
+
 .dictionaryTable.dictionaryTable {
   width: calc(100% - (var(--page-side-padding) * 2));
   max-width: calc(100% - (var(--page-side-padding) * 2));
   margin-inline: var(--page-side-padding);
 }
 
-.dictionaryPagination.dictionaryPagination {
-  margin-inline: var(--page-side-padding);
+.dictionarySearch {
+  width: min(360px, 100%);
+}
+
+.rowActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .intro,
 .intro > div,
 .drawerContent,
 .summary,
+.summaryLead,
 .entriesSection,
 .entriesHeading > div {
   display: grid;
@@ -32,38 +50,176 @@
 }
 
 .intro h2,
-.entriesSection h3 {
+.intro p,
+.summary p,
+.entriesSection h3,
+.entriesSection p {
   margin: 0;
 }
 
 .drawerContent {
-  gap: 20px;
+  container-type: inline-size;
+  gap: 16px;
   padding: 16px 18px 28px;
+}
+
+.summary {
+  gap: 12px;
+}
+
+.summaryStatuses {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .summary dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
-  gap: 12px;
+  gap: 12px 20px;
 }
 
 .summary dl > div {
   display: grid;
+  min-width: 0;
   gap: 3px;
 }
 
 .summary dt {
   color: hsl(var(--muted-foreground));
   font-size: 12px;
+  line-height: 1.4;
 }
 
 .summary dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.metadataSection,
+.metadataHeading,
+.metadataFields {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.metadataHeading h3,
+.metadataHeading p {
+  margin: 0;
+}
+
+.metadataFields {
+  gap: 12px;
+}
+
+.metadataFields textarea {
+  min-height: 88px;
+}
+
+.usageSection,
+.usageHeading,
+.usageHeading > div {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.usageSection {
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.usageHeading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.usageHeading h3,
+.usageHeading p,
+.usageNote {
+  margin: 0;
+}
+
+.usageList {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+}
+
+.usageList a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.usageList a:hover {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
+}
+
+.usageList a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.usageList a > span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.usageList strong,
+.usageList code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.usageList code,
+.usageMetadata,
+.usageNote {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.usageMetadata {
+  white-space: nowrap;
+}
+
+.usageList svg {
+  width: 16px;
+  height: 16px;
+}
+
+.entriesSection {
+  gap: 12px;
 }
 
 .entriesHeading {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -71,16 +227,18 @@
 
 .entriesTable {
   display: grid;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: var(--borderRadiusMedium);
+  border-radius: var(--radius);
 }
 
 .entryHeader,
 .entryRow {
   display: grid;
   grid-template-columns: minmax(180px, 1.2fr) minmax(180px, 1fr) 40px;
-  align-items: center;
+  min-width: 0;
+  align-items: start;
   gap: 10px;
   padding: 9px 12px;
 }
@@ -90,35 +248,143 @@
 }
 
 .entryHeader {
+  align-items: center;
   color: hsl(var(--muted-foreground));
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / .35);
+  background: hsl(var(--muted) / 0.35);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .entryRow + .entryRow {
   border-top: 1px solid hsl(var(--border-subtle));
 }
 
-.error {
-  color: hsl(var(--destructive));
+.entryCell,
+.entryField {
+  min-width: 0;
 }
 
-.notice {
-  color: hsl(var(--success));
+.entryActionCell {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: center;
 }
 
-@media (max-width: 900px) {
+.mobileFieldLabel {
+  display: none;
+}
+
+.readOnlyValue {
+  display: block;
+  min-width: 0;
+  padding-block: 6px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 620px) {
   .summary dl {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .usageHeading,
+  .usageList a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usageList svg {
+    display: none;
+  }
+
+  .usageMetadata {
+    white-space: normal;
   }
 
   .entryHeader {
     display: none;
   }
 
+  .entriesTable {
+    gap: 8px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .entryRow,
+  .entryRowTwoColumn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 4px 10px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--card));
+  }
+
+  .entryRow + .entryRow {
+    border-top: 1px solid hsl(var(--border-subtle));
+  }
+
+  .entryCell {
+    display: grid;
+    gap: 4px;
+    padding-block: 8px;
+  }
+
+  .entryCell + .entryCell {
+    border-top: 1px solid hsl(var(--border-subtle));
+  }
+
+  .mobileFieldLabel {
+    display: block;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .entryActionCell {
+    justify-content: flex-end;
+    padding-block: 4px;
+  }
+
+  .entryActionCell:empty {
+    display: none;
+  }
+
+  .entryActionCell button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .dictionarySearch {
+    width: 100%;
+  }
+
+  .drawerContent {
+    padding: 12px 12px 24px;
+  }
+
+  .entriesHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .entriesHeading > button {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .entriesTable,
   .entryRow {
-    grid-template-columns: 1fr;
+    border-color: CanvasText;
   }
 }
