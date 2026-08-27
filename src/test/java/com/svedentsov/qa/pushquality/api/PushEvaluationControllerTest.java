@@ -21,7 +21,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Comma
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Disposition;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
         .CreatedRun;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -42,6 +42,30 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHist
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .AllEvaluatorRowItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .AllEvaluatorRowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .AllEvaluatorRowsSortField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .AllEvaluatorRowsSortOrder;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .EvaluatorRowStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .EvaluatorRowStatusCount;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .EvaluatorSummaryStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageMatrixCell;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageMatrixColumn;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageMatrixPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageMatrixRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts
+        .TriageResultPresence;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
@@ -84,6 +108,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -143,7 +168,7 @@ class PushEvaluationControllerTest {
                             .map(row -> new SourceRowSummary(
                                     row.rowId(),
                                     row.latestRowEvaluationId(),
-                                    "u-***-0000",
+                                    "customer-00000000",
                                     row.sourceState(),
                                     DetailContentVisibility.FULL,
                                     row.latestRowEvaluationId() == null
@@ -160,6 +185,13 @@ class PushEvaluationControllerTest {
                 .thenAnswer(invocation -> Mono.just(snapshotSelection(
                         invocation.getArgument(2)
                 )));
+        when(metricQueries.reportableSelection(
+                eq(RUN_ID),
+                isNull(),
+                any()
+        )).thenAnswer(invocation -> Mono.just(snapshotSelection(
+                invocation.getArgument(2)
+        )));
         when(versions.requireStart(any(), any(), any()))
                 .thenReturn(Mono.empty());
         when(versions.requireRun(any(), any())).thenReturn(Mono.empty());
@@ -401,6 +433,19 @@ class PushEvaluationControllerTest {
                                  642,
                                  3,
                                  1_500,
+                                 3,
+                                 400L,
+                                 1_100L,
+                                 1_000.0,
+                                 194.5,
+                                 3,
+                                 1_600L,
+                                 100L,
+                                 300L,
+                                 500L,
+                                 400L,
+                                 800.0,
+                                 1_000.0,
                                  9_000,
                                  82.25,
                                 com.svedentsov.qa.pushquality.domain
@@ -449,6 +494,32 @@ class PushEvaluationControllerTest {
                 .isEqualTo(3)
                 .jsonPath("$.items[0].llmAverageLatencyMillis")
                 .isEqualTo(1500)
+                .jsonPath("$.items[0].llmTimingCallCount")
+                .isEqualTo(3)
+                .jsonPath("$.items[0].llmAverageInputProcessingMillis")
+                .isEqualTo(400)
+                .jsonPath("$.items[0].llmAverageOutputProcessingMillis")
+                .isEqualTo(1100)
+                .jsonPath("$.items[0].llmAverageInputTokensPerSecond")
+                .isEqualTo(1000.0)
+                .jsonPath("$.items[0].llmAverageOutputTokensPerSecond")
+                .isEqualTo(194.5)
+                .jsonPath("$.items[0].llmLifecycleTimingCallCount")
+                .isEqualTo(3)
+                .jsonPath("$.items[0].llmAverageProviderTotalMillis")
+                .isEqualTo(1600)
+                .jsonPath("$.items[0].llmAverageProviderLoadMillis")
+                .isEqualTo(100)
+                .jsonPath("$.items[0].llmMaximumProviderLoadMillis")
+                .isEqualTo(300)
+                .jsonPath("$.items[0].llmAverageEffectiveInputMillis")
+                .isEqualTo(500)
+                .jsonPath("$.items[0].llmAverageWarmInputMillis")
+                .isEqualTo(400)
+                .jsonPath("$.items[0].llmEffectiveInputTokensPerSecond")
+                .isEqualTo(800.0)
+                .jsonPath("$.items[0].llmWarmInputTokensPerSecond")
+                .isEqualTo(1000.0)
                 .jsonPath("$.items[0].durationMillis")
                 .isEqualTo(9000)
                 .jsonPath("$.items[0].resultUrl")
@@ -756,7 +827,7 @@ class PushEvaluationControllerTest {
                 .expectBody()
                 .jsonPath("$.totalRows").isEqualTo(1)
                 .jsonPath("$.previewRowLimit").isEqualTo(20)
-                .jsonPath("$.previewRows[0].user_id").isEqualTo("u***")
+                .jsonPath("$.previewRows[0].user_id").isEqualTo("u-1")
                 .jsonPath("$.previewRows[0].title").isEqualTo("Hello")
                 .jsonPath("$.previewRows[0].description").isEqualTo("World");
 
@@ -833,8 +904,8 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.items[0].rowId").isEqualTo(rowId.toString())
                 .jsonPath("$.items[0].rowNumber").isEqualTo(1)
                 .jsonPath("$.items[0].contentVisibility").isEqualTo("FULL")
-                .jsonPath("$.items[0].maskedUserId")
-                .isEqualTo("u-***-0000")
+                .jsonPath("$.items[0].id")
+                .isEqualTo("customer-00000000")
                 .jsonPath("$.items[0].content.title")
                 .isEqualTo("Safe title")
                 .jsonPath("$.items[0].clusterId")
@@ -855,6 +926,390 @@ class PushEvaluationControllerTest {
                         "/api/v1/push-evaluations/" + RUN_ID
                                 + "/rows/" + rowId
                 );
+    }
+
+    @Test
+    void allEvaluatorRowsReturnsTheFlattenedSourceAndCheckPage() {
+        AllEvaluatorRowsPage page = new AllEvaluatorRowsPage(
+                RUN_ID,
+                0,
+                20,
+                75,
+                4,
+                List.of(
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.COMPLETED,
+                                64
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.ABSTAINED,
+                                3
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.SKIPPED,
+                                2
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.UNAVAILABLE,
+                                1
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.FAILED,
+                                4
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.NOT_CALCULATED,
+                                1
+                        )
+                ),
+                List.of(new AllEvaluatorRowItem(
+                        ROW_ID,
+                        ROW_EVALUATION_ID,
+                        1,
+                        1,
+                        "TOV_TITLE_LENGTH",
+                        "Длина заголовка",
+                        "Проверяет длину заголовка пуша",
+                        "STYLE",
+                        EvaluatorRowStatus.COMPLETED,
+                        java.math.BigDecimal.valueOf(88),
+                        "Заголовок соответствует лимиту",
+                        72,
+                        java.math.BigDecimal.valueOf(96.5),
+                        81,
+                        java.math.BigDecimal.valueOf(97.5)
+                ))
+        );
+        when(lifecycle.allEvaluatorRows(
+                eq(RUN_ID),
+                eq("заголовок"),
+                eq("TOV_TITLE_LENGTH"),
+                eq(EvaluatorRowStatus.COMPLETED),
+                eq(new java.math.BigDecimal("80")),
+                eq(new java.math.BigDecimal("90")),
+                eq(AllEvaluatorRowsSortField.ROW_NUMBER),
+                eq(false),
+                eq(List.of()),
+                eq(0),
+                eq(20)
+        )).thenReturn(Mono.just(page));
+        when(rowSummaries.loadSelections(
+                eq(RUN_ID),
+                any(),
+                isNull()
+        )).thenReturn(Mono.just(List.of(new SourceRowSummary(
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                "customer-42",
+                SourceState.AVAILABLE,
+                DetailContentVisibility.FULL,
+                new ContentProjection(
+                        "Safe title",
+                        "Safe description",
+                        "Safe insight",
+                        "Safe insight description"
+                )
+        ))));
+
+        client.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/push-evaluations/{runId}"
+                                + "/evaluator-results/rows")
+                        .queryParam("query", "заголовок")
+                        .queryParam("evaluatorCode", "TOV_TITLE_LENGTH")
+                        .queryParam("status", "COMPLETED")
+                        .queryParam("minimumScore", "80")
+                        .queryParam("maximumScore", "90")
+                        .build(RUN_ID))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.totalItems").isEqualTo(75)
+                .jsonPath("$.totalPages").isEqualTo(4)
+                .jsonPath("$.statusCounts.length()").isEqualTo(6)
+                .jsonPath("$.statusCounts[0].status")
+                .isEqualTo("COMPLETED")
+                .jsonPath("$.statusCounts[0].count").isEqualTo(64)
+                .jsonPath("$.statusCounts[4].status").isEqualTo("FAILED")
+                .jsonPath("$.statusCounts[4].count").isEqualTo(4)
+                .jsonPath("$.items[0].rowNumber").isEqualTo(1)
+                .jsonPath("$.items[0].id").isEqualTo("customer-42")
+                .jsonPath("$.items[0].content.title")
+                .isEqualTo("Safe title")
+                .jsonPath("$.items[0].content.insightTitle")
+                .isEqualTo("Safe insight")
+                .jsonPath("$.items[0].content.insightDescription")
+                .isEqualTo("Safe insight description")
+                .jsonPath("$.items[0].evaluatorCode")
+                .isEqualTo("TOV_TITLE_LENGTH")
+                .jsonPath("$.items[0].evaluatorName")
+                .isEqualTo("Длина заголовка")
+                .jsonPath("$.items[0].familyCode").isEqualTo("STYLE")
+                .jsonPath("$.items[0].status").isEqualTo("COMPLETED")
+                .jsonPath("$.items[0].score").isEqualTo(88)
+                .jsonPath("$.items[0].reason")
+                .isEqualTo("Заголовок соответствует лимиту")
+                .jsonPath("$.items[0].evaluatorGroupCount")
+                .isEqualTo(72)
+                .jsonPath("$.items[0].evaluatorGroupAverageScore")
+                .isEqualTo(96.5)
+                .jsonPath("$.items[0].rowGroupCount")
+                .isEqualTo(81)
+                .jsonPath("$.items[0].rowScore")
+                .isEqualTo(97.5);
+
+        List<AllEvaluatorRowsSortOrder> sortOrders = List.of(
+                new AllEvaluatorRowsSortOrder(
+                        AllEvaluatorRowsSortField.EVALUATOR_NAME,
+                        false
+                ),
+                new AllEvaluatorRowsSortOrder(
+                        AllEvaluatorRowsSortField.SCORE,
+                        true
+                )
+        );
+        when(lifecycle.allEvaluatorRows(
+                eq(RUN_ID),
+                isNull(),
+                eq(List.of()),
+                eq(List.of()),
+                eq(List.of()),
+                isNull(),
+                isNull(),
+                eq(sortOrders),
+                eq(Map.of()),
+                eq(0),
+                eq(20)
+        )).thenReturn(Mono.just(page));
+
+        client.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/push-evaluations/{runId}"
+                                + "/evaluator-results/rows")
+                        .queryParam("sortOrder", "EVALUATOR_NAME:ASC")
+                        .queryParam("sortOrder", "SCORE:DESC")
+                        .build(RUN_ID))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.totalItems").isEqualTo(75);
+
+        verify(lifecycle).allEvaluatorRows(
+                eq(RUN_ID),
+                isNull(),
+                eq(List.of()),
+                eq(List.of()),
+                eq(List.of()),
+                isNull(),
+                isNull(),
+                eq(sortOrders),
+                eq(Map.of()),
+                eq(0),
+                eq(20)
+        );
+
+        List<AllEvaluatorRowsSortOrder> defaultSortOrder = List.of(
+                new AllEvaluatorRowsSortOrder(
+                        AllEvaluatorRowsSortField.ROW_NUMBER,
+                        false
+                )
+        );
+        List<String> evaluatorCodes = List.of(
+                "TOV_TITLE_LENGTH",
+                "TOV_BODY_LENGTH"
+        );
+        List<String> excludedEvaluatorCodes = List.of("TOV_DESCRIPTION");
+        List<EvaluatorRowStatus> statuses = List.of(
+                EvaluatorRowStatus.COMPLETED,
+                EvaluatorRowStatus.FAILED
+        );
+        when(lifecycle.allEvaluatorRows(
+                eq(RUN_ID),
+                isNull(),
+                eq(evaluatorCodes),
+                eq(excludedEvaluatorCodes),
+                eq(statuses),
+                isNull(),
+                isNull(),
+                eq(defaultSortOrder),
+                eq(Map.of()),
+                eq(0),
+                eq(20)
+        )).thenReturn(Mono.just(page));
+
+        client.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/push-evaluations/{runId}"
+                                + "/evaluator-results/rows")
+                        .queryParam("evaluatorCodes", "TOV_TITLE_LENGTH")
+                        .queryParam("evaluatorCodes", "TOV_BODY_LENGTH")
+                        .queryParam(
+                                "excludedEvaluatorCodes",
+                                "TOV_DESCRIPTION"
+                        )
+                        .queryParam("statuses", "COMPLETED")
+                        .queryParam("statuses", "FAILED")
+                        .build(RUN_ID))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.totalItems").isEqualTo(75);
+
+        verify(lifecycle).allEvaluatorRows(
+                eq(RUN_ID),
+                isNull(),
+                eq(evaluatorCodes),
+                eq(excludedEvaluatorCodes),
+                eq(statuses),
+                isNull(),
+                isNull(),
+                eq(defaultSortOrder),
+                eq(Map.of()),
+                eq(0),
+                eq(20)
+        );
+    }
+
+    @Test
+    void triageMatrixReturnsRowsBeforeEvaluatorIntersections() {
+        RowItem sourceRow = new RowItem(
+                ROW_ID,
+                1,
+                null,
+                null,
+                java.math.BigDecimal.valueOf(92),
+                null,
+                true,
+                null,
+                0,
+                false,
+                SemanticState.COMPLETED,
+                ReviewState.UNREVIEWED,
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                1,
+                0,
+                ROW_EVALUATION_ID,
+                ROW_EVALUATION_ID,
+                1,
+                RowEvaluationStatus.COMPLETED,
+                120,
+                30,
+                900,
+                1,
+                1,
+                Instant.parse("2026-08-28T08:00:00Z")
+        );
+        RowsPage rows = new RowsPage(
+                RUN_ID,
+                0,
+                25,
+                1,
+                1,
+                List.of(sourceRow)
+        );
+        TriageMatrixPage matrix = new TriageMatrixPage(
+                rows,
+                List.of(
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.COMPLETED,
+                                1
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.ABSTAINED,
+                                0
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.SKIPPED,
+                                0
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.UNAVAILABLE,
+                                0
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.FAILED,
+                                0
+                        ),
+                        new EvaluatorRowStatusCount(
+                                EvaluatorRowStatus.NOT_CALCULATED,
+                                0
+                        )
+                ),
+                List.of(new TriageMatrixColumn(
+                        1,
+                        "M-01",
+                        "Проверка оффера",
+                        "Проверяет соответствие офферу",
+                        "BRAND",
+                        "marketing",
+                        1,
+                        1,
+                        1,
+                        0,
+                        0,
+                        0,
+                        java.math.BigDecimal.valueOf(100),
+                        java.math.BigDecimal.valueOf(92),
+                        EvaluatorSummaryStatus.COMPLETED
+                )),
+                List.of(new TriageMatrixRow(
+                        sourceRow,
+                        1,
+                        java.math.BigDecimal.valueOf(92),
+                        List.of(new TriageMatrixCell(
+                                1,
+                                "M-01",
+                                TriageResultPresence.PRESENT,
+                                EvaluatorRowStatus.COMPLETED,
+                                java.math.BigDecimal.valueOf(92),
+                                true
+                        ))
+                ))
+        );
+        when(lifecycle.triageMatrix(
+                eq(RUN_ID),
+                eq(List.of("M-01")),
+                eq(0),
+                eq(25)
+        )).thenReturn(Mono.just(matrix));
+
+        client.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/push-evaluations/{runId}"
+                                + "/evaluator-results/triage-matrix")
+                        .queryParam("evaluatorCodes", "M-01")
+                        .build(RUN_ID))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.statusCountScope")
+                .isEqualTo("PAGE_VISIBLE_EVALUATORS")
+                .jsonPath("$.attentionPolicyVersion")
+                .isEqualTo("push-triage-attention-v1")
+                .jsonPath("$.attentionScoreBelow").isEqualTo(95)
+                .jsonPath("$.columns[0].evaluatorCode").isEqualTo("M-01")
+                .jsonPath("$.columns[0].expectedRows").isEqualTo(1)
+                .jsonPath("$.columns[0].observedRows").isEqualTo(1)
+                .jsonPath("$.columns[0].scoredRows").isEqualTo(1)
+                .jsonPath("$.columns[0].notApplicableRows").isEqualTo(0)
+                .jsonPath("$.columns[0].failedRows").isEqualTo(0)
+                .jsonPath("$.columns[0].missingRows").isEqualTo(0)
+                .jsonPath("$.items[0].row.rowId")
+                .isEqualTo(ROW_ID.toString())
+                .jsonPath("$.items[0].row.content.title")
+                .isEqualTo("Safe title")
+                .jsonPath("$.items[0].attentionCount").isEqualTo(1)
+                .jsonPath("$.items[0].cells[0].score").isEqualTo(92)
+                .jsonPath("$.items[0].cells[0].hasEvidence").isEqualTo(true);
+
+        verify(lifecycle).triageMatrix(
+                RUN_ID,
+                List.of("M-01"),
+                0,
+                25
+        );
     }
 
     @Test
@@ -1208,6 +1663,60 @@ class PushEvaluationControllerTest {
     }
 
     @Test
+    void evaluatorResultsExportStreamsDetailedCsvWithItsOwnSchema() {
+        byte[] csv = "номер_строки,код_проверки,балл_0_1\r\n"
+                .concat("1,TOV_TITLE_LENGTH,1\r\n")
+                .getBytes(StandardCharsets.UTF_8);
+        when(exports.evaluatorResults(
+                eq(RUN_ID),
+                isNull(),
+                any()
+        )).thenReturn(Mono.just(
+                new GeneratedExport(
+                        "e".repeat(64),
+                        "push-evaluator-results-csv-v2",
+                        "push-spreadsheet-escape-v1",
+                        "push-quality-" + RUN_ID
+                                + "-evaluator-results.csv",
+                        Flux.just(
+                                DefaultDataBufferFactory.sharedInstance
+                                        .wrap(csv)
+                        )
+                )
+        ));
+
+        client.get()
+                .uri(uri -> uri
+                        .path("/api/v1/push-evaluations/{runId}/export")
+                        .queryParam("format", "evaluator_results_csv")
+                        .build(RUN_ID))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().contentType("text/csv;charset=UTF-8")
+                .expectHeader().valueEquals(
+                        "X-Push-Report-Fingerprint",
+                        "e".repeat(64)
+                )
+                .expectHeader().valueEquals(
+                        "X-CSV-Schema-Version",
+                        "push-evaluator-results-csv-v2"
+                )
+                .expectHeader().valueEquals(
+                        "Content-Disposition",
+                        "attachment; filename=\"push-quality-" + RUN_ID
+                                + "-evaluator-results.csv\""
+                )
+                .expectBody(byte[].class)
+                .isEqualTo(csv);
+
+        verify(metricQueries, never()).reportableSelection(
+                any(),
+                any(),
+                any()
+        );
+    }
+
+    @Test
     void humanSummaryExportUsesUtf8PlainTextContract() {
         when(exports.humanSummary(
                 eq(RUN_ID),
@@ -1259,8 +1768,6 @@ class PushEvaluationControllerTest {
                 List.of(),
                 null,
                 null,
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of()
         );
@@ -1538,11 +2045,11 @@ class PushEvaluationControllerTest {
                         1,
                         20,
                         List.of(Map.of(
-                                "user_id", "u***",
+                                "user_id", "u-1",
                                 "title", "Hello",
                                 "description", "World"
                         )),
-                        new ColumnMapping("user_id", "title", "description"),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 startedAt == null ? null : PROFILE_ID,
@@ -1601,7 +2108,7 @@ class PushEvaluationControllerTest {
                         List.of("user_id", "title", "description"),
                         1,
                         20,
-                        new ColumnMapping("user_id", "title", "description"),
+                        InputSchemaSnapshot.v2(),
                         List.of()
                 ),
                 status,
@@ -1634,9 +2141,11 @@ class PushEvaluationControllerTest {
         return """
                 {
                   "columnMapping": {
-                    "userId": "user_id",
-                    "title": "title",
-                    "description": "description"
+                    "id": "id",
+                    "insightTitle": "insight_title",
+                    "insightDescription": "insight_description",
+                    "pushTitle": "push_title",
+                    "pushText": "push_text"
                   },
                   "evaluationProfileId": "%s",
                   "campaignType": "promo",

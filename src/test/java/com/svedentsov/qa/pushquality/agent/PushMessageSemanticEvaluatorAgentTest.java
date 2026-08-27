@@ -14,6 +14,7 @@ import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.registry.AgentRegistryInitializer;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
+import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation
@@ -121,7 +122,8 @@ class PushMessageSemanticEvaluatorAgentTest {
                         "evaluationSubjectId",
                         "evaluationProfileVersion",
                         "configFingerprint",
-                        "semanticCachePolicy"
+                        "semanticCachePolicy",
+                        "semanticAttemptNumber"
                 );
         assertThat(properties.keySet()).containsExactlyInAnyOrder(
                 "runId",
@@ -132,7 +134,8 @@ class PushMessageSemanticEvaluatorAgentTest {
                 "evaluationSubjectId",
                 "evaluationProfileVersion",
                 "configFingerprint",
-                "semanticCachePolicy"
+                "semanticCachePolicy",
+                "semanticAttemptNumber"
         );
         for (String field : List.of(
                 "runId",
@@ -259,6 +262,16 @@ class PushMessageSemanticEvaluatorAgentTest {
                 valid,
                 "configFingerprint",
                 CONFIG_FINGERPRINT.toUpperCase()
+        ))).isFalse();
+        assertThat(agent.canHandle(contextWith(
+                valid,
+                "semanticAttemptNumber",
+                PushSemanticRetryPolicy.MAX_ATTEMPTS
+        ))).isTrue();
+        assertThat(agent.canHandle(contextWith(
+                valid,
+                "semanticAttemptNumber",
+                PushSemanticRetryPolicy.MAX_ATTEMPTS + 1
         ))).isFalse();
 
         Map<String, Object> row = new LinkedHashMap<>(valid);
@@ -437,6 +450,7 @@ class PushMessageSemanticEvaluatorAgentTest {
         );
         payload.put("configFingerprint", CONFIG_FINGERPRINT);
         payload.put("semanticCachePolicy", "ALLOW_REUSE");
+        payload.put("semanticAttemptNumber", 1);
         return payload;
     }
 

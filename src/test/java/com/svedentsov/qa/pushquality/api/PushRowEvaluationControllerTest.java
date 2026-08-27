@@ -233,6 +233,50 @@ class PushRowEvaluationControllerTest {
                 .jsonPath("$.statusUrl").isEqualTo(statusPath());
     }
 
+    @Test
+    void cancelRequiresIdempotencyKeyAndReturnsCancelledResource() {
+        when(rowEvaluations.cancel(
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID,
+                null
+        )).thenReturn(precondition("Idempotency-Key is required"));
+
+        client.post()
+                .uri(cancelPath())
+                .exchange()
+                .expectStatus().isEqualTo(
+                        HttpStatus.PRECONDITION_REQUIRED
+                );
+
+        Resource resource = resource(RowEvaluationStatus.CANCELLED, 1);
+        when(rowEvaluations.cancel(
+                RUN_ID,
+                ROW_ID,
+                EVALUATION_ID,
+                "cancel-key"
+        )).thenReturn(Mono.just(resource));
+
+        client.post()
+                .uri(cancelPath())
+                .header("Idempotency-Key", "cancel-key")
+                .exchange()
+                .expectStatus().isAccepted()
+                .expectHeader().valueEquals(
+                        HttpHeaders.LOCATION,
+                        statusPath()
+                )
+                .expectHeader().valueEquals(
+                        HttpHeaders.ETAG,
+                        "\"push-row-5\""
+                )
+                .expectBody()
+                .jsonPath("$.rowEvaluationId")
+                .isEqualTo(EVALUATION_ID.toString())
+                .jsonPath("$.status").isEqualTo("CANCELLED")
+                .jsonPath("$.statusUrl").isEqualTo(statusPath());
+    }
+
     private static <T> Mono<T> precondition(String reason) {
         return Mono.error(new ResponseStatusException(
                 HttpStatus.PRECONDITION_REQUIRED,
@@ -268,6 +312,10 @@ class PushRowEvaluationControllerTest {
 
     private static String retryPath() {
         return statusPath() + "/retry";
+    }
+
+    private static String cancelPath() {
+        return statusPath() + "/cancel";
     }
 
     private static String statusPath() {

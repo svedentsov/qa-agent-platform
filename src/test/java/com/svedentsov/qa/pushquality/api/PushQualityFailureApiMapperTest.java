@@ -38,6 +38,28 @@ class PushQualityFailureApiMapperTest {
         assertThat(mapped.getStatusCode()).isEqualTo(expected);
         assertThat(mapped.getReason()).isEqualTo("BOUNDED_REASON");
         assertThat(mapped.getCause()).isSameAs(failure);
+        assertThat(failure.code()).isEqualTo("BOUNDED_REASON");
+    }
+
+    @Test
+    void exposesOnlyStableMachineCodeWhenReasonHasDiagnosticSuffix() {
+        PushQualityFailure failure = new PushQualityFailure(
+                FailureKind.UNPROCESSABLE_ENTITY,
+                "INVALID_EVALUATOR_QUALITY_POLICY: raw diagnostic"
+        );
+
+        assertThat(failure.code())
+                .isEqualTo("INVALID_EVALUATOR_QUALITY_POLICY");
+    }
+
+    @Test
+    void replacesFreeFormReasonWithBoundedGenericCode() {
+        PushQualityFailure failure = new PushQualityFailure(
+                FailureKind.BAD_REQUEST,
+                "arbitrary user-facing explanation"
+        );
+
+        assertThat(failure.code()).isEqualTo("PUSH_QUALITY_REQUEST_FAILED");
     }
 
     @Test

@@ -101,7 +101,8 @@ class PushConfigurableEvaluatorArchitectureTest {
             .containsExactlyInAnyOrder(
                 "evaluatorCode",
                 "evaluatorVersionId",
-                "referenceBindings"
+                "referenceBindings",
+                "referenceEntryBindings"
             );
         assertThat(requested.at("/properties/evaluatorCode/type").asText())
             .isEqualTo("string");
@@ -246,7 +247,8 @@ class PushConfigurableEvaluatorArchitectureTest {
             );
         assertThat(selector).contains(
             "requiredReferenceUnavailable",
-            "case MATCHED -> true",
+            "case PRESENT -> true",
+            ".applicabilityMatchPresent(",
             ".allMatch(condition -> matches("
         );
     }
@@ -302,7 +304,7 @@ class PushConfigurableEvaluatorArchitectureTest {
         assertThat(libraryWorkspace).contains(
                 "listGlobalPushEvaluators",
                 "catalog.data?.evaluators",
-                "PushGlobalEvaluatorEditor"
+                "PushEvaluatorDetailsDrawer"
             )
             .doesNotContain(
                 "const TOV",

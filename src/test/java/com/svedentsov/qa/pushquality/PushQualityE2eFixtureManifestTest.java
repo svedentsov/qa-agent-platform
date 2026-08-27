@@ -313,7 +313,7 @@ class PushQualityE2eFixtureManifestTest {
         }
         assertThat(presentationCounts).containsExactly(
                 Map.entry("KPI", 12),
-                Map.entry("CHART", 17),
+                Map.entry("CHART", 16),
                 Map.entry("TABLE", 1)
         );
 

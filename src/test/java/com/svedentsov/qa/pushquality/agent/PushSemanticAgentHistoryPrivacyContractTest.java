@@ -50,7 +50,8 @@ class PushSemanticAgentHistoryPrivacyContractTest {
             "evaluationSubjectId",
             "evaluationProfileVersion",
             "configFingerprint",
-            "semanticCachePolicy"
+            "semanticCachePolicy",
+            "semanticAttemptNumber"
     );
     private static final Set<String> SERVER_ENVELOPE_FIELDS = Set.of(
             "mode",
@@ -223,6 +224,7 @@ class PushSemanticAgentHistoryPrivacyContractTest {
         payload.put("evaluationProfileVersion", "push-content-v1");
         payload.put("configFingerprint", CONFIG_FINGERPRINT);
         payload.put("semanticCachePolicy", "ALLOW_REUSE");
+        payload.put("semanticAttemptNumber", 1);
         payload.put("mode", "AGENT");
         payload.put(
                 WorkflowSecurityContextKeys.REQUEST_IDENTITY,

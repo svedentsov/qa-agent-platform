@@ -59,8 +59,10 @@ class PushPersistenceDecompositionArchitectureTest {
                         "ReactiveTransactionManager",
                         ".transactional("
                 );
+        // Start, retry and cancellation each retain one facade-owned outer
+        // boundary; cancellation must never open a nested persistence tx.
         assertThat(occurrences(rowFacade, ".transactional("))
-                .isEqualTo(6);
+                .isEqualTo(7);
         assertThat(occurrences(evaluationFacade, ".transactional("))
                 .isEqualTo(2);
         assertThat(Files.readAllLines(INFRASTRUCTURE.resolve(

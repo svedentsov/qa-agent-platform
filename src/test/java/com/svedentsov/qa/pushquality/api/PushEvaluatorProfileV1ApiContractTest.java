@@ -64,8 +64,15 @@ class PushEvaluatorProfileV1ApiContractTest {
                 .containsOnlyKeys(
                         "evaluatorCode",
                         "evaluatorVersionId",
-                        "referenceBindings"
+                        "referenceBindings",
+                        "referenceEntryBindings"
                 );
+        Schema<?> referenceEntryBindings = (Schema<?>) requestedBinding
+                .getProperties().get("referenceEntryBindings");
+        Schema<?> referenceEntryIds = (Schema<?>) referenceEntryBindings
+                .getAdditionalProperties();
+        assertThat(referenceEntryIds.getMinItems()).isEqualTo(1);
+        assertThat(referenceEntryIds.getMaxItems()).isEqualTo(16);
         assertThat(openApi.getComponents().getSchemas()
                 .get("PushEvaluatorProfileV1Publication")
                 .getAdditionalProperties()).isEqualTo(false);
@@ -86,6 +93,9 @@ class PushEvaluatorProfileV1ApiContractTest {
                 .isEqualTo("^[A-Z][A-Z0-9_]{0,119}$");
         Schema<?> runtimeInput = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorRuntimeInputV1");
+        Schema<?> runtimeReferenceEntryIds = (Schema<?>) runtimeInput
+                .getProperties().get("referenceEntryIds");
+        assertThat(runtimeReferenceEntryIds.getMaxItems()).isEqualTo(16);
         assertThat(enumValues((Schema<?>) runtimeInput.getProperties()
                 .get("referenceType")))
                 .containsExactly(
@@ -109,6 +119,28 @@ class PushEvaluatorProfileV1ApiContractTest {
                         "push-configurable-evaluator-runtime-v1",
                         "push-configurable-evaluator-runtime-v2"
                 );
+        Schema<?> applicability = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorApplicabilityPolicyV1");
+        assertThat(enumValues((Schema<?>) applicability.getProperties()
+                .get("policyVersion")))
+                .containsExactly(
+                        "push-evaluator-applicability-v1",
+                        "push-evaluator-applicability-v2"
+                );
+        Schema<?> matchProjection = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorReferenceMatchProjectionV1");
+        assertThat(matchProjection.getRequired()).containsExactlyInAnyOrder(
+                "projectionVersion",
+                "entryScope",
+                "eligibleEntryTerms",
+                "fields"
+        );
+        assertThat(enumValues((Schema<?>) matchProjection.getProperties()
+                .get("entryScope"))).containsExactly("ALL", "TERMS");
+        Schema<?> matchFields = (Schema<?>) matchProjection.getProperties()
+                .get("fields");
+        assertThat(enumValues(matchFields.getItems()))
+                .containsExactly("TERM", "VALUE", "NOTE");
         Schema<?> output = openApi.getComponents().getSchemas()
                 .get("PushEvaluatorRuntimeOutputV1");
         assertThat(enumValues((Schema<?>) output.getProperties()

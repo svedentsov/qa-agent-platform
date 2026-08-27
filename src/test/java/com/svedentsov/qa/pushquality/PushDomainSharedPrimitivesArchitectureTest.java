@@ -215,9 +215,11 @@ class PushDomainSharedPrimitivesArchitectureTest {
                         "private Json json(",
                         "private static <T> DatabaseClient.GenericExecuteSpec"
                 );
+        // Cancellation adds three locked reads and three fenced writes while
+        // keeping every statement on the typed persistence boundary.
         assertThat(textBlocks(row))
-                .as("43 typed SQL statements after retiring improvement plans")
-                .isEqualTo(43);
+                .as("49 typed SQL statements including cancellation fencing")
+                .isEqualTo(49);
         // The thirtieth typed SQL statement is countPartialEvaluations: it
         // explicitly counts PARTIAL/ABSTAINED/FAILED evaluator outcomes for
         // the batch verdict instead of hiding that state in another query.

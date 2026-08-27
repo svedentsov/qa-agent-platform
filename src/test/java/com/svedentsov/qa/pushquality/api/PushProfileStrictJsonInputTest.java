@@ -34,7 +34,7 @@ class PushProfileStrictJsonInputTest {
                 .recommendedPreset();
         var form = new ConfigurableProfileForm(
                 source.schemaVersion(), source.name(), source.description(),
-                source.preset(), source.scope(), source.allowances(),
+                source.preset(), source.allowances(),
                 List.of(new EvaluatorSelection(
                 "LANGUAGE_RELATION_EVALUATE",
                 java.util.UUID.fromString(
@@ -49,7 +49,6 @@ class PushProfileStrictJsonInputTest {
                 candidate(new PushProfileLifecycleController
                         .RetireProfileRequest("REPLACED")),
                 candidate(form),
-                candidate(form.scope()),
                 candidate(form.allowances()),
                 candidate(form.evaluatorBindings().getFirst())
         );

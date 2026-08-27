@@ -82,6 +82,30 @@ class PushSemanticAgentResultAdapterTest {
     }
 
     @Test
+    void preservesBoundedCoefficientDiagnosticAndConfirmedUsage() {
+        String failureCode = "SEMANTIC_OUTPUT_REJECTED_REFERENCE_"
+            + "EVALUATOR_REASON_COEFFICIENTS_MISSING";
+
+        PushSemanticAgentInvoker.Result result = adapter.adapt(agentResult(
+            AgentResult.Status.FAILURE,
+            Map.of(
+                "failureCode", failureCode,
+                "retryable", true,
+                "usageConfirmed", true,
+                "inputTokens", 123,
+                "outputTokens", 17
+            )
+        ));
+
+        assertThat(failureCode).hasSizeLessThanOrEqualTo(80);
+        assertThat(result.status()).isEqualTo(Status.FAILURE);
+        assertThat(result.failure().failureCode()).isEqualTo(failureCode);
+        assertThat(result.failure().usage()).isEqualTo(
+            PushSemanticAgentInvoker.TokenUsage.confirmed(123, 17)
+        );
+    }
+
+    @Test
     void rejectsUnknownOrInconsistentFieldsAsBoundedTypedFailure() {
         Map<String, Object> poisoned = successDetails();
         poisoned.put("privateContent", PRIVATE_SENTINEL);

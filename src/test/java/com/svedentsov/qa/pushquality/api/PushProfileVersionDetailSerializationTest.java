@@ -28,19 +28,13 @@ class PushProfileVersionDetailSerializationTest {
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     @Test
-    void serializesHistoricalTwoEvaluatorVersionDetail() throws Exception {
+    void serializesTwoEvaluatorVersionDetail() throws Exception {
         ConfigurableProfileForm form = mapper.readValue("""
             {
               "schemaVersion":"push-evaluation-profile-v1",
               "name":"Рекомендуемый профиль push-проверки",
               "description":"Общий профиль для последовательного запуска выбранных проверок.",
               "preset":"RECOMMENDED",
-              "scope":{
-                "campaignTypes":["PROMO","SERVICE","WINBACK"],
-                "locales":["ru-RU"],
-                "platforms":["ANDROID","IOS","WEB"],
-                "providers":["FCM","APNS","HUAWEI"]
-              },
               "allowances":{
                 "emojiAllowed":true,
                 "discountsAllowed":true,
@@ -57,7 +51,6 @@ class PushProfileVersionDetailSerializationTest {
             {
               "policyId":"stored-evaluator-profile",
               "policyVersion":"stored-evaluator-profile-v1",
-              "locale":"ru-RU",
               "policyStatus":"PUBLISHED",
               "sourceDigest":"8e68ebf2292b2c1bf6643500195b34a1a28db82095597f1fc9d793d7869174c7",
               "sourceCoverageDigest":"8e68ebf2292b2c1bf6643500195b34a1a28db82095597f1fc9d793d7869174c7",

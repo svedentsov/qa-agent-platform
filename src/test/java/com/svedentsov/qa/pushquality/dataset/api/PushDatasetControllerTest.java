@@ -24,7 +24,7 @@ class PushDatasetControllerTest {
         Instant now = Instant.parse("2026-08-16T09:00:00Z");
         Dataset dataset = new Dataset(
             datasetId, projectId, "Regression", "", DatasetPurpose.REGRESSION,
-            DatasetStatus.ACTIVE, 7, 3, now, now
+            DatasetStatus.ACTIVE, 7, 3, 2, now, now
         );
         PushDatasetService service = mock(PushDatasetService.class);
         when(service.get(projectId, datasetId)).thenReturn(Mono.just(dataset));

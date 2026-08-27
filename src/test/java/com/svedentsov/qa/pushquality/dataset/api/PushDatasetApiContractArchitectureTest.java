@@ -49,6 +49,7 @@ class PushDatasetApiContractArchitectureTest {
         assertThat(result.getOpenAPI().getPaths()).containsKeys(
             "/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/revisions",
             "/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/revisions/{revisionId}",
+            "/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/revisions/{revisionId}/contamination-attestations",
             "/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/test-runs",
             "/api/v1/projects/{projectId}/push-quality/dataset-test-runs/{runId}",
             "/api/v1/projects/{projectId}/push-quality/dataset-test-runs/{runId}/items",
@@ -60,6 +61,8 @@ class PushDatasetApiContractArchitectureTest {
         assertThat(source)
             .contains("Idempotency-Key")
             .contains("HELD_OUT")
+            .contains("contaminationStatus")
+            .contains("CONTAMINATED")
             .contains("detailsRedacted")
             .doesNotContain("/import", "/export");
     }

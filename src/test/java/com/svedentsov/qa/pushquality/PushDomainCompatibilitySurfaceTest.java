@@ -30,15 +30,15 @@ class PushDomainCompatibilitySurfaceTest {
             PushPersonalizationContracts.class,
             "a0c1eae25e7bb63e4de86281c8b6c33fdac2975537b80aeec44d06b131e6f7a8",
             PushMetricContracts.class,
-            "2b353d9f379f2aa1989a5e95303e571ee56c0577b7697b73fa6173932d974c24",
+            "07545250ab9ef96690bb9234471f1b5de2c0185bea3c2553cf36212bef5f3eec",
             PushRowEvaluationContracts.class,
-            "f29d2713cee6157eded90ffd46e829afe1a14120aba3011d1c8e3c1cd3af7321",
+            "b499875a6016f25bda526f2eeb7adc05a18214574b17f525f76f29d0e4616787",
             PushReferenceContracts.class,
-            "eb34fc6351889a53708150364a364d52a2f41f2ff961ea4e0b255f1b874e54e6",
+            "35c2f5e6ebb9cac1845d4e4905278cf12dfacff9825d6556ba3f038beb3e9b34",
             PushEvaluationPorts.class,
             "fe7c27d92bf4ffaf8938bc9ce664a359b7e53f8e25bf2229f17610b34487c786",
             PushQualityAuditPort.class,
-            "bb72738b32a25b5216a1af72f6f6b226e9386e1f6b2fe3c7d05e5bd8ec755eb4"
+            "31123493c7696617c681f8784dbf61df67f75d1d3d3e4e6cec63545c35b721b9"
     );
 
     @Test

@@ -47,6 +47,9 @@ class PushProjectDictionaryControllerTest {
     );
     private static final String ETAG =
             "\"push-project-dictionary-draft-1\"";
+    private static final String DISPLAY_NAME = "Замены";
+    private static final String DESCRIPTION =
+            "Нежелательные варианты и рекомендуемые замены.";
 
     private PushProjectDictionaryService service;
     private WebTestClient client;
@@ -67,6 +70,8 @@ class PushProjectDictionaryControllerTest {
                 PROJECT_ID,
                 ReferenceType.WORD_REPLACEMENTS,
                 null,
+                DISPLAY_NAME,
+                DESCRIPTION,
                 List.of(entry),
                 "reference-create-key"
         )).thenReturn(Mono.just(draft));
@@ -74,6 +79,8 @@ class PushProjectDictionaryControllerTest {
                 PROJECT_ID,
                 DRAFT_ID,
                 ETAG,
+                DISPLAY_NAME,
+                DESCRIPTION,
                 List.of(entry)
         )).thenReturn(Mono.just(draft));
 
@@ -84,6 +91,8 @@ class PushProjectDictionaryControllerTest {
                         .CreateProjectDictionaryDraftRequest(
                                 ReferenceType.WORD_REPLACEMENTS,
                                 null,
+                                DISPLAY_NAME,
+                                DESCRIPTION,
                                 List.of(entry)
                         ))
                 .exchange()
@@ -113,10 +122,37 @@ class PushProjectDictionaryControllerTest {
                 )
                 .header(HttpHeaders.IF_MATCH, ETAG)
                 .bodyValue(new PushProjectDictionaryController
-                        .UpdateProjectDictionaryDraftRequest(List.of(entry)))
+                        .UpdateProjectDictionaryDraftRequest(
+                                DISPLAY_NAME,
+                                DESCRIPTION,
+                                List.of(entry)
+                        ))
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals(HttpHeaders.ETAG, ETAG);
+    }
+
+    @Test
+    void abandonsTheMutableDraftWithHttpConcurrencyContract() {
+        when(service.abandonDraft(PROJECT_ID, DRAFT_ID, ETAG))
+                .thenReturn(Mono.empty());
+
+        client.delete()
+                .uri(
+                        base() + "/push-project-dictionary-drafts/{draftId}",
+                        PROJECT_ID,
+                        DRAFT_ID
+                )
+                .header(HttpHeaders.IF_MATCH, ETAG)
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectHeader().valueEquals(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .expectBody().isEmpty();
+
+        verify(service).abandonDraft(PROJECT_ID, DRAFT_ID, ETAG);
     }
 
     @Test
@@ -206,6 +242,8 @@ class PushProjectDictionaryControllerTest {
                 DRAFT_ID,
                 PROJECT_ID,
                 ReferenceType.WORD_REPLACEMENTS,
+                DISPLAY_NAME,
+                DESCRIPTION,
                 null,
                 DraftStatus.DRAFT,
                 1,
@@ -231,6 +269,8 @@ class PushProjectDictionaryControllerTest {
                 VERSION_ID,
                 PROJECT_ID,
                 ReferenceType.WORD_REPLACEMENTS,
+                DISPLAY_NAME,
+                DESCRIPTION,
                 1,
                 VersionStatus.PUBLISHED,
                 draft().entries(),

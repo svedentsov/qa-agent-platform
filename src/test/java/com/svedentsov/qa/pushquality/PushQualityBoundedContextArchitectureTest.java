@@ -297,7 +297,7 @@ class PushQualityBoundedContextArchitectureTest {
     void frontendPagesOnlyComposeOwnedWorkspacesAndAsyncContracts() {
         Map<String, String> entrypoints = Map.of(
                 "PushQualityPage.tsx", "PushQualityWorkspace",
-                "PushQualityRowPage.tsx", "PushQualityRowWorkspace",
+                "PushQualityRowNextPage.tsx", "PushQualityRowNextWorkspace",
                 "PushOperationalDashboardPage.tsx",
                 "PushOperationalDashboardWorkspace",
                 "PushReferenceSnapshotsPage.tsx",
@@ -381,8 +381,32 @@ class PushQualityBoundedContextArchitectureTest {
                 "PushFindingsTable.tsx"
         ))).doesNotContain("URL.createObjectURL(");
         assertThat(read(FRONTEND_ROOT.resolve(
-                "PushQualityRowWorkspace.tsx"
+                "PushQualityRowNextWorkspace.tsx"
         ))).doesNotContain("URL.createObjectURL(");
+    }
+
+    @Test
+    void legacyPushQualityRowFrontendCannotReturn() {
+        assertThat(List.of(
+                "PushQualityRowPage.tsx",
+                "PushQualityRowWorkspace.tsx",
+                "PushQualityRowPage.module.css",
+                "PushQualityRowPage.test.tsx",
+                "pushQualityRowRoute.test.ts",
+                "pushQualityRowRoute.ts"
+        )).allSatisfy(file -> assertThat(
+                FRONTEND_ROOT.resolve(file)
+        ).doesNotExist());
+
+        assertThat(read(FRONTEND_ROOT.resolve(
+                "PushSourceRowsTable.tsx"
+        )))
+                .contains("label: 'Строка'")
+                .contains("sortable: true")
+                .contains("buildPushQualityRowNextRoute({");
+        assertThat(read(FRONTEND_ROOT.resolve(
+                "PushFindingsTable.tsx"
+        ))).contains("buildPushQualityRowNextRoute({");
     }
 
     @Test

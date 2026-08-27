@@ -54,22 +54,74 @@ class PushProfileApiContractArchitectureTest {
                         "/api/v1/projects/{projectId}"
                                 + "/push-evaluation-profile-families/"
                                 + "{familyId}/versions/{version}/drafts",
-                        "/api/v1/projects/{projectId}"
-                                + "/push-evaluation-profile-drafts/"
-                                + "{draftId}/publish"
-                );
+                         "/api/v1/projects/{projectId}"
+                                 + "/push-evaluation-profile-drafts/"
+                                 + "{draftId}/publish",
+                         "/api/v1/projects/{projectId}"
+                                 + "/push-evaluation-profile-drafts/"
+                                 + "{draftId}/publish-exact-successor-"
+                                 + "and-make-default"
+                 );
         assertThat(operationIds)
                 .contains(
                         "getPushEvaluationProfileV1Catalog",
                         "getPushEvaluationProfileV1Capabilities",
-                        "createRecommendedPushProfileV1Draft",
-                        "createPushProfileV1VersionDraft",
-                        "publishPushProfileV1Draft"
-                )
+                         "createRecommendedPushProfileV1Draft",
+                         "createPushProfileV1VersionDraft",
+                         "publishPushProfileV1Draft",
+                         "publishExactSuccessorAndMakeDefaultPushProfileV1Draft"
+                 )
                 .noneMatch(value -> value.contains("ToneOfVoice")
                         || value.contains("Calibration")
                         || value.contains("Preview")
                         || value.contains("DevelopmentCheck"));
+    }
+
+    @Test
+    void exactSuccessorPublicationIsOneStrictAtomicProfileCommand() {
+        OpenAPI openApi = parsedCanonicalV1();
+        String path = "/api/v1/projects/{projectId}"
+                + "/push-evaluation-profile-drafts/{draftId}"
+                + "/publish-exact-successor-and-make-default";
+        var operation = openApi.getPaths().get(path).getPost();
+        Schema<?> request = openApi.getComponents().getSchemas()
+                .get("PublishExactSuccessorAndMakeDefaultRequest");
+        Schema<?> expectedHead = openApi.getComponents().getSchemas()
+                .get("PushExactSuccessorEvaluatorHeadExpectation");
+
+        assertThat(operation.getOperationId()).isEqualTo(
+                "publishExactSuccessorAndMakeDefaultPushProfileV1Draft"
+        );
+        assertThat(operation.getParameters())
+                .filteredOn(parameter -> parameter.getIn().equals("header"))
+                .extracting(parameter -> parameter.getName())
+                .containsExactlyInAnyOrder("If-Match", "Idempotency-Key");
+        assertThat(operation.getParameters())
+                .filteredOn(parameter -> parameter.getIn().equals("header"))
+                .allMatch(parameter -> Boolean.TRUE.equals(
+                        parameter.getRequired()
+                ));
+        assertThat(operation.getRequestBody().getRequired()).isTrue();
+        assertThat(operation.getRequestBody().getContent()
+                .get("application/json").getSchema().get$ref())
+                .endsWith("/PublishExactSuccessorAndMakeDefaultRequest");
+        assertThat(request.getAdditionalProperties()).isEqualTo(false);
+        assertThat(request.getRequired()).containsExactlyInAnyOrder(
+                "expectedSourceProfileId",
+                "expectedSourceVersion",
+                "expectedSourceSnapshotDigest",
+                "expectedSourceDefault",
+                "expectedTargetVersion",
+                "expectedActiveEvaluatorCount",
+                "expectedActiveEvaluatorCatalogDigest",
+                "expectedActiveEvaluatorHeads"
+        );
+        assertThat(expectedHead.getAdditionalProperties()).isEqualTo(false);
+        assertThat(expectedHead.getRequired()).containsExactlyInAnyOrder(
+                "evaluatorCode",
+                "evaluatorVersionId",
+                "policyVersion"
+        );
     }
 
     @Test
@@ -108,11 +160,11 @@ class PushProfileApiContractArchitectureTest {
         assertThat(form.getRequired()).contains(
                 "schemaVersion",
                 "name",
-                "scope",
                 "allowances",
                 "evaluatorBindings"
         );
         assertThat(form.getProperties()).doesNotContainKeys(
+                "scope",
                 "evaluations",
                 "toneOfVoice",
                 "rawPrompt",
@@ -156,6 +208,25 @@ class PushProfileApiContractArchitectureTest {
                         "CONFIGURABLE_EVALUATOR_EXECUTE",
                         "FINDING_VERIFY"
                 );
+    }
+
+    @Test
+    void evaluatorRunSummaryExposesUsageAndLatencyAggregates() {
+        Schema<?> item = parsedV1().getComponents().getSchemas()
+                .get("PushEvaluatorResultSummaryItemV1");
+
+        assertThat(item.getProperties()).containsKeys(
+                "evaluatorDescription",
+                "averageScore",
+                "inputTokens",
+                "outputTokens",
+                "processingDurationMillis"
+        );
+        assertThat(item.getRequired()).contains(
+                "inputTokens",
+                "outputTokens",
+                "processingDurationMillis"
+        );
     }
 
     @Test
@@ -405,8 +476,33 @@ class PushProfileApiContractArchitectureTest {
                 .doesNotContain("EDIT_PROJECT_REFERENCES");
     }
 
+    @Test
+    void profileFamiliesExposeCreatedAndUpdatedTimestamps() {
+        Schema<?> family = parsedCanonicalV1().getComponents().getSchemas()
+                .get("PushProfileFamilySummary");
+
+        assertThat(family.getProperties()).containsKeys(
+                "createdAt",
+                "updatedAt"
+        );
+        assertThat(family.getRequired()).contains(
+                "createdAt",
+                "updatedAt"
+        );
+        assertThat(((Schema<?>) family.getProperties().get("createdAt"))
+                .getFormat()).isEqualTo("date-time");
+        assertThat(((Schema<?>) family.getProperties().get("updatedAt"))
+                .getFormat()).isEqualTo("date-time");
+    }
+
     private static OpenAPI parsedV1() {
         OpenAPI openApi = new OpenAPIV3Parser().read(AUDIT_CONTRACT.toString());
+        assertThat(openApi).isNotNull();
+        return openApi;
+    }
+
+    private static OpenAPI parsedCanonicalV1() {
+        OpenAPI openApi = new OpenAPIV3Parser().read(V1_CONTRACT.toString());
         assertThat(openApi).isNotNull();
         return openApi;
     }

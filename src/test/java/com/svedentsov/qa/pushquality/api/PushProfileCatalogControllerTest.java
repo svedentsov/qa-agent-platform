@@ -52,7 +52,7 @@ class PushProfileCatalogControllerTest {
                 .isEqualTo("push-evaluation-profile-v1")
                 .jsonPath("$.readOnly").isEqualTo(true)
                 .jsonPath("$.arbitraryJsonAccepted").isEqualTo(false)
-                .jsonPath("$.locale").isEqualTo("ru-RU")
+                .jsonPath("$.locale").doesNotExist()
                 .jsonPath("$.evaluations").doesNotExist()
                 .jsonPath("$.toneOfVoice").doesNotExist()
                 .jsonPath("$.references").doesNotExist()
