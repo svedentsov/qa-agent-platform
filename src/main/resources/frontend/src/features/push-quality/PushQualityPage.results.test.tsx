@@ -18,7 +18,6 @@ import {
   draft,
   getPushApi,
   historyItem,
-  mappingRequiredDraft,
   openRunTab,
   project,
   renderPage,
@@ -61,7 +60,7 @@ describe('PushQualityPage results and exports', () => {
       name: 'Конфигурируемый план',
     })).toBeTruthy();
     expect(within(plan).getByTitle('b'.repeat(64))).toBeTruthy();
-    const evaluatorButton = within(plan).getByRole('button', {
+    const evaluatorButton = within(plan).getByRole('link', {
       name: 'Длина заголовка TOV_TITLE_LENGTH · v1',
     });
     fireEvent.click(evaluatorButton);
@@ -115,6 +114,89 @@ describe('PushQualityPage results and exports', () => {
     expect(within(table).getByRole('row', {
       name: /Итоговая оценка качества Доступно 90,58 1\/1\/1/,
     })).toBeTruthy();
+    const availableStatus = within(table).getByText('Доступно').closest(
+      '[data-table-status-badge="true"]',
+    ) as HTMLElement;
+    expect(availableStatus.getAttribute('data-tone')).toBe('success');
+  });
+
+  it('renders run trends with the shared table-section presentation', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(completed);
+    const dashboard = await vi.mocked(pushApi.getPushDashboard)(
+      completed.runId,
+      {},
+    );
+    vi.mocked(pushApi.getPushMetricTrends).mockResolvedValue({
+      projectId: completed.projectId,
+      metricKey: 'batch_quality_score',
+      from: '2026-07-24T00:00:00Z',
+      to: '2026-07-28T00:00:00Z',
+      points: [
+        {
+          runId: 'older-run-id',
+          occurredAt: '2026-07-27T00:00:00Z',
+          comparabilityKey: 'comparable-v1',
+          configFingerprint: 'a'.repeat(64),
+          populationFingerprint: 'b'.repeat(64),
+          segment: 'segment-v1',
+          metric: {
+            ...dashboard.metrics[0],
+            metricKey: 'batch_quality_score',
+            valueType: 'SCALAR',
+            grain: 'RUN',
+            unit: 'SCORE',
+            status: 'AVAILABLE',
+            value: 98.4,
+          },
+        },
+        {
+          runId: completed.runId,
+          occurredAt: '2026-07-28T00:00:00Z',
+          comparabilityKey: 'comparable-v1',
+          configFingerprint: 'a'.repeat(64),
+          populationFingerprint: 'b'.repeat(64),
+          segment: 'segment-v1',
+          metric: {
+            ...dashboard.metrics[0],
+            metricKey: 'batch_quality_score',
+            valueType: 'SCALAR',
+            grain: 'RUN',
+            unit: 'SCORE',
+            status: 'AVAILABLE',
+            value: 99.1,
+          },
+        },
+      ],
+    });
+
+    renderPage(completed.runId, 1_000 * 60 * 5, true);
+
+    const heading = await screen.findByRole('heading', {
+      name: 'Динамика по запускам',
+    });
+    const section = heading.closest('section');
+    expect(section).toBeTruthy();
+    expect(section?.getAttribute('data-table-section')).toBe('true');
+    expect(section?.querySelector(
+      '[data-table-section-heading="true"]',
+    )).toBeTruthy();
+    expect(await within(section as HTMLElement).findByRole('combobox', {
+      name: 'Метрика тренда',
+    })).toBeTruthy();
+    const trendsTable = await within(section as HTMLElement).findByRole('table', {
+      name: 'Совместимые точки динамики по завершённым запускам',
+    });
+    expect(within(trendsTable).getByRole('columnheader', { name: 'Время' })
+      .getAttribute('aria-sort')).toBe('descending');
+    expect(within(section as HTMLElement).getByRole('group', {
+      name: 'Сортировка таблицы: Время, по убыванию',
+    })).toBeTruthy();
+    expect(within(trendsTable).getAllByRole('row')[1]?.textContent)
+      .toContain(completed.runId);
+    await waitFor(() => expect(section?.querySelector(
+      '[data-table-pagination-placement="header"]',
+    )).toBeTruthy());
   });
 
   it('explains a low file-quality verdict from server metrics', async () => {
@@ -342,7 +424,7 @@ describe('PushQualityPage results and exports', () => {
     ));
     await waitFor(() => expect(document.activeElement).toBe(
       screen.getByRole('heading', {
-        name: 'Строки файла и статусы обработки',
+        name: 'Строки файла',
       }),
     ));
   });
@@ -355,7 +437,7 @@ describe('PushQualityPage results and exports', () => {
     await openRunTab('Строки файла');
 
     expect(await screen.findByRole('heading', {
-      name: 'Строки файла и статусы обработки',
+      name: 'Строки файла',
     })).toBeTruthy();
     expect(screen.queryByRole('heading', {
       name: 'Замечания по строкам',
@@ -473,7 +555,9 @@ describe('PushQualityPage results and exports', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк' }));
 
-    fireEvent.change(screen.getByLabelText('Итоговый вердикт'), {
+    fireEvent.change(screen.getByRole('combobox', {
+      name: 'Итоговый вердикт',
+    }), {
       target: { value: 'BLOCK' },
     });
     fireEvent.click(screen.getByRole('button', {
@@ -523,12 +607,8 @@ describe('PushQualityPage results and exports', () => {
     fireEvent.change(screen.getByLabelText('Строка-выброс'), {
       target: { value: 'true' },
     });
-    fireEvent.change(screen.getByLabelText('Платформа'), {
-      target: { value: ' android ' },
-    });
-    fireEvent.change(screen.getByLabelText('Провайдер'), {
-      target: { value: ' fcm ' },
-    });
+    expect(screen.queryByLabelText('Платформа')).toBeNull();
+    expect(screen.queryByLabelText('Провайдер')).toBeNull();
     fireEvent.click(screen.getByRole('button', {
       name: 'Применить фильтры',
     }));
@@ -545,8 +625,6 @@ describe('PushQualityPage results and exports', () => {
         claimType: 'DISCOUNT',
         language: 'ru',
         outlier: 'true',
-        platform: 'ANDROID',
-        provider: 'FCM',
       },
       0,
       200,

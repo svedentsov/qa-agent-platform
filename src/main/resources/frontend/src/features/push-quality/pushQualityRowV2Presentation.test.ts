@@ -46,7 +46,7 @@ describe('pushQualityRowV2Presentation evaluator results', () => {
           rawScore: 0.75,
           reason: 'Сообщение в основном соответствует критерию.',
           evidence: [{
-            field: 'DESCRIPTION',
+            field: 'description',
             quote: 'Ваш заказ готов',
             occurrence: 1,
           }],
@@ -69,7 +69,7 @@ describe('pushQualityRowV2Presentation evaluator results', () => {
     expect(v2EvaluatorCategory(numeric)).toBe('scored');
     expect(v2EvaluatorOutcomeLabel(numeric)).toBe('Оценка 75 из 100');
     expect(v2EvaluatorSummary(numeric)).toBe('Сообщение в основном соответствует критерию.');
-    expect(v2EvaluatorScore(numeric)).toBe('75 / 100');
+    expect(v2EvaluatorScore(numeric)).toBe('75,0 / 100');
     expect(numeric.evidence).toEqual([{
       field: 'DESCRIPTION', quote: 'Ваш заказ готов', occurrence: 1,
     }]);
@@ -102,6 +102,75 @@ describe('pushQualityRowV2Presentation evaluator results', () => {
         configuredFormulaWeight: 1,
         effectiveFormulaWeight: null,
         weightedFormulaContribution: null,
+      }],
+    });
+
+    expect(parsed.results).toEqual([]);
+    expect(parsed.rejectedCount).toBe(1);
+  });
+
+  it('keeps a completed numeric result when only sensitive explanation data is redacted', () => {
+    const parsed = parseV2EvaluatorResultsWithDiagnostics({
+      evaluatorResults: [{
+        ...identity,
+        evaluatorCode: 'NUMERIC_REDACTED',
+        status: 'COMPLETED',
+        resultSchemaVersion: 'push-evaluator-result-envelope-v2',
+        outcomeCode: null,
+        safeSummaryCode: 'EVALUATOR_SCORE_AVAILABLE',
+        score: 75,
+        scoreContribution: 30,
+        penaltyContribution: null,
+        rawScore: 0.75,
+        evidence: [{
+          field: 'description',
+          occurrence: 1,
+          quoteRedacted: true,
+        }],
+        scoreScaleVersion: 'push-evaluator-score-scale-v2',
+        scoreGroupId: 'QUALITY',
+        configuredFormulaWeight: 0.4,
+        effectiveFormulaWeight: 0.4,
+        weightedFormulaContribution: 0.3,
+        reasonRedacted: true,
+        evidenceRedacted: true,
+        applicabilityRedacted: true,
+        executionStatusRedacted: true,
+      }],
+    });
+
+    expect(parsed.rejectedCount).toBe(0);
+    expect(parsed.results).toHaveLength(1);
+    const [result] = parsed.results;
+    expect(result.reason).toBeNull();
+    expect(result.reasonRedacted).toBe(true);
+    expect(result.evidence).toEqual([]);
+    expect(result.evidenceRedacted).toBe(true);
+    expect(result.applicability).toBe('APPLICABLE');
+    expect(result.executionStatus).toBe('COMPLETED');
+    expect(v2EvaluatorSummary(result)).toBe('Объяснение оценки недоступно.');
+    expect(v2EvaluatorScore(result)).toBe('75,0 / 100');
+  });
+
+  it('does not accept a missing numeric explanation without an explicit redaction marker', () => {
+    const parsed = parseV2EvaluatorResultsWithDiagnostics({
+      evaluatorResults: [{
+        ...identity,
+        evaluatorCode: 'NUMERIC_MISSING_REASON',
+        status: 'COMPLETED',
+        resultSchemaVersion: 'push-evaluator-result-envelope-v2',
+        outcomeCode: null,
+        safeSummaryCode: 'EVALUATOR_SCORE_AVAILABLE',
+        score: 75,
+        scoreContribution: 30,
+        penaltyContribution: null,
+        rawScore: 0.75,
+        evidence: [],
+        scoreScaleVersion: 'push-evaluator-score-scale-v2',
+        scoreGroupId: 'QUALITY',
+        configuredFormulaWeight: 0.4,
+        effectiveFormulaWeight: 0.4,
+        weightedFormulaContribution: 0.3,
       }],
     });
 

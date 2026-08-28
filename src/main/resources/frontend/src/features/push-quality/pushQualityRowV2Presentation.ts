@@ -2,6 +2,10 @@ import {
   pushMachineValueLabel,
   pushReasonLabel,
 } from './pushQualityLabels';
+import {
+  formatPushScore,
+  humanizePushEvaluatorReason,
+} from './pushQualityFormatting';
 import type {
   PushRowDetail,
   PushSemanticStageDetail,
@@ -49,13 +53,16 @@ export type V2EvaluatorResult = {
   decisionAuthority: string;
   rawScore: number | null;
   reason: string | null;
+  reasonRedacted: boolean;
   evidence: Array<{
     field: string;
     quote: string;
     occurrence: number;
   }>;
+  evidenceRedacted: boolean;
   scoreScaleVersion: string | null;
   applicability: 'APPLICABLE' | 'NOT_APPLICABLE';
+  applicabilityRedacted: boolean;
   executionStatus:
     | 'COMPLETED'
     | 'NOT_CALLED'
@@ -63,6 +70,7 @@ export type V2EvaluatorResult = {
     | 'MODEL_ERROR'
     | 'INVALID_RESPONSE'
     | 'CANCELLED';
+  executionStatusRedacted: boolean;
   scoreGroupId: string | null;
   configuredFormulaWeight: number | null;
   effectiveFormulaWeight: number | null;
@@ -206,6 +214,11 @@ const nullablePercentage = (value: unknown): number | null | undefined => {
     : undefined;
 };
 
+const optionalRedactionFlag = (value: unknown): boolean | undefined => {
+  if (value == null) return false;
+  return typeof value === 'boolean' ? value : undefined;
+};
+
 const parseV2EvaluatorResult = (
   value: unknown,
 ): V2EvaluatorResult | null => {
@@ -265,6 +278,10 @@ const parseV2EvaluatorResult = (
     === 'push-evaluator-result-envelope-v2';
   const rawScore = nullableFraction(item.rawScore);
   const reason = nullableBoundedText(item.reason, 1_000);
+  const reasonRedacted = optionalRedactionFlag(item.reasonRedacted);
+  const evidenceRedacted = optionalRedactionFlag(item.evidenceRedacted);
+  const applicabilityRedacted = optionalRedactionFlag(item.applicabilityRedacted);
+  const executionStatusRedacted = optionalRedactionFlag(item.executionStatusRedacted);
   const scoreScaleVersion = item.scoreScaleVersion == null
     ? null
     : isBoundedCode(item.scoreScaleVersion, /^[a-z][a-z0-9-]{0,159}$/)
@@ -298,8 +315,14 @@ const parseV2EvaluatorResult = (
     : Array.isArray(item.evidence) && item.evidence.length <= 4
     ? item.evidence.flatMap(candidate => {
       const record = asRecord(candidate);
+      const field = typeof record?.field === 'string'
+        ? record.field.toUpperCase()
+        : null;
+      const quoteRedacted = optionalRedactionFlag(record?.quoteRedacted);
       if (!record
-        || (record.field !== 'TITLE' && record.field !== 'DESCRIPTION')
+        || (field !== 'TITLE' && field !== 'DESCRIPTION')
+        || quoteRedacted === undefined
+        || quoteRedacted
         || typeof record.quote !== 'string'
         || !record.quote
         || [...record.quote].length > 1_024
@@ -308,13 +331,16 @@ const parseV2EvaluatorResult = (
         || record.occurrence < 1
         || record.occurrence > 32) return [];
       return [{
-        field: record.field,
+        field,
         quote: record.quote,
         occurrence: record.occurrence,
       }];
     })
     : undefined;
   if (rawScore === undefined || reason === undefined
+    || reasonRedacted === undefined || evidenceRedacted === undefined
+    || applicabilityRedacted === undefined
+    || executionStatusRedacted === undefined
     || scoreScaleVersion === undefined || applicability === undefined
     || executionStatus === undefined || scoreGroupId === undefined
     || configuredFormulaWeight === undefined
@@ -323,11 +349,13 @@ const parseV2EvaluatorResult = (
     || evidence === undefined) return null;
   if (numeric && (outcomeCode !== null
     || status === 'COMPLETED' && (
-      rawScore === null || reason === null || scoreScaleVersion === null
+      rawScore === null || reason === null && !reasonRedacted
+      || scoreScaleVersion === null
       || executionStatus !== 'COMPLETED'
     )
     || status !== 'COMPLETED' && (
-      rawScore !== null || reason !== null || evidence.length > 0
+      rawScore !== null || reason !== null || reasonRedacted
+      || evidence.length > 0
       || scoreScaleVersion !== null
     ))) return null;
   if (!numeric && (rawScore !== null || reason !== null
@@ -354,10 +382,14 @@ const parseV2EvaluatorResult = (
     decisionAuthority: item.decisionAuthority,
     rawScore,
     reason,
+    reasonRedacted,
     evidence,
+    evidenceRedacted,
     scoreScaleVersion,
     applicability,
+    applicabilityRedacted,
     executionStatus,
+    executionStatusRedacted,
     scoreGroupId,
     configuredFormulaWeight,
     effectiveFormulaWeight,
@@ -525,7 +557,9 @@ export const v2EvaluatorStatusLabel = (
 export const v2EvaluatorSummary = (
   result: V2EvaluatorResult,
 ): string => {
-  if (result.reason) return result.reason;
+  const reason = humanizePushEvaluatorReason(result.reason);
+  if (reason) return reason;
+  if (result.reasonRedacted) return 'Объяснение оценки недоступно.';
   const summary = pushReasonLabel(result.safeSummaryCode);
   return summary === 'Диагностическая причина'
     ? v2EvaluatorOutcomeLabel(result)
@@ -538,8 +572,8 @@ export const v2EvaluatorScore = (result: V2EvaluatorResult): string => {
   }
   if (result.score === null) return 'Не рассчитан';
   return result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
-    ? `${formatV2Metric(result.score)} / 100`
-    : formatV2Metric(result.score);
+    ? `${formatPushScore(result.score)} / 100`
+    : formatPushScore(result.score);
 };
 
 export const formatV2Metric = (value: number | null): string => (
@@ -677,7 +711,9 @@ export const v2VerdictPresentation = (
   if (['PASS', 'READY', 'APPROVED'].includes(effectiveVerdict)) {
     return verdict(detail, {
       title: 'Строка прошла проверку',
-      summary: `Проверка завершена без блокирующих нарушений. ${batchImpact}`,
+      summary: detail.contributesToBatchVerdict
+        ? 'Без блокирующих нарушений · учтено в оценке файла.'
+        : 'Без блокирующих нарушений · версия не меняет вердикт файла.',
       nextStep: 'Дополнительных действий по этой версии не требуется.',
       tone: 'compliant',
       isFinal: true,

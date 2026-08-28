@@ -1,4 +1,6 @@
-import { Button } from '@fluentui/react-components';
+import {
+  PushButton,
+} from './PushQualityPlatformUi';
 import React from 'react';
 import {
   FilterInput,
@@ -206,40 +208,18 @@ export const PushFindingsFilters: React.FC<Props> = ({
         onChange={(event) => onUpdate('maximumScore', event.target.value)}
       />
     </label>
-    <label>
-      <span>Платформа</span>
-      <FilterInput
-        aria-label="Платформа"
-        type="text"
-        inputMode="text"
-        placeholder="Например, ANDROID"
-        value={draftFilters.platform ?? ''}
-        onChange={(event) => onUpdate('platform', event.target.value)}
-      />
-    </label>
-    <label>
-      <span>Провайдер</span>
-      <FilterInput
-        aria-label="Провайдер"
-        type="text"
-        inputMode="text"
-        placeholder="Например, FCM"
-        value={draftFilters.provider ?? ''}
-        onChange={(event) => onUpdate('provider', event.target.value)}
-      />
-    </label>
     <div className={styles.filterActions}>
-      <Button appearance="primary" type="submit">
+      <PushButton appearance="primary" type="submit">
         Применить фильтры
-      </Button>
-      <Button
+      </PushButton>
+      <PushButton
         appearance="subtle"
         type="button"
         disabled={!filterActive && !Object.values(draftFilters).some(Boolean)}
         onClick={onReset}
       >
         Сбросить
-      </Button>
+      </PushButton>
     </div>
   </form>
 );

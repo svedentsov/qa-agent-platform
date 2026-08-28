@@ -1,9 +1,9 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import { useQuery } from '@tanstack/react-query';
 import React, { useMemo, useState } from 'react';
 import type { ColumnDef } from '../../components/table';
@@ -190,7 +190,7 @@ export const PushRunComparison: React.FC<Props> = ({
             каноническому каталогу метрик.
           </p>
         </div>
-        {comparison.isFetching && <Spinner size="small" />}
+        {comparison.isFetching && <PushSpinner size="small" />}
       </div>
 
       <form
@@ -223,7 +223,7 @@ export const PushRunComparison: React.FC<Props> = ({
             readOnly
           />
         </label>
-        <Button
+        <PushButton
           appearance="primary"
           type="submit"
           disabled={!baselineRunId.trim()
@@ -231,29 +231,29 @@ export const PushRunComparison: React.FC<Props> = ({
             || comparison.isFetching}
         >
           Сравнить
-        </Button>
+        </PushButton>
       </form>
 
       {sameRun && baselineRunId.trim() && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
+        <PushFeedbackBanner intent="warning">
+          <PushFeedbackBody>
             Базовый и проверяемый запуски должны различаться.
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
       {comparison.isError && (
-        <MessageBar intent="error">
-          <MessageBarBody>{errorText(comparison.error)}</MessageBarBody>
-        </MessageBar>
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>{errorText(comparison.error)}</PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
 
       {comparison.data && (
         <>
-          <MessageBar
+          <PushFeedbackBanner
             intent={comparison.data.populationCompatibilityStatus
               === 'COMPATIBLE' ? 'success' : 'warning'}
           >
-            <MessageBarBody>
+            <PushFeedbackBody>
               Совместимость выборок:{' '}
               {pushMachineValueLabel(
                 comparison.data.populationCompatibilityStatus,
@@ -263,8 +263,8 @@ export const PushRunComparison: React.FC<Props> = ({
                   (code) => `${pushReasonLabel(code)} (${code})`,
                 ).join(', ')}`
                 : ''}
-            </MessageBarBody>
-          </MessageBar>
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
           <PushDataTable<PushMetricComparison>
             framed
             tableId="push-quality-run-comparison-v2"

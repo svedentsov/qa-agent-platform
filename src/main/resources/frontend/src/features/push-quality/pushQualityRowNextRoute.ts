@@ -18,6 +18,16 @@ export const buildPushQualityRowNextRoute = ({
     : base;
 };
 
+export const buildPushQualityEvaluatorAnalysisRoute = (
+  rowHref: string,
+  evaluatorCode: string,
+): string => {
+  const url = new URL(rowHref, 'http://localhost');
+  url.searchParams.set('evaluatorCode', evaluatorCode);
+  url.hash = 'push-row-next-evidence';
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+
 export const matchPushQualityRowNextRoute = (
   pathname: string,
 ): PushQualityRowNextRouteMatch | null => {

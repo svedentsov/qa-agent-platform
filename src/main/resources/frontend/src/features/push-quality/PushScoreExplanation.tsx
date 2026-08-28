@@ -1,14 +1,14 @@
 import {
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+  PushStatusBadge,
+  type PushStatusTone,
+} from './PushQualityPlatformUi';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
-import {
-  AppStatusBadge,
-  type AppStatusTone,
-} from '../../components/fluent';
+import { cspClassName } from '../../security/cspDynamicStyles';
+import { formatCompactTableNumber } from '../../utils/formatters';
 import { getPushScoreExplanation } from './api';
 import type {
   PushScoreDimensionBreakdown,
@@ -52,6 +52,12 @@ const percentageText = (value: number | null): string => value == null
   ? 'Нет данных'
   : `${numberText(value * 100, 1)}%`;
 
+const CompactTokenValue: React.FC<{ value: number }> = ({ value }) => (
+  <span title={`Токены: ${formatCompactTableNumber(value)}`}>
+    {formatCompactTableNumber(value)}
+  </span>
+);
+
 const scoreStateLabel = (value: string): string => ({
   COMPLETE: 'Завершён',
   INCOMPLETE: 'Неполный',
@@ -66,7 +72,7 @@ const contributionText = (
     numberText(dimension.weightPercent, 0)
   } баллов`;
 
-const verdictTone = (verdict: string): AppStatusTone => {
+const verdictTone = (verdict: string): PushStatusTone => {
   if (verdict === 'READY' || verdict === 'PASS') return 'success';
   if (verdict === 'REVIEW') return 'warning';
   if (verdict === 'BLOCK' || verdict === 'FAIL') return 'danger';
@@ -96,39 +102,39 @@ export const PushScoreExplanation: React.FC<Props> = ({
         <div className={styles.scoreRailHeading}>
           <h3 id="push-score-rail-title">Расчёт оценки</h3>
           {explanationQuery.isFetching && (
-            <Spinner size="tiny" aria-label="Обновляем расчёт оценки" />
+            <PushSpinner size="tiny" aria-label="Обновляем расчёт оценки" />
           )}
         </div>
 
         {explanationQuery.isLoading && (
-          <Spinner size="small" label="Загружаем расчёт…" />
+          <PushSpinner size="small" label="Загружаем расчёт…" />
         )}
         {explanationQuery.isError && (
-          <MessageBar intent="error">
-            <MessageBarBody>
+          <PushFeedbackBanner intent="error">
+            <PushFeedbackBody>
               {pushErrorText(
                 explanationQuery.error,
                 'Не удалось загрузить расчёт оценки',
               )}
-            </MessageBarBody>
-          </MessageBar>
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
         )}
 
         {explanation && (
           <>
             {!explanation.totalsMatch && (
-              <MessageBar intent="error">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="error">
+                <PushFeedbackBody>
                   Сохранённый итог не совпал с контрольным пересчётом.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
             {!explanation.versionsConsistent && (
-              <MessageBar intent="warning">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="warning">
+                <PushFeedbackBody>
                   Версии правил у строк различаются или заполнены не полностью.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <dl className={styles.runSummaryFacts}>
@@ -155,12 +161,12 @@ export const PushScoreExplanation: React.FC<Props> = ({
 
             {explanation.numericScore
               && explanation.numericScore.scoreState !== 'COMPLETE' && (
-              <MessageBar intent="warning">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="warning">
+                <PushFeedbackBody>
                   Итог неполный: незавершённые проверки уменьшают покрытие,
                   но не подменяются оценкой 0.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <div className={styles.scoreRailSubsection}>
@@ -236,21 +242,23 @@ export const PushScoreExplanation: React.FC<Props> = ({
                 </div>
                 <div>
                   <dt>Входные токены</dt>
-                  <dd>{explanation.semanticUsage.inputTokens
-                    .toLocaleString('ru-RU')}</dd>
+                  <dd>
+                    <CompactTokenValue value={explanation.semanticUsage.inputTokens} />
+                  </dd>
                 </div>
                 <div>
                   <dt>Выходные токены</dt>
-                  <dd>{explanation.semanticUsage.outputTokens
-                    .toLocaleString('ru-RU')}</dd>
+                  <dd>
+                    <CompactTokenValue value={explanation.semanticUsage.outputTokens} />
+                  </dd>
                 </div>
               </dl>
             </div>
 
             {explanation.semanticUsage.attemptCount === 0 && (
-              <MessageBar intent="info">
-                <MessageBarBody>Оценка рассчитана без вызовов LLM.</MessageBarBody>
-              </MessageBar>
+              <PushFeedbackBanner intent="info">
+                <PushFeedbackBody>Оценка рассчитана без вызовов LLM.</PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <details className={styles.scoreRailTechnical}>
@@ -302,41 +310,41 @@ export const PushScoreExplanation: React.FC<Props> = ({
             </h2>
           </div>
           {explanationQuery.isFetching && (
-            <Spinner size="small" label="Обновляем расчёт" />
+            <PushSpinner size="small" label="Обновляем расчёт" />
           )}
         </div>
 
         {explanationQuery.isLoading && (
-          <Spinner label="Загружаем составляющие оценки…" />
+          <PushSpinner label="Загружаем составляющие оценки…" />
         )}
         {explanationQuery.isError && (
-          <MessageBar intent="error">
-            <MessageBarBody>
+          <PushFeedbackBanner intent="error">
+            <PushFeedbackBody>
               {pushErrorText(
                 explanationQuery.error,
                 'Не удалось загрузить объяснение оценки',
               )}
-            </MessageBarBody>
-          </MessageBar>
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
         )}
 
         {explanation && (
           <>
             {!explanation.totalsMatch && (
-              <MessageBar intent="error">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="error">
+                <PushFeedbackBody>
                   Сохранённый итог не совпал с повторным расчётом. Значение
                   нельзя считать объяснённым до устранения расхождения.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
             {!explanation.versionsConsistent && (
-              <MessageBar intent="warning">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="warning">
+                <PushFeedbackBody>
                   У строк обнаружены разные или неполные версии правил.
                   Значения показаны, но версия расчёта требует проверки.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <div
@@ -357,15 +365,15 @@ export const PushScoreExplanation: React.FC<Props> = ({
                   aria-valuemax={100}
                   aria-valuenow={explanation.totalScore ?? undefined}
                 >
-                  <i style={{
+                  <i className={cspClassName({
                     width: `${Math.max(0, Math.min(100, explanation.totalScore ?? 0))}%`,
-                  }} />
+                  })} />
                 </div>
-                <AppStatusBadge tone={verdictTone(explanation.verdict)}>
+                <PushStatusBadge tone={verdictTone(explanation.verdict)}>
                   {explanation.numericScore?.bandCode
                     ? pushMachineValueLabel(explanation.numericScore.bandCode)
                     : pushMachineValueLabel(explanation.verdict)}
-                </AppStatusBadge>
+                </PushStatusBadge>
               </div>
               {explanation.numericScore ? (
                 <div className={styles.scoreFormulaEquation}>
@@ -410,14 +418,14 @@ export const PushScoreExplanation: React.FC<Props> = ({
 
             {explanation.numericScore
               && explanation.numericScore.scoreState !== 'COMPLETE' && (
-              <MessageBar intent="warning">
-                <MessageBarBody>
+              <PushFeedbackBanner intent="warning">
+                <PushFeedbackBody>
                   Итог неполный: технически не завершённые проверки снижают
                   покрытие, но не подменяются оценкой 0. Минимум профиля —{' '}
                   {(explanation.numericScore.minimumCoverage * 100)
                     .toLocaleString('ru-RU')}%.
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <div className={styles.scoreColumns}>
@@ -501,15 +509,13 @@ export const PushScoreExplanation: React.FC<Props> = ({
                   <div>
                     <dt>Входные токены</dt>
                     <dd>
-                      {explanation.semanticUsage.inputTokens
-                        .toLocaleString('ru-RU')}
+                      <CompactTokenValue value={explanation.semanticUsage.inputTokens} />
                     </dd>
                   </div>
                   <div>
                     <dt>Выходные токены</dt>
                     <dd>
-                      {explanation.semanticUsage.outputTokens
-                        .toLocaleString('ru-RU')}
+                      <CompactTokenValue value={explanation.semanticUsage.outputTokens} />
                     </dd>
                   </div>
                 </dl>
@@ -518,15 +524,15 @@ export const PushScoreExplanation: React.FC<Props> = ({
 
             {(explanation.semanticUsage.attemptCount === 0
               || !explanation.llmTraceAccess) && (
-              <MessageBar intent={explanation.semanticUsage.attemptCount === 0
+              <PushFeedbackBanner intent={explanation.semanticUsage.attemptCount === 0
                 ? 'info'
                 : 'warning'}>
-                <MessageBarBody>
+                <PushFeedbackBody>
                   {explanation.semanticUsage.attemptCount === 0
                     ? 'Оценка рассчитана без вызовов LLM.'
                     : 'Для просмотра полных промптов и ответов требуется право на чувствительную трассировку.'}
-                </MessageBarBody>
-              </MessageBar>
+                </PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
 
             <details className={styles.runTechnical}>

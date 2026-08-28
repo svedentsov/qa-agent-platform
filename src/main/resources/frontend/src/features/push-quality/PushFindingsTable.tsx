@@ -1,12 +1,13 @@
 import {
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import {
-  ArrowClockwise20Regular,
-  Open20Regular,
-} from '@fluentui/react-icons';
+  ExternalLink,
+  RefreshCw,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -16,6 +17,7 @@ import React, {
 } from 'react';
 import type { ContextMenuItem } from '../../components/menu';
 import {
+  TABLE_SCORE_COLUMN_PRESET,
   type ColumnDef,
   TablePagination,
 } from '../../components/table';
@@ -36,6 +38,7 @@ import {
 } from './api';
 import { PushDataTable } from './PushDataTable';
 import { PushFindingsFilters } from './PushFindingsFilters';
+import { PushScoreBadge } from './PushScoreBadge';
 import { savePushDownload } from './pushQualityDownloads';
 import type {
   PushDashboardResponse,
@@ -48,6 +51,7 @@ import {
   pushMachineValueLabel,
 } from './pushQualityLabels';
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
+import { buildPushQualityRowNextRoute } from './pushQualityRowNextRoute';
 import styles from './PushQualityPage.module.css';
 
 const MAX_PAGE_SIZE = 200;
@@ -98,6 +102,7 @@ export const PushFindingsTable: React.FC<Props> = ({
     {
       key: 'rowNumber',
       label: 'Строка',
+      settingsLabel: 'Номер строки',
       width: '64px',
       sortable: false,
       visible: true,
@@ -105,9 +110,10 @@ export const PushFindingsTable: React.FC<Props> = ({
       render: row => (
         <a
           className={`${styles.rowDetailLink} ${styles.tableCellLine}`}
-          href={`/ai-agent-testing/push-quality/${
-            encodeURIComponent(runId)
-          }/rows/${encodeURIComponent(row.rowId)}`}
+          href={buildPushQualityRowNextRoute({
+            runId,
+            rowId: row.rowId,
+          })}
         >
           #{row.rowNumber}
         </a>
@@ -134,14 +140,12 @@ export const PushFindingsTable: React.FC<Props> = ({
     {
       key: 'qualityScore',
       label: 'Оценка',
-      width: '96px',
+      ...TABLE_SCORE_COLUMN_PRESET,
       sortable: false,
       visible: true,
       order: 3,
       align: 'right',
-      render: row => row.qualityScore == null
-        ? 'Нет данных'
-        : row.qualityScore.toLocaleString('ru-RU'),
+      render: row => <PushScoreBadge value={row.qualityScore} />,
     },
     {
       key: 'maxSeverity',
@@ -249,9 +253,7 @@ export const PushFindingsTable: React.FC<Props> = ({
   ], [runId]);
 
   const rowDetailHref = useCallback((row: PushEvaluationRow) => (
-    `/ai-agent-testing/push-quality/${encodeURIComponent(runId)}/rows/${
-      encodeURIComponent(row.rowId)
-    }`
+    buildPushQualityRowNextRoute({ runId, rowId: row.rowId })
   ), [runId]);
   const openRow = useCallback((row: PushEvaluationRow) => {
     navigate(rowDetailHref(row));
@@ -264,7 +266,7 @@ export const PushFindingsTable: React.FC<Props> = ({
   ): ContextMenuItem[] => [{
     key: 'open',
     label: 'Открыть оценку',
-    icon: <Open20Regular />,
+    icon: <ExternalLink />,
     onClick: () => openRow(row),
   }], [openRow]);
 
@@ -419,17 +421,17 @@ export const PushFindingsTable: React.FC<Props> = ({
             к исходной пакетной проекции.
           </p>
         </div>
-        {rowsQuery.isFetching && <Spinner size="small" />}
+        {rowsQuery.isFetching && <PushSpinner size="small" />}
       </div>
 
       {live && (
-        <MessageBar intent="info">
-          <MessageBarBody>
+        <PushFeedbackBanner intent="info">
+          <PushFeedbackBody>
             Результаты обновляются во время обработки. Показаны только уже
             сохранённые строки; экспорт станет доступен после завершения
             запуска.
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
 
       <div className={styles.exportActions} aria-label="Экспорт результатов">
@@ -445,45 +447,50 @@ export const PushFindingsTable: React.FC<Props> = ({
         </div>
         {snapshotToken ? (
           <>
-            <button
+            <PushButton
               className={styles.exportLink}
               type="button"
+              variant="link"
               disabled={csvExportDisabled || downloadBusy}
               onClick={() => void downloadCsv()}
             >
               Скачать текущую выборку
-            </button>
-            <button
+            </PushButton>
+            <PushButton
               className={styles.exportLink}
               type="button"
+              variant="link"
               disabled={csvExportDisabled || downloadBusy}
               onClick={() => void downloadCsv({
                 effectiveVerdict: 'BLOCK',
               })}
             >
               Только заблокированные
-            </button>
-            <button
+            </PushButton>
+            <PushButton
               className={styles.exportLink}
               type="button"
+              variant="link"
               disabled={csvExportDisabled || downloadBusy}
               onClick={() => void downloadCsv({
                 ruleCode: 'REQUIRES_FACT_CHECK',
               })}
             >
               Требуют проверки фактов
-            </button>
-            <button
+            </PushButton>
+            <PushButton
               className={styles.exportLink}
               type="button"
+              variant="link"
               disabled={summaryExportDisabled || !dashboardSummary}
               onClick={downloadSummary}
             >
               Сводка JSON
-            </button>
-            <button
+            </PushButton>
+            <PushButton
               className={styles.exportLink}
               type="button"
+              variant="link"
               disabled={csvExportDisabled || downloadBusy}
               onClick={() => void downloadDocument(
                 getPushHumanSummaryUrl(runId, filters),
@@ -491,7 +498,7 @@ export const PushFindingsTable: React.FC<Props> = ({
               )}
             >
               Текстовый отчёт
-            </button>
+            </PushButton>
           </>
         ) : (
           <>
@@ -561,29 +568,29 @@ export const PushFindingsTable: React.FC<Props> = ({
       </div>
 
       {downloadError && (
-        <MessageBar intent="error">
-          <MessageBarBody>{downloadError}</MessageBarBody>
-        </MessageBar>
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>{downloadError}</PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
 
       {rowsQuery.isError && (
-        <MessageBar intent={rows ? 'warning' : 'error'}>
-          <MessageBarBody>
+        <PushFeedbackBanner intent={rows ? 'warning' : 'error'}>
+          <PushFeedbackBody>
             {rows ? PUSH_STALE_DATA_MESSAGE : errorText(rowsQuery.error)}
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
 
       {rows && (
         <>
           {rows.isCurrent === false && (
-            <MessageBar intent="warning" data-push-stale-snapshot-banner>
-              <MessageBarBody>
+            <PushFeedbackBanner intent="warning" data-push-stale-snapshot-banner>
+              <PushFeedbackBody>
                 Доступна новая версия результата. Таблица, диаграммы и экспорт
                 пока остаются согласованными со старым снимком; используйте
                 «Обновить снимок» для явного перехода.
-              </MessageBarBody>
-            </MessageBar>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
 
           <PushDataTable<PushEvaluationRow>
@@ -608,9 +615,9 @@ export const PushFindingsTable: React.FC<Props> = ({
                     aria-label="Поиск по замечаниям на текущей странице"
                     placeholder="Поиск на текущей странице..."
                     value={searchQuery}
-                    onChange={(event) => {
+                    onChange={(value) => {
                       setPage(0);
-                      setSearchQuery(event.target.value);
+                      setSearchQuery(value);
                     }}
                   />
                   <FilterButton
@@ -648,8 +655,8 @@ export const PushFindingsTable: React.FC<Props> = ({
                 <TableToolbarButton
                   type="button"
                   icon={rowsQuery.isFetching
-                    ? <Spinner size="tiny" />
-                    : <ArrowClockwise20Regular />}
+                    ? <PushSpinner size="tiny" />
+                    : <RefreshCw />}
                   tooltip="Обновить"
                   aria-label="Обновить замечания"
                   disabled={rowsQuery.isFetching}
