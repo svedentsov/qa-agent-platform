@@ -1,17 +1,17 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import {
-  ArrowClockwise20Regular,
-  CheckmarkCircle20Regular,
-  ErrorCircle20Regular,
-  Eye16Regular,
-  EyeOff16Regular,
-  Warning20Regular,
-} from '@fluentui/react-icons';
+  CircleCheck,
+  CircleX,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  TriangleAlert,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -36,6 +36,11 @@ import {
 import tooltipStyles from '../../components/shared/tooltip.module.css';
 import { Tooltip as InfoTooltip } from '../../components/Tooltip';
 import { useRouter } from '../../hooks/useRouter';
+import { useCspStyleAttributeBridge } from '../../security/useCspStyleAttributeBridge';
+import {
+  formatCompactTableNumber,
+  formatCompactTableUsd,
+} from '../../utils/formatters';
 import { agentOpsGovernanceMetricRiskDashboardApi } from '../agentops/governance/api/agentOpsGovernanceMetricRiskDashboardApi';
 import type { MetricRiskDashboardResponse } from '../agentops/governance/types';
 import { observabilityApi } from '../agentops/observability/api/observabilityApi';
@@ -183,12 +188,18 @@ const formatCompactNumber = (value: number): string => (
   }).format(value)
 );
 
-const formatCurrency = (value: number): string => (
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: Math.abs(value) < 1 ? 4 : 2,
-  }).format(value)
+const formatCurrency = (value: number): string => formatCompactTableUsd(value);
+
+const formatDetailCurrency = (value: number): string => (
+  formatCompactTableUsd(value)
+);
+
+const isTokenUnit = (unit: string): boolean => unit === 'tokens';
+
+const isUsdUnit = (unit: string): boolean => unit.toUpperCase() === 'USD';
+
+const isCompactCostUnit = (unit: string): boolean => (
+  unit.includes('cost') || unit.includes('currency')
 );
 
 const OVERVIEW_KPI_DEFINITIONS = [
@@ -209,12 +220,24 @@ const hasBrokenEncoding = (value: string): boolean => /[ÐÑ�]/.test(value);
 
 const overviewKpiValue = (kpi: KpiCardDto | undefined): string => {
   if (!kpi || !Number.isFinite(kpi.value)) return '—';
+  if (isUsdUnit(kpi.unit)) return formatCompactTableUsd(kpi.value);
+  if (isTokenUnit(kpi.unit) || kpi.key.includes('token')) {
+    return formatCompactTableNumber(kpi.value);
+  }
   const formatted = kpi.formattedValue?.trim();
   if (formatted && !hasBrokenEncoding(formatted)) return formatted;
-  if (kpi.unit === 'USD') return formatCurrency(kpi.value);
   if (kpi.unit === 'percent') return `${formatNumber(kpi.value)}%`;
   if (kpi.unit === 'seconds') return `${formatNumber(kpi.value, 2)} с`;
   return formatCompactNumber(kpi.value);
+};
+
+const overviewKpiExactValue = (kpi: KpiCardDto | undefined): string | undefined => {
+  if (!kpi || !Number.isFinite(kpi.value)) return undefined;
+  if (isUsdUnit(kpi.unit)) return `Значение: ${formatDetailCurrency(kpi.value)}`;
+  if (isTokenUnit(kpi.unit) || kpi.key.includes('token')) {
+    return `Значение: ${formatCompactTableNumber(kpi.value)}`;
+  }
+  return undefined;
 };
 
 const overviewKpiSecondary = (kpi: KpiCardDto | undefined): string | null => {
@@ -256,10 +279,7 @@ const overviewKpiDelta = (
 };
 
 const formatCurrencyTick = (value: number): string => {
-  if (!Number.isFinite(value)) return '$0';
-  if (Math.abs(value) < 1) return `$${value.toFixed(2)}`;
-  if (Math.abs(value) >= 1000) return `$${(value / 1000).toFixed(1)}K`;
-  return `$${Math.round(value)}`;
+  return formatCompactTableUsd(value);
 };
 
 const formatDay = (value: string): string => {
@@ -483,9 +503,9 @@ const riskPresentation = (status: string | null | undefined): {
 };
 
 const StatusIcon: React.FC<{ tone: string }> = ({ tone }) => {
-  if (tone === 'ready') return <CheckmarkCircle20Regular aria-hidden="true" />;
-  if (tone === 'attention') return <ErrorCircle20Regular aria-hidden="true" />;
-  return <Warning20Regular aria-hidden="true" />;
+  if (tone === 'ready') return <CircleCheck aria-hidden="true" />;
+  if (tone === 'attention') return <CircleX aria-hidden="true" />;
+  return <TriangleAlert aria-hidden="true" />;
 };
 
 const groupCoverage = (group: PushOperationalGroup): number => {
@@ -555,6 +575,7 @@ const observationFor = (
 type OperationalSliceMetric = {
   label: string;
   value: string;
+  exactValue?: string;
   href: string;
   available: boolean;
 };
@@ -586,7 +607,12 @@ const OperationalSliceModule: React.FC<{
       {metrics.map(metric => (
         <div key={metric.label}>
           <dt><a href={metric.href}>{metric.label}</a></dt>
-          <dd data-empty={metric.available ? undefined : 'true'}>{metric.value}</dd>
+          <dd
+            data-empty={metric.available ? undefined : 'true'}
+            title={metric.exactValue}
+          >
+            {metric.value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -625,8 +651,15 @@ const OperationalSlice: React.FC<{
   const tokenPair: OperationalSliceMetric = {
     label: 'Токены: вход / выход',
     value: tokenPairAvailable
-      ? `${formatNumber(tokenValues[0], 0)} / ${formatNumber(tokenValues[1], 0)}`
+      ? `${formatCompactTableNumber(tokenValues[0] ?? 0)} / ${
+        formatCompactTableNumber(tokenValues[1] ?? 0)
+      }`
       : 'Нет данных',
+    exactValue: tokenPairAvailable
+      ? `Значение: ${formatCompactTableNumber(tokenValues[0] ?? 0)} / ${
+        formatCompactTableNumber(tokenValues[1] ?? 0)
+      }`
+      : undefined,
     href: `${detailBase}#push-ops-LLM`,
     available: tokenPairAvailable,
   };
@@ -692,7 +725,27 @@ const detailObservationValue = (
     : null;
   if (value == null) return 'Нет данных';
   if (observation.unit === 'ratio') return `${formatNumber(value * 100, 2)}%`;
+  if (isUsdUnit(observation.unit)) return formatCompactTableUsd(value);
+  if (isTokenUnit(observation.unit) || isCompactCostUnit(observation.unit)) {
+    return formatCompactTableNumber(value);
+  }
   return formatNumber(value, 3);
+};
+
+const detailObservationTitle = (
+  observation: PushOperationalObservation,
+): string | undefined => {
+  const value = observation.status === 'AVAILABLE'
+    ? finiteNumber(observation.value)
+    : null;
+  if (value == null) return undefined;
+  if (isUsdUnit(observation.unit)) {
+    return `Значение: ${formatDetailCurrency(value)}`;
+  }
+  if (isTokenUnit(observation.unit) || isCompactCostUnit(observation.unit)) {
+    return `Значение: ${formatCompactTableNumber(value)}`;
+  }
+  return undefined;
 };
 
 const detailObservationSlice = (
@@ -727,6 +780,7 @@ const DetailObservationRow: React.FC<{
       <span
         className={styles.detailObservationValue}
         data-empty={observation.status === 'AVAILABLE' ? undefined : 'true'}
+        title={detailObservationTitle(observation)}
       >
         {detailObservationValue(observation)}
         {observation.status === 'AVAILABLE' && observation.unit !== 'ratio' && (
@@ -793,7 +847,10 @@ const OperationalDetailBody: React.FC<{
                 <strong>{pushOperationalMetricLabel(metricKey, latest?.label)}</strong>
                 <small>{russianCount(points.length, ['точка', 'точки', 'точек'])}</small>
               </span>
-              <span data-empty={latest?.status === 'AVAILABLE' ? undefined : 'true'}>
+              <span
+                data-empty={latest?.status === 'AVAILABLE' ? undefined : 'true'}
+                title={latest ? detailObservationTitle(latest) : undefined}
+              >
                 {latest ? detailObservationValue(latest) : 'Нет данных'}
               </span>
             </summary>
@@ -907,6 +964,7 @@ const ReadinessGroupTooltipContent: React.FC<{
               <span
                 className={styles.readinessGroupTooltipMetricValue}
                 data-empty={observation.status === 'AVAILABLE' ? undefined : 'true'}
+                title={detailObservationTitle(observation)}
               >
                 {detailObservationValue(observation)}
                 {observation.status === 'AVAILABLE' && observation.unit !== 'ratio' && (
@@ -934,6 +992,7 @@ const ReadinessGroupTooltipContent: React.FC<{
               <span
                 className={styles.readinessGroupTooltipMetricValue}
                 data-empty={latest.status === 'AVAILABLE' ? undefined : 'true'}
+                title={detailObservationTitle(latest)}
               >
                 {detailObservationValue(latest)}
                 {latest.status === 'AVAILABLE' && latest.unit !== 'ratio' && (
@@ -1000,16 +1059,16 @@ const CanonicalTrendPanel: React.FC<{
 
       {loading && (
         <div className={styles.panelState} aria-busy="true">
-          <Spinner size="small" label="Загружаем канонический балл…" />
+          <PushSpinner size="small" label="Загружаем канонический балл…" />
         </div>
       )}
       {!loading && error && (
-        <MessageBar intent="warning" className={styles.panelState}>
-          <MessageBarBody>
+        <PushFeedbackBanner intent="warning" className={styles.panelState}>
+          <PushFeedbackBody>
             {pushErrorText(error, 'Не удалось загрузить канонический балл')}
-            <Button appearance="transparent" onClick={onRetry}>Повторить</Button>
-          </MessageBarBody>
-        </MessageBar>
+            <PushButton appearance="transparent" onClick={onRetry}>Повторить</PushButton>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
       {!loading && !error && points.length === 0 && (
         <div className={styles.panelState}>Нет измерений канонического балла за выбранный период.</div>
@@ -1026,12 +1085,12 @@ const CanonicalTrendPanel: React.FC<{
               initialDimension={{ width: 720, height: 300 }}
             >
               <LineChart data={points} margin={CHART_MARGIN}>
-                <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+                <CartesianGrid stroke="hsl(var(--border-subtle))" vertical={false} />
                 <XAxis
                   dataKey="label"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickMargin={8}
                   minTickGap={32}
                   interval="preserveStartEnd"
@@ -1039,7 +1098,7 @@ const CanonicalTrendPanel: React.FC<{
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickMargin={8}
                   width={38}
                   domain={[0, domainMax]}
@@ -1052,18 +1111,18 @@ const CanonicalTrendPanel: React.FC<{
                   ]}
                 />
                 {target != null && (
-                  <ReferenceLine y={target} stroke="var(--colorPaletteGreenForeground1)" strokeDasharray="4 5" />
+                  <ReferenceLine y={target} stroke="hsl(var(--success))" strokeDasharray="4 5" />
                 )}
                 {warning != null && (
-                  <ReferenceLine y={warning} stroke="var(--colorPaletteDarkOrangeForeground1)" strokeDasharray="3 5" />
+                  <ReferenceLine y={warning} stroke="hsl(var(--warning))" strokeDasharray="3 5" />
                 )}
                 {critical != null && (
-                  <ReferenceLine y={critical} stroke="var(--colorPaletteRedForeground1)" strokeDasharray="3 5" />
+                  <ReferenceLine y={critical} stroke="hsl(var(--destructive))" strokeDasharray="3 5" />
                 )}
                 <Line
                   type="linear"
                   dataKey="value"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
                   activeDot={{ r: 4 }}
@@ -1073,7 +1132,7 @@ const CanonicalTrendPanel: React.FC<{
                 <Line
                   type="linear"
                   dataKey="movingAverage"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={false}
@@ -1124,7 +1183,7 @@ const SemanticTrendPanel: React.FC<{
   const hasTotals = calls != null || tokens != null || errorRate != null;
   const errorLabel = errorRate == null ? 'Нет данных' : `${formatNumber(errorRate * 100)}%`;
   const summary = points.length > 0
-    ? `Нагрузка семантической проверки. За период: ${formatNumber(calls, 0)} обращений, ${formatNumber(tokens, 0)} токенов, ошибки ${errorLabel}. ${russianCount(points.length, ['точка', 'точки', 'точек'])} на графике.`
+    ? `Нагрузка семантической проверки. За период: ${formatNumber(calls, 0)} обращений, ${tokens == null ? 'Нет данных' : formatCompactTableNumber(tokens)} токенов, ошибки ${errorLabel}. ${russianCount(points.length, ['точка', 'точки', 'точек'])} на графике.`
     : 'Нагрузка семантической проверки. За выбранный период нет временного ряда обращений и токенов.';
 
   return (
@@ -1137,7 +1196,12 @@ const SemanticTrendPanel: React.FC<{
         {hasTotals && (
           <dl className={styles.metricSummary} aria-label="Сводка семантической проверки">
             <div><dt>Обращения</dt><dd>{formatNumber(calls, 0)}</dd></div>
-            <div><dt>Токены</dt><dd>{formatNumber(tokens, 0)}</dd></div>
+            <div>
+              <dt>Токены</dt>
+              <dd title={tokens == null ? undefined : `Токены: ${formatCompactTableNumber(tokens)}`}>
+                {tokens == null ? 'Нет данных' : formatCompactTableNumber(tokens)}
+              </dd>
+            </div>
             <div><dt>Ошибки</dt><dd>{errorLabel}</dd></div>
           </dl>
         )}
@@ -1159,12 +1223,12 @@ const SemanticTrendPanel: React.FC<{
               initialDimension={{ width: 960, height: 260 }}
             >
               <LineChart data={points} margin={CHART_MARGIN}>
-                <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+                <CartesianGrid stroke="hsl(var(--border-subtle))" vertical={false} />
                 <XAxis
                   dataKey="label"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickMargin={8}
                   minTickGap={32}
                   interval="preserveStartEnd"
@@ -1173,7 +1237,7 @@ const SemanticTrendPanel: React.FC<{
                   yAxisId="calls"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickFormatter={(value: number) => formatCompactNumber(value)}
                   tickMargin={8}
                   width={42}
@@ -1185,8 +1249,8 @@ const SemanticTrendPanel: React.FC<{
                   orientation="right"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
-                  tickFormatter={(value: number) => formatCompactNumber(value)}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                  tickFormatter={(value: number) => formatCompactTableNumber(value)}
                   tickMargin={8}
                   width={50}
                   allowDecimals={false}
@@ -1195,7 +1259,9 @@ const SemanticTrendPanel: React.FC<{
                 <Tooltip
                   labelFormatter={label => `Интервал: ${String(label)}`}
                   formatter={(value: number, name: string) => [
-                    formatNumber(value, 0),
+                    name === 'tokens'
+                      ? formatCompactTableNumber(value)
+                      : formatNumber(value, 0),
                     name === 'tokens' ? 'Токены' : 'Обращения',
                   ]}
                 />
@@ -1203,11 +1269,11 @@ const SemanticTrendPanel: React.FC<{
                   yAxisId="calls"
                   type="linear"
                   dataKey="calls"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? {
                     r: 3,
-                    fill: 'var(--colorBrandStroke1)',
+                    fill: 'hsl(var(--primary))',
                     strokeWidth: 0,
                   } : false}
                   activeDot={{ r: 4 }}
@@ -1218,12 +1284,12 @@ const SemanticTrendPanel: React.FC<{
                   yAxisId="tokens"
                   type="linear"
                   dataKey="tokens"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={points.length <= 14 ? {
                     r: 3,
-                    fill: 'var(--colorPaletteGreenForeground1)',
+                    fill: 'hsl(var(--success))',
                     strokeWidth: 0,
                   } : false}
                   activeDot={{ r: 4 }}
@@ -1245,7 +1311,9 @@ const SemanticTrendPanel: React.FC<{
                 <tr key={point.timestamp}>
                   <th>{point.label}</th>
                   <td>{formatNumber(point.calls, 0)}</td>
-                  <td>{formatNumber(point.tokens, 0)}</td>
+                  <td>{point.tokens == null
+                    ? 'Нет данных'
+                    : formatCompactTableNumber(point.tokens)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1348,20 +1416,21 @@ const ReadinessMatrix: React.FC<{
             </h2>
           </InfoTooltip>
         </div>
-        <button
+        <PushButton
           type="button"
+          appearance="transparent"
           className={styles.readinessToggleAll}
+          icon={allGroupsOpen
+            ? <EyeOff aria-hidden="true" />
+            : <Eye aria-hidden="true" />}
           onClick={toggleAllGroups}
           aria-expanded={allGroupsOpen}
           aria-label={allGroupsOpen
             ? 'Скрыть все группы операционной готовности'
             : 'Показать все группы операционной готовности'}
         >
-          {allGroupsOpen
-            ? <EyeOff16Regular aria-hidden="true" />
-            : <Eye16Regular aria-hidden="true" />}
           <span>{allGroupsOpen ? 'Скрыть всё' : 'Показать всё'}</span>
-        </button>
+        </PushButton>
       </header>
       <div className={styles.readinessHeader} aria-hidden="true">
         <span>Группа метрик</span><span>Статус</span><span>Покрытие</span>
@@ -1489,6 +1558,11 @@ const CostTrendPanel: React.FC<{
     : `Стоимость ${direction}: с ${formatCurrency(firstValue)} до ${formatCurrency(lastValue)}. `
       + `Минимум ${formatCurrency(minimumValue ?? firstValue)}, `
       + `максимум ${formatCurrency(maximumValue ?? lastValue)}.`;
+  const detailSummary = firstValue == null || lastValue == null
+    ? summary
+    : `Значения: с ${formatDetailCurrency(firstValue)} до ${formatDetailCurrency(lastValue)}. `
+      + `Минимум ${formatDetailCurrency(minimumValue ?? firstValue)}, `
+      + `максимум ${formatDetailCurrency(maximumValue ?? lastValue)}.`;
 
   return (
     <article className={styles.metricChartPanel}>
@@ -1500,13 +1574,13 @@ const CostTrendPanel: React.FC<{
       </header>
       {loading && points.length === 0 && (
         <div className={styles.metricChartState} aria-busy="true">
-          <Spinner size="tiny" label="Загружаем стоимость…" />
+          <PushSpinner size="tiny" label="Загружаем стоимость…" />
         </div>
       )}
       {!loading && error && points.length === 0 && (
         <div className={styles.metricChartState} data-tone="error">
           <p>{pushErrorText(error, 'Не удалось загрузить проектный ряд стоимости')}</p>
-          <Button appearance="subtle" onClick={onRetry}>Повторить</Button>
+          <PushButton appearance="subtle" onClick={onRetry}>Повторить</PushButton>
         </div>
       )}
       {!loading && !error && points.length === 0 && (
@@ -1517,7 +1591,7 @@ const CostTrendPanel: React.FC<{
       )}
       {points.length > 0 && (
         <>
-          <p className={styles.metricChartSummary}>{summary}</p>
+          <p className={styles.metricChartSummary} title={detailSummary}>{summary}</p>
           <div
             className={styles.metricChartCanvas}
             role="img"
@@ -1559,7 +1633,7 @@ const CostTrendPanel: React.FC<{
                 <Line
                   type="linear"
                   dataKey="value"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
                   connectNulls
@@ -1568,7 +1642,7 @@ const CostTrendPanel: React.FC<{
                 <Line
                   type="linear"
                   dataKey="compareValue"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={false}
@@ -1700,7 +1774,7 @@ const DurationChartPanel: React.FC<{
       </header>
       {loading && points.length === 0 && (
         <div className={styles.metricChartState} aria-busy="true">
-          <Spinner size="tiny" label="Загружаем время выполнения…" />
+          <PushSpinner size="tiny" label="Загружаем время выполнения…" />
         </div>
       )}
       {!loading && error && points.length === 0 && (
@@ -1709,7 +1783,7 @@ const DurationChartPanel: React.FC<{
             error,
             `Не удалось загрузить ${scopeLabel} ряд времени выполнения`,
           )}</p>
-          <Button appearance="subtle" onClick={onRetry}>Повторить</Button>
+          <PushButton appearance="subtle" onClick={onRetry}>Повторить</PushButton>
         </div>
       )}
       {!loading && !error && points.length === 0 && (
@@ -1763,7 +1837,7 @@ const DurationChartPanel: React.FC<{
                 <Line
                   type="linear"
                   dataKey="value"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
                   connectNulls
@@ -1772,13 +1846,13 @@ const DurationChartPanel: React.FC<{
                 <Line
                   type="linear"
                   dataKey="p95"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={points.length <= 14 ? {
                     r: 2.5,
                     fill: 'hsl(var(--card))',
-                    stroke: 'var(--colorPaletteGreenForeground1)',
+                    stroke: 'hsl(var(--success))',
                     strokeWidth: 1.5,
                   } : false}
                   connectNulls
@@ -1857,6 +1931,7 @@ const OperationalCharts: React.FC<{
 type SystemScopeMetric = {
   label: string;
   value: string;
+  exactValue?: string;
   detail?: string | null;
 };
 
@@ -1872,7 +1947,7 @@ const SystemScopePanel: React.FC<{
       <div>
         <h2 id="push-overview-system-scope-title">Срез по всей системе</h2>
       </div>
-      {loading && <Spinner size="tiny" aria-label="Обновляем системные показатели" />}
+      {loading && <PushSpinner size="tiny" aria-label="Обновляем системные показатели" />}
     </header>
     <div className={styles.systemScopeHeader} aria-hidden="true">
       <span>Показатель</span><span>Значение</span>
@@ -1884,7 +1959,7 @@ const SystemScopePanel: React.FC<{
             <span>{metric.label}</span>
             {metric.detail && <small>{metric.detail}</small>}
           </dt>
-          <dd>{metric.value}</dd>
+          <dd title={metric.exactValue}>{metric.value}</dd>
         </div>
       ))}
     </dl>
@@ -1917,11 +1992,11 @@ const OverviewKpiBand: React.FC<{
     >
       {(loading || (error && !hasData)) && (
         <div className={styles.kpiPanelStatus}>
-          {loading && <Spinner size="tiny" aria-label="Обновляем ключевые показатели" />}
+          {loading && <PushSpinner size="tiny" aria-label="Обновляем ключевые показатели" />}
           {error && !hasData && (
-            <Button appearance="transparent" size="small" onClick={onRetry}>
+            <PushButton appearance="transparent" size="small" onClick={onRetry}>
               Повторить
-            </Button>
+            </PushButton>
           )}
         </div>
       )}
@@ -1949,7 +2024,7 @@ const OverviewKpiBand: React.FC<{
               key={definition.key}
             >
               <dt>{definition.label}</dt>
-              <dd>{overviewKpiValue(kpi)}</dd>
+              <dd title={overviewKpiExactValue(kpi)}>{overviewKpiValue(kpi)}</dd>
               {(delta || secondary) && (
                 <div className={styles.kpiItemFooter}>
                   {delta && (
@@ -1978,6 +2053,10 @@ const OverviewKpiBand: React.FC<{
 };
 
 export const PushOperationsOverviewWorkspace: React.FC = () => {
+  useCspStyleAttributeBridge(
+    '[data-push-operations-overview]',
+    '#recharts_measurement_span',
+  );
   const { pathname, search, replace } = useRouter();
   const storedProjectId = useTestCasesStore(state => state.selectedProjectId);
   const setStoredProjectId = useTestCasesStore(state => state.setSelectedProjectId);
@@ -2185,12 +2264,14 @@ export const PushOperationsOverviewWorkspace: React.FC = () => {
       },
       {
         label: 'Всего токенов',
-        value: kpi('total_tokens')?.formattedValue ?? '—',
+        value: overviewKpiValue(kpi('total_tokens')),
+        exactValue: overviewKpiExactValue(kpi('total_tokens')),
         detail: kpi('total_tokens')?.secondaryValue,
       },
       {
         label: 'Общая стоимость',
-        value: kpi('total_cost')?.formattedValue ?? '—',
+        value: overviewKpiValue(kpi('total_cost')),
+        exactValue: overviewKpiExactValue(kpi('total_cost')),
         detail: 'за выбранный период',
       },
       {
@@ -2452,10 +2533,10 @@ export const PushOperationsOverviewWorkspace: React.FC = () => {
                 </FilterField>
               </div>
               <div className={styles.toolbarMeta}>
-                <Button
+                <PushButton
                   appearance="secondary"
                   className={styles.refreshButton}
-                  icon={<ArrowClockwise20Regular />}
+                  icon={<RefreshCw />}
                   aria-busy={refreshing}
                   aria-label={refreshing ? 'Обновление данных' : 'Обновить данные'}
                   title={refreshing ? 'Обновление данных' : 'Обновить данные'}
@@ -2468,40 +2549,40 @@ export const PushOperationsOverviewWorkspace: React.FC = () => {
 
           {!projectId && !requestedAllProjects && projects.isFetching && (
             <div className={styles.pageState} aria-busy="true">
-              <Spinner label="Загружаем список проектов…" />
+              <PushSpinner label="Загружаем список проектов…" />
             </div>
           )}
           {!projectId && !requestedAllProjects && projects.isError && (
-            <MessageBar intent="error" className={styles.pageState}>
-              <MessageBarBody>
+            <PushFeedbackBanner intent="error" className={styles.pageState}>
+              <PushFeedbackBody>
                 {pushErrorText(projects.error, 'Не удалось загрузить список проектов')}
-                <Button appearance="transparent" onClick={() => void projects.refetch()}>Повторить</Button>
-              </MessageBarBody>
-            </MessageBar>
+                <PushButton appearance="transparent" onClick={() => void projects.refetch()}>Повторить</PushButton>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {!projectId && !requestedAllProjects
             && projects.isSuccess && projects.data.length === 0 && (
-            <MessageBar intent="info" className={styles.pageState}>
-              <MessageBarBody>Проектов для push-аудита пока нет.</MessageBarBody>
-            </MessageBar>
+            <PushFeedbackBanner intent="info" className={styles.pageState}>
+              <PushFeedbackBody>Проектов для push-аудита пока нет.</PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {projectId && dashboard.isFetching && !displayedDashboard && (
             <div className={styles.pageState} aria-busy="true">
-              <Spinner label="Собираем операционный обзор…" />
+              <PushSpinner label="Собираем операционный обзор…" />
             </div>
           )}
           {projectId && dashboard.isError && (
-            <MessageBar
+            <PushFeedbackBanner
               intent={displayedDashboard ? 'warning' : 'error'}
               className={styles.pageState}
             >
-              <MessageBarBody>
+              <PushFeedbackBody>
                 {displayedDashboard
                   ? PUSH_STALE_DATA_MESSAGE
                   : `${pushErrorText(dashboard.error, 'Не удалось загрузить операционный обзор')} Период: ${formatOperationalDate(dateWindow.from)} — ${formatOperationalDate(dateWindow.to)}.`}
-                <Button appearance="transparent" onClick={() => void dashboard.refetch()}>Повторить</Button>
-              </MessageBarBody>
-            </MessageBar>
+                <PushButton appearance="transparent" onClick={() => void dashboard.refetch()}>Повторить</PushButton>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
 
           {requestedAllProjects && (

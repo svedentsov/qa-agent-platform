@@ -97,23 +97,23 @@
 }
 
 .verdictBand[data-tone='limited'] {
-  border-color: color-mix(in srgb, var(--colorPaletteDarkOrangeForeground1) 45%, transparent);
-  background: var(--colorPaletteDarkOrangeBackground2);
+  border-color: color-mix(in srgb, hsl(var(--warning)) 45%, transparent);
+  background: hsl(var(--warning-muted));
 }
 
 .verdictBand[data-tone='ready'] {
-  border-color: color-mix(in srgb, var(--colorPaletteGreenForeground1) 38%, transparent);
-  background: var(--colorPaletteGreenBackground2);
+  border-color: color-mix(in srgb, hsl(var(--success)) 38%, transparent);
+  background: hsl(var(--success-muted));
 }
 
 .verdictBand > svg {
   width: 24px;
   height: 24px;
-  color: var(--colorPaletteDarkOrangeForeground1);
+  color: hsl(var(--warning));
 }
 
 .verdictBand[data-tone='ready'] > svg {
-  color: var(--colorPaletteGreenForeground1);
+  color: hsl(var(--success));
 }
 
 .verdictCopy {
@@ -279,11 +279,11 @@
 }
 
 .kpiDelta[data-tone='positive'] {
-  color: var(--colorPaletteGreenForeground1);
+  color: hsl(var(--success));
 }
 
 .kpiDelta[data-tone='negative'] {
-  color: var(--colorPaletteRedForeground1);
+  color: hsl(var(--destructive));
 }
 
 .kpiDelta[data-tone='neutral'] {
@@ -323,7 +323,7 @@
 .readinessPanel {
   height: 430px;
   min-height: 430px;
-  box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-surface);
   overflow: hidden;
 }
 
@@ -341,7 +341,7 @@
   min-height: 360px;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-surface);
 }
 
 .semanticPanel > .panelHeader {
@@ -501,7 +501,7 @@
 .readinessGroupTooltipIdentity code {
   margin-top: 1px;
   overflow-wrap: anywhere;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-family-mono);
   font-size: 10px;
   font-weight: 400;
   line-height: 1.35;
@@ -556,7 +556,7 @@
   max-width: 100%;
   margin-top: 3px;
   color: hsl(var(--muted-foreground));
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-family-mono);
   font-size: 11px;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -627,27 +627,27 @@
   display: block;
   width: 20px;
   height: 2px;
-  background: var(--colorBrandStroke1);
+  background: hsl(var(--primary));
 }
 
 .chartLegend [data-series='average'] i {
-  background: repeating-linear-gradient(90deg, var(--colorPaletteGreenForeground1) 0 5px, transparent 5px 9px);
+  background: repeating-linear-gradient(90deg, hsl(var(--success)) 0 5px, transparent 5px 9px);
 }
 
 .chartLegend [data-series='target'] i {
-  background: repeating-linear-gradient(90deg, var(--colorPaletteGreenForeground1) 0 3px, transparent 3px 7px);
+  background: repeating-linear-gradient(90deg, hsl(var(--success)) 0 3px, transparent 3px 7px);
 }
 
 .chartLegend [data-series='warning'] i {
-  background: repeating-linear-gradient(90deg, var(--colorPaletteDarkOrangeForeground1) 0 3px, transparent 3px 7px);
+  background: repeating-linear-gradient(90deg, hsl(var(--warning)) 0 3px, transparent 3px 7px);
 }
 
 .chartLegend [data-series='critical'] i {
-  background: repeating-linear-gradient(90deg, var(--colorPaletteRedForeground1) 0 3px, transparent 3px 7px);
+  background: repeating-linear-gradient(90deg, hsl(var(--destructive)) 0 3px, transparent 3px 7px);
 }
 
 .chartLegend [data-series='tokens'] i {
-  background: repeating-linear-gradient(90deg, var(--colorPaletteGreenForeground1) 0 5px, transparent 5px 9px);
+  background: repeating-linear-gradient(90deg, hsl(var(--success)) 0 5px, transparent 5px 9px);
 }
 
 .canonicalChart {
@@ -844,15 +844,15 @@
 }
 
 .statusText[data-tone='ready'] i {
-  background: var(--colorPaletteGreenForeground1);
+  background: hsl(var(--success));
 }
 
 .statusText[data-tone='limited'] i {
-  background: var(--colorPaletteDarkOrangeForeground1);
+  background: hsl(var(--warning));
 }
 
 .statusText[data-tone='attention'] i {
-  background: var(--colorPaletteRedForeground1);
+  background: hsl(var(--destructive));
 }
 
 .coverage {
@@ -882,22 +882,22 @@
 
 .coverage meter::-webkit-meter-optimum-value {
   border-radius: 3px;
-  background: var(--colorPaletteGreenForeground1);
+  background: hsl(var(--success));
 }
 
 .coverage meter::-webkit-meter-suboptimum-value {
   border-radius: 3px;
-  background: var(--colorPaletteDarkOrangeForeground1);
+  background: hsl(var(--warning));
 }
 
 .coverage meter::-webkit-meter-even-less-good-value {
   border-radius: 3px;
-  background: var(--colorPaletteRedForeground1);
+  background: hsl(var(--destructive));
 }
 
 .coverage meter::-moz-meter-bar {
   border-radius: 3px;
-  background: var(--colorPaletteGreenForeground1);
+  background: hsl(var(--success));
 }
 
 .coverageTooltipTrigger {
@@ -1007,7 +1007,7 @@
 .metricChartSummary {
   margin: 10px 16px 0;
   padding: 8px 10px;
-  border-left: 1px solid var(--colorBrandStroke1);
+  border-left: 1px solid hsl(var(--primary));
   background: hsl(var(--muted) / 0.55);
   color: hsl(var(--muted-foreground));
   font-size: 11px;
@@ -1036,13 +1036,13 @@
   display: block;
   width: 18px;
   height: 2px;
-  background: var(--colorBrandStroke1);
+  background: hsl(var(--primary));
 }
 
 .metricChartLegend i[data-series='compare'] {
   background: repeating-linear-gradient(
     90deg,
-    var(--colorPaletteGreenForeground1) 0 5px,
+    hsl(var(--success)) 0 5px,
     transparent 5px 9px
   );
 }
@@ -1050,7 +1050,7 @@
 .metricChartLegend i[data-series='p95'] {
   background: repeating-linear-gradient(
     90deg,
-    var(--colorPaletteGreenForeground1) 0 5px,
+    hsl(var(--success)) 0 5px,
     transparent 5px 9px
   );
 }
@@ -1092,7 +1092,7 @@
 }
 
 .metricChartState[data-tone='error'] p {
-  color: var(--colorPaletteRedForeground1);
+  color: hsl(var(--destructive));
 }
 
 .operationalSliceGrid {
@@ -1251,7 +1251,7 @@
 .detailObservationIdentity code {
   margin-top: 2px;
   color: hsl(var(--muted-foreground));
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-family-mono);
   font-size: 10px;
   line-height: 1.45;
 }

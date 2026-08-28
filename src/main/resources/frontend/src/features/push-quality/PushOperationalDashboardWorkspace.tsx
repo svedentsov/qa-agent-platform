@@ -1,19 +1,19 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import {
-  ArrowClockwise20Regular,
-  ArrowRight20Regular,
-  ArrowTrending20Regular,
-  ArrowTrendingDown20Regular,
-  CheckmarkCircle20Regular,
-  ErrorCircle20Regular,
-  Open20Regular,
-  Warning20Regular,
-} from '@fluentui/react-icons';
+  ArrowRight,
+  CircleCheck,
+  CircleX,
+  ExternalLink,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -21,7 +21,16 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import type { ColumnDef } from '../../components/table';
+import {
+  TABLE_STATUS_COLUMN_PRESET,
+  TableStatusBadge,
+  type TableStatusTone,
+  type ColumnDef,
+} from '../../components/table';
+import {
+  formatCompactTableNumber,
+  formatCompactTableUsd,
+} from '../../utils/formatters';
 import {
   FilterField,
   FilterSelect,
@@ -84,6 +93,40 @@ const displayStatus = (status: string): string => (
   pushMachineValueLabel(status)
 );
 
+const operationalStatusTone = (
+  status: PushOperationalObservation['status'],
+): TableStatusTone => ({
+  AVAILABLE: 'success',
+  PARTIAL: 'warning',
+  NOT_AVAILABLE: 'neutral',
+  EMPTY: 'neutral',
+} satisfies Record<PushOperationalObservation['status'], TableStatusTone>)[status];
+
+const isTokenUnit = (unit: string): boolean => unit === 'tokens';
+
+const isUsdUnit = (unit: string): boolean => unit.toUpperCase() === 'USD';
+
+const isCompactCostUnit = (unit: string): boolean => (
+  unit.includes('cost') || unit.includes('currency')
+);
+
+const exactObservationValue = (
+  observation: PushOperationalObservation,
+): string | undefined => {
+  if (observation.status !== 'AVAILABLE'
+      || observation.value == null
+      || !Number.isFinite(observation.value)) {
+    return undefined;
+  }
+  if (isUsdUnit(observation.unit)) {
+    return `Значение: ${formatCompactTableUsd(observation.value)}`;
+  }
+  if (isTokenUnit(observation.unit) || isCompactCostUnit(observation.unit)) {
+    return `Значение: ${formatCompactTableNumber(observation.value)}`;
+  }
+  return undefined;
+};
+
 const displayValue = (observation: PushOperationalObservation): string => {
   if (observation.status !== 'AVAILABLE'
       || observation.value == null
@@ -94,6 +137,12 @@ const displayValue = (observation: PushOperationalObservation): string => {
     return `${(observation.value * 100).toLocaleString('ru-RU', {
       maximumFractionDigits: 2,
     })}%`;
+  }
+  if (isUsdUnit(observation.unit)) {
+    return formatCompactTableUsd(observation.value);
+  }
+  if (isTokenUnit(observation.unit) || isCompactCostUnit(observation.unit)) {
+    return formatCompactTableNumber(observation.value);
   }
   return observation.value.toLocaleString('ru-RU', {
     maximumFractionDigits: 3,
@@ -110,6 +159,14 @@ const displayDelta = (
     return `${sign}${value.toLocaleString('ru-RU', {
       maximumFractionDigits: 2,
     })} п. п.`;
+  }
+  if (isUsdUnit(observation.unit)) {
+    const formatted = formatCompactTableUsd(delta);
+    return delta > 0 ? `+${formatted}` : formatted;
+  }
+  if (isTokenUnit(observation.unit) || isCompactCostUnit(observation.unit)) {
+    const formatted = formatCompactTableNumber(delta);
+    return delta > 0 ? `+${formatted}` : formatted;
   }
   const sign = delta > 0 ? '+' : '';
   return `${sign}${delta.toLocaleString('ru-RU', {
@@ -190,7 +247,11 @@ const OBSERVATION_COLUMNS: ColumnDef<PushOperationalObservation>[] = [
     visible: true,
     order: 4,
     align: 'right',
-    render: observation => displayValue(observation),
+    render: observation => (
+      <span title={exactObservationValue(observation)}>
+        {displayValue(observation)}
+      </span>
+    ),
   },
   {
     key: 'unit',
@@ -204,11 +265,22 @@ const OBSERVATION_COLUMNS: ColumnDef<PushOperationalObservation>[] = [
   {
     key: 'status',
     label: 'Статус',
-    width: '152px',
+    ...TABLE_STATUS_COLUMN_PRESET,
     sortable: true,
     visible: true,
     order: 6,
-    render: observation => displayStatus(observation.status),
+    render: observation => {
+      const label = displayStatus(observation.status);
+      return (
+        <TableStatusBadge
+          tone={operationalStatusTone(observation.status)}
+          data-status={observation.status}
+          title={label}
+        >
+          {label}
+        </TableStatusBadge>
+      );
+    },
   },
   {
     key: 'reason',
@@ -259,9 +331,9 @@ const SummaryStatusIcon = ({
 }: {
   tone: PushOperationalSummaryModel['tone'];
 }) => {
-  if (tone === 'ready') return <CheckmarkCircle20Regular />;
-  if (tone === 'attention') return <ErrorCircle20Regular />;
-  return <Warning20Regular />;
+  if (tone === 'ready') return <CircleCheck />;
+  if (tone === 'attention') return <CircleX />;
+  return <TriangleAlert />;
 };
 
 const OperationalSummary: React.FC<{
@@ -338,27 +410,29 @@ const OperationalSummary: React.FC<{
           <ul>
             {visibleExceptions.map(exception => (
               <li key={exception.groupKey} data-status={exception.status}>
-                <button
+                <PushButton
                   type="button"
+                  appearance="transparent"
+                  icon={<ArrowRight aria-hidden="true" />}
+                  iconPosition="after"
                   onClick={() => onNavigateToGroup(exception.groupKey)}
                 >
-                  <span>
+                  <span className={styles.exceptionQueueContent}>
                     <strong>{exception.groupLabel}</strong>
                     <small>{exception.reason}</small>
                   </span>
-                  <ArrowRight20Regular aria-hidden="true" />
-                </button>
+                </PushButton>
               </li>
             ))}
           </ul>
           {hiddenExceptionCount > 0 && (
-            <Button appearance="subtle" onClick={onShowAllExceptions}>
+            <PushButton appearance="subtle" onClick={onShowAllExceptions}>
               Показать ещё {russianCount(hiddenExceptionCount, [
                 'группу',
                 'группы',
                 'групп',
               ])}
-            </Button>
+            </PushButton>
           )}
         </div>
       )}
@@ -377,8 +451,8 @@ const TrendSummary: React.FC<{
     observations[0]?.label,
   );
   const TrendIcon = trend.direction === 'down'
-    ? ArrowTrendingDown20Regular
-    : ArrowTrending20Regular;
+    ? TrendingDown
+    : TrendingUp;
   const directionLabel = trend.direction === 'up'
     ? 'рост'
     : trend.direction === 'down'
@@ -397,7 +471,10 @@ const TrendSummary: React.FC<{
       </span>
       <div>
         <strong>{metricLabel}</strong>
-        <span>
+        <span title={[
+          exactObservationValue(trend.first),
+          exactObservationValue(trend.last),
+        ].filter(Boolean).join(' → ') || undefined}>
           {displayValue(trend.first)} → {displayValue(trend.last)}
           {' · '}
           {changeLabel}
@@ -507,7 +584,11 @@ const OperationalGroupCard: React.FC<{
                   observation.label,
                 )}
               </dt>
-              <dd><strong>{displayValue(observation)}</strong></dd>
+              <dd>
+                <strong title={exactObservationValue(observation)}>
+                  {displayValue(observation)}
+                </strong>
+              </dd>
               <dd className={styles.metricKpiUnit}>
                 {pushUnitLabel(observation.unit, observation.value)}
                 {observation.status !== 'AVAILABLE'
@@ -582,21 +663,21 @@ const OperationalGroupCard: React.FC<{
       )}
 
       {unavailable.length > 0 && (
-        <MessageBar intent="warning" className={styles.operationalMessage}>
-          <MessageBarBody>
+        <PushFeedbackBanner intent="warning" className={styles.operationalMessage}>
+          <PushFeedbackBody>
             {operationalObservationCount(unavailable.length)}
             {unavailable.length === 1 ? ' недоступно' : ' недоступны'}.
             Причина указана в карточке или таблице; отсутствующие данные не
             заменены нулём.
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
       {group.observations.length === 0 && (
-        <MessageBar intent="info" className={styles.operationalMessage}>
-          <MessageBarBody>
+        <PushFeedbackBanner intent="info" className={styles.operationalMessage}>
+          <PushFeedbackBody>
             За выбранный период наблюдений нет.
-          </MessageBarBody>
-        </MessageBar>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
       {reasonCodes.length > 0 && (
         <details className={styles.operationalReasonCodes}>
@@ -830,27 +911,27 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
         </FilterSelect>
       </FilterField>
       <div className={styles.operationalToolbarActions}>
-        <Button
+        <PushButton
           appearance="secondary"
-          icon={<ArrowClockwise20Regular />}
+          icon={<RefreshCw />}
           disabled={!projectId || dashboard.isFetching || canonicalRisk.isFetching}
           onClick={refresh}
         >
           {dashboard.isFetching || canonicalRisk.isFetching
             ? 'Обновляем…'
             : 'Обновить сводку'}
-        </Button>
+        </PushButton>
         {projectId && (
-          <Button
+          <PushButton
             as="a"
             appearance="subtle"
-            icon={<Open20Regular />}
+            icon={<ExternalLink />}
             href={`/agentops/metrics-hub?source=push-quality&projectId=${
               encodeURIComponent(projectId)
             }`}
           >
             Расширенный анализ в AgentOps
-          </Button>
+          </PushButton>
         )}
       </div>
     </section>
@@ -884,46 +965,46 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
               aria-live="polite"
               aria-busy="true"
             >
-              <Spinner label="Загружаем список проектов…" />
+              <PushSpinner label="Загружаем список проектов…" />
             </div>
           )}
           {!projectId && projects.isError && (
-            <MessageBar
+            <PushFeedbackBanner
               className={styles.operationalState}
               intent="error"
               aria-live="assertive"
             >
-              <MessageBarBody>
+              <PushFeedbackBody>
                 {pushErrorText(
                   projects.error,
                   'Не удалось загрузить список проектов',
                 )}
-                <Button
+                <PushButton
                   appearance="transparent"
                   disabled={projects.isFetching}
                   onClick={() => void projects.refetch()}
                 >
                   {projects.isFetching ? 'Повторяем…' : 'Повторить загрузку'}
-                </Button>
-              </MessageBarBody>
-            </MessageBar>
+                </PushButton>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {!projectId
             && projects.isSuccess
             && projects.data.length === 0 && (
-            <MessageBar
+            <PushFeedbackBanner
               className={styles.operationalState}
               intent="info"
               aria-live="polite"
             >
-              <MessageBarBody>
+              <PushFeedbackBody>
                 Проектов для push-аудита пока нет. Создайте проект, затем
                 вернитесь к метрикам.
-                <Button as="a" appearance="transparent" href="/projects">
+                <PushButton as="a" appearance="transparent" href="/projects">
                   Открыть проекты
-                </Button>
-              </MessageBarBody>
-            </MessageBar>
+                </PushButton>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {projectId && dashboard.isFetching && !displayedDashboard && (
             <div
@@ -931,30 +1012,30 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
               aria-live="polite"
               aria-busy="true"
             >
-              <Spinner label="Загружаем метрики…" />
+              <PushSpinner label="Загружаем метрики…" />
             </div>
           )}
           {projectId && dashboard.isError && (
-            <MessageBar
+            <PushFeedbackBanner
               className={styles.operationalState}
               intent={displayedDashboard ? 'warning' : 'error'}
               aria-live={displayedDashboard ? 'polite' : 'assertive'}
             >
-              <MessageBarBody>
+              <PushFeedbackBody>
                 {displayedDashboard
                   ? PUSH_STALE_DATA_MESSAGE
                   : `${errorText(dashboard.error)} Запрошенный период: ${
                     formatOperationalDateTime(window.from)
                   } — ${formatOperationalDateTime(window.to)}.`}
-                <Button
+                <PushButton
                   appearance="transparent"
                   disabled={dashboard.isFetching}
                   onClick={() => void dashboard.refetch()}
                 >
                   {dashboard.isFetching ? 'Повторяем…' : 'Повторить загрузку'}
-                </Button>
-              </MessageBarBody>
-            </MessageBar>
+                </PushButton>
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
           )}
           {displayedDashboard && (
             <>
@@ -968,7 +1049,7 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
               {displayedDashboard.groups.length > 0 && (
                 <>
                   <div className={styles.mobileOperationalCatalogControl}>
-                    <Button
+                    <PushButton
                       appearance="secondary"
                       aria-expanded={showAllGroups}
                       aria-controls="push-operational-groups"
@@ -977,7 +1058,7 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
                       {showAllGroups
                         ? 'Скрыть группы метрик'
                         : 'Показать все группы метрик'}
-                    </Button>
+                    </PushButton>
                   </div>
                   <div
                     id="push-operational-groups"

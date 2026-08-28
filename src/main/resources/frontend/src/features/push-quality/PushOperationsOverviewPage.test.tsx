@@ -699,10 +699,10 @@ describe('PushOperationsOverviewPage', () => {
     const breadcrumbs = screen.getByRole('navigation', {
       name: 'Хлебные крошки',
     });
-    const breadcrumbButtons = within(breadcrumbs).getAllByRole('button');
-    expect(breadcrumbButtons).toHaveLength(1);
-    expect(breadcrumbButtons[0].textContent).toBe('Аудит push-контента');
-    expect(breadcrumbButtons[0].getAttribute('aria-current')).toBe('page');
+    const breadcrumbLinks = within(breadcrumbs).getAllByRole('link');
+    expect(breadcrumbLinks).toHaveLength(1);
+    expect(breadcrumbLinks[0].textContent).toBe('Аудит push-контента');
+    expect(breadcrumbLinks[0].getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('tab', { name: 'Обзор' }).getAttribute('aria-selected')).toBe('true');
     const overviewToolbar = screen.getByRole('region', { name: 'Управление обзором' });
     expect(within(overviewToolbar).getByRole('combobox', { name: 'Шаг' })).toBeTruthy();
@@ -727,8 +727,9 @@ describe('PushOperationsOverviewPage', () => {
       'Успех',
       'Нарушения SLA',
     ].forEach(label => expect(within(kpiBand).getByText(label)).toBeTruthy());
-    expect(within(kpiBand).getByText('$0.12')).toBeTruthy();
-    expect(within(kpiBand).getByText('23,6K')).toBeTruthy();
+    expect(within(kpiBand).getByText('$0.120')).toBeTruthy();
+    expect(within(kpiBand).getByText('23.61K')).toBeTruthy();
+    expect(within(kpiBand).getByTitle(/Значение: 23\.61K/)).toBeTruthy();
     expect(within(kpiBand).getByText('24,1 с')).toBeTruthy();
     expect(within(kpiBand).getByText('70,7%')).toBeTruthy();
     expect(within(kpiBand).getByText('-14,3% к предыдущему периоду')
@@ -788,11 +789,13 @@ describe('PushOperationsOverviewPage', () => {
     );
     expect(within(semanticSummary).getByText('Обращения')).toBeTruthy();
     expect(within(semanticSummary).getByText('Токены')).toBeTruthy();
-    expect(within(semanticSummary).getByText(/23\s612/)).toBeTruthy();
+    expect(within(semanticSummary).getByText('23.61K')).toBeTruthy();
+    expect(within(semanticSummary).getByTitle(/Токены: 23\.61K/))
+      .toBeTruthy();
     expect(within(semanticSummary).getByText('Ошибки')).toBeTruthy();
     expect(within(semanticSummary).getByText('25%')).toBeTruthy();
     const semanticChart = within(semanticPanel as HTMLElement).getByRole('img', {
-      name: /16 обращений, 23\s612 токенов, ошибки 25%/,
+      name: /16 обращений, 23\.61K токенов, ошибки 25%/,
     });
     const semanticLegend = semanticPanel?.querySelector(
       '[aria-label="Легенда нагрузки семантической проверки"]',
@@ -817,7 +820,7 @@ describe('PushOperationsOverviewPage', () => {
     expect(costPanel).not.toBeNull();
     expect(durationPanel).not.toBeNull();
     const costSummary = within(costPanel as HTMLElement).getByText(
-      'Стоимость снизилась: с $0.12 до $0.09. Минимум $0.09, максимум $0.12.',
+      'Стоимость снизилась: с $0.120 до $0.090. Минимум $0.090, максимум $0.120.',
     );
     const costChart = within(costPanel as HTMLElement).getByRole('img', {
       name: /Стоимость снизилась/,
@@ -846,7 +849,9 @@ describe('PushOperationsOverviewPage', () => {
     expect(within(operationalSlice).getByText('6')).toBeTruthy();
     expect(within(operationalSlice).getByText('24,1 с')).toBeTruthy();
     expect(within(operationalSlice).getByText('70,7%')).toBeTruthy();
-    expect(within(operationalSlice).getByText(/21\s092\s\/\s2\s520/)).toBeTruthy();
+    expect(within(operationalSlice).getByText('21.09K / 2.520K')).toBeTruthy();
+    expect(within(operationalSlice).getByTitle(/Значение: 21\.09K \/ 2\.520K/))
+      .toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Требуют внимания' })).toBeNull();
 
     await waitFor(() => expect(

@@ -1,7 +1,7 @@
 import type { PushMetricResult, PushRowFilters } from './types';
 
 export const PUSH_METRIC_PRESENTATION_REGISTRY_VERSION =
-  'push-metric-presentation-v1';
+  'push-metric-presentation-v2';
 
 export type PushMetricPresentation = 'KPI' | 'CHART' | 'TABLE';
 
@@ -155,12 +155,6 @@ const definitions: PushMetricPresentationDefinition[] = [
     presentation: 'CHART',
   },
   {
-    metricKey: 'provider_limit_margin_histogram',
-    label: 'Запас до ограничения провайдера',
-    group: 'content',
-    presentation: 'CHART',
-  },
-  {
     metricKey: 'exact_duplicate_rate',
     label: 'Доля точных дубликатов',
     group: 'diversity',
@@ -212,8 +206,8 @@ const definitions: PushMetricPresentationDefinition[] = [
   },
 ];
 
-if (definitions.length !== 30) {
-  throw new Error('Push presentation registry must cover exactly 30 metrics');
+if (definitions.length !== 29) {
+  throw new Error('Push presentation registry must cover exactly 29 metrics');
 }
 
 const registry = new Map(

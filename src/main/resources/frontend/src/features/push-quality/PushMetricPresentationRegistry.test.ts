@@ -30,13 +30,13 @@ const metric = (metricKey: string): PushMetricResult => ({
 });
 
 describe('PushMetricPresentationRegistry', () => {
-  it('pins one primary presentation for all 30 product metrics', () => {
+  it('pins one primary presentation for all 29 product metrics', () => {
     const definitions = pushMetricPresentationDefinitions();
     expect(PUSH_METRIC_PRESENTATION_REGISTRY_VERSION)
-      .toBe('push-metric-presentation-v1');
-    expect(definitions).toHaveLength(30);
+      .toBe('push-metric-presentation-v2');
+    expect(definitions).toHaveLength(29);
     expect(new Set(definitions.map((definition) => definition.metricKey)).size)
-      .toBe(30);
+      .toBe(29);
     expect(definitions.every((definition) => (
       ['KPI', 'CHART', 'TABLE'].includes(definition.presentation)
     ))).toBe(true);

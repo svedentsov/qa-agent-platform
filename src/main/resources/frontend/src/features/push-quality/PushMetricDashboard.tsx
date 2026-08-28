@@ -1,15 +1,14 @@
 import {
-    Button,
-    MessageBar,
-    MessageBarActions,
-    MessageBarBody,
-    Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackActions,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import {
-    ArrowClockwise20Regular,
-    Open16Regular,
-    Open20Regular,
-} from '@fluentui/react-icons';
+  ExternalLink,
+  RefreshCw,
+} from 'lucide-react';
 import {useQuery} from '@tanstack/react-query';
 import React, {
     useCallback,
@@ -18,10 +17,18 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import {ApiError} from '../../api';
 import type {ContextMenuItem} from '../../components/menu';
-import type {ColumnDef} from '../../components/table';
+import {
+    TABLE_STATUS_COLUMN_PRESET,
+    TableStatusBadge,
+    type TableStatusTone,
+    type ColumnDef,
+    type SortState,
+} from '../../components/table';
 import {FilterField, FilterSelect} from '../../components/table-toolbar';
 import {useRouter} from '../../hooks/useRouter';
+import { cspClassName } from '../../security/cspDynamicStyles';
 import {
     getPushDashboard,
     getPushMetricTrends,
@@ -61,6 +68,9 @@ type Props = {
         context: PushMetricSnapshotContext | null,
     ) => void;
     sourceRowsSectionId?: string;
+    evaluatorResultsSectionId?: string;
+    allEvaluatorResultsSectionId?: string;
+    overviewSectionId?: string;
 };
 
 export type PushMetricSnapshotContext = {
@@ -69,6 +79,12 @@ export type PushMetricSnapshotContext = {
 };
 
 const EMPTY_FILTERS: PushRowFilters = {};
+
+const isExpiredSnapshotAnchor = (error: unknown): boolean => (
+    error instanceof ApiError
+    && (error.status === 409 || error.status === 410)
+    && JSON.stringify(error.responseBody).includes('SNAPSHOT_')
+);
 
 type MetricBucket = {
     key: string;
@@ -97,8 +113,6 @@ const FILTER_KEYS: (keyof PushRowFilters)[] = [
     'outlier',
     'semanticState',
     'reviewState',
-    'platform',
-    'provider',
 ];
 
 const LOWERCASE_FILTERS = new Set<keyof PushRowFilters>([
@@ -114,8 +128,6 @@ const UPPERCASE_FILTERS = new Set<keyof PushRowFilters>([
     'claimType',
     'semanticState',
     'reviewState',
-    'platform',
-    'provider',
 ]);
 
 const normalizeFilterValue = (
@@ -138,6 +150,11 @@ const KPI_TREND_KEYS = [
     'effective_variant_count',
     'top_cluster_share',
 ] as const;
+
+const DEFAULT_TREND_SORT_STATE: SortState = {
+    field: 'occurredAt',
+    desc: true,
+};
 
 const errorText = (error: unknown): string => pushErrorText(
     error,
@@ -360,6 +377,29 @@ const statusText = (metric: PushMetricResult): string => {
     return pushMachineValueLabel(metric.status);
 };
 
+const METRIC_STATUS_TONES: Record<
+    PushMetricResult['status'],
+    TableStatusTone
+> = {
+    AVAILABLE: 'success',
+    PARTIAL: 'warning',
+    'N/A': 'neutral',
+    EMPTY: 'neutral',
+};
+
+const metricStatusBadge = (
+    metric: PushMetricResult,
+    label = pushMachineValueLabel(metric.status),
+) => (
+    <TableStatusBadge
+        tone={METRIC_STATUS_TONES[metric.status]}
+        data-status={metric.status}
+        title={label}
+    >
+        {label}
+    </TableStatusBadge>
+);
+
 const metricPopulation = (metric: PushMetricResult): string => (
     `${metric.evaluatedPopulation}/${metric.eligiblePopulation}/${
         metric.totalPopulation
@@ -407,10 +447,9 @@ const MetricDistributionCell: React.FC<{
                     <>
                         {bucket.rate != null && bucket.rate > 0 && (
                             <span
-                                className={styles.metricDistributionFill}
-                                style={{
+                                className={cspClassName({
                                     width: `${Math.min(100, bucket.rate * 100)}%`,
-                                }}
+                                }, styles.metricDistributionFill)}
                                 aria-hidden="true"
                             />
                         )}
@@ -420,15 +459,16 @@ const MetricDistributionCell: React.FC<{
               </span>
               <strong>{bucketValueText(bucket)}</strong>
                             {rate && <small>{rate}</small>}
-                            {interactive && <Open16Regular aria-hidden="true"/>}
+                            {interactive && <ExternalLink aria-hidden="true"/>}
             </span>
                     </>
                 );
 
                 return interactive ? (
-                    <button
+                    <PushButton
                         key={bucket.key}
                         type="button"
+                        appearance="transparent"
                         className={styles.metricDistributionBucket}
                         aria-label={`Показать строки: ${bucket.key}`}
                         onClick={(event) => {
@@ -437,7 +477,7 @@ const MetricDistributionCell: React.FC<{
                         }}
                     >
                         {content}
-                    </button>
+                    </PushButton>
                 ) : (
                     <span
                         key={bucket.key}
@@ -494,11 +534,11 @@ const METRIC_REGISTRY_COLUMNS: ColumnDef<PushMetricResult>[] = [
     {
         key: 'status',
         label: 'Статус',
-        width: 'minmax(130px, 0.7fr)',
+        ...TABLE_STATUS_COLUMN_PRESET,
         sortable: true,
         visible: true,
         order: 3,
-        render: metric => pushMachineValueLabel(metric.status),
+        render: metric => metricStatusBadge(metric),
     },
 ];
 
@@ -515,11 +555,11 @@ const KPI_COLUMNS: ColumnDef<PushMetricResult>[] = [
     {
         key: 'status',
         label: 'Статус',
-        width: 'minmax(100px, 0.7fr)',
+        ...TABLE_STATUS_COLUMN_PRESET,
         sortable: true,
         visible: true,
         order: 1,
-        render: metric => pushMachineValueLabel(metric.status),
+        render: metric => metricStatusBadge(metric),
     },
     {
         key: 'value',
@@ -529,7 +569,7 @@ const KPI_COLUMNS: ColumnDef<PushMetricResult>[] = [
         visible: true,
         order: 2,
         align: 'right',
-        render: metric => <strong>{metricValue(metric)}</strong>,
+        render: metric => metricValue(metric),
     },
     {
         key: 'population',
@@ -555,11 +595,11 @@ const UNAVAILABLE_METRIC_COLUMNS: ColumnDef<PushMetricResult>[] = [
     {
         key: 'status',
         label: 'Статус',
-        width: 'minmax(130px, 0.7fr)',
+        ...TABLE_STATUS_COLUMN_PRESET,
         sortable: true,
         visible: true,
         order: 1,
-        render: metric => <strong>{pushMachineValueLabel(metric.status)}</strong>,
+        render: metric => metricStatusBadge(metric),
     },
     {
         key: 'reasonCode',
@@ -625,7 +665,7 @@ const TREND_COLUMNS: ColumnDef<PushTrendPoint>[] = [
     {
         key: 'segment',
         label: 'Сегмент',
-        width: 'minmax(260px, 1.4fr)',
+        width: 'minmax(240px, 1.4fr)',
         sortable: true,
         visible: true,
         order: 2,
@@ -649,11 +689,11 @@ const TREND_COLUMNS: ColumnDef<PushTrendPoint>[] = [
     {
         key: 'metricStatus',
         label: 'Статус',
-        width: 'minmax(130px, 0.7fr)',
+        ...TABLE_STATUS_COLUMN_PRESET,
         sortable: false,
         visible: true,
         order: 4,
-        render: point => pushMachineValueLabel(point.metric.status),
+        render: point => metricStatusBadge(point.metric),
     },
 ];
 
@@ -666,12 +706,17 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                                          onOpenFindings,
                                                          onSnapshotContextChange,
                                                          sourceRowsSectionId,
+                                                         evaluatorResultsSectionId,
+                                                         allEvaluatorResultsSectionId,
+                                                         overviewSectionId,
                                                      }) => {
     const {pathname, search, replace} = useRouter();
     const filters = useMemo(() => filtersFromSearch(search), [search]);
     const dashboardFilters = view === 'sourceRows' ? EMPTY_FILTERS : filters;
     const [trendMetricKey, setTrendMetricKey] =
         useState<string>('batch_quality_score');
+    const [trendPaginationTarget, setTrendPaginationTarget] =
+        useState<HTMLDivElement | null>(null);
     const snapshotAnchor = useRef<{
         runId: string;
         token: string;
@@ -704,13 +749,28 @@ export const PushMetricDashboard: React.FC<Props> = ({
         // before the matching dashboard response arrives.
         ...pushIdentityQuery,
         queryFn: async () => {
-            const response = await getPushDashboard(
-                runId,
-                dashboardFilters,
-                snapshotAnchor.current?.runId === runId
-                    ? snapshotAnchor.current.token
-                    : undefined,
-            );
+            const anchorToken = snapshotAnchor.current?.runId === runId
+                ? snapshotAnchor.current.token
+                : undefined;
+            let response: PushDashboardResponse;
+            try {
+                response = await getPushDashboard(
+                    runId,
+                    dashboardFilters,
+                    anchorToken,
+                );
+            } catch (error) {
+                if (!anchorToken || !isExpiredSnapshotAnchor(error)) {
+                    throw error;
+                }
+                // A completed report intentionally pins all of its tables to
+                // one snapshot. Once that snapshot expires (or a row command
+                // advances the decision version), recover atomically with a
+                // fresh unanchored dashboard instead of leaving pagination on
+                // retained stale rows until the whole page is reloaded.
+                snapshotAnchor.current = null;
+                response = await getPushDashboard(runId, dashboardFilters);
+            }
             if (snapshotAnchor.current?.runId !== runId) {
                 snapshotAnchor.current = {
                     runId,
@@ -850,11 +910,11 @@ export const PushMetricDashboard: React.FC<Props> = ({
         {
             key: 'status',
             label: 'Статус',
-            width: 'minmax(150px, 0.8fr)',
+            ...TABLE_STATUS_COLUMN_PRESET,
             sortable: true,
             visible: true,
             order: 1,
-            render: metric => statusText(metric),
+            render: metric => metricStatusBadge(metric, statusText(metric)),
         },
         {
             key: 'value',
@@ -884,9 +944,9 @@ export const PushMetricDashboard: React.FC<Props> = ({
             render: metric => {
                 const definition = pushMetricPresentation(metric);
                 return definition.drilldownFilter ? (
-                    <Button
+                    <PushButton
                         appearance="subtle"
-                        icon={<Open20Regular/>}
+                        icon={<ExternalLink/>}
                         aria-label={`Показать строки: ${definition.label}`}
                         onClick={(event) => {
                             event.stopPropagation();
@@ -894,7 +954,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
                         }}
                     >
                         Показать строки
-                    </Button>
+                    </PushButton>
                 ) : null;
             },
         },
@@ -913,7 +973,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
         return definition.drilldownFilter ? [{
             key: 'open',
             label: 'Показать строки',
-            icon: <Open20Regular/>,
+            icon: <ExternalLink/>,
             onClick: () => drilldown(definition, 'true'),
         }] : [];
     }, [drilldown]);
@@ -954,17 +1014,13 @@ export const PushMetricDashboard: React.FC<Props> = ({
         {
             key: 'status',
             label: 'Статус',
-            width: 'minmax(95px, 0.65fr)',
+            ...TABLE_STATUS_COLUMN_PRESET,
             sortable: true,
             visible: true,
             order: 2,
-            render: row => (
-                <span
-                    className={styles.metricDistributionStatus}
-                    data-status={row.metric.status}
-                >
-          {statusText(row.metric)}
-        </span>
+            render: row => metricStatusBadge(
+                row.metric,
+                statusText(row.metric),
             ),
         },
         {
@@ -998,12 +1054,15 @@ export const PushMetricDashboard: React.FC<Props> = ({
                         snapshotToken={data.snapshotToken}
                         filters={filters}
                         onFiltersChange={setFilters}
+                        evaluatorResultsSectionId={evaluatorResultsSectionId}
+                        allEvaluatorResultsSectionId={allEvaluatorResultsSectionId}
                     />
                 </section>
             )}
             {(view === 'all' || view === 'metrics' || view === 'unified') && (
                 <>
                     <section
+                        id={overviewSectionId}
                         className={`${styles.card} ${styles.metricDashboardCard}`}
                         aria-labelledby="push-metrics-title"
                     >
@@ -1016,62 +1075,62 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                     пересчёта.
                                 </p>
                             </div>
-                            <Button
+                            <PushButton
                                 appearance="secondary"
-                                icon={<ArrowClockwise20Regular/>}
+                                icon={<RefreshCw/>}
                                 disabled={dashboard.isFetching}
                                 onClick={() => void refreshSnapshot()}
                             >
                                 Обновить снимок
-                            </Button>
+                            </PushButton>
                         </div>
 
-                        {dashboard.isFetching && !data && <Spinner label="Загрузка метрик"/>}
+                        {dashboard.isFetching && !data && <PushSpinner label="Загрузка метрик"/>}
                         {dashboard.isError && (
-                            <MessageBar intent="error">
-                                <MessageBarBody>{errorText(dashboard.error)}</MessageBarBody>
-                            </MessageBar>
+                            <PushFeedbackBanner intent="error">
+                                <PushFeedbackBody>{errorText(dashboard.error)}</PushFeedbackBody>
+                            </PushFeedbackBanner>
                         )}
 
                         {data && (
                             <>
                                 {!data.isCurrent && (
-                                    <MessageBar intent="warning">
-                                        <MessageBarBody>
+                                    <PushFeedbackBanner intent="warning">
+                                        <PushFeedbackBody>
                                             Доступна новая версия решения. Этот экран остаётся
                                             согласованным со снимком v{data.runDecisionVersion};
                                             нажмите «Обновить снимок», чтобы получить новый срез.
-                                        </MessageBarBody>
-                                    </MessageBar>
+                                        </PushFeedbackBody>
+                                    </PushFeedbackBanner>
                                 )}
                                 {data.systemBatchVerdict === 'BLOCK' && (
-                                    <MessageBar intent="error" data-push-hard-gate-banner>
-                                        <MessageBarBody>
+                                    <PushFeedbackBanner intent="error" data-push-hard-gate-banner>
+                                        <PushFeedbackBody>
                                             Пакет заблокирован обязательным правилом. Высокая средняя
                                             оценка и фильтры не отменяют блокирующий системный вердикт.
-                                        </MessageBarBody>
-                                    </MessageBar>
+                                        </PushFeedbackBody>
+                                    </PushFeedbackBanner>
                                 )}
                                 {qualitySummary && (
-                                    <MessageBar
+                                    <PushFeedbackBanner
                                         className={styles.fileQualitySummary}
                                         intent={qualitySummary.intent}
                                         layout="multiline"
                                         data-push-file-quality-summary
                                     >
-                                        <MessageBarBody>
+                                        <PushFeedbackBody>
                                             <strong>{qualitySummary.title}</strong>
                                             {qualitySummary.details.length > 0 && (
                                                 <> Причины: {qualitySummary.details.join('; ')}.</>
                                             )}
-                                        </MessageBarBody>
+                                        </PushFeedbackBody>
                                         {qualitySummary.reviewRows != null
                                             && qualitySummary.reviewRows > 0 && (
-                                            <MessageBarActions>
-                                                <Button
+                                            <PushFeedbackActions>
+                                                <PushButton
                                                     className={styles.fileQualitySummaryAction}
                                                     appearance="primary"
-                                                    icon={<Open20Regular/>}
+                                                    icon={<ExternalLink/>}
                                                     onClick={() => openFilteredRows(
                                                         'effectiveVerdict',
                                                         'REVIEW',
@@ -1080,10 +1139,10 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                                     {reviewRowsActionLabel(
                                                         qualitySummary.reviewRows,
                                                     )}
-                                                </Button>
-                                            </MessageBarActions>
+                                                </PushButton>
+                                            </PushFeedbackActions>
                                         )}
-                                    </MessageBar>
+                                    </PushFeedbackBanner>
                                 )}
                                 <div className={styles.metricSnapshotMeta}>
               <span>
@@ -1124,12 +1183,12 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                     />
                                 </details>
                                 {coverage && coverage.unknown.length > 0 && (
-                                    <MessageBar intent="warning">
-                                        <MessageBarBody>
+                                    <PushFeedbackBanner intent="warning">
+                                        <PushFeedbackBody>
                                             Неизвестные ключи показаны в безопасной резервной таблице:{' '}
                                             {coverage.unknown.join(', ')}.
-                                        </MessageBarBody>
-                                    </MessageBar>
+                                        </PushFeedbackBody>
+                                    </PushFeedbackBanner>
                                 )}
 
                                 <section aria-labelledby="push-kpi-title">
@@ -1181,11 +1240,11 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                 <section aria-labelledby="push-na-title">
                                     <h3 id="push-na-title">Что не удалось оценить</h3>
                                     {unavailable.length === 0 ? (
-                                        <MessageBar intent="success">
-                                            <MessageBarBody>
+                                        <PushFeedbackBanner intent="success">
+                                            <PushFeedbackBody>
                                                 Все {data.registeredMetricCount} измерений доступны.
-                                            </MessageBarBody>
-                                        </MessageBar>
+                                            </PushFeedbackBody>
+                                        </PushFeedbackBanner>
                                     ) : (
                                         <PushDataTable<PushMetricResult>
                                             framed
@@ -1232,42 +1291,31 @@ export const PushMetricDashboard: React.FC<Props> = ({
                         )}
                     </section>
 
-                    <section className={styles.card} aria-labelledby="push-trends-title">
-                        <div className={styles.sectionHeading}>
-                            <div>
-                                <h2 id="push-trends-title">Динамика по запускам</h2>
-                                <p>
-                                    Точки с разными определениями и конфигурациями не соединяются
-                                    в одну ложную линию.
-                                </p>
-                            </div>
-                            <FilterField label="Метрика" wide className={styles.metricTrendSelect}>
-                                <FilterSelect
-                                    aria-label="Метрика тренда"
-                                    value={trendMetricKey}
-                                    onChange={(event) => setTrendMetricKey(event.target.value)}
-                                >
-                                    {KPI_TREND_KEYS.map((key) => (
-                                        <option key={key} value={key}>
-                                            {pushMetricPresentation({metricKey: key}).label}
-                                        </option>
-                                    ))}
-                                </FilterSelect>
-                            </FilterField>
+                    <section
+                        className={`${styles.card} ${styles.trendTableCard} table-section-shell`}
+                        data-table-section="true"
+                        aria-labelledby="push-trends-title"
+                        aria-busy={trends.isFetching}
+                    >
+                        <div
+                            className={`${styles.sectionHeading} table-section-heading`}
+                            data-table-section-heading="true"
+                        >
+                            <h2 id="push-trends-title">Динамика по запускам</h2>
+                            <div
+                                ref={setTrendPaginationTarget}
+                                className="table-section-heading-pagination-target"
+                            />
                         </div>
-                        {trends.isFetching && <Spinner size="small" label="Загрузка тренда"/>}
+                        <p className={styles.metricTrendDescription}>
+                            Точки с разными определениями и конфигурациями не соединяются
+                            в одну ложную линию.
+                        </p>
+                        {trends.isFetching && <PushSpinner size="small" label="Загрузка тренда"/>}
                         {trends.isError && (
-                            <MessageBar intent="error">
-                                <MessageBarBody>{errorText(trends.error)}</MessageBarBody>
-                            </MessageBar>
-                        )}
-                        {trendSegments.size > 1 && (
-                            <MessageBar intent="warning">
-                                <MessageBarBody>
-                                    Найдено {trendSegments.size} несовместимых сегмента; они
-                                    показаны раздельно.
-                                </MessageBarBody>
-                            </MessageBar>
+                            <PushFeedbackBanner intent="error">
+                                <PushFeedbackBody>{errorText(trends.error)}</PushFeedbackBody>
+                            </PushFeedbackBanner>
                         )}
                         {trends.data && (
                             <PushDataTable<PushTrendPoint>
@@ -1275,11 +1323,50 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                 tableId={`push-quality-trends-${trendMetricKey}`}
                                 ariaLabel="Совместимые точки динамики по завершённым запускам"
                                 data={trends.data.points}
+                                defaultSortState={DEFAULT_TREND_SORT_STATE}
                                 defaultColumns={TREND_COLUMNS}
                                 getItemId={point => `${point.runId}-${point.occurredAt}`}
                                 pagination={{
                                     initialPageSize: 10,
                                     pageSizeOptions: [10, 50, 100, 200],
+                                    showSummaryLabel: false,
+                                    variant: 'numbered',
+                                    placement: 'header',
+                                }}
+                                paginationClassName="table-section-heading-pagination"
+                                paginationTarget={trendPaginationTarget}
+                                toolbar={{
+                                    left: (
+                                        <FilterField
+                                            label="Метрика"
+                                            wide
+                                            className={styles.metricTrendSelect}
+                                        >
+                                            <FilterSelect
+                                                aria-label="Метрика тренда"
+                                                value={trendMetricKey}
+                                                onChange={(event) => (
+                                                    setTrendMetricKey(event.target.value)
+                                                )}
+                                            >
+                                                {KPI_TREND_KEYS.map((key) => (
+                                                    <option key={key} value={key}>
+                                                        {pushMetricPresentation({
+                                                            metricKey: key,
+                                                        }).label}
+                                                    </option>
+                                                ))}
+                                            </FilterSelect>
+                                        </FilterField>
+                                    ),
+                                    below: trendSegments.size > 1 ? (
+                                        <PushFeedbackBanner intent="warning">
+                                            <PushFeedbackBody>
+                                                Найдено {trendSegments.size} несовместимых сегмента;
+                                                они показаны раздельно.
+                                            </PushFeedbackBody>
+                                        </PushFeedbackBanner>
+                                    ) : null,
                                 }}
                                 emptyMessage="Нет совместимых завершённых запусков за последние 30 дней"
                             />

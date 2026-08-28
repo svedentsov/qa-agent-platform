@@ -3,6 +3,7 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -304,8 +305,13 @@ describe('PushOperationalDashboardPage', () => {
       name: /Канонический балл 72,4.*2 точки/,
     })).toBeTruthy();
     expect(screen.getByRole('img', {
-      name: /10 обращений и 10\s200 токенов.*2 дневных среза/,
+      name: /10 обращений и 10\.20K токенов.*2 дневных среза/,
     })).toBeTruthy();
+    expect(screen.getAllByText('10.20K').length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle(/Токены: 10\.20K/).length)
+      .toBeGreaterThan(0);
+    expect(screen.getAllByText('4.000K').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('6.200K').length).toBeGreaterThan(0);
     expect(screen.getByRole('table', {
       name: 'Данные графика канонического балла',
     })).toBeTruthy();
@@ -388,9 +394,14 @@ describe('PushOperationalDashboardPage', () => {
     expect(await screen.findByText('11 из 11')).toBeTruthy();
     expect(screen.getByText(/2 → 4 · рост: \+2/)).toBeTruthy();
     fireEvent.click(screen.getByText('1 тренд'));
-    expect(screen.getByRole('table', {
+    const trendTable = screen.getByRole('table', {
       name: 'Пропускная способность: временной ряд runs_per_day',
-    })).toBeTruthy();
+    });
+    expect(trendTable).toBeTruthy();
+    const availableStatus = within(trendTable).getAllByText('Доступно')[0].closest(
+      '[data-table-status-badge="true"]',
+    ) as HTMLElement;
+    expect(availableStatus.getAttribute('data-tone')).toBe('success');
     expect(screen.getAllByText('За выбранный период наблюдений нет.').length).toBeGreaterThan(0);
     const reasonCode = screen.getByText('NO_SAMPLES');
     expect(reasonCode.closest('details')?.open).toBe(false);
