@@ -6,7 +6,6 @@ export type PushProfileFormV1 = {
   name: string;
   description: string;
   preset: "RECOMMENDED" | "PROMO" | "SERVICE" | "WINBACK";
-  scope: PushProfileScope;
   allowances: PushProfileAllowances;
   evaluatorBindings: Array<{
   evaluatorCode: string;
@@ -55,6 +54,18 @@ export type ProjectDictionaryTypeState = {
   draft: ProjectDictionaryDraft | null;
   latestPublished: PublishedProjectDictionaryVersion | null;
   editor: "CHIPS" | "TWO_COLUMN_TABLE";
+  evaluatorUsages: Array<ProjectDictionaryEvaluatorUsage>;
+};
+
+export type ProjectDictionaryEvaluatorUsage = {
+  type: ProjectDictionaryType;
+  evaluatorCode: string;
+  evaluatorLabel: string;
+  lifecycleState: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  versionId: string;
+  version: number;
+  current: boolean;
+  production: boolean;
 };
 
 export type CreateProjectDictionaryDraftRequest = {
@@ -107,6 +118,19 @@ export type PushEvaluationHistoryItemV1 = {
   totalTokens: number;
   llmCallCount: number;
   llmAverageLatencyMillis: number;
+  llmTimingCallCount: number;
+  llmAverageInputProcessingMillis: number | null;
+  llmAverageOutputProcessingMillis: number | null;
+  llmAverageInputTokensPerSecond: number | null;
+  llmAverageOutputTokensPerSecond: number | null;
+  llmLifecycleTimingCallCount: number;
+  llmAverageProviderTotalMillis: number | null;
+  llmAverageProviderLoadMillis: number | null;
+  llmMaximumProviderLoadMillis: number | null;
+  llmAverageEffectiveInputMillis: number | null;
+  llmAverageWarmInputMillis: number | null;
+  llmEffectiveInputTokensPerSecond: number | null;
+  llmWarmInputTokensPerSecond: number | null;
   durationMillis: number;
   totalScore: number | null;
   verdict: string | null;
@@ -128,12 +152,6 @@ export type PushEvaluationHistoryResponseV1 = {
   items: Array<PushEvaluationHistoryItemV1>;
 };
 
-export type PushColumnMappingV1 = {
-  userId: string;
-  title: string;
-  description: string;
-};
-
 export type PushPreflightErrorV1 = {
   code: string;
   field: string | null;
@@ -150,17 +168,16 @@ export type PushEvaluationDraftPreviewV1 = {
   previewRows: Array<{
   [key: string]: string;
 }>;
-  proposedColumnMapping: PushColumnMappingV1 | null;
+  inputSchemaVersion: "push-candidate-row-v2";
+  requiredHeaders: Array<string>;
+  ignoredHeaders: Array<string>;
+  proposedColumnMapping: PushColumnMappingProposalV1;
   errors: Array<PushPreflightErrorV1>;
 };
 
 export type StartPushEvaluationRequestV1 = {
-  columnMapping: PushColumnMappingV1;
+  columnMapping?: PushColumnMappingV1;
   evaluationProfileId: string;
-  campaignType: string;
-  locale: string;
-  platform: string;
-  providerProfileId: string;
   campaignContext?: string | null;
   referenceSnapshotId?: string | null;
 };
@@ -185,6 +202,8 @@ export type PushEvaluationResponseV1 = {
 export type PushSourceRowContentV1 = {
   title: string;
   description: string;
+  insightTitle: string | null;
+  insightDescription: string | null;
 };
 
 export type PushEvaluationRowV1 = {
@@ -201,8 +220,8 @@ export type PushEvaluationRowV1 = {
   semanticState: string;
   reviewState: string;
   sourceState: "AVAILABLE" | "EXPIRED";
-  contentVisibility: "FULL" | "MASKED" | "EXPIRED";
-  maskedUserId: string;
+  contentVisibility: "FULL" | "EXPIRED";
+  id: string | null;
   content: PushSourceRowContentV1 | null;
   rowVersion: number;
   reviewVersion: number;
@@ -390,6 +409,8 @@ export type PushRowEvaluationRequestV1 = {
   semanticCachePolicy: "ALLOW_REUSE" | "BYPASS";
   title?: string | null;
   description?: string | null;
+  insightTitle?: string | null;
+  insightDescription?: string | null;
   reason: string;
 };
 
@@ -473,7 +494,7 @@ export type PushEvaluatorMechanismV1 = "DETERMINISTIC" | "SEMANTIC" | "HYBRID" |
 
 export type PushEvaluatorAuthorityV1 = "DECISION_ELIGIBLE" | "ADVISORY_ONLY" | "DEFERRED";
 
-export type PushEvaluatorApplicabilityV1 = "ALWAYS" | "BOTH_PARTS_PRESENT" | "CAMPAIGN_TYPE_KNOWN" | "ADDRESS_PRESENT" | "UNFAMILIAR_TERM_PRESENT" | "CLAIM_PRESENT" | "PROMOTION_CONTEXT" | "DISCOUNT_PRESENT" | "NUMBER_PRESENT" | "BRAND_PRESENT" | "EMOJI_PRESENT" | "COUNTRY_POLICY_AVAILABLE" | "HOLIDAY_REFERENCE_PRESENT" | "HEALTH_CLAIM_PRESENT" | "ALCOHOL_REFERENCE_PRESENT" | "CULTURAL_REFERENCE_PRESENT" | "REFERENCE_MATCH_PRESENT";
+export type PushEvaluatorApplicabilityV1 = "ALWAYS" | "BOTH_PARTS_PRESENT" | "ADDRESS_PRESENT" | "UNFAMILIAR_TERM_PRESENT" | "CLAIM_PRESENT" | "PROMOTION_CONTEXT" | "DISCOUNT_PRESENT" | "NUMBER_PRESENT" | "BRAND_PRESENT" | "EMOJI_PRESENT" | "COUNTRY_POLICY_AVAILABLE" | "HOLIDAY_REFERENCE_PRESENT" | "HEALTH_CLAIM_PRESENT" | "ALCOHOL_REFERENCE_PRESENT" | "CULTURAL_REFERENCE_PRESENT" | "REFERENCE_MATCH_PRESENT";
 
 export type PushEvaluatorMissingContextOutcomeV1 = "NO_CONTEXT_REQUIRED" | "NOT_APPLICABLE" | "REVIEW" | "REVIEW_FACT_CHECK" | "DEFERRED";
 
@@ -675,7 +696,7 @@ export type PushEvaluatorRuntimeConfigurationV1 = {
 
 export type PushEvaluatorInputVariableV1 = {
   name: string;
-  source: "TITLE" | "DESCRIPTION" | "LOCALE" | "CAMPAIGN_TYPE" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
+  source: "TITLE" | "DESCRIPTION" | "INSIGHT_TITLE" | "INSIGHT_DESCRIPTION" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
   required: boolean;
   referenceType?: "COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST";
   referenceVersionId?: string;
@@ -719,6 +740,7 @@ export type PushEvaluatorExecutionSummaryV1 = {
   resultSchemaVersion?: "push-evaluator-result-envelope-v1" | "push-evaluator-result-envelope-v2" | null;
   averageScore?: number | null;
   scoreCoverage?: number | null;
+  usageAttribution?: PushEvaluatorUsageAttributionSummaryV1 | null;
 };
 
 export type PushEvaluatorExecutionPageV1 = {
@@ -769,13 +791,6 @@ export type PushProfileCapabilities = {
   operations: Array<PushProfileOperationCapability>;
 };
 
-export type PushProfileScope = {
-  campaignTypes: Array<"PROMO" | "SERVICE" | "WINBACK">;
-  locales: Array<"ru-RU">;
-  platforms: Array<"ANDROID" | "IOS" | "WEB">;
-  providers: Array<"FCM" | "APNS" | "HUAWEI">;
-};
-
 export type PushProfileAllowances = {
   emojiAllowed: boolean;
   discountsAllowed: boolean;
@@ -801,7 +816,7 @@ export type PushProfilePromptProtection = {
   outputSchemaDigest: string;
   modelBindingVersion: string;
   allowedVariables: Array<string>;
-  maximumCharacters: 4000;
+  maximumUtf8Bytes: 16375;
   tokenBudget: 1000;
   immutableRules: Array<string>;
 };
@@ -852,6 +867,7 @@ export type PushProfileFamilySummary = {
   latestProfileId: string | null;
   latestVersion: number | null;
   defaultProfile: boolean;
+  createdAt: string;
   updatedAt: string;
   updatedBy: string;
 };
@@ -1002,8 +1018,17 @@ export type PushGlobalEvaluatorExampleV1 = {
   expectedReason: string | null;
 };
 
+export type PushEvaluatorSourceTraceV1 = {
+  traceVersion: "push-evaluator-source-trace-v1";
+  sourceClauseIds: Array<string>;
+  sourceDigests: Array<string>;
+  scopeStatement: string;
+  contributionOwner: string;
+  overlapExclusions: Array<string>;
+};
+
 export type PushGlobalEvaluatorContentV1 = {
-  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2" | "push-evaluator-template-content-v3";
+  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2" | "push-evaluator-template-content-v3" | "push-evaluator-template-content-v4";
   objective: string;
   applicability: Array<string>;
   violationCriteria: Array<string>;
@@ -1016,6 +1041,7 @@ export type PushGlobalEvaluatorContentV1 = {
   examples: Array<PushGlobalEvaluatorExampleV1>;
   rendererConfiguration?: PushGlobalEvaluatorRendererConfigurationV1 | null;
   numericRubric?: PushEvaluatorNumericRubricV1 | null;
+  sourceTrace?: PushEvaluatorSourceTraceV1 | null;
 };
 
 export type PushGlobalEvaluatorDefinitionSummaryV1 = {
@@ -1027,6 +1053,7 @@ export type PushGlobalEvaluatorDefinitionSummaryV1 = {
   definitionRevision: number;
   currentVersionId: string | null;
   productionVersionId: string | null;
+  createdAt: string;
   updatedAt: string;
 };
 
@@ -1093,6 +1120,11 @@ export type CreatePushGlobalEvaluatorRequestV1 = {
   description: string;
 };
 
+export type UpdatePushGlobalEvaluatorRequestV1 = {
+  label: string;
+  description: string;
+};
+
 export type PreviewPushGlobalEvaluatorRequestV1 = {
   content: PushGlobalEvaluatorContentV1;
   runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
@@ -1122,8 +1154,9 @@ export type PushGlobalEvaluatorMissingContextDecisionsV1 = {
 };
 
 export type PushGlobalEvaluatorRendererConfigurationV1 = {
-  configurationVersion: "push-evaluator-template-renderer-configuration-v1" | "push-evaluator-template-renderer-configuration-v2";
+  configurationVersion: "push-evaluator-template-renderer-configuration-v1" | "push-evaluator-template-renderer-configuration-v2" | "push-evaluator-template-renderer-configuration-v3";
   promptTemplate: string;
+  additionalInstructions: string | null;
   listItemTemplate: string;
   emptyListText: string;
   exampleTemplate: string;
@@ -1204,10 +1237,18 @@ export type PushEvaluatorApplicabilityConditionV1 = {
   inputName: string;
   operator: "PRESENT" | "MATCHED" | "EQUALS" | "ONE_OF";
   values: Array<string>;
+  referenceMatchProjection: PushEvaluatorReferenceMatchProjectionV1;
+};
+
+export type PushEvaluatorReferenceMatchProjectionV1 = {
+  projectionVersion: "push-evaluator-reference-match-v1";
+  entryScope: "ALL" | "TERMS";
+  eligibleEntryTerms: Array<string>;
+  fields: Array<"TERM" | "VALUE" | "NOTE">;
 };
 
 export type PushEvaluatorApplicabilityPolicyV1 = {
-  policyVersion: "push-evaluator-applicability-v1";
+  policyVersion: "push-evaluator-applicability-v1" | "push-evaluator-applicability-v2";
   conditions: Array<PushEvaluatorApplicabilityConditionV1>;
 };
 
@@ -1223,10 +1264,89 @@ export type PushEvaluatorDeterministicConfigurationV1 = {
 };
 };
 
+export type PushEvaluatorResultSummaryItemV1 = {
+  evaluatorCode: string;
+  evaluatorName: string;
+  evaluatorDescription: string | null;
+  familyCode: string;
+  scoreGroupId: string;
+  executionMechanism?: "LLM" | "DETERMINISTIC";
+  expectedRows: number;
+  observedRows: number;
+  scoredRows: number;
+  notApplicableRows: number;
+  failedRows: number;
+  missingRows: number;
+  coveragePercent: number;
+  averageScore: number | null;
+  inputTokens: number;
+  outputTokens: number;
+  processingDurationMillis: number;
+  usageAvailable: boolean;
+  status: "COMPLETED" | "PARTIAL" | "NOT_CALCULATED";
+};
+
+export type PushEvaluatorResultsSummaryV1 = {
+  runId: string;
+  totalRows: number;
+  totalEvaluators: number;
+  items: Array<PushEvaluatorResultSummaryItemV1>;
+};
+
+export type PushColumnMappingProposalV1 = {
+  id: string | null;
+  insightTitle: string | null;
+  insightDescription: string | null;
+  pushTitle: string | null;
+  pushText: string | null;
+};
+
+export type PushColumnMappingV1 = {
+  id?: string | null;
+  insightTitle?: string | null;
+  insightDescription?: string | null;
+  pushTitle: string;
+  pushText: string;
+};
+
+export type DeleteGlobalEvaluatorResponse = {
+  evaluatorCode: string;
+  deleted: boolean;
+};
+
+export type PushEvaluatorCostAttributionStatusV1 = "EXACT" | "ALLOCATED" | "PARTIAL" | "NOT_CONFIGURED" | "UNAVAILABLE";
+
+export type PushEvaluatorUsageAttributionLineageV1 = {
+  status: PushEvaluatorCostAttributionStatusV1;
+  allocationMethod?: string | null;
+  allocationFraction?: number | null;
+  provider: string;
+  model: string;
+  currency: string;
+  rateCardVersionId?: string | null;
+  attemptCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  latencyMillis: number;
+  attributedCost?: number | null;
+};
+
+export type PushEvaluatorUsageAttributionSummaryV1 = {
+  status: PushEvaluatorCostAttributionStatusV1;
+  attributedCost?: number | null;
+  lineage: Array<PushEvaluatorUsageAttributionLineageV1>;
+};
+
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "cancelPushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/cancel",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "cancelPushRowEvaluationV1": {
+    "method": "POST",
+    "path": "/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/cancel",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1323,6 +1443,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "getPushEvaluatorExecution": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions/{runId}",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorResultsSummaryV1": {
+    "method": "GET",
+    "path": "/api/v1/push-evaluations/{runId}/evaluator-results/summary",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },

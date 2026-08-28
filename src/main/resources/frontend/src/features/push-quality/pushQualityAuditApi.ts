@@ -318,6 +318,18 @@ export const retryPushRowEvaluationV1 = (
   { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
 );
 
+export const cancelPushRowEvaluationV1 = (
+  detail: PushRowDetail,
+  idempotencyKey: string,
+): Promise<PushRowEvaluationCreated> => request<PushRowEvaluationCreated>(
+  pushQualityAuditOperationPath('cancelPushRowEvaluationV1', {
+    runId: detail.runId,
+    rowId: detail.rowId,
+    rowEvaluationId: detail.rowEvaluationId,
+  }),
+  { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
+);
+
 export const createCorrectedPushRunV1 = (
   detail: PushRowDetail,
   parentDecisionVersion: number,
