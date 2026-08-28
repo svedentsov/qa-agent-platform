@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PUSH_QUALITY_COLUMN_LABELS,
   pushErrorText,
+  pushEvaluatorLifecycleLabel,
   pushMachineValueLabel,
   pushOperationalGroupLabel,
   pushOperationalMetricLabel,
@@ -10,6 +12,26 @@ import {
 } from './pushQualityLabels';
 
 describe('русские подписи Push Quality', () => {
+  it('задаёт единый словарь названий содержательных колонок', () => {
+    expect(PUSH_QUALITY_COLUMN_LABELS).toEqual({
+      pushTitle: 'Заголовок пуша',
+      pushText: 'Текст пуша',
+      insightTitle: 'Название инсайта',
+      insightDescription: 'Описание инсайта',
+      evaluatorName: 'Название проверки',
+      evaluatorDescription: 'Описание проверки',
+      scoreRationale: 'Обоснование оценки',
+    });
+  });
+
+  it('использует предметные подписи состояний глобальной проверки', () => {
+    expect(pushEvaluatorLifecycleLabel('ACTIVE')).toBe('Активна');
+    expect(pushEvaluatorLifecycleLabel('DRAFT')).toBe('Черновик');
+    expect(pushEvaluatorLifecycleLabel('ARCHIVED')).toBe('В архиве');
+    expect(pushEvaluatorLifecycleLabel('FUTURE_STATE'))
+      .toBe('Неизвестное состояние (FUTURE_STATE)');
+  });
+
   it('не показывает известные машинные значения как единственное описание', () => {
     expect(pushMachineValueLabel('FULL_RESCORE'))
       .toBe('Полный повторный расчёт');
@@ -19,6 +41,12 @@ describe('русские подписи Push Quality', () => {
       .toBe('Диаграмма с таблицей');
     expect(pushMachineValueLabel('CONFIGURABLE_EVALUATOR_EXECUTE'))
       .toBe('Настраиваемая проверка');
+    expect(pushMachineValueLabel('PERSONALIZATION'))
+      .toBe('Персонализация');
+    expect(pushMachineValueLabel('PRIVACY'))
+      .toBe('Конфиденциальность');
+    expect(pushMachineValueLabel('INSIGHT_QUALITY'))
+      .toBe('Качество инсайта');
     expect(pushMachineValueLabel('CUSTOM_EVALUATOR_FAMILY'))
       .toBe('Неизвестное значение (CUSTOM_EVALUATOR_FAMILY)');
     expect(pushMachineValueLabel('NOT_ELIGIBLE'))
@@ -54,8 +82,13 @@ describe('русские подписи Push Quality', () => {
     );
     expect(pushPreflightErrorLabel(
       'MAPPING_REQUIRED',
-      'description',
+      'pushText',
       'Select description',
-    )).toBe('Выберите столбец CSV для поля «текст сообщения»');
+    )).toBe('Выберите колонку для текста push.');
+    expect(pushPreflightErrorLabel(
+      'INSIGHT_PAIR_INCOMPLETE',
+      'insight',
+      'Map both insight fields or leave both unused',
+    )).toContain('выберите одновременно название и описание');
   });
 });

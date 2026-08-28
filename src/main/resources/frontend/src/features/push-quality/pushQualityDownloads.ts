@@ -12,6 +12,9 @@ export const savePushDownload = (
     anchor.click();
   } finally {
     anchor.remove();
-    URL.revokeObjectURL(url);
+    // Let the browser consume the object URL before it is released. Revoking
+    // it synchronously makes blob downloads timing-dependent and can cancel
+    // them in embedded browser runtimes.
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 };

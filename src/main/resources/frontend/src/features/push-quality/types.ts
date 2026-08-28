@@ -3,14 +3,15 @@ import type {
   PushEvaluationHistoryResponse as ContractPushEvaluationHistoryResponse,
   PushEvaluationRow as ContractPushEvaluationRow,
   PushEvaluationRowsResponse as ContractPushEvaluationRowsResponse,
+  PushEvaluatorResultSummaryItem as ContractPushEvaluatorResultSummaryItem,
+  PushEvaluatorResultsSummary as ContractPushEvaluatorResultsSummary,
+  PushAllEvaluatorRow as ContractPushAllEvaluatorRow,
+  PushAllEvaluatorRowsPage as ContractPushAllEvaluatorRowsPage,
+  PushEvaluatorTriageMatrixPage as ContractPushEvaluatorTriageMatrixPage,
+  PushEvaluatorRow as ContractPushEvaluatorRow,
+  PushEvaluatorRowsPage as ContractPushEvaluatorRowsPage,
   PushRunStatus,
 } from './pushQualityApiContract.generated';
-
-export type PushColumnMapping = {
-  userId: string;
-  title: string;
-  description: string;
-};
 
 export type PushProjectOption = {
   id: string;
@@ -23,6 +24,22 @@ export type PushPreflightError = {
   message: string;
 };
 
+export type PushColumnMapping = {
+  id?: string | null;
+  insightTitle?: string | null;
+  insightDescription?: string | null;
+  pushTitle: string;
+  pushText: string;
+};
+
+export type PushColumnMappingProposal = {
+  id: string | null;
+  insightTitle: string | null;
+  insightDescription: string | null;
+  pushTitle: string | null;
+  pushText: string | null;
+};
+
 export type PushPreflight = {
   status: string;
   encoding: string;
@@ -31,7 +48,10 @@ export type PushPreflight = {
   totalRows: number;
   previewRowLimit: number;
   previewRows: Array<Record<string, string>>;
-  proposedColumnMapping: PushColumnMapping | null;
+  inputSchemaVersion: string;
+  requiredHeaders: string[];
+  ignoredHeaders: string[];
+  proposedColumnMapping: PushColumnMappingProposal;
   errors: PushPreflightError[];
 };
 
@@ -83,7 +103,7 @@ export type PushEvaluationResponse = {
   retentionDeadline: string;
   preflight: PushPreflight;
   preflightErrors: PushPreflightError[];
-  mappingReady: boolean;
+  schemaReady: boolean;
   startAllowed: boolean;
   allowedActions: string[];
   progress: number;
@@ -164,13 +184,60 @@ export type PushRowFilters = {
   duplicate?: string;
   outlier?: string;
   semanticState?: string;
-  platform?: string;
-  provider?: string;
 };
 
 export type PushEvaluationRow = ContractPushEvaluationRow;
 
 export type PushEvaluationRowsResponse = ContractPushEvaluationRowsResponse;
+
+export type PushEvaluatorResultSummaryItem =
+  ContractPushEvaluatorResultSummaryItem;
+
+export type PushEvaluatorResultSummary = ContractPushEvaluatorResultsSummary;
+
+export type PushEvaluatorRow = ContractPushEvaluatorRow;
+
+export type PushEvaluatorRowsPage = ContractPushEvaluatorRowsPage;
+
+export type PushAllEvaluatorRow = ContractPushAllEvaluatorRow;
+
+export type PushAllEvaluatorRowsPage = ContractPushAllEvaluatorRowsPage;
+
+export type PushEvaluatorTriageMatrixPage =
+  ContractPushEvaluatorTriageMatrixPage;
+
+export type PushAllEvaluatorRowsSortField =
+  | 'ROW_NUMBER'
+  | 'TITLE'
+  | 'DESCRIPTION'
+  | 'INSIGHT_TITLE'
+  | 'INSIGHT_DESCRIPTION'
+  | 'USER_ID'
+  | 'EVALUATOR_NAME'
+  | 'FAMILY_CODE'
+  | 'STATUS'
+  | 'SCORE'
+  | 'EVALUATOR_GROUP_SCORE'
+  | 'ROW_SCORE'
+  | 'REASON'
+  | 'EVALUATOR_CODE'
+  | 'EVALUATOR_DESCRIPTION';
+
+export type PushAllEvaluatorRowsSortOrder = {
+  field: PushAllEvaluatorRowsSortField;
+  descending: boolean;
+};
+
+export type PushAllEvaluatorRowsFilters = {
+  query?: string;
+  evaluatorCode?: string;
+  evaluatorCodes?: readonly string[];
+  excludedEvaluatorCodes?: readonly string[];
+  status?: PushAllEvaluatorRow['status'];
+  statuses?: readonly PushAllEvaluatorRow['status'][];
+  minimumScore?: string;
+  maximumScore?: string;
+};
 
 export type PushMetricResult = {
   schemaVersion: string;
@@ -318,6 +385,8 @@ export type PushEditedContentEvaluationRequest = {
   mode: 'EDITED_CONTENT';
   title: string;
   description: string;
+  insightTitle: string;
+  insightDescription: string;
   semanticCachePolicy: PushSemanticCachePolicy;
   reason: string;
 };
@@ -422,11 +491,8 @@ export type PushRowDetail = {
   cacheStatus: string;
   semanticExecutionRef: string | null;
   rowNumber: number;
-  maskedUserId: string;
+  id: string | null;
   contentHash: string;
-  platform: string;
-  provider: string;
-  providerProfileVersion: string;
   sourceState: string;
   contentVisibility: string;
   systemVerdict: string | null;
@@ -440,6 +506,8 @@ export type PushRowDetail = {
   content: {
     title: string;
     description: string;
+    insightTitle: string | null;
+    insightDescription: string | null;
   } | null;
   displayMetrics: Record<string, unknown>;
   dimensions: unknown;
@@ -564,12 +632,9 @@ export type PublishPushReferenceSnapshotRequest = {
 };
 
 export type StartPushEvaluationRequest = {
-  columnMapping: PushColumnMapping;
+  /** Adapter mapping with two required and three optional canonical fields. */
+  columnMapping?: PushColumnMapping;
   evaluationProfileId: string;
-  campaignType: 'promo' | 'reactivation' | 'service';
-  locale: string;
-  platform: 'ANDROID' | 'IOS';
-  providerProfileId: string;
   campaignContext: string | null;
   referenceSnapshotId: string | null;
 };

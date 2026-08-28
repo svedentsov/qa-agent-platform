@@ -6,6 +6,7 @@ import {
 } from './pushQualityApiContract.generated';
 import {
   cancelPushEvaluationV1,
+  cancelPushRowEvaluationV1,
   comparePushEvaluationRunsV1,
   createCorrectedPushExportV1,
   createCorrectedPushRunV1,
@@ -41,6 +42,13 @@ import type {
   PushEvaluationHistoryResponse,
   PushEvaluationResponse,
   PushEvaluationRowsResponse,
+  PushEvaluatorResultSummary,
+  PushEvaluatorRowsPage,
+  PushAllEvaluatorRowsFilters,
+  PushAllEvaluatorRowsPage,
+  PushEvaluatorTriageMatrixPage,
+  PushAllEvaluatorRowsSortField,
+  PushAllEvaluatorRowsSortOrder,
   PushPreflight,
   PushExportDownload,
   PushExportStatus,
@@ -79,9 +87,38 @@ import type {
   StartPushEvaluationRequest,
 } from './types';
 import type {
+  PushQualityCalendarResponse,
+  PushProblemAssociationOccurrencesResponse,
+  PushProblemAssociationsResponse,
   PushScoreExplanation,
   PushSemanticExchange,
 } from './pushQualityApiContract.generated';
+
+export type PushQualityCalendarFilters = {
+  windowDays: 7 | 30 | 90;
+  timeZone: string;
+  runScope: 'batch' | 'all' | 'corrections';
+  metric:
+    | 'overall-score'
+    | 'review-block-rate'
+    | 'near-duplicate-rate'
+    | 'execution-completeness';
+};
+
+export const getPushQualityCalendar = async (
+  projectId: string,
+  filters: PushQualityCalendarFilters,
+): Promise<PushQualityCalendarResponse> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'getPushQualityCalendar',
+    { projectId },
+  );
+  const response = await api.get<PushQualityCalendarResponse>(endpoint, {
+    params: filters,
+  });
+  return response.data;
+};
+
 export type PushAuditProfileOption = PushEvaluationProfile & {
   apiVersion: 'v1';
 };
@@ -636,11 +673,201 @@ export const getPushEvaluationRows = async (
   );
 };
 
+export const getPushEvaluatorResultsSummary = async (
+  runId: string,
+): Promise<PushEvaluatorResultSummary> => {
+  const response = await api.get<PushEvaluatorResultSummary>(
+    pushQualityOperationEndpoint('getPushEvaluatorResultsSummary', { runId }),
+  );
+  return response.data;
+};
+
+export const getPushEvaluatorRows = async (
+  runId: string,
+  evaluatorCode: string,
+  page: number,
+  size: number,
+): Promise<PushEvaluatorRowsPage> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'listPushEvaluatorResultRows',
+    { runId, evaluatorCode },
+  );
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  const response = await api.get<PushEvaluatorRowsPage>(
+    `${endpoint}?${query}`,
+  );
+  return response.data;
+};
+
+export const getPushEvaluatorTriageMatrix = async (
+  runId: string,
+  page: number,
+  size: number,
+  evaluatorCodes: readonly string[] = [],
+): Promise<PushEvaluatorTriageMatrixPage> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'getPushEvaluatorTriageMatrix',
+    { runId },
+  );
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  evaluatorCodes.forEach((evaluatorCode) => {
+    if (evaluatorCode.trim()) {
+      query.append('evaluatorCodes', evaluatorCode.trim());
+    }
+  });
+  const response = await api.get<PushEvaluatorTriageMatrixPage>(
+    `${endpoint}?${query}`,
+  );
+  return response.data;
+};
+
+export type PushProblemAssociationFilters = {
+  windowDays?: number;
+  from?: string;
+  to?: string;
+  segmentId?: string;
+  profileId?: string;
+  source?: string;
+  runTypes: readonly ('INITIAL' | 'FULL_RESCORE')[];
+  rowVerdicts: readonly ('PASS' | 'REVIEW' | 'BLOCK')[];
+  minimumSupportRows: number;
+  minimumSupportRuns: number;
+  includeLowSupport: boolean;
+};
+
+export const getPushProblemAssociations = async (
+  projectId: string,
+  filters: PushProblemAssociationFilters,
+): Promise<PushProblemAssociationsResponse> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'getPushProblemAssociations',
+    { projectId },
+  );
+  const query = new URLSearchParams({
+    minimumSupportRows: String(filters.minimumSupportRows),
+    minimumSupportRuns: String(filters.minimumSupportRuns),
+    includeLowSupport: String(filters.includeLowSupport),
+    problemMode: 'LOW_SCORE_OR_FINDING',
+  });
+  if (filters.from && filters.to) {
+    query.set('from', filters.from);
+    query.set('to', filters.to);
+  } else {
+    query.set('windowDays', String(filters.windowDays ?? 90));
+  }
+  if (filters.segmentId) query.set('segmentId', filters.segmentId);
+  if (filters.profileId) query.set('profileId', filters.profileId);
+  if (filters.source) query.set('source', filters.source);
+  filters.runTypes.forEach(value => query.append('runTypes', value));
+  filters.rowVerdicts.forEach(value => query.append('rowVerdicts', value));
+  const response = await api.get<PushProblemAssociationsResponse>(
+    `${endpoint}?${query}`,
+  );
+  return response.data;
+};
+
+export const getPushProblemAssociationOccurrences = async (
+  projectId: string,
+  snapshotToken: string,
+  leftEvaluatorCode: string,
+  rightEvaluatorCode: string,
+  page = 0,
+  size = 25,
+): Promise<PushProblemAssociationOccurrencesResponse> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'listPushProblemAssociationOccurrences',
+    { projectId, leftEvaluatorCode, rightEvaluatorCode },
+  );
+  const query = new URLSearchParams({
+    snapshotToken,
+    page: String(page),
+    size: String(size),
+    sort: 'LATEST_DESC',
+  });
+  const response = await api.get<PushProblemAssociationOccurrencesResponse>(
+    `${endpoint}?${query}`,
+  );
+  return response.data;
+};
+
+export const getPushAllEvaluatorRows = async (
+  runId: string,
+  filters: PushAllEvaluatorRowsFilters,
+  page: number,
+  size: number,
+  sort: PushAllEvaluatorRowsSortField,
+  descending: boolean,
+  sortOrders: readonly PushAllEvaluatorRowsSortOrder[] = [],
+): Promise<PushAllEvaluatorRowsPage> => {
+  const endpoint = pushQualityOperationEndpoint(
+    'listAllPushEvaluatorResultRows',
+    { runId },
+  );
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    sort,
+    descending: String(descending),
+  });
+  if (sortOrders.length > 1) {
+    sortOrders.forEach(order => query.append(
+      'sortOrder',
+      `${order.field}:${order.descending ? 'DESC' : 'ASC'}`,
+    ));
+  }
+  Object.entries(filters).forEach(([name, value]) => {
+    if (typeof value === 'string') {
+      if (value.trim()) query.set(name, value.trim());
+      return;
+    }
+    value?.forEach((item) => {
+      if (item.trim()) query.append(name, item.trim());
+    });
+  });
+  const response = await api.get<PushAllEvaluatorRowsPage>(
+    `${endpoint}?${query}`,
+  );
+  return response.data;
+};
+
+export const getPushAllEvaluatorRowsFilterCount = async (
+  runId: string,
+  filters: PushAllEvaluatorRowsFilters,
+): Promise<number> => {
+  const page = await getPushAllEvaluatorRows(
+    runId,
+    filters,
+    0,
+    1,
+    'ROW_NUMBER',
+    false,
+  );
+  return page.totalItems;
+};
+
 export const getPushAnnotatedExportUrl = (
   runId: string,
   filters: PushRowFilters = {},
 ): string => {
   const query = new URLSearchParams({ format: 'annotated_csv' });
+  Object.entries(filters).forEach(([name, value]) => {
+    if (value?.trim()) query.set(name, value.trim());
+  });
+  return `/api/v1/push-evaluations/${encodeURIComponent(runId)}`
+    + `/export?${query}`;
+};
+
+export const getPushEvaluatorResultsExportUrl = (
+  runId: string,
+  filters: PushRowFilters = {},
+): string => {
+  const query = new URLSearchParams({ format: 'evaluator_results_csv' });
   Object.entries(filters).forEach(([name, value]) => {
     if (value?.trim()) query.set(name, value.trim());
   });
@@ -745,6 +972,27 @@ export const downloadPushAnnotatedExport = async (
   };
 };
 
+export const downloadPushEvaluatorResultsExport = async (
+  runId: string,
+  filters: PushRowFilters,
+  snapshotToken?: string,
+): Promise<PushAnnotatedExportDownload> => {
+  const headers: Record<string, string> = { Accept: 'text/csv' };
+  if (snapshotToken) headers['X-Push-Snapshot-Token'] = snapshotToken;
+  const response = await fetch(
+    getPushEvaluatorResultsExportUrl(runId, filters),
+    { headers },
+  );
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return {
+    blob: await response.blob(),
+    filename: responseFilename(
+      response.headers.get('Content-Disposition'),
+      `evaluator-results-${runId}.csv`,
+    ),
+  };
+};
+
 export const downloadPushDocumentExport = async (
   url: string,
   snapshotToken: string | undefined,
@@ -807,6 +1055,13 @@ export const retryPushRowEvaluation = async (
   idempotencyKey: string,
 ): Promise<PushRowEvaluationCreated> => {
   return retryPushRowEvaluationV1(detail, idempotencyKey);
+};
+
+export const cancelPushRowEvaluation = async (
+  detail: PushRowDetail,
+  idempotencyKey: string,
+): Promise<PushRowEvaluationCreated> => {
+  return cancelPushRowEvaluationV1(detail, idempotencyKey);
 };
 
 export const createCorrectedPushRun = async (

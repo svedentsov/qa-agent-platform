@@ -3,10 +3,11 @@ import type {
   QueryKey,
 } from '@tanstack/react-query';
 import type { NavigationPreparationRequest } from '../../hooks/useRouter';
+import { loadRouteModuleWithRecovery } from '../../routing/routeModuleRecovery';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { matchPushQualityRowNextRoute } from './pushQualityRowNextRoute';
-import { matchPushQualityRowRoute } from './pushQualityRowRoute';
 import { matchPushQualityRunRoute } from './pushQualityRunRoute';
+import { matchPushQualityTriageRoute } from './pushQualityTriageRoute';
 
 const PUSH_QUALITY_ROOT = '/ai-agent-testing/push-quality';
 
@@ -15,19 +16,35 @@ export type PushQualityPreparedRoute = {
     | 'audits'
     | 'datasets'
     | 'dictionaries'
+    | 'control-room'
+    | 'investigation'
+    | 'calendar'
+    | 'dynamics'
+    | 'regressions'
+    | 'efficiency'
+    | 'stability'
+    | 'transitions'
+    | 'coverage'
+    | 'matrix'
+    | 'related-issues'
+    | 'health'
     | 'evaluator-detail'
+    | 'evaluator-comparison'
+    | 'annotation-batch'
     | 'evaluators'
     | 'operations'
     | 'overview'
     | 'personalization'
     | 'profiles'
     | 'references'
-    | 'row'
     | 'row-next'
+    | 'triage'
     | 'run';
   pathname: string;
   search: string;
   evaluatorCode?: string;
+  comparisonId?: string;
+  batchId?: string;
   familyId?: string;
   profileDraftId?: string;
   profileVersion?: number;
@@ -52,6 +69,42 @@ export const matchPushQualityPreparedRoute = (
   if (pathname === `${PUSH_QUALITY_ROOT}/operations`) {
     return { kind: 'operations', pathname, search };
   }
+  if (pathname === `${PUSH_QUALITY_ROOT}/control-room`) {
+    return { kind: 'control-room', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/investigation`) {
+    return { kind: 'investigation', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/calendar`) {
+    return { kind: 'calendar', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/dynamics`) {
+    return { kind: 'dynamics', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/regressions`) {
+    return { kind: 'regressions', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/efficiency`) {
+    return { kind: 'efficiency', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/stability`) {
+    return { kind: 'stability', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/transitions`) {
+    return { kind: 'transitions', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/health`) {
+    return { kind: 'health', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/coverage`) {
+    return { kind: 'coverage', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/check-matrix`) {
+    return { kind: 'matrix', pathname, search };
+  }
+  if (pathname === `${PUSH_QUALITY_ROOT}/related-issues`) {
+    return { kind: 'related-issues', pathname, search };
+  }
   if (pathname === `${PUSH_QUALITY_ROOT}/audits`) {
     return { kind: 'audits', pathname, search };
   }
@@ -61,6 +114,29 @@ export const matchPushQualityPreparedRoute = (
   }
   if (pathname === `${PUSH_QUALITY_ROOT}/templates`) {
     return { kind: 'evaluators', pathname, search };
+  }
+  const evaluatorComparison = pathname.match(
+    /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)\/quality-comparisons\/([^/]+)\/?$/,
+  );
+  if (evaluatorComparison) {
+    return {
+      kind: 'evaluator-comparison',
+      pathname,
+      search,
+      evaluatorCode: decodeURIComponent(evaluatorComparison[1]),
+      comparisonId: decodeURIComponent(evaluatorComparison[2]),
+    };
+  }
+  const annotationBatch = pathname.match(
+    /^\/ai-agent-testing\/push-quality\/annotation-batches\/([^/]+)\/?$/,
+  );
+  if (annotationBatch) {
+    return {
+      kind: 'annotation-batch',
+      pathname,
+      search,
+      batchId: decodeURIComponent(annotationBatch[1]),
+    };
   }
   const evaluatorDetail = pathname.match(
     /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)\/?$/,
@@ -115,6 +191,15 @@ export const matchPushQualityPreparedRoute = (
     return { kind: 'personalization', pathname, search };
   }
 
+  const triage = matchPushQualityTriageRoute(pathname);
+  if (triage) {
+    return {
+      kind: 'triage',
+      pathname,
+      search,
+      ...triage,
+    };
+  }
   const nextRow = matchPushQualityRowNextRoute(pathname);
   if (nextRow) {
     return {
@@ -122,15 +207,6 @@ export const matchPushQualityPreparedRoute = (
       pathname,
       search,
       ...nextRow,
-    };
-  }
-  const row = matchPushQualityRowRoute(pathname);
-  if (row) {
-    return {
-      kind: 'row',
-      pathname,
-      search,
-      ...row,
     };
   }
   const run = matchPushQualityRunRoute(pathname);
@@ -237,6 +313,30 @@ const warmRouteModule = (
       return import('./PushOperationsOverviewPage');
     case 'operations':
       return import('./PushOperationalDashboardPage');
+    case 'control-room':
+      return import('./PushQualityControlRoomPage');
+    case 'investigation':
+      return import('./PushQualityInvestigationPage');
+    case 'calendar':
+      return import('./PushQualityCalendarPage');
+    case 'dynamics':
+      return import('./PushQualityDynamicsPage');
+    case 'regressions':
+      return import('./PushQualityRegressionPage');
+    case 'efficiency':
+      return import('./PushQualityEfficiencyPage');
+    case 'stability':
+      return import('./PushQualityStabilityPage');
+    case 'transitions':
+      return import('./PushQualityTransitionsPage');
+    case 'health':
+      return import('./PushEvaluatorHealthPage');
+    case 'coverage':
+      return import('./PushCoverageDebuggerPage');
+    case 'matrix':
+      return import('./PushCheckRunMatrixPage');
+    case 'related-issues':
+      return import('./PushProblemAssociationsPage');
     case 'audits':
     case 'run':
       return import('./PushQualityPage');
@@ -248,16 +348,20 @@ const warmRouteModule = (
       return import('./PushDatasetsPage');
     case 'evaluator-detail':
       return import('./PushEvaluatorDetailPage');
+    case 'evaluator-comparison':
+      return import('./PushEvaluatorQualityComparisonPage');
+    case 'annotation-batch':
+      return import('./PushQualityAnnotationPage');
     case 'references':
       return import('./PushReferenceSnapshotsPage');
     case 'dictionaries':
       return import('./PushDictionariesPage');
     case 'personalization':
       return import('./PushPersonalizationLabPage');
-    case 'row':
-      return import('./PushQualityRowPage');
     case 'row-next':
       return import('./PushQualityRowNextPage');
+    case 'triage':
+      return import('./PushAuditTriagePage');
   }
 };
 
@@ -461,6 +565,83 @@ const prepareEvaluatorDetail = async (
     queryClient,
     ['push-quality', 'global-evaluator-catalog'],
     globalEvaluatorApi.listGlobalPushEvaluators,
+  );
+};
+
+const prepareDatasets = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [store, keys, datasetRoute] = await Promise.all([
+    import('./pushDatasetMvpStore'),
+    import('./pushQualityQueryKeys'),
+    import('./pushDatasetRoute'),
+  ]);
+  const match = datasetRoute.matchPushDatasetRoute(route.pathname);
+  if (!match) return;
+  if (match.kind === 'catalog') {
+    await ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.datasets(projectId),
+      () => store.listPushDatasetsMvp(projectId),
+    );
+    return;
+  }
+
+  if (match.kind === 'item') {
+    await ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.dataset(projectId, match.datasetId),
+      () => store.getPushDatasetMvp(projectId, match.datasetId),
+    );
+    return;
+  }
+
+  const [api, profilePublicationApi] = await Promise.all([
+    import('./api'),
+    import('./pushEvaluatorProfileV1Api'),
+  ]);
+  const [dataset, profiles] = await Promise.all([
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.dataset(projectId, match.datasetId),
+      () => store.getPushDatasetMvp(projectId, match.datasetId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-profiles', projectId],
+      () => api.listPushEvaluationProfiles(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-revisions', projectId, match.datasetId],
+      () => store.listPushDatasetRevisions(projectId, match.datasetId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-test-runs', projectId, match.datasetId],
+      () => store.listPushDatasetTestRuns(projectId, match.datasetId),
+    ),
+  ]);
+  if (!dataset) return;
+  const selectedProfile = profiles?.find(profile => profile.defaultProfile)
+    ?? profiles?.[0];
+  if (!selectedProfile) return;
+  await ensureQuery(
+    queryClient,
+    [
+      'push-dataset-profile-publication',
+      projectId,
+      selectedProfile.id,
+      selectedProfile.version,
+    ],
+    () => profilePublicationApi.getPushEvaluatorProfileV1Publication(
+      projectId,
+      selectedProfile.id,
+      selectedProfile.version,
+    ),
   );
 };
 
@@ -828,12 +1009,59 @@ const prepareOperations = async (
   ]);
 };
 
+const prepareCalendar = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const params = new URLSearchParams(route.search);
+  const requestedDays = Number(params.get('windowDays'));
+  const windowDays = requestedDays === 7 || requestedDays === 30
+    ? requestedDays : 90;
+  const requestedScope = params.get('runScope');
+  const runScope = requestedScope === 'all' || requestedScope === 'corrections'
+    ? requestedScope : 'batch';
+  const requestedMetric = params.get('metric');
+  const metric = requestedMetric === 'review-block-rate'
+    || requestedMetric === 'near-duplicate-rate'
+    || requestedMetric === 'execution-completeness'
+    ? requestedMetric : 'overall-score';
+  let browserTimeZone = 'Europe/Moscow';
+  try {
+    browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || browserTimeZone;
+  } catch {
+    // The stable product fallback keeps route preparation available in limited runtimes.
+  }
+  const filters = {
+    windowDays,
+    timeZone: params.get('timeZone') || browserTimeZone,
+    runScope,
+    metric,
+  } as const;
+  const [api, keys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  await ensureQuery(
+    queryClient,
+    keys.pushQualityKeys.calendar(projectId, filters),
+    () => api.getPushQualityCalendar(projectId, filters),
+  );
+};
+
 const prepareRouteData = async (
   queryClient: QueryClient,
   route: PushQualityPreparedRoute,
 ): Promise<void> => {
-  if (route.kind === 'row' || route.kind === 'row-next') {
+  if (route.kind === 'row-next') {
     await prepareRow(queryClient, route);
+    return;
+  }
+  if (route.kind === 'investigation') {
+    return;
+  }
+  if (route.kind === 'evaluator-comparison' || route.kind === 'annotation-batch') {
     return;
   }
   const { projectId, projects } = await prepareProject(queryClient, route);
@@ -854,6 +1082,7 @@ const prepareRouteData = async (
       await prepareEvaluatorLibrary(queryClient, route, projectId);
       return;
     case 'datasets':
+      await prepareDatasets(queryClient, route, projectId);
       return;
     case 'evaluator-detail':
       await prepareEvaluatorDetail(
@@ -866,11 +1095,20 @@ const prepareRouteData = async (
     case 'run':
       await prepareAudits(queryClient, route, projectId, projects);
       return;
+    case 'triage':
+      return;
     case 'overview':
       await prepareOverview(queryClient, route, projectId);
       return;
     case 'operations':
       await prepareOperations(queryClient, route, projectId);
+      return;
+    case 'calendar':
+      await prepareCalendar(queryClient, route, projectId);
+      return;
+    case 'matrix':
+    case 'related-issues':
+    case 'transitions':
       return;
   }
 };
@@ -884,7 +1122,10 @@ export const preparePushQualityNavigation = async (
   if (route.pathname === request.fromPathname
     && route.search === request.fromSearch) return;
   await Promise.all([
-    warmRouteModule(route).catch(() => undefined),
+    loadRouteModuleWithRecovery(
+      () => warmRouteModule(route),
+      request.target,
+    ).catch(() => undefined),
     prepareRouteData(queryClient, route),
   ]);
 };

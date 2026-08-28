@@ -5,6 +5,9 @@ import {
   formatPushDateTime,
   formatPushDuration,
   formatPushReliability,
+  formatPushScoreBadge,
+  humanizePushEvaluatorReason,
+  pushScoreTone,
 } from './pushQualityFormatting';
 
 afterEach(() => {
@@ -24,11 +27,36 @@ describe('push quality formatting utilities', () => {
     expect(formatPushClockDuration(4_986_000)).toBe('01:23:06');
     expect(formatPushReliability(null)).toBe('число недоступно');
     expect(formatPushReliability(0.875)).toBe('87.5%');
+    expect(formatPushScoreBadge(100)).toBe('100.0');
+    expect(formatPushScoreBadge(2.1)).toBe('02.10');
+    expect(formatPushScoreBadge(75.02)).toBe('75.02');
+    expect(formatPushScoreBadge(null)).toBe('N/A');
+    expect(pushScoreTone(93)).toBe('excellent');
+    expect(pushScoreTone(84)).toBe('good');
+    expect(pushScoreTone(74)).toBe('average');
+    expect(pushScoreTone(64)).toBe('fair');
+    expect(pushScoreTone(42)).toBe('poor');
+    expect(humanizePushEvaluatorReason(
+      'Длина описания 52 кодовых точек Юникода; оценка 0.875 '
+      + 'по линейной шкале от 50 до 66.',
+    )).toBe(
+      'Описание содержит 52 символа — на 2 символа больше рекомендуемого '
+      + 'предела 50 символов. Оценка плавно снижается до 0 при длине '
+      + '66 символов; результат — 87,5 из 100.',
+    );
+    expect(humanizePushEvaluatorReason(
+      'Длина описания 66 кодовых точек Юникода; оценка 0 '
+      + 'по линейной шкале от 50 до 66.',
+    )).toBe(
+      'Описание содержит 66 символов — на 16 символов больше рекомендуемого '
+      + 'предела 50 символов. При длине 66 символов и более оценка равна 0.',
+    );
   });
 });
 
 describe('savePushDownload', () => {
-  it('uses a hidden anchor and always releases the object URL', () => {
+  it('uses a hidden anchor and releases the object URL after the click', () => {
+    vi.useFakeTimers();
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
     const createObjectURL = vi.fn(() => 'blob:push-download');
@@ -49,9 +77,12 @@ describe('savePushDownload', () => {
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:push-download');
       expect(document.querySelector('a[download="report.csv"]')).toBeNull();
     } finally {
+      vi.useRealTimers();
       if (originalCreateObjectURL) {
         Object.defineProperty(URL, 'createObjectURL', {
           configurable: true,

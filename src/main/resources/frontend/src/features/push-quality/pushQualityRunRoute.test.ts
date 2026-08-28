@@ -12,6 +12,18 @@ describe('matchPushQualityRunRoute', () => {
 
   it.each([
     '/ai-agent-testing/push-quality/overview',
+    '/ai-agent-testing/push-quality/control-room',
+    '/ai-agent-testing/push-quality/investigation',
+    '/ai-agent-testing/push-quality/calendar',
+    '/ai-agent-testing/push-quality/dynamics',
+    '/ai-agent-testing/push-quality/regressions',
+    '/ai-agent-testing/push-quality/efficiency',
+    '/ai-agent-testing/push-quality/stability',
+    '/ai-agent-testing/push-quality/transitions',
+    '/ai-agent-testing/push-quality/health',
+    '/ai-agent-testing/push-quality/coverage',
+    '/ai-agent-testing/push-quality/check-matrix',
+    '/ai-agent-testing/push-quality/related-issues',
     '/ai-agent-testing/push-quality/evaluators',
     '/ai-agent-testing/push-quality/audits',
     '/ai-agent-testing/push-quality/datasets',

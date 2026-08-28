@@ -16,18 +16,66 @@ import {
 
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
-    expect(PUSH_QUALITY_API_VERSION).toBe('1.14.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(46);
+    expect(PUSH_QUALITY_API_VERSION).toBe('2.4.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(57);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(46);
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(57);
     expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationProfileV1Capabilities)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.createPushProfileV1VersionDraft)
       .toMatchObject({ method: 'POST' });
+    expect(PUSH_QUALITY_OPERATIONS
+      .publishExactSuccessorAndMakeDefaultPushProfileV1Draft)
+      .toMatchObject({
+        method: 'POST',
+        path: '/api/v1/projects/{projectId}'
+          + '/push-evaluation-profile-drafts/{draftId}'
+          + '/publish-exact-successor-and-make-default',
+        requestMediaType: 'application/json',
+      });
     expect(PUSH_QUALITY_OPERATIONS.getPushScoreExplanation)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.getPushSemanticExchange)
       .toMatchObject({ method: 'GET' });
+    expect(PUSH_QUALITY_OPERATIONS.listAllPushEvaluatorResultRows)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/push-evaluations/{runId}/evaluator-results/rows',
+      });
+    expect(PUSH_QUALITY_OPERATIONS.getPushEvaluatorTriageMatrix)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/push-evaluations/{runId}'
+          + '/evaluator-results/triage-matrix',
+      });
+    expect(PUSH_QUALITY_OPERATIONS.getPushQualityCalendar)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/projects/{projectId}/push-evaluations/calendar',
+      });
+    expect(PUSH_QUALITY_OPERATIONS.getPushQualityInvestigation)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/projects/{projectId}/push-evaluations/investigation',
+      });
+    expect(PUSH_QUALITY_OPERATIONS.listPushQualityInvestigationAffectedRows)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/projects/{projectId}/push-evaluations/investigation'
+          + '/selections/{selectionId}/rows',
+      });
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)
+      .filter(operationId => operationId.includes('PushQualityInvestigation')))
+      .toEqual([
+        'getPushQualityInvestigation',
+        'listPushQualityInvestigationAffectedRows',
+      ]);
+    expect(PUSH_QUALITY_OPERATIONS.cancelPushRowEvaluation)
+      .toMatchObject({
+        method: 'POST',
+        path: '/api/v1/push-evaluations/{runId}/rows/{rowId}'
+          + '/evaluations/{rowEvaluationId}/cancel',
+      });
     expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationDraftPreview)
       .toMatchObject({
         method: 'GET',
@@ -65,6 +113,80 @@ describe('generated Push Quality API contract', () => {
     });
   });
 
+  it('publishes strict investigation and affected-row schemas', () => {
+    const schemas = pushQualityOpenApi.components.schemas;
+    const strictSchemas = [
+      'PushQualityInvestigationSnapshot',
+      'PushQualityInvestigationCapabilities',
+      'PushQualityInvestigationSelection',
+      'PushQualityInvestigationSummaryFact',
+      'PushQualityInvestigationMetricValue',
+      'PushQualityInvestigationCounterMetric',
+      'PushQualityInvestigationRun',
+      'PushQualityInvestigationSegment',
+      'PushQualityInvestigationCell',
+      'PushQualityInvestigationHierarchyRow',
+      'PushQualityInvestigationAnomaly',
+      'PushQualityInvestigationLegends',
+      'PushQualityInvestigationResponse',
+      'PushQualityInvestigationAffectedSelection',
+      'PushQualityInvestigationAffectedResult',
+      'PushQualityInvestigationAffectedRow',
+      'PushQualityInvestigationAffectedRowsResponse',
+    ] as const;
+
+    for (const schemaName of strictSchemas) {
+      expect(schemas[schemaName].additionalProperties, schemaName).toBe(false);
+    }
+
+    expect(schemas.PushQualityInvestigationResponse.required)
+      .toEqual(expect.arrayContaining([
+        'contractVersion',
+        'anomalyPolicyVersion',
+        'snapshot',
+        'selection',
+        'runs',
+        'hierarchyRows',
+        'anomalies',
+      ]));
+    expect(schemas.PushQualityInvestigationResponse
+      .properties.contractVersion.enum)
+      .toEqual(['push-quality-investigation-v1']);
+    expect(schemas.PushQualityInvestigationResponse
+      .properties.anomalyPolicyVersion.enum)
+      .toEqual(['push-quality-investigation-anomaly-v1']);
+    expect(schemas.PushQualityInvestigationMetricValue.properties.status.enum)
+      .toEqual([
+        'AVAILABLE', 'PARTIAL', 'N_A', 'NOT_CALCULATED', 'FAILED',
+      ]);
+    expect(schemas.PushQualityInvestigationCell
+      .properties.populationCompatibilityStatus.enum)
+      .toEqual(['COMPATIBLE', 'DIFFERENT', 'NO_BASELINE']);
+    expect(schemas.PushQualityInvestigationCell
+      .properties.metricComparabilityStatus.enum)
+      .toEqual(['COMPARABLE', 'INCOMPATIBLE', 'NO_BASELINE']);
+    expect(schemas.PushQualityInvestigationAffectedResult
+      .properties.status.enum)
+      .toEqual([
+        'COMPLETED', 'ABSTAINED', 'SKIPPED', 'UNAVAILABLE', 'FAILED',
+        'NOT_CALCULATED',
+      ]);
+    expect(schemas.PushQualityInvestigationAffectedRowsResponse.required)
+      .toEqual(expect.arrayContaining([
+        'contractVersion', 'snapshotToken', 'selection', 'page', 'size',
+        'totalItems', 'totalPages', 'items',
+      ]));
+
+    const rowsPath = pushQualityOpenApi.paths[
+      '/api/v1/projects/{projectId}/push-evaluations/investigation'
+        + '/selections/{selectionId}/rows'
+    ].get;
+    expect(rowsPath.parameters.find(parameter => parameter.name === 'selectionId')
+      ?.schema.pattern).toBe('^[0-9a-f]{64}$');
+    expect(rowsPath.parameters.find(parameter => parameter.name === 'snapshotToken'))
+      .toMatchObject({ in: 'query', required: true });
+  });
+
   it('publishes numeric score scales and profile-owned group formulas', () => {
     const schemas = pushQualityOpenApi.components.schemas;
 
@@ -89,6 +211,36 @@ describe('generated Push Quality API contract', () => {
     expect(auditSchemas.PushEvaluatorExecutionSummaryV1
       .properties.outcomeState.enum)
       .toContain('SCORED');
+  });
+
+  it('publishes immutable evaluator usage and rate-card attribution lineage', () => {
+    const schemas = pushQualityAuditOpenApi.components.schemas;
+
+    expect(schemas.PushEvaluatorCostAttributionStatusV1.enum).toEqual([
+      'EXACT', 'ALLOCATED', 'PARTIAL', 'NOT_CONFIGURED', 'UNAVAILABLE',
+    ]);
+    expect(schemas.PushEvaluatorExecutionSummaryV1
+      .properties.usageAttribution).toMatchObject({
+      $ref: '#/components/schemas/PushEvaluatorUsageAttributionSummaryV1',
+      nullable: true,
+    });
+    expect(schemas.PushEvaluatorExecutionSummaryV1.required)
+      .not.toContain('usageAttribution');
+    expect(schemas.PushEvaluatorUsageAttributionSummaryV1.required)
+      .toEqual(['status', 'lineage']);
+    expect(schemas.PushEvaluatorUsageAttributionSummaryV1
+      .properties.attributedCost).toMatchObject({
+      type: 'number', minimum: 0, nullable: true,
+    });
+    expect(schemas.PushEvaluatorUsageAttributionLineageV1.required)
+      .toEqual([
+        'status', 'provider', 'model', 'currency', 'attemptCount',
+        'inputTokens', 'outputTokens', 'latencyMillis',
+      ]);
+    expect(schemas.PushEvaluatorUsageAttributionLineageV1
+      .properties.rateCardVersionId).toMatchObject({
+      type: 'string', format: 'uuid', nullable: true,
+    });
   });
 
   it('encodes required path parameters for full and API-client paths', () => {
@@ -154,7 +306,7 @@ describe('generated Push Quality API contract', () => {
       reviewState: 'UNREVIEWED',
       sourceState: 'AVAILABLE',
       contentVisibility: 'FULL',
-      maskedUserId: 'u-***-0001',
+      id: 'user-0001',
       content: null,
       rowVersion: 0,
       reviewVersion: 0,

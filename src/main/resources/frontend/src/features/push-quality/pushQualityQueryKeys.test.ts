@@ -30,6 +30,21 @@ describe('pushQualityQueryKeys', () => {
       rowId,
       'revision-2',
     ]);
+    expect(pushQualityKeys.calendar(projectId, {
+      windowDays: 90,
+      timeZone: 'Europe/Moscow',
+      runScope: 'batch',
+      metric: 'overall-score',
+    })).toEqual([
+      'push-quality-calendar',
+      projectId,
+      {
+        windowDays: 90,
+        timeZone: 'Europe/Moscow',
+        runScope: 'batch',
+        metric: 'overall-score',
+      },
+    ]);
     expect(pushIdentityQuery).toEqual({
       placeholderData: undefined,
       gcTime: Infinity,
@@ -53,6 +68,8 @@ describe('pushQualityQueryKeys', () => {
       ['push-quality-operational-dashboard', projectId],
       ['push-quality-trends', projectId],
       ['push-quality-compare', projectId],
+      ['push-quality-calendar', projectId],
+      ['push-quality-problem-associations', projectId],
     ]);
   });
 

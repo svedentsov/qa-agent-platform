@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api';
 import {
+  cancelPushRowEvaluation,
   cancelPushEvaluation,
   comparePushEvaluationRuns,
   createCorrectedPushExport,
@@ -9,11 +10,14 @@ import {
   deletePushEvaluation,
   downloadPushAnnotatedExport,
   downloadPushDocumentExport,
+  downloadPushEvaluatorResultsExport,
   downloadPushExport,
   downloadPushSourceCsv,
   getPushAnnotatedExportUrl,
+  getPushAllEvaluatorRows,
   getPushDashboard,
   getPushDashboardJsonUrl,
+  getPushEvaluatorResultsExportUrl,
   getPushExportStatus,
   getPushEvaluationRows,
   getPushHumanSummaryUrl,
@@ -119,6 +123,31 @@ describe('push quality command API', () => {
     );
   });
 
+  it('encodes repeated multi-value evaluator result filters', async () => {
+    const response = { runId: 'run/1', items: [] };
+    vi.mocked(api.get).mockResolvedValue({ data: response });
+
+    await expect(getPushAllEvaluatorRows(
+      'run/1',
+      {
+        evaluatorCodes: [' CHECK_ONE ', 'CHECK_TWO'],
+        excludedEvaluatorCodes: [' CHECK_THREE '],
+        statuses: ['COMPLETED', 'FAILED'],
+      },
+      0,
+      10,
+      'ROW_NUMBER',
+      false,
+    )).resolves.toBe(response);
+    expect(api.get).toHaveBeenCalledWith(
+      '/push-evaluations/run%2F1/evaluator-results/rows?'
+        + 'page=0&size=10&sort=ROW_NUMBER&descending=false'
+        + '&evaluatorCodes=CHECK_ONE&evaluatorCodes=CHECK_TWO'
+        + '&excludedEvaluatorCodes=CHECK_THREE'
+        + '&statuses=COMPLETED&statuses=FAILED',
+    );
+  });
+
   it('loads project-scoped evaluation history with bounded pagination', async () => {
     const response = {
       projectId: 'project/1',
@@ -134,6 +163,37 @@ describe('push quality command API', () => {
     expect(api.get).toHaveBeenCalledWith(
       '/projects/project%2F1/push-evaluations?page=0&size=60',
     );
+  });
+
+  it('collects all history rows in bounded server chunks', async () => {
+    const items = Array.from({ length: 450 }, (_, index) => ({
+      runId: `run-${String(index + 1).padStart(3, '0')}`,
+      createdAt: '2026-08-23T00:00:00Z',
+    }));
+    vi.mocked(api.get).mockImplementation(async endpoint => {
+      const query = new URL(endpoint, 'http://local').searchParams;
+      const page = Number(query.get('page'));
+      const size = Number(query.get('size'));
+      return { data: {
+        projectId: 'project-1',
+        page,
+        size,
+        totalItems: items.length,
+        totalPages: Math.ceil(items.length / size),
+        items: items.slice(page * size, (page + 1) * size),
+      } };
+    });
+
+    const response = await listPushEvaluationHistory('project-1', 0, 450);
+
+    expect(response.items).toHaveLength(450);
+    expect(response.totalPages).toBe(1);
+    expect(vi.mocked(api.get).mock.calls.map(([endpoint]) => endpoint))
+      .toEqual([
+        '/projects/project-1/push-evaluations?page=0&size=200',
+        '/projects/project-1/push-evaluations?page=1&size=200',
+        '/projects/project-1/push-evaluations?page=2&size=200',
+      ]);
   });
 
   it('paginates canonical v1 history without gaps or duplicates', async () => {
@@ -359,6 +419,30 @@ describe('push quality command API', () => {
     );
   });
 
+  it('cancels an active row evaluation with the stable caller key', async () => {
+    const detail = {
+      runId: 'run/1',
+      rowId: 'row 1',
+      rowEvaluationId: 'evaluation/2',
+    };
+    const cancelled = {
+      rowEvaluationId: 'evaluation/2',
+      status: 'CANCELLED',
+    };
+    vi.mocked(api.post).mockResolvedValue({ data: cancelled });
+
+    await expect(cancelPushRowEvaluation(
+      detail as never,
+      'row-cancel-key-1',
+    )).resolves.toBe(cancelled);
+    expect(api.post).toHaveBeenCalledWith(
+      '/push-evaluations/run%2F1/rows/row%201'
+        + '/evaluations/evaluation%2F2/cancel',
+      undefined,
+      { headers: { 'Idempotency-Key': 'row-cancel-key-1' } },
+    );
+  });
+
   it('builds an encoded annotated export URL with typed filters', () => {
     expect(getPushAnnotatedExportUrl('run/1', {
       effectiveVerdict: ' BLOCK ',
@@ -367,6 +451,15 @@ describe('push quality command API', () => {
       '/api/v1/push-evaluations/run%2F1/export?'
         + 'format=annotated_csv&effectiveVerdict=BLOCK'
         + '&ruleCode=REQUIRES_FACT_CHECK',
+    );
+  });
+
+  it('builds an encoded evaluator-results export URL with typed filters', () => {
+    expect(getPushEvaluatorResultsExportUrl('run/1', {
+      severity: ' HIGH ',
+    })).toBe(
+      '/api/v1/push-evaluations/run%2F1/export?'
+        + 'format=evaluator_results_csv&severity=HIGH',
     );
   });
 
@@ -459,6 +552,35 @@ describe('push quality command API', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/push-evaluations/run%2F1/export?'
         + 'format=annotated_csv&severity=HIGH',
+      {
+        headers: {
+          Accept: 'text/csv',
+          'X-Push-Snapshot-Token': 'opaque-token',
+        },
+      },
+    );
+  });
+
+  it('downloads detailed evaluator CSV against the opaque snapshot header', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('a,b\n1,2', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv',
+        'Content-Disposition': 'attachment; filename="evaluator-results.csv"',
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const download = await downloadPushEvaluatorResultsExport(
+      'run/1',
+      { severity: 'HIGH' },
+      'opaque-token',
+    );
+    expect(download.filename).toBe('evaluator-results.csv');
+    expect(download.blob.size).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/push-evaluations/run%2F1/export?'
+        + 'format=evaluator_results_csv&severity=HIGH',
       {
         headers: {
           Accept: 'text/csv',

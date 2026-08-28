@@ -37,6 +37,8 @@ describe('pending push row command storage', () => {
       mode: 'EDITED_CONTENT' as const,
       title: 'Секретный заголовок',
       description: 'Персональный идентификатор 123-45-6789',
+      insightTitle: 'Секретный инсайт',
+      insightDescription: 'Приватные признаки пользователя',
       semanticCachePolicy: 'BYPASS' as const,
       reason: 'Причина с приватным контекстом',
     };
@@ -74,6 +76,8 @@ describe('pending push row command storage', () => {
     ).join('');
     expect(persisted).not.toContain(request.title);
     expect(persisted).not.toContain(request.description);
+    expect(persisted).not.toContain(request.insightTitle);
+    expect(persisted).not.toContain(request.insightDescription);
     expect(persisted).not.toContain(request.reason);
     expect(persisted).toContain(requestFingerprint);
     const keys = Array.from(

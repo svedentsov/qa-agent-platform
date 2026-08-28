@@ -1,6 +1,10 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { PushRowFilters } from './types';
 import type {
+  PushProblemAssociationFilters,
+  PushQualityCalendarFilters,
+} from './api';
+import type {
   PushEvaluatorExecutionFilters,
   PushEvaluatorFilters,
 } from './pushEvaluatorApi';
@@ -127,6 +131,15 @@ export const pushQualityKeys = {
     to,
     runId ?? 'unversioned',
   ] as const,
+  calendarRoot: (projectId: string) => (
+    ['push-quality-calendar', projectId] as const
+  ),
+  calendar: (
+    projectId: string,
+    filters: PushQualityCalendarFilters,
+  ) => (
+    ['push-quality-calendar', projectId, filters] as const
+  ),
   operationalDashboardRoot: (projectId: string) => (
     ['push-quality-operational-dashboard', projectId] as const
   ),
@@ -167,6 +180,81 @@ export const pushQualityKeys = {
     snapshotToken,
     live,
   ] as const,
+  evaluatorResultsSummary: (runId: string) => (
+    ['push-quality-evaluator-results-summary', runId] as const
+  ),
+  evaluatorRowsRoot: (runId: string) => (
+    ['push-quality-evaluator-rows', runId] as const
+  ),
+  evaluatorRows: (
+    runId: string,
+    evaluatorCode: string,
+    page: number,
+    size: number,
+  ) => (
+    ['push-quality-evaluator-rows', runId, evaluatorCode, page, size] as const
+  ),
+  triageMatrix: (
+    runId: string,
+    page: number,
+    size: number,
+    evaluatorCodes: readonly string[],
+  ) => (
+    [
+      'push-quality-triage-matrix',
+      runId,
+      page,
+      size,
+      evaluatorCodes,
+    ] as const
+  ),
+  problemAssociationsRoot: (projectId: string) => (
+    ['push-quality-problem-associations', projectId] as const
+  ),
+  problemAssociations: (
+    projectId: string,
+    filters: PushProblemAssociationFilters,
+  ) => (
+    ['push-quality-problem-associations', projectId, filters] as const
+  ),
+  problemAssociationOccurrences: (
+    projectId: string,
+    snapshotToken: string,
+    leftEvaluatorCode: string,
+    rightEvaluatorCode: string,
+    page: number,
+    size: number,
+  ) => (
+    [
+      'push-quality-problem-association-occurrences',
+      projectId,
+      snapshotToken,
+      leftEvaluatorCode,
+      rightEvaluatorCode,
+      page,
+      size,
+    ] as const
+  ),
+  allEvaluatorRows: (
+    runId: string,
+    filters: Record<string, string | readonly string[] | undefined>,
+    page: number,
+    size: number,
+    sort: string,
+    descending: boolean,
+    sortOrders: readonly string[] = [],
+  ) => (
+    [
+      'push-quality-all-evaluator-rows',
+      runId,
+      filters,
+      page,
+      size,
+      sort,
+      descending,
+      sortOrders,
+    ] as const
+  ),
   rowRoot: (runId: string, rowId: string) => (
     ['push-quality-row', runId, rowId] as const
   ),
@@ -312,6 +400,8 @@ export const pushQualityMutationInvalidations = (
         pushQualityKeys.operationalDashboardRoot(event.projectId),
         pushQualityKeys.trendsRoot(event.projectId),
         pushQualityKeys.compareRoot(event.projectId),
+        pushQualityKeys.calendarRoot(event.projectId),
+        pushQualityKeys.problemAssociationsRoot(event.projectId),
       ];
     case 'ROW_REVIEWED':
     case 'ROW_CHANGED':
@@ -326,6 +416,8 @@ export const pushQualityMutationInvalidations = (
         pushQualityKeys.operationalDashboardRoot(event.projectId),
         pushQualityKeys.trendsRoot(event.projectId),
         pushQualityKeys.compareRoot(event.projectId),
+        pushQualityKeys.calendarRoot(event.projectId),
+        pushQualityKeys.problemAssociationsRoot(event.projectId),
       ];
     case 'HISTORY_CHANGED':
       return [
@@ -334,6 +426,8 @@ export const pushQualityMutationInvalidations = (
         pushQualityKeys.operationalDashboardRoot(event.projectId),
         pushQualityKeys.trendsRoot(event.projectId),
         pushQualityKeys.compareRoot(event.projectId),
+        pushQualityKeys.calendarRoot(event.projectId),
+        pushQualityKeys.problemAssociationsRoot(event.projectId),
       ];
     case 'REFERENCE_PUBLISHED':
       return [

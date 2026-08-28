@@ -1,3 +1,13 @@
+export const PUSH_QUALITY_COLUMN_LABELS = {
+  pushTitle: 'Заголовок пуша',
+  pushText: 'Текст пуша',
+  insightTitle: 'Название инсайта',
+  insightDescription: 'Описание инсайта',
+  evaluatorName: 'Название проверки',
+  evaluatorDescription: 'Описание проверки',
+  scoreRationale: 'Обоснование оценки',
+} as const;
+
 const MACHINE_VALUE_LABELS: Record<string, string> = {
   'N/A': 'Нет данных',
   AVAILABLE: 'Доступно',
@@ -33,7 +43,8 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   EVALUATING: 'Оценивается',
   AGGREGATING: 'Формируется итог',
   CANCELLED: 'Отменено',
-  NEEDS_MAPPING: 'Нужно сопоставить столбцы',
+  NEEDS_MAPPING: 'Нужно сопоставить колонки',
+  INVALID_SCHEMA: 'Формат файла не поддерживается',
   QUEUED: 'В очереди',
   RUNNING: 'Выполняется',
   COMPLETED: 'Завершено',
@@ -85,7 +96,6 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   HIT: 'Попадание в кеш',
   MISS: 'Промах кеша',
   FULL: 'Полный текст',
-  MASKED: 'Частично скрыто',
   EXPIRED: 'Срок хранения истёк',
   ACCEPTED: 'Принято',
   DISMISSED: 'Отклонено проверяющим',
@@ -133,6 +143,9 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   CULTURE: 'Культурный контекст',
   ALCOHOL: 'Коммуникация об алкоголе',
   HEALTH: 'Коммуникация о здоровье',
+  PERSONALIZATION: 'Персонализация',
+  PRIVACY: 'Конфиденциальность',
+  INSIGHT_QUALITY: 'Качество инсайта',
   FORMAT: 'Формат сообщения',
   COUNTRY: 'Страна',
   ADDRESS: 'Адрес',
@@ -351,10 +364,18 @@ const UNIT_FORMS: Record<string, readonly [string, string, string]> = {
 
 const CYRILLIC_TEXT = /[А-Яа-яЁё]/;
 
-const PREFLIGHT_FIELD_LABELS: Record<string, string> = {
-  userId: 'получатель',
-  title: 'заголовок',
-  description: 'текст сообщения',
+const EVALUATOR_LIFECYCLE_LABELS: Record<string, string> = {
+  ACTIVE: 'Активна',
+  ARCHIVED: 'В архиве',
+  DRAFT: 'Черновик',
+};
+
+export const pushEvaluatorLifecycleLabel = (
+  value: string | null | undefined,
+): string => {
+  if (!value) return 'Состояние не указано';
+  return EVALUATOR_LIFECYCLE_LABELS[value]
+    ?? `Неизвестное состояние (${value})`;
 };
 
 export const pushMachineValueLabel = (
@@ -435,10 +456,35 @@ export const pushPreflightErrorLabel = (
   message: string | null | undefined,
 ): string => {
   if (code === 'MAPPING_REQUIRED') {
-    const fieldLabel = field
-      ? PREFLIGHT_FIELD_LABELS[field] ?? `поле ${field}`
-      : 'обязательное поле';
-    return `Выберите столбец CSV для поля «${fieldLabel}»`;
+    const labels: Record<string, string> = {
+      id: 'идентификатора пользователя',
+      insightTitle: 'названия инсайта',
+      insightDescription: 'описания инсайта',
+      pushTitle: 'заголовка push',
+      pushText: 'текста push',
+    };
+    return `Выберите колонку для ${labels[field ?? ''] ?? 'обязательного поля'}.`;
+  }
+  if (code === 'LEGACY_INPUT_SCHEMA_REJECTED') {
+    return 'Автоматически распознаны только canonical-названия. Сопоставьте заголовок и текст push вручную.';
+  }
+  if (code === 'CSV_REQUIRED_HEADERS_MISSING') {
+    return 'В файле нет одной или нескольких обязательных колонок: push_title и push_text.';
+  }
+  if (code === 'INSIGHT_PAIR_INCOMPLETE') {
+    return 'Для инсайта выберите одновременно название и описание либо не используйте оба поля.';
+  }
+  if (code === 'DUPLICATE_CANDIDATE_ROW') {
+    return 'В файле повторяется один и тот же кандидат сообщения для одного пользователя. Удалите точный дубликат строки.';
+  }
+  if (code === 'XLSX_FORMULA_UNSUPPORTED') {
+    return 'В XLSX есть формулы. Замените их вычисленными значениями и загрузите файл повторно.';
+  }
+  if (code === 'XLSX_EMPTY') {
+    return 'В XLSX должны быть строка заголовков и хотя бы одна строка данных.';
+  }
+  if (code.startsWith('XLSX_')) {
+    return 'Не удалось прочитать XLSX. Проверьте, что это корректная книга Excel с табличными данными на первом видимом листе.';
   }
   if (message && CYRILLIC_TEXT.test(message)) return message;
   return `Ошибка предварительной проверки (${code || 'UNKNOWN'})`;

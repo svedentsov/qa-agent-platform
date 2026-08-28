@@ -146,6 +146,8 @@ const canonicalRequest = (request: PushRowEvaluationRequest): string => (
       mode: request.mode,
       title: request.title,
       description: request.description,
+      insightTitle: request.insightTitle,
+      insightDescription: request.insightDescription,
       semanticCachePolicy: request.semanticCachePolicy,
       reason: request.reason,
     })

@@ -14,6 +14,39 @@ describe('pushQualityRoutePreparation', () => {
       '/ai-agent-testing/push-quality?projectId=p1',
     )).toMatchObject({ kind: 'overview' });
     expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/control-room?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'control-room' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/investigation?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'investigation' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/calendar?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'calendar' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/regressions?projectId=p1&baseline=a&candidate=b',
+    )).toMatchObject({ kind: 'regressions' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/efficiency?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'efficiency' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/stability?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'stability' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/transitions?projectId=p1&baseline=a&candidate=b',
+    )).toMatchObject({ kind: 'transitions' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/health?projectId=p1&windowDays=30',
+    )).toMatchObject({ kind: 'health' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/coverage?projectId=p1&runId=run-1',
+    )).toMatchObject({ kind: 'coverage' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/check-matrix?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'matrix' });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/related-issues?projectId=p1&windowDays=90',
+    )).toMatchObject({ kind: 'related-issues' });
+    expect(matchPushQualityPreparedRoute(
       '/ai-agent-testing/push-quality/evaluators/TOV_TITLE_LENGTH?projectId=p1',
     )).toMatchObject({
       kind: 'evaluator-detail',
@@ -42,7 +75,7 @@ describe('pushQualityRoutePreparation', () => {
     });
     expect(matchPushQualityPreparedRoute(
       '/ai-agent-testing/push-quality/run-1/rows/row-1',
-    )).toMatchObject({ kind: 'row', runId: 'run-1', rowId: 'row-1' });
+    )).toBeNull();
     expect(matchPushQualityPreparedRoute(
       '/ai-agent-testing/push-quality/run-1',
     )).toMatchObject({ kind: 'run', runId: 'run-1' });
