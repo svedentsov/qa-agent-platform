@@ -1,8 +1,4 @@
-import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-} from '@fluentui/react-components';
+import { type PushStatusTone } from './PushQualityPlatformUi';
 import React, {
   useEffect,
   useMemo,
@@ -10,93 +6,101 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { ColumnDef } from '../../components/table';
 import { useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
-import { PushDataTable } from './PushDataTable';
-import type { PushDecisionAction } from './types';
+import type { PushPersonalizationExperimentPayload } from './types';
 import {
   emptyPushPersonalizationBinding,
   pushPersonalizationBindingReducer,
 } from './pushPersonalizationBinding';
-import {
-  pushBooleanLabel,
-  pushMachineValueLabel,
-} from './pushQualityLabels';
+import { pushErrorText } from './pushQualityLabels';
 import { resolvePushQualityProjectId } from './pushQualityQueryKeys';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import { PushPersonalizationDiagnosticsPanel } from './PushPersonalizationDiagnosticsPanel';
-import styles from './PushQualityPage.module.css';
+import { PushPersonalizationLabHeader } from './PushPersonalizationLabHeader';
+import { PushPersonalizationDraftSteps } from './PushPersonalizationDraftSteps';
+import { PushPersonalizationDecisionStep } from './PushPersonalizationDecisionStep';
+import styles from './PushPersonalizationLabWorkspace.module.css';
 import {
   createPushActionDraft,
   createPushExperimentDraft,
   createPushUserContextDraft,
+  parsePushPersonalizationDraft,
 } from './pushPersonalizationDrafts';
 import { usePushPersonalizationCommands } from './usePushPersonalizationCommands';
 import { usePushPersonalizationResources } from './usePushPersonalizationResources';
 
-const shortHash = (value: string): string => `${value.slice(0, 12)}…`;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SUBJECT_HASH_PATTERN = /^[0-9a-f]{64}$/i;
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 
-const DECISION_ACTION_COLUMNS: ColumnDef<PushDecisionAction>[] = [
-  {
-    key: 'armCode',
-    label: 'Вариант',
-    width: 'minmax(140px, 0.7fr)',
-    sortable: true,
-    visible: true,
-    order: 0,
-  },
-  {
-    key: 'actionRef',
-    label: 'Действие',
-    width: 'minmax(240px, 1.3fr)',
-    sortable: true,
-    visible: true,
-    order: 1,
-    render: item => (
-      <span className={styles.tableCellLine} title={item.actionRef}>
-        {item.actionRef}
-      </span>
-    ),
-  },
-  {
-    key: 'eligible',
-    label: 'Допустимо',
-    width: 'minmax(130px, 0.7fr)',
-    sortable: true,
-    visible: true,
-    order: 2,
-    render: item => pushBooleanLabel(item.eligible),
-  },
-  {
-    key: 'relevanceStatus',
-    label: 'Статус релевантности',
-    width: '184px',
-    sortable: false,
-    visible: true,
-    order: 3,
-    render: item => pushMachineValueLabel(item.relevance.status),
-  },
-  {
-    key: 'relevanceScore',
-    label: 'Оценка релевантности',
-    width: '176px',
-    sortable: false,
-    visible: true,
-    order: 4,
-    align: 'right',
-    render: item => item.relevance.score.toLocaleString('ru-RU'),
-  },
-  {
-    key: 'selectionPropensity',
-    label: 'Вероятность выбора',
-    width: 'minmax(180px, 0.9fr)',
-    sortable: true,
-    visible: true,
-    order: 5,
-    align: 'right',
-  },
-];
+type WorkflowStatus = {
+  label: string;
+  tone: PushStatusTone;
+};
+
+const validateDraft = (value: string, schemaVersion: string): string | null => {
+  try {
+    parsePushPersonalizationDraft<unknown>(value, schemaVersion);
+    return null;
+  } catch (error) {
+    return error instanceof Error
+      ? error.message
+      : 'Проверьте синтаксис и версию схемы JSON';
+  }
+};
+
+const validateExperimentDraft = (value: string): string | null => {
+  const schemaError = validateDraft(
+    value,
+    'push-personalization-experiment-v1',
+  );
+  if (schemaError) return schemaError;
+
+  const payload = JSON.parse(value) as PushPersonalizationExperimentPayload;
+  if (!Array.isArray(payload.arms) || payload.arms.length < 2) {
+    return 'Добавьте не менее двух вариантов эксперимента';
+  }
+  const allocationTotal = payload.arms.reduce(
+    (total, arm) => total + arm.allocationBasisPoints,
+    0,
+  );
+  if (allocationTotal !== 10_000) {
+    return `Распределение должно составлять 10 000, сейчас ${allocationTotal}`;
+  }
+  if (payload.arms.filter(arm => arm.noSend).length !== 1) {
+    return 'Добавьте ровно один контрольный вариант без отправки';
+  }
+  if (payload.arms.some(arm => (
+    !arm.noSend
+    && (!arm.actionId
+      || arm.actionId === ZERO_UUID
+      || !UUID_PATTERN.test(arm.actionId))
+  ))) {
+    return 'Для каждого отправляемого варианта укажите UUID сохранённого действия';
+  }
+  return null;
+};
+
+const listStatus = ({
+  count,
+  isError,
+  isLoading,
+  label,
+}: {
+  count: number;
+  isError: boolean;
+  isLoading: boolean;
+  label: string;
+}): WorkflowStatus => {
+  if (isError && count > 0) {
+    return { label: `${label}: ${count} · данные устарели`, tone: 'warning' };
+  }
+  if (isError) return { label: 'Данные недоступны', tone: 'danger' };
+  if (isLoading) return { label: 'Загрузка…', tone: 'neutral' };
+  if (count > 0) return { label: `${label}: ${count}`, tone: 'success' };
+  return { label: `${label}: 0`, tone: 'neutral' };
+};
 
 export const PushPersonalizationLabWorkspace: React.FC = () => {
   const { navigate, replace, search } = useRouter();
@@ -163,6 +167,140 @@ export const PushPersonalizationLabWorkspace: React.FC = () => {
     selectedExperimentDetails,
     shuffle,
   } = usePushPersonalizationResources(projectId, experimentId);
+
+  const normalizedSubjectHash = subjectHash.trim();
+  const subjectHashIsValid = SUBJECT_HASH_PATTERN.test(normalizedSubjectHash);
+  const subjectHashError = normalizedSubjectHash.length === 0
+    ? null
+    : normalizedSubjectHash.length !== 64
+      ? `Сейчас ${normalizedSubjectHash.length} из 64 символов`
+      : subjectHashIsValid
+        ? null
+        : 'Разрешены только шестнадцатеричные символы 0–9 и a–f';
+  const normalizedRowEvaluationId = rowEvaluationId.trim();
+  const rowEvaluationIdIsValid = UUID_PATTERN.test(normalizedRowEvaluationId);
+  const rowEvaluationIdError = normalizedRowEvaluationId.length > 0
+    && !rowEvaluationIdIsValid
+    ? 'Введите UUID в формате 00000000-0000-0000-0000-000000000000'
+    : null;
+  const contextJsonError = useMemo(
+    () => validateDraft(contextJson, 'push-user-context-v1'),
+    [contextJson],
+  );
+  const actionJsonError = useMemo(
+    () => validateDraft(actionJson, 'push-personalization-action-v1'),
+    [actionJson],
+  );
+  const experimentJsonError = useMemo(
+    () => validateDraft(experimentJson, 'push-personalization-experiment-v1'),
+    [experimentJson],
+  );
+  const experimentJsonWarning = useMemo(
+    () => experimentJsonError ? null : validateExperimentDraft(experimentJson),
+    [experimentJson, experimentJsonError],
+  );
+
+  const contextCount = contexts.data?.length ?? 0;
+  const actionCount = actions.data?.length ?? 0;
+  const experimentCount = experiments.data?.length ?? 0;
+  const contextStatus = listStatus({
+    count: contextCount,
+    isError: contexts.isError,
+    isLoading: contexts.isLoading,
+    label: 'Снимков',
+  });
+  const actionStatus = listStatus({
+    count: actionCount,
+    isError: actions.isError,
+    isLoading: actions.isLoading,
+    label: 'Действий',
+  });
+  const experimentStatus = listStatus({
+    count: experimentCount,
+    isError: experiments.isError,
+    isLoading: experiments.isLoading,
+    label: 'Экспериментов',
+  });
+  const decisionStatus: WorkflowStatus = decision
+    ? {
+      label: outcomeRecorded
+        ? 'Результат записан'
+        : sendEventId
+          ? 'Отправка записана'
+          : 'Решение получено',
+      tone: 'success',
+    }
+    : {
+      label: contextId && experimentId ? 'Готово к запуску' : 'Ожидает входные данные',
+      tone: contextId && experimentId ? 'informative' : 'neutral',
+    };
+  const diagnosticsHaveError = readiness.isError
+    || shuffle.isError
+    || lift.isError;
+  const diagnosticsAreLoading = Boolean(experimentId) && (
+    readiness.isLoading || shuffle.isLoading || lift.isLoading
+  );
+  const diagnosticsStatus: WorkflowStatus = offlineReport
+    ? { label: 'Офлайн-отчёт рассчитан', tone: 'success' }
+    : diagnosticsHaveError
+      ? { label: 'Есть ошибки загрузки', tone: 'danger' }
+      : diagnosticsAreLoading
+        ? { label: 'Загрузка метрик…', tone: 'neutral' }
+        : experimentId
+          ? { label: 'Метрики доступны', tone: 'informative' }
+          : { label: 'Ожидает эксперимент', tone: 'neutral' };
+
+  const workflowProgress = [
+    {
+      id: 'personalization-step-context',
+      label: 'Контекст',
+      detail: contextStatus.label,
+      done: contextCount > 0,
+    },
+    {
+      id: 'personalization-step-action',
+      label: 'Действие',
+      detail: actionStatus.label,
+      done: actionCount > 0,
+    },
+    {
+      id: 'personalization-step-experiment',
+      label: 'Эксперимент',
+      detail: experimentStatus.label,
+      done: experimentCount > 0,
+    },
+    {
+      id: 'personalization-step-decision',
+      label: 'Решение',
+      detail: decisionStatus.label,
+      done: Boolean(decision),
+    },
+    {
+      id: 'personalization-step-diagnostics',
+      label: 'Диагностика',
+      detail: diagnosticsStatus.label,
+      done: Boolean(offlineReport),
+    },
+  ] as const;
+  const currentStageIndex = workflowProgress.findIndex(stage => !stage.done);
+  const completedStageCount = workflowProgress.filter(stage => stage.done).length;
+  const catalogErrorMessages = [
+    contexts.isError
+      ? pushErrorText(contexts.error, 'Не удалось загрузить снимки контекста')
+      : null,
+    actions.isError
+      ? pushErrorText(actions.error, 'Не удалось загрузить действия')
+      : null,
+    experiments.isError
+      ? pushErrorText(experiments.error, 'Не удалось загрузить эксперименты')
+      : null,
+  ].filter((message): message is string => Boolean(message));
+
+  const retryFailedCatalogs = () => {
+    if (contexts.isError) void contexts.refetch();
+    if (actions.isError) void actions.refetch();
+    if (experiments.isError) void experiments.refetch();
+  };
 
   useEffect(() => {
     if (!projects.data?.length) return;
@@ -254,272 +392,120 @@ export const PushPersonalizationLabWorkspace: React.FC = () => {
       projectId={projectId}
       onProjectChange={switchProject}
     >
-      <div className={styles.page} data-push-personalization-lab>
-        <div className={styles.content}>
-        <div className={`${styles.body} ${styles.workflowGrid}`}>
-          {localError && (
-            <section className={`${styles.card} ${styles.workflowToolbar}`}>
-              <MessageBar intent="error">
-                <MessageBarBody>{localError}</MessageBarBody>
-              </MessageBar>
-            </section>
-          )}
+      <div className={styles.workspace} data-push-personalization-lab>
+        <PushPersonalizationLabHeader
+          catalogErrorMessages={catalogErrorMessages}
+          completedStageCount={completedStageCount}
+          currentStageIndex={currentStageIndex}
+          localError={localError}
+          onDismissError={() => setLocalError(null)}
+          onRetryFailedCatalogs={retryFailedCatalogs}
+          projectId={projectId}
+          workflowProgress={workflowProgress}
+        />
 
-          <section className={`${styles.card} ${styles.workflowCard}`}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2>1. Безопасный снимок контекста пользователя</h2>
-                <p>
-                  Только проектные SHA-256/HMAC и ограниченные признаки;
-                  сырой идентификатор пользователя не принимается.
-                </p>
-              </div>
-            </div>
-            <div className={styles.formGrid}>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>
-                  Хеш ключа получателя (64 шестнадцатеричных символа)
-                </span>
-                <input
-                  value={subjectHash}
-                  maxLength={64}
-                  onChange={(event) => setSubjectHash(event.target.value)}
-                />
-              </label>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>Контекст пользователя (JSON)</span>
-                <textarea
-                  rows={12}
-                  spellCheck={false}
-                  value={contextJson}
-                  onChange={(event) => setContextJson(event.target.value)}
-                />
-              </label>
-            </div>
-            <div className={styles.actions}>
-              <Button
-                appearance="primary"
-                disabled={
-                  !projectId
-                  || subjectHash.trim().length !== 64
-                  || publishContext.isPending
-                }
-                onClick={() => {
-                  setLocalError(null);
-                  publishContext.mutate();
-                }}
-              >
-                Опубликовать снимок контекста
-              </Button>
-            </div>
-          </section>
-
-          <section className={`${styles.card} ${styles.workflowCard}`}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2>2. Действие из проверенной версии push</h2>
-                <p>
-                  Сервер принимает только доступную завершённую оценку
-                  строки с вердиктом «Пройдено» и фиксирует хеш содержимого.
-                </p>
-              </div>
-            </div>
-            <div className={styles.formGrid}>
-              <label className={styles.field}>
-                <span>Идентификатор действия (actionRef)</span>
-                <input
-                  value={actionRef}
-                  onChange={(event) => setActionRef(event.target.value)}
-                />
-              </label>
-              <label className={styles.field}>
-                <span>UUID оценки строки</span>
-                <input
-                  value={rowEvaluationId}
-                  onChange={(event) => setRowEvaluationId(event.target.value)}
-                />
-              </label>
-              <label className={`${styles.field} ${styles.fullWidth}`}>
-                <span>Метаданные действия (JSON)</span>
-                <textarea
-                  rows={10}
-                  spellCheck={false}
-                  value={actionJson}
-                  onChange={(event) => setActionJson(event.target.value)}
-                />
-              </label>
-            </div>
-            <div className={styles.actions}>
-              <Button
-                appearance="primary"
-                disabled={
-                  !projectId
-                  || !actionRef.trim()
-                  || !rowEvaluationId.trim()
-                  || registerAction.isPending
-                }
-                onClick={() => {
-                  setLocalError(null);
-                  registerAction.mutate();
-                }}
-              >
-                Зарегистрировать неизменяемое действие
-              </Button>
-              <Button
-                appearance="secondary"
-                disabled={!actions.data?.length}
-                onClick={() => setExperimentJson(JSON.stringify(
+        <div className={styles.workflowGrid}>
+          <PushPersonalizationDraftSteps
+            context={{
+              contextJson,
+              contextJsonError,
+              isPending: publishContext.isPending,
+              onContextJsonChange: setContextJson,
+              onPublish: () => {
+                setLocalError(null);
+                publishContext.mutate();
+              },
+              onSubjectHashChange: setSubjectHash,
+              projectId,
+              status: contextStatus,
+              subjectHash,
+              subjectHashError,
+              subjectHashIsValid,
+            }}
+            action={{
+              actionCount,
+              actionJson,
+              actionJsonError,
+              actionRef,
+              isPending: registerAction.isPending,
+              onActionJsonChange: setActionJson,
+              onActionRefChange: setActionRef,
+              onCreateExperimentTemplate: () => setExperimentJson(
+                JSON.stringify(
                   createPushExperimentDraft(actions.data?.[0]?.id),
                   null,
                   2,
-                ))}
-              >
-                Создать шаблон A/B-теста с контрольной группой
-              </Button>
-            </div>
-          </section>
+                ),
+              ),
+              onRegister: () => {
+                setLocalError(null);
+                registerAction.mutate();
+              },
+              onRowEvaluationIdChange: setRowEvaluationId,
+              projectId,
+              rowEvaluationId,
+              rowEvaluationIdError,
+              rowEvaluationIdIsValid,
+              status: actionStatus,
+            }}
+            experiment={{
+              experimentJson,
+              experimentJsonError,
+              experimentJsonWarning,
+              isPending: publishExperiment.isPending,
+              onExperimentJsonChange: setExperimentJson,
+              onPublish: () => {
+                setLocalError(null);
+                publishExperiment.mutate();
+              },
+              projectId,
+              status: experimentStatus,
+            }}
+          />
 
-          <section className={`${styles.card} ${styles.workflowCard}`}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2>3. Неизменяемый эксперимент</h2>
-                <p>
-                  Распределение должно составлять ровно 10 000 базисных
-                  пунктов и содержать один вариант без отправки
-                  <code>NO_SEND</code>.
-                </p>
-              </div>
-            </div>
-            <label className={`${styles.field} ${styles.fullWidth}`}>
-              <span>Эксперимент (JSON)</span>
-              <textarea
-                rows={18}
-                spellCheck={false}
-                value={experimentJson}
-                onChange={(event) => setExperimentJson(event.target.value)}
-              />
-            </label>
-            <div className={styles.actions}>
-              <Button
-                appearance="primary"
-                disabled={!projectId || publishExperiment.isPending}
-                onClick={() => {
-                  setLocalError(null);
-                  publishExperiment.mutate();
-                }}
-              >
-                Опубликовать эксперимент
-              </Button>
-            </div>
-          </section>
-
-          <section className={`${styles.card} ${styles.workflowCard}`}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2>4. Связь решения, отправки и результата</h2>
-                <p>
-                  Решение регистрирует все варианты, их допустимость,
-                  релевантность и точную вероятность выбора. Семантический
-                  агент содержимого здесь ничего не выбирает.
-                </p>
-              </div>
-            </div>
-            <div className={styles.formGrid}>
-              <label className={styles.field}>
-                <span>Снимок контекста</span>
-                <select
-                  value={contextId}
-                  onChange={(event) => {
-                    dispatchBinding({
-                      type: 'CONTEXT_SELECTED',
-                      contextId: event.target.value,
-                    });
-                  }}
-                >
-                  <option value="">Выберите снимок</option>
-                  {(contexts.data ?? []).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      v{item.version} · {shortHash(item.subjectKeyHash)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.field}>
-                <span>Эксперимент</span>
-                <select
-                  value={experimentId}
-                  onChange={(event) => {
-                    dispatchBinding({
-                      type: 'EXPERIMENT_SELECTED',
-                      experimentId: event.target.value,
-                    });
-                  }}
-                >
-                  <option value="">Выберите эксперимент</option>
-                  {(experiments.data ?? []).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.experimentCode} · v{item.version}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className={styles.actions}>
-              <Button
-                appearance="primary"
-                disabled={
-                  !contextId || !experimentId || decide.isPending
-                }
-                onClick={() => {
-                  setLocalError(null);
-                  decide.mutate();
-                }}
-              >
-                Получить решение
-              </Button>
-              {decision && !decision.noSend && (
-                <Button
-                  appearance="secondary"
-                  disabled={send.isPending || Boolean(sendEventId)}
-                  onClick={() => send.mutate()}
-                >
-                  Зафиксировать передачу провайдеру
-                </Button>
-              )}
-              {decision && (
-                <Button
-                  appearance="secondary"
-                  disabled={
-                    outcome.isPending
-                    || outcomeRecorded
-                    || (!decision.noSend && !sendEventId)
-                  }
-                  onClick={() => outcome.mutate()}
-                >
-                  Зафиксировать основной результат
-                </Button>
-              )}
-            </div>
-            {decision && (
-              <>
-                <p>
-                  Выбрано: <strong>{decision.selectedActionRef}</strong>
-                  {' · '}
-                  {pushMachineValueLabel(decision.policyKind)}
-                  {' · вероятность='}
-                  {decision.selectionPropensity}
-                </p>
-                <PushDataTable<PushDecisionAction>
-                  tableId="push-quality-personalization-decision-actions-v2"
-                  ariaLabel="Варианты решения персонализации"
-                  data={decision.actions}
-                  defaultColumns={DECISION_ACTION_COLUMNS}
-                  getItemId={item => item.armCode}
-                  pagination={false}
-                />
-              </>
-            )}
-          </section>
+          <PushPersonalizationDecisionStep
+            contextId={contextId}
+            contexts={contexts.data ?? []}
+            contextsAreLoading={contexts.isLoading}
+            contextsHaveError={contexts.isError}
+            decision={decision}
+            decideIsPending={decide.isPending}
+            experimentId={experimentId}
+            experiments={experiments.data ?? []}
+            experimentsAreLoading={experiments.isLoading}
+            experimentsHaveError={experiments.isError}
+            onContextChange={(value) => {
+              dispatchBinding({
+                type: 'CONTEXT_SELECTED',
+                contextId: value,
+              });
+            }}
+            onDecide={() => {
+              setLocalError(null);
+              decide.mutate();
+            }}
+            onExperimentChange={(value) => {
+              dispatchBinding({
+                type: 'EXPERIMENT_SELECTED',
+                experimentId: value,
+              });
+            }}
+            onOutcome={() => {
+              setLocalError(null);
+              outcome.mutate();
+            }}
+            onSend={() => {
+              setLocalError(null);
+              send.mutate();
+            }}
+            outcomeIsPending={outcome.isPending}
+            outcomeRecorded={outcomeRecorded}
+            projectId={projectId}
+            sendEventId={sendEventId}
+            sendIsPending={send.isPending}
+            status={decisionStatus.label}
+            statusTone={decisionStatus.tone}
+          />
 
           <PushPersonalizationDiagnosticsPanel
             experimentId={experimentId}
@@ -527,12 +513,16 @@ export const PushPersonalizationLabWorkspace: React.FC = () => {
             offlineEnabled={Boolean(selectedExperimentDetails.data)}
             offlinePending={offline.isPending}
             offlineReport={offlineReport}
-            onEvaluateOffline={() => offline.mutate()}
+            onEvaluateOffline={() => {
+              setLocalError(null);
+              offline.mutate();
+            }}
             readiness={readiness}
             shuffleTest={shuffle}
+            status={diagnosticsStatus.label}
+            statusTone={diagnosticsStatus.tone}
           />
         </div>
-      </div>
       </div>
     </PushQualitySectionShell>
   );

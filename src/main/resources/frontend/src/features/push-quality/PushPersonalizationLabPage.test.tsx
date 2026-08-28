@@ -297,14 +297,64 @@ describe('PushPersonalizationLabPage', () => {
     const breadcrumbs = screen.getByRole('navigation', {
       name: 'Хлебные крошки',
     });
-    const breadcrumbButtons = within(breadcrumbs).getAllByRole('button');
+    const breadcrumbLinks = within(breadcrumbs).getAllByRole('link');
 
-    expect(breadcrumbButtons.map(button => button.textContent)).toEqual([
+    expect(breadcrumbLinks.map(link => link.textContent)).toEqual([
       'Аудит push-контента',
       'Персонализация',
     ]);
-    expect(breadcrumbButtons[0].getAttribute('aria-current')).toBeNull();
-    expect(breadcrumbButtons[1].getAttribute('aria-current')).toBe('page');
+    expect(breadcrumbLinks[0].getAttribute('aria-current')).toBeNull();
+    expect(breadcrumbLinks[1].getAttribute('aria-current')).toBe('page');
+  });
+
+  it('exposes workflow progress and blocks malformed sensitive identifiers', async () => {
+    renderPage();
+
+    const progress = await screen.findByRole('navigation', {
+      name: 'Этапы персонализации',
+    });
+    await waitFor(() => expect(
+      within(progress).getByRole('link', { name: /Решение/ })
+        .getAttribute('aria-current'),
+    ).toBe('step'));
+    expect(within(progress).getAllByRole('link')).toHaveLength(5);
+
+    fireEvent.change(screen.getByLabelText(
+      'Хеш ключа получателя (64 шестнадцатеричных символа)',
+    ), { target: { value: 'z'.repeat(64) } });
+    expect(screen.getByText(
+      'Разрешены только шестнадцатеричные символы 0–9 и a–f',
+    )).toBeTruthy();
+    expect((screen.getByRole('button', {
+      name: 'Опубликовать снимок контекста',
+    }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('UUID оценки строки'), {
+      target: { value: 'not-a-uuid' },
+    });
+    expect(screen.getByText(
+      'Введите UUID в формате 00000000-0000-0000-0000-000000000000',
+    )).toBeTruthy();
+    expect((screen.getByRole('button', {
+      name: 'Зарегистрировать неизменяемое действие',
+    }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('explains catalog failures and retries the failed resource', async () => {
+    vi.mocked(pushApi.listPushPersonalizationActions)
+      .mockRejectedValueOnce(new Error('actions temporarily unavailable'));
+
+    renderPage();
+
+    expect(await screen.findByText(
+      'Не удалось обновить рабочие данные',
+    )).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Повторить загрузку',
+    }));
+    await waitFor(() => expect(
+      pushApi.listPushPersonalizationActions,
+    ).toHaveBeenCalledTimes(2));
   });
 
   it('scopes idempotency to the binding and evaluates persisted arms', async () => {

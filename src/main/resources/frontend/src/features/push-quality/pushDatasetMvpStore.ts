@@ -19,6 +19,10 @@ export type PushDatasetItem = {
   locale: string;
   platform: 'ANDROID' | 'IOS';
   campaignType: 'PROMO' | 'REACTIVATION' | 'SERVICE';
+  userId: string | null;
+  insightTitle: string | null;
+  insightDescription: string | null;
+  subjectGroupKey: string | null;
   expectedVerdict: PushDatasetVerdict;
   oracleVisible: boolean;
   evaluatorExpectations: PushDatasetEvaluatorExpectation[];
@@ -28,7 +32,7 @@ export type PushDatasetItem = {
   updatedAt: string;
 };
 
-export type PushDataset = {
+export type PushDatasetSummary = {
   id: string;
   projectId: string;
   name: string;
@@ -37,7 +41,13 @@ export type PushDataset = {
   status: 'ACTIVE' | 'ARCHIVED';
   revision: number;
   readyRevision: number | null;
+  itemCount: number;
+  labeledItemCount: number;
+  createdAt: string;
   updatedAt: string;
+};
+
+export type PushDataset = PushDatasetSummary & {
   items: PushDatasetItem[];
 };
 
@@ -108,6 +118,17 @@ export type PushDatasetTestRun = {
   completedAt?: string;
 };
 
+const ACTIVE_TEST_RUN_STATUSES = new Set<PushDatasetTestRun['status']>([
+  'PREPARING',
+  'RUNNING',
+]);
+
+export const pushDatasetRunPollInterval = (
+  runs: readonly PushDatasetTestRun[] | undefined,
+): 2_000 | false => (
+  runs?.some(run => ACTIVE_TEST_RUN_STATUSES.has(run.status)) ? 2_000 : false
+);
+
 export type PushDatasetTestRunItem = {
   itemId: string;
   ordinal: number;
@@ -118,6 +139,10 @@ export type PushDatasetTestRunItem = {
     locale: string;
     platform: string;
     campaignType: string;
+    id: string | null;
+    insightTitle: string | null;
+    insightDescription: string | null;
+    subjectGroupKey: string | null;
   };
   status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
   predictions: Record<string, {
@@ -134,12 +159,27 @@ export type PushDatasetTestRunItem = {
 };
 
 export type CreatePushDatasetInput = Pick<PushDataset, 'name' | 'description' | 'purpose'>;
+export type UpdatePushDatasetInput = Pick<PushDataset, 'name' | 'description'>;
 export type CreatePushDatasetItemInput = Pick<
   PushDatasetItem,
-  'title' | 'description' | 'locale' | 'platform' | 'campaignType' | 'expectedVerdict'
+  | 'title'
+  | 'description'
+  | 'locale'
+  | 'platform'
+  | 'campaignType'
+  | 'userId'
+  | 'insightTitle'
+  | 'insightDescription'
+  | 'subjectGroupKey'
+  | 'expectedVerdict'
 >;
 
-type DatasetResponse = Omit<PushDataset, 'items' | 'readyRevision'> & { itemCount: number };
+type DatasetResponse = Omit<
+  PushDatasetSummary,
+  'labeledItemCount' | 'readyRevision'
+> & {
+  labeledItemCount?: number;
+};
 type ItemResponse = {
   id: string;
   datasetId: string;
@@ -149,6 +189,10 @@ type ItemResponse = {
     locale: string;
     platform: PushDatasetItem['platform'];
     campaignType: PushDatasetItem['campaignType'];
+    id?: string | null;
+    insightTitle?: string | null;
+    insightDescription?: string | null;
+    subjectGroupKey?: string | null;
   };
   oracle: null | {
     overallVerdict: PushDatasetVerdict;
@@ -200,6 +244,7 @@ const request = async <T,>(url: string, init?: RequestInit): Promise<T> => {
     }
     throw new PushDatasetApiError(response.status, detail);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 };
 
@@ -211,6 +256,10 @@ const mapItem = (item: ItemResponse): PushDatasetItem => ({
   locale: item.input.locale,
   platform: item.input.platform,
   campaignType: item.input.campaignType,
+  userId: item.input.id ?? null,
+  insightTitle: item.input.insightTitle ?? null,
+  insightDescription: item.input.insightDescription ?? null,
+  subjectGroupKey: item.input.subjectGroupKey ?? null,
   expectedVerdict: item.oracle?.overallVerdict ?? 'PASS',
   oracleVisible: item.oracleVisible,
   evaluatorExpectations: Object.entries(item.oracle?.evaluatorExpectations ?? {})
@@ -236,18 +285,39 @@ const loadItems = async (projectId: string, datasetId: string): Promise<PushData
   return items.map(mapItem);
 };
 
+const countLabeledItems = (items: readonly PushDatasetItem[]): number => (
+  items.filter(item => item.labelStatus !== 'UNLABELED').length
+);
+
+const mapDatasetSummary = (
+  dataset: DatasetResponse,
+  legacyLabeledItemCount = 0,
+): PushDatasetSummary => ({
+  ...dataset,
+  labeledItemCount: dataset.labeledItemCount ?? legacyLabeledItemCount,
+  readyRevision: null,
+});
+
 const mapDataset = async (
   projectId: string,
   dataset: DatasetResponse,
-): Promise<PushDataset> => ({
-  ...dataset,
-  readyRevision: null,
-  items: await loadItems(projectId, dataset.id),
-});
+): Promise<PushDataset> => {
+  const items = await loadItems(projectId, dataset.id);
+  return {
+    ...mapDatasetSummary(dataset, countLabeledItems(items)),
+    items,
+  };
+};
 
-export const listPushDatasetsMvp = async (projectId: string): Promise<PushDataset[]> => {
+export const listPushDatasetsMvp = async (
+  projectId: string,
+): Promise<PushDatasetSummary[]> => {
   const datasets = await request<DatasetResponse[]>(endpoint(projectId));
-  return Promise.all(datasets.map(dataset => mapDataset(projectId, dataset)));
+  return Promise.all(datasets.map(async (dataset) => {
+    if (dataset.labeledItemCount != null) return mapDatasetSummary(dataset);
+    const items = await loadItems(projectId, dataset.id);
+    return mapDatasetSummary(dataset, countLabeledItems(items));
+  }));
 };
 
 export const getPushDatasetMvp = async (
@@ -288,8 +358,37 @@ export const createPushDatasetMvp = async (
     method: 'POST',
     body: JSON.stringify(input),
   });
-  return mapDataset(projectId, dataset);
+  return { ...mapDatasetSummary(dataset), items: [] };
 };
+
+export const updatePushDatasetMvp = async (
+  projectId: string,
+  datasetId: string,
+  revision: number,
+  input: UpdatePushDatasetInput,
+): Promise<PushDatasetSummary> => {
+  const dataset = await request<DatasetResponse>(endpoint(
+    projectId,
+    `/${encodeURIComponent(datasetId)}`,
+  ), {
+    method: 'PATCH',
+    headers: { 'If-Match': `"push-dataset-${revision}"` },
+    body: JSON.stringify(input),
+  });
+  return mapDatasetSummary(dataset);
+};
+
+export const deletePushDatasetMvp = (
+  projectId: string,
+  datasetId: string,
+  revision: number,
+): Promise<void> => request<void>(endpoint(
+  projectId,
+  `/${encodeURIComponent(datasetId)}`,
+), {
+  method: 'DELETE',
+  headers: { 'If-Match': `"push-dataset-${revision}"` },
+});
 
 export const createPushDatasetItemMvp = async (
   projectId: string,
@@ -309,6 +408,10 @@ export const createPushDatasetItemMvp = async (
         locale: input.locale,
         platform: input.platform,
         campaignType: input.campaignType,
+        id: input.userId,
+        insightTitle: input.insightTitle,
+        insightDescription: input.insightDescription,
+        subjectGroupKey: input.subjectGroupKey,
       },
       oracle: {
         overallVerdict: input.expectedVerdict,

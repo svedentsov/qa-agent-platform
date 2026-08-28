@@ -1,5 +1,10 @@
-import { Button } from '@fluentui/react-components';
 import React from 'react';
+import {
+  PushButton,
+  PushPageState,
+  PushSpinner,
+  type PushStatusTone,
+} from './PushQualityPlatformUi';
 import { PushAsyncState, type PushAsyncResource } from './PushAsyncState';
 import {
   banditReadinessViewModel,
@@ -7,6 +12,7 @@ import {
   shuffleTestViewModel,
   type PushPersonalizationDiagnosticViewModel,
 } from './pushPersonalizationDiagnosticsViewModel';
+import { PushPersonalizationWorkflowStep } from './PushPersonalizationWorkflowStep';
 import { pushMachineValueLabel, pushReasonLabel } from './pushQualityLabels';
 import type {
   PushBanditReadiness,
@@ -14,7 +20,7 @@ import type {
   PushOfflinePolicyEvaluationReport,
   PushShuffleTestReport,
 } from './types';
-import styles from './PushQualityPage.module.css';
+import styles from './PushPersonalizationLabWorkspace.module.css';
 
 type Props = {
   experimentId: string;
@@ -25,6 +31,8 @@ type Props = {
   onEvaluateOffline: () => void;
   readiness: PushAsyncResource<PushBanditReadiness>;
   shuffleTest: PushAsyncResource<PushShuffleTestReport>;
+  status: string;
+  statusTone: PushStatusTone;
 };
 
 const DiagnosticValue: React.FC<{
@@ -46,29 +54,39 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
   onEvaluateOffline,
   readiness,
   shuffleTest,
+  status,
+  statusTone,
 }) => (
-  <section
-    aria-labelledby="push-personalization-diagnostics-title"
-    className={`${styles.card} ${styles.workflowWide}`}
-  >
-    <div className={styles.sectionHeading}>
-      <div>
-        <h2 id="push-personalization-diagnostics-title">
-          5. Причинные метрики и проверка политики
-        </h2>
-        <p>
-          Семидневное окно созревания не позволяет принять отсутствие свежего
-          результата за ноль. Бандит остаётся неготовым до выполнения всех
-          ограничений безопасности.
-        </p>
-      </div>
-    </div>
-    {!experimentId && <p>Выберите эксперимент.</p>}
-    {experimentId && (
+  <PushPersonalizationWorkflowStep
+    id="personalization-step-diagnostics"
+    number={5}
+    title="Причинные метрики и проверка политики"
+    description={(
       <>
-        <div className={styles.formGrid}>
+        Семидневное окно созревания не позволяет принять отсутствие свежего
+        результата за ноль. Бандит остаётся неготовым, пока не выполнены все
+        ограничения безопасности.
+      </>
+    )}
+    status={status}
+    statusTone={statusTone}
+    wide
+  >
+    {!experimentId ? (
+      <PushPageState
+        kind="empty"
+        variant="compact"
+        title="Выберите эксперимент"
+        description={(
+          'После выбора загрузятся готовность бандита, перестановочный тест '
+          + 'и инкрементальный эффект.'
+        )}
+      />
+    ) : (
+      <>
+        <div className={styles.diagnosticsGrid}>
           <PushAsyncState
-            className={styles.field}
+            className={styles.diagnosticCell}
             label="готовность контекстного бандита"
             resource={readiness}
           >
@@ -77,7 +95,7 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
             )}
           </PushAsyncState>
           <PushAsyncState
-            className={styles.field}
+            className={styles.diagnosticCell}
             label="перестановочный тест"
             resource={shuffleTest}
           >
@@ -86,7 +104,7 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
             )}
           </PushAsyncState>
           <PushAsyncState
-            className={styles.field}
+            className={styles.diagnosticCell}
             label="инкрементальный эффект"
             resource={incrementalLift}
           >
@@ -95,34 +113,62 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
             )}
           </PushAsyncState>
         </div>
-        <div className={styles.actions}>
-          <Button
-            appearance="secondary"
-            disabled={offlinePending || !offlineEnabled}
-            onClick={onEvaluateOffline}
-          >
-            Рассчитать IPS/SNIPS
-          </Button>
-        </div>
+
+        <footer className={styles.stepFooter}>
+          <p className={styles.actionHint} id="offline-evaluation-hint">
+            {offlineEnabled
+              ? 'IPS/SNIPS оценивает выбранную политику только по зрелым '
+                + 'решениям с известной вероятностью выбора.'
+              : 'Дождитесь загрузки выбранного эксперимента.'}
+          </p>
+          <div className={styles.actions}>
+            <PushButton
+              appearance="secondary"
+              aria-describedby="offline-evaluation-hint"
+              disabled={offlinePending || !offlineEnabled}
+              onClick={onEvaluateOffline}
+            >
+              {offlinePending && (
+                <PushSpinner size="tiny" aria-label="Расчёт IPS и SNIPS" />
+              )}
+              {offlinePending ? 'Рассчитываем IPS/SNIPS…' : 'Рассчитать IPS/SNIPS'}
+            </PushButton>
+          </div>
+        </footer>
+
         {offlineReport && (
-          <section aria-label="Результат офлайн-оценки политики">
-            <h3>Результат офлайн-оценки политики</h3>
-            <dl className={styles.metricSnapshotMeta}>
+          <section
+            className={styles.offlineReport}
+            aria-label="Результат офлайн-оценки политики"
+            aria-live="polite"
+          >
+            <div>
+              <h3>Результат офлайн-оценки политики</h3>
+              <p>
+                Покрытие показывает, какая доля зрелых решений пригодна для
+                оценки выбранной политики.
+              </p>
+            </div>
+            <dl className={styles.offlineFacts}>
               <div>
                 <dt>Статус</dt>
                 <dd>{pushMachineValueLabel(offlineReport.status)}</dd>
               </div>
               <div>
                 <dt>Зрелые решения</dt>
-                <dd>{offlineReport.sampleSize}</dd>
+                <dd>{offlineReport.sampleSize.toLocaleString('ru-RU')}</dd>
               </div>
               <div>
                 <dt>Поддерживаемая выборка</dt>
-                <dd>{offlineReport.supportedSampleSize}</dd>
+                <dd>
+                  {offlineReport.supportedSampleSize.toLocaleString('ru-RU')}
+                </dd>
               </div>
               <div>
                 <dt>Наблюдаемые результаты</dt>
-                <dd>{offlineReport.matchedSampleSize}</dd>
+                <dd>
+                  {offlineReport.matchedSampleSize.toLocaleString('ru-RU')}
+                </dd>
               </div>
               <div>
                 <dt>Покрытие политикой</dt>
@@ -152,7 +198,7 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
               </div>
             </dl>
             {offlineReport.reasonCodes.length > 0 && (
-              <ul>
+              <ul className={styles.reasonList}>
                 {offlineReport.reasonCodes.map((code) => (
                   <li key={code}>
                     {pushReasonLabel(code)} <code>{code}</code>
@@ -164,5 +210,5 @@ export const PushPersonalizationDiagnosticsPanel: React.FC<Props> = ({
         )}
       </>
     )}
-  </section>
+  </PushPersonalizationWorkflowStep>
 );
