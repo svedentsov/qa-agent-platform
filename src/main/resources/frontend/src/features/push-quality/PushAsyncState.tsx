@@ -1,9 +1,9 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import React from 'react';
 import { pushErrorText } from './pushQualityLabels';
 
@@ -87,7 +87,7 @@ export const PushAsyncState = <T,>({
         data-push-async-state="loading"
         role="status"
       >
-        <Spinner label={`Загрузка: ${label}`} size="tiny" />
+        <PushSpinner label={`Загрузка: ${label}`} size="tiny" />
       </div>
     );
   }
@@ -105,21 +105,20 @@ export const PushAsyncState = <T,>({
       <div
         className={className}
         data-push-async-state="error"
-        role="alert"
       >
-        <MessageBar intent="error">
-          <MessageBarBody>
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>
             <span>{message}</span>{' '}
-            <Button
+            <PushButton
               appearance="transparent"
               aria-label={`Повторить загрузку: ${label}`}
               onClick={retry}
               size="small"
             >
               Повторить
-            </Button>
-          </MessageBarBody>
-        </MessageBar>
+            </PushButton>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       </div>
     );
   }
@@ -132,26 +131,26 @@ export const PushAsyncState = <T,>({
     >
       {snapshot.phase === 'stale-error' && (
         <div role="alert">
-          <MessageBar intent="warning">
-            <MessageBarBody>
+          <PushFeedbackBanner intent="warning">
+            <PushFeedbackBody>
               <span>
                 Показаны ранее загруженные данные. {message}
               </span>{' '}
-              <Button
+              <PushButton
                 appearance="transparent"
                 aria-label={`Повторить загрузку: ${label}`}
                 onClick={retry}
                 size="small"
               >
                 Повторить
-              </Button>
-            </MessageBarBody>
-          </MessageBar>
+              </PushButton>
+            </PushFeedbackBody>
+          </PushFeedbackBanner>
         </div>
       )}
       {snapshot.phase === 'refreshing' && (
         <div aria-live="polite" role="status">
-          <Spinner label={`Обновление: ${label}`} size="tiny" />
+          <PushSpinner label={`Обновление: ${label}`} size="tiny" />
         </div>
       )}
       {snapshot.data !== undefined && children(snapshot.data)}

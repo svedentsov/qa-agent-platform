@@ -1,9 +1,9 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-} from '@fluentui/react-components';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+  PushSpinner,
+} from './PushQualityPlatformUi';
 import {
   CartesianGrid,
   Line,
@@ -15,6 +15,7 @@ import {
   YAxis,
 } from 'recharts';
 import React, { useMemo } from 'react';
+import { formatCompactTableNumber } from '../../utils/formatters';
 import type { MetricRiskDashboardResponse } from '../agentops/governance/types';
 import type { PushOperationalDashboardResponse } from './types';
 import {
@@ -212,18 +213,18 @@ const RiskChart: React.FC<{
 
       {isLoading && (
         <div className={styles.agentInsightState} aria-busy="true">
-          <Spinner size="tiny" label="Загружаем канонический балл…" />
+          <PushSpinner size="tiny" label="Загружаем канонический балл…" />
         </div>
       )}
       {error && !isLoading && (
-        <MessageBar intent="warning" className={styles.agentInsightState}>
-          <MessageBarBody>
+        <PushFeedbackBanner intent="warning" className={styles.agentInsightState}>
+          <PushFeedbackBody>
             {pushErrorText(error, 'Не удалось загрузить канонический балл')}
-            <Button appearance="transparent" onClick={onRetry}>
+            <PushButton appearance="transparent" onClick={onRetry}>
               Повторить
-            </Button>
-          </MessageBarBody>
-        </MessageBar>
+            </PushButton>
+          </PushFeedbackBody>
+        </PushFeedbackBanner>
       )}
       {!isLoading && !error && points.length === 0 && (
         <div className={styles.agentInsightState}>
@@ -248,12 +249,12 @@ const RiskChart: React.FC<{
               initialDimension={{ width: 480, height: 220 }}
             >
               <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 2 }}>
-                <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+                <CartesianGrid stroke="hsl(var(--border-subtle))" vertical={false} />
                 <XAxis
                   dataKey="label"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickMargin={8}
                   interval="preserveStartEnd"
                   minTickGap={42}
@@ -261,7 +262,7 @@ const RiskChart: React.FC<{
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickFormatter={(value: number) => formatCompactNumber(value)}
                   tickMargin={8}
                   width={40}
@@ -279,28 +280,28 @@ const RiskChart: React.FC<{
                 {target != null && (
                   <ReferenceLine
                     y={target}
-                    stroke="var(--colorPaletteGreenForeground1)"
+                    stroke="hsl(var(--success))"
                     strokeDasharray="3 5"
                   />
                 )}
                 {warning != null && (
                   <ReferenceLine
                     y={warning}
-                    stroke="var(--colorPaletteDarkOrangeForeground1)"
+                    stroke="hsl(var(--warning))"
                     strokeDasharray="3 5"
                   />
                 )}
                 {critical != null && (
                   <ReferenceLine
                     y={critical}
-                    stroke="var(--colorPaletteRedForeground1)"
+                    stroke="hsl(var(--destructive))"
                     strokeDasharray="3 5"
                   />
                 )}
                 <Line
                   type="linear"
                   dataKey="value"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
                   activeDot={{ r: 4 }}
@@ -310,7 +311,7 @@ const RiskChart: React.FC<{
                 <Line
                   type="linear"
                   dataKey="movingAverage"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={false}
@@ -351,8 +352,11 @@ const LlmLoadChart: React.FC<{
   const totalCalls = points.reduce((sum, point) => sum + (point.calls ?? 0), 0);
   const totalTokens = points.reduce((sum, point) => sum + (point.tokens ?? 0), 0);
   const summary = points.length > 0
-    ? `За период: ${formatInteger(totalCalls)} обращений и ${formatInteger(totalTokens)} токенов. На графике ${russianCount(points.length, ['дневной срез', 'дневных среза', 'дневных срезов'])}.`
+    ? `За период: ${formatInteger(totalCalls)} обращений и ${formatCompactTableNumber(totalTokens)} токенов. На графике ${russianCount(points.length, ['дневной срез', 'дневных среза', 'дневных срезов'])}.`
     : 'За выбранный период нет проектной дневной телеметрии обращений и токенов.';
+  const visibleSummary = points.length > 0
+    ? `За период: ${formatInteger(totalCalls)} обращений и ${formatCompactTableNumber(totalTokens)} токенов. На графике ${russianCount(points.length, ['дневной срез', 'дневных среза', 'дневных срезов'])}.`
+    : summary;
 
   return (
     <article className={styles.agentInsightCard} aria-labelledby="push-agentops-llm-title">
@@ -365,7 +369,12 @@ const LlmLoadChart: React.FC<{
         {points.length > 0 && (
           <dl className={styles.agentInsightTotals}>
             <div><dt>Обращения</dt><dd>{formatInteger(totalCalls)}</dd></div>
-            <div><dt>Токены</dt><dd>{formatInteger(totalTokens)}</dd></div>
+            <div>
+              <dt>Токены</dt>
+              <dd title={`Токены: ${formatCompactTableNumber(totalTokens)}`}>
+                {formatCompactTableNumber(totalTokens)}
+              </dd>
+            </div>
           </dl>
         )}
       </header>
@@ -389,12 +398,12 @@ const LlmLoadChart: React.FC<{
               initialDimension={{ width: 480, height: 220 }}
             >
               <LineChart data={points} margin={{ top: 8, right: 0, left: 0, bottom: 2 }}>
-                <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+                <CartesianGrid stroke="hsl(var(--border-subtle))" vertical={false} />
                 <XAxis
                   dataKey="label"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickMargin={8}
                   interval="preserveStartEnd"
                   minTickGap={42}
@@ -403,7 +412,7 @@ const LlmLoadChart: React.FC<{
                   yAxisId="calls"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickFormatter={(value: number) => formatCompactNumber(value)}
                   tickMargin={8}
                   width={38}
@@ -414,8 +423,8 @@ const LlmLoadChart: React.FC<{
                   orientation="right"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
-                  tickFormatter={(value: number) => formatCompactNumber(value)}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                  tickFormatter={(value: number) => formatCompactTableNumber(value)}
                   tickMargin={8}
                   width={46}
                   allowDecimals={false}
@@ -423,7 +432,9 @@ const LlmLoadChart: React.FC<{
                 <Tooltip
                   labelFormatter={label => `Дата: ${String(label)}`}
                   formatter={(value: number, name: string) => [
-                    formatInteger(value),
+                    name === 'tokens'
+                      ? formatCompactTableNumber(value)
+                      : formatInteger(value),
                     name === 'tokens' ? 'Токены' : 'Обращения',
                   ]}
                 />
@@ -431,7 +442,7 @@ const LlmLoadChart: React.FC<{
                   yAxisId="calls"
                   type="linear"
                   dataKey="calls"
-                  stroke="var(--colorBrandStroke1)"
+                  stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
                   activeDot={{ r: 4 }}
@@ -442,7 +453,7 @@ const LlmLoadChart: React.FC<{
                   yAxisId="tokens"
                   type="linear"
                   dataKey="tokens"
-                  stroke="var(--colorPaletteGreenForeground1)"
+                  stroke="hsl(var(--success))"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={points.length <= 14 ? { r: 2.5, strokeWidth: 0 } : false}
@@ -453,7 +464,7 @@ const LlmLoadChart: React.FC<{
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className={styles.agentInsightSummary}>{summary}</p>
+          <p className={styles.agentInsightSummary} title={summary}>{visibleSummary}</p>
           <table className={styles.visuallyHidden}>
             <caption>Данные графика нагрузки семантической проверки</caption>
             <thead><tr><th>Дата</th><th>Обращения</th><th>Токены</th></tr></thead>
@@ -462,7 +473,9 @@ const LlmLoadChart: React.FC<{
                 <tr key={point.timestamp}>
                   <th>{point.label}</th>
                   <td>{formatInteger(point.calls)}</td>
-                  <td>{formatInteger(point.tokens)}</td>
+                  <td>{point.tokens == null
+                    ? 'Нет данных'
+                    : formatCompactTableNumber(point.tokens)}</td>
                 </tr>
               ))}
             </tbody>

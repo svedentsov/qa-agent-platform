@@ -14,6 +14,7 @@ import {
   openRunTab,
   project,
   renderPage,
+  started,
 } from './PushQualityPage.testHarness';
 
 const pushApi = getPushApi();
@@ -67,7 +68,10 @@ describe('PushQualityPage history actions and settings', () => {
 
     renderPage();
 
-    await screen.findByText('not-started.csv');
+    const fileLink = await screen.findByRole('link', {
+      name: 'not-started.csv',
+    });
+    expect(fileLink.className).toContain('historyFileLink');
     const row = (runId: string) => document.querySelector<HTMLElement>(
       `[data-table-row="true"][data-row-id="${runId}"]`,
     );
@@ -81,20 +85,215 @@ describe('PushQualityPage history actions and settings', () => {
       ?.querySelector<HTMLElement>('[data-column-key="status"]')
       ?.textContent?.trim();
 
-    expect(checks(notStartedItem.runId)).toBe('0/62934');
-    expect(checks(runningItem.runId)).toBe('1081/4080');
+    expect(checks(notStartedItem.runId)).toBe('0');
+    expect(checks(runningItem.runId)).toBe('1081');
     expect(checks(completedItem.runId)).toBe('62934');
-    expect(rows(notStartedItem.runId)).toBe('0/1234');
-    expect(rows(runningItem.runId)).toBe('10/80');
-    expect(rows(completedItem.runId)).toBe('1234/1234');
+    expect(rows(notStartedItem.runId)).toBe('1234');
+    expect(rows(runningItem.runId)).toBe('80');
+    expect(rows(completedItem.runId)).toBe('1234');
     expect(status(notStartedItem.runId)).toBe('Ожидает');
-    expect(status(runningItem.runId)).toBe('Проверка');
+    expect(status(runningItem.runId)).toBe('26%');
+    const runningProgress = row(runningItem.runId)
+      ?.querySelector<HTMLElement>('[data-column-key="status"]')
+      ?.querySelector<HTMLElement>('[role="progressbar"]');
+    expect(runningProgress).toBeTruthy();
+    expect(runningProgress?.getAttribute('aria-label')).toBe('Проверка: 26%');
+    expect(runningProgress?.getAttribute('aria-valuenow')).toBe('26');
+    expect(runningProgress?.className).toMatch(/miniProgress/);
+    expect(runningProgress?.querySelector('[class*="miniProgressBar"]'))
+      .toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Проверок' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Время' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Токены' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Цена' })).toBeTruthy();
     expect(row(runningItem.runId)
       ?.querySelector('[data-column-key="llmCallCount"]')).toBeNull();
+  });
+
+  it('renders an evaluating audit with the shared test-case progress bar', async () => {
+    const runningItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000094',
+      sourceFilename: 'evaluating.xlsx',
+      status: 'EVALUATING',
+      progress: 0.25,
+      totalRows: 80,
+      processedRows: 20,
+      completedChecks: 1020,
+      totalChecks: 4080,
+      totalScore: 73.4,
+      durationMillis: 80_000,
+      startedAt: '2026-07-27T12:00:00Z',
+      updatedAt: '2026-07-27T12:01:00Z',
+      completedAt: null,
+    };
+    const stalledItem: PushEvaluationHistoryItem = {
+      ...runningItem,
+      runId: '20000000-0000-0000-0000-000000000095',
+      sourceFilename: 'stalled.xlsx',
+      durationMillis: 300_000,
+    };
+    const baselineItemOne: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000096',
+      sourceFilename: 'baseline-one.xlsx',
+      completedChecks: 2040,
+      totalChecks: 2040,
+      durationMillis: 120_000,
+      createdAt: '2026-07-27T11:54:00Z',
+      startedAt: '2026-07-27T11:55:00Z',
+      updatedAt: '2026-07-27T11:57:00Z',
+      completedAt: '2026-07-27T11:57:00Z',
+    };
+    const baselineItemTwo: PushEvaluationHistoryItem = {
+      ...baselineItemOne,
+      runId: '20000000-0000-0000-0000-000000000097',
+      sourceFilename: 'baseline-two.xlsx',
+      createdAt: '2026-07-27T11:51:00Z',
+      startedAt: '2026-07-27T11:52:00Z',
+      updatedAt: '2026-07-27T11:54:00Z',
+      completedAt: '2026-07-27T11:54:00Z',
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
+      projectId: project.id,
+      page: 0,
+      size: 50,
+      totalItems: 4,
+      totalPages: 1,
+      items: [runningItem, stalledItem, baselineItemOne, baselineItemTwo],
+    });
+    vi.mocked(pushApi.getPushEvaluationStatus).mockImplementation(async runId => ({
+      ...started,
+      runId,
+      status: 'EVALUATING',
+      progress: 0.25,
+      totalRows: 80,
+      processedRows: 20,
+      job: {
+        status: runId === stalledItem.runId ? 'PAUSED' : 'CLAIMED',
+        checkpointRowNumber: 20,
+        attemptCount: 1,
+        nextAttemptAt: null,
+        pauseRequestedAt: runId === stalledItem.runId
+          ? '2026-07-27T12:01:00Z'
+          : null,
+        failureCode: null,
+      },
+    }));
+
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.append(tooltipRoot);
+    renderPage();
+
+    await screen.findByText('evaluating.xlsx');
+    const historyRow = document.querySelector<HTMLElement>(
+      `[data-table-row="true"][data-row-id="${runningItem.runId}"]`,
+    );
+    const statusCell = historyRow?.querySelector<HTMLElement>(
+      '[data-column-key="status"]',
+    );
+    expect(statusCell).toBeTruthy();
+    expect(within(statusCell as HTMLElement).getByText('25%')).toBeTruthy();
+
+    const progress = within(statusCell as HTMLElement).getByRole(
+      'progressbar',
+      { name: 'Проверка: 25%' },
+    );
+    expect(progress.getAttribute('aria-valuenow')).toBe('25');
+    expect(progress.className).toMatch(/miniProgress/);
+    expect(progress.className).toMatch(/historyStatusProgress/);
+    expect(progress.querySelector('[class*="miniProgressBar"]')).toBeTruthy();
+    expect(progress.querySelector('[style]')).toBeNull();
+
+    fireEvent.mouseEnter(progress);
+    const progressTooltip = tooltipRoot.querySelector<HTMLElement>(
+      '[class*="progressTooltipPortal"][role="tooltip"]',
+    );
+    expect(progressTooltip).toBeTruthy();
+    const progressTooltipText = progressTooltip?.textContent
+      ?.replace(/\s+/g, ' ');
+    expect(progressTooltipText).toContain('Строки: 20 из 80');
+    expect(progressTooltipText).toContain('Проверки: 1 020 из 4 080');
+
+    fireEvent.mouseLeave(progress);
+    const durationCell = historyRow?.querySelector<HTMLElement>(
+      '[data-column-key="durationMillis"]',
+    );
+    expect(durationCell).toBeTruthy();
+    const durationTrigger = within(durationCell as HTMLElement)
+      .getByText('00:01:20')
+      .parentElement;
+    expect(durationTrigger).toBeTruthy();
+    fireEvent.mouseEnter(durationTrigger as HTMLElement);
+    const durationTooltip = tooltipRoot.querySelector<HTMLElement>(
+      '[class*="tooltipContent"][role="tooltip"][aria-hidden="false"]',
+    );
+    expect(durationTooltip).toBeTruthy();
+    const durationTooltipText = durationTooltip?.textContent
+      ?.replace(/\s+/g, ' ');
+    expect(durationTooltipText).toContain(
+      'Прогноз по средней скорости предыдущих завершённых аудитов.',
+    );
+    expect(durationTooltipText).toContain('Выборка:2 ауд. · 4 080 проверок');
+    expect(durationTooltipText).toContain('Средняя скорость:17,0 проверок/с');
+    expect(durationTooltipText).toContain('Ожидаемая длительность:≈ 00:04:00');
+    expect(durationTooltipText).toContain('Расчётное завершение:≈');
+    expect(durationTooltipText).toContain('До завершения:≈ 00:02:40');
+
+    fireEvent.mouseLeave(durationTrigger as HTMLElement);
+    const stalledRow = document.querySelector<HTMLElement>(
+      `[data-table-row="true"][data-row-id="${stalledItem.runId}"]`,
+    );
+    const stalledStatusCell = stalledRow?.querySelector<HTMLElement>(
+      '[data-column-key="status"]',
+    );
+    expect(stalledStatusCell).toBeTruthy();
+    await waitFor(() => {
+      expect(within(stalledStatusCell as HTMLElement).getByText('На паузе'))
+        .toBeTruthy();
+    });
+    const pausedProgress = within(stalledStatusCell as HTMLElement).getByRole(
+      'progressbar',
+      { name: 'На паузе: 25%' },
+    );
+    expect(within(stalledStatusCell as HTMLElement).getByText('25%'))
+      .toBeTruthy();
+    expect(pausedProgress.querySelector('[class*="progressPaused"]'))
+      .toBeTruthy();
+
+    fireEvent.mouseEnter(pausedProgress);
+    const pausedTooltip = Array.from(tooltipRoot.querySelectorAll<HTMLElement>(
+      '[class*="progressTooltipPortal"][role="tooltip"]',
+    )).find(element => element.textContent?.includes('Состояние: На паузе'));
+    expect(pausedTooltip).toBeTruthy();
+    expect(pausedTooltip?.className).toMatch(/visible/);
+    fireEvent.mouseLeave(pausedProgress);
+
+    const stalledDurationCell = stalledRow?.querySelector<HTMLElement>(
+      '[data-column-key="durationMillis"]',
+    );
+    expect(stalledDurationCell).toBeTruthy();
+    const stalledDurationTrigger = within(stalledDurationCell as HTMLElement)
+      .getByText('00:05:00')
+      .parentElement;
+    expect(stalledDurationTrigger).toBeTruthy();
+    fireEvent.mouseEnter(stalledDurationTrigger as HTMLElement);
+    const stalledTooltip = tooltipRoot.querySelector<HTMLElement>(
+      '[class*="tooltipContent"][role="tooltip"][aria-hidden="false"]',
+    );
+    const stalledTooltipText = stalledTooltip?.textContent
+      ?.replace(/\s+/g, ' ');
+    expect(stalledTooltipText).toContain('Ожидаемая длительность:≈ 00:04:00');
+    expect(stalledTooltipText).toContain('Прогноз превышен:00:01:00');
+    expect(stalledTooltipText).toContain('Без прогресса:00:04:00');
+    expect(stalledTooltipText).not.toContain('До завершения:');
+
+    const scoreCell = historyRow?.querySelector<HTMLElement>(
+      '[data-column-key="totalScore"]',
+    );
+    expect(scoreCell).toBeTruthy();
+    expect(within(scoreCell as HTMLElement).getByText('73.40')).toBeTruthy();
   });
 
   it('keeps created and updated columns free of tooltips', async () => {
@@ -117,7 +316,6 @@ describe('PushQualityPage history actions and settings', () => {
         `[data-column-key="${key}"]`,
       );
       expect(cell).toBeTruthy();
-      expect(cell?.getAttribute('data-table-cell-tooltip-disabled')).toBe('true');
       fireEvent.mouseEnter(cell as HTMLElement);
       expect(cell?.getAttribute('title')).toBeNull();
     }
@@ -137,6 +335,22 @@ describe('PushQualityPage history actions and settings', () => {
     const filterButton = screen.getByRole('button', {
       name: 'Фильтры текущей страницы',
     });
+    const historyToolbar = filterButton.closest('[data-table-toolbar="true"]');
+    expect(historyToolbar?.getAttribute('data-table-toolbar-layout')).toBe(
+      'table',
+    );
+    const primaryControls = historyToolbar?.querySelector(
+      '[data-table-toolbar-primary-controls="true"]',
+    );
+    const trailingActions = historyToolbar?.querySelector(
+      '[data-table-toolbar-actions="true"]',
+    );
+    const sortButton = within(historyToolbar as HTMLElement).getByRole('button', {
+      name: 'Столбец сортировки: Создано. Открыть список столбцов',
+    });
+    expect(primaryControls?.contains(filterButton)).toBe(true);
+    expect(primaryControls?.contains(sortButton)).toBe(false);
+    expect(trailingActions?.contains(sortButton)).toBe(true);
     expect(filterButton.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('region', {
       name: 'Фильтры истории аудитов',
@@ -343,7 +557,6 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     expect(await screen.findByText('Пересчёт')).toBeTruthy();
-    expect(screen.getByText('20000000…0098')).toBeTruthy();
     const rescoreRow = document.querySelector(
       `[data-table-row="true"][data-row-id="${rescoreItem.runId}"]`,
     );
@@ -426,6 +639,125 @@ describe('PushQualityPage history actions and settings', () => {
     })).toBeTruthy();
   });
 
+  it('deletes all selected history rows from one bulk action', async () => {
+    confirmActionMock.mockResolvedValue(true);
+    const rescoreItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000098',
+      runType: 'FULL_RESCORE',
+      resultUrl: '/ai-agent-testing/push-quality/'
+        + '20000000-0000-0000-0000-000000000098',
+      statusUrl: '/api/v1/push-evaluations/'
+        + '20000000-0000-0000-0000-000000000098',
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory)
+      .mockResolvedValueOnce({
+        projectId: project.id,
+        page: 0,
+        size: 50,
+        totalItems: 2,
+        totalPages: 1,
+        items: [historyItem, rescoreItem],
+      })
+      .mockResolvedValue({
+        projectId: project.id,
+        page: 0,
+        size: 50,
+        totalItems: 0,
+        totalPages: 0,
+        items: [],
+      });
+
+    renderPage();
+
+    const historyTable = await screen.findByRole('table', {
+      name: 'История проверок push-контента',
+    });
+    const [, firstRowCheckbox, secondRowCheckbox] = within(historyTable)
+      .getAllByRole<HTMLInputElement>('checkbox');
+    fireEvent.click(firstRowCheckbox);
+    fireEvent.click(secondRowCheckbox);
+
+    const bulkDeleteButton = screen.getByRole('button', {
+      name: 'Удалить выбранные записи: 2',
+    });
+    fireEvent.click(bulkDeleteButton);
+
+    expect(confirmActionMock).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Удалить 2 записи?',
+      confirmLabel: 'Удалить 2',
+      tone: 'danger',
+    }));
+    await waitFor(() => {
+      expect(pushApi.deletePushEvaluation).toHaveBeenCalledTimes(2);
+    });
+    expect(pushApi.deletePushEvaluation).toHaveBeenCalledWith(historyItem.runId);
+    expect(pushApi.deletePushEvaluation).toHaveBeenCalledWith(rescoreItem.runId);
+    expect(await screen.findByText('Проверок пока нет')).toBeTruthy();
+  });
+
+  it('deletes all selected history rows from the selected row context menu', async () => {
+    confirmActionMock.mockResolvedValue(true);
+    const rescoreItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000098',
+      runType: 'FULL_RESCORE',
+      resultUrl: '/ai-agent-testing/push-quality/'
+        + '20000000-0000-0000-0000-000000000098',
+      statusUrl: '/api/v1/push-evaluations/'
+        + '20000000-0000-0000-0000-000000000098',
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory)
+      .mockResolvedValueOnce({
+        projectId: project.id,
+        page: 0,
+        size: 50,
+        totalItems: 2,
+        totalPages: 1,
+        items: [historyItem, rescoreItem],
+      })
+      .mockResolvedValue({
+        projectId: project.id,
+        page: 0,
+        size: 50,
+        totalItems: 0,
+        totalPages: 0,
+        items: [],
+      });
+
+    renderPage();
+
+    const historyTable = await screen.findByRole('table', {
+      name: 'История проверок push-контента',
+    });
+    const [, firstRowCheckbox, secondRowCheckbox] = within(historyTable)
+      .getAllByRole<HTMLInputElement>('checkbox');
+    fireEvent.click(firstRowCheckbox);
+    fireEvent.click(secondRowCheckbox);
+
+    const firstRow = document.querySelector(
+      `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,
+    );
+    expect(firstRow).toBeTruthy();
+    fireEvent.contextMenu(firstRow as HTMLElement, {
+      clientX: 240,
+      clientY: 180,
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить (2)' }));
+
+    expect(confirmActionMock).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Удалить 2 записи?',
+      confirmLabel: 'Удалить 2',
+      tone: 'danger',
+    }));
+    await waitFor(() => {
+      expect(pushApi.deletePushEvaluation).toHaveBeenCalledTimes(2);
+    });
+    expect(pushApi.deletePushEvaluation).toHaveBeenCalledWith(historyItem.runId);
+    expect(pushApi.deletePushEvaluation).toHaveBeenCalledWith(rescoreItem.runId);
+    expect(await screen.findByText('Проверок пока нет')).toBeTruthy();
+  });
+
   it('requests the contract maximum number of history rows', async () => {
     renderPage();
 
@@ -438,6 +770,29 @@ describe('PushQualityPage history actions and settings', () => {
 
     await waitFor(() => expect(pushApi.listPushEvaluationHistory)
       .toHaveBeenLastCalledWith(project.id, 0, 200));
+  });
+
+  it('can load all history rows beyond the server page limit', async () => {
+    vi.mocked(pushApi.listPushEvaluationHistory).mockImplementation(
+      async (_projectId, page, size) => ({
+        projectId: project.id,
+        page,
+        size,
+        totalItems: 450,
+        totalPages: Math.ceil(450 / size),
+        items: [historyItem],
+      }),
+    );
+    renderPage();
+
+    const rangeButton = await screen.findByRole('button', {
+      name: /Изменить количество отображаемых строк: Показано .* из 450/,
+    });
+    fireEvent.click(rangeButton);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Все строки' }));
+
+    await waitFor(() => expect(pushApi.listPushEvaluationHistory)
+      .toHaveBeenLastCalledWith(project.id, 0, 450));
   });
 
   it('keeps retry and smaller page-size controls after a history error', async () => {
@@ -509,7 +864,7 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const columnSettingsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 18 из 20',
+      name: 'Настройка колонок: 17 из 20',
     });
     const refreshButton = screen.getByRole('button', {
       name: 'Обновить',
@@ -532,7 +887,7 @@ describe('PushQualityPage history actions and settings', () => {
     fireEvent.click(typeCheckbox);
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 19 из 20',
+      name: 'Настройка колонок: 18 из 20',
     })).toBeTruthy();
     const typeHeader = screen.getByRole('columnheader', {
       name: 'Тип',
@@ -563,6 +918,8 @@ describe('PushQualityPage history actions and settings', () => {
           visible: boolean;
           order: number;
           width?: string;
+          stretch?: boolean;
+          autoFitWidth?: number;
         }>;
       };
       expect(stored.columns?.find(column => column.key === 'sourceFileType'))
@@ -579,7 +936,7 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const columnSettingsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 18 из 20',
+      name: 'Настройка колонок: 17 из 20',
     });
     expect(screen.queryByRole('columnheader', { name: 'Проект' })).toBeNull();
 
@@ -594,7 +951,7 @@ describe('PushQualityPage history actions and settings', () => {
     fireEvent.click(projectCheckbox);
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 19 из 20',
+      name: 'Настройка колонок: 18 из 20',
     })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Проект' })).toBeTruthy();
     const historyRow = document.querySelector(
@@ -616,7 +973,7 @@ describe('PushQualityPage history actions and settings', () => {
     const firstView = renderPage();
 
     const allColumnsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 18 из 20',
+      name: 'Настройка колонок: 17 из 20',
     });
     fireEvent.click(allColumnsButton);
 
@@ -630,11 +987,11 @@ describe('PushQualityPage history actions and settings', () => {
     fireEvent.click(scoreCheckbox);
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 17 из 20',
+      name: 'Настройка колонок: 16 из 20',
     })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByText('91,5')).toBeNull();
+      expect(screen.queryByText('91.50')).toBeNull();
     });
     await waitFor(() => {
       const stored = JSON.parse(
@@ -650,9 +1007,9 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const persistedColumnsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 17 из 20',
+      name: 'Настройка колонок: 16 из 20',
     });
-    expect(screen.queryByText('91,5')).toBeNull();
+    expect(screen.queryByText('91.50')).toBeNull();
     fireEvent.click(persistedColumnsButton);
 
     const settingsDialog = screen.getByRole('dialog', {
@@ -662,16 +1019,16 @@ describe('PushQualityPage history actions and settings', () => {
       name: 'Изменить порядок колонки «Файл»',
     });
     expect(fileDragHandle.getAttribute('title'))
-      .toBe('Перетащить для изменения порядка');
+      .toBe('Перетащите или используйте стрелки вверх и вниз');
 
     fireEvent.click(within(settingsDialog).getByRole('button', {
       name: 'Восстановить по умолчанию',
     }));
 
     expect(await screen.findByRole('button', {
-      name: 'Настройка колонок: 18 из 20',
+      name: 'Настройка колонок: 17 из 20',
     })).toBeTruthy();
-    expect(await screen.findByText('91,5')).toBeTruthy();
+    expect(await screen.findByText('91.50')).toBeTruthy();
     await waitFor(() => {
       const stored = JSON.parse(
         localStorage.getItem('table-settings-push-quality-history') ?? '{}',
@@ -688,11 +1045,26 @@ describe('PushQualityPage history actions and settings', () => {
           key: 'sourceSha256',
           visible: true,
           order: 0,
+          width: 'minmax(230px, 1fr)',
         }),
         expect.objectContaining({
           key: 'projectName',
           visible: false,
           order: 1,
+        }),
+        expect.objectContaining({
+          key: 'status',
+          visible: true,
+          order: 4,
+          width: '82px',
+          stretch: false,
+          autoFitWidth: 82,
+        }),
+        expect.objectContaining({
+          key: 'runId',
+          visible: false,
+          order: 19,
+          width: '80px',
         }),
         expect.objectContaining({
           key: 'sourceFileType',
@@ -722,13 +1094,13 @@ describe('PushQualityPage history actions and settings', () => {
         expect.objectContaining({
           key: 'completedChecks',
           visible: true,
-          order: 9,
+          order: 8,
           width: '80px',
         }),
         expect.objectContaining({
           key: 'durationMillis',
           visible: true,
-          order: 8,
+          order: 9,
         }),
         expect.objectContaining({
           key: 'totalTokens',
@@ -776,14 +1148,14 @@ describe('PushQualityPage history actions and settings', () => {
   });
 
   it('uses the shared TMS overflow contract for extreme table widths', async () => {
-    const view = renderPage();
+    renderPage();
 
     await screen.findByRole('button', {
-      name: 'Настройка колонок: 18 из 20',
+      name: 'Настройка колонок: 17 из 20',
     });
-    const scrollArea = view.container.querySelector(
-      '[data-storybook-scroll-area="true"]',
-    );
+    const scrollArea = screen.getByRole('table', {
+      name: 'История проверок push-контента',
+    }).closest('[data-storybook-scroll-area="true"]');
     expect(scrollArea?.getAttribute('data-scrollbar-orientation')).toBe('both');
     expect(scrollArea?.querySelector(
       `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,

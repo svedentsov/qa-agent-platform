@@ -1,9 +1,11 @@
 import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-} from '@fluentui/react-components';
-import { Open20Regular } from '@fluentui/react-icons';
+  PushButton,
+  PushFeedbackBanner,
+  PushFeedbackBody,
+} from './PushQualityPlatformUi';
+import {
+  ExternalLink,
+} from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -118,14 +120,15 @@ export const PushReferenceSnapshotsWorkspace: React.FC = () => {
         visible: true,
         order: 1,
         render: snapshot => (
-          <button
+          <PushButton
             className={`${styles.tableCellButton} ${styles.tableCellLine}`}
             type="button"
+            appearance="transparent"
             title={snapshot.name}
             onClick={() => setSelectedId(snapshot.id)}
           >
             {snapshot.name}
-          </button>
+          </PushButton>
         ),
       },
       {
@@ -175,7 +178,7 @@ export const PushReferenceSnapshotsWorkspace: React.FC = () => {
   ): ContextMenuItem[] => [{
     key: 'open',
     label: 'Просмотреть снимок',
-    icon: <Open20Regular />,
+    icon: <ExternalLink />,
     onClick: () => openSnapshot(snapshot),
   }], [openSnapshot]);
 
@@ -340,18 +343,18 @@ export const PushReferenceSnapshotsWorkspace: React.FC = () => {
               </label>
             </div>
             <div className={styles.actions}>
-              <Button
+              <PushButton
                 appearance="primary"
                 disabled={!canPublish}
                 onClick={() => publish.mutate()}
               >
                 Опубликовать неизменяемый снимок
-              </Button>
+              </PushButton>
             </div>
             {localError && (
-              <MessageBar intent="error">
-                <MessageBarBody>{localError}</MessageBarBody>
-              </MessageBar>
+              <PushFeedbackBanner intent="error">
+                <PushFeedbackBody>{localError}</PushFeedbackBody>
+              </PushFeedbackBanner>
             )}
           </section>
 

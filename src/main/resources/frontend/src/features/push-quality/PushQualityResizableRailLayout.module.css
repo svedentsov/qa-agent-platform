@@ -1,0 +1,122 @@
+.container {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  container: push-quality-resizable-rail / inline-size;
+}
+
+.layout {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  gap: 8px;
+  padding: 8px;
+}
+
+.main,
+.rail {
+  min-width: 0;
+}
+
+.rail {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  background: hsl(var(--muted) / 0.35);
+}
+
+.resizeHandle {
+  display: none;
+  position: relative;
+  z-index: 21;
+  width: 10px;
+  min-width: 10px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.resizeHandle::before,
+.resizeHandle::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  content: '';
+  transform: translateX(-50%);
+}
+
+.resizeHandle::before {
+  background: hsl(var(--border-subtle));
+}
+
+.resizeHandle::after {
+  background: hsl(var(--primary));
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after,
+.layout[data-resizing='true'] .resizeHandle::after {
+  opacity: 1;
+}
+
+.resizeHandle:focus-visible {
+  box-shadow: inset 0 0 0 1px hsl(var(--ring) / 0.35);
+}
+
+@container push-quality-resizable-rail (min-width: 850px) {
+  .layout {
+    grid-template-columns:
+      minmax(var(--push-quality-resizable-main-min-width, 520px), 1fr)
+      1px
+      minmax(
+        var(--push-quality-resizable-rail-min-width, 260px),
+        var(--push-quality-resizable-rail-width, 304px)
+      );
+    gap: 0;
+    padding: 0 0 0 8px;
+  }
+
+  .main {
+    box-sizing: border-box;
+    padding-inline-end: 8px;
+  }
+
+  .resizeHandle {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    justify-self: center;
+    grid-column: 2;
+    grid-row: 1;
+    height: calc(100dvh - var(--app-page-header-height, 56px) - 48px);
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    grid-column: 3;
+    grid-row: 1;
+    box-sizing: border-box;
+    width: 100%;
+    height: calc(100dvh - var(--app-page-header-height, 56px) - 48px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.42) transparent;
+    scrollbar-width: thin;
+  }
+}

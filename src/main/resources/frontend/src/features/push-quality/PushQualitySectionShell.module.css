@@ -1,6 +1,6 @@
 .shell {
   --density-gap: 8px;
-  --push-quality-page-gutter: 16px;
+  --push-quality-page-gutter: 8px;
   --page-side-padding: var(--push-quality-page-gutter);
   width: 100%;
   height: 100%;
@@ -9,6 +9,37 @@
   container: push-quality-shell / inline-size;
   overflow: hidden;
   background: hsl(var(--background));
+}
+
+.shell[data-push-quality-focus-appearance='quiet']
+  :global(:is(a[href], button, summary, [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='treeitem']):focus) {
+  outline: none !important;
+}
+
+.shell[data-push-quality-focus-appearance='quiet']
+  :global(:is(a[href], button, summary, [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='treeitem']):focus-visible) {
+  outline: none !important;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 42%, transparent) !important;
+}
+
+.shell[data-push-quality-focus-appearance='quiet']
+  :global([tabindex]:not(input):not(textarea):not(select):not([role='separator']):focus) {
+  outline: none !important;
+}
+
+.shell[data-push-quality-focus-appearance='quiet']
+  :global([tabindex]:not(input):not(textarea):not(select):not([role='separator']):focus-visible) {
+  outline: none !important;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 42%, transparent) !important;
+}
+
+.shell[data-push-quality-focus-appearance='quiet']
+  :global(:is(a[href], button, summary, [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='treeitem']):focus)::after,
+.shell[data-push-quality-focus-appearance='quiet']
+  :global(:is(a[href], button, summary, [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='treeitem']):focus-visible)::after {
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .header {
@@ -51,7 +82,7 @@
   color: hsl(var(--muted-foreground) / 0.72);
 }
 
-.breadcrumbs button {
+.breadcrumbs :is(a, button) {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -64,30 +95,59 @@
   font: inherit;
   line-height: inherit;
   text-overflow: ellipsis;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.breadcrumbs button:hover {
+.breadcrumbs :is(a, button):hover {
   color: hsl(var(--foreground));
   text-decoration: underline;
 }
 
-.breadcrumbs button:focus-visible {
+.breadcrumbs :is(a, button):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;
   border-radius: 3px;
 }
 
-.breadcrumbs button:active {
-  background: hsl(var(--muted) / 0.65);
+.breadcrumbs :is(a, button):active {
+  background: transparent;
 }
 
 .breadcrumbs h1 {
   margin: 0;
 }
 
+.breadcrumbCurrentTitle {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+
+.breadcrumbCurrentTitle > :is(a, button) {
+  min-width: 0;
+}
+
+.breadcrumbTitleTooltipTrigger {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.breadcrumbTitleTooltipTrigger > :is(a, button) {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .breadcrumbs [aria-current='page'] {
   color: hsl(var(--foreground));
+}
+
+.breadcrumbTitleMeta {
+  flex: 0 0 auto;
+  margin-inline-start: 0.3em;
+  font-weight: var(--font-weight-normal);
 }
 
 .shell.shell > :global([data-app-page-header]) {
@@ -107,116 +167,25 @@
 }
 
 .sectionNavigationRow {
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  height: 48px;
-  min-height: 48px;
-  flex: 0 0 48px;
-  align-items: stretch;
-  gap: var(--density-gap);
-  margin: 0;
-  padding-inline: var(--push-quality-page-gutter);
-  border-bottom: 1px solid hsl(var(--border-subtle));
+  composes: appSectionNavigationRow from global;
+  --section-navigation-row-padding-inline: 0px;
 }
 
-.toggleGroupNav {
-  display: flex;
-  box-sizing: border-box;
-  width: auto;
-  max-width: none;
-  height: 48px;
-  min-height: 48px;
+.desktopSectionNavigation {
   min-width: 0;
   flex: 1 1 auto;
-  align-items: stretch;
-  margin: 0;
-  padding: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background-color: transparent !important;
-  box-shadow: none;
-  scroll-behavior: smooth;
-  scroll-padding-inline: 12px;
-  scrollbar-width: none;
-  user-select: none;
 }
 
-.mobileSectionPicker {
+.desktopSectionNavigation :global([role='tab']) {
+  transition: background-color 150ms ease-out;
+}
+
+.breadcrumbs :is(a, button) {
+  transition: color 150ms ease-out;
+}
+
+.mobileSectionNavigation {
   display: none;
-}
-
-.sectionToggleGroup {
-  height: 48px;
-  min-height: 48px;
-  min-width: max-content;
-  flex: 1 1 auto;
-  align-items: stretch;
-  gap: 24px;
-  padding-inline-end: 12px;
-  border: 0;
-}
-
-.sectionAnchorGroup {
-  display: flex;
-}
-
-.sectionToggleGroup.sectionToggleGroup :is(button, a) {
-  position: relative;
-  box-sizing: border-box;
-  display: inline-flex;
-  height: 48px;
-  min-height: 48px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0;
-  padding: 14px 0;
-  margin: 0;
-  color: hsl(var(--muted-foreground));
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none;
-  font-family: var(--app-page-header-font-family);
-  font-size: var(--app-page-header-title-font-size);
-  font-weight: var(--app-page-header-title-font-weight);
-  line-height: var(--app-page-header-title-line-height);
-  letter-spacing: normal;
-  text-decoration: none;
-  scroll-margin-inline: 12px;
-  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.sectionToggleGroup :is(button, a)::after {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: transparent;
-  content: '';
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.sectionToggleGroup button:hover,
-.sectionToggleGroup button[data-state='active'],
-.sectionToggleGroup a:hover,
-.sectionToggleGroup a[aria-current='location'] {
-  color: hsl(var(--foreground));
-  background: transparent !important;
-}
-
-.sectionToggleGroup button[data-state='active']::after,
-.sectionToggleGroup a[aria-current='location']::after {
-  background: hsl(var(--foreground));
-}
-
-.sectionToggleGroup :is(button, a):focus-visible {
-  z-index: 1;
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: -2px;
-  box-shadow: none;
 }
 
 .sectionNavigationActions {
@@ -226,10 +195,7 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-}
-
-.toggleGroupNav::-webkit-scrollbar {
-  display: none;
+  margin-right: var(--push-quality-page-gutter);
 }
 
 .sectionBody {
@@ -248,7 +214,7 @@
 
 @media (max-width: 768px) {
   .shell {
-    --push-quality-page-gutter: 16px;
+    --push-quality-page-gutter: 8px;
   }
 
   .workspace > :first-child {
@@ -269,57 +235,55 @@
     display: none;
   }
 
-  .sectionNavigationRow {
-    height: auto;
-    min-height: 60px;
-    flex-basis: auto;
-    align-items: center;
-    padding-block: 8px;
-  }
-
-  .toggleGroupNav {
-    display: none;
-  }
-
-  .mobileSectionPicker {
-    min-width: 0;
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    color: hsl(var(--muted-foreground));
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .mobileSectionPicker select {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 8px 34px 8px 10px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 8px;
-    color: hsl(var(--foreground));
-    background: hsl(var(--background));
-    font: inherit;
-    font-weight: 500;
-  }
-
-  .mobileSectionPicker select:focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-
   .sectionNavigationActions {
     min-height: 44px;
     height: auto;
   }
 }
 
+@media (max-width: 640px) {
+  .sectionNavigationRow {
+    align-items: stretch;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    flex: 0 0 auto;
+  }
+
+  .sectionNavigationActions {
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .desktopSectionNavigation {
+    display: none;
+  }
+
+  .mobileSectionNavigation {
+    display: block;
+    width: calc(100% - 32px);
+    min-height: 44px;
+    margin-inline: 16px;
+  }
+
+  .sectionNavigationActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    margin-left: 0;
+    margin-right: 0;
+    padding-inline: var(--push-quality-page-gutter);
+    box-sizing: border-box;
+  }
+
+  .sectionNavigationActions > * {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 @container push-quality-shell (max-width: 1008px) {
-  .shell[data-push-quality-layout='detail-first'] .workspace > :first-child {
+  .shell .workspace > :first-child {
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -329,56 +293,14 @@
     border-bottom: 0;
   }
 
-  .shell[data-push-quality-layout='detail-first'][data-sidebar-layout-sidebar-visible='true'] .content {
+  .shell[data-sidebar-layout-sidebar-visible='true'] .content {
     display: none;
   }
 
-  .shell[data-push-quality-layout='detail-first'] .sectionNavigationRow {
-    height: auto;
-    min-height: 60px;
-    flex-basis: auto;
-    align-items: center;
-    padding-block: 8px;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .toggleGroupNav {
-    display: none;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .mobileSectionPicker {
-    min-width: 0;
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    color: hsl(var(--muted-foreground));
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .mobileSectionPicker select {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 8px 34px 8px 10px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 8px;
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font: inherit;
-    font-weight: 500;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .mobileSectionPicker select:focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-
-  .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions {
+  .shell .sectionNavigationActions {
     height: auto;
     min-height: 44px;
+    margin-right: var(--push-quality-page-gutter);
   }
 }
 
@@ -405,16 +327,35 @@
 
 }
 
-@container push-quality-shell (max-width: 480px) {
+@container push-quality-shell (max-width: 640px) {
+  .shell .sectionNavigationActions {
+    box-sizing: border-box;
+    margin-right: 0;
+    padding-inline: var(--push-quality-page-gutter);
+  }
+
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationRow {
     align-items: stretch;
     flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    flex: 0 0 auto;
   }
 
-  .shell[data-push-quality-layout='detail-first'] .mobileSectionPicker,
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions {
     width: 100%;
     flex-basis: 100%;
+  }
+
+  .shell[data-push-quality-layout='detail-first'] .desktopSectionNavigation {
+    display: none;
+  }
+
+  .shell[data-push-quality-layout='detail-first'] .mobileSectionNavigation {
+    display: block;
+    width: calc(100% - 32px);
+    min-height: 44px;
+    margin-inline: 16px;
   }
 
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions {
@@ -422,6 +363,7 @@
     grid-template-columns: 1fr;
     justify-content: flex-start;
     margin-left: 0;
+    margin-right: 0;
   }
 
   .shell[data-push-quality-layout='detail-first'] .sectionNavigationActions > * {
@@ -438,18 +380,22 @@
     min-height: 44px;
     flex-basis: 44px;
   }
+
+  .sectionNavigationActions :global(:is(button, a)) {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toggleGroupNav {
+  .sectionNavigationRow {
     scroll-behavior: auto;
   }
 
-  .sectionToggleGroup.sectionToggleGroup :is(button, a) {
+  .desktopSectionNavigation :global([role='tab']) {
     transition-duration: 0s;
   }
 
-  .sectionToggleGroup :is(button, a)::after {
+  .breadcrumbs :is(a, button) {
     transition-duration: 0s;
   }
 }

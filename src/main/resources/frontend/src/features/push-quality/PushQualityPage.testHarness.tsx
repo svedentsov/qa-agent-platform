@@ -10,6 +10,12 @@ import * as testCaseApi from '../tms/api/testCaseApi';
 import * as pushApi from './api';
 import * as pushEvaluatorApi from './pushEvaluatorApi';
 import * as pushGlobalEvaluatorApi from './pushGlobalEvaluatorApi';
+import { PUSH_HISTORY_LLM_TELEMETRY_FIXTURE } from './pushQualityHistoryTelemetry.testFixture';
+import {
+  MAPPING_REQUIRED_ERRORS,
+  MAPPING_REQUIRED_V2_PREFLIGHT,
+  READY_V2_PREFLIGHT,
+} from './pushQualityV2.testFixtures';
 import { PushQualityPage } from './PushQualityPage';
 import type {
   PushEvaluationHistoryItem,
@@ -61,6 +67,7 @@ vi.mock('./api', () => ({
   getPushDashboard: vi.fn(),
   getPushEvaluationDraftPreview: vi.fn(),
   getPushEvaluationRows: vi.fn(),
+  getPushEvaluatorResultsSummary: vi.fn(),
   getPushScoreExplanation: vi.fn(),
   getPushSemanticExchange: vi.fn(),
   getPushEvaluationStatus: vi.fn(),
@@ -114,27 +121,9 @@ const draft: PushEvaluationResponse = {
   sourceSha256: 'a'.repeat(64),
   sourceState: 'AVAILABLE',
   retentionDeadline: '2026-08-04T00:00:00Z',
-  preflight: {
-    status: 'READY',
-    encoding: 'UTF-8',
-    delimiter: ',',
-    headers: ['user_id', 'title', 'description'],
-    totalRows: 1,
-    previewRowLimit: 20,
-    previewRows: [{
-      user_id: 'recipient-1',
-      title: 'Скидка',
-      description: 'Только сегодня',
-    }],
-    proposedColumnMapping: {
-      userId: 'user_id',
-      title: 'title',
-      description: 'description',
-    },
-    errors: [],
-  },
+  preflight: READY_V2_PREFLIGHT,
   preflightErrors: [],
-  mappingReady: true,
+  schemaReady: true,
   startAllowed: true,
   allowedActions: ['START'],
   progress: 0,
@@ -174,40 +163,9 @@ const started: PushEvaluationResponse = {
 
 const mappingRequiredDraft: PushEvaluationResponse = {
   ...draft,
-  preflight: {
-    ...draft.preflight,
-    status: 'NEEDS_MAPPING',
-    headers: ['recipient', 'title', 'message'],
-    previewRows: [{
-      recipient: 'recipient-1',
-      title: 'Скидка',
-      message: 'Только сегодня',
-    }],
-    proposedColumnMapping: {
-      userId: '',
-      title: 'title',
-      description: '',
-    },
-    errors: [{
-      code: 'MAPPING_REQUIRED',
-      field: 'userId',
-      message: 'Select userId',
-    }, {
-      code: 'MAPPING_REQUIRED',
-      field: 'description',
-      message: 'Select description',
-    }],
-  },
-  preflightErrors: [{
-    code: 'MAPPING_REQUIRED',
-    field: 'userId',
-    message: 'Select userId',
-  }, {
-    code: 'MAPPING_REQUIRED',
-    field: 'description',
-    message: 'Select description',
-  }],
-  mappingReady: false,
+  preflight: MAPPING_REQUIRED_V2_PREFLIGHT,
+  preflightErrors: MAPPING_REQUIRED_ERRORS,
+  schemaReady: false,
   startAllowed: false,
   allowedActions: ['CANCEL'],
 };
@@ -276,10 +234,12 @@ const sourceRow: PushEvaluationRow = {
   reviewState: 'PENDING',
   sourceState: 'AVAILABLE',
   contentVisibility: 'FULL',
-  maskedUserId: 'u-***-19af',
+  id: 'user-19af',
   content: {
     title: 'Скидка на выбранный товар',
     description: 'Проверьте условия предложения в приложении',
+    insightTitle: 'Интерес к выбранному товару',
+    insightDescription: 'Пользователь регулярно открывает карточку товара',
   },
   rowVersion: 2,
   reviewVersion: 1,
@@ -327,11 +287,8 @@ const sourceRowDetail: PushRowDetail = {
   cacheStatus: 'MISS',
   semanticExecutionRef: null,
   rowNumber: 7,
-  maskedUserId: 'u-***-19af',
+  id: 'user-19af',
   contentHash: 'c'.repeat(64),
-  platform: 'ANDROID',
-  provider: 'FCM',
-  providerProfileVersion: 'fcm-v1',
   sourceState: 'AVAILABLE',
   contentVisibility: 'FULL',
   systemVerdict: 'REVIEW',
@@ -345,6 +302,8 @@ const sourceRowDetail: PushRowDetail = {
   content: {
     title: 'Скидка на выбранный товар',
     description: 'Проверьте условия предложения в приложении',
+    insightTitle: 'Интерес к выбранному товару',
+    insightDescription: 'Пользователь регулярно открывает карточку товара',
   },
   displayMetrics: {},
   dimensions: {},
@@ -386,11 +345,7 @@ const historyItem: PushEvaluationHistoryItem = {
   processedRows: 12,
   completedChecks: 612,
   totalChecks: 612,
-  inputTokens: 1200,
-  outputTokens: 642,
-  totalTokens: 1842,
-  llmCallCount: 3,
-  llmAverageLatencyMillis: 800,
+  ...PUSH_HISTORY_LLM_TELEMETRY_FIXTURE,
   durationMillis: 80_000,
   totalScore: 91.5,
   verdict: 'PASS',
@@ -456,7 +411,7 @@ const openRunTab = async (
 
 const waitForUploadReady = async () => {
   const uploadButton = await screen.findByRole('button', {
-    name: 'Загрузить файлы',
+    name: 'Загрузить файл',
   });
   await waitFor(() => expect(
     (uploadButton as HTMLButtonElement).disabled,
@@ -469,6 +424,7 @@ beforeEach(() => {
   localStorage.removeItem('table-settings-push-quality-history');
   localStorage.removeItem('table-settings-push-quality-source-rows');
   localStorage.removeItem('table-settings-push-quality-source-rows-v2');
+  localStorage.removeItem('push-quality-run-summary-rail-width-v1');
   window.history.replaceState({}, '', '/ai-agent-testing/push-quality/audits');
   useTestCasesStore.getState().setSelectedProjectId(null);
   vi.mocked(pushApi.listPushEvaluationProjects).mockResolvedValue([project]);
@@ -492,6 +448,12 @@ beforeEach(() => {
   vi.mocked(pushApi.getTokenCosts).mockResolvedValue({
     inputCostPer1k: 0.001,
     outputCostPer1k: 0.003,
+  });
+  vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockResolvedValue({
+    runId: completed.runId,
+    totalRows: completed.totalRows,
+    totalEvaluators: 0,
+    items: [],
   });
   vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
     projectId: project.id,
