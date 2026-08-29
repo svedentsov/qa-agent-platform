@@ -6,7 +6,6 @@ const globalCss = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
 const componentCss = [
   'src/components/containers/PageHeader.module.css',
   'src/components/containers/SectionHeader.module.css',
-  'src/components/fluent/AppFluent.module.css',
   'src/features/chat/App.module.css',
 ].map((path) => [path, readFileSync(join(process.cwd(), path), 'utf8')] as const);
 
@@ -25,7 +24,7 @@ describe('global page-header styles', () => {
     expect(globalCss).toContain('--app-page-header-meta-font-weight: 400;');
     expect(globalCss).toContain('--app-page-header-meta-line-height: 18px;');
     expect(globalCss).toContain('--app-page-header-outer-gap: 8px;');
-    expect(globalCss).toContain('--app-page-header-compact-rail-height: 40px;');
+    expect(globalCss).toContain('--app-page-header-compact-rail-height: 44px;');
     expect(globalCss).toContain('--app-page-header-actions-gap: 4px;');
   });
 
@@ -71,11 +70,11 @@ describe('global page-header styles', () => {
   });
 
   it('clips overflowing descriptions without a white fade mask', () => {
-    const fluentCss = componentCss.find(([path]) => (
-      path.endsWith('AppFluent.module.css')
+    const pageHeaderCss = componentCss.find(([path]) => (
+      path.endsWith('PageHeader.module.css')
     ))?.[1] ?? '';
-    const descriptionRule = fluentCss.match(
-      /\.description\s*>\s*\*\s*\{([^}]*)\}/s,
+    const descriptionRule = pageHeaderCss.match(
+      /\.headerSubtitle\s*\{([^}]*)\}/s,
     )?.[1] ?? '';
 
     expect(descriptionRule).toMatch(/overflow:\s*hidden;/);

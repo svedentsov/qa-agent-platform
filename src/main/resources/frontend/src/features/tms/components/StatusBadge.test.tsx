@@ -10,7 +10,10 @@ describe('TMS StatusBadge', () => {
   it('uses the shared table status presentation', () => {
     render(<StatusBadge status={TestCaseStatus.ACTIVE} />);
 
-    const badge = screen.getByText('Активен');
+    const badge = screen.getByText('Активен').closest(
+      '[data-table-status-badge="true"]',
+    );
+    expect(badge).not.toBeNull();
     expect(badge.getAttribute('data-table-status-badge')).toBe('true');
     expect(badge.getAttribute('data-tone')).toBe('success');
   });

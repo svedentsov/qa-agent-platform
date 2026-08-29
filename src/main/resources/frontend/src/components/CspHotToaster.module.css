@@ -53,11 +53,10 @@
   min-width: min(320px, calc(100vw - 32px));
   max-width: min(520px, calc(100vw - 32px));
   padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  color: hsl(var(--card-foreground));
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-overlay);
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 160ms ease, transform 160ms ease;
@@ -92,9 +91,10 @@
 }
 
 .loading .icon {
-  border: 2px solid hsl(var(--muted));
-  border-top-color: hsl(var(--primary));
-  border-radius: 50%;
+  color: hsl(var(--muted-foreground));
+}
+
+.loading .icon svg {
   animation: csp-hot-toast-spin 700ms linear infinite;
 }
 
@@ -102,11 +102,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
   background: transparent;
   cursor: pointer;
@@ -117,6 +117,11 @@
   background: hsl(var(--muted));
 }
 
+.dismiss:focus-visible {
+  outline: var(--focus-ring-width) solid hsl(var(--ring));
+  outline-offset: var(--focus-ring-offset);
+}
+
 @keyframes csp-hot-toast-spin {
   to {
     transform: rotate(360deg);
@@ -125,8 +130,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .toast,
-  .loading .icon {
+  .loading .icon svg {
     animation: none;
     transition: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .viewport {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .toast {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dismiss {
+    width: var(--control-touch-size);
+    height: var(--control-touch-size);
+  }
+}
+
+@media (forced-colors: active) {
+  .toast {
+    border: 1px solid CanvasText;
   }
 }

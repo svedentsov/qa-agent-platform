@@ -1,4 +1,4 @@
-import React, { FC, useCallback, useEffect, useLayoutEffect, useState, useRef, memo } from 'react';
+import React, { FC, useCallback, useEffect, useId, useLayoutEffect, useState, useRef, memo } from 'react';
 import {
     BadgeCheck,
     Bell,
@@ -8,21 +8,22 @@ import {
     X,
     LucideIcon
 } from 'lucide-react';
-import { Menu, MenuItem as BaseMenuItem, MenuItemVariant } from './menu';
-import { SystemMetricsWidget } from './SystemMetricsWidget';
+import {
+    Menu,
+    MenuDivider,
+    MenuItem as BaseMenuItem,
+    MenuItemVariant,
+    type MenuCloseReason,
+} from './menu';
 import { useUserStore } from '../state/useUserStore';
-import { useSidebarStore } from '../state/useSidebarStore';
 import { useSettingsDialogStore } from '../state/useSettingsDialogStore';
 import { useRouter } from '../hooks/useRouter';
 import { clearAuthenticatedClientState } from '../features/auth/clearAuthenticatedState';
 import { queryClient } from '../queryClient';
 import styles from './UserMenu.module.css';
 
-const MENU_HEIGHT_FALLBACK = 162;
-
-const isPrimaryMousePointer = (event: React.PointerEvent<HTMLElement>) => (
-    (!event.pointerType || event.pointerType === 'mouse') && (event.button === 0 || event.button === undefined)
-);
+const MENU_WIDTH_FALLBACK = 224;
+const MENU_TRIGGER_GAP = 8;
 
 interface MenuItemProps {
     icon?: LucideIcon;
@@ -48,12 +49,10 @@ export const UserMenu: FC = memo(() => {
     const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-    const [isMetricsOpen, setIsMetricsOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const suppressNextClickRef = useRef(false);
-    const isSidebarCollapsed = useSidebarStore((state) => state.isCollapsed);
+    const menuId = useId();
+    const triggerId = `${menuId}-trigger`;
     const openSettings = useSettingsDialogStore((state) => state.openSettings);
-    const previousSidebarCollapsedRef = useRef(isSidebarCollapsed);
     const { user, logout } = useUserStore();
     const { navigate, replace } = useRouter();
     const displayUser = user ?? {
@@ -71,15 +70,14 @@ export const UserMenu: FC = memo(() => {
         }
 
         const rect = trigger.getBoundingClientRect();
-        const sidebarRect = trigger.closest('aside')?.getBoundingClientRect();
         const menu = document.querySelector(`.${styles.userDropdownMenu}`);
-        const measuredMenuHeight = menu instanceof HTMLElement
-            ? menu.getBoundingClientRect().height
+        const measuredMenuWidth = menu instanceof HTMLElement
+            ? menu.getBoundingClientRect().width
             : 0;
-        const menuHeight = measuredMenuHeight > 0 ? measuredMenuHeight : MENU_HEIGHT_FALLBACK;
+        const menuWidth = measuredMenuWidth > 0 ? measuredMenuWidth : MENU_WIDTH_FALLBACK;
         setMenuPosition({
-            top: rect.top - menuHeight,
-            left: sidebarRect?.left ?? rect.left,
+            top: rect.bottom + MENU_TRIGGER_GAP,
+            left: rect.right - menuWidth,
         });
     }, []);
 
@@ -88,7 +86,6 @@ export const UserMenu: FC = memo(() => {
             const next = !current;
 
             if (next) {
-                setIsMetricsOpen(false);
                 updateMenuPosition();
             } else {
                 setIsConfirmingLogout(false);
@@ -98,20 +95,12 @@ export const UserMenu: FC = memo(() => {
         });
     }, [updateMenuPosition]);
 
-    const closeMenu = useCallback(() => {
+    const closeMenu = useCallback((reason?: MenuCloseReason) => {
         setIsOpen(false);
         setIsConfirmingLogout(false);
 
-        if (document.activeElement === triggerRef.current) {
-            triggerRef.current.blur();
-        }
-    }, []);
-
-    const handleMetricsCollapsedChange = useCallback((isCollapsed: boolean) => {
-        setIsMetricsOpen(!isCollapsed);
-        if (!isCollapsed) {
-            setIsOpen(false);
-            setIsConfirmingLogout(false);
+        if (reason === 'escape') {
+            triggerRef.current?.focus({ preventScroll: true });
         }
     }, []);
 
@@ -122,50 +111,11 @@ export const UserMenu: FC = memo(() => {
     }, [isConfirmingLogout, isOpen, updateMenuPosition]);
 
     useEffect(() => {
-        if (previousSidebarCollapsedRef.current === isSidebarCollapsed) {
-            return;
-        }
+        if (!isOpen) return;
 
-        previousSidebarCollapsedRef.current = isSidebarCollapsed;
-        closeMenu();
-    }, [closeMenu, isSidebarCollapsed]);
-
-    const keepTriggerClickInside = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-        if (isOpen) {
-            event.stopPropagation();
-        }
-    }, [isOpen]);
-
-    const handleTriggerPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-        if ((event.target as HTMLElement).closest('[data-sidebar-footer-action]')) {
-            return;
-        }
-
-        if (!isPrimaryMousePointer(event)) {
-            return;
-        }
-
-        suppressNextClickRef.current = true;
-        toggleMenu();
-    }, [toggleMenu]);
-
-    const clearSuppressedClickAfterPointer = useCallback(() => {
-        window.setTimeout(() => {
-            suppressNextClickRef.current = false;
-        }, 0);
-    }, []);
-
-    const handleTriggerClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-        event.stopPropagation();
-
-        if (suppressNextClickRef.current) {
-            event.preventDefault();
-            suppressNextClickRef.current = false;
-            return;
-        }
-
-        toggleMenu();
-    }, [toggleMenu]);
+        window.addEventListener('resize', updateMenuPosition);
+        return () => window.removeEventListener('resize', updateMenuPosition);
+    }, [isOpen, updateMenuPosition]);
 
     const handleLogout = () => {
         if (!user) {
@@ -174,16 +124,12 @@ export const UserMenu: FC = memo(() => {
             return;
         }
 
-        // The menu uses a document-level `click` listener. Updating its children
-        // synchronously disconnects the clicked node before that listener runs and
-        // makes an inside click look like an outside one. Defer the confirmation
-        // swap until native click propagation has completed.
+        // Keep the menu tree stable until the native click sequence completes.
         window.setTimeout(() => setIsConfirmingLogout(true), 0);
     };
 
     const cancelLogout = () => {
-        // Keep the menu mounted until its document-level click handler has
-        // classified this as an inside click, then restore the regular items.
+        // Restore the regular actions after the current menu interaction settles.
         window.setTimeout(() => setIsConfirmingLogout(false), 0);
     };
 
@@ -206,51 +152,49 @@ export const UserMenu: FC = memo(() => {
 
     const trigger = (
         <div
-            className={`${styles.userMenuStack} ${isOpen ? styles.userMenuStackActive : ''}`}
-            onMouseDown={keepTriggerClickInside}
-            onTouchStart={keepTriggerClickInside}
-            onPointerDown={handleTriggerPointerDown}
-            onPointerUp={clearSuppressedClickAfterPointer}
-            onPointerCancel={clearSuppressedClickAfterPointer}
-            onClick={handleTriggerClick}
-            data-sidebar-footer-trigger="true"
+            className={styles.userMenuHost}
+            data-app-user-menu-host="true"
         >
-            <div className={styles.userButtonShell}>
             <button
                 ref={triggerRef}
-                className={styles.userButton}
+                id={triggerId}
+                className={`${styles.userButton} ${isOpen ? styles.userButtonOpen : ''}`}
                 data-button-height="auto"
                 aria-label="Меню пользователя"
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
+                aria-controls={menuId}
                 type="button"
+                title={displayUser.name}
+                onClick={toggleMenu}
             >
                 <div className={styles.userAvatar}>
                     {displayUser.avatarUrl ? (
-                        <img src={displayUser.avatarUrl} alt={displayUser.name} style={{ borderRadius: 'inherit' }} />
+                        <img src={displayUser.avatarUrl} alt="" />
                     ) : (
                         displayUser.initials
                     )}
                 </div>
-                <div className={`${styles.userInfo} userInfo`}>
-                    <div className={`${styles.userInfoContent} userInfoContent`}>
-                        <span className={styles.userName}>{displayUser.name}</span>
-                        <span className={styles.userEmail}>{displayUser.email}</span>
-                    </div>
-                </div>
             </button>
-            <SystemMetricsWidget
-                inline
-                footerAction
-                collapsed={!isMetricsOpen}
-                onCollapsedChange={handleMetricsCollapsedChange}
-            />
-            </div>
         </div>
     );
 
     const menuContent = (
         <div className={styles.menuContainer}>
+            <div className={styles.userIdentity} role="group" aria-label="Текущий пользователь">
+                <div className={`${styles.userAvatar} ${styles.userIdentityAvatar}`} aria-hidden="true">
+                    {displayUser.avatarUrl ? (
+                        <img src={displayUser.avatarUrl} alt="" />
+                    ) : (
+                        displayUser.initials
+                    )}
+                </div>
+                <div className={styles.userInfo}>
+                    <span className={styles.userName}>{displayUser.name}</span>
+                    <span className={styles.userEmail}>{displayUser.email}</span>
+                </div>
+            </div>
+            <MenuDivider className={styles.userIdentityDivider} />
             <div role="group">
                 <MenuItem icon={BadgeCheck} label="Аккаунт" onClick={() => setIsOpen(false)} />
                 <MenuItem icon={Settings} label="Настройки" onClick={() => { openSettings(); setIsOpen(false); }} />
@@ -293,7 +237,10 @@ export const UserMenu: FC = memo(() => {
                 minWidth={0}
                 className={styles.userDropdownMenu}
                 closeOnScroll={false}
-                outsideCloseEvent="click"
+                outsideCloseEvent="mousedown"
+                outsideBoundaryRef={triggerRef}
+                id={menuId}
+                ariaLabelledBy={triggerId}
             >
                 {menuContent}
             </Menu>

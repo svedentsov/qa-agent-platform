@@ -41,7 +41,7 @@
   gap: 24px;
   align-items: center;
   padding: 0 0 16px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .summaryCopy {
@@ -50,11 +50,12 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  color: var(--colorNeutralForeground2);
+  color: hsl(var(--muted-foreground));
 }
 
-.summaryCopy :global(.fui-Text) {
+.summaryCopy p {
   max-width: 78ch;
+  margin: 0;
 }
 
 .tokenSummary {
@@ -69,7 +70,7 @@
   gap: 2px;
   min-width: 0;
   padding: 0 14px;
-  border-left: 1px solid var(--colorNeutralStroke2);
+  border-left: 1px solid hsl(var(--border));
 }
 
 .tokenSummary > div:first-child {
@@ -77,15 +78,15 @@
 }
 
 .tokenSummary dt {
-  color: var(--colorNeutralForeground3);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
 }
 
 .tokenSummary dd {
   margin: 0;
-  color: var(--colorNeutralForeground1);
-  font-size: var(--fontSizeBase300);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .contentsRail {
@@ -131,7 +132,7 @@
 
 .section + .section {
   margin-top: 8px;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .sectionIntro {
@@ -152,13 +153,13 @@
 .specimenHeading h3,
 .foundationBlock h3 {
   margin: 0;
-  color: var(--colorNeutralForeground1);
+  color: hsl(var(--foreground));
 }
 
 .sectionIntro h2 {
-  font-size: var(--fontSizeBase500);
-  font-weight: var(--fontWeightSemibold);
-  line-height: var(--lineHeightBase500);
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
 }
 
 .sectionIntro p,
@@ -167,16 +168,16 @@
 .tableHint {
   max-width: 76ch;
   margin: 5px 0 0;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase300);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .sourcePath {
   overflow-wrap: anywhere;
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
 }
 
 .foundationGrid {
@@ -191,8 +192,8 @@
 
 .foundationBlock h3 {
   margin-bottom: 10px;
-  font-size: var(--fontSizeBase300);
-  font-weight: var(--fontWeightSemibold);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .colorTokens {
@@ -205,8 +206,8 @@
   display: grid;
   min-width: 0;
   gap: 5px;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
 }
 
 .colorToken > span:not(.colorSwatch) {
@@ -218,8 +219,8 @@
 .colorSwatch {
   display: block;
   min-height: 38px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusSmall);
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
 }
 
 .colorBackground {
@@ -260,23 +261,23 @@
   gap: 10px;
   min-height: 60px;
   padding: 8px 0 2px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .spacingToken {
   display: grid;
   gap: 5px;
   justify-items: start;
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
 }
 
 .spacingBar {
   display: block;
   height: 10px;
-  border-radius: var(--borderRadiusSmall);
-  background: var(--colorBrandBackground);
+  border-radius: 6px;
+  background: hsl(var(--primary));
 }
 
 .spacing4 {
@@ -311,7 +312,7 @@
   gap: 24px;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .typeSpecimen > div:first-child {
@@ -324,12 +325,25 @@
   display: grid;
   min-width: 220px;
   gap: 2px;
-  color: var(--colorNeutralForeground2);
+  color: hsl(var(--muted-foreground));
+}
+
+.typeTitle {
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.typeXs {
+  font-size: var(--font-size-xs);
+}
+
+.typeSm {
+  font-size: var(--font-size-sm);
 }
 
 .specimen {
   padding: 18px 0;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .specimenHeading {
@@ -339,8 +353,8 @@
 }
 
 .specimenHeading h3 {
-  font-size: var(--fontSizeBase300);
-  font-weight: var(--fontWeightSemibold);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .buttonRow,
@@ -352,21 +366,13 @@
   flex-wrap: wrap;
 }
 
-.buttonRow :global(.fui-Tooltip) {
-  display: inline-flex;
-}
-
 .fieldsGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 12px;
 }
 
-.fieldsGrid > :global(.fui-Field) {
-  min-width: 0;
-}
-
-.fieldsGrid :global(.fui-Textarea) {
+.fieldsGrid textarea {
   min-height: 84px;
 }
 
@@ -376,7 +382,7 @@
   gap: 12px;
 }
 
-.fieldStack :global(.fui-SearchBox) {
+.fieldStack [type='search'] {
   width: 100%;
 }
 
@@ -391,9 +397,9 @@
 .pageStateCanvas {
   min-height: 220px;
   margin-top: 12px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusMedium);
-  background: var(--colorNeutralBackground1);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
 }
 
 .navigationPreview {
@@ -401,18 +407,32 @@
   gap: 4px;
   margin-top: 12px;
   padding: 12px 0 0;
-  border-top: 1px solid var(--colorNeutralStroke2);
-  color: var(--colorNeutralForeground2);
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
 }
 
 .catalogFilters {
   margin-top: 2px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusMedium);
+  padding: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
 }
 
-.catalogFilters :global(.fui-Select) {
-  min-width: 154px;
+.catalogFilterFields {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(180px, 0.35fr);
+  gap: 12px;
+}
+
+.catalogFilterMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
 }
 
 .dataGridWrap {
@@ -425,8 +445,8 @@
   gap: 2px;
 }
 
-.componentCell :global(.fui-Text:last-child) {
-  color: var(--colorNeutralForeground2);
+.componentCell > span {
+  color: hsl(var(--muted-foreground));
 }
 
 .tableHint {
@@ -436,12 +456,12 @@
 .migrationNotice {
   max-width: 88ch;
   padding: 0 0 14px;
-  color: var(--colorNeutralForeground2);
+  color: hsl(var(--muted-foreground));
 }
 
 .inventory {
   margin: 0;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .inventoryRow {
@@ -450,25 +470,36 @@
   gap: 16px;
   align-items: start;
   padding: 12px 0;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .inventoryRow dt {
-  color: var(--colorNeutralForeground1);
-  font-size: var(--fontSizeBase200);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .inventoryRow dd {
   margin: 0;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase300);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .drawerContent {
   display: grid;
   gap: 16px;
+}
+
+.drawerContent p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  line-height: var(--line-height-normal);
+}
+
+.drawerPurpose {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-snug);
 }
 
 .drawerFacts {
@@ -481,17 +512,17 @@
   display: grid;
   gap: 3px;
   padding-top: 10px;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .drawerFacts dt {
-  color: var(--colorNeutralForeground3);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
 }
 
 .drawerFacts dd {
   margin: 0;
-  color: var(--colorNeutralForeground1);
+  color: hsl(var(--foreground));
 }
 
 @media (max-width: 1023px) {
@@ -574,6 +605,7 @@
   }
 
   .fieldsGrid,
+  .catalogFilterFields,
   .inventoryRow {
     grid-template-columns: 1fr;
     gap: 8px;
@@ -589,12 +621,9 @@
     flex-direction: column;
   }
 
-  .buttonRow :global(.fui-Button),
-  .overlayActions :global(.fui-Button) {
-    width: 100%;
-  }
-
-  .buttonRow :global(.fui-Tooltip) {
+  .buttonRow > :global(button),
+  .buttonRow > :global(span),
+  .overlayActions > :global(button) {
     width: 100%;
   }
 }

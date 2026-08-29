@@ -104,66 +104,51 @@
     border-width: 0;
 }
 
-.footerActionRoot {
-    flex: 0 0 var(--sidebar-control-size, var(--button-height));
-    width: var(--sidebar-control-size, var(--button-height));
-    min-width: var(--sidebar-control-size, var(--button-height));
-    align-self: stretch;
+.headerActionRoot {
+    flex: 0 0 var(--app-header-utility-control-size, 40px);
+    width: var(--app-header-utility-control-size, 40px);
+    min-width: var(--app-header-utility-control-size, 40px);
+    height: var(--app-header-utility-control-size, 40px);
+    align-self: center;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.footerActionRoot .collapseButtonContainer {
+.headerActionRoot .collapseButtonContainer {
     width: 100%;
-    height: var(--sidebar-control-size, var(--button-height));
-    max-height: var(--sidebar-control-size, var(--button-height));
+    height: 100%;
+    max-height: none;
     margin: 0;
     padding: 0;
     justify-content: center;
 }
 
-.footerActionRoot .collapseButton {
-    width: 32px;
-    height: 32px;
+.headerActionRoot .collapseButton {
+    width: 100%;
+    height: 100%;
 }
 
-.footerActionRoot .widget {
+.headerActionRoot .widget {
     position: absolute;
+    top: calc(100% + 0.25rem);
     left: auto;
     right: 0;
-    bottom: calc(100% + 0.25rem);
-    width: min(240px, calc(var(--sidebar-width) - (var(--density-gap) * 2)));
-    max-width: calc(var(--sidebar-width) - (var(--density-gap) * 2));
+    bottom: auto;
+    width: min(240px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
     max-height: 160px;
-    padding: 0.75rem;
-    border-width: 1px;
     box-sizing: border-box;
     z-index: 40;
     transform: none;
     transition: none;
 }
 
-.footerActionRoot .widgetHidden {
+.headerActionRoot .widgetHidden {
     max-height: 0;
     padding-top: 0;
     padding-bottom: 0;
     border-width: 0;
-}
-
-.footerActionRoot .floatingWidget {
-    position: absolute !important;
-    top: auto !important;
-    left: auto !important;
-    right: 0 !important;
-    bottom: 100% !important;
-    width: min(
-        calc(var(--_sidebar-expanded-width) - (var(--density-gap) * 2) - 1px),
-        calc(100vw - (var(--density-gap) * 2))
-    );
-    max-width: calc(100vw - (var(--density-gap) * 2));
-    max-height: 160px;
-    z-index: 10030;
 }
 
 .collapseButton:hover {
@@ -171,15 +156,9 @@
     color: hsl(var(--foreground));
 }
 
-.footerActionRoot .collapseButton:hover,
-.footerActionRoot .collapseButton:active,
-.footerActionRoot .collapseButton:focus {
-    background-color: transparent;
-    color: hsl(var(--muted-foreground));
-}
-
-.footerActionRoot .collapseButton:focus-visible {
-    outline: none;
+.collapseButton:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid hsl(var(--ring));
+    outline-offset: 0;
 }
 
 .collapseButton.connectionError {
@@ -276,28 +255,4 @@
 
 .error {
     color: hsl(var(--destructive));
-}
-
-/* Collapsed sidebar styles - плавная анимация вместо display: none */
-:global(html.sidebar-collapsed) .widget {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(4px) scale(0.98);
-    visibility: hidden;
-}
-
-:global(html.sidebar-collapsed) .metricsWidgetRoot,
-:global(html.sidebar-collapsed) .collapseButtonContainer {
-    max-height: 0;
-    opacity: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
-}
-
-:global(html.sidebar-collapsed) .inlineRoot {
-    width: 0;
-    min-width: 0;
-    flex-basis: 0;
 }

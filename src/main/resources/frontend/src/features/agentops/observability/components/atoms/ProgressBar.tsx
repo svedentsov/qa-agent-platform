@@ -1,4 +1,5 @@
 import React from 'react';
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface ProgressBarProps {
@@ -18,8 +19,14 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ percent, tone = 'defau
           : styles.progressFillDefault;
 
   return (
-    <div className={styles.progressTrack}>
-      <div className={`${styles.progressFill} ${toneClass}`} style={{ width: `${clamped}%` }} />
+    <div
+      className={styles.progressTrack}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={clamped}
+    >
+      <div className={cspClassName({ width: `${clamped}%` }, `${styles.progressFill} ${toneClass}`)} />
     </div>
   );
 };

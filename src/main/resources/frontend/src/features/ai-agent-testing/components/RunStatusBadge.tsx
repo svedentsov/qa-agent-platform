@@ -1,5 +1,4 @@
-import type { AppStatusTone } from '../../../components/fluent';
-import { AppStatusBadge } from '../../../components/fluent';
+import { Badge, type BadgeVariant } from '../../../components';
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Активен',
@@ -31,7 +30,7 @@ const STATUS_LABELS: Record<string, string> = {
   WARNING: 'Требует внимания',
 };
 
-const toneForStatus = (value: string): AppStatusTone => {
+const toneForStatus = (value: string): BadgeVariant => {
   if (['PASS', 'PASSED', 'SUCCESS', 'READY', 'ACTIVE', 'COMPLETED', 'LOW', 'CANDIDATES_CREATED'].includes(value)) {
     return 'success';
   }
@@ -44,7 +43,7 @@ const toneForStatus = (value: string): AppStatusTone => {
   if (['DRAFT', 'SKIPPED', 'SKIPPED_BY_POLICY', 'NO_OP'].includes(value)) {
     return 'neutral';
   }
-  return 'informative';
+  return 'info';
 };
 
 export const runStatusLabel = (status?: string | null): string => {
@@ -62,8 +61,8 @@ export const RunStatusBadge = ({
 }) => {
   const normalized = (status ?? '').trim().toUpperCase();
   return (
-    <AppStatusBadge tone={toneForStatus(normalized)} title={normalized || undefined}>
+    <Badge variant={toneForStatus(normalized)} title={normalized || undefined}>
       {label || runStatusLabel(status)}
-    </AppStatusBadge>
+    </Badge>
   );
 };

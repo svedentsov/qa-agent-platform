@@ -1,6 +1,7 @@
-import React, { FC, ReactNode, useState, useCallback, useRef, useEffect } from 'react';
+import React, { FC, ReactNode, useState, useCallback, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useSidebarStore } from '../state/useSidebarStore';
+import { cspClassName } from '../security/cspDynamicStyles';
 import styles from './SidebarButton.module.css';
 import tooltipStyles from './shared/tooltip.module.css';
 
@@ -11,12 +12,23 @@ interface SidebarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   isSubItem?: boolean;
 }
 
-export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, isSubItem, ...props }) => {
+export const SidebarButton: FC<SidebarButtonProps> = ({
+  icon,
+  label,
+  isActive,
+  isSubItem,
+  onBlur,
+  onFocus,
+  onMouseEnter,
+  onMouseLeave,
+  ...props
+}) => {
   const isCollapsed = useSidebarStore(state => state.isCollapsed);
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
   const containerRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
   const tooltipRoot = typeof document !== 'undefined' ? document.getElementById('tooltip-root') : null;
 
   const updateTooltipPosition = useCallback(() => {
@@ -69,9 +81,24 @@ export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, i
         className={`${styles.button} ${isActive ? styles.active : ''} ${isSubItem ? styles.subItem : ''}`}
         aria-label={label}
         aria-current={isActive ? 'page' : undefined}
+        aria-describedby={isCollapsed && showTooltip ? tooltipId : undefined}
         data-button-height="auto"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
+        onFocus={(event) => {
+          handleMouseEnter();
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          handleMouseLeave();
+          onBlur?.(event);
+        }}
+        onMouseEnter={(event) => {
+          handleMouseEnter();
+          onMouseEnter?.(event);
+        }}
+        onMouseLeave={(event) => {
+          handleMouseLeave();
+          onMouseLeave?.(event);
+        }}
         {...props}
       >
         {!isSubItem && <span className={styles.icon}>{icon}</span>}
@@ -80,9 +107,12 @@ export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, i
       
       {isCollapsed && tooltipRoot && createPortal(
         <div
+          id={tooltipId}
           ref={tooltipRef}
-          className={`${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`}
-          style={{ top: tooltipPos.top, left: tooltipPos.left }}
+          className={cspClassName(
+            { top: tooltipPos.top, left: tooltipPos.left },
+            `${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`,
+          )}
           role="tooltip"
         >
           {tooltipContent}

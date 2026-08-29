@@ -35,6 +35,7 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
             aria-label={`Текущий вид: ${currentLabel}. Переключить на ${nextLabel}`}
             title={`Переключить на ${nextLabel}`}
             data-view-mode={value}
+            data-table-toolbar-button="true"
             onClick={() => onChange(nextMode)}
         >
             {isListView ? <LayoutList size={16} /> : <LayoutGrid size={16} />}

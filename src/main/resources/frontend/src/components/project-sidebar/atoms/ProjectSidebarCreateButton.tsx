@@ -24,9 +24,9 @@ export const ProjectSidebarCreateButton: FC<ProjectSidebarCreateButtonProps> = (
       data-button-height="auto"
     >
       {isLoading ? (
-        <Loader2 size={20} className={styles.spinner} aria-hidden="true" />
+        <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
       ) : (
-        <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
+        <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
       )}
     </button>
   </Tooltip>

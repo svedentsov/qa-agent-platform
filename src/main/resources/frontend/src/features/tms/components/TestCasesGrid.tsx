@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
-import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle, Pause } from 'lucide-react';
 import { TestCase, TestCaseStep } from '../types';
 import { InlineEditableField } from './InlineEditableField';
 import { ContextMenu, ContextMenuItem } from '../../../components/menu/molecules';
@@ -74,6 +74,12 @@ const statusConfig: Record<EnrichmentStatus, {
     label: 'В обработке',
     color: 'hsl(var(--primary))',
     borderClass: styles.processing,
+  },
+  paused: {
+    icon: <Pause size={14} />,
+    label: 'На паузе',
+    color: 'hsl(var(--warning))',
+    borderClass: '',
   },
   completed: {
     icon: <CheckCircle2 size={14} />,

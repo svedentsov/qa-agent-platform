@@ -289,8 +289,8 @@
 }
 
 .monthDayHeader b {
-    background: #ef4444;
-    color: #fff;
+    background: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
 }
 
 .todayMarker {
@@ -426,8 +426,8 @@
     min-width: 18px;
     height: 18px;
     border-radius: 999px;
-    background: #ef4444;
-    color: #fff;
+    background: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
     font-size: 0.6875rem;
     line-height: 18px;
 }
@@ -488,19 +488,19 @@
 }
 
 .cell_warning {
-    background: #f59e0b12;
+    background: hsl(var(--warning-muted));
 }
 
 .cell_critical {
-    background: #ef444412;
+    background: hsl(var(--destructive-muted));
 }
 
 .cell_info {
-    background: #2563eb0f;
+    background: hsl(var(--info-muted));
 }
 
 .cell_success {
-    background: #22c55e0f;
+    background: hsl(var(--success-muted));
 }
 
 .card {
@@ -517,7 +517,7 @@
     margin: 6px;
     padding: 8px 10px;
     border: 1px solid hsl(var(--border-subtle));
-    border-left-width: 4px;
+    border-left-width: 1px;
     border-radius: 7px;
     background: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -670,28 +670,28 @@
 }
 
 .card_success {
-    border-left-color: #22c55e;
-    background: #f0fdf4;
+    border-color: hsl(var(--success-border));
+    background: hsl(var(--success-muted));
 }
 
 .card_warning {
-    border-left-color: #f59e0b;
-    background: #fffbeb;
+    border-color: hsl(var(--warning-border));
+    background: hsl(var(--warning-muted));
 }
 
 .card_critical {
-    border-left-color: #ef4444;
-    background: #fef2f2;
+    border-color: hsl(var(--destructive-border));
+    background: hsl(var(--destructive-muted));
 }
 
 .card_info {
-    border-left-color: #2563eb;
-    background: #eff6ff;
+    border-color: hsl(var(--info-border));
+    background: hsl(var(--info-muted));
 }
 
 .card_neutral {
-    border-left-color: var(--border-color);
-    background: #f8fafc;
+    border-color: hsl(var(--border-subtle));
+    background: hsl(var(--muted));
 }
 
 .selectedCard {
@@ -702,7 +702,7 @@
 .cardWarning {
     position: absolute;
     align-self: flex-end;
-    color: #ef4444;
+    color: hsl(var(--destructive));
 }
 
 .nowLine {
@@ -839,26 +839,26 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: #94a3b8;
+    background: hsl(var(--muted-foreground));
 }
 
 .dot_success,
 .resource_success {
-    background: #22c55e;
+    background: hsl(var(--success));
 }
 
 .dot_warning,
 .resource_warning {
-    background: #f59e0b;
+    background: hsl(var(--warning));
 }
 
 .dot_critical,
 .resource_critical {
-    background: #ef4444;
+    background: hsl(var(--destructive));
 }
 
 .dot_info {
-    background: #2563eb;
+    background: hsl(var(--info));
 }
 
 .conflictItem {
@@ -868,8 +868,8 @@
     padding: 9px;
     border: 1px solid var(--border-color);
     border-radius: 7px;
-    background: #fef2f2;
-    color: #991b1b;
+    background: hsl(var(--destructive-muted));
+    color: hsl(var(--destructive));
 }
 
 .conflictItem span {
@@ -994,8 +994,8 @@
         flex-wrap: wrap;
     }
 
-    .toolbar :global(.fui-Field),
-    .toolbar :global(.fui-Select) {
+    .toolbar > :not(.visuallyHidden),
+    .toolbar select {
         width: 100%;
     }
 

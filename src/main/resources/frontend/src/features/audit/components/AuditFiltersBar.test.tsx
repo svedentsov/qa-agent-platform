@@ -21,6 +21,7 @@ describe('AuditFiltersBar', () => {
 
     const view = screen.getByLabelText('Представление') as HTMLSelectElement;
     const period = screen.getByLabelText('Период') as HTMLSelectElement;
+    expect(screen.getByRole('form', { name: 'Фильтры аудита' })).toBeTruthy();
     expect(view.value).toBe('all');
     expect(period.value).toBe('24h');
     expect(screen.queryByRole('tab')).toBeNull();
@@ -99,12 +100,17 @@ describe('AuditFiltersBar', () => {
       />,
     );
 
-    await user.type(screen.getByLabelText('ID проекта'), 'not-a-uuid');
+    const projectId = screen.getByLabelText('ID проекта');
+    await user.type(projectId, 'not-a-uuid');
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
-    expect(screen.getByRole('alert').textContent).toContain('ID проекта должен быть UUID');
+    const projectError = screen.getByRole('alert');
+    expect(projectError.textContent).toContain('ID проекта должен быть UUID');
+    expect(projectId.getAttribute('aria-invalid')).toBe('true');
+    expect(projectId.getAttribute('aria-errormessage')).toBe(projectError.id);
 
     await user.click(screen.getByRole('button', { name: 'Сбросить' }));
     expect((screen.getByLabelText('ID проекта') as HTMLInputElement).value).toBe('');
+    expect(screen.getByLabelText('ID проекта').getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onApply).toHaveBeenLastCalledWith(EMPTY_AUDIT_URL_STATE);
 
@@ -129,6 +135,8 @@ describe('AuditFiltersBar', () => {
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
 
     expect(screen.getByRole('alert').textContent).toContain('Период должен быть положительным');
+    expect(screen.getByLabelText('От (локальное время)').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('До (локальное время)').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('показывает точные фильтры рядом с основными без отдельного раскрывающегося блока', () => {

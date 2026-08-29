@@ -8,6 +8,10 @@ export const DATE_COLUMN_WIDTH = '104px';
 export const DATE_TIME_COLUMN_WIDTH = '152px';
 export const TIME_COLUMN_WIDTH = '80px';
 
+export type TablePaginationVariant = 'default' | 'numbered';
+export type TablePaginationPlacement = 'footer' | 'header';
+export type TableCellScalarValue = string | number | null | undefined;
+
 export interface SortState {
   field: string;
   desc: boolean;
@@ -17,13 +21,32 @@ export interface DataTablePaginationOptions {
   /** Use `all` when the table must start with every loaded row visible. */
   initialPageSize?: number | 'all';
   pageSizeOptions?: number[];
+  /** Persist the selected page size for this table in local storage. */
+  storageKey?: string;
+  /** Render the row range summary in the pagination instance. */
+  showSummary?: boolean;
+  /** Hide the descriptive "Показано" prefix in the visible row range summary. */
+  showSummaryLabel?: boolean;
+  /** Choose between the legacy summary control and numbered page navigation. */
+  variant?: TablePaginationVariant;
+  /** Render pagination below the table or in an external heading target. */
+  placement?: TablePaginationPlacement;
 }
 
 export interface DataTableGroupingOptions<T = unknown> {
   /** Controlled switch. When false, the table renders the same flat row list. */
   enabled: boolean;
-  /** Stable group identity for an item. Groups preserve their first-seen order. */
+  /** Stable group identity for an item. */
   getGroupKey: (item: T) => string;
+  /**
+   * Resolve the aggregate value used to order groups for an active column.
+   * Rows inside every group are ordered by the active columns and directions.
+   */
+  getGroupSortValue?: (
+    groupKey: string,
+    items: T[],
+    field: string,
+  ) => string | number | null | undefined;
   /** Optional accessible group heading. Defaults to the group key and row count. */
   renderGroupHeader?: (groupKey: string, items: T[]) => React.ReactNode;
 }
@@ -31,6 +54,8 @@ export interface DataTableGroupingOptions<T = unknown> {
 export interface ColumnDef<T = unknown> {
   key: string;
   label: string;
+  /** Optional presentation label used in column visibility and sort controls. */
+  settingsLabel?: string;
   width: string;
   sortable: boolean;
   visible: boolean;
@@ -39,12 +64,27 @@ export interface ColumnDef<T = unknown> {
   hideable?: boolean;
   align?: 'left' | 'center' | 'right';
   hideSortIcon?: boolean;
-  /** Disable the shared full-cell tooltip for this column. */
-  cellTooltip?: boolean;
-  /** Keep the declared width when a table with few columns fills the viewport. */
+  /** Keep the declared width instead of consuming free table width. */
   stretch?: boolean;
+  /** Allow the user to resize this ordinary column from the header edge. */
+  resizable?: boolean;
+  /** Smallest user-selected width in pixels. Defaults to one positive CSS pixel. */
+  minResizeWidth?: number;
+  /** Optional product-specific upper bound. Ordinary columns have no practical default cap. */
+  maxResizeWidth?: number;
+  /** Preferred width applied by double-click/Enter instead of measuring content. */
+  autoFitWidth?: number;
   /** Resolve a sortable primitive when the displayed value is computed. */
   sortValue?: (item: T) => string | number | null | undefined;
+  /**
+   * Render one ordinary scalar through the shared TableCellValue atom.
+   * Independent values must use separate columns.
+   */
+  renderValue?: (item: T, column: ColumnDef<T>) => TableCellScalarValue;
+  /**
+   * Render one semantic value with a rich presentation such as a link, badge,
+   * or progress indicator. Do not combine independent fields in one cell.
+   */
   render?: (item: T, column: ColumnDef<T>) => React.ReactNode;
   renderHeader?: (column: ColumnDef<T>) => React.ReactNode;
 }
@@ -95,6 +135,9 @@ export interface TableHeaderProps<T = unknown> {
   columns: ColumnDef<T>[];
   gridTemplateColumns: string;
   minTableWidth?: string;
+  /** Shared mutable CSS class used by both the header and table body grids. */
+  gridClassName?: string;
+  columnWidths?: Readonly<Record<string, number>>;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   onSelectAll?: () => void;
@@ -102,7 +145,58 @@ export interface TableHeaderProps<T = unknown> {
   sortState?: SortState;
   renderColumnSettings?: () => React.ReactNode;
   onReorderColumns?: (activeKey: string, overKey: string) => void;
+  onResizeColumn?: (key: string, width: number) => void;
+  onAutoFitColumn?: (key: string, minimum: number, maximum: number) => void;
+  onResetColumnWidth?: (key: string) => void;
 }
+
+export const TABLE_SCORE_COLUMN_WIDTH_PX = 56;
+
+/** Shared compact contract for numeric score columns in operational tables. */
+export const TABLE_SCORE_COLUMN_PRESET = {
+  width: `${TABLE_SCORE_COLUMN_WIDTH_PX}px`,
+  stretch: false,
+  autoFitWidth: TABLE_SCORE_COLUMN_WIDTH_PX,
+} as const satisfies Pick<
+  ColumnDef<unknown>,
+  'autoFitWidth' | 'stretch' | 'width'
+>;
+
+export const TABLE_STATUS_COLUMN_WIDTH_PX = 82;
+
+/** Shared compact contract for generic status columns in operational tables. */
+export const TABLE_STATUS_COLUMN_PRESET = {
+  width: `${TABLE_STATUS_COLUMN_WIDTH_PX}px`,
+  stretch: false,
+  autoFitWidth: TABLE_STATUS_COLUMN_WIDTH_PX,
+} as const satisfies Pick<
+  ColumnDef<unknown>,
+  'autoFitWidth' | 'stretch' | 'width'
+>;
+
+export const TABLE_WEIGHT_COLUMN_WIDTH_PX = 72;
+
+/** Shared compact contract for percentage weight columns in operational tables. */
+export const TABLE_WEIGHT_COLUMN_PRESET = {
+  width: `${TABLE_WEIGHT_COLUMN_WIDTH_PX}px`,
+  stretch: false,
+  autoFitWidth: TABLE_WEIGHT_COLUMN_WIDTH_PX,
+} as const satisfies Pick<
+  ColumnDef<unknown>,
+  'autoFitWidth' | 'stretch' | 'width'
+>;
+
+export const TABLE_RUN_COUNT_COLUMN_WIDTH_PX = 80;
+
+/** Shared compact contract for run-count columns in operational tables. */
+export const TABLE_RUN_COUNT_COLUMN_PRESET = {
+  width: `${TABLE_RUN_COUNT_COLUMN_WIDTH_PX}px`,
+  stretch: false,
+  autoFitWidth: TABLE_RUN_COUNT_COLUMN_WIDTH_PX,
+} as const satisfies Pick<
+  ColumnDef<unknown>,
+  'autoFitWidth' | 'stretch' | 'width'
+>;
 
 export interface TableRowProps<T = unknown> {
   item: T;
@@ -136,6 +230,8 @@ export interface TableRowProps<T = unknown> {
   // Selected items for bulk operations
   selectedIds?: Set<string>;
   selectedItems?: T[];
+  /** Accessible name for the row, used by row navigation and action controls. */
+  getRowLabel?: (item: T) => string;
 }
 
 export interface TableColumnSettingsProps<T = unknown> {
@@ -167,6 +263,8 @@ export interface DataTableProps<T = unknown> {
   data: T[];
   columns: ColumnDef<T>[];
   getItemId: (item: T) => string;
+  /** Accessible row name. Falls back to the visible cell contents when omitted. */
+  getRowLabel?: (item: T) => string;
   ariaLabel?: string;
   generationRow?: GenerationRowConfig;
   onEdit?: (item: T) => void;
@@ -191,9 +289,13 @@ export interface DataTableProps<T = unknown> {
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   sortState?: SortState;
+  /** Ordered client-side sort rules. The first rule has the highest priority. */
+  sortStates?: readonly SortState[];
   onSort?: (field: string) => void;
   /** Reorder ordinary columns by dragging their headers. */
   onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
+  /** Enable shared hover-only resize handles for ordinary columns. */
+  enableColumnResizing?: boolean;
   renderActions?: (item: T) => React.ReactNode;
   renderColumnSettings?: () => React.ReactNode;
   columnSettings?: {
@@ -211,12 +313,28 @@ export interface DataTableProps<T = unknown> {
   grouping?: DataTableGroupingOptions<T>;
   /** Additional class for the shared pagination control rendered below the table. */
   paginationClassName?: string;
+  /** Optional DOM target for rendering the shared pagination outside the table. */
+  paginationTarget?: HTMLElement | null;
   isLoading?: boolean;
-  emptyMessage?: string;
+  /** Default loading copy; ignored when `renderLoadingState` is supplied. */
+  loadingMessage?: React.ReactNode;
+  /** Error value or custom content. `Error` instances are reduced to their message. */
+  error?: Error | React.ReactNode;
+  /** State render hooks keep recovery actions owned by the consuming feature. */
+  renderLoadingState?: () => React.ReactNode;
+  renderEmptyState?: () => React.ReactNode;
+  renderErrorState?: (error: Error | React.ReactNode) => React.ReactNode;
+  emptyMessage?: React.ReactNode;
   className?: string;
   compact?: boolean;
+  /** Transform rows into labelled cards below the shared mobile breakpoint. */
+  responsiveCards?: boolean;
   /** Route ordinary vertical wheel gestures to the nearest scrollable page. */
   routeVerticalWheelToAncestor?: boolean;
+  /** Keep the table viewport height tied to the selected page size. */
+  stablePaginationHeight?: boolean;
+  /** Page size to use for the stable viewport when pagination is owned by a parent. */
+  stablePageSize?: number;
   detailingIds?: Set<string>;
   processingIds?: Set<string>;
 }

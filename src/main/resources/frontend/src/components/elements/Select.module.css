@@ -1,57 +1,99 @@
-/* Select - базовый элемент выпадающего списка */
+/* Select - native Legacy choice control */
+.selectField {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+}
 
 .select {
   width: 100%;
-  padding: 0.625rem 0.875rem;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   border: 1px solid hsl(var(--input));
   border-radius: var(--radius);
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.2s;
-  appearance: none;
+  background-color: hsl(var(--background));
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-  background-position: right 0.5rem center;
+  background-position: right 8px center;
   background-repeat: no-repeat;
-  background-size: 1.5em 1.5em;
-  padding-right: 2.5rem;
+  background-size: 18px 18px;
+  color: hsl(var(--foreground));
+  color-scheme: light dark;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  appearance: none;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
-.select:focus {
-  outline: none;
-  border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+.select:hover:not(:disabled) {
+  border-color: hsl(var(--border));
+}
+
+.select:focus-visible {
+  border-color: hsl(var(--ring));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
 }
 
 .select:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+  opacity: 0.55;
 }
 
-/* Sizes */
 .selectSmall {
-  padding: 0.375rem 2rem 0.375rem 0.625rem;
+  height: 28px;
+  padding: 0 32px 0 8px;
   font-size: 0.75rem;
 }
 
 .selectMedium {
-  padding: 0.625rem 2.5rem 0.625rem 0.875rem;
+  height: 32px;
+  padding: 0 36px 0 12px;
   font-size: 0.875rem;
 }
 
 .selectLarge {
-  padding: 0.75rem 3rem 0.75rem 1rem;
+  height: 40px;
+  padding: 0 40px 0 16px;
   font-size: 1rem;
 }
 
-/* States */
 .selectError {
   border-color: hsl(var(--destructive));
 }
 
-.selectError:focus {
+.selectError:focus-visible {
   border-color: hsl(var(--destructive));
-  box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.1);
+  outline-color: hsl(var(--destructive));
+}
+
+.selectDescription,
+.selectErrorMessage {
+  max-width: 65ch;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.selectDescription {
+  color: hsl(var(--muted-foreground));
+}
+
+.selectErrorMessage {
+  color: hsl(var(--destructive));
+}
+
+@media (max-width: 767px) {
+  .select {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select {
+    transition: none;
+  }
 }

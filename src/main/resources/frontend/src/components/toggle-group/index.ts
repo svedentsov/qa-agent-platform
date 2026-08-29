@@ -4,7 +4,7 @@
  * Иерархия компонентов:
  * - Atoms: базовые строительные блоки (ToggleButton, ToggleHighlight)
  * - Molecules: комбинации атомов (ToggleGroup)
- * - Organisms: сложные специализированные компоненты (NavigationTabs)
+ * - Organisms: сложные специализированные компоненты (NavigationTabs, ToggleGroupNav)
  * 
  * @example
  * // Использование молекулы
@@ -26,8 +26,8 @@ export { ToggleGroup } from './molecules';
 export type { ToggleGroupProps, ToggleOption } from './molecules';
 
 // Organisms
-export { NavigationTabs } from './organisms';
-export type { NavigationTabsProps } from './organisms';
+export { NavigationTabs, ToggleGroupNav } from './organisms';
+export type { NavigationTabsProps, ToggleGroupNavProps } from './organisms';
 
 // Для обратной совместимости - реэкспорт ToggleOption как ToggleGroupOption
 export type { ToggleOption as ToggleGroupOption } from './molecules';

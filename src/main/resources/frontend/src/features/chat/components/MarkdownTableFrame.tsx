@@ -1,6 +1,7 @@
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
+import { FloatingActionGroup } from '../../../components/shared/molecules';
 import styles from './ChatMessage.module.css';
 
 interface MarkdownTableFrameProps extends React.TableHTMLAttributes<HTMLTableElement> {
@@ -145,7 +146,11 @@ export const MarkdownTableFrame: FC<MarkdownTableFrameProps> = React.memo(({ chi
 
   return (
     <div ref={frameRef} className={styles.markdownTableFrame}>
-      <div className={styles.markdownTableActions}>
+      <FloatingActionGroup
+        aria-label="Действия с таблицей"
+        className={styles.markdownTableActions}
+        role="group"
+      >
         <Tooltip content={isCopied ? 'Скопировано!' : 'Скопировать таблицу'} position="top">
           <button
             type="button"
@@ -167,7 +172,7 @@ export const MarkdownTableFrame: FC<MarkdownTableFrameProps> = React.memo(({ chi
             <Download size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </Tooltip>
-      </div>
+      </FloatingActionGroup>
       <div
         ref={scrollAreaRef}
         className={styles.markdownTableScroll}

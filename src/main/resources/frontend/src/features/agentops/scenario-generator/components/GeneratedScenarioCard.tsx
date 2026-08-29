@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Star,
 } from 'lucide-react';
+import { Checkbox } from '../../../../components';
 import { GeneratedScenarioCard as Scenario, ScenarioColumnSettings } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -46,14 +47,12 @@ export function GeneratedScenarioCard({
     <article className={`${styles.scenarioCard} ${compact ? styles.gridCard : ''}`}>
       <aside className={styles.cardMetricsRail}>
         <span className={styles.cardIndex}>{index}</span>
-        <label className={styles.selectScenario}>
-          <input
-            type="checkbox"
-            checked={selected}
-            onChange={(event) => onSelect(scenario.id, event.target.checked)}
-            aria-label={`Выбрать сценарий ${scenario.title}`}
-          />
-        </label>
+        <Checkbox
+          className={styles.selectScenario}
+          checked={selected}
+          onChange={(event) => onSelect(scenario.id, event.currentTarget.checked)}
+          aria-label={`Выбрать сценарий ${scenario.title}`}
+        />
         {columns.confidence && <div>
           <span>Уверенность</span>
           <strong className={styles[confidenceLevel]}>{formatNumber(scenario.confidenceScore)}</strong>

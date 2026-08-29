@@ -1,6 +1,6 @@
 import React, { FC, useState, useMemo } from 'react';
 import { Modal } from '../../../components/Modal';
-import { Search, X } from 'lucide-react';
+import { SearchInput } from '../../../components/SearchInput';
 import { INTEGRATIONS_CONFIG, CATEGORIES } from '../IntegrationsConfig';
 import styles from './IntegrationTypeModal.module.css';
 
@@ -50,22 +50,15 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                             {selectedCategory === 'All' ? 'Все интеграции' : selectedCategory}
                         </h4>
 
-                        <div className={styles.searchWrapper}>
-                            <Search className={styles.searchIcon} size={16} />
-                            <input
-                                type="text"
-                                className={styles.searchInput}
-                                placeholder="Поиск..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                autoFocus
-                            />
-                            {searchTerm && (
-                                <button className={styles.clearButton} onClick={() => setSearchTerm('')}>
-                                    <X size={14} />
-                                </button>
-                            )}
-                        </div>
+                        <SearchInput
+                            wrapperClassName={styles.searchWrapper}
+                            size="default"
+                            placeholder="Поиск..."
+                            aria-label="Поиск интеграций"
+                            value={searchTerm}
+                            onChange={setSearchTerm}
+                            autoFocus
+                        />
                     </div>
 
                     <div className={`${styles.gridWrapper} customScrollbar`}>

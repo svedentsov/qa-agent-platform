@@ -410,8 +410,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 ref={editableScrollAreaRef}
                                 className={editableScrollAreaClassName}
                                 hideHorizontalScrollbar
-                                hideScrollbarsWhenIdle
-                                verticalOverlayScope="self"
                             >
                                 <div
                                     ref={editorRef}

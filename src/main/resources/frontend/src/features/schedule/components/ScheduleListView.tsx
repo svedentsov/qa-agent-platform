@@ -1,28 +1,14 @@
 import { useMemo } from 'react';
+import { MoreHorizontal, Play, Plus, Trash2 } from 'lucide-react';
+import { Field, SearchInput } from '../../../components';
+import { Button, Select } from '../../../components/elements';
+import { DropdownMenu } from '../../../components/menu';
 import {
-    Button,
-    Field,
-    Menu,
-    MenuItem,
-    MenuList,
-    MenuPopover,
-    MenuTrigger,
-    SearchBox,
-    Select,
-} from '@fluentui/react-components';
-import {
-    Add20Regular,
-    Delete20Regular,
-    MoreHorizontal20Regular,
-    Play20Regular,
-    Search20Regular,
-} from '@fluentui/react-icons';
-import {
-    AppDataGrid,
-    AppFilterBar,
-    AppStatusBadge,
-    type AppDataGridColumn,
-} from '../../../components/fluent';
+    ScheduleDataTable,
+    ScheduleFilterBar,
+    ScheduleStatusBadge,
+    type ScheduleDataTableColumn,
+} from './ScheduleUi';
 import type {
     JobExecutionResponse,
     JobStatus,
@@ -59,7 +45,7 @@ const statusBadge = (status: JobStatus) => {
             : status === 'WARNING'
                 ? 'warning'
                 : status === 'RUNNING' ? 'brand' : 'neutral';
-    return <AppStatusBadge tone={tone}>{scheduleStatusLabels[status]}</AppStatusBadge>;
+    return <ScheduleStatusBadge tone={tone}>{scheduleStatusLabels[status]}</ScheduleStatusBadge>;
 };
 
 export const ScheduleListView = ({
@@ -79,7 +65,7 @@ export const ScheduleListView = ({
     onDelete,
     onCreate,
 }: ScheduleListViewProps) => {
-    const columns = useMemo<AppDataGridColumn<ScheduledJobResponse>[]>(() => [
+    const columns = useMemo<ScheduleDataTableColumn<ScheduledJobResponse>[]>(() => [
         {
             columnId: 'name',
             label: 'Название',
@@ -102,9 +88,9 @@ export const ScheduleListView = ({
             label: 'Триггер',
             minWidth: 130,
             renderCell: (job) => (
-                <AppStatusBadge tone={job.triggerType === 'EVENT' ? 'informative' : 'neutral'}>
+                <ScheduleStatusBadge tone={job.triggerType === 'EVENT' ? 'informative' : 'neutral'}>
                     {scheduleTriggerLabels[job.triggerType]}
-                </AppStatusBadge>
+                </ScheduleStatusBadge>
             ),
         },
         {
@@ -133,25 +119,25 @@ export const ScheduleListView = ({
             label: 'Действия',
             minWidth: 82,
             renderCell: (job) => (
-                <Menu>
-                    <MenuTrigger disableButtonEnhancement>
-                        <Button
-                            appearance="subtle"
-                            icon={<MoreHorizontal20Regular />}
-                            aria-label={`Действия для задачи ${job.name}`}
-                        />
-                    </MenuTrigger>
-                    <MenuPopover>
-                        <MenuList>
-                            <MenuItem icon={<Play20Regular />} onClick={() => onExecute(job.id)}>
-                                Запустить задачу
-                            </MenuItem>
-                            <MenuItem icon={<Delete20Regular />} onClick={() => onDelete(job.id, job.name)}>
-                                Удалить задачу
-                            </MenuItem>
-                        </MenuList>
-                    </MenuPopover>
-                </Menu>
+                <DropdownMenu
+                    triggerIcon={<MoreHorizontal size={18} aria-hidden="true" />}
+                    triggerAriaLabel={`Действия для задачи ${job.name}`}
+                    items={[
+                        {
+                            key: 'run',
+                            label: 'Запустить задачу',
+                            icon: <Play size={16} aria-hidden="true" />,
+                            onClick: () => onExecute(job.id),
+                        },
+                        {
+                            key: 'delete',
+                            label: 'Удалить задачу',
+                            icon: <Trash2 size={16} aria-hidden="true" />,
+                            variant: 'danger',
+                            onClick: () => onDelete(job.id, job.name),
+                        },
+                    ]}
+                />
             ),
         },
     ], [onDelete, onExecute, onSelectJob]);
@@ -161,49 +147,52 @@ export const ScheduleListView = ({
     return (
         <div data-schedule-view="list">
             <div data-schedule-filter="list">
-                <AppFilterBar
+                <ScheduleFilterBar
                     label="Фильтры списка задач"
                     actions={hasFilters ? (
                         <Button appearance="subtle" onClick={onResetFilters}>Сбросить фильтры</Button>
                     ) : undefined}
                 >
                     <Field label="Поиск">
-                        <SearchBox
+                        <SearchInput
                             value={searchTerm}
-                            contentBefore={<Search20Regular />}
                             placeholder="Название задачи"
-                            onChange={(_, data) => onSearchChange(data.value)}
+                            onChange={onSearchChange}
                         />
                     </Field>
                     <Field label="Статус">
                         <Select
                             value={statusFilter || ''}
+                            options={[
+                                { value: '', label: 'Все статусы' },
+                                ...(Object.keys(scheduleStatusLabels) as JobStatus[]).map((status) => ({
+                                    value: status,
+                                    label: scheduleStatusLabels[status],
+                                })),
+                            ]}
                             onChange={(event) => onStatusChange((event.target.value || null) as JobStatus | null)}
-                        >
-                            <option value="">Все статусы</option>
-                            {(Object.keys(scheduleStatusLabels) as JobStatus[]).map((status) => (
-                                <option key={status} value={status}>{scheduleStatusLabels[status]}</option>
-                            ))}
-                        </Select>
+                        />
                     </Field>
                     <Field label="Тип запуска">
                         <Select
                             value={triggerTypeFilter || ''}
+                            options={[
+                                { value: '', label: 'Все типы' },
+                                ...(Object.keys(scheduleTriggerLabels) as JobTriggerType[]).map((trigger) => ({
+                                    value: trigger,
+                                    label: scheduleTriggerLabels[trigger],
+                                })),
+                            ]}
                             onChange={(event) => onTriggerTypeChange((event.target.value || null) as JobTriggerType | null)}
-                        >
-                            <option value="">Все типы</option>
-                            {(Object.keys(scheduleTriggerLabels) as JobTriggerType[]).map((trigger) => (
-                                <option key={trigger} value={trigger}>{scheduleTriggerLabels[trigger]}</option>
-                            ))}
-                        </Select>
+                        />
                     </Field>
-                </AppFilterBar>
+                </ScheduleFilterBar>
             </div>
 
             <div className={styles.layout}>
                 <div className={styles.content}>
                     <div data-schedule-table="list">
-                        <AppDataGrid
+                        <ScheduleDataTable
                             items={jobs}
                             columns={columns}
                             getRowId={(job) => job.id}
@@ -218,7 +207,7 @@ export const ScheduleListView = ({
                             emptyDescription={hasFilters ? 'Измените поиск или фильтры.' : 'Создайте первую задачу расписания.'}
                             emptyAction={hasFilters
                                 ? <Button onClick={onResetFilters}>Сбросить фильтры</Button>
-                                : <Button appearance="primary" icon={<Add20Regular />} onClick={onCreate}>Создать задачу</Button>}
+                                : <Button appearance="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={onCreate}>Создать задачу</Button>}
                         />
                     </div>
                 </div>

@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { FC, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { acquireBodyClass } from '../security/cspBodyClasses';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import { useDialogDismissGuard, type DialogBeforeClose } from '../hooks/useDialogDismissGuard';
+import { cspClassName } from '../security/cspDynamicStyles';
 import styles from './Modal.module.css';
 
 export interface ModalProps {
@@ -13,6 +15,8 @@ export interface ModalProps {
   maxWidth?: string;
   noPadding?: boolean;
   footer?: ReactNode;
+  /** Return false to keep a dirty form open for Escape/backdrop/close-button dismissals. */
+  beforeClose?: DialogBeforeClose;
 }
 
 export const Modal: FC<ModalProps> = ({ 
@@ -22,78 +26,20 @@ export const Modal: FC<ModalProps> = ({
   children, 
   maxWidth, 
   noPadding = false,
-  footer 
+  footer,
+  beforeClose,
 }) => {
   const modalContentRef = useRef<HTMLDivElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const reactId = useId();
+  const titleId = `modal-title-${reactId}`;
 
-  useEffect(() => {
-    const focusableSelector = [
-      'button:not([disabled])',
-      '[href]',
-      'input:not([disabled])',
-      'select:not([disabled])',
-      'textarea:not([disabled])',
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(',');
+  const requestClose = useDialogDismissGuard({ onClose, beforeClose });
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-        return;
-      }
-
-      if (e.key !== 'Tab' || !modalContentRef.current) {
-        return;
-      }
-
-      const focusableElements = Array.from(
-        modalContentRef.current.querySelectorAll<HTMLElement>(focusableSelector)
-      );
-
-      if (focusableElements.length === 0) {
-        e.preventDefault();
-        modalContentRef.current.focus();
-        return;
-      }
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-
-      if (e.shiftKey && document.activeElement === firstElement) {
-        e.preventDefault();
-        lastElement.focus();
-      } else if (!e.shiftKey && document.activeElement === lastElement) {
-        e.preventDefault();
-        firstElement.focus();
-      }
-    };
-
-    if (isOpen) {
-      previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-      document.addEventListener('keydown', handleKeyDown);
-      const releaseScrollLock = acquireBodyClass('qa-body-scroll-locked');
-
-      const focusTimer = window.setTimeout(() => {
-        const firstFocusable = modalContentRef.current?.querySelector<HTMLElement>(focusableSelector);
-        (firstFocusable ?? modalContentRef.current)?.focus();
-      }, 0);
-
-      return () => {
-        window.clearTimeout(focusTimer);
-        document.removeEventListener('keydown', handleKeyDown);
-        releaseScrollLock();
-        previouslyFocusedRef.current?.focus();
-        previouslyFocusedRef.current = null;
-      };
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  useDialogFocusTrap({
+    isOpen,
+    onClose: () => requestClose('escape'),
+    containerRef: modalContentRef,
+  });
 
   if (!isOpen) {
     return null;
@@ -104,18 +50,20 @@ export const Modal: FC<ModalProps> = ({
   }
 
   const modal = (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div className={styles.overlay} onClick={() => requestClose('backdrop')}>
       <div
-          ref={modalContentRef}
-          className={styles.modalContent}
-          onClick={(e) => e.stopPropagation()}
-          tabIndex={-1}
-          style={maxWidth ? { maxWidth } : undefined}
+        ref={modalContentRef}
+        className={cspClassName(maxWidth ? { maxWidth } : undefined, styles.modalContent)}
+        onClick={(event) => event.stopPropagation()}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
       >
         <div className={styles.modalHeader}>
-          <h2 id="modal-title" className={styles.modalTitle}>{title}</h2>
-          <button className={styles.closeButton} onClick={onClose} aria-label="Закрыть окно">
-            <X size={20} />
+          <h2 id={titleId} className={styles.modalTitle}>{title}</h2>
+          <button type="button" className={styles.closeButton} onClick={() => requestClose('close-button')} aria-label="Закрыть окно">
+            <X size={16} />
           </button>
         </div>
         <div className={`${styles.modalBody} ${noPadding ? styles.noPadding : ''}`}>

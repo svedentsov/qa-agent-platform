@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button, Checkbox } from '@fluentui/react-components';
+import { Button, Checkbox } from '../../../components';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import {
   Activity,
   BarChart3,
@@ -70,7 +71,7 @@ export const LatestRunCard: React.FC<{
           <div><dt>Версия промпта</dt><dd>{latestRun.promptVersion || '-'}</dd></div>
           <div><dt>Модель</dt><dd>{latestRun.model || '-'}</dd></div>
         </dl>
-        <div className={styles.scoreDonut} style={{ '--score-angle': angle } as React.CSSProperties}>
+        <div className={cspClassName({ '--score-angle': angle }, styles.scoreDonut)}>
           <strong>{formatScore(latestRun.score)}</strong>
           <span>/ 1.00</span>
         </div>
@@ -104,7 +105,7 @@ export const LiveRunCard: React.FC<{
       </div>
       <div className={styles.liveProgress}>
         <div className={styles.progressTrack}>
-          <span style={{ width: `${Math.max(0, Math.min(100, liveRun.progress ?? 0))}%` }} />
+          <span className={cspClassName({ width: `${Math.max(0, Math.min(100, liveRun.progress ?? 0))}%` })} />
         </div>
         <strong>{liveRun.progress ?? 0}%</strong>
       </div>
@@ -211,20 +212,21 @@ export const ChecklistCard: React.FC<{
     </div>
     <div className={styles.progressRow}>
       <div className={styles.progressTrack}>
-        <span style={{ width: `${checklist.progressPercent}%` }} />
+        <span className={cspClassName({ width: `${checklist.progressPercent}%` })} />
       </div>
       <span>{checklist.progressPercent}%</span>
     </div>
     <div className={styles.checklist}>
       {checklist.items.map((item) => (
         <Checkbox
-            key={item.code}
-            className={styles.checkItem}
-            checked={item.checked}
-            disabled={pendingCode === item.code}
-            onChange={(_, data) => onToggle(item.code, data.checked === true)}
-            label={item.label}
-        />
+          key={item.code}
+          className={styles.checkItem}
+          checked={item.checked}
+          disabled={pendingCode === item.code}
+          onChange={(event) => onToggle(item.code, event.target.checked)}
+        >
+          {item.label}
+        </Checkbox>
       ))}
     </div>
     <Button type="button" className={styles.approveButton} disabled={!checklist.canApprove}>

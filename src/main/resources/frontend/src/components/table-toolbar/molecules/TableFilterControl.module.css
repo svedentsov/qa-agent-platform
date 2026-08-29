@@ -1,0 +1,8 @@
+.singleTrigger.singleTrigger {
+  border-radius: var(--radius);
+}
+
+.badgeControl {
+  position: relative;
+  overflow: visible;
+}

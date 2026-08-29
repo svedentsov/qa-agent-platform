@@ -19,6 +19,9 @@ export interface MenuButtonProps {
   /** Показывать ли кнопку всегда (без скрытия при наведении) */
   alwaysVisible?: boolean;
   ariaLabel?: string;
+  ariaControls?: string;
+  id?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
 }
 
 /**
@@ -26,7 +29,7 @@ export interface MenuButtonProps {
  * Триггер для открытия выпадающего меню
  * По умолчанию скрыта и показывается при наведении на родительский элемент
  */
-export const MenuButton: React.FC<MenuButtonProps> = ({
+export const MenuButton = React.forwardRef<HTMLButtonElement, MenuButtonProps>(({
   icon,
   label,
   isOpen = false,
@@ -36,7 +39,10 @@ export const MenuButton: React.FC<MenuButtonProps> = ({
   className,
   alwaysVisible = false,
   ariaLabel,
-}) => {
+  ariaControls,
+  id,
+  onKeyDown,
+}, ref) => {
   const sizeClass = {
     sm: styles.menuButtonSm,
     md: '',
@@ -45,18 +51,24 @@ export const MenuButton: React.FC<MenuButtonProps> = ({
 
   return (
     <button
+      ref={ref}
+      id={id}
       type="button"
-      className={`${styles.menuButton} ${sizeClass} ${isOpen ? styles.menuButtonOpen : ''} ${alwaysVisible ? styles.menuButtonAlwaysVisible : ''} ${className || ''}`}
+      className={`${styles.menuButton} ${label ? styles.menuButtonWithLabel : ''} ${sizeClass} ${isOpen ? styles.menuButtonOpen : ''} ${alwaysVisible ? styles.menuButtonAlwaysVisible : ''} ${className || ''}`}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       disabled={disabled}
       aria-haspopup="menu"
       aria-expanded={isOpen}
+      aria-controls={ariaControls}
       aria-label={ariaLabel ?? (label ? undefined : 'Действия')}
     >
       {icon}
       {label && <span>{label}</span>}
     </button>
   );
-};
+});
+
+MenuButton.displayName = 'MenuButton';
 
 export default MenuButton;

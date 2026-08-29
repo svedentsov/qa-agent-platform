@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Lightbulb } from 'lucide-react';
 import { RecommendationResponse } from '../../types';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
 
 interface InsightListProps {
   recommendations: RecommendationResponse[];

@@ -8,30 +8,25 @@
   z-index: 11010;
 
   width: max-content;
-  max-width: 350px;
+  max-width: min(350px, calc(100vw - 16px));
   padding: 0.25rem 0.5rem;
 
   color: hsl(var(--background));
   background-color: hsl(var(--foreground));
   border-radius: var(--radius);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  box-shadow: var(--shadow-surface);
 
   font-size: var(--font-size-xs);
   font-weight: 500;
   line-height: 1.5;
   text-align: left;
+  overflow-wrap: anywhere;
 
   pointer-events: none;
 
   transition: opacity 0.15s ease-out, transform 0.15s ease-out;
   opacity: 0;
   visibility: hidden;
-}
-
-.tooltipContent.visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
 }
 
 .tooltipContent[data-position^="top"] {
@@ -45,4 +40,16 @@
 }
 .tooltipContent[data-position^="right"] {
     transform: translateX(-5px);
+}
+
+.tooltipContent.visible[data-position] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltipContent {
+    transition: none;
+  }
 }

@@ -14,6 +14,13 @@
     font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
+    text-decoration: none;
+}
+
+.button > svg {
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+    flex: 0 0 var(--button-icon-size);
 }
 
 .button:hover:not(:disabled) {

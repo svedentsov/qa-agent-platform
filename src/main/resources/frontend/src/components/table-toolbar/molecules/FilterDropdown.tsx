@@ -62,7 +62,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
                         onClick={onClear}
                         type="button"
                     >
-                        <X size={14} />
+                        <X size={16} />
                         Сбросить
                     </button>
                 )}

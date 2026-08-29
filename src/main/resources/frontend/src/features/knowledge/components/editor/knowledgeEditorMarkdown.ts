@@ -152,13 +152,16 @@ export function normalizeImportedMarkdownContent(content: string): string {
     .join('');
 }
 
-export function importMarkdownIntoEditor(markdown: string): void {
+export function importMarkdownIntoEditor(
+  markdown: string,
+  transformers: Array<Transformer> = MARKDOWN_TRANSFORMERS,
+): void {
   const root = $getRoot();
   root.clear();
 
   const normalizedMarkdown = normalizeImportedMarkdownContent(markdown);
   if (normalizedMarkdown.trim()) {
-    $convertFromMarkdownString(normalizedMarkdown, MARKDOWN_TRANSFORMERS);
+    $convertFromMarkdownString(normalizedMarkdown, transformers);
     root.selectStart();
     return;
   }

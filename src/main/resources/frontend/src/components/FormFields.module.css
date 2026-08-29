@@ -5,16 +5,90 @@
     gap: 6px;
 }
 
-.label {
+.fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.fieldsetLegend {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 4px;
+    margin-block-end: 6px;
+    color: hsl(var(--muted-foreground));
     font-size: 13px;
     font-weight: 500;
+    line-height: 1.45;
+}
+
+.fieldset[data-invalid='true'] {
+    border-color: hsl(var(--destructive));
+}
+
+.label {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
     color: hsl(var(--muted-foreground));
+}
+
+.labelText,
+.hint,
+.error {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.requiredIndicator {
+    flex: 0 0 auto;
+    color: hsl(var(--destructive));
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.hint,
+.error {
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.hint {
+    color: hsl(var(--muted-foreground));
+}
+
+.error {
+    color: color-mix(in srgb, hsl(var(--destructive)) 72%, hsl(var(--foreground)));
+}
+
+.field[data-disabled='true'] .label,
+.field[data-disabled='true'] .hint,
+.fieldset[data-disabled='true'] .fieldsetLegend,
+.fieldset[data-disabled='true'] .hint {
+    opacity: 0.65;
 }
 
 .input,
 .textarea,
 .select {
     box-sizing: border-box;
+    min-width: 0;
     width: 100%;
     padding: 10px 12px;
     border: 1px solid hsl(var(--input));
@@ -22,15 +96,33 @@
     background: hsl(var(--background));
     color: hsl(var(--foreground));
     font-size: 14px;
-    transition: all 0.2s;
+    transition: border-color 160ms ease-out, background-color 160ms ease-out;
 }
 
 .input:focus,
 .textarea:focus,
 .select:focus {
-    outline: none;
     border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+}
+
+.input:focus-visible,
+.textarea:focus-visible,
+.select:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+}
+
+.input:disabled,
+.textarea:disabled,
+.select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.input[aria-invalid='true'],
+.textarea[aria-invalid='true'],
+.select[aria-invalid='true'] {
+    border-color: hsl(var(--destructive));
 }
 
 .textarea {
@@ -45,12 +137,17 @@
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 12px center;
+    background-position: calc(100% - 12px) center;
     background-size: 16px;
-    padding-right: 36px;
+    padding-inline-end: 36px;
+}
+
+:global([dir='rtl']) .select {
+    background-position: 12px center;
 }
 
 .fieldsGrid {
+    min-width: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -59,5 +156,17 @@
 @media (max-width: 640px) {
     .fieldsGrid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (forced-colors: active) {
+    .input:focus-visible,
+    .textarea:focus-visible,
+    .select:focus-visible {
+        outline-color: Highlight;
+    }
+
+    .error {
+        color: CanvasText;
     }
 }

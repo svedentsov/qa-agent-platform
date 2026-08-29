@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../GovernanceControls';
 import { AlertTriangle, ArrowUpRight, Clock3, Database } from 'lucide-react';
 import { SectionPanel } from '../molecules/SectionPanel';
 import { StatusPill } from '../atoms/StatusPill';

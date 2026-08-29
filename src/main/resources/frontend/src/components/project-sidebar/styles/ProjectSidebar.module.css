@@ -98,6 +98,12 @@
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.1);
 }
 
+.addButton > svg {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+  flex: 0 0 var(--button-icon-size);
+}
+
 .addButton:hover:not(:disabled) {
   background-color: hsl(var(--primary) / 0.9);
 }

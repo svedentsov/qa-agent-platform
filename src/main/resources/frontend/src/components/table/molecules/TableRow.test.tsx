@@ -40,6 +40,8 @@ describe('TableRow context actions', () => {
     const cell = container.querySelector('[role="cell"]');
     expect(cell?.getAttribute('data-column-key')).toBe('title');
     expect(cell?.getAttribute('data-label')).toBe('Title');
+    expect(cell?.getAttribute('data-table-cell-cardinality')).toBe('one');
+    expect(cell?.querySelector('[data-table-cell-value="true"]')?.textContent).toBe('One');
   });
 
   it('adds table-specific actions for the current multi-selection', () => {

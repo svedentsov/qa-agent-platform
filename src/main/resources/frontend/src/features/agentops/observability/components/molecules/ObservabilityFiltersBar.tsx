@@ -1,5 +1,5 @@
 import React from 'react';
-import { Field, Input, Select } from '@fluentui/react-components';
+import { Field, Input, Select } from '../../../../../components';
 import { MetricsFilterBar } from '../../../metrics/components';
 import { ObservabilityGranularity } from '../../types';
 import { buildRangeByPreset, CompareMode, isValidProjectId, PeriodPreset } from '../../hooks/useObservabilityFilters';
@@ -66,10 +66,9 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
       <Field label="Период">
         <Select
           value={periodPreset}
-          onChange={(_, data) => onPeriodPresetChange(data.value as PeriodPreset)}
-        >
-          {periodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </Select>
+          onChange={(event) => onPeriodPresetChange(event.target.value as PeriodPreset)}
+          options={periodOptions}
+        />
       </Field>
 
       {periodPreset === 'custom' ? (
@@ -78,42 +77,49 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
             <Input
               type="date"
               value={customStartDate}
-              onChange={(_, data) => onCustomStartDateChange(data.value)}
+              onChange={(event) => onCustomStartDateChange(event.target.value)}
             />
           </Field>
           <Field label="Дата окончания">
             <Input
               type="date"
               value={customEndDate}
-              onChange={(_, data) => onCustomEndDateChange(data.value)}
+              onChange={(event) => onCustomEndDateChange(event.target.value)}
             />
           </Field>
         </>
       ) : null}
 
       <Field label="Сравнение">
-        <Select value={compareMode} onChange={(_, data) => onCompareModeChange(data.value as CompareMode)}>
-          <option value="prevPeriod">Предыдущий период</option>
-          <option value="none">Без сравнения</option>
-        </Select>
+        <Select
+          value={compareMode}
+          onChange={(event) => onCompareModeChange(event.target.value as CompareMode)}
+          options={[
+            { value: 'prevPeriod', label: 'Предыдущий период' },
+            { value: 'none', label: 'Без сравнения' },
+          ]}
+        />
       </Field>
 
       <Field label="Группировка">
-        <Select value={granularity} onChange={(_, data) => onGranularityChange(data.value as ObservabilityGranularity)}>
-          <option value="hour">Час</option>
-          <option value="day">День</option>
-          <option value="week">Неделя</option>
-        </Select>
+        <Select
+          value={granularity}
+          onChange={(event) => onGranularityChange(event.target.value as ObservabilityGranularity)}
+          options={[
+            { value: 'hour', label: 'Час' },
+            { value: 'day', label: 'День' },
+            { value: 'week', label: 'Неделя' },
+          ]}
+        />
       </Field>
 
       <Field
         label="UUID проекта"
-        validationState={isProjectIdValid ? 'none' : 'error'}
-        validationMessage={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
+        error={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
       >
         <Input
           value={projectId}
-          onChange={(_, data) => onProjectIdChange(data.value)}
+          onChange={(event) => onProjectIdChange(event.target.value)}
           placeholder="UUID проекта"
           aria-invalid={!isProjectIdValid}
         />
@@ -122,7 +128,7 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
       <Field label="Группа агента">
         <Input
           value={agentGroup}
-          onChange={(_, data) => onAgentGroupChange(data.value)}
+          onChange={(event) => onAgentGroupChange(event.target.value)}
           placeholder="Например, L4"
         />
       </Field>
@@ -130,7 +136,7 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
       <Field label="Модель">
         <Input
           value={model}
-          onChange={(_, data) => onModelChange(data.value)}
+          onChange={(event) => onModelChange(event.target.value)}
           placeholder="Например, gpt-4o"
         />
       </Field>

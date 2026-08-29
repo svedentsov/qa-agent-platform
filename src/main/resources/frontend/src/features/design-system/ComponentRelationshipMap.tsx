@@ -1,260 +1,206 @@
-import { AppStatusBadge, type AppStatusTone } from '../../components/fluent';
+import { Badge, type BadgeVariant } from '../../components/elements';
 import styles from './ComponentRelationshipMap.module.css';
 
-type MappingStatus = 'direct' | 'compose' | 'bridge' | 'legacy';
+type ContractStatus = 'ready' | 'compose' | 'domain' | 'retire';
 
-type MappingItem = {
-  legacy: string;
-  modern: string;
-  status: MappingStatus;
+type ContractItem = {
+  component: string;
+  contract: string;
+  status: ContractStatus;
   note: string;
 };
 
-type MappingGroup = {
+type ContractGroup = {
   title: string;
-  legacySource: string;
-  items: MappingItem[];
+  source: string;
+  items: ContractItem[];
 };
 
-const statusMeta: Record<MappingStatus, { label: string; tone: AppStatusTone }> = {
-  direct: { label: 'Прямая замена', tone: 'success' },
-  compose: { label: 'Собрать из Fluent', tone: 'informative' },
-  bridge: { label: 'Общий мост', tone: 'warning' },
-  legacy: { label: 'Оставить legacy', tone: 'neutral' },
+const statusMeta: Record<ContractStatus, { label: string; variant: BadgeVariant }> = {
+  ready: { label: 'Готово', variant: 'success' },
+  compose: { label: 'Композиция', variant: 'info' },
+  domain: { label: 'Доменный', variant: 'warning' },
+  retire: { label: 'К удалению', variant: 'danger' },
 };
 
-const mappingGroups: MappingGroup[] = [
+const contractGroups: ContractGroup[] = [
   {
-    title: 'Поля, статусы и раскрытие',
-    legacySource: 'components/elements · FormFields · SearchInput',
+    title: 'Поля, статусы и выбор',
+    source: 'components/elements · FormFields · controls · SearchInput',
     items: [
       {
-        legacy: 'Button, Input, Select, Textarea, Checkbox',
-        modern: 'Fluent Button, Field + Input / Select / Textarea, Checkbox',
-        status: 'direct',
-        note: 'Для новых экранов используются Fluent-примитивы; Field берёт на себя label, hint и validation.',
+        component: 'Button, Input, Select, Textarea, Checkbox',
+        contract: 'elements/*',
+        status: 'ready',
+        note: 'Нативная семантика, состояния disabled/error и единый focus-visible контур.',
       },
       {
-        legacy: 'Badge',
-        modern: 'AppStatusBadge / Fluent Badge',
-        status: 'direct',
-        note: 'AppStatusBadge — для семантических статусов; обычный Badge — для нейтральной метаинформации.',
+        component: 'Field, FormFieldsGrid',
+        contract: 'FormFields',
+        status: 'ready',
+        note: 'Связывает label, hint, error, required и aria-атрибуты с контролом.',
       },
       {
-        legacy: 'FormField, FormGroup',
-        modern: 'Field',
-        status: 'direct',
-        note: 'Единый Fluent-контракт поля с доступной подписью и сообщениями состояния.',
+        component: 'SearchInput',
+        contract: 'SearchInput',
+        status: 'ready',
+        note: 'Controlled-поиск, очистка по Escape и возврат фокуса после очистки.',
       },
       {
-        legacy: 'FormFieldsGrid, Heading',
-        modern: 'локальная grid-раскладка + Text as="h*"',
-        status: 'compose',
-        note: 'Это layout и типографика, а не отдельный App-адаптер.',
+        component: 'RadioGroup, Switch, Slider',
+        contract: 'controls/*',
+        status: 'ready',
+        note: 'Общие choice/range-контролы с клавиатурным управлением.',
       },
       {
-        legacy: 'SearchInput',
-        modern: 'SearchBox',
-        status: 'direct',
-        note: 'Контрол поиска с одинаковой controlled-моделью value / onChange.',
-      },
-      {
-        legacy: 'CollapsibleSection',
-        modern: 'Accordion + AccordionItem',
-        status: 'direct',
-        note: 'Для раскрываемого содержимого; ниже показан живой парный пример.',
+        component: 'Badge',
+        contract: 'elements/Badge',
+        status: 'ready',
+        note: 'Семантические варианты статуса; цвет никогда не является единственным сигналом.',
       },
     ],
   },
   {
-    title: 'Заголовки, layout и navigation',
-    legacySource: 'components/containers · Tabs · toggle-group · *sidebar*',
+    title: 'Заголовки, layout и навигация',
+    source: 'components/containers · Tabs · toggle-group · *sidebar*',
     items: [
       {
-        legacy: 'PageHeader',
-        modern: 'AppPageHeader',
-        status: 'direct',
-        note: 'Заголовок уровня страницы с title, description и actions. Фактический пример — шапка этой страницы.',
+        component: 'PageHeader, SectionHeader, AppHeader',
+        contract: 'containers/*',
+        status: 'ready',
+        note: 'Общие заголовки страницы, секции и оболочки со слотами действий.',
       },
       {
-        legacy: 'SectionHeader, Content',
-        modern: 'Text + Card + локальная раскладка',
+        component: 'CollapsibleSection, Content, DetailPanel',
+        contract: 'containers/*',
+        status: 'ready',
+        note: 'Устойчивые layout-контракты для раскрытия, карточек и боковой детализации.',
+      },
+      {
+        component: 'Tabs, ToggleGroupNav, NavigationTabs',
+        contract: 'Tabs · toggle-group',
+        status: 'ready',
+        note: 'Roving tabindex, стрелки, Home/End, скользящий индикатор и overflow-навигация с тенями.',
+      },
+      {
+        component: 'SidebarLayoutShell, SidebarToggleButton',
+        contract: 'containers/SidebarLayoutShell',
+        status: 'ready',
+        note: 'Оболочка страницы с сохраняемым состоянием боковой панели.',
+      },
+      {
+        component: 'FilterSidebar, ProjectSidebar, NavigationList, TableOfContents',
+        contract: 'специализированные global organisms',
         status: 'compose',
-        note: 'Готового AppSectionHeader или AppContent сегодня нет.',
-      },
-      {
-        legacy: 'DetailPanel',
-        modern: 'AppDetailsDrawer',
-        status: 'direct',
-        note: 'Управляемая drawer-панель с modal/non-modal режимом, размером и возвратом фокуса.',
-      },
-      {
-        legacy: 'AppHeader',
-        modern: 'используется внутри AppPageHeader',
-        status: 'bridge',
-        note: 'Общий слой пока участвует в новом адаптере, поэтому это мост, а не завершённая замена.',
-      },
-      {
-        legacy: 'Tabs, NavigationTabs',
-        modern: 'TabList + Tab + локальный header/actions',
-        status: 'direct',
-        note: 'TabList заменяет выбор раздела; оболочка NavigationTabs собирается композицией.',
-      },
-      {
-        legacy: 'ToggleGroup, ToggleButton, ToggleHighlight',
-        modern: 'Fluent ToggleButton или ToolbarRadioGroup',
-        status: 'compose',
-        note: 'ToggleHighlight — внутренняя legacy-анимация, отдельного аналога ей не требуется.',
-      },
-      {
-        legacy: 'SidebarLayoutShell, SidebarToggleButton',
-        modern: 'NavDrawer + Nav + NavItem',
-        status: 'compose',
-        note: 'Нового AppNavigationSidebar пока нет; shell требует отдельного продуктового решения.',
-      },
-      {
-        legacy: 'FilterSidebar, ProjectSidebar, NavigationList, TableOfContents',
-        modern: 'Nav / Tree + SearchBox + Badge + Button',
-        status: 'compose',
-        note: 'Есть библиотечные строительные блоки, но нет drop-in App-адаптера. Drag/reorder остаётся legacy-функцией.',
-      },
-      {
-        legacy: 'NavigationListLoading, NavigationListEmpty',
-        modern: 'Spinner / AppPageState',
-        status: 'compose',
-        note: 'Выбор зависит от масштаба: список, панель или вся страница.',
+        note: 'Выбор организма зависит от иерархии, поиска, reorder и URL-модели экрана.',
       },
     ],
   },
   {
     title: 'Таблицы и фильтрация',
-    legacySource: 'components/table · components/table-toolbar',
+    source: 'components/table · components/table-toolbar',
     items: [
       {
-        legacy: 'DataTable',
-        modern: 'AppDataGrid',
-        status: 'direct',
-        note: 'Сортировка, selection, pagination и responsive cards собраны в одном App-адаптере.',
+        component: 'DataTable',
+        contract: 'table/DataTable',
+        status: 'ready',
+        note: 'Сортировка, selection, pagination, группировка и responsive cards.',
       },
       {
-        legacy: 'TableHeader, TableRow, TableCheckbox, TableSortIcon, TablePagination',
-        modern: 'columns, compare, selectionMode, pageSize в AppDataGrid',
-        status: 'direct',
-        note: 'Эти legacy-атомы не переносятся отдельно: их поведение входит в контракт grid.',
-      },
-      {
-        legacy: 'DataTableToolbar, FilterControlsPanel, FilterField',
-        modern: 'AppFilterBar + AppFilterField',
-        status: 'direct',
-        note: 'Фильтры и метаданные результата показаны ниже как один живой workflow.',
-      },
-      {
-        legacy: 'FilterInput, FilterSelect, toolbar SearchInput',
-        modern: 'Input, Select, SearchBox внутри AppFilterBar',
-        status: 'direct',
-        note: 'Контролы остаются примитивами, но получают единый контейнер и доступные labels.',
-      },
-      {
-        legacy: 'FilterButton, FilterDropdown, ViewModeToggle, BulkActionButton',
-        modern: 'Button + Popover/Menu, ToggleButton/Toolbar',
+        component: 'TableHeader, TableRow, TableCheckbox, TableSortIcon',
+        contract: 'внутренние части DataTable',
         status: 'compose',
-        note: 'Это комбинации Fluent-примитивов; отдельные App-обёртки пока не заведены.',
+        note: 'Не используются как параллельная таблица: поведение входит в общий DataTable.',
       },
       {
-        legacy: 'TableColumnSettings, InlineEditableSelect, TitleCell / DateCell / AuthorCell',
-        modern: 'Popover + Checkbox, Select/Combobox, renderCell',
+        component: 'DataTableToolbar, FilterControlsPanel, FilterField',
+        contract: 'table-toolbar/*',
+        status: 'ready',
+        note: 'Компактная и расширенная фильтрация показаны выше как живой workflow.',
+      },
+      {
+        component: 'FilterButton, FilterDropdown, ViewModeToggle, BulkActionButton',
+        contract: 'table-toolbar composition',
+        status: 'ready',
+        note: 'Проверенные составные действия для рабочих таблиц.',
+      },
+      {
+        component: 'TableColumnSettings, InlineEditableSelect, специальные cells',
+        contract: 'table extensions',
         status: 'compose',
-        note: 'Кандидаты для следующих специализированных App-адаптеров.',
-      },
-      {
-        legacy: 'MiniProgress',
-        modern: 'ProgressBar',
-        status: 'direct',
-        note: 'Прямая библиотечная замена для значения прогресса.',
-      },
-      {
-        legacy: 'SelectionRect, useDragSelection',
-        modern: 'нет эквивалента в AppDataGrid',
-        status: 'legacy',
-        note: 'Оставить в legacy до отдельной реализации drag-selection.',
+        note: 'Подключаются по необходимости через column и render contracts.',
       },
     ],
   },
   {
     title: 'Оверлеи, меню и обратная связь',
-    legacySource: 'components/{Modal,menu,Popover,Tooltip,confirmation,shared}',
+    source: 'components/{Modal,Drawer,menu,Popover,Tooltip,feedback,toast}',
     items: [
       {
-        legacy: 'Modal, ModalOverlay',
-        modern: 'AppDialog',
-        status: 'direct',
-        note: 'Декларативный Dialog с фокусом, действиями, шириной и modalType.',
+        component: 'Modal, ModalOverlay, Drawer',
+        contract: 'глобальные dialog surfaces',
+        status: 'ready',
+        note: 'Portal, focus trap, возврат фокуса, Escape и CSP-safe геометрия.',
       },
       {
-        legacy: 'Popover, Tooltip',
-        modern: 'Fluent Popover, Tooltip',
-        status: 'direct',
-        note: 'Стандартные Fluent-примитивы для плавающих пояснений и поверхностей.',
+        component: 'Popover, Tooltip',
+        contract: 'глобальные floating surfaces',
+        status: 'ready',
+        note: 'Viewport clamp, доступное описание и управление с клавиатуры.',
       },
       {
-        legacy: 'DropdownMenu, ContextMenu, RowActionsMenu, Menu*',
-        modern: 'Menu + MenuTrigger + MenuPopover + MenuList + MenuItem',
-        status: 'direct',
-        note: 'Ниже показаны живые trigger-пары; content выводится через portal.',
+        component: 'DropdownMenu, ContextMenu, RowActionsMenu, Menu*',
+        contract: 'menu/*',
+        status: 'ready',
+        note: 'Roving focus, пропуск disabled-пунктов и возврат фокуса на trigger.',
       },
       {
-        legacy: 'SelectionPopover, ItemActions',
-        modern: 'Popover / Menu композиция',
-        status: 'compose',
-        note: 'Готового App-адаптера нет, но требуемые primitives уже доступны.',
+        component: 'FeedbackBanner, PageState',
+        contract: 'feedback/*',
+        status: 'ready',
+        note: 'Статусы, loading/empty/error/denied и действия восстановления.',
       },
       {
-        legacy: 'Spinner, NotificationDot, FileTypeIcon',
-        modern: 'Spinner, Badge/CounterBadge, Fluent icons',
-        status: 'compose',
-        note: 'Spinner — прямая замена; смысл dot и MIME-маппинг остаются решением продукта.',
+        component: 'CspHotToaster + platformToast',
+        contract: 'toast/*',
+        status: 'ready',
+        note: 'Provider-free уведомления с семантическими intent и доступным action.',
       },
       {
-        legacy: 'CspHotToaster',
-        modern: 'AppToastProvider + useAppToast',
-        status: 'direct',
-        note: 'Новый provider работает на Fluent-маршрутах; на этой странице он уже активен.',
-      },
-      {
-        legacy: 'ConfirmationDialogHost, confirmAction / alertAction / promptAction',
-        modern: 'AppDialog (декларативно)',
-        status: 'legacy',
-        note: 'Императивного App-confirm API пока нет; это явный функциональный gap.',
+        component: 'ConfirmationDialogHost, confirmAction / alertAction / promptAction',
+        contract: 'confirmation/*',
+        status: 'ready',
+        note: 'Императивный контракт сохранён для глобальных подтверждений и запросов.',
       },
     ],
   },
   {
     title: 'Оболочка и доменные утилиты',
-    legacySource: 'components/{RootSidebar,UserMenu,scroll,shared}',
+    source: 'components/{RootSidebar,UserMenu,scroll,shared}',
     items: [
       {
-        legacy: 'ThemeApplier',
-        modern: 'FluentThemeProvider',
-        status: 'bridge',
-        note: 'Оба нужны одновременно: первый обслуживает legacy CSS, второй — Fluent-тему и portals.',
+        component: 'ThemeApplier',
+        contract: 'глобальная тема и CSS custom properties',
+        status: 'ready',
+        note: 'Единственный источник светлой и тёмной темы приложения.',
       },
       {
-        legacy: 'RootSidebar, SidebarHeader/Button, UserMenu, SystemMetricsWidget',
-        modern: 'Nav / Avatar + Menu / Card + ProgressBar',
+        component: 'RootSidebar, UserMenu, SystemMetricsWidget',
+        contract: 'app shell organisms',
+        status: 'domain',
+        note: 'Специализированные части оболочки, собранные из глобальных элементов.',
+      },
+      {
+        component: 'ScrollOverlay, ScrollBar, ScrollThumb, ScrollContainer',
+        contract: 'scroll/* + native overflow',
         status: 'compose',
-        note: 'Это app-specific shell, а не глобальные Fluent App-компоненты.',
+        note: 'Используются только когда нативного scroll-контракта недостаточно.',
       },
       {
-        legacy: 'ScrollOverlay, ScrollBar, ScrollThumb, ScrollContainer',
-        modern: 'нативный scroll + CSS',
-        status: 'legacy',
-        note: 'Публичного Fluent-заменителя нет; ScrollContainer даже не экспортируется из public barrel.',
-      },
-      {
-        legacy: 'MarkdownSurface, MermaidDiagram, TextHighlighter, StepCard, PlatformMark',
-        modern: 'доменные components поверх Fluent primitives',
-        status: 'legacy',
-        note: 'Их не следует выдавать за базовые UI-компоненты: это контентные или брендовые паттерны.',
+        component: 'MarkdownSurface, MermaidDiagram, TextHighlighter, StepCard, PlatformMark',
+        contract: 'контентные и брендовые patterns',
+        status: 'domain',
+        note: 'Это доменные поверхности поверх глобальной темы, а не базовые контролы.',
       },
     ],
   },
@@ -264,40 +210,40 @@ export const ComponentRelationshipMap = () => (
   <section className={styles.map} id="comparison-map" aria-labelledby="comparison-map-title">
     <div className={styles.mapHeading}>
       <div>
-        <h3 id="comparison-map-title">Карта соответствий всех глобальных компонентов</h3>
+        <h3 id="comparison-map-title">Карта контрактов всех глобальных компонентов</h3>
         <p>
-          Это не список «всё уже мигрировано». Он показывает, где есть прямая замена, где нужен Fluent-composition,
-          какой код остаётся мостом и какие функции честно остаются legacy.
+          Карта фиксирует канонический источник, уровень готовности и случаи, где компонент собирается
+          композицией или остаётся доменным паттерном.
         </p>
       </div>
-      <div className={styles.legend} aria-label="Статусы соответствий">
-        {(Object.keys(statusMeta) as MappingStatus[]).map((status) => (
-          <AppStatusBadge key={status} tone={statusMeta[status].tone}>{statusMeta[status].label}</AppStatusBadge>
+      <div className={styles.legend} aria-label="Статусы контрактов">
+        {(Object.keys(statusMeta) as ContractStatus[]).map((status) => (
+          <Badge key={status} variant={statusMeta[status].variant}>{statusMeta[status].label}</Badge>
         ))}
       </div>
     </div>
 
     <div className={styles.groups}>
-      {mappingGroups.map((group) => (
+      {contractGroups.map((group) => (
         <section className={styles.group} key={group.title}>
           <header className={styles.groupHeading}>
             <h4>{group.title}</h4>
-            <code>{group.legacySource}</code>
+            <code>{group.source}</code>
           </header>
           <div className={styles.columnLabels} aria-hidden="true">
-            <span>Legacy API</span>
-            <span>Новый вариант</span>
+            <span>Компонент</span>
+            <span>Канонический контракт</span>
             <span>Статус и решение</span>
           </div>
           <dl className={styles.rows}>
             {group.items.map((item) => {
               const meta = statusMeta[item.status];
               return (
-                <div className={styles.row} key={item.legacy}>
-                  <dt data-label="Legacy API"><code>{item.legacy}</code></dt>
-                  <dd data-label="Новый вариант"><code>{item.modern}</code></dd>
+                <div className={styles.row} key={item.component}>
+                  <dt data-label="Компонент"><code>{item.component}</code></dt>
+                  <dd data-label="Канонический контракт"><code>{item.contract}</code></dd>
                   <dd className={styles.resolution} data-label="Статус и решение">
-                    <AppStatusBadge tone={meta.tone}>{meta.label}</AppStatusBadge>
+                    <Badge variant={meta.variant}>{meta.label}</Badge>
                     <span>{item.note}</span>
                   </dd>
                 </div>

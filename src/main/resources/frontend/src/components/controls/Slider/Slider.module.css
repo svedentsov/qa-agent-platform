@@ -1,0 +1,138 @@
+.field {
+  display: flex;
+  min-inline-size: 0;
+  inline-size: 100%;
+  flex-direction: column;
+  color: hsl(var(--foreground));
+}
+
+.label {
+  display: flex;
+  min-inline-size: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.labelText,
+.hint,
+.error {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.requiredIndicator {
+  margin-inline-start: 4px;
+  color: hsl(var(--destructive));
+}
+
+.value,
+.limits {
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.value {
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.slider {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 32px;
+  margin: 4px 0 0;
+  padding: 0;
+  background: transparent;
+  accent-color: hsl(var(--primary));
+  color-scheme: light dark;
+  cursor: pointer;
+  transition: opacity 160ms ease-out;
+}
+
+.slider:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.field[data-invalid='true'] .slider {
+  accent-color: hsl(var(--destructive));
+  outline: 1px solid hsl(var(--destructive));
+  outline-offset: 1px;
+}
+
+.field[data-invalid='true'] .slider:focus-visible {
+  outline: 2px solid hsl(var(--destructive));
+  outline-offset: 2px;
+}
+
+.field[data-disabled='true'] .label,
+.field[data-disabled='true'] .limits,
+.field[data-disabled='true'] .hint {
+  opacity: 0.65;
+}
+
+.limits {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: -2px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.hint,
+.error {
+  max-inline-size: 70ch;
+  margin-block-start: 6px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.hint {
+  color: hsl(var(--muted-foreground));
+}
+
+.error {
+  color: color-mix(in srgb, hsl(var(--destructive)) 72%, hsl(var(--foreground)));
+}
+
+@media (max-width: 767px) {
+  .slider {
+    min-block-size: 44px;
+  }
+
+  .label,
+  .value {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slider {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .slider:focus-visible,
+  .field[data-invalid='true'] .slider,
+  .field[data-invalid='true'] .slider:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .error {
+    color: CanvasText;
+  }
+}

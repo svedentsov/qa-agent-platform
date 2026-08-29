@@ -4,7 +4,7 @@
   gap: 18px;
   margin-top: 32px;
   padding-top: 28px;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .mapHeading,
@@ -24,21 +24,21 @@
 .mapHeading h3,
 .groupHeading h4 {
   margin: 0;
-  color: var(--colorNeutralForeground1);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
 }
 
 .mapHeading h3 {
-  font-size: var(--fontSizeBase400);
-  line-height: var(--lineHeightBase400);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
 }
 
 .mapHeading p {
   max-width: 82ch;
   margin: 5px 0 0;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase300);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .legend {
@@ -58,24 +58,24 @@
 .group {
   min-width: 0;
   padding: 22px 0;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .group:last-child {
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .groupHeading h4 {
-  font-size: var(--fontSizeBase300);
-  line-height: var(--lineHeightBase300);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .groupHeading code,
 .row code {
   overflow-wrap: anywhere;
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
 }
 
 .columnLabels,
@@ -89,8 +89,8 @@
 .columnLabels {
   margin-top: 14px;
   padding: 0 0 8px;
-  color: var(--colorNeutralForeground3);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
 }
 
 .rows {
@@ -100,7 +100,7 @@
 .row {
   align-items: start;
   padding: 11px 0;
-  border-top: 1px solid var(--colorNeutralStroke2);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .row dt,
@@ -114,9 +114,9 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 8px;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase300);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 @media (max-width: 767px) {
@@ -154,10 +154,10 @@
   .row dd::before {
     display: block;
     margin-bottom: 2px;
-    color: var(--colorNeutralForeground3);
+    color: hsl(var(--muted-foreground));
     content: attr(data-label);
-    font-family: var(--fontFamilyBase);
-    font-size: var(--fontSizeBase100);
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-xs);
   }
 
   .resolution {

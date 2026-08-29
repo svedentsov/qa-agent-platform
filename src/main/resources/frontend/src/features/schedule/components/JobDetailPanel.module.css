@@ -232,7 +232,7 @@
     border-bottom: 1px solid hsl(var(--border-subtle));
 }
 
-.tabList :global(.fui-TabList) {
+.tabList :global([role='tablist']) {
     min-width: max-content;
 }
 

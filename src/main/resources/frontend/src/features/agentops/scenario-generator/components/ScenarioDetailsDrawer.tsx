@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Button, Field, Textarea } from '@fluentui/react-components';
 import {
   Archive,
   CheckCircle2,
@@ -9,7 +8,8 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { Button, Drawer, Field, Textarea } from '../../../../components';
+import { confirmAction } from '../../../../components/confirmation/confirmAction';
 import { GeneratedScenarioDetails, GeneratedScenarioSimilarity } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -54,20 +54,24 @@ export function ScenarioDetailsDrawer({
   }
 
   return (
-    <AppDetailsDrawer
-      open={open}
-      onOpenChange={(nextOpen) => !nextOpen && onClose()}
+    <Drawer
+      isOpen={open}
+      onClose={onClose}
       title={scenario?.title ?? 'Детали сценария'}
-      ariaLabel="Детали сценария"
-      size="large"
-      actions={scenario && !loading && !error ? (
+      width="760px"
+      beforeClose={() => !reviewComment.trim() || confirmAction({
+        title: 'Закрыть панель?',
+        message: 'Несохранённый комментарий будет удалён.',
+        confirmLabel: 'Закрыть',
+        tone: 'warning',
+      })}
+      footer={scenario && !loading && !error ? (
         <div className={styles.drawerFooter}>
           <Field label="Комментарий ревью" className={styles.reviewCommentField}>
             <Textarea
               value={reviewComment}
               placeholder="Например: утверждено после проверки PII и источников"
-              onChange={(_, data) => setReviewComment(data.value)}
-              resize="vertical"
+              onChange={(event) => setReviewComment(event.currentTarget.value)}
             />
           </Field>
           <Button appearance="secondary" icon={<CheckCircle2 size={15} />} onClick={() => onStatus(scenario.id, 'approved', 'approved', reviewComment.trim() || undefined)}>
@@ -207,7 +211,7 @@ export function ScenarioDetailsDrawer({
 
           </>
         )}
-    </AppDetailsDrawer>
+    </Drawer>
   );
 }
 

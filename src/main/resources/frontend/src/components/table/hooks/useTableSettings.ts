@@ -9,10 +9,12 @@ const cloneColumns = <T,>(columns: ColumnDef<T>[]): ColumnDef<T>[] => (
 
 type UseTableSettingsOptions = {
   columnOrderRevision?: number;
+  columnVisibilityRevision?: number;
 };
 
 type StoredTableSettings<T> = TableSettings<T> & {
   columnOrderRevision?: number;
+  columnVisibilityRevision?: number;
 };
 
 export function useTableSettings<T>(
@@ -21,7 +23,7 @@ export function useTableSettings<T>(
   options: UseTableSettingsOptions = {},
 ) {
   const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
-  const { columnOrderRevision } = options;
+  const { columnOrderRevision, columnVisibilityRevision } = options;
 
   const [settings, setSettings] = useState<TableSettings<T>>(() => ({
     columns: cloneColumns(defaultColumns),
@@ -35,6 +37,9 @@ export function useTableSettings<T>(
         const parsed = JSON.parse(stored) as StoredTableSettings<T>;
         const shouldAdoptDefaultOrder = columnOrderRevision !== undefined
           && parsed.columnOrderRevision !== columnOrderRevision;
+        const shouldAdoptDefaultVisibility = columnVisibilityRevision
+          !== undefined
+          && parsed.columnVisibilityRevision !== columnVisibilityRevision;
         // Merge с дефолтными значениями, чтобы новые свойства (например, align) применялись
         // Приоритет: дефолтные значения для новых свойств, сохранённые для пользовательских настроек
         const mergedColumns = defaultColumns.map(defaultCol => {
@@ -42,7 +47,9 @@ export function useTableSettings<T>(
           if (storedCol) {
             return {
               ...defaultCol,
-              visible: storedCol.visible,
+              visible: shouldAdoptDefaultVisibility
+                ? defaultCol.visible
+                : storedCol.visible,
               order: shouldAdoptDefaultOrder
                 ? defaultCol.order
                 : storedCol.order,
@@ -56,7 +63,12 @@ export function useTableSettings<T>(
       console.error('Не удалось загрузить настройки таблицы:', e);
     }
     setIsLoaded(true);
-  }, [columnOrderRevision, defaultColumns, storageKey]);
+  }, [
+    columnOrderRevision,
+    columnVisibilityRevision,
+    defaultColumns,
+    storageKey,
+  ]);
 
   useEffect(() => {
     if (isLoaded) {
@@ -66,13 +78,22 @@ export function useTableSettings<T>(
           ...(columnOrderRevision === undefined
             ? {}
             : { columnOrderRevision }),
+          ...(columnVisibilityRevision === undefined
+            ? {}
+            : { columnVisibilityRevision }),
         };
         localStorage.setItem(storageKey, JSON.stringify(persistedSettings));
       } catch (e) {
         console.error('Не удалось сохранить настройки таблицы:', e);
       }
     }
-  }, [columnOrderRevision, settings, storageKey, isLoaded]);
+  }, [
+    columnOrderRevision,
+    columnVisibilityRevision,
+    settings,
+    storageKey,
+    isLoaded,
+  ]);
 
   const toggleColumnVisibility = useCallback((key: string) => {
     setSettings(prev => ({

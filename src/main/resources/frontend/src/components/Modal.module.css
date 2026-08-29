@@ -3,7 +3,6 @@
     inset: 0;
     z-index: 11000;
     background-color: hsla(var(--background), 0.8);
-    backdrop-filter: blur(4px);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -16,7 +15,7 @@
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    width: 90vw;
+    width: min(960px, calc(100vw - 32px));
     max-width: 960px;
     max-height: 90vh;
     display: flex;
@@ -39,6 +38,8 @@
     font-size: 1.125rem;
     font-weight: 600;
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .closeButton {
@@ -54,9 +55,20 @@
     transition: background-color 0.2s, color 0.2s;
 }
 
+.closeButton > svg {
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+    flex-shrink: 0;
+}
+
 .closeButton:hover {
     background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
+}
+
+.closeButton:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
 }
 
 .modalBody {
@@ -94,5 +106,33 @@
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 767px) {
+    .modalContent {
+        width: calc(100vw - 32px);
+        max-height: calc(100dvh - 32px);
+    }
+
+    .modalHeader,
+    .modalFooter {
+        padding-inline: 1rem;
+    }
+
+    .modalBody {
+        padding: 1rem;
+    }
+
+    .closeButton {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .overlay,
+    .modalContent {
+        animation: none;
     }
 }

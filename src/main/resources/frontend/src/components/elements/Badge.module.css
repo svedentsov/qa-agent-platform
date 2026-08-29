@@ -4,21 +4,96 @@
    ============================================ */
 
 .badge {
+  /*
+   * CertiK-style semantic badge treatment: the foreground tone is reused as
+   * a 20% tint so every variant keeps one clear colour identity.
+   */
+  --badge-tone: hsl(var(--secondary-foreground));
+  --badge-background: color-mix(in srgb, var(--badge-tone) 20%, transparent);
+  --badge-foreground: var(--badge-tone);
+
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  border-radius: var(--radius);
-  font-weight: 500;
-  color: white;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: var(--badge-background);
+  color: var(--badge-foreground);
+  font-weight: var(--font-weight-medium, 500);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge[data-variant='primary'] {
+  --badge-tone: color-mix(in srgb, hsl(var(--primary)) 78%, hsl(var(--foreground)));
+}
+
+.badge[data-variant='info'] {
+  --badge-tone: color-mix(in srgb, hsl(var(--info)) 74%, hsl(var(--foreground)));
+}
+
+.badge[data-variant='success'] {
+  --badge-tone: color-mix(in srgb, hsl(var(--success)) 68%, hsl(var(--foreground)));
+}
+
+.badge[data-variant='warning'] {
+  --badge-tone: color-mix(in srgb, hsl(var(--warning)) 42%, hsl(var(--foreground)));
+}
+
+.badge[data-variant='danger'] {
+  --badge-tone: color-mix(in srgb, hsl(var(--destructive)) 68%, hsl(var(--foreground)));
+}
+
+.badge[data-variant='neutral'] {
+  --badge-tone: color-mix(
+    in srgb,
+    hsl(var(--muted-foreground)) 80%,
+    hsl(var(--foreground))
+  );
+}
+
+.badge[data-custom-color='true'] {
+  --badge-background: var(--badge-custom-background);
+}
+
+.badge[data-custom-foreground='dark'] {
+  --badge-foreground: hsl(var(--foreground));
+}
+
+:global(:root[data-color-mode='dark']) .badge[data-custom-foreground='dark'] {
+  --badge-foreground: hsl(var(--primary-foreground));
+}
+
+.badge[data-custom-foreground='light'] {
+  --badge-foreground: hsl(var(--destructive-foreground));
 }
 
 .sm {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  height: 20px;
+  min-height: 20px;
+  padding: 1px 4px;
+  font-size: var(--font-size-xs, 0.75rem);
+  line-height: 18px;
 }
 
 .md {
-  padding: 0.375rem 0.75rem;
-  font-size: 0.875rem;
+  height: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: var(--font-size-sm, 0.875rem);
+  line-height: 20px;
+}
+
+@media (forced-colors: active) {
+  .badge {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
 }

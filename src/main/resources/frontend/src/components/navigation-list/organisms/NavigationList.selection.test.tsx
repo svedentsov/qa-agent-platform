@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationList } from './NavigationList';
 import type { NavigationListProps } from './NavigationList';
@@ -18,13 +19,14 @@ const items: NavigationListEntry[] = [
 ];
 
 const getNavigationItem = (title: string) => {
-  const item = screen.getByText(title).closest('[role="button"]');
-  expect(item).not.toBeNull();
-  return item as HTMLElement;
+  return screen.getByRole('button', {
+    name: accessibleName => accessibleName === title || accessibleName.startsWith(`${title}.`),
+  });
 };
 
 const getNavigationTitles = () => (
-  screen.getAllByRole('button').map((item) => item.textContent ?? '')
+  screen.getAllByRole('button', { name: /^Item \d\./ })
+    .map(item => item.getAttribute('aria-label')?.split('.')[0] ?? '')
 );
 
 const renderNavigationList = (props: Partial<NavigationListProps> = {}) => {
@@ -80,10 +82,10 @@ describe('NavigationList selection', () => {
     fireEvent.keyUp(window, { key: 'Shift' });
 
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(firstItem.getAttribute('data-selected')).toBeNull();
-    expect(secondItem.getAttribute('data-selected')).toBe('true');
-    expect(thirdItem.getAttribute('data-selected')).toBe('true');
-    expect(fourthItem.getAttribute('data-selected')).toBe('true');
+    expect(firstItem.getAttribute('aria-pressed')).toBeNull();
+    expect(secondItem.getAttribute('aria-pressed')).toBe('true');
+    expect(thirdItem.getAttribute('aria-pressed')).toBe('true');
+    expect(fourthItem.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('keeps a regular left click as item navigation', () => {
@@ -98,12 +100,13 @@ describe('NavigationList selection', () => {
 
   it.each(['Enter', ' '])(
     'navigates a focused item with the %s key',
-    (key) => {
+    async (key) => {
       const { onNavigate } = renderNavigationList();
       const firstItem = getNavigationItem('Item 1');
+      const user = userEvent.setup();
 
       firstItem.focus();
-      fireEvent.keyDown(firstItem, { key });
+      await user.keyboard(key === 'Enter' ? '{Enter}' : ' ');
 
       expect(onNavigate).toHaveBeenCalledWith('item-1');
     },
@@ -139,7 +142,7 @@ describe('NavigationList selection', () => {
       />
     );
 
-    expect(getNavigationTitles()).toEqual(['Item 1One', 'Item 2Two', 'Item 3Three', 'Item 4Four']);
+    expect(getNavigationTitles()).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4']);
 
     rerender(
       <NavigationList
@@ -153,7 +156,18 @@ describe('NavigationList selection', () => {
       />
     );
 
-    expect(getNavigationTitles()).toEqual(['Item 3Three', 'Item 1One', 'Item 4Four', 'Item 2Two']);
+    expect(getNavigationTitles()).toEqual(['Item 3', 'Item 1', 'Item 4', 'Item 2']);
+  });
+
+  it('keeps row actions as siblings of the navigation target', () => {
+    renderNavigationList();
+    const firstItem = getNavigationItem('Item 1');
+    const row = firstItem.closest('[data-navigation-list-item="true"]');
+
+    expect(row).not.toBeNull();
+    expect(firstItem.querySelector('button, a, input, select, textarea')).toBeNull();
+    expect(row?.querySelector('button[aria-label="Действия"]')).not.toBeNull();
+    expect(firstItem.contains(row?.querySelector('button[aria-label="Действия"]') ?? null)).toBe(false);
   });
 
   it('deletes the selected group from a selected item delete menu', () => {

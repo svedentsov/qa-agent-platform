@@ -1,0 +1,231 @@
+.dataGridShell {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.dataGrid {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  color: hsl(var(--card-foreground));
+  font-size: var(--font-size-sm);
+}
+
+.dataGridFill {
+  table-layout: fixed;
+}
+
+.dataGrid th,
+.dataGrid td {
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.dataGrid th {
+  background: hsl(var(--surface-subtle));
+  color: hsl(var(--foreground-subtle));
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.dataGrid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.interactiveRow {
+  cursor: pointer;
+}
+
+.interactiveRow:hover,
+.interactiveRow:focus-visible {
+  background: hsl(var(--accent));
+  outline: none;
+}
+
+.interactiveRow:focus-visible {
+  box-shadow: inset 0 0 0 var(--focus-ring-width) hsl(var(--focus-ring));
+}
+
+.sortButton {
+  width: 100%;
+  min-height: var(--control-touch-size);
+  justify-content: flex-start;
+  padding-inline: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.selectionCell {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  text-align: center;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding-block: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.filterBar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--density-gap);
+  padding: var(--density-gap);
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.filterContent {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 32rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--density-gap);
+}
+
+.filterActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.filterMeta {
+  width: 100%;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.pageHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem var(--app-page-header-padding-inline);
+}
+
+.pageHeading {
+  min-width: 0;
+}
+
+.pageTitle {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.pageDescription,
+.pageMeta {
+  margin: 0.25rem 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.pageMeta {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pageActions,
+.drawerHeaderActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dialogBody,
+.drawerBody {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .responsiveCards {
+    min-width: 0;
+  }
+
+  .responsiveCards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .responsiveCards tbody,
+  .responsiveCards tr,
+  .responsiveCards td {
+    display: block;
+    width: 100%;
+  }
+
+  .responsiveCards tr {
+    padding: 0.5rem;
+    border-bottom: 1px solid hsl(var(--border-subtle));
+  }
+
+  .responsiveCards td {
+    display: grid;
+    grid-template-columns: minmax(7rem, 0.8fr) minmax(0, 1.2fr);
+    gap: 0.75rem;
+    border: 0;
+  }
+
+  .responsiveCards td::before {
+    content: attr(data-label);
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .pageHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pageActions {
+    width: 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .dataGridShell,
+  .filterBar {
+    border-color: CanvasText;
+  }
+
+  .interactiveRow:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dataGridShell {
+    scroll-behavior: auto;
+  }
+}

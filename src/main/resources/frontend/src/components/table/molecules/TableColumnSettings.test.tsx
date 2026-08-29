@@ -38,6 +38,7 @@ const defaultColumns: ColumnDef<Row>[] = [
   {
     key: 'owner',
     label: 'Владелец',
+    settingsLabel: 'Ответственный',
     width: '160px',
     sortable: true,
     visible: false,
@@ -85,22 +86,6 @@ const Harness = ({
   );
 };
 
-const dispatchPrimaryPointerEvent = (
-  target: Document | Element,
-  type: 'pointerdown' | 'pointerup',
-) => {
-  const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperties(event, {
-    button: { value: 0 },
-    clientX: { value: 0 },
-    clientY: { value: 0 },
-    isPrimary: { value: true },
-    pointerId: { value: 1 },
-    pointerType: { value: 'mouse' },
-  });
-  fireEvent(target, event);
-};
-
 describe('TableColumnSettings', () => {
   afterEach(cleanup);
 
@@ -114,13 +99,14 @@ describe('TableColumnSettings', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Видимость колонок' });
     expect(dialog.getAttribute('aria-modal')).toBe('false');
+    expect(dialog.querySelector('[style]')).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Закрыть настройки колонок' }),
     );
 
     const lockedCheckbox = screen.getByRole('checkbox', { name: 'Название' }) as HTMLInputElement;
     const statusCheckbox = screen.getByRole('checkbox', { name: 'Статус' }) as HTMLInputElement;
-    const ownerCheckbox = screen.getByRole('checkbox', { name: 'Владелец' }) as HTMLInputElement;
+    const ownerCheckbox = screen.getByRole('checkbox', { name: 'Ответственный' }) as HTMLInputElement;
 
     expect(lockedCheckbox.checked).toBe(true);
     expect(lockedCheckbox.disabled).toBe(true);
@@ -173,9 +159,10 @@ describe('TableColumnSettings', () => {
     expect(screen.queryByRole('dialog', { name: 'Видимость колонок' })).toBeNull();
   });
 
-  it('starts pointer reordering only from the six-dot drag handle', async () => {
+  it('keeps native dragging on the handle and supports keyboard reordering', async () => {
     const user = userEvent.setup();
-    render(<Harness />);
+    const onMoveColumn = vi.fn();
+    render(<Harness onMoveColumn={onMoveColumn} />);
 
     await user.click(screen.getByRole('button', { name: 'Колонки 2/3' }));
 
@@ -186,16 +173,40 @@ describe('TableColumnSettings', () => {
     expect(statusLabel).toBeTruthy();
     expect(dragHandle).toBeTruthy();
 
-    const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
-    try {
-      dispatchPrimaryPointerEvent(statusLabel!, 'pointerdown');
-      expect(addEventListenerSpy.mock.calls.some(([type]) => type === 'pointermove')).toBe(false);
+    expect(statusLabel?.getAttribute('draggable')).toBeNull();
+    expect(dragHandle?.getAttribute('draggable')).toBe('true');
+    expect(dragHandle?.getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown');
 
-      dispatchPrimaryPointerEvent(dragHandle!, 'pointerdown');
-      expect(addEventListenerSpy.mock.calls.some(([type]) => type === 'pointermove')).toBe(true);
-      dispatchPrimaryPointerEvent(document, 'pointerup');
-    } finally {
-      addEventListenerSpy.mockRestore();
-    }
+    fireEvent.keyDown(dragHandle!, { key: 'ArrowDown' });
+    expect(onMoveColumn).toHaveBeenCalledWith('status', 'down');
+  });
+
+  it('uses the settings label without changing the table column label', async () => {
+    const user = userEvent.setup();
+    const rowColumn: ColumnDef<Row> = {
+      key: 'rowNumber',
+      label: 'Строка',
+      settingsLabel: 'Номер строки',
+      width: '96px',
+      sortable: true,
+      visible: true,
+      order: 0,
+    };
+
+    render(
+      <TableColumnSettings
+        columns={[rowColumn]}
+        onToggleVisibility={vi.fn()}
+        onMoveColumn={vi.fn()}
+        onReset={vi.fn()}
+        trigger={<button type="button">Колонки</button>}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Колонки' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Номер строки' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Строка' })).toBeNull();
+    expect(rowColumn.label).toBe('Строка');
   });
 });

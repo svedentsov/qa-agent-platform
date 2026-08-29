@@ -1,48 +1,24 @@
 import { useState, type ReactNode } from 'react';
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  Button,
-  Checkbox,
-  Field,
-  Input,
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-  SearchBox,
-  Tab,
-  TabList,
-  ToggleButton,
-} from '@fluentui/react-components';
-import { Add20Regular, Open20Regular, Search20Regular } from '@fluentui/react-icons';
-import { AppDialog, AppStatusBadge } from '../../components/fluent';
-import {
-  Badge as LegacyBadge,
-  Button as LegacyButton,
-  Checkbox as LegacyCheckbox,
-  Input as LegacyInput,
-} from '../../components/elements';
-import { FormField } from '../../components/FormFields';
-import { SearchInput as LegacySearchInput } from '../../components/SearchInput';
+import { ExternalLink, Plus } from 'lucide-react';
+import { Badge, Button, Checkbox, Input } from '../../components/elements';
+import { Field } from '../../components/FormFields';
+import { SearchInput } from '../../components/SearchInput';
 import { Tabs } from '../../components/Tabs';
 import { ToggleGroup } from '../../components/toggle-group';
 import { CollapsibleSection } from '../../components/containers';
-import { Modal as LegacyModal } from '../../components/Modal';
+import { Modal } from '../../components/Modal';
 import { DropdownMenu } from '../../components/menu';
+import { Tooltip } from '../../components/Tooltip';
 import styles from './ComponentComparisonBoard.module.css';
 
-type ComparisonRowProps = {
+type SpecimenRowProps = {
   title: string;
   description: string;
   children: ReactNode;
 };
 
-type ComparisonCardProps = {
-  layer: 'fluent' | 'legacy';
+type SpecimenCardProps = {
+  contract: 'base' | 'composed';
   title: string;
   source: string;
   description: string;
@@ -55,7 +31,7 @@ const comparisonTabs = [
   { id: 'history', label: 'История' },
 ];
 
-const ComparisonRow = ({ title, description, children }: ComparisonRowProps) => (
+const SpecimenRow = ({ title, description, children }: SpecimenRowProps) => (
   <section className={styles.comparisonRow}>
     <div className={styles.rowIntro}>
       <h3>{title}</h3>
@@ -65,303 +41,263 @@ const ComparisonRow = ({ title, description, children }: ComparisonRowProps) => 
   </section>
 );
 
-const ComparisonCard = ({ layer, title, source, description, children }: ComparisonCardProps) => {
-  const isFluent = layer === 'fluent';
+const SpecimenCard = ({ contract, title, source, description, children }: SpecimenCardProps) => (
+  <article
+    className={styles.comparisonCard}
+    data-contract={contract}
+    aria-label={`${contract === 'base' ? 'Базовый' : 'Составной'} контракт: ${title}`}
+  >
+    <header className={styles.cardHeader}>
+      <div>
+        <h4>{title}</h4>
+        <p>{description}</p>
+      </div>
+      <span className={styles.layerTag}>{contract === 'base' ? 'Базовый' : 'Составной'}</span>
+    </header>
+    <code className={styles.sourcePath}>{source}</code>
+    <div className={styles.samples}>{children}</div>
+  </article>
+);
 
-  return (
-    <article
-      className={styles.comparisonCard}
-      data-layer={layer}
-      aria-label={`${isFluent ? 'Fluent' : 'Legacy'}: ${title}`}
-    >
-      <header className={styles.cardHeader}>
-        <div>
-          <h4>{title}</h4>
-          <p>{description}</p>
-        </div>
-        <span className={styles.layerTag}>{isFluent ? 'Рекомендуется' : 'Поддерживается'}</span>
-      </header>
-      <code className={styles.sourcePath}>{source}</code>
-      <div className={styles.samples}>{children}</div>
-    </article>
-  );
-};
-
+/** Live specimens for the canonical global UI layer. */
 export const ComponentComparisonBoard = () => {
-  const [fluentSearch, setFluentSearch] = useState('');
-  const [legacySearch, setLegacySearch] = useState('');
-  const [fluentTab, setFluentTab] = useState('overview');
-  const [legacyTab, setLegacyTab] = useState('overview');
-  const [fluentView, setFluentView] = useState<'list' | 'grid'>('list');
-  const [legacyView, setLegacyView] = useState('list');
-  const [isLegacyDisclosureOpen, setIsLegacyDisclosureOpen] = useState(true);
-  const [activeOverlay, setActiveOverlay] = useState<'fluent' | 'legacy' | null>(null);
+  const [baseSearch, setBaseSearch] = useState('');
+  const [composedSearch, setComposedSearch] = useState('');
+  const [baseTab, setBaseTab] = useState('overview');
+  const [composedTab, setComposedTab] = useState('overview');
+  const [baseView, setBaseView] = useState('list');
+  const [composedView, setComposedView] = useState('list');
+  const [isDisclosureOpen, setIsDisclosureOpen] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [menuFeedback, setMenuFeedback] = useState('');
 
   return (
-    <section className={styles.board} aria-label="Сравнение Fluent и legacy-компонентов">
+    <section className={styles.board} aria-label="Каталог базовых и составных компонентов">
       <div className={styles.columnHeaders} aria-hidden="true">
-        <div data-layer="fluent">
-          <span>Fluent</span>
-          <strong>Рекомендуемый слой для новых экранов</strong>
+        <div data-contract="base">
+          <span>Базовый контракт</span>
+          <strong>Самостоятельные элементы управления</strong>
         </div>
-        <div data-layer="legacy">
-          <span>Legacy</span>
-          <strong>Поддерживаемый слой совместимости</strong>
+        <div data-contract="composed">
+          <span>Составной контракт</span>
+          <strong>Проверенные продуктовые комбинации</strong>
         </div>
       </div>
 
-      <ComparisonRow
+      <SpecimenRow
         title="Действия и поля"
-        description="Одинаковая задача показана рядом: действие, обязательное поле и переключатель состояния."
+        description="Кнопки, обязательное поле и переключатель используют нативную семантику и общий focus ring."
       >
-        <ComparisonCard
-          layer="fluent"
-          title="Fluent primitives"
-          source="@fluentui/react-components"
-          description="Стандартный контракт для новых рабочих поверхностей."
+        <SpecimenCard
+          contract="base"
+          title="Button + Input + Checkbox"
+          source="components/elements"
+          description="Минимальные строительные блоки для компактных форм."
         >
           <div className={styles.actionRow}>
-            <Button appearance="primary" icon={<Add20Regular />}>Создать</Button>
-            <Button appearance="secondary">Сохранить</Button>
+            <Button variant="primary" icon={<Plus size={16} aria-hidden="true" />}>Создать</Button>
+            <Button variant="secondary">Сохранить</Button>
           </div>
-          <Field label="Название агента" required>
-            <Input aria-label="Fluent: название агента" defaultValue="Анализатор регрессий" />
+          <Input aria-label="Базовый контракт: название агента" defaultValue="Анализатор регрессий" />
+          <Checkbox defaultChecked>Агент активен</Checkbox>
+        </SpecimenCard>
+
+        <SpecimenCard
+          contract="composed"
+          title="Field + elements"
+          source="components/FormFields · components/elements"
+          description="Field связывает подпись, обязательность, подсказку и ошибку с контролом."
+        >
+          <div className={styles.actionRow}>
+            <Button variant="primary">Создать</Button>
+            <Tooltip content="Черновик можно продолжить позже" inline>
+              <Button variant="outline">Сохранить черновик</Button>
+            </Tooltip>
+          </div>
+          <Field label="Название агента" required hint="Название отображается в каталоге.">
+            <Input aria-label="Составной контракт: название агента" defaultValue="Анализатор регрессий" />
           </Field>
-          <Checkbox label="Агент активен" defaultChecked />
-        </ComparisonCard>
+          <Checkbox defaultChecked description="Состояние можно изменить после создания.">Агент активен</Checkbox>
+        </SpecimenCard>
+      </SpecimenRow>
 
-        <ComparisonCard
-          layer="legacy"
-          title="elements + FormField"
-          source="components/elements · FormFields"
-          description="Совместимый API прежнего UI-слоя."
-        >
-          <div className={styles.actionRow}>
-            <LegacyButton>Создать</LegacyButton>
-            <LegacyButton variant="secondary">Сохранить</LegacyButton>
-          </div>
-          <FormField label="Название агента" required>
-            <LegacyInput aria-label="Legacy: название агента" defaultValue="Анализатор регрессий" />
-          </FormField>
-          <LegacyCheckbox defaultChecked>Агент активен</LegacyCheckbox>
-        </ComparisonCard>
-      </ComparisonRow>
-
-      <ComparisonRow
+      <SpecimenRow
         title="Статус и навигация"
-        description="Сравните семантический статус и переключение связанного рабочего контекста."
+        description="Два независимых controlled-примера показывают вкладки и переключение представления."
       >
-        <ComparisonCard
-          layer="fluent"
-          title="AppStatusBadge + TabList"
-          source="components/fluent · @fluentui/react-components"
-          description="Единые статусы и доступная навигация в новом слое."
-        >
-          <AppStatusBadge tone="success">Готово</AppStatusBadge>
-          <TabList
-            aria-label="Fluent: навигация сравнения"
-            selectedValue={fluentTab}
-            onTabSelect={(_, data) => setFluentTab(data.value as string)}
-          >
-            {comparisonTabs.map((tab) => <Tab key={tab.id} value={tab.id}>{tab.label}</Tab>)}
-          </TabList>
-          <div className={styles.toggleRow} aria-label="Fluent: переключатель представления">
-            <ToggleButton checked={fluentView === 'list'} onClick={() => setFluentView('list')}>Список</ToggleButton>
-            <ToggleButton checked={fluentView === 'grid'} onClick={() => setFluentView('grid')}>Сетка</ToggleButton>
-          </div>
-          <output className={styles.selectionOutput}>Выбран Fluent-раздел: {comparisonTabs.find((tab) => tab.id === fluentTab)?.label}</output>
-          <p className={styles.patternNote}>
-            <code>NavDrawer / Nav / Tree</code> собираются из Fluent-примитивов: отдельного <code>AppNavigationSidebar</code> пока нет.
-          </p>
-        </ComparisonCard>
-
-        <ComparisonCard
-          layer="legacy"
+        <SpecimenCard
+          contract="base"
           title="Badge + Tabs"
-          source="components/elements · Tabs"
-          description="Предыдущий набор, остающийся доступным существующим экранам."
+          source="components/elements · components/Tabs"
+          description="Статус и секционная навигация без дополнительной оболочки."
         >
-          <LegacyBadge variant="success">Готово</LegacyBadge>
+          <Badge variant="success">Готово</Badge>
           <Tabs
-            ariaLabel="Legacy: навигация сравнения"
+            ariaLabel="Базовый контракт: навигация"
             tabs={comparisonTabs}
-            activeTab={legacyTab}
-            onChange={setLegacyTab}
+            activeTab={baseTab}
+            onChange={setBaseTab}
           />
           <ToggleGroup
-            ariaLabel="Legacy: переключатель представления"
-            options={[
-              { id: 'list', label: 'Список' },
-              { id: 'grid', label: 'Сетка' },
-            ]}
-            activeOption={legacyView}
-            onChange={setLegacyView}
+            ariaLabel="Базовый контракт: переключатель представления"
+            options={[{ id: 'list', label: 'Список' }, { id: 'grid', label: 'Сетка' }]}
+            activeOption={baseView}
+            onChange={setBaseView}
             persistState={false}
             variant="pills"
           />
-          <output className={styles.selectionOutput}>Выбран legacy-раздел: {comparisonTabs.find((tab) => tab.id === legacyTab)?.label}</output>
-          <p className={styles.patternNote}>
-            <code>FilterSidebar</code>, <code>ProjectSidebar</code>, <code>NavigationList</code> и <code>TableOfContents</code> остаются
-            живыми legacy-организмами в полном каталоге ниже.
-          </p>
-        </ComparisonCard>
-      </ComparisonRow>
+          <output className={styles.selectionOutput}>
+            Выбран раздел: {comparisonTabs.find((tab) => tab.id === baseTab)?.label}
+          </output>
+        </SpecimenCard>
 
-      <ComparisonRow
-        title="Структура страницы и раскрываемые блоки"
-        description="У AppPageHeader есть прямая пара PageHeader, а CollapsibleSection переходит на Fluent Accordion."
-      >
-        <ComparisonCard
-          layer="fluent"
-          title="AppPageHeader + Accordion"
-          source="components/fluent/AppPageHeader · @fluentui/react-components"
-          description="Page header показан выше как реальная шапка страницы; здесь — безопасный вложенный паттерн раскрытия."
+        <SpecimenCard
+          contract="composed"
+          title="Tabs + ToggleGroup"
+          source="components/Tabs · components/toggle-group"
+          description="Композиция для рабочего пространства с режимами списка и сетки."
         >
-          <div className={styles.headerMap}>
-            <div>
-              <strong>AppPageHeader</strong>
-              <span>title + description + actions</span>
-            </div>
-            <AppStatusBadge tone="brand">Реальный пример выше</AppStatusBadge>
-          </div>
-          <Accordion collapsible defaultOpenItems={['comparison-disclosure']}>
-            <AccordionItem value="comparison-disclosure">
-              <AccordionHeader>Дополнительные параметры</AccordionHeader>
-              <AccordionPanel>Accordion хранит доступную кнопку, состояние и область раскрытия в одном контракте.</AccordionPanel>
-            </AccordionItem>
-          </Accordion>
-        </ComparisonCard>
+          <Badge variant="info">3 проверки</Badge>
+          <Tabs
+            ariaLabel="Составной контракт: навигация"
+            tabs={comparisonTabs}
+            activeTab={composedTab}
+            onChange={setComposedTab}
+          />
+          <ToggleGroup
+            ariaLabel="Составной контракт: переключатель представления"
+            options={[{ id: 'list', label: 'Список' }, { id: 'grid', label: 'Сетка' }]}
+            activeOption={composedView}
+            onChange={setComposedView}
+            persistState={false}
+            variant="pills"
+          />
+          <output className={styles.selectionOutput}>
+            Выбран раздел: {comparisonTabs.find((tab) => tab.id === composedTab)?.label}
+          </output>
+        </SpecimenCard>
+      </SpecimenRow>
 
-        <ComparisonCard
-          layer="legacy"
-          title="PageHeader + CollapsibleSection"
-          source="components/containers/PageHeader · CollapsibleSection"
-          description="PageHeader и его живой specimen доступны в legacy-каталоге; ниже показан controlled legacy-collapse."
+      <SpecimenRow
+        title="Структура и раскрытие"
+        description="Контейнеры задают иерархию, а CollapsibleSection сохраняет controlled-модель состояния."
+      >
+        <SpecimenCard
+          contract="base"
+          title="PageHeader contract"
+          source="components/containers/PageHeader"
+          description="Заголовок страницы предоставляет title, subtitle и слот действий."
         >
           <div className={styles.headerMap}>
             <div>
               <strong>PageHeader</strong>
               <span>title + subtitle + actions + tabs</span>
             </div>
-            <LegacyBadge variant="neutral">Поддерживается</LegacyBadge>
+            <Badge variant="success">Канонический</Badge>
           </div>
+          <p className={styles.patternNote}>Живой заголовок используется в оболочке этой страницы.</p>
+        </SpecimenCard>
+
+        <SpecimenCard
+          contract="composed"
+          title="CollapsibleSection"
+          source="components/containers/CollapsibleSection"
+          description="Кнопка, состояние и область раскрытия связаны доступным контрактом."
+        >
           <CollapsibleSection
             title="Дополнительные параметры"
-            isOpen={isLegacyDisclosureOpen}
-            onToggle={() => setIsLegacyDisclosureOpen((current) => !current)}
+            isOpen={isDisclosureOpen}
+            onToggle={() => setIsDisclosureOpen((current) => !current)}
           >
-            <p className={styles.collapseCopy}>Состояние раскрытия управляется снаружи через isOpen / onToggle.</p>
+            <p className={styles.collapseCopy}>Состояние раскрытия управляется через isOpen / onToggle.</p>
           </CollapsibleSection>
-        </ComparisonCard>
-      </ComparisonRow>
+        </SpecimenCard>
+      </SpecimenRow>
 
-      <ComparisonRow
+      <SpecimenRow
         title="Поиск и отбор"
-        description="Оба слоя решают один сценарий: найти компонент по имени и увидеть применённый контекст."
+        description="Оба экземпляра независимы: изменение одного не затрагивает соседний контекст."
       >
-        <ComparisonCard
-          layer="fluent"
-          title="SearchBox + AppStatusBadge"
-          source="@fluentui/react-components · components/fluent"
-          description="Новый паттерн поиска с семантической индикацией."
+        <SpecimenCard
+          contract="base"
+          title="SearchInput"
+          source="components/SearchInput"
+          description="Поисковый контрол с очисткой по Escape и возвратом фокуса."
         >
-          <SearchBox
-            aria-label="Fluent: поиск компонентов"
-            contentBefore={<Search20Regular />}
+          <SearchInput
+            aria-label="Базовый контракт: поиск компонентов"
             placeholder="Найти компонент"
-            value={fluentSearch}
-            onChange={(_, data) => setFluentSearch(data.value)}
+            value={baseSearch}
+            onChange={setBaseSearch}
           />
-          <AppStatusBadge tone={fluentSearch ? 'informative' : 'neutral'}>
-            {fluentSearch ? `Поиск: ${fluentSearch}` : 'Без фильтра'}
-          </AppStatusBadge>
-        </ComparisonCard>
+          <Badge variant={baseSearch ? 'primary' : 'neutral'}>
+            {baseSearch ? `Поиск: ${baseSearch}` : 'Без фильтра'}
+          </Badge>
+        </SpecimenCard>
 
-        <ComparisonCard
-          layer="legacy"
+        <SpecimenCard
+          contract="composed"
           title="SearchInput + Badge"
-          source="components/SearchInput · elements"
-          description="Совместимый поисковый контрол прежнего слоя."
+          source="components/SearchInput · components/elements"
+          description="Поиск вместе с видимой индикацией активного фильтра."
         >
-          <LegacySearchInput
-            aria-label="Legacy: поиск компонентов"
+          <SearchInput
+            aria-label="Составной контракт: поиск компонентов"
             placeholder="Найти компонент"
-            value={legacySearch}
-            onChange={setLegacySearch}
+            value={composedSearch}
+            onChange={setComposedSearch}
           />
-          <LegacyBadge variant={legacySearch ? 'primary' : 'neutral'}>
-            {legacySearch ? `Поиск: ${legacySearch}` : 'Без фильтра'}
-          </LegacyBadge>
-        </ComparisonCard>
-      </ComparisonRow>
+          <Badge variant={composedSearch ? 'info' : 'neutral'}>
+            {composedSearch ? `Поиск: ${composedSearch}` : 'Без фильтра'}
+          </Badge>
+        </SpecimenCard>
+      </SpecimenRow>
 
-      <ComparisonRow
+      <SpecimenRow
         title="Меню и модальные действия"
-        description="Оба слоя умеют открыть меню и защитить фокус в диалоге, но новый слой использует декларативные Fluent-примитивы."
+        description="Меню и Modal используют общий portal-root, возврат фокуса и закрытие по Escape."
       >
-        <ComparisonCard
-          layer="fluent"
-          title="Menu + AppDialog"
-          source="@fluentui/react-components · components/fluent/AppDialog"
-          description="Меню и диалог состоят из Fluent primitives; AppDialog задаёт общий контракт продукта."
+        <SpecimenCard
+          contract="base"
+          title="DropdownMenu"
+          source="components/menu"
+          description="Готовый список действий с клавиатурной навигацией."
         >
-          <div className={styles.overlayActionRow}>
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button appearance="secondary" aria-label="Fluent: меню сравнения">Действия</Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  <MenuItem onClick={() => setMenuFeedback('Fluent: выбрано «Открыть».')}>Открыть</MenuItem>
-                  <MenuItem onClick={() => setMenuFeedback('Fluent: выбрано «Архивировать».')}>Архивировать</MenuItem>
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-            <Button appearance="primary" icon={<Open20Regular />} onClick={() => setActiveOverlay('fluent')}>
-              Открыть Fluent dialog
-            </Button>
-          </div>
+          <DropdownMenu
+            triggerLabel="Действия"
+            triggerAriaLabel="Меню примера"
+            items={[
+              { key: 'open', label: 'Открыть', onClick: () => setMenuFeedback('Выбрано «Открыть».') },
+              { key: 'archive', label: 'Архивировать', onClick: () => setMenuFeedback('Выбрано «Архивировать».') },
+            ]}
+          />
           {menuFeedback && <output className={styles.selectionOutput}>{menuFeedback}</output>}
-        </ComparisonCard>
+        </SpecimenCard>
 
-        <ComparisonCard
-          layer="legacy"
-          title="DropdownMenu + Modal"
-          source="components/menu · components/Modal"
-          description="Совместимый menu API и legacy-modal остаются доступны существующим рабочим экранам."
+        <SpecimenCard
+          contract="composed"
+          title="Button + Modal"
+          source="components/elements · components/Modal"
+          description="Декларативный диалог для явного решения пользователя."
         >
-          <div className={styles.overlayActionRow}>
-            <DropdownMenu
-              triggerLabel="Действия"
-              triggerAriaLabel="Legacy: меню сравнения"
-              items={[
-                { key: 'open', label: 'Открыть', onClick: () => setMenuFeedback('Legacy: выбрано «Открыть».') },
-                { key: 'archive', label: 'Архивировать', onClick: () => setMenuFeedback('Legacy: выбрано «Архивировать».') },
-              ]}
-            />
-            <LegacyButton onClick={() => setActiveOverlay('legacy')}>Открыть legacy Modal</LegacyButton>
-          </div>
-          {menuFeedback && <output className={styles.selectionOutput}>{menuFeedback}</output>}
-        </ComparisonCard>
-      </ComparisonRow>
+          <Button
+            variant="primary"
+            icon={<ExternalLink size={16} aria-hidden="true" />}
+            onClick={() => setIsModalOpen(true)}
+          >
+            Открыть Modal
+          </Button>
+        </SpecimenCard>
+      </SpecimenRow>
 
-      <AppDialog
-        open={activeOverlay === 'fluent'}
-        onOpenChange={(open) => setActiveOverlay(open ? 'fluent' : null)}
-        title="Fluent: подтверждение сравнения"
-        actions={<Button appearance="primary" onClick={() => setActiveOverlay(null)}>Готово</Button>}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Подтверждение примера"
+        footer={<Button variant="primary" onClick={() => setIsModalOpen(false)}>Готово</Button>}
       >
-        Это живой AppDialog: состояние открытости передаётся через open / onOpenChange.
-      </AppDialog>
-      <LegacyModal
-        isOpen={activeOverlay === 'legacy'}
-        onClose={() => setActiveOverlay(null)}
-        title="Legacy: подтверждение сравнения"
-        footer={<LegacyButton onClick={() => setActiveOverlay(null)}>Закрыть</LegacyButton>}
-      >
-        Это живой legacy Modal: закрытие управляется через isOpen / onClose.
-      </LegacyModal>
+        Это живой Modal: открытость передаётся через isOpen, закрытие — через onClose.
+      </Modal>
     </section>
   );
 };

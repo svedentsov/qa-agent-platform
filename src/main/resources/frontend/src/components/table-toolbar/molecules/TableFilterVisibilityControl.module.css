@@ -1,0 +1,5 @@
+.control {
+  position: relative;
+  display: inline-flex;
+  overflow: visible;
+}

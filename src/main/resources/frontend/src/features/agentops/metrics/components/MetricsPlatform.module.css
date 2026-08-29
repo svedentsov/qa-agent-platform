@@ -1,0 +1,364 @@
+.metricCard {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 118px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: left;
+}
+
+.metricCardInteractive {
+  cursor: pointer;
+}
+
+.metricCardInteractive:hover {
+  background: hsl(var(--accent));
+  border-color: hsl(var(--border-strong));
+}
+
+.metricCardInteractive:focus-visible,
+.metricTitle:focus-visible {
+  outline: 2px solid hsl(var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.metricCardActive {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 1px hsl(var(--primary));
+}
+
+.metricCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metricTitle {
+  color: hsl(var(--foreground-subtle));
+}
+
+.metricValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 34px;
+}
+
+.metricValue {
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+.metricUnit {
+  color: hsl(var(--muted-foreground));
+}
+
+.metricMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+.metricStateValue {
+  color: hsl(var(--muted-foreground));
+  font-style: normal;
+}
+
+.metricStateError {
+  color: hsl(var(--destructive));
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.deltaGood {
+  color: hsl(var(--success));
+}
+
+.deltaBad {
+  color: hsl(var(--destructive));
+}
+
+.deltaNeutral {
+  color: hsl(var(--muted-foreground));
+}
+
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.freshnessText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.freshnessDot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: hsl(var(--success));
+}
+
+.freshnessStale .freshnessDot {
+  background: hsl(var(--warning));
+}
+
+.freshnessError .freshnessDot,
+.freshnessNoData .freshnessDot {
+  background: hsl(var(--destructive));
+}
+
+.freshnessUnknown .freshnessDot {
+  background: hsl(var(--muted-foreground) / 0.72);
+}
+
+.filterForm {
+  display: contents;
+}
+
+.filterFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 150px);
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  align-items: start;
+}
+
+.filterFields > * {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+}
+
+.filterFields input,
+.filterFields select {
+  width: 100%;
+  min-width: 0;
+}
+
+.filterBar {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+}
+
+.filterBarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filterSummary {
+  display: grid;
+  gap: 2px;
+}
+
+.filterSummary span,
+.appliedFilters {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+}
+
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawerFields {
+  display: grid;
+  gap: 16px;
+}
+
+.section {
+  min-width: 0;
+}
+
+.sectionCard {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+  box-shadow: none;
+}
+
+.sectionHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sectionHeading {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.sectionHeading h2,
+.sectionSubtitle {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sectionSubtitle {
+  color: hsl(var(--muted-foreground));
+}
+
+.sectionActions {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metricNameCell {
+  display: grid;
+  gap: 2px;
+}
+
+.metricCode {
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+.scoreCell {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 128px;
+}
+
+.summaryTabs {
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.summaryList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summaryItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: hsl(var(--secondary));
+}
+
+.summaryItemText {
+  display: grid;
+  gap: 3px;
+}
+
+.chartSummary {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid hsl(var(--primary));
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground-subtle));
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 720px) {
+  .filterFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterFields > * {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .filterActions {
+    width: 100%;
+  }
+
+  .filterBarHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filterActions > * {
+    flex: 1 1 auto;
+  }
+
+  .sectionHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sectionActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metricCard,
+  .freshnessDot {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .metricCardActive,
+  .freshnessDot {
+    forced-color-adjust: auto;
+  }
+}

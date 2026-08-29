@@ -1,23 +1,15 @@
 import { useMemo } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
+import { Field, SearchInput } from '../../../components';
+import { Button, Select } from '../../../components/elements';
+import { DropdownMenu } from '../../../components/menu';
 import {
-    Button,
-    Field,
-    Menu,
-    MenuItem,
-    MenuList,
-    MenuPopover,
-    MenuTrigger,
-    SearchBox,
-    Select,
-} from '@fluentui/react-components';
-import { Dismiss20Regular, MoreHorizontal20Regular, Search20Regular } from '@fluentui/react-icons';
-import {
-    AppDataGrid,
-    AppFilterBar,
-    AppPageState,
-    AppStatusBadge,
-    type AppDataGridColumn,
-} from '../../../components/fluent';
+    ScheduleDataTable,
+    ScheduleFilterBar,
+    SchedulePageState,
+    ScheduleStatusBadge,
+    type ScheduleDataTableColumn,
+} from './ScheduleUi';
 import type {
     FailedScheduledJobRow,
     FailureAction,
@@ -119,30 +111,19 @@ const FailureActionMenu = ({
     onAction,
     label,
 }: FailureActionMenuProps) => (
-    <Menu>
-        <MenuTrigger disableButtonEnhancement>
-            <Button
-                appearance="subtle"
-                icon={<MoreHorizontal20Regular />}
-                aria-label={`Действия для ${label}`}
-                disabled={disabled || actions.length === 0}
-            />
-        </MenuTrigger>
-        <MenuPopover>
-            <MenuList>
-                {actions.map((action) => (
-                    <MenuItem
-                        key={action.id}
-                        disabled={disabled || !action.enabled}
-                        title={action.reason ?? undefined}
-                        onClick={() => onAction(action.id, executionId, scheduledJobId, timeoutMs)}
-                    >
-                        {failureActionLabels[action.id] ?? action.label}
-                    </MenuItem>
-                ))}
-            </MenuList>
-        </MenuPopover>
-    </Menu>
+    <DropdownMenu
+        triggerIcon={<MoreHorizontal size={18} aria-hidden="true" />}
+        triggerAriaLabel={`Действия для ${label}`}
+        disabled={disabled || actions.length === 0}
+        items={actions.map((action) => ({
+            key: action.id,
+            label: action.reason
+                ? `${failureActionLabels[action.id] ?? action.label} — ${action.reason}`
+                : failureActionLabels[action.id] ?? action.label,
+            disabled: disabled || !action.enabled,
+            onClick: () => onAction(action.id, executionId, scheduledJobId, timeoutMs),
+        }))}
+    />
 );
 
 const InfoRow = ({ label, value }: { label: string; value: string }) => (
@@ -179,14 +160,14 @@ const FailureDetailPanel = ({
             {failure && (
                 <Button
                     appearance="subtle"
-                    icon={<Dismiss20Regular />}
+                    icon={<X size={18} aria-hidden="true" />}
                     aria-label="Сбросить выбор сбоя"
                     onClick={onClose}
                 />
             )}
         </div>
         {!failure ? (
-            <AppPageState kind="empty" title="Сбой не выбран" description="Выберите строку сбоя, чтобы увидеть детали." />
+            <SchedulePageState kind="empty" title="Сбой не выбран" description="Выберите строку сбоя, чтобы увидеть детали." />
         ) : (
             <div className={styles.panelContent}>
                 <div className={styles.panelSection}>
@@ -273,7 +254,7 @@ export const ScheduleFailuresView = ({
     onSelectFailure,
     onAction,
 }: ScheduleFailuresViewProps) => {
-    const columns = useMemo<AppDataGridColumn<FailedScheduledJobRow>[]>(() => [
+    const columns = useMemo<ScheduleDataTableColumn<FailedScheduledJobRow>[]>(() => [
         {
             columnId: 'job',
             label: 'Задача',
@@ -297,7 +278,7 @@ export const ScheduleFailuresView = ({
             columnId: 'status',
             label: 'Статус',
             minWidth: 120,
-            renderCell: (row) => <AppStatusBadge tone={failureTone(row)}>{failureStatusLabel(row)}</AppStatusBadge>,
+            renderCell: (row) => <ScheduleStatusBadge tone={failureTone(row)}>{failureStatusLabel(row)}</ScheduleStatusBadge>,
         },
         {
             columnId: 'failureType',
@@ -359,9 +340,9 @@ export const ScheduleFailuresView = ({
         },
     ], [actionPending, onAction]);
 
-    if (isLoading) return <AppPageState kind="loading" title="Загружаем сбои…" />;
+    if (isLoading) return <SchedulePageState kind="loading" title="Загружаем сбои…" />;
     if (isError || !dashboard) {
-        return <AppPageState kind="error" title="Сбои недоступны" description="Проверьте серверный эндпоинт мониторинга сбоев расписаний." />;
+        return <SchedulePageState kind="error" title="Сбои недоступны" description="Проверьте серверный эндпоинт мониторинга сбоев расписаний." />;
     }
 
     const hasFilters = Boolean(query || status || failureType);
@@ -379,7 +360,7 @@ export const ScheduleFailuresView = ({
                 </div>
 
                 <div data-schedule-filter="failures">
-                    <AppFilterBar
+                    <ScheduleFilterBar
                         label="Фильтры сбоев"
                         actions={hasFilters ? (
                             <Button
@@ -395,38 +376,45 @@ export const ScheduleFailuresView = ({
                         ) : undefined}
                     >
                         <Field label="Поиск">
-                            <SearchBox
+                            <SearchInput
                                 value={query}
-                                contentBefore={<Search20Regular />}
                                 placeholder="Задача, ошибка или владелец"
-                                onChange={(_, data) => onQueryChange(data.value)}
+                                onChange={onQueryChange}
                             />
                         </Field>
                         <Field label="Статус">
-                            <Select value={status} onChange={(event) => onStatusChange(event.target.value)}>
-                                <option value="">Все статусы</option>
-                                <option value="FAILED">Сбой</option>
-                                <option value="RUNNING">Зависло</option>
-                                <option value="CANCELLED">Отменено</option>
-                            </Select>
+                            <Select
+                                value={status}
+                                options={[
+                                    { value: '', label: 'Все статусы' },
+                                    { value: 'FAILED', label: 'Сбой' },
+                                    { value: 'RUNNING', label: 'Зависло' },
+                                    { value: 'CANCELLED', label: 'Отменено' },
+                                ]}
+                                onChange={(event) => onStatusChange(event.currentTarget.value)}
+                            />
                         </Field>
                         <Field label="Тип ошибки">
-                            <Select value={failureType} onChange={(event) => onFailureTypeChange(event.target.value)}>
-                                <option value="">Все ошибки</option>
-                                <option value="TIMEOUT">Таймаут</option>
-                                <option value="HANDLER_ERROR">Ошибка обработчика</option>
-                                <option value="SYSTEM_ERROR">Системная ошибка</option>
-                                <option value="CANCELLED">Отмена</option>
-                            </Select>
+                            <Select
+                                value={failureType}
+                                options={[
+                                    { value: '', label: 'Все ошибки' },
+                                    { value: 'TIMEOUT', label: 'Таймаут' },
+                                    { value: 'HANDLER_ERROR', label: 'Ошибка обработчика' },
+                                    { value: 'SYSTEM_ERROR', label: 'Системная ошибка' },
+                                    { value: 'CANCELLED', label: 'Отмена' },
+                                ]}
+                                onChange={(event) => onFailureTypeChange(event.currentTarget.value)}
+                            />
                         </Field>
                         <Field label="Период">
-                            <Select value={window} onChange={(event) => onWindowChange(event.target.value)}>
-                                {scheduleWindowOptions.map((option) => (
-                                    <option key={option.value} value={option.value}>{option.label}</option>
-                                ))}
-                            </Select>
+                            <Select
+                                value={window}
+                                options={scheduleWindowOptions}
+                                onChange={(event) => onWindowChange(event.currentTarget.value)}
+                            />
                         </Field>
-                    </AppFilterBar>
+                    </ScheduleFilterBar>
                 </div>
 
                 <div className={styles.kpiGrid}>
@@ -437,7 +425,7 @@ export const ScheduleFailuresView = ({
                     <div className={styles.panelHeading}>
                         <h3 id="schedule-failures-heading">Сбойные задачи</h3>
                     </div>
-                    <AppDataGrid
+                    <ScheduleDataTable
                         items={dashboard.rows}
                         columns={columns}
                         getRowId={(row) => row.executionId}

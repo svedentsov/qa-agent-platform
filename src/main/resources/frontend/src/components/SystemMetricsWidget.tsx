@@ -13,7 +13,7 @@ const isPrimaryMousePointer = (event: React.PointerEvent<HTMLElement>) => (
 
 interface SystemMetricsWidgetProps {
     inline?: boolean;
-    footerAction?: boolean;
+    headerAction?: boolean;
     collapsed?: boolean;
     floatingPanelPosition?: { top: number; left: number } | null;
     onCollapsedChange?: (isCollapsed: boolean) => void;
@@ -21,7 +21,7 @@ interface SystemMetricsWidgetProps {
 
 const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
     inline = false,
-    footerAction = false,
+    headerAction = false,
     collapsed,
     floatingPanelPosition = null,
     onCollapsedChange,
@@ -84,16 +84,16 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
         onCollapsedChange?.(newValue);
     }, [collapsed, isCollapsed, onCollapsedChange]);
 
-    const stopFooterClickPropagation = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    const stopHeaderClickPropagation = useCallback((event: React.MouseEvent<HTMLElement>) => {
         event.stopPropagation();
     }, []);
 
-    const stopFooterPointerDownPropagation = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const stopHeaderPointerDownPropagation = useCallback((event: React.PointerEvent<HTMLElement>) => {
         event.stopPropagation();
     }, []);
 
     const handleCollapseButtonPointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
-        if (footerAction) {
+        if (headerAction) {
             event.stopPropagation();
         }
 
@@ -103,20 +103,20 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
 
         suppressNextCollapseClickRef.current = true;
         toggleCollapse();
-    }, [footerAction, toggleCollapse]);
+    }, [headerAction, toggleCollapse]);
 
     const clearSuppressedCollapseClick = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
-        if (footerAction) {
+        if (headerAction) {
             event.stopPropagation();
         }
 
         window.setTimeout(() => {
             suppressNextCollapseClickRef.current = false;
         }, 0);
-    }, [footerAction]);
+    }, [headerAction]);
 
     const handleCollapseButtonClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-        if (footerAction) {
+        if (headerAction) {
             event.stopPropagation();
         }
 
@@ -127,14 +127,14 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
         }
 
         toggleCollapse();
-    }, [footerAction, toggleCollapse]);
+    }, [headerAction, toggleCollapse]);
 
     const renderCollapseButton = (hasError: boolean = false) => (
         <div className={styles.collapseButtonContainer}>
             <button 
                 className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
                 data-button-height="auto"
-                data-sidebar-footer-action="metrics-toggle"
+                data-app-header-utility={headerAction ? 'system-metrics' : undefined}
                 onPointerDown={handleCollapseButtonPointerDown}
                 onPointerUp={clearSuppressedCollapseClick}
                 onPointerCancel={clearSuppressedCollapseClick}
@@ -148,8 +148,8 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
         </div>
     );
 
-    const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''} ${footerAction ? styles.footerActionRoot : ''}`;
-    const widgetClassName = `${styles.widget} ${isCollapsed ? styles.widgetHidden : ''} ${inline && footerAction ? styles.floatingWidget : ''}`;
+    const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''} ${headerAction ? styles.headerActionRoot : ''}`;
+    const widgetClassName = `${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`;
     const widgetStyle = floatingPanelPosition ? {
         top: floatingPanelPosition.top,
         left: floatingPanelPosition.left,
@@ -164,8 +164,8 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
                     data-system-metrics-panel="true"
                     style={widgetStyle}
                     aria-hidden={isCollapsed}
-                    onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
-                    onClick={footerAction ? stopFooterClickPropagation : undefined}
+                    onPointerDown={headerAction ? stopHeaderPointerDownPropagation : undefined}
+                    onClick={headerAction ? stopHeaderClickPropagation : undefined}
                 >
                     <div className={styles.error}>Нет данных</div>
                 </div>
@@ -183,8 +183,8 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
                     data-system-metrics-panel="true"
                     style={widgetStyle}
                     aria-hidden="true"
-                    onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
-                    onClick={footerAction ? stopFooterClickPropagation : undefined}
+                    onPointerDown={headerAction ? stopHeaderPointerDownPropagation : undefined}
+                    onClick={headerAction ? stopHeaderClickPropagation : undefined}
                 >
                     <div className={styles.loading}>Загрузка...</div>
                 </div>
@@ -201,8 +201,8 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
                 data-system-metrics-panel="true"
                 style={widgetStyle}
                 aria-hidden={isCollapsed}
-                onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
-                onClick={footerAction ? stopFooterClickPropagation : undefined}
+                onPointerDown={headerAction ? stopHeaderPointerDownPropagation : undefined}
+                onClick={headerAction ? stopHeaderClickPropagation : undefined}
             >
                 <div className={styles.metricRow}>
                     <div className={styles.metricContent}>

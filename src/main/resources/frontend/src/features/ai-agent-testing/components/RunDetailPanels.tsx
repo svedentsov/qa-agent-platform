@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../components';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import {
   Activity,
   Bot,
@@ -56,7 +57,7 @@ export const Panel: React.FC<{
 );
 
 export const JsonBlock: React.FC<{ value: unknown; maxHeight?: number }> = ({ value, maxHeight }) => (
-  <pre className={styles.codeBlock} style={maxHeight ? { maxHeight } : undefined}>
+  <pre className={cspClassName(maxHeight ? { maxHeight } : undefined, styles.codeBlock)}>
     {prettyJson(value)}
   </pre>
 );
@@ -70,7 +71,10 @@ const MetricBar: React.FC<{ label: string; value: string; percent: number; tone?
   <div className={styles.barRow}>
     <span>{label}</span>
     <span className={styles.barTrack}>
-      <span style={{ width: `${Math.max(0, Math.min(100, percent))}%`, background: tone }} />
+      <span className={cspClassName({
+        width: `${Math.max(0, Math.min(100, percent))}%`,
+        background: tone,
+      })} />
     </span>
     <span className={styles.barValue}>{value}</span>
   </div>
@@ -245,7 +249,7 @@ export const ScorecardPanel: React.FC<{
             <span className={`${styles.badge} ${statusTone(criterion.status)}`}>{formatNumber(criterion.score)}</span>
           </div>
           <span className={styles.barTrack}>
-            <span style={{ width: `${Math.max(0, Math.min(100, criterion.score))}%` }} />
+            <span className={cspClassName({ width: `${Math.max(0, Math.min(100, criterion.score))}%` })} />
           </span>
           <span className={styles.criterionMeta}>
             {criterion.explanation}
@@ -259,7 +263,7 @@ export const ScorecardPanel: React.FC<{
 
 export const RiskPanel: React.FC<{ risk: RunRiskDto }> = ({ risk }) => (
   <Panel title="Анализ риска" icon={<ShieldAlert size={16} />}>
-    <div className={styles.breakdownGrid} style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+    <div className={`${styles.breakdownGrid} ${styles.breakdownGridTwoColumns}`}>
       <div className={styles.metricBox}>
         <span>Крупные проблемы</span>
         <strong>{risk.majorIssues}</strong>
@@ -269,7 +273,7 @@ export const RiskPanel: React.FC<{ risk: RunRiskDto }> = ({ risk }) => (
         <strong>{risk.minorIssues}</strong>
       </div>
     </div>
-    <div className={styles.checkList} style={{ marginTop: 12 }}>
+    <div className={`${styles.checkList} ${styles.checkListSpaced}`}>
       {risk.factors.length ? risk.factors.map((factor) => (
         <div key={`${factor.code}-${factor.title}`} className={styles.checkRow}>
           <div className={styles.checkTop}>
@@ -341,7 +345,7 @@ export const RecommendationPanel: React.FC<{ recommendation: RecommendationDto }
           <span className={styles.checkName}>{recommendation.title}</span>
           <Sparkles size={16} />
         </div>
-        <div className={styles.checkSummary} style={{ marginTop: 8 }}>{recommendation.message}</div>
+        <div className={`${styles.checkSummary} ${styles.checkSummarySpaced}`}>{recommendation.message}</div>
       </div>
     </section>
   );
@@ -385,7 +389,7 @@ export const ErrorState: React.FC<{ onBack: () => void; onRetry: () => void }> =
       <TriangleAlert size={22} />
       <h1>Данные прогона недоступны</h1>
       <p>Повторите запрос или вернитесь к истории запусков.</p>
-      <div className={styles.headerActions} style={{ marginTop: 16, justifyContent: 'center' }}>
+      <div className={`${styles.headerActions} ${styles.centeredHeaderActions}`}>
         <Button type="button" className={styles.actionButton} onClick={onBack}>Открыть обзор</Button>
         <Button type="button" className={styles.primaryButton} onClick={onRetry}>Повторить</Button>
       </div>

@@ -31,17 +31,6 @@
     gap: 1.5rem;
 }
 
-.formGroup {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.label {
-    font-weight: 500;
-    font-size: var(--font-size-sm);
-}
-
 .textarea {
     width: 100%;
     min-height: 120px;
@@ -56,25 +45,9 @@
     color: hsl(var(--foreground));
 }
 
-.textarea:focus {
-    outline: none;
-    border-color: hsl(var(--ring));
-}
-
-.submitButton {
-    align-self: flex-end;
-    padding: 0.6rem 1.25rem;
-    border: none;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border-radius: var(--radius);
-    cursor: pointer;
-    font-weight: 500;
-}
-
-.submitButton:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+.textarea:focus-visible {
+    outline: var(--focus-ring-width) solid hsl(var(--focus-ring));
+    outline-offset: var(--focus-ring-offset);
 }
 
 .resultContainer {

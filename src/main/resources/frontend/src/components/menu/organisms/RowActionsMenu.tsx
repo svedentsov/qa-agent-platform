@@ -64,7 +64,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     {
       key: 'edit',
       label: 'Редактировать',
-      icon: <Pencil size={14} />,
+      icon: <Pencil size={16} />,
       onClick: onEdit,
       disabled: editDisabled,
     },
@@ -72,14 +72,14 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
       ? [{
           key: 'clone',
           label: 'Клонировать',
-          icon: <Copy size={14} />,
+          icon: <Copy size={16} />,
           onClick: onClone,
         }]
       : []),
     {
       key: 'delete',
       label: 'Удалить',
-      icon: <Trash2 size={14} />,
+      icon: <Trash2 size={16} />,
       onClick: onDelete,
       variant: 'danger' as const,
       disabled: deleteDisabled,
@@ -117,7 +117,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     <div className={`${styles.rowActionsMenu} ${className || ''}`}>
       <DropdownMenu
         items={menuItems}
-        triggerIcon={<MoreVertical size={14} />}
+        triggerIcon={<MoreVertical size={16} />}
         minWidth={160}
         triggerAriaLabel={triggerAriaLabel}
       />

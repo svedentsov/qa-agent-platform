@@ -922,18 +922,22 @@ describe('ChatInput', () => {
         expect(container.firstElementChild?.className).not.toContain('inputElevated');
     });
 
-    it('shows the character counter near the limit and disables over-limit send', () => {
+    it('accepts messages beyond the legacy limit and enforces the shared safety ceiling', () => {
         renderInput();
 
         const editor = screen.getByRole('textbox');
         const sendButton = screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement;
 
-        setEditorText(editor, 'a'.repeat(3277));
-        expect(screen.getByText('3277/4096')).toBeTruthy();
+        setEditorText(editor, 'a'.repeat(4097));
+        expect(screen.queryByText(/4097\//)).toBeNull();
         expect(sendButton.disabled).toBe(false);
 
-        setEditorText(editor, 'a'.repeat(4097));
-        expect(screen.getByText('4097/4096')).toBeTruthy();
+        setEditorText(editor, 'a'.repeat(52_429));
+        expect(screen.getByText('52429/65536')).toBeTruthy();
+        expect(sendButton.disabled).toBe(false);
+
+        setEditorText(editor, 'a'.repeat(65_537));
+        expect(screen.getByText('65537/65536')).toBeTruthy();
         expect(sendButton.disabled).toBe(true);
     });
     it('shows the composer separator when the editable area needs vertical scrolling', async () => {
@@ -1777,15 +1781,15 @@ describe('ChatInput', () => {
         expect(editor.textContent).toBe('');
     });
 
-    it('shows the limit state after a long plain-text paste', () => {
+    it('shows the limit state only after a paste exceeds the shared safety ceiling', () => {
         renderInput();
 
         const editor = screen.getByRole('textbox');
-        const longText = 'a'.repeat(4097);
+        const longText = 'a'.repeat(65_537);
         const event = pasteIntoEditor(editor, { text: longText });
 
         expect(event.defaultPrevented).toBe(true);
-        expect(screen.getByText('4097/4096')).toBeTruthy();
+        expect(screen.getByText('65537/65536')).toBeTruthy();
         expect(screen.getByText('Сократите запрос')).toBeTruthy();
         expect((screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement).disabled).toBe(true);
     });

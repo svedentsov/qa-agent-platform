@@ -1047,7 +1047,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                 <SearchInput
                   placeholder="Поиск требований..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={setSearchQuery}
                 />
                 <FilterButton
                   tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}

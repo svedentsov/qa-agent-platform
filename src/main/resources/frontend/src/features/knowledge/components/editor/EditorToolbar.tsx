@@ -7,7 +7,16 @@
  * - Контекстная адаптация (определение текущего блока)
  * - Динамическое включение/отключение кнопок
  */
-import React, { FC, useCallback, useState, useRef, useEffect } from 'react';
+import React, {
+    FC,
+    useCallback,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { promptAction } from '@/components/confirmation/confirmAction';
 import { FileCode2 } from 'lucide-react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -21,6 +30,8 @@ import {
     COMMAND_PRIORITY_LOW,
     $createParagraphNode,
     FORMAT_ELEMENT_COMMAND,
+    $setSelection,
+    type RangeSelection,
 } from 'lexical';
 import { $createHeadingNode, $createQuoteNode, $isHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
@@ -112,6 +123,7 @@ const ToolbarButton: FC<{
     return (
         <button
             type="button"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={onClick}
             disabled={disabled}
             title={`${command.label}${command.shortcut ? ` (${command.shortcut})` : ''}`}
@@ -143,14 +155,17 @@ interface DropdownOption {
  */
 const BlockTypeDropdown: FC<{
     onSelect: (type: string) => void;
+    onBeforeOpen: () => void;
     currentBlock: BlockType;
     disabled?: boolean;
-}> = ({ onSelect, currentBlock, disabled }) => {
+}> = ({ onSelect, onBeforeOpen, currentBlock, disabled }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [focusedIndex, setFocusedIndex] = useState(-1);
+    const [menuPosition, setMenuPosition] = useState({ left: 8, top: 8, width: 220 });
     const dropdownRef = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
+    const menuId = useId();
 
     // Группировка опций (только блоки и специальные блоки, без списков)
     const blockOptions: DropdownOption[] = [
@@ -173,7 +188,12 @@ const BlockTypeDropdown: FC<{
     // Закрытие при клике вне dropdown
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+            const target = event.target as Node;
+            if (
+                dropdownRef.current
+                && !dropdownRef.current.contains(target)
+                && !menuRef.current?.contains(target)
+            ) {
                 setIsOpen(false);
                 setFocusedIndex(-1);
             }
@@ -185,6 +205,49 @@ const BlockTypeDropdown: FC<{
 
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [isOpen]);
+
+    useLayoutEffect(() => {
+        if (!isOpen) return undefined;
+
+        const updatePosition = () => {
+            const trigger = buttonRef.current;
+            if (!trigger) return;
+
+            const triggerRect = trigger.getBoundingClientRect();
+            const menuWidth = Math.min(280, Math.max(160, window.innerWidth - 16));
+            const menuHeight = menuRef.current?.offsetHeight ?? 202;
+            const viewportInset = 8;
+            const gap = 4;
+            const left = Math.min(
+                Math.max(triggerRect.left, viewportInset),
+                Math.max(viewportInset, window.innerWidth - menuWidth - viewportInset),
+            );
+            const spaceBelow = window.innerHeight - triggerRect.bottom - viewportInset;
+            const openAbove = spaceBelow < menuHeight + gap
+                && triggerRect.top > spaceBelow;
+            const top = openAbove
+                ? Math.max(viewportInset, triggerRect.top - menuHeight - gap)
+                : Math.min(
+                    triggerRect.bottom + gap,
+                    Math.max(viewportInset, window.innerHeight - menuHeight - viewportInset),
+                );
+
+            setMenuPosition({ left, top, width: menuWidth });
+        };
+        const closeOnScroll = () => {
+            setIsOpen(false);
+            setFocusedIndex(-1);
+        };
+
+        updatePosition();
+        window.addEventListener('resize', updatePosition);
+        document.addEventListener('scroll', closeOnScroll, true);
+
+        return () => {
+            window.removeEventListener('resize', updatePosition);
+            document.removeEventListener('scroll', closeOnScroll, true);
         };
     }, [isOpen]);
 
@@ -264,6 +327,7 @@ const BlockTypeDropdown: FC<{
                 type="button"
                 role="menuitem"
                 tabIndex={isFocused ? 0 : -1}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => handleSelect(option.type)}
                 onMouseEnter={() => setFocusedIndex(index)}
                 className={`${styles.dropdownItem} ${isActive ? styles.active : ''} ${isFocused ? styles.focused : ''}`}
@@ -285,24 +349,41 @@ const BlockTypeDropdown: FC<{
             <button
                 ref={buttonRef}
                 type="button"
+                onMouseDown={(event) => {
+                    event.preventDefault();
+                    if (!disabled && !isOpen) onBeforeOpen();
+                }}
+                onKeyDown={(event) => {
+                    if (
+                        !disabled
+                        && !isOpen
+                        && (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown')
+                    ) {
+                        onBeforeOpen();
+                    }
+                }}
                 onClick={() => !disabled && setIsOpen(!isOpen)}
                 disabled={disabled}
                 className={`${styles.dropdownButton} ${disabled ? styles.disabled : ''}`}
-                aria-haspopup="listbox"
+                aria-haspopup="menu"
                 aria-expanded={isOpen}
+                aria-controls={isOpen ? menuId : undefined}
                 aria-label="Выбрать тип блока"
             >
                 <span className={styles.dropdownButtonText}>{currentLabel}</span>
             </button>
-            {isOpen && (
+            {isOpen && typeof document !== 'undefined' && createPortal(
                 <div 
+                    id={menuId}
                     ref={menuRef}
                     className={styles.dropdownMenu} 
                     role="menu"
                     aria-label="Типы блоков"
+                    style={menuPosition}
                 >
                     {allOptions.map((opt, i) => renderOption(opt, i))}
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );
@@ -311,6 +392,8 @@ const BlockTypeDropdown: FC<{
 /**
  * Свойства для тулбара
  */
+export type EditorToolbarDensity = 'default' | 'compact';
+
 interface EditorToolbarProps {
     /** Конфигурация редактора */
     config?: EditorConfig;
@@ -320,6 +403,12 @@ interface EditorToolbarProps {
     showRaw?: boolean;
     /** Переключение панели raw Markdown */
     onToggleRaw?: () => void;
+    /** Плотность панели для компактных рабочих областей */
+    density?: EditorToolbarDensity;
+    /** Дополнительные прикладные действия */
+    leadingActions?: React.ReactNode;
+    /** Закрепить панель у верхней границы ближайшего scroll-контейнера */
+    sticky?: boolean;
 }
 
 /**
@@ -329,6 +418,9 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     onBlockChange,
     showRaw = false,
     onToggleRaw,
+    density = 'default',
+    leadingActions,
+    sticky = false,
 }) => {
     const [editor] = useLexicalComposerContext();
     
@@ -346,6 +438,7 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     // Состояние для undo/redo
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
+    const blockSelectionRef = useRef<RangeSelection | null>(null);
 
     // Обновление состояния форматирования и контекста
     const updateFormatState = useCallback(() => {
@@ -405,9 +498,21 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
         });
     }, [editor]);
 
+    const preserveBlockSelection = useCallback(() => {
+        editor.getEditorState().read(() => {
+            const selection = $getSelection();
+            blockSelectionRef.current = $isRangeSelection(selection)
+                ? selection.clone()
+                : null;
+        });
+    }, [editor]);
+
     // Установка типа блока (универсальная)
     const handleBlockSelect = useCallback((type: string) => {
         editor.update(() => {
+            if (blockSelectionRef.current) {
+                $setSelection(blockSelectionRef.current);
+            }
             const selection = $getSelection();
             if (!$isRangeSelection(selection)) return;
 
@@ -430,6 +535,7 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
             setCurrentBlock(type as BlockType);
             onBlockChange?.(type as BlockType);
         });
+        blockSelectionRef.current = null;
 
         // Списки обрабатываем через команды
         if (type === 'bullet') {
@@ -499,13 +605,29 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     }, [editor]);
 
     return (
-        <div className={styles.toolbar} role="toolbar" aria-label="Панель форматирования">
+        <div
+            className={styles.toolbar}
+            role="toolbar"
+            aria-label="Панель форматирования"
+            data-density={density}
+            data-sticky={sticky || undefined}
+        >
             {/* Выбор типа блока */}
             <BlockTypeDropdown 
                 onSelect={handleBlockSelect} 
+                onBeforeOpen={preserveBlockSelection}
                 currentBlock={currentBlock}
                 disabled={!hasSelection}
             />
+
+            {leadingActions && (
+                <>
+                    <ToolbarSeparator />
+                    <div className={styles.toolbarActions}>
+                        {leadingActions}
+                    </div>
+                </>
+            )}
 
             <ToolbarSeparator />
 

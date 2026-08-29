@@ -1,11 +1,9 @@
 import React, { FC, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Field, Textarea } from '@fluentui/react-components';
-import toast from 'react-hot-toast';
+import { Button, Field, Modal, PageState, Textarea, platformToast } from '../../../components';
 import { api } from '../../../api';
 import type { AgentRuntimeJsonObject } from '../../../types';
 import type { AgentDefinition, AgentResult } from '../types';
-import { AppDialog } from '../../../components/fluent/AppDialog';
 import { CodeBlock } from '../../chat/components/CodeBlock';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import styles from './AgentTestModal.module.css';
@@ -87,11 +85,11 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
     mutationFn: (variables) => api.testAgent(variables.agentName, variables.args),
     onSuccess: (data) => {
       setResult(data);
-      toast.success(`Агент ${agent?.name} выполнен успешно`);
+      platformToast.success(`Агент ${agent?.name} выполнен успешно`);
     },
     onError: (error: Error) => {
       setResult({ error: error.message });
-      toast.error(`Ошибка: ${error.message}`);
+      platformToast.error(`Ошибка: ${error.message}`);
     },
   });
 
@@ -103,7 +101,7 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
     try {
       parsedArgs = parseAgentRunArguments(args);
     } catch (error) {
-      toast.error(agentRunArgumentsErrorMessage(error));
+      platformToast.error(agentRunArgumentsErrorMessage(error));
       return;
     }
 
@@ -114,15 +112,16 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
   if (!agent) return null;
 
   return (
-    <AppDialog
-        open={isOpen}
-        onOpenChange={(open) => !open && !testMutation.isPending && onClose()}
+    <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        beforeClose={() => !testMutation.isPending}
         title={`Тестирование: ${agent.name}`}
-        width={800}
-        actions={(
+        maxWidth="800px"
+        footer={(
           <>
-            <Button appearance="secondary" onClick={onClose} disabled={testMutation.isPending}>Закрыть</Button>
-            <Button appearance="primary" type="submit" form="agent-test-form" disabled={testMutation.isPending}>
+            <Button variant="secondary" onClick={onClose} disabled={testMutation.isPending}>Закрыть</Button>
+            <Button variant="primary" type="submit" form="agent-test-form" loading={testMutation.isPending}>
               {testMutation.isPending ? 'Выполняем…' : 'Запустить'}
             </Button>
           </>
@@ -140,7 +139,6 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
             value={args}
             onChange={(e) => setArgs(e.target.value)}
             className={`${styles.textarea} customScrollbar`}
-            resize="vertical"
             placeholder='{ "key": "value" }'
             spellCheck={false}
           />
@@ -149,10 +147,10 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
 
       {(result || testMutation.isPending) && (
         <div className={styles.resultContainer} aria-live="polite">
-            {testMutation.isPending && <p className={styles.loadingText}>Агент работает...</p>}
+            {testMutation.isPending && <PageState kind="loading" variant="compact" title="Агент работает…" />}
             {result && <ResultRenderer result={result} />}
         </div>
       )}
-    </AppDialog>
+    </Modal>
   );
 };

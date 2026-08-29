@@ -397,7 +397,7 @@ describe('JobDetailPanel', () => {
     await user.click(screen.getByRole('tab', { name: 'История запусков' }));
     expect(screen.getAllByText('Предупреждение').length).toBeGreaterThan(0);
 
-    await user.selectOptions(screen.getByRole('combobox'), 'WARNING');
+    await user.selectOptions(screen.getByLabelText('Фильтр истории по статусу'), 'WARNING');
     expect(vi.mocked(useJobExecutionHistory)).toHaveBeenLastCalledWith(10, expect.objectContaining({
       status: 'WARNING',
       page: 0,

@@ -3,8 +3,8 @@
     grid-template-areas: "stack";
     place-items: center;
     flex-shrink: 0;
-    width: 24px;
-    height: 16px;
+    width: 32px;
+    height: 32px;
 }
 
 .statusIcon {
@@ -36,8 +36,8 @@
     background: none;
     border: none;
     padding: 0;
-    width: 20px;
-    height: 20px;
+    width: 32px;
+    height: 32px;
     cursor: pointer;
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));
@@ -52,6 +52,10 @@
     z-index: 2; /* Поверх статуса */
 }
 
+.moreButton[data-visible='true'] {
+    opacity: 1;
+}
+
 .moreButton:hover {
     background-color: hsl(var(--muted));
     color: hsl(var(--foreground));
@@ -59,6 +63,19 @@
 
 .moreButton:focus-visible {
     opacity: 1;
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .statusIcon,
+    .moreButton {
+        transition: none;
+    }
+
+    .notificationDot {
+        animation: none;
+    }
 }
 
 /* Выпадающее меню */
@@ -121,15 +138,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
+    width: var(--menu-item-icon-size);
+    height: var(--menu-item-icon-size);
     flex-shrink: 0;
     color: hsl(var(--muted-foreground));
 }
 
 .menuIcon svg {
-    width: 14px;
-    height: 14px;
+    width: var(--menu-item-icon-size);
+    height: var(--menu-item-icon-size);
 }
 
 .menuItem:hover svg,

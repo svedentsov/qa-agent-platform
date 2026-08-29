@@ -9,7 +9,7 @@ interface StorybookScrollAreaProps
 }
 
 /**
- * Mirrors the ScrollArea used by the Storybook manager in the Fluent UI docs.
+ * Mirrors the compact ScrollArea used by the platform Storybook shell.
  * The forwarded ref intentionally targets the native scrolling viewport.
  */
 export const StorybookScrollArea = forwardRef<HTMLDivElement, StorybookScrollAreaProps>(({
@@ -28,6 +28,7 @@ export const StorybookScrollArea = forwardRef<HTMLDivElement, StorybookScrollAre
       ref={forwardedRef}
       className={`${styles.viewport} ${className}`}
       {...viewportProps}
+      data-native-scrollbar-appearance="compact"
     >
       {children}
     </div>

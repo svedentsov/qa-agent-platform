@@ -1,0 +1,17 @@
+.fileTypeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+}
+
+.documentIcon {
+  color: hsl(var(--interactive-foreground));
+}
+
+@media (forced-colors: active) {
+  .fileTypeIcon,
+  .documentIcon {
+    color: CanvasText;
+  }
+}

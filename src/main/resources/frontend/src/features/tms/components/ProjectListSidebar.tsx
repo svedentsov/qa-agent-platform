@@ -223,26 +223,26 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
         {
           key: 'edit',
           label: 'Редактировать',
-          icon: <Edit size={14} />,
+          icon: <Edit size={16} />,
           onClick: () => onEditProject(project),
         },
         isArchived
           ? {
               key: 'unarchive',
               label: 'Вернуть из архива',
-              icon: <ArchiveRestore size={14} />,
+              icon: <ArchiveRestore size={16} />,
               onClick: () => handleUnarchiveProject(project),
             }
           : {
               key: 'archive',
               label: 'Архивировать',
-              icon: <Archive size={14} />,
+              icon: <Archive size={16} />,
               onClick: () => handleArchiveProject(project),
             },
         {
           key: 'delete',
           label: 'Удалить',
-          icon: <Trash size={14} />,
+          icon: <Trash size={16} />,
           onClick: () => handleDeleteProject(project),
           variant: 'danger' as const,
         },

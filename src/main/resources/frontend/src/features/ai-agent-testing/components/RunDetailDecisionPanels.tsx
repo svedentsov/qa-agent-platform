@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../components';
 import {
   Activity,
   ClipboardCheck,

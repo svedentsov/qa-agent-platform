@@ -1,35 +1,100 @@
-import React, { FC, ReactNode, useState, useRef, useLayoutEffect, useCallback, useEffect } from 'react';
+import React, {
+  FC,
+  ReactNode,
+  useState,
+  useRef,
+  useLayoutEffect,
+  useCallback,
+  useEffect,
+  useId,
+  type AriaRole,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useClickOutside } from '../hooks/useClickOutside';
+import { cspClassName } from '../security/cspDynamicStyles';
 import styles from './Popover.module.css';
 
-interface PopoverProps {
+export interface PopoverProps {
   trigger: ReactNode;
   children: ReactNode;
   isOpen: boolean;
   onClose: () => void;
-  triggerRef: React.RefObject<HTMLDivElement | HTMLButtonElement>;
-  position?: 'top' | 'bottom' | 'left' | 'right' | 'right-end';
+  triggerRef: React.RefObject<
+    HTMLAnchorElement | HTMLButtonElement | HTMLDivElement
+  >;
+  position?:
+    | 'top'
+    | 'bottom'
+    | 'bottom-start'
+    | 'left'
+    | 'right'
+    | 'right-end';
+  role?: AriaRole;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  autoFocus?: boolean;
 }
 
-export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, triggerRef, position = 'bottom' }) => {
+const FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+export const Popover: FC<PopoverProps> = ({
+  trigger,
+  children,
+  isOpen,
+  onClose,
+  triggerRef,
+  position = 'bottom',
+  role = 'dialog',
+  ariaLabel = 'Всплывающее окно',
+  ariaLabelledBy,
+  autoFocus = true,
+}) => {
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
-  const tooltipRoot = document.getElementById('tooltip-root');
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const reactId = useId();
+  const contentId = `popover-${reactId}`;
+  const tooltipRoot = typeof document === 'undefined' ? null : document.getElementById('tooltip-root');
 
   useClickOutside(contentRef, () => {
-    if (isOpen) onClose();
+    if (isOpen) onCloseRef.current();
   });
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+      }
     };
     if (isOpen) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
       document.addEventListener('keydown', handleKeyDown);
+      const focusFrame = window.requestAnimationFrame(() => {
+        if (!autoFocus) return;
+        const firstFocusable = contentRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        (firstFocusable ?? contentRef.current)?.focus();
+      });
+      return () => {
+        window.cancelAnimationFrame(focusFrame);
+        document.removeEventListener('keydown', handleKeyDown);
+        if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      };
     }
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return undefined;
+  }, [autoFocus, isOpen]);
 
   const recalculatePosition = useCallback(() => {
     if (!triggerRef.current || !contentRef.current) return;
@@ -56,20 +121,20 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
         newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
         newPos.left = triggerRect.left - contentRect.width - space;
         break;
+      case 'bottom-start':
+        newPos.top = triggerRect.bottom + space;
+        newPos.left = triggerRect.left;
+        break;
       default:
         newPos.top = triggerRect.bottom + space;
         newPos.left = triggerRect.right - contentRect.width;
         break;
     }
 
-    if (newPos.left < space) newPos.left = space;
-    if (newPos.left + contentRect.width > window.innerWidth - space) {
-      newPos.left = window.innerWidth - contentRect.width - space;
-    }
-    if (newPos.top < space) newPos.top = space;
-    if (newPos.top + contentRect.height > window.innerHeight - space) {
-      newPos.top = window.innerHeight - contentRect.height - space;
-    }
+    const maxLeft = Math.max(space, window.innerWidth - contentRect.width - space);
+    const maxTop = Math.max(space, window.innerHeight - contentRect.height - space);
+    newPos.left = Math.min(Math.max(space, newPos.left), maxLeft);
+    newPos.top = Math.min(Math.max(space, newPos.top), maxTop);
 
     setPos(newPos);
   }, [position, triggerRef]);
@@ -87,8 +152,7 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
       window.addEventListener('scroll', recalculatePosition, true);
 
       return () => {
-        if (triggerEl) observer.unobserve(triggerEl);
-        if (contentEl) observer.unobserve(contentEl);
+        observer.disconnect();
         window.removeEventListener('resize', recalculatePosition);
         window.removeEventListener('scroll', recalculatePosition, true);
       };
@@ -97,11 +161,27 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
 
   if (!tooltipRoot) return <>{trigger}</>;
 
+  const accessibleTrigger = React.isValidElement(trigger)
+    ? React.cloneElement(trigger as React.ReactElement<Record<string, unknown>>, {
+        'aria-controls': isOpen ? contentId : undefined,
+        'aria-expanded': isOpen,
+        'aria-haspopup': role === 'menu' || role === 'listbox' ? role : 'dialog',
+      })
+    : trigger;
+
   return (
     <>
-      {trigger}
+      {accessibleTrigger}
       {isOpen && createPortal(
-        <div ref={contentRef} className={styles.popoverContent} style={{ top: `${pos.top}px`, left: `${pos.left}px` }} role="dialog" aria-modal="true">
+        <div
+          id={contentId}
+          ref={contentRef}
+          className={cspClassName({ top: pos.top, left: pos.left }, styles.popoverContent)}
+          role={role}
+          aria-label={ariaLabelledBy ? undefined : ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          tabIndex={-1}
+        >
           <div className={styles.popoverInner}>
             {children}
           </div>

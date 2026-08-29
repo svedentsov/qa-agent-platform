@@ -1,9 +1,13 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from '../styles/Menu.module.css';
 
 const VIEWPORT_PADDING = 8;
+const ENABLED_MENU_ITEM_SELECTOR = '[role="menuitem"]:not(:disabled):not([aria-disabled="true"])';
+
+export type MenuCloseReason = 'escape' | 'outside' | 'scroll' | 'programmatic';
 
 export interface MenuProps {
   /** Открыто ли меню */
@@ -11,7 +15,7 @@ export interface MenuProps {
   /** Позиция меню { top, left } */
   position: { top: number; left: number };
   /** Callback при закрытии */
-  onClose: () => void;
+  onClose: (reason?: MenuCloseReason) => void;
   /** Дочерние элементы (MenuItem, MenuDivider, MenuSection) */
   children: React.ReactNode;
   /** Минимальная ширина меню */
@@ -22,6 +26,12 @@ export interface MenuProps {
   closeOnScroll?: boolean;
   /** DOM event used to close the menu after interacting outside it. */
   outsideCloseEvent?: 'mousedown' | 'click' | 'none';
+  /** Stable DOM id used by the trigger's aria-controls relationship. */
+  id?: string;
+  /** Id of the trigger that labels this menu. */
+  ariaLabelledBy?: string;
+  /** A trigger or anchor that should not count as an outside interaction. */
+  outsideBoundaryRef?: React.RefObject<HTMLElement>;
 }
 
 /**
@@ -38,11 +48,16 @@ export const Menu: React.FC<MenuProps> = ({
   className,
   closeOnScroll = true,
   outsideCloseEvent = 'mousedown',
+  id,
+  ariaLabelledBy,
+  outsideBoundaryRef,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [adjustedPosition, setAdjustedPosition] = useState(position);
 
-  useCloseOnScroll(isOpen && closeOnScroll, onClose);
+  const closeOnViewportScroll = useCallback(() => onClose('scroll'), [onClose]);
+
+  useCloseOnScroll(isOpen && closeOnScroll, closeOnViewportScroll);
 
   // Закрытие при клике вне меню
   useEffect(() => {
@@ -50,14 +65,18 @@ export const Menu: React.FC<MenuProps> = ({
 
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (menuRef.current && !menuRef.current.contains(target)) {
-        onClose();
+      if (
+        menuRef.current
+        && !menuRef.current.contains(target)
+        && !outsideBoundaryRef?.current?.contains(target)
+      ) {
+        onClose('outside');
       }
     };
 
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onClose('escape');
       }
     };
 
@@ -76,11 +95,9 @@ export const Menu: React.FC<MenuProps> = ({
       }
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [isOpen, onClose, outsideCloseEvent]);
+  }, [isOpen, onClose, outsideBoundaryRef, outsideCloseEvent]);
 
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-
+  const clampToViewport = useCallback(() => {
     const menu = menuRef.current;
     if (!menu) return;
 
@@ -97,27 +114,83 @@ export const Menu: React.FC<MenuProps> = ({
         ? currentPosition
         : nextPosition
     ));
-  }, [children, isOpen, minWidth, position.left, position.top]);
+  }, [position.left, position.top]);
 
-  // Фокус на меню при открытии не нужен - убираем обводку
-  // useEffect(() => {
-  //   if (isOpen && menuRef.current) {
-  //     menuRef.current.focus();
-  //   }
-  // }, [isOpen]);
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    clampToViewport();
+  }, [children, clampToViewport, isOpen, minWidth]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    window.addEventListener('resize', clampToViewport);
+    return () => window.removeEventListener('resize', clampToViewport);
+  }, [clampToViewport, isOpen]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+
+    const firstEnabledItem = menuRef.current?.querySelector<HTMLElement>(ENABLED_MENU_ITEM_SELECTOR);
+    (firstEnabledItem ?? menuRef.current)?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const menuItems = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(ENABLED_MENU_ITEM_SELECTOR),
+    );
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose('escape');
+      return;
+    }
+
+    if (menuItems.length === 0) return;
+
+    const activeIndex = menuItems.indexOf(document.activeElement as HTMLElement);
+    let nextIndex: number | null = null;
+
+    switch (event.key) {
+      case 'ArrowDown':
+        nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % menuItems.length;
+        break;
+      case 'ArrowUp':
+        nextIndex = activeIndex < 0
+          ? menuItems.length - 1
+          : (activeIndex - 1 + menuItems.length) % menuItems.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = menuItems.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    menuItems[nextIndex]?.focus({ preventScroll: true });
+  }, [onClose]);
 
   if (!isOpen) return null;
 
   return createPortal(
     <div
       ref={menuRef}
-      className={`${styles.menu} ${className || ''}`}
-      style={{
+      id={id}
+      className={cspClassName({
         top: adjustedPosition.top,
         left: adjustedPosition.left,
-        minWidth: `${minWidth}px`,
-      }}
+        minWidth,
+      }, `${styles.menu} ${className || ''}`)}
       role="menu"
+      tabIndex={-1}
+      aria-labelledby={ariaLabelledBy}
+      onKeyDown={handleKeyDown}
     >
       {children}
     </div>,

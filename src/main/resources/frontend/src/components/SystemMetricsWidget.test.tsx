@@ -38,7 +38,7 @@ describe('SystemMetricsWidget', () => {
         expect(api.getSystemMetrics).not.toHaveBeenCalled();
     });
 
-    it('keeps the panel open after a long pointer press on the footer action', () => {
+    it('keeps the panel open after a long pointer press on the header action', () => {
         vi.useFakeTimers();
         vi.mocked(api.getSystemMetrics).mockResolvedValue({
             cpuUsage: 12.5,
@@ -51,9 +51,11 @@ describe('SystemMetricsWidget', () => {
         });
 
         try {
-            render(<SystemMetricsWidget footerAction />);
+            render(<SystemMetricsWidget headerAction />);
 
             const collapseButton = screen.getByTitle('Развернуть');
+
+            expect(collapseButton.getAttribute('data-app-header-utility')).toBe('system-metrics');
 
             fireEvent.pointerDown(collapseButton, { pointerType: 'mouse', button: 0 });
 

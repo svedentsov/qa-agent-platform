@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -11,7 +12,6 @@ import {
   RotateCcw,
   Rocket,
   Save,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -36,7 +36,7 @@ import { formatDateTime, formatPercent, formatScore } from '../../utils';
 import { ScoreBadge } from '../atoms/ScoreBadge';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Slider } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, SearchBox, Select, Slider } from '../GovernanceControls';
 
 interface EvaluationModelsWorkspaceProps {
   models: EvaluationModelSummaryResponse[];
@@ -964,15 +964,14 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               <Plus size={16} />
             </Button>
           </div>
-          <Label className={styles.policySearchBox}>
-            <Search size={15} />
-            <Input
-              type="search"
-              value={policySearch}
-              placeholder="Поиск профилей..."
-              onChange={(event) => setPolicySearch(event.target.value)}
-            />
-          </Label>
+          <SearchBox
+            className={styles.policySearchBox}
+            size="medium"
+            value={policySearch}
+            placeholder="Поиск профилей..."
+            aria-label="Поиск профилей"
+            onChange={(event) => setPolicySearch(event.target.value)}
+          />
           <div className={styles.policySegmented} role="tablist" aria-label="Тип профилей">
             <Button
               type="button"
@@ -1048,7 +1047,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <Label className={styles.parameterTile}>
                   <span>Формула</span>
                   <Select
-                    className={styles.fluentTableSelect}
+                    className={styles.platformTableSelect}
                     value={parametersDraft.formula}
                     onChange={(event) => onVersionParameterChange({ formula: event.target.value })}
                     disabled={!canEditParameters}
@@ -1110,7 +1109,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <Label className={styles.parameterTile}>
                   <span>Пропуски данных</span>
                   <Select
-                    className={styles.fluentTableSelect}
+                    className={styles.platformTableSelect}
                     value={parametersDraft.missingDataPolicy}
                     onChange={(event) => onVersionParameterChange({ missingDataPolicy: event.target.value })}
                     disabled={!canEditParameters}
@@ -1238,15 +1237,14 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               </div>
 
               <div className={styles.ruleControlBar}>
-                <Label className={styles.searchControl}>
-                  <Search size={15} />
-                  <Input
-                    type="search"
-                    value={metricSearch}
-                    placeholder="Поиск метрик..."
-                    onChange={(event) => setMetricSearch(event.target.value)}
-                  />
-                </Label>
+                <SearchBox
+                  className={styles.searchControl}
+                  size="medium"
+                  value={metricSearch}
+                  placeholder="Поиск метрик..."
+                  aria-label="Поиск метрик"
+                  onChange={(event) => setMetricSearch(event.target.value)}
+                />
                 <Label className={styles.compactSelect}>
                   Группа
                   <Select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
@@ -1498,7 +1496,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                               </td>
                               <td>
                                 <Select
-                                  className={styles.fluentTableSelect}
+                                  className={styles.platformTableSelect}
                                   value={rule.aggregation || meta.defaultAggregation || 'average'}
                                   onChange={(event) => onGroupRuleChange(index, { aggregation: event.target.value })}
                                   disabled={!canEditRules}
@@ -1528,7 +1526,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                               </td>
                               <td>
                                 <Select
-                                  className={styles.fluentTableSelect}
+                                  className={styles.platformTableSelect}
                                   value={rule.impactMode ?? 'FULL'}
                                   onChange={(event) => onGroupRuleChange(index, { impactMode: event.target.value })}
                                   disabled={!canEditRules}
@@ -1585,7 +1583,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
                                   </Label>
                                   <Select
-                                    className={styles.fluentTableSelect}
+                                    className={styles.platformTableSelect}
                                     value={rule.hardGateAction ?? 'block'}
                                     onChange={(event) => onGroupRuleChange(index, { hardGateAction: event.target.value })}
                                     disabled={!canEditRules || !rule.hardGate}
@@ -1597,7 +1595,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     ))}
                                   </Select>
                                   <Select
-                                    className={styles.fluentTableSelect}
+                                    className={styles.platformTableSelect}
                                     value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
                                     onChange={(event) => onGroupRuleChange(index, { severity: event.target.value })}
                                     disabled={!canEditRules}
@@ -1753,7 +1751,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                 </td>
                                                 <td>
                                                   <Select
-                                                    className={styles.fluentTableSelect}
+                                                    className={styles.platformTableSelect}
                                                     value={childRule.aggregation || childMeta.defaultAggregation || 'average'}
                                                     onChange={(event) => onRuleChange(childIndex, { aggregation: event.target.value })}
                                                     disabled={!canEditRules}
@@ -1783,7 +1781,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                 </td>
                                                 <td>
                                                   <Select
-                                                    className={styles.fluentTableSelect}
+                                                    className={styles.platformTableSelect}
                                                     value={childRule.impactMode ?? 'FULL'}
                                                     onChange={(event) => onRuleChange(childIndex, { impactMode: event.target.value })}
                                                     disabled={!canEditRules}
@@ -1926,7 +1924,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                             </div>
                           </td>
                           <td>
-                            <span className={styles.metricGroupBadge} style={{ borderColor: meta.groupColor }}>
+                            <span  className={cspClassName({ borderColor: meta.groupColor }, styles.metricGroupBadge)}>
                               {meta.groupName}
                             </span>
                           </td>
@@ -1980,7 +1978,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                           </td>
                           <td>
                             <Select
-                              className={styles.fluentTableSelect}
+                              className={styles.platformTableSelect}
                               value={rule.aggregation || meta.defaultAggregation || 'average'}
                               onChange={(event) => onRuleChange(index, { aggregation: event.target.value })}
                               disabled={!canEditRules}
@@ -2010,7 +2008,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                           </td>
                           <td>
                             <Select
-                              className={styles.fluentTableSelect}
+                              className={styles.platformTableSelect}
                               value={rule.impactMode ?? 'FULL'}
                               onChange={(event) => onRuleChange(index, { impactMode: event.target.value })}
                               disabled={!canEditRules}
@@ -2067,7 +2065,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
                               </Label>
                               <Select
-                                className={styles.fluentTableSelect}
+                                className={styles.platformTableSelect}
                                 value={rule.hardGateAction ?? 'block'}
                                 onChange={(event) => onRuleChange(index, { hardGateAction: event.target.value })}
                                 disabled={!canEditRules || !rule.hardGate}
@@ -2079,7 +2077,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 ))}
                               </Select>
                               <Select
-                                className={styles.fluentTableSelect}
+                                className={styles.platformTableSelect}
                                 value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
                                 onChange={(event) => onRuleChange(index, { severity: event.target.value })}
                                 disabled={!canEditRules}
@@ -2175,16 +2173,14 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 {forecastScore != null && forecastPercent > 0 ? (
                   <>
                     <path
-                      className={styles.policyGaugeProgress}
                       d="M 28 92 A 82 82 0 0 1 192 92"
                       pathLength={100}
-                      style={{ strokeDasharray: `${forecastPercent} 100` }}
+                      className={cspClassName({ strokeDasharray: `${forecastPercent} 100` }, styles.policyGaugeProgress)}
                     />
                     <path
-                      className={styles.policyGaugeDangerBand}
                       d="M 28 92 A 82 82 0 0 1 192 92"
                       pathLength={100}
-                      style={{ strokeDasharray: `${policyGaugeDangerPercent} 100` }}
+                      className={cspClassName({ strokeDasharray: `${policyGaugeDangerPercent} 100` }, styles.policyGaugeDangerBand)}
                     />
                   </>
                 ) : null}
@@ -2246,8 +2242,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   <span>{localizedValue(item.verdict, { pass: 'Проход', review: 'Ручная проверка', fail: 'Провал', blocked: 'Заблокировано' })}</span>
                   <div className={styles.verdictBarTrack}>
                     <i
-                      className={`${styles.verdictBarFill} ${styles[`verdictTone_${item.verdict}`] ?? ''}`}
-                      style={{ width: `${Math.max(0, Math.min(100, item.percent))}%` }}
+                      className={cspClassName({ width: `${Math.max(0, Math.min(100, item.percent))}%` }, `${styles.verdictBarFill} ${styles[`verdictTone_${item.verdict}`] ?? ''}`)}
                     />
                   </div>
                   <strong>{formatPercent(item.percent, 1)}</strong>
@@ -2265,7 +2260,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               {(policyPreview?.histogram ?? []).map((bucket) => (
                 <span
                   key={`${bucket.bucketStart}-${bucket.bucketEnd}`}
-                  style={{ height: `${Math.max(4, (bucket.count / histogramMax) * 100)}%` }}
+                  className={cspClassName({ height: `${Math.max(4, (bucket.count / histogramMax) * 100)}%` })}
                   title={`${bucket.bucketStart}-${bucket.bucketEnd}: ${bucket.count}`}
                 />
               ))}
@@ -2311,7 +2306,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     <strong>{formatPercent(group.weightPercent, 0)}</strong>
                   </div>
                   <div className={styles.progressTrack}>
-                    <span className={styles.progressFill} style={{ width: `${Math.min(100, Math.max(0, group.weightPercent))}%` }} />
+                    <span  className={cspClassName({ width: `${Math.min(100, Math.max(0, group.weightPercent))}%` }, styles.progressFill)} />
                   </div>
                   <div className={styles.weightMetrics}>
                     {group.metrics.map((metric) => (

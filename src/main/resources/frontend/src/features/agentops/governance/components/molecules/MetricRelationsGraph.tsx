@@ -5,7 +5,8 @@ import { formatScore } from '../../utils';
 import { metricNameLabel, relationTypeLabel } from '../../metricRelationLabels';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 
 interface MetricRelationsGraphProps {
   nodes: MetricRelationNodeDto[];
@@ -455,9 +456,8 @@ export const MetricRelationsGraph: React.FC<MetricRelationsGraphProps> = ({
   return (
     <div ref={graphScrollRef} className={styles.graphScroll}>
       <div
-        className={styles.metricGraph}
+        className={cspClassName({ width: layout.width, height: layout.height }, styles.metricGraph)}
         aria-label="Граф связей метрик"
-        style={{ width: `${layout.width}px`, height: `${layout.height}px` }}
       >
         <svg className={styles.graphSvg} viewBox={`0 0 ${layout.width} ${layout.height}`} preserveAspectRatio="xMidYMid meet">
           {edges.map((edge, index) => {
@@ -525,12 +525,11 @@ export const MetricRelationsGraph: React.FC<MetricRelationsGraphProps> = ({
               type="button"
               data-button-height="auto"
               title="Перетащить карточку"
-              className={`${styles.graphNode} ${isSelected ? styles.graphNodeSelected : ''} ${isDragging ? styles.graphNodeDragging : ''}`}
-              style={{
+              className={cspClassName({
                 left: `${position.x}px`,
                 top: `${position.y}px`,
                 borderColor: node.groupColor ?? undefined,
-              }}
+              }, `${styles.graphNode} ${isSelected ? styles.graphNodeSelected : ''} ${isDragging ? styles.graphNodeDragging : ''}`)}
               onPointerDown={(event) => handleNodePointerDown(event, node.metricCode, position)}
               onPointerMove={(event) => handleNodePointerMove(event, node.metricCode)}
               onPointerUp={(event) => handleNodePointerRelease(event, node.metricCode)}

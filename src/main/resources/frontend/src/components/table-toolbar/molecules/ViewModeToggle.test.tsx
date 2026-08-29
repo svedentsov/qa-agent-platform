@@ -14,6 +14,7 @@ describe('ViewModeToggle', () => {
         });
         const buttonClassName = tableMode.className;
         expect(tableMode.getAttribute('data-view-mode')).toBe('list');
+        expect(tableMode.getAttribute('data-table-toolbar-button')).toBe('true');
         expect(tableMode.querySelector('.lucide-layout-list')).toBeTruthy();
 
         fireEvent.click(tableMode);

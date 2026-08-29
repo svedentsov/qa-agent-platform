@@ -928,7 +928,7 @@
 }
 
 .typeahead-popover {
-    position: fixed;
+    position: relative;
     z-index: 9999;
     min-width: 160px;
     max-width: 280px;

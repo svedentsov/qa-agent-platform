@@ -14,13 +14,6 @@ const mutationMocks = vi.hoisted(() => ({
     execute: vi.fn(),
 }));
 
-vi.mock('react-hot-toast', () => ({
-    default: {
-        success: vi.fn(),
-        error: vi.fn(),
-    },
-}));
-
 vi.mock('../hooks/useScheduleJobs', () => ({
     useScheduleMappings: vi.fn(),
     useScheduleMappingDetail: vi.fn(),
@@ -132,7 +125,7 @@ describe('ScheduleMappingView', () => {
     it('renders mapping grid and opens details in a drawer', () => {
         const { container } = render(<ScheduleMappingView />);
 
-        expect(screen.getByRole('grid', { name: 'Сопоставления расписаний' })).toBeTruthy();
+        expect(screen.getByRole('table', { name: 'Сопоставления расписаний' })).toBeTruthy();
         expect(container.querySelector('[data-schedule-view="mappings"]')).toBeTruthy();
         expect(container.querySelector('[data-schedule-filter="mappings"]')).toBeTruthy();
         expect(container.querySelector('[data-schedule-table="mappings"]')).toBeTruthy();
@@ -141,7 +134,7 @@ describe('ScheduleMappingView', () => {
         expect(screen.getByRole('columnheader', { name: 'Обязательные входы' })).toBeTruthy();
         expect(screen.getByRole('columnheader', { name: 'Владелец' })).toBeTruthy();
         expect(screen.queryByText('1 сопоставлений')).toBeNull();
-        fireEvent.click(screen.getByRole('row', { name: /test-metrics-hourly/ }));
+        fireEvent.click(screen.getByRole('cell', { name: 'test-metrics-hourly, Агент' }));
 
         expect(screen.getAllByText('test-metrics-hourly').length).toBeGreaterThan(0);
         expect(screen.getByText('TestMetricsCollectorHandler')).toBeTruthy();
@@ -151,16 +144,16 @@ describe('ScheduleMappingView', () => {
         expect(screen.getByText('test-metrics-daily')).toBeTruthy();
     });
 
-    it('runs mapping actions from Fluent menu and detail drawer', () => {
+    it('runs mapping actions from the row menu and detail drawer', () => {
         render(<ScheduleMappingView />);
 
-        const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Действия для сопоставления test-metrics-hourly' }));
+        const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /Действия для сопоставления test-metrics-hourly/ }));
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Валидировать' }));
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Запустить' }));
 
-        fireEvent.click(screen.getByRole('row', { name: /test-metrics-hourly/ }));
+        fireEvent.click(screen.getByRole('cell', { name: 'test-metrics-hourly, Агент' }));
         fireEvent.click(screen.getByRole('button', { name: 'Отключить' }));
 
         expect(mutationMocks.validate).toHaveBeenCalledWith(101, expect.any(Object));

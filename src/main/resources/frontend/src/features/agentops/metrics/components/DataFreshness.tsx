@@ -1,5 +1,4 @@
-import { Text } from '@fluentui/react-components';
-import styles from './MetricsFluent.module.css';
+import styles from './MetricsPlatform.module.css';
 
 export type DataFreshnessState = 'fresh' | 'stale' | 'error' | 'no-data' | 'unknown';
 
@@ -38,9 +37,9 @@ export const DataFreshness = ({ label, state, prefix = 'Данные' }: DataFre
           : '';
 
   return (
-    <Text size={200} className={`${styles.freshness} ${stateClass}`.trim()} role="status">
+    <span className={`${styles.freshness} ${stateClass}`.trim()} role="status">
       <span className={styles.freshnessDot} aria-hidden="true" />
       <span className={styles.freshnessText}>{prefix}: {label?.trim() || fallback[resolvedState]}</span>
-    </Text>
+    </span>
   );
 };

@@ -40,7 +40,7 @@
     background: hsl(var(--secondary));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: 0;
-    cursor: pointer;
+    cursor: var(--interactive-cursor, default);
     transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     white-space: nowrap;
     outline: none;
@@ -155,7 +155,19 @@
    VARIANTS: Underline
    ============================================ */
 .toggleGroupUnderline {
+    position: relative;
     border-bottom: 1px solid hsl(var(--border));
+}
+
+.toggleGroupUnderline .toggleHighlight {
+    position: absolute;
+    z-index: 3;
+    bottom: -1px;
+    display: block;
+    height: 3px;
+    border-radius: 2px 2px 0 0;
+    background: hsl(var(--foreground));
+    pointer-events: none;
 }
 
 .toggleGroupUnderline .toggleButton {
@@ -173,7 +185,7 @@
 
 .toggleGroupUnderline .toggleButtonActive {
     color: var(--color-foreground, #18181b);
-    border-bottom-color: hsl(var(--primary));
+    border-bottom-color: transparent;
 }
 
 /* ============================================
@@ -224,6 +236,216 @@
 }
 
 /* ============================================
+   ORGANISM: ToggleGroupNav
+   ============================================ */
+.toggleGroupNav {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.toggleGroupNav::before,
+.toggleGroupNav::after {
+    position: absolute;
+    z-index: 6;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+    transition: opacity 150ms ease;
+}
+
+.toggleGroupNav::before {
+    left: 0;
+    box-shadow: var(--data-table-frame-left-shadow);
+}
+
+.toggleGroupNav::after {
+    right: 0;
+    box-shadow: var(--data-table-frame-right-shadow);
+}
+
+.toggleGroupNav[data-overflow-start='true']::before,
+.toggleGroupNav[data-overflow-end='true']::after {
+    opacity: 1;
+}
+
+.toggleGroupNavScroller {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    cursor: var(--interactive-cursor, default);
+    overscroll-behavior-inline: contain;
+    scroll-behavior: smooth;
+    scroll-padding-inline: 32px;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y;
+}
+
+.toggleGroupNavScroller[data-dragging='true'],
+.toggleGroupNavScroller[data-dragging='true'] * {
+    cursor: var(--interactive-cursor, default);
+    user-select: none;
+}
+
+.toggleGroupNavScroller::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.toggleGroupNavContent {
+    position: relative;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 100%;
+}
+
+/* Общий счётчик для навигационных переключателей: ненулевые значения
+   выделены цветом, нулевые сохраняют нейтральный визуальный вес. */
+.toggleGroupNav [data-tab-count] {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    opacity: 1;
+    white-space: nowrap;
+}
+
+.toggleGroupNav [data-count-positive='true'] {
+    background: rgb(15 23 42);
+    color: rgb(248 250 252);
+}
+
+.toggleGroupNav [data-count-positive='false'] {
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+}
+
+.toggleGroupNavInsetPage .toggleGroupNavContent {
+    padding-inline: 16px 12px;
+}
+
+.toggleGroupNavInsetNone .toggleGroupNavContent {
+    padding-inline: 0;
+}
+
+.toggleGroupNavUnderline {
+    height: 48px;
+    min-height: 48px;
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent {
+    display: inline-flex;
+    height: 48px;
+    min-height: 48px;
+    align-items: stretch;
+    gap: 0;
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] {
+    display: inline-flex;
+    height: 48px;
+    min-height: 48px;
+    min-width: max-content;
+    align-items: stretch;
+    gap: 0;
+    border: 0;
+    background: transparent;
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > .toggleHighlight {
+    display: none;
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a),
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a) {
+    position: relative;
+    z-index: 2;
+    box-sizing: border-box;
+    display: inline-flex;
+    height: 48px;
+    min-height: 48px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0;
+    padding: 14px 12px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: hsl(var(--muted-foreground));
+    font-family: var(--app-page-header-font-family);
+    font-size: var(--app-page-header-title-font-size);
+    font-weight: var(--app-page-header-title-font-weight);
+    letter-spacing: normal;
+    line-height: var(--app-page-header-title-line-height);
+    outline: none;
+    scroll-margin-inline: 16px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a):first-child,
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a):first-of-type {
+    padding-left: 0;
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a):hover,
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a)[data-state='active'],
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a)[aria-current],
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a):hover,
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a)[data-state='active'],
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a)[aria-current] {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: hsl(var(--foreground));
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a):focus-visible,
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a):focus-visible {
+    z-index: 4;
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
+}
+
+.toggleGroupNavIndicator {
+    position: absolute;
+    z-index: 3;
+    left: 0;
+    bottom: 0;
+    display: block;
+    height: 3px;
+    border-radius: 2px 2px 0 0;
+    background: hsl(var(--foreground));
+    pointer-events: none;
+}
+
+.toggleGroupNavPlain .toggleGroupNavContent {
+    display: block;
+}
+
+/* ============================================
    ORGANISM: NavigationTabs
    ============================================ */
 .navigationTabs {
@@ -249,4 +471,22 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggleGroupUnderline .toggleHighlight,
+    .toggleGroupNavIndicator,
+    .toggleGroupNav::before,
+    .toggleGroupNav::after {
+        transition: none !important;
+    }
+
+    .toggleGroupNavScroller {
+        scroll-behavior: auto;
+    }
+
+    .toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a),
+    .toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a) {
+        transition: none;
+    }
 }

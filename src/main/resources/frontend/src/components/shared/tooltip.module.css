@@ -65,3 +65,17 @@
 .tooltipValue {
   font-variant-numeric: tabular-nums;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltipPortal {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tooltipBody {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

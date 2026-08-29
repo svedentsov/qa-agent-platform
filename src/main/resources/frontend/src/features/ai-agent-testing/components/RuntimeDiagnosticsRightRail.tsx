@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../components';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import {
   ExternalLink,
   GitCompare,
@@ -112,7 +113,9 @@ export const RightRail: React.FC<{
         <h3>Оценка качества</h3>
         <div className={styles.qualityScore}>
           <strong>{score.label}</strong>
-          <div className={styles.scoreTrack}><span className={toneClass(score.tone)} style={{ width: `${scorePercent}%` }} /></div>
+          <div className={styles.scoreTrack}>
+            <span className={cspClassName({ width: `${scorePercent}%` }, toneClass(score.tone))} />
+          </div>
           <span>Порог прохождения: {score.threshold}</span>
         </div>
         {baselineDeltas.length ? (

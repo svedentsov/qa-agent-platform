@@ -2,7 +2,7 @@ import React from 'react';
 import { ModelComparisonRowDto } from '../../types';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
 
 interface ModelComparisonTableProps {
   rows: ModelComparisonRowDto[];

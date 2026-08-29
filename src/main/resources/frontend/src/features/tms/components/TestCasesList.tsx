@@ -764,7 +764,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             <SearchInput
                                 placeholder="Поиск тест-кейсов..."
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
+                                onChange={setSearchQuery}
                             />
                             <FilterButton
                                 tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}

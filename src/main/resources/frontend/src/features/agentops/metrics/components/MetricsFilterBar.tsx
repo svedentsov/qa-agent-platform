@@ -1,13 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Button } from '@fluentui/react-components';
-import {
-  ArrowReset20Regular,
-  ArrowClockwise20Regular,
-  Filter20Regular,
-} from '@fluentui/react-icons';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { AppFilterBar } from '../../../../components/fluent/AppFilterBar';
-import styles from './MetricsFluent.module.css';
+import { Filter, RefreshCw, RotateCcw } from 'lucide-react';
+import { Button, Drawer } from '../../../../components';
+import styles from './MetricsPlatform.module.css';
 
 interface MetricsFilterBarProps {
   children: ReactNode;
@@ -42,20 +36,20 @@ export const MetricsFilterBar = ({
   const controls = (
     <div className={styles.filterActions}>
       {advancedFilters ? (
-        <Button appearance="secondary" icon={<Filter20Regular />} onClick={() => setAdvancedOpen(true)}>
+        <Button appearance="secondary" icon={<Filter size={16} />} onClick={() => setAdvancedOpen(true)}>
           Дополнительные фильтры
         </Button>
       ) : null}
       {onReset && showReset ? (
-        <Button appearance="subtle" icon={<ArrowReset20Regular />} onClick={onReset}>
+        <Button appearance="subtle" icon={<RotateCcw size={16} />} onClick={onReset}>
           Сбросить
         </Button>
       ) : null}
       {onRefresh ? (
         <Button
           appearance="subtle"
-          icon={<ArrowClockwise20Regular />}
-          disabled={isRefreshing}
+          icon={<RefreshCw size={16} />}
+          loading={isRefreshing}
           aria-label={isRefreshing ? 'Обновление данных' : 'Обновить данные'}
           onClick={onRefresh}
         >
@@ -72,23 +66,24 @@ export const MetricsFilterBar = ({
 
   return (
     <>
-      <AppFilterBar
-        label={label}
-        resultCount={resultCount}
-        resultLabel={resultLabel}
-        appliedFilters={appliedFilters}
-        actions={controls}
-      >
+      <section className={styles.filterBar} aria-label={label}>
+        <header className={styles.filterBarHeader}>
+          <div className={styles.filterSummary}>
+            <strong>{label}</strong>
+            {resultCount !== undefined ? <span>{resultCount.toLocaleString('ru-RU')} {resultLabel}</span> : null}
+          </div>
+          {controls}
+        </header>
         <div className={styles.filterFields}>{children}</div>
-      </AppFilterBar>
+        {appliedFilters ? <div className={styles.appliedFilters}>{appliedFilters}</div> : null}
+      </section>
       {advancedFilters ? (
-        <AppDetailsDrawer
-          open={advancedOpen}
-          onOpenChange={setAdvancedOpen}
+        <Drawer
+          isOpen={advancedOpen}
+          onClose={() => setAdvancedOpen(false)}
           title="Дополнительные фильтры"
-          ariaLabel="Дополнительные фильтры метрик"
-          size="small"
-          actions={(
+          width="420px"
+          footer={(
             <div className={styles.filterActions}>
               {onReset && showReset ? <Button appearance="secondary" onClick={onReset}>Сбросить</Button> : null}
               <Button
@@ -105,7 +100,7 @@ export const MetricsFilterBar = ({
           )}
         >
           <div className={styles.drawerFields}>{advancedFilters}</div>
-        </AppDetailsDrawer>
+        </Drawer>
       ) : null}
     </>
   );

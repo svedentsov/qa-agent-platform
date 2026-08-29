@@ -1,5 +1,6 @@
 import { Dispatch, FC, RefObject, SetStateAction } from 'react';
-import { Check, ChevronLeft, ChevronRight, FileText, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { SearchInput } from '../../../components/SearchInput';
 import { Tooltip } from '../../../components/Tooltip';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import styles from './ChatInput.module.css';
@@ -69,18 +70,15 @@ export const ChatInputFileSelector: FC<ChatInputFileSelectorProps> = ({
         </Tooltip>
         {isFileMenuOpen && (
             <SelectionPopover align="start" size="md" role="menu" aria-label="Загруженные файлы">
-                <label className={styles.fileSearchLabel}>
-                    <Search size={14} aria-hidden="true" />
-                    <span className={styles.srOnly}>Поиск загруженных файлов</span>
-                    <input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(event) => onSearchQueryChange(event.target.value)}
-                        placeholder="Найти файл"
-                        aria-label="Поиск загруженных файлов"
-                        data-testid="chat-source-search"
-                    />
-                </label>
+                <SearchInput
+                    wrapperClassName={styles.fileSearchLabel}
+                    size="default"
+                    value={searchQuery}
+                    onChange={onSearchQueryChange}
+                    placeholder="Найти файл"
+                    aria-label="Поиск загруженных файлов"
+                    data-testid="chat-source-search"
+                />
                 <div className={selectionPopoverStyles.list}>
                     {recentFiles.map(file => {
                         const selected = selectedFileIds.has(file.id);

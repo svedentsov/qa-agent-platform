@@ -317,7 +317,7 @@
     background: hsl(var(--card));
     color: hsl(var(--muted-foreground));
     font-size: 0.8125rem;
-    box-shadow: 0 -6px 16px rgb(0 0 0 / 0.08);
+    box-shadow: var(--shadow-surface);
 }
 
 .spin {

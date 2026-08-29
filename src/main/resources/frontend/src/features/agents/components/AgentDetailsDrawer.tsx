@@ -10,6 +10,7 @@ import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from '../testbench/navigation
 import { isCustomAgentDefinition } from '../customAgents';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import { loadSkills, readSkills, SKILLS_CHANGED_EVENT, type SkillRecord } from '../../skills';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from './AgentDetailsDrawer.module.css';
 
 export type DrawerTab = 'prompt' | 'stats' | 'tools' | 'knowledge' | 'run';
@@ -505,7 +506,7 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   };
 
   return (
-    <aside className={styles.drawer} style={{ width: `${width}px` }} aria-label="Детали агента">
+    <aside className={cspClassName({ width: `${width}px` }, styles.drawer)} aria-label="Детали агента">
       <div
         className={styles.resizeHandle}
         onMouseDown={handleResizeStart}

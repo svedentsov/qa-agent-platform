@@ -35,7 +35,7 @@ export const SidebarToggleButton = ({
         aria-label={actionLabel}
         aria-expanded={sidebarLayout.isSidebarVisible}
       >
-        <PanelLeft size={18} strokeWidth={2} aria-hidden="true" />
+        <PanelLeft size={16} strokeWidth={2} aria-hidden="true" />
       </button>
     </Tooltip>
   );

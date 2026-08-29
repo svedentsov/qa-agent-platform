@@ -10,8 +10,8 @@ import {
 } from 'recharts';
 import { ObservabilityGranularity, TrendPointDto } from '../../types';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
-import { Button } from '@fluentui/react-components';
+import metricStyles from '../../../metrics/components/MetricsPlatform.module.css';
+import { Button } from '../../../../../components';
 
 interface LatencyTrendChartProps {
   points: TrendPointDto[];
@@ -110,12 +110,12 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
             data={data}
             margin={{ top: 4, right: 10, left: 0, bottom: 2 }}
           >
-            <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }} tickMargin={8} />
+            <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickMargin={8} />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
+              tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
               tickFormatter={formatSecondsTick}
               tickMargin={8}
               width={40}
@@ -126,19 +126,19 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
             <Line
               type="linear"
               dataKey="value"
-              stroke="var(--colorPaletteGreenBorderActive)"
+              stroke="hsl(var(--success-border))"
               strokeWidth={2}
-              dot={{ r: 3, fill: 'var(--colorPaletteGreenBackground3)', strokeWidth: 0 }}
+              dot={{ r: 3, fill: 'hsl(var(--chart-2))', strokeWidth: 0 }}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
             />
             <Line
               type="linear"
               dataKey="secondaryValue"
-              stroke="var(--colorPaletteGreenForeground1)"
+              stroke="hsl(var(--chart-2))"
               strokeWidth={2}
               strokeDasharray="4 4"
-              dot={{ r: 2.5, fill: 'var(--colorNeutralBackground1)', stroke: 'var(--colorPaletteGreenForeground1)', strokeWidth: 1.5 }}
+              dot={{ r: 2.5, fill: 'hsl(var(--card))', stroke: 'hsl(var(--chart-2))', strokeWidth: 1.5 }}
               activeDot={{ r: 4 }}
               connectNulls
               isAnimationActive={false}

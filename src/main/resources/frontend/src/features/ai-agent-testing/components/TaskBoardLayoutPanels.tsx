@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
+import { Button, Field, Input, Select, Textarea } from '../../../components';
 import {
   Activity,
   ArrowLeft,
@@ -15,7 +15,7 @@ import type {
   AgentRuntimeTaskStatus,
   AgentTaskBoard,
 } from '../../../types';
-import { AppPageHeader } from '../../../components/fluent';
+import { PageHeader } from '../../../components/containers';
 import styles from '../AgentRuntimeTaskBoardPage.module.css';
 import {
   compactId,
@@ -37,9 +37,9 @@ export const TaskBoardHeader: React.FC<{
   onBackToChat,
   onRefresh,
 }) => (
-  <AppPageHeader
+  <PageHeader
     title="Сохраняемая доска задач"
-    description={`${selectedBoardId ? compactId(selectedBoardId) : 'Доска не выбрана'} · ${generatedAt ? `обновлено ${formatTime(generatedAt)}` : 'снимок ожидается'}`}
+    subtitle={`${selectedBoardId ? compactId(selectedBoardId) : 'Доска не выбрана'} · ${generatedAt ? `обновлено ${formatTime(generatedAt)}` : 'снимок ожидается'}`}
     actions={(
       <>
       <Button className={styles.secondaryButton} type="button" onClick={onBackToChat}>
@@ -72,18 +72,19 @@ export const TaskBoardToolbar: React.FC<{
   onCreateBoard,
 }) => (
   <section className={styles.toolbar} data-agent-testing-filter="true">
-    <Field label="Доска" data-agent-testing-filter-control="true">
-      <Select
-        value={selectedBoardId}
-        onChange={(event) => onSelectedBoardChange(event.target.value)}
-        aria-label="Выбрать доску задач"
-      >
-        <option value="">Выберите доску</option>
-        {boards.map((board) => (
-          <option key={board.id} value={board.id}>{board.name} - {compactId(board.id)}</option>
-        ))}
-      </Select>
-    </Field>
+    <div data-agent-testing-filter-control="true">
+      <Field label="Доска">
+        <Select
+          value={selectedBoardId}
+          options={[
+            { value: '', label: 'Выберите доску' },
+            ...boards.map((board) => ({ value: board.id, label: `${board.name} - ${compactId(board.id)}` })),
+          ]}
+          onChange={(event) => onSelectedBoardChange(event.target.value)}
+          aria-label="Выбрать доску задач"
+        />
+      </Field>
+    </div>
     <Field label="Название">
       <Input aria-label="Название доски" value={boardName} onChange={(event) => onBoardNameChange(event.target.value)} />
     </Field>

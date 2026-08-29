@@ -1,36 +1,14 @@
 import { useMemo } from 'react';
+import { MoreHorizontal } from 'lucide-react';
+import { Field } from '../../../components';
+import { Select } from '../../../components/elements';
+import { DropdownMenu } from '../../../components/menu';
 import {
-    Button,
-    Field,
-    Menu,
-    MenuItem,
-    MenuList,
-    MenuPopover,
-    MenuTrigger,
-    Select,
-    tokens,
-} from '@fluentui/react-components';
-import { MoreHorizontal20Regular } from '@fluentui/react-icons';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Line,
-    LineChart,
-    Pie,
-    PieChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
-import {
-    AppDataGrid,
-    AppPageState,
-    AppStatusBadge,
-    type AppDataGridColumn,
-} from '../../../components/fluent';
+    ScheduleDataTable,
+    SchedulePageState,
+    ScheduleStatusBadge,
+    type ScheduleDataTableColumn,
+} from './ScheduleUi';
 import type {
     DashboardKpi,
     JobStatus,
@@ -77,16 +55,6 @@ const kpiLabels: Record<string, string> = {
     runCost: 'Стоимость',
 };
 
-const chartColors = {
-    success: tokens.colorPaletteGreenForeground1,
-    failed: tokens.colorPaletteRedForeground1,
-    missed: tokens.colorNeutralForeground3,
-    primary: tokens.colorBrandForeground1,
-    secondary: tokens.colorBrandForeground2,
-    orange: tokens.colorPaletteMarigoldForeground2,
-    warning: tokens.colorPaletteMarigoldForeground1,
-};
-
 const formatKpiValue = (kpi: DashboardKpi) => {
     if (kpi.value === null || kpi.dataQuality === 'no_data') return 'нет данных';
     if (kpi.unit === '%') return `${formatScheduleNumber(kpi.value)}%`;
@@ -117,13 +85,149 @@ const KpiTile = ({ kpi }: { kpi: DashboardKpi }) => {
 
 const ChartEmpty = () => <div className={styles.chartEmpty}>Нет данных за выбранный период</div>;
 
+const chartSeriesClasses = [
+    styles.chartSeriesPrimary,
+    styles.chartSeriesSecondary,
+    styles.chartSeriesWarning,
+    styles.chartSeriesDanger,
+];
+
+const SimpleRunsBarChart = ({ data }: {
+    data: Array<{ time: string; successful: number; failed: number; missed: number }>;
+}) => {
+    const width = 640;
+    const height = 220;
+    const chartHeight = 174;
+    const baseline = 196;
+    const slotWidth = (width - 48) / Math.max(1, data.length);
+    const barWidth = Math.max(4, Math.min(34, slotWidth * 0.62));
+    const maximum = Math.max(1, ...data.map((point) => point.successful + point.failed + point.missed));
+
+    return (
+        <svg className={styles.chartSvg} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+            <line className={styles.chartAxis} x1="24" y1={baseline} x2={width - 16} y2={baseline} />
+            {data.map((point, index) => {
+                const x = 28 + (slotWidth * index) + ((slotWidth - barWidth) / 2);
+                const segments = [
+                    { key: 'successful', value: point.successful, className: styles.chartSeriesSuccess, label: 'Успешные' },
+                    { key: 'failed', value: point.failed, className: styles.chartSeriesDanger, label: 'Сбои' },
+                    { key: 'missed', value: point.missed, className: styles.chartSeriesMuted, label: 'Пропуски' },
+                ];
+                let stackedHeight = 0;
+                return (
+                    <g key={`${point.time}-${index}`}>
+                        {segments.map((segment) => {
+                            const segmentHeight = (segment.value / maximum) * chartHeight;
+                            const y = baseline - stackedHeight - segmentHeight;
+                            stackedHeight += segmentHeight;
+                            return (
+                                <rect
+                                    key={segment.key}
+                                    className={segment.className}
+                                    x={x}
+                                    y={y}
+                                    width={barWidth}
+                                    height={Math.max(0, segmentHeight)}
+                                    rx="2"
+                                >
+                                    <title>{point.time}: {segment.label} — {segment.value}</title>
+                                </rect>
+                            );
+                        })}
+                    </g>
+                );
+            })}
+        </svg>
+    );
+};
+
+type LineChartPoint = { time: string } & Record<string, string | number | null>;
+
+const SimpleLineChart = ({
+    data,
+    series,
+}: {
+    data: LineChartPoint[];
+    series: Array<{ key: string; label: string; className: string; dashed?: boolean }>;
+}) => {
+    const width = 640;
+    const height = 220;
+    const baseline = 196;
+    const chartHeight = 174;
+    const values = data.flatMap((point) => series.map(({ key }) => point[key]))
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+    const maximum = Math.max(1, ...values);
+    const xFor = (index: number) => data.length === 1
+        ? width / 2
+        : 28 + (index / Math.max(1, data.length - 1)) * (width - 52);
+    const yFor = (value: number) => baseline - (value / maximum) * chartHeight;
+
+    return (
+        <svg className={styles.chartSvg} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+            <line className={styles.chartAxis} x1="24" y1={baseline} x2={width - 16} y2={baseline} />
+            {series.map((item) => {
+                const points = data
+                    .map((point, index) => ({ value: point[item.key], index }))
+                    .filter((point): point is { value: number; index: number } => typeof point.value === 'number')
+                    .map((point) => `${xFor(point.index).toFixed(1)},${yFor(point.value).toFixed(1)}`)
+                    .join(' ');
+                return (
+                    <polyline
+                        key={item.key}
+                        className={`${styles.chartLine} ${item.className} ${item.dashed ? styles.chartLineDashed : ''}`}
+                        points={points}
+                    >
+                        <title>{item.label}</title>
+                    </polyline>
+                );
+            })}
+        </svg>
+    );
+};
+
+const SimpleDonutChart = ({ items }: {
+    items: Array<{ name: string; value: number }>;
+}) => {
+    const total = Math.max(1, items.reduce((sum, item) => sum + item.value, 0));
+    let offset = 0;
+    return (
+        <svg className={styles.donutSvg} viewBox="0 0 220 220" aria-hidden="true">
+            <circle className={styles.donutTrack} cx="110" cy="110" r="72" pathLength="100" />
+            {items.map((item, index) => {
+                const percentage = (item.value / total) * 100;
+                const dashOffset = -offset;
+                offset += percentage;
+                return (
+                    <circle
+                        key={`${item.name}-${index}`}
+                        className={`${styles.donutSegment} ${chartSeriesClasses[index % chartSeriesClasses.length]}`}
+                        cx="110"
+                        cy="110"
+                        r="72"
+                        pathLength="100"
+                        strokeDasharray={`${percentage} ${100 - percentage}`}
+                        strokeDashoffset={dashOffset}
+                        transform="rotate(-90 110 110)"
+                    >
+                        <title>{item.name}: {item.value}</title>
+                    </circle>
+                );
+            })}
+        </svg>
+    );
+};
+
 const RetryLegend = ({ items }: { items: Array<{ name: string; value: number; percent: number | null }> }) => (
     <div className={styles.retryLegend}>
         {items.map((item, index) => (
             <div key={item.name} className={styles.retryLegendItem}>
                 <span
-                    className={styles.retryLegendSwatch}
-                    style={{ backgroundColor: [chartColors.primary, '#60a5fa', chartColors.orange, chartColors.failed][index] }}
+                    className={`${styles.retryLegendSwatch} ${[
+                        styles.retryLegendSwatchPrimary,
+                        styles.retryLegendSwatchSecondary,
+                        styles.retryLegendSwatchWarning,
+                        styles.retryLegendSwatchDanger,
+                    ][index % 4]}`}
                 />
                 <span>{item.name}</span>
                 <strong>{formatSchedulePercent(item.percent)} ({item.value})</strong>
@@ -214,28 +318,17 @@ const RowActions = ({
 }) => {
     const isRunning = row.status === 'RUNNING';
     return (
-        <Menu>
-            <MenuTrigger disableButtonEnhancement>
-                <Button
-                    appearance="subtle"
-                    icon={<MoreHorizontal20Regular />}
-                    aria-label={`Действия для расписания ${row.name}`}
-                />
-            </MenuTrigger>
-            <MenuPopover>
-                <MenuList>
-                    <MenuItem onClick={() => onOpenDetails(row.scheduledJobId)}>Открыть детали</MenuItem>
-                    <MenuItem onClick={() => onOpenFailures(row.name)}>Открыть сбои</MenuItem>
-                    <MenuItem onClick={onOpenTimeline}>Открыть ленту</MenuItem>
-                    <MenuItem disabled={disabled || !row.enabled || isRunning} onClick={() => onRunJob(row.scheduledJobId)}>
-                        Запустить сейчас
-                    </MenuItem>
-                    <MenuItem disabled={disabled || !isRunning} onClick={() => onCancelJob(row.scheduledJobId)}>
-                        Отменить
-                    </MenuItem>
-                </MenuList>
-            </MenuPopover>
-        </Menu>
+        <DropdownMenu
+            triggerIcon={<MoreHorizontal size={18} aria-hidden="true" />}
+            triggerAriaLabel={`Действия для расписания ${row.name}`}
+            items={[
+                { key: 'details', label: 'Открыть детали', onClick: () => onOpenDetails(row.scheduledJobId) },
+                { key: 'failures', label: 'Открыть сбои', onClick: () => onOpenFailures(row.name) },
+                { key: 'timeline', label: 'Открыть ленту', onClick: onOpenTimeline },
+                { key: 'run', label: 'Запустить сейчас', disabled: disabled || !row.enabled || isRunning, onClick: () => onRunJob(row.scheduledJobId) },
+                { key: 'cancel', label: 'Отменить', disabled: disabled || !isRunning, onClick: () => onCancelJob(row.scheduledJobId) },
+            ]}
+        />
     );
 };
 
@@ -252,7 +345,7 @@ export const ScheduleReliabilityView = ({
     onRunJob,
     onCancelJob,
 }: ScheduleReliabilityViewProps) => {
-    const columns = useMemo<AppDataGridColumn<ScheduleDashboardRow>[]>(() => [
+    const columns = useMemo<ScheduleDataTableColumn<ScheduleDashboardRow>[]>(() => [
         {
             columnId: 'schedule',
             label: 'Расписание',
@@ -265,9 +358,9 @@ export const ScheduleReliabilityView = ({
             label: 'Статус',
             minWidth: 135,
             renderCell: (row) => (
-                <AppStatusBadge tone={statusTone(row.status)}>
+                <ScheduleStatusBadge tone={statusTone(row.status)}>
                     {row.status ? scheduleStatusLabels[row.status as JobStatus] ?? row.status : 'Не указан'}
-                </AppStatusBadge>
+                </ScheduleStatusBadge>
             ),
         },
         {
@@ -293,7 +386,7 @@ export const ScheduleReliabilityView = ({
             label: 'Надёжность',
             minWidth: 125,
             compare: (left, right) => (left.reliability ?? -1) - (right.reliability ?? -1),
-            renderCell: (row) => <AppStatusBadge tone={reliabilityTone(row)}>{formatSchedulePercent(row.reliability)}</AppStatusBadge>,
+            renderCell: (row) => <ScheduleStatusBadge tone={reliabilityTone(row)}>{formatSchedulePercent(row.reliability)}</ScheduleStatusBadge>,
         },
         {
             columnId: 'failed',
@@ -369,9 +462,9 @@ export const ScheduleReliabilityView = ({
         },
     ], [actionPending, onCancelJob, onOpenDetails, onOpenFailures, onOpenTimeline, onRunJob]);
 
-    if (isLoading) return <AppPageState kind="loading" title="Загружаем метрики надёжности…" />;
+    if (isLoading) return <SchedulePageState kind="loading" title="Загружаем метрики надёжности…" />;
     if (isError || !dashboard) {
-        return <AppPageState kind="error" title="Метрики недоступны" description="Проверьте серверный раздел метрик надёжности расписаний." />;
+        return <SchedulePageState kind="error" title="Метрики недоступны" description="Проверьте серверный раздел метрик надёжности расписаний." />;
     }
 
     const runsData = dashboard.runsOverTime.map((point) => ({
@@ -409,11 +502,11 @@ export const ScheduleReliabilityView = ({
                     </span>
                 </div>
                 <Field label="Период">
-                    <Select value={window} onChange={(event) => onWindowChange(event.target.value)}>
-                        {scheduleWindowOptions.map((option) => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                    </Select>
+                    <Select
+                        value={window}
+                        options={scheduleWindowOptions}
+                        onChange={(event) => onWindowChange(event.currentTarget.value)}
+                    />
                 </Field>
             </div>
 
@@ -429,17 +522,7 @@ export const ScheduleReliabilityView = ({
                             {runsData.length === 0 ? <ChartEmpty /> : (
                                 <>
                                     <div role="img" aria-label={`Запуски во времени: ${runsData.length} периодов.`}>
-                                        <ResponsiveContainer width="100%" height={260}>
-                                            <BarChart data={runsData}>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                                <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                                                <YAxis tick={{ fontSize: 11 }} width={42} />
-                                                <Tooltip />
-                                                <Bar dataKey="successful" stackId="runs" fill={chartColors.success} name="Успешные" isAnimationActive={false} />
-                                                <Bar dataKey="failed" stackId="runs" fill={chartColors.failed} name="Сбои" isAnimationActive={false} />
-                                                <Bar dataKey="missed" stackId="runs" fill={chartColors.missed} name="Пропуски" isAnimationActive={false} />
-                                            </BarChart>
-                                        </ResponsiveContainer>
+                                        <SimpleRunsBarChart data={runsData} />
                                     </div>
                                     <table className={styles.visuallyHidden}>
                                         <caption>Данные запусков во времени</caption>
@@ -455,16 +538,13 @@ export const ScheduleReliabilityView = ({
                             {durationData.length === 0 ? <ChartEmpty /> : (
                                 <>
                                     <div role="img" aria-label={`Длительность запусков: ${durationData.length} периодов, средняя и p95.`}>
-                                        <ResponsiveContainer width="100%" height={260}>
-                                            <LineChart data={durationData}>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                                <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                                                <YAxis tick={{ fontSize: 11 }} width={42} />
-                                                <Tooltip />
-                                                <Line type="monotone" dataKey="average" stroke={chartColors.primary} name="Средняя" dot={false} strokeWidth={2} connectNulls isAnimationActive={false} />
-                                                <Line type="monotone" dataKey="p95" stroke={chartColors.warning} name="p95" dot={false} strokeWidth={2} connectNulls isAnimationActive={false} />
-                                            </LineChart>
-                                        </ResponsiveContainer>
+                                        <SimpleLineChart
+                                            data={durationData}
+                                            series={[
+                                                { key: 'average', label: 'Средняя', className: styles.chartSeriesPrimary },
+                                                { key: 'p95', label: 'p95', className: styles.chartSeriesWarning },
+                                            ]}
+                                        />
                                     </div>
                                     <table className={styles.visuallyHidden}>
                                         <caption>Данные длительности запусков</caption>
@@ -481,16 +561,7 @@ export const ScheduleReliabilityView = ({
                             <div className={styles.panelHeading}><h3>Повторные попытки</h3><span className={styles.panelMeta}>распределение запусков</span></div>
                             {retryData.length === 0 ? <ChartEmpty /> : (
                                 <div role="img" aria-label={`Распределение повторных попыток: ${retryData.map((item) => `${item.name} — ${item.value}`).join(', ')}.`}>
-                                    <ResponsiveContainer width="100%" height={230}>
-                                        <PieChart>
-                                            <Pie data={retryData} dataKey="value" nameKey="name" innerRadius={54} outerRadius={82} paddingAngle={2} isAnimationActive={false}>
-                                                {retryData.map((_, index) => (
-                                                    <Cell key={`retry-${index}`} fill={[chartColors.primary, chartColors.secondary, chartColors.orange, chartColors.failed][index]} />
-                                                ))}
-                                            </Pie>
-                                            <Tooltip />
-                                        </PieChart>
-                                    </ResponsiveContainer>
+                                    <SimpleDonutChart items={retryData} />
                                 </div>
                             )}
                             <RetryLegend items={retryData} />
@@ -501,16 +572,13 @@ export const ScheduleReliabilityView = ({
                             {forecastData.length === 0 ? <ChartEmpty /> : (
                                 <>
                                     <div role="img" aria-label={`Прогноз нагрузки: ${forecastData.length} периодов, фактические и прогнозные запуски.`}>
-                                        <ResponsiveContainer width="100%" height={230}>
-                                            <LineChart data={forecastData}>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                                <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                                                <YAxis tick={{ fontSize: 11 }} width={42} />
-                                                <Tooltip />
-                                                <Line type="monotone" dataKey="actual" stroke={chartColors.primary} name="Факт" dot={false} strokeWidth={2} connectNulls isAnimationActive={false} />
-                                                <Line type="monotone" dataKey="forecast" stroke={chartColors.warning} name="Прогноз" dot={false} strokeWidth={2} strokeDasharray="5 5" connectNulls isAnimationActive={false} />
-                                            </LineChart>
-                                        </ResponsiveContainer>
+                                        <SimpleLineChart
+                                            data={forecastData}
+                                            series={[
+                                                { key: 'actual', label: 'Факт', className: styles.chartSeriesPrimary },
+                                                { key: 'forecast', label: 'Прогноз', className: styles.chartSeriesWarning, dashed: true },
+                                            ]}
+                                        />
                                     </div>
                                     <table className={styles.visuallyHidden}>
                                         <caption>Данные прогноза нагрузки</caption>
@@ -526,7 +594,7 @@ export const ScheduleReliabilityView = ({
                         <div className={styles.panelHeading}>
                             <h3 id="schedule-reliability-heading">Расписания</h3>
                         </div>
-                        <AppDataGrid
+                        <ScheduleDataTable
                             items={dashboard.scheduleRows}
                             columns={columns}
                             getRowId={(row) => row.scheduledJobId}

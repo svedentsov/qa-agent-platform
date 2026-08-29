@@ -1,5 +1,6 @@
 import React from 'react';
 import { TableCellProps } from '../types';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from '../styles/Table.module.css';
 
 export const TableCell: React.FC<TableCellProps> = ({
@@ -13,8 +14,10 @@ export const TableCell: React.FC<TableCellProps> = ({
 
   return (
     <div
-      className={`${styles.cell} ${firstClass} ${className}`}
-      style={width ? { width } : undefined}
+      className={cspClassName(
+        width ? { width } : undefined,
+        `${styles.cell} ${firstClass} ${className}`,
+      )}
       onClick={onClick}
     >
       {children}

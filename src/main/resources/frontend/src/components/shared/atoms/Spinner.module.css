@@ -1,18 +1,46 @@
 .spinner {
     position: relative;
     display: inline-block;
+    width: var(--spinner-size);
+    height: var(--spinner-size);
 }
 
 .bar {
     position: absolute;
+    top: 50%;
+    left: 50%;
     width: 12%;
     height: 24%;
     background: hsl(var(--primary));
     border-radius: 1px;
     animation: spinner-fade 1s infinite ease-in-out;
+    transform: rotate(var(--spinner-angle)) translate(0, calc(-1 * var(--spinner-radius)));
+    animation-delay: var(--spinner-delay);
 }
+
+.bar:nth-child(1) { --spinner-angle: 0deg; --spinner-delay: 0s; }
+.bar:nth-child(2) { --spinner-angle: 45deg; --spinner-delay: 0.125s; }
+.bar:nth-child(3) { --spinner-angle: 90deg; --spinner-delay: 0.25s; }
+.bar:nth-child(4) { --spinner-angle: 135deg; --spinner-delay: 0.375s; }
+.bar:nth-child(5) { --spinner-angle: 180deg; --spinner-delay: 0.5s; }
+.bar:nth-child(6) { --spinner-angle: 225deg; --spinner-delay: 0.625s; }
+.bar:nth-child(7) { --spinner-angle: 270deg; --spinner-delay: 0.75s; }
+.bar:nth-child(8) { --spinner-angle: 315deg; --spinner-delay: 0.875s; }
 
 @keyframes spinner-fade {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bar {
+        animation: none;
+        opacity: 0.65;
+    }
+}
+
+@media (forced-colors: active) {
+    .bar {
+        background: CanvasText;
+    }
 }

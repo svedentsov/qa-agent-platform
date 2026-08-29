@@ -288,8 +288,8 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
                 <SearchInput
                   placeholder="Поиск задач..."
                   value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
+                  onChange={(value) => {
+                    setSearchQuery(value);
                     setSearchFilters({ projectId: projectId ?? undefined, page: 0 });
                   }}
                 />

@@ -1,11 +1,10 @@
 import React from 'react';
-import { tokens } from '@fluentui/react-components';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { TokenComplianceDto } from '../../types';
 import { formatNumber } from '../../utils/formatters';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
 
 interface TokenComplianceCardProps {
   tokenCompliance?: TokenComplianceDto | null;
@@ -54,8 +53,8 @@ export const TokenComplianceCard: React.FC<TokenComplianceCardProps> = ({
   }
 
   const tokenComplianceData = [
-    { name: 'В пределах', value: tokenCompliance.inLimitTokens, color: tokens.colorPaletteGreenBackground3 },
-    { name: 'Превышение', value: tokenCompliance.overLimitTokens, color: tokens.colorPaletteRedBackground3 },
+    { name: 'В пределах', value: tokenCompliance.inLimitTokens, color: 'hsl(var(--chart-2))' },
+    { name: 'Превышение', value: tokenCompliance.overLimitTokens, color: 'hsl(var(--chart-4))' },
   ];
 
   return (

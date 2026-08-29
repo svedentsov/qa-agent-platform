@@ -46,7 +46,9 @@ export const MenuItem: React.FC<MenuItemProps> = ({
       className={`${styles.menuItem} ${variantClass} ${disabledClass} ${className || ''}`}
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={disabled || undefined}
       role="menuitem"
+      tabIndex={-1}
       type="button"
       data-button-height="auto"
     >

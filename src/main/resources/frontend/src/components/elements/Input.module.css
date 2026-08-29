@@ -1,6 +1,8 @@
 /* Input - базовый элемент текстового поля */
 
 .input {
+  box-sizing: border-box;
+  min-width: 0;
   width: 100%;
   padding: 0.625rem 0.875rem;
   border: 1px solid hsl(var(--input));
@@ -9,18 +11,26 @@
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   font-family: inherit;
-  transition: all 0.2s;
+  line-height: 1.4;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
 }
 
 .input:focus {
-  outline: none;
   border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+.input:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.input:read-only:not(:disabled) {
+  background: hsl(var(--muted));
 }
 
 .input::placeholder {
@@ -44,15 +54,36 @@
 }
 
 /* States */
-.inputError {
+.inputError,
+.input[aria-invalid='true'] {
   border-color: hsl(var(--destructive));
 }
 
-.inputError:focus {
+.inputError:focus,
+.input[aria-invalid='true']:focus {
   border-color: hsl(var(--destructive));
-  box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.1);
+}
+
+.inputError:focus-visible,
+.input[aria-invalid='true']:focus-visible {
+  outline-color: hsl(var(--destructive));
 }
 
 .inputFullWidth {
   width: 100%;
+}
+
+@media (max-width: 767px) {
+  .inputSmall,
+  .inputMedium {
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .input:focus-visible,
+  .inputError:focus-visible,
+  .input[aria-invalid='true']:focus-visible {
+    outline-color: Highlight;
+  }
 }

@@ -220,7 +220,7 @@ describe('Лента расписания', () => {
         expect(screen.getByRole('combobox', { name: 'Тип цели' })).toBeTruthy();
         expect(screen.getByRole('combobox', { name: 'Обработчик' })).toBeTruthy();
         expect(container.querySelector('[data-app-filter-result-count]')).toBeNull();
-        expect(container.querySelector('.fui-SearchBox__contentAfter')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Очистить поиск' })).toBeTruthy();
         expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
             query: 'supplier',
             enabled: true,
@@ -233,8 +233,8 @@ describe('Лента расписания', () => {
     it('requests daily buckets for week mode', () => {
         renderTimeline();
 
-        const dateInput = screen.getByRole('combobox', { name: 'Дата периода' });
-        fireEvent.change(dateInput, { target: { value: '13.05.2026' } });
+        const dateInput = screen.getByLabelText('Дата периода');
+        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
         fireEvent.blur(dateInput);
         fireEvent.click(screen.getByRole('tab', { name: 'Неделя' }));
 
@@ -246,8 +246,8 @@ describe('Лента расписания', () => {
     it('renders a calendar grid for month mode', () => {
         renderTimeline();
 
-        const dateInput = screen.getByRole('combobox', { name: 'Дата периода' });
-        fireEvent.change(dateInput, { target: { value: '13.05.2026' } });
+        const dateInput = screen.getByLabelText('Дата периода');
+        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
         fireEvent.blur(dateInput);
         fireEvent.click(screen.getByRole('tab', { name: 'Месяц' }));
 

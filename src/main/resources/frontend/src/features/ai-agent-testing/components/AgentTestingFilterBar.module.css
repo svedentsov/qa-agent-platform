@@ -1,0 +1,45 @@
+.filterBar {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.filterBar > * {
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.resultCount {
+  align-self: center;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 650;
+}
+
+@media (max-width: 767px) {
+  .filterBar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .filterBar > *,
+  .actions {
+    width: 100%;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+}

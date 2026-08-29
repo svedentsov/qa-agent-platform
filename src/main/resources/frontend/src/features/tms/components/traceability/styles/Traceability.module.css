@@ -943,36 +943,8 @@
 }
 
 .searchField {
-  position: relative;
   margin-bottom: 12px;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-gray-400, #9ca3af);
-}
-
-.searchField input {
   width: 100%;
-  padding: 10px 12px 10px 38px;
-  font-size: 14px;
-  border: 1px solid var(--openai-tile-border);
-  border-radius: 6px;
-  background: var(--color-white, #ffffff);
-  color: var(--color-gray-900, #111827);
-  box-sizing: border-box;
-}
-
-.searchField input:focus {
-  outline: none;
-  border-color: var(--color-primary, #3b82f6);
-}
-
-.searchField input::placeholder {
-  color: var(--color-gray-400, #9ca3af);
 }
 
 .createButton {

@@ -1,0 +1,169 @@
+.field {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-direction: column;
+  color: hsl(var(--foreground));
+}
+
+.label {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  min-inline-size: 0;
+  min-block-size: 32px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding-block: 5px;
+  cursor: pointer;
+}
+
+.input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: 36px;
+  block-size: 20px;
+  margin-block-start: 1px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9999px;
+  background: hsl(var(--muted));
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.thumb {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: hsl(var(--muted-foreground));
+  transition: inset-inline-start 160ms ease-out, background-color 160ms ease-out;
+}
+
+.input:checked + .track {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+}
+
+.input:checked + .track .thumb {
+  inset-inline-start: 18px;
+  background: hsl(var(--primary-foreground));
+}
+
+.input:focus-visible + .track {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.field[data-invalid='true'] .track {
+  border-color: hsl(var(--destructive));
+}
+
+.field[data-invalid='true'] .input:focus-visible + .track {
+  outline-color: hsl(var(--destructive));
+}
+
+.field[data-disabled='true'] {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.55;
+}
+
+.field[data-disabled='true'] .label {
+  cursor: not-allowed;
+}
+
+.labelText,
+.hint,
+.error {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.labelText {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.requiredIndicator {
+  margin-inline-start: 4px;
+  color: hsl(var(--destructive));
+}
+
+.hint,
+.error {
+  max-inline-size: 65ch;
+  margin-block-start: 4px;
+  margin-inline-start: 44px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.hint {
+  color: hsl(var(--muted-foreground));
+}
+
+.error {
+  color: color-mix(in srgb, hsl(var(--destructive)) 72%, hsl(var(--foreground)));
+}
+
+@media (max-width: 767px) {
+  .label {
+    min-block-size: 44px;
+    padding-block: 11px;
+  }
+
+  .labelText {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .thumb {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .track {
+    border-color: CanvasText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .thumb {
+    background: CanvasText;
+  }
+
+  .input:checked + .track {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .input:checked + .track .thumb {
+    background: HighlightText;
+  }
+
+  .input:focus-visible + .track,
+  .field[data-invalid='true'] .input:focus-visible + .track {
+    outline-color: Highlight;
+  }
+
+  .error {
+    color: CanvasText;
+  }
+}

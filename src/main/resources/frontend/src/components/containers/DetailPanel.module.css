@@ -1,6 +1,9 @@
 /* DetailPanel Styles */
 
 .detailPanel {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   background: hsl(var(--card));
   border-left: 1px solid hsl(var(--border-subtle));
   display: flex;
@@ -68,15 +71,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--control-touch-size, 44px);
+  min-width: var(--control-touch-size, 44px);
+  height: var(--control-touch-size, 44px);
+  min-height: var(--control-touch-size, 44px);
   padding: 0;
   background: transparent;
   border: none;
   border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.closeButton > svg {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+  flex-shrink: 0;
 }
 
 .closeButton:hover {
@@ -84,9 +95,44 @@
   color: hsl(var(--foreground));
 }
 
+.closeButton:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid hsl(var(--focus-ring, var(--ring)));
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+
 .detailPanelContent {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+@media (max-width: 640px) {
+  .detailPanel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detailPanelAnimated {
+    animation: none;
+  }
+
+  .closeButton {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .detailPanel,
+  .detailPanelHeader {
+    border-color: CanvasText;
+  }
+
+  .closeButton:focus-visible {
+    outline-color: Highlight;
+  }
 }

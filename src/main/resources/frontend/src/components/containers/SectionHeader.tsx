@@ -1,4 +1,5 @@
 import React from 'react';
+import { cspClassName } from '../../security/cspDynamicStyles';
 import { Heading, HeadingLevel, HeadingVariant, HeadingSize } from '../elements';
 import styles from './SectionHeader.module.css';
 
@@ -104,9 +105,8 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       data-app-page-header={isPageHeader ? 'true' : undefined}
       data-page-header-layout={isPageHeader ? 'compact' : undefined}
       data-page-header-sticky={isPageHeader ? 'true' : undefined}
-      className={classNames}
+      className={cspClassName(containerStyle, classNames)}
       id={id}
-      style={containerStyle}
     >
       <div
         data-app-page-header-leading={isPageHeader ? 'true' : undefined}

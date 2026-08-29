@@ -1,4 +1,5 @@
 import { Save, Sparkles } from 'lucide-react';
+import { Button, Checkbox, Field, Input, PageState, Select, Slider, Textarea } from '../../../../components';
 import { ScenarioGenerationEstimate, ScenarioGenerationPreset, ScenarioGenerationPreview, ScenarioGeneratorWorkspace } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -93,14 +94,9 @@ export function ScenarioGenerationPanel({
             <h2>Параметры генерации</h2>
             <p>Загрузка рабочего контекста</p>
           </div>
-          <button className={styles.iconButton} type="button" title="Сохранить пресет" disabled>
-            <Save size={16} />
-          </button>
+          <Button className={styles.iconButton} variant="ghost" iconOnly icon={<Save size={16} />} aria-label="Сохранить пресет" disabled />
         </header>
-        <section className={styles.panelSection}>
-          <h3>Данные недоступны</h3>
-          <p>Параметры появятся после ответа API оценки.</p>
-        </section>
+        <PageState kind="loading" variant="compact" title="Загружаем параметры генерации…" />
       </aside>
     );
   }
@@ -129,75 +125,64 @@ export function ScenarioGenerationPanel({
           <h2>Параметры генерации</h2>
           <p>{selectedCount > 0 ? `Выбрано сценариев: ${selectedCount}` : 'Сбалансированный набор проверок'}</p>
         </div>
-        <button className={styles.iconButton} type="button" title="Сохранить пресет" disabled={!agentId} onClick={onSavePreset}>
-          <Save size={16} />
-        </button>
+        <Button className={styles.iconButton} variant="ghost" iconOnly icon={<Save size={16} />} aria-label="Сохранить пресет" disabled={!agentId} onClick={onSavePreset} />
       </header>
 
-      <label className={styles.fieldLabel}>
-        Агент
-        <select value={agentId} onChange={(event) => onAgentChange(event.target.value)}>
-          {workspace.agents.length === 0 && <option value="">Нет доступных агентов</option>}
-          {workspace.agents.map((agent) => (
-            <option key={agent.id} value={agent.id}>{agent.name}</option>
-          ))}
-        </select>
-      </label>
+      <Field className={styles.fieldLabel} label="Агент">
+        <Select
+          value={agentId}
+          onChange={(event) => onAgentChange(event.currentTarget.value)}
+          options={workspace.agents.length === 0
+            ? [{ value: '', label: 'Нет доступных агентов', disabled: true }]
+            : workspace.agents.map((agent) => ({ value: agent.id, label: agent.name }))}
+        />
+      </Field>
 
-      <label className={styles.fieldLabel}>
-        Домен
-        <select value={domainCode} onChange={(event) => onDomainChange(event.target.value)}>
-          {workspace.domains.length === 0 && <option value="">Нет доступных доменов</option>}
-          {workspace.domains.map((domain) => (
-            <option key={domain.value} value={domain.value}>{domain.label}</option>
-          ))}
-        </select>
-      </label>
+      <Field className={styles.fieldLabel} label="Домен">
+        <Select
+          value={domainCode}
+          onChange={(event) => onDomainChange(event.currentTarget.value)}
+          options={workspace.domains.length === 0
+            ? [{ value: '', label: 'Нет доступных доменов', disabled: true }]
+            : workspace.domains.map((domain) => ({ value: domain.value, label: domain.label }))}
+        />
+      </Field>
 
-      <label className={styles.fieldLabel}>
-        Цель тестирования
-        <textarea
+      <Field className={styles.fieldLabel} label="Цель тестирования" hint={`${goal.length} / 1000`}>
+        <Textarea
           className={styles.feedbackTextarea}
           value={goal}
           maxLength={1000}
           placeholder="Опишите, что именно нужно проверить у выбранного ИИ-агента"
-          onChange={(event) => onGoalChange(event.target.value)}
+          onChange={(event) => onGoalChange(event.currentTarget.value)}
         />
-      </label>
+      </Field>
 
-      <label className={styles.fieldLabel}>
-        Пресет
-        <select
+      <Field className={styles.fieldLabel} label="Пресет">
+        <Select
           defaultValue=""
           onChange={(event) => {
-            const preset = workspace.presets.find((item) => item.name === event.target.value || item.id === event.target.value);
+            const preset = workspace.presets.find((item) => item.name === event.currentTarget.value || item.id === event.currentTarget.value);
             if (preset) {
               onPresetApply(preset);
             }
           }}
-        >
-          <option value="" disabled>{workspace.presets.length === 0 ? 'Нет доступных пресетов' : 'Выберите пресет'}</option>
-          {workspace.presets.map((preset) => (
-            <option key={preset.id ?? preset.name} value={preset.id ?? preset.name}>{preset.name}</option>
-          ))}
-        </select>
-      </label>
+          placeholder={workspace.presets.length === 0 ? 'Нет доступных пресетов' : 'Выберите пресет'}
+          placeholderDisabled
+          options={workspace.presets.map((preset) => ({ value: preset.id ?? preset.name, label: preset.name }))}
+        />
+      </Field>
 
       <section className={styles.panelSection}>
         <h3>Типы проверок</h3>
         <div className={styles.toggleList}>
           {workspace.checkTypes.map((type) => (
-            <label key={type.value}>
+            <Checkbox key={type.value} checked={checkTypes.includes(type.value)} onChange={() => toggleCheckType(type.value)}>
               <span>
                 <strong>{type.label}</strong>
                 <small>{type.description}</small>
               </span>
-              <input
-                type="checkbox"
-                checked={checkTypes.includes(type.value)}
-                onChange={() => toggleCheckType(type.value)}
-              />
-            </label>
+            </Checkbox>
           ))}
           {workspace.checkTypes.length === 0 && <p>Типы проверок не настроены</p>}
         </div>
@@ -207,132 +192,109 @@ export function ScenarioGenerationPanel({
         <h3>Источники знаний</h3>
         <div className={styles.knowledgeList}>
           {workspace.knowledgeSources.slice(0, 8).map((source) => (
-            <label key={source.id}>
-              <input
-                type="checkbox"
-                checked={selectedKnowledgeIds.includes(source.id)}
-                onChange={() => toggleKnowledge(source.id)}
-              />
-              <span>{source.name}</span>
-            </label>
+            <Checkbox key={source.id} checked={selectedKnowledgeIds.includes(source.id)} onChange={() => toggleKnowledge(source.id)}>
+              {source.name}
+            </Checkbox>
           ))}
           {workspace.knowledgeSources.length === 0 && <p>Нет доступных источников</p>}
         </div>
       </section>
 
-      <label className={styles.fieldLabel}>
-        Уровень генерации
-        <select value={generationLevel} onChange={(event) => onGenerationLevelChange(event.target.value)}>
-          {workspace.generationLevels.length === 0 && <option value="">Нет доступных уровней</option>}
-          {workspace.generationLevels.map((level) => (
-            <option key={level.value} value={level.value}>{level.label}</option>
-          ))}
-        </select>
-      </label>
+      <Field className={styles.fieldLabel} label="Уровень генерации">
+        <Select
+          value={generationLevel}
+          onChange={(event) => onGenerationLevelChange(event.currentTarget.value)}
+          options={workspace.generationLevels.length === 0
+            ? [{ value: '', label: 'Нет доступных уровней', disabled: true }]
+            : workspace.generationLevels.map((level) => ({ value: level.value, label: level.label }))}
+        />
+      </Field>
 
       <div className={styles.sliderField}>
-        <div>
-          <span>Количество сценариев</span>
-          <strong>{scenarioCount}</strong>
-        </div>
-        <input
-          type="range"
+        <Slider
+          label="Количество сценариев"
           min={limits.minScenarioCount}
           max={limits.maxScenarioCount}
           value={scenarioCount}
-          onChange={(event) => onScenarioCountChange(Number(event.target.value))}
+          valueText={String(scenarioCount)}
+          onValueChange={onScenarioCountChange}
         />
-        <input
+        <Input
+          aria-label="Точное количество сценариев"
           type="number"
           min={limits.minScenarioCount}
           max={limits.maxScenarioCount}
           value={scenarioCount}
-          onChange={(event) => onScenarioCountChange(Number(event.target.value))}
+          onChange={(event) => onScenarioCountChange(Number(event.currentTarget.value))}
         />
       </div>
 
       <div className={styles.sliderField}>
-        <div>
-          <span>Креативность</span>
-          <strong>{creativity.toFixed(2)}</strong>
-        </div>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
+        <Slider
+          label="Креативность"
+          min={0}
+          max={1}
+          step={0.05}
           value={creativity}
-          onChange={(event) => onCreativityChange(Number(event.target.value))}
+          valueText={creativity.toFixed(2)}
+          onValueChange={onCreativityChange}
         />
       </div>
 
-      <label className={styles.fieldLabel}>
-        Язык сценариев
-        <select value={language} onChange={(event) => onLanguageChange(event.target.value)}>
-          {workspace.languages.length === 0 && <option value="">Нет доступных языков</option>}
-          {workspace.languages.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      </label>
+      <Field className={styles.fieldLabel} label="Язык сценариев">
+        <Select
+          value={language}
+          onChange={(event) => onLanguageChange(event.currentTarget.value)}
+          options={workspace.languages.length === 0
+            ? [{ value: '', label: 'Нет доступных языков', disabled: true }]
+            : workspace.languages.map((option) => ({ value: option.value, label: option.label }))}
+        />
+      </Field>
 
-      <label className={styles.fieldLabel}>
-        Обратная связь для перегенерации
-        <textarea
+      <Field className={styles.fieldLabel} label="Обратная связь для перегенерации" hint={`${feedback.length} / 700`}>
+        <Textarea
           className={styles.feedbackTextarea}
           value={feedback}
           maxLength={700}
           placeholder="Например: добавить больше проверок безопасности и убрать дубли по возвратам"
-          onChange={(event) => onFeedbackChange(event.target.value)}
+          onChange={(event) => onFeedbackChange(event.currentTarget.value)}
         />
-      </label>
+      </Field>
 
       <details className={styles.additionalSettings}>
         <summary>Дополнительные настройки</summary>
         <div className={styles.settingsList}>
-          <label className={styles.inlineNumberField}>
-            <span>Лимит стоимости запуска, USD</span>
-            <input
+          <Field className={styles.inlineNumberField} label="Лимит стоимости запуска, USD">
+            <Input
               type="number"
               min="0"
               step="0.1"
               value={maxCostUsd ?? ''}
               placeholder="без лимита"
               onChange={(event) => {
-                const value = Number(event.target.value);
+                const value = Number(event.currentTarget.value);
                 onMaxCostUsdChange(Number.isFinite(value) && value > 0 ? value : null);
               }}
             />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={reviewMode}
-              onChange={(event) => onReviewModeChange(event.target.checked)}
-            />
-            <span>Сохранять новые сценарии как черновики для ревью</span>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={qualityGateEnabled}
-              onChange={(event) => onQualityGateEnabledChange(event.target.checked)}
-            />
-            <span>Включить контроль качества перед утверждением</span>
-          </label>
+          </Field>
+          <Checkbox checked={reviewMode} onChange={(event) => onReviewModeChange(event.currentTarget.checked)}>
+            Сохранять новые сценарии как черновики для ревью
+          </Checkbox>
+          <Checkbox checked={qualityGateEnabled} onChange={(event) => onQualityGateEnabledChange(event.currentTarget.checked)}>
+            Включить контроль качества перед утверждением
+          </Checkbox>
         </div>
       </details>
 
       <div className={styles.generationActionGrid}>
-        <button className={styles.secondaryButton} type="button" onClick={onPreview} disabled={!canGenerate || previewLoading}>
+        <Button className={styles.secondaryButton} variant="secondary" onClick={onPreview} disabled={!canGenerate || previewLoading}>
           {previewLoading ? 'Проверка...' : 'Пробная проверка'}
-        </button>
+        </Button>
       </div>
 
-      <button className={styles.generateButton} type="button" onClick={onGenerate} disabled={!canGenerate || !agentId}>
-        <Sparkles size={18} />
+      <Button className={styles.generateButton} variant="primary" icon={<Sparkles size={18} />} onClick={onGenerate} disabled={!canGenerate || !agentId}>
         {generating ? 'Генерация...' : feedback.trim() ? 'Перегенерировать с обратной связью' : 'Сгенерировать еще'}
-      </button>
+      </Button>
 
       <div className={styles.estimateBox}>
         <span>Будет сгенерировано ~{estimate?.estimatedScenarioCount ?? scenarioCount} сценариев</span>

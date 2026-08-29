@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Button } from '@fluentui/react-components';
 import { Check, Copy, KeyRound, TriangleAlert } from 'lucide-react';
-import { AppDialog } from '../../../components/fluent/AppDialog';
+import { Button, Modal } from '../../../components';
 import styles from '../IamManagement.module.css';
 
 interface OneTimeCredentialDialogProps {
@@ -20,20 +19,30 @@ export const OneTimeCredentialDialog = ({
   onClose,
 }: OneTimeCredentialDialogProps) => {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   const copy = async () => {
-    await navigator.clipboard.writeText(temporaryPassword);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    setCopyError('');
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API is unavailable');
+      }
+      await navigator.clipboard.writeText(temporaryPassword);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+      setCopyError('Не удалось скопировать пароль. Выделите его вручную.');
+    }
   };
 
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={(nextOpen) => !nextOpen && onClose()}
+    <Modal
+      isOpen={open}
+      onClose={onClose}
       title="Временный пароль создан"
-      width={560}
-      actions={<Button appearance="primary" onClick={onClose}>Я сохранил пароль</Button>}
+      maxWidth="560px"
+      footer={<Button variant="primary" onClick={onClose}>Я сохранил пароль</Button>}
     >
       <div className={styles.secretDialog}>
         <div className={styles.warningBox} role="status">
@@ -50,11 +59,18 @@ export const OneTimeCredentialDialog = ({
         <div className={styles.secretValue}>
           <KeyRound size={18} aria-hidden="true" />
           <code>{temporaryPassword}</code>
-          <Button appearance="subtle" onClick={copy} aria-label="Скопировать временный пароль">
-            {copied ? <Check size={18} /> : <Copy size={18} />}
+          <Button
+            variant="ghost"
+            iconOnly
+            icon={copied ? <Check size={18} /> : <Copy size={18} />}
+            onClick={copy}
+            aria-label={copied ? 'Временный пароль скопирован' : 'Скопировать временный пароль'}
+          >
+            {copied ? 'Скопировано' : 'Скопировать'}
           </Button>
         </div>
+        {copyError && <p className={styles.errorText} role="alert">{copyError}</p>}
       </div>
-    </AppDialog>
+    </Modal>
   );
 };

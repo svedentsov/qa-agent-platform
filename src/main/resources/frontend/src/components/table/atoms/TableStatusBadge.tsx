@@ -1,4 +1,9 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import {
+  Badge,
+  type BadgeProps,
+  type BadgeVariant,
+} from '../../elements/Badge';
 import styles from '../styles/Table.module.css';
 
 export type TableStatusTone =
@@ -10,10 +15,23 @@ export type TableStatusTone =
   | 'success'
   | 'danger';
 
-export interface TableStatusBadgeProps extends HTMLAttributes<HTMLSpanElement> {
+export interface TableStatusBadgeProps extends Omit<
+  BadgeProps,
+  'children' | 'color' | 'size' | 'variant'
+> {
   children: ReactNode;
   tone?: TableStatusTone;
 }
+
+const TABLE_STATUS_VARIANT: Record<TableStatusTone, BadgeVariant> = {
+  neutral: 'neutral',
+  'neutral-strong': 'neutral',
+  info: 'info',
+  accent: 'primary',
+  warning: 'warning',
+  success: 'success',
+  danger: 'danger',
+};
 
 export const TableStatusBadge = ({
   children,
@@ -21,14 +39,16 @@ export const TableStatusBadge = ({
   tone = 'neutral',
   ...props
 }: TableStatusBadgeProps) => (
-  <span
+  <Badge
     {...props}
     className={`${styles.statusBadge} ${className}`.trim()}
+    size="sm"
+    variant={TABLE_STATUS_VARIANT[tone]}
     data-table-status-badge="true"
     data-tone={tone}
   >
-    {children}
-  </span>
+    <span className={styles.statusBadgeLabel}>{children}</span>
+  </Badge>
 );
 
 export default TableStatusBadge;

@@ -1,5 +1,6 @@
-import React from 'react';
-import { Search, Plus, LayoutList, Table, Filter } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, LayoutList, Table, Filter } from 'lucide-react';
+import { SearchInput } from '../../../components/SearchInput';
 import styles from './IssuesPageToolbar.module.css';
 
 interface IssuesPageToolbarProps {
@@ -19,6 +20,8 @@ export const IssuesPageToolbar: React.FC<IssuesPageToolbarProps> = ({
   onCreateIssue,
   onToggleFilters
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+
   return (
     <div className={styles.toolbar}>
       <div className={styles.leftSection}>
@@ -27,15 +30,17 @@ export const IssuesPageToolbar: React.FC<IssuesPageToolbarProps> = ({
       </div>
 
       <div className={styles.rightSection}>
-        <div className={styles.searchBox}>
-          <Search size={16} className={styles.searchIcon} />
-          <input
-            type="text"
-            placeholder="Поиск задач..."
-            onChange={(e) => onSearch(e.target.value)}
-            className={styles.searchInput}
-          />
-        </div>
+        <SearchInput
+          wrapperClassName={styles.searchBox}
+          size="default"
+          value={searchQuery}
+          placeholder="Поиск задач..."
+          aria-label="Поиск задач"
+          onChange={(value) => {
+            setSearchQuery(value);
+            onSearch(value);
+          }}
+        />
 
         <div className={styles.viewToggle}>
           <button

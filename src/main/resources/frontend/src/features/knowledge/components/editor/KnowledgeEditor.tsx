@@ -6,6 +6,7 @@ import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from 'react-dom';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
@@ -15,9 +16,12 @@ import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin';
 import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
 import {
+  $setSelection,
   type Klass,
+  type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
+import type { Transformer } from '@lexical/markdown';
 import { TableNode, TableCellNode, TableRowNode } from '@lexical/table';
 import { CodeNode, CodeHighlightNode } from '@lexical/code';
 import { ListNode, ListItemNode } from '@lexical/list';
@@ -30,7 +34,7 @@ import {
   MermaidNode,
 } from './nodes';
 import theme from './theme';
-import EditorToolbar from './EditorToolbar';
+import EditorToolbar, { type EditorToolbarDensity } from './EditorToolbar';
 import { ScrollOverlay } from '../../../../components/scroll';
 import { MARKDOWN_SURFACE_CLASS } from '../../../../components/shared/atoms';
 import { MarkdownRenderer } from '../../../chat/components/MarkdownRenderer';
@@ -55,6 +59,7 @@ import {
 } from './KnowledgeEditorPlugins';
 import {
   importMarkdownIntoEditor,
+  MARKDOWN_TRANSFORMERS,
   normalizeImportedMarkdownContent,
 } from './knowledgeEditorMarkdown';
 import {
@@ -72,7 +77,7 @@ import {
 
 export { MARKDOWN_TRANSFORMERS } from './knowledgeEditorMarkdown';
 
-interface KnowledgeEditorProps {
+export interface KnowledgeEditorProps {
   initialContent?: string;
   onChange?: (markdown: string) => void;
   onSave?: (markdown: string) => void;
@@ -85,7 +90,22 @@ interface KnowledgeEditorProps {
   canEditTitle?: boolean;
   onTitleChange?: (title: string) => void;
   toolbarPortalTarget?: HTMLElement | null;
+  transformMarkdownForVisual?: (markdown: string) => string;
+  restoreMarkdownFromVisual?: (markdown: string) => string;
+  visualSupplement?: React.ReactNode;
+  toolbarDensity?: EditorToolbarDensity;
+  toolbarActions?: React.ReactNode;
+  heightMode?: 'contained' | 'content';
+  stickyToolbar?: boolean;
+  autoFocus?: boolean;
+  additionalNodes?: Array<Klass<LexicalNode>>;
+  additionalMarkdownTransformers?: Array<Transformer>;
+  onEditorReady?: (editor: LexicalEditor | null) => void;
 }
+
+const identityMarkdown = (markdown: string): string => markdown;
+const NO_ADDITIONAL_NODES: Array<Klass<LexicalNode>> = [];
+const NO_ADDITIONAL_MARKDOWN_TRANSFORMERS: Array<Transformer> = [];
 
 const editorConfig = {
   namespace: 'KnowledgeEditor',
@@ -111,6 +131,29 @@ const editorConfig = {
   ] as Array<Klass<LexicalNode>>,
 };
 
+const LexicalRootStyleContractPlugin: FC = () => {
+  const [editor] = useLexicalComposerContext();
+
+  useLayoutEffect(() => editor.registerRootListener((rootElement) => {
+    rootElement?.removeAttribute('style');
+  }), [editor]);
+
+  return null;
+};
+
+const LexicalEditorReadyPlugin: FC<{
+  onEditorReady?: (editor: LexicalEditor | null) => void;
+}> = ({ onEditorReady }) => {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    onEditorReady?.(editor);
+    return () => onEditorReady?.(null);
+  }, [editor, onEditorReady]);
+
+  return null;
+};
+
 const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   initialContent = '',
   onChange,
@@ -124,6 +167,17 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   canEditTitle = false,
   onTitleChange,
   toolbarPortalTarget,
+  transformMarkdownForVisual = identityMarkdown,
+  restoreMarkdownFromVisual = identityMarkdown,
+  visualSupplement,
+  toolbarDensity = 'default',
+  toolbarActions,
+  heightMode = 'contained',
+  stickyToolbar = false,
+  autoFocus = true,
+  additionalNodes = NO_ADDITIONAL_NODES,
+  additionalMarkdownTransformers = NO_ADDITIONAL_MARKDOWN_TRANSFORMERS,
+  onEditorReady,
 }) => {
   const [showRaw, setShowRaw] = useState(false);
   const [rawMarkdown, setRawMarkdown] = useState(() => normalizeImportedMarkdownContent(initialContent));
@@ -137,15 +191,35 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
     setRawMarkdown(normalizeImportedMarkdownContent(initialContent));
   }, [initialContent]);
 
+  const markdownTransformers = useMemo(
+    () => additionalMarkdownTransformers.length > 0
+      ? [...additionalMarkdownTransformers, ...MARKDOWN_TRANSFORMERS]
+      : MARKDOWN_TRANSFORMERS,
+    [additionalMarkdownTransformers],
+  );
+
   const config = useMemo(() => ({
     ...editorConfig,
+    nodes: additionalNodes.length > 0
+      ? [...editorConfig.nodes, ...additionalNodes]
+      : editorConfig.nodes,
     editable,
-    editorState: initialContentRef.current
+    editorState: initialContentRef.current || !autoFocus
       ? () => {
-          importMarkdownIntoEditor(initialContentRef.current);
+          importMarkdownIntoEditor(
+            transformMarkdownForVisual(initialContentRef.current),
+            markdownTransformers,
+          );
+          if (!autoFocus) $setSelection(null);
         }
       : undefined,
-  }), [editable]);
+  }), [
+    additionalNodes,
+    autoFocus,
+    editable,
+    markdownTransformers,
+    transformMarkdownForVisual,
+  ]);
 
   const tableOfContentsEnabled = showTableOfContents || !editable;
   const shouldShowTableOfContents = tableOfContentsEnabled && !showRaw && tocHeadings.length > 1;
@@ -154,9 +228,17 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
     <EditorToolbar
       showRaw={showRaw}
       onToggleRaw={() => setShowRaw((current) => !current)}
+      density={toolbarDensity}
+      leadingActions={toolbarActions}
+      sticky={stickyToolbar}
     />
   ) : null;
   const pageTitleFallback = pageTitle || pageTitlePlaceholder;
+  const wrapperClassName = [
+    styles.editorWrapper,
+    heightMode === 'content' ? styles.editorWrapperContentHeight : '',
+    className || '',
+  ].filter(Boolean).join(' ');
 
   const getScrollContainer = useCallback(() => {
     const editorElement = editorContainerRef.current;
@@ -382,7 +464,10 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   if (!editable) {
     return (
-      <div className={`${styles.editorWrapper} ${styles.viewerWrapper} ${className || ''}`}>
+      <div
+        className={`${wrapperClassName} ${styles.viewerWrapper}`}
+        data-knowledge-editor-height={heightMode}
+      >
         <div className={`${styles.editorBody} ${shouldShowTableOfContents ? styles.editorBodyWithToc : ''}`}>
           <ScrollOverlay
             ref={editorContainerRef}
@@ -390,7 +475,6 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             data-knowledge-editor-scroll="true"
             hideHorizontalScrollbar
             scrollRight={false}
-            verticalOverlayScope="parent"
           >
             <div className={chatViewStyles.messagesWrapper}>
               <div className={chatViewStyles.messageAnchor}>
@@ -398,8 +482,9 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
                   <div className={chatViewStyles.contentWrapper}>
                     <MarkdownRenderer
                       className={`${chatViewStyles.bubble} ${chatViewStyles.assistantBubble}`}
-                      content={rawMarkdown}
+                      content={transformMarkdownForVisual(rawMarkdown)}
                     />
+                    {visualSupplement}
                   </div>
                 </div>
               </div>
@@ -421,7 +506,10 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   return (
     <LexicalComposer initialConfig={config}>
-      <div className={`${styles.editorWrapper} ${className || ''}`}>
+      <div
+        className={wrapperClassName}
+        data-knowledge-editor-height={heightMode}
+      >
         {editorToolbar && (shouldUseToolbarPortal
           ? toolbarPortalTarget && createPortal(editorToolbar, toolbarPortalTarget)
           : editorToolbar)}
@@ -432,6 +520,8 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             onChange={onChange}
             onSave={onSave}
             editable={editable}
+            transformMarkdownForVisual={transformMarkdownForVisual}
+            markdownTransformers={markdownTransformers}
           />
         )}
         <div className={`${styles.editorBody} ${shouldShowTableOfContents ? styles.editorBodyWithToc : ''}`}>
@@ -440,7 +530,6 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             className={`${styles.editorContainer} ${styles.editorInner}`}
             data-knowledge-editor-scroll="true"
             scrollRight={false}
-            verticalOverlayScope={shouldShowTableOfContents ? 'parent' : 'self'}
           >
             {showPageTitle && (
               <div className={styles.pageTitleBlock}>
@@ -466,6 +555,9 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
               }
               ErrorBoundary={LexicalErrorBoundary}
             />
+            {!showRaw && visualSupplement}
+            <LexicalRootStyleContractPlugin />
+            <LexicalEditorReadyPlugin onEditorReady={onEditorReady} />
             <HistoryPlugin />
             <ListPlugin />
             <CheckListPlugin />
@@ -478,8 +570,16 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <SyncPlugin
               onChange={onChange}
               onMarkdownChange={setRawMarkdown}
+              restoreMarkdownFromVisual={restoreMarkdownFromVisual}
+              markdownTransformers={markdownTransformers}
             />
-            {editable && onSave && <SavePlugin onSave={onSave} />}
+            {editable && onSave && (
+              <SavePlugin
+                onSave={onSave}
+                restoreMarkdownFromVisual={restoreMarkdownFromVisual}
+                markdownTransformers={markdownTransformers}
+              />
+            )}
 
             <CodeHighlightPlugin />
             {editable && (

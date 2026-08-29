@@ -1,12 +1,28 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SidebarLayoutShell } from './SidebarLayoutShell';
 import { SidebarToggleButton } from './SidebarToggleButton';
 import { SIDEBAR_VISIBILITY_STORAGE_PREFIX } from './usePersistentSidebarVisibility';
 
+const originalInnerWidth = window.innerWidth;
+const setViewportWidth = (width: number) => {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: width,
+  });
+  fireEvent(window, new Event('resize'));
+};
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  setViewportWidth(originalInnerWidth);
 });
 
 describe('SidebarLayoutShell', () => {
@@ -156,5 +172,88 @@ describe('SidebarLayoutShell', () => {
         .querySelector('[data-sidebar-layout-shell="true"]')
         ?.getAttribute('data-sidebar-layout-sidebar-visible'),
     ).toBe('true');
+  });
+
+  it('synchronizes visibility changes from another browser tab', () => {
+    const persistenceKey = 'shared-project-list';
+    const storageKey = `${SIDEBAR_VISIBILITY_STORAGE_PREFIX}${persistenceKey}`;
+    const { container } = render(
+      <SidebarLayoutShell
+        header={(
+          <header>
+            <SidebarToggleButton sidebarLabel="список проектов" />
+          </header>
+        )}
+        sidebar={<aside>Sidebar</aside>}
+        persistenceKey={persistenceKey}
+      >
+        <main>Content</main>
+      </SidebarLayoutShell>,
+    );
+
+    fireEvent(window, new StorageEvent('storage', {
+      key: storageKey,
+      newValue: 'false',
+      oldValue: 'true',
+    }));
+
+    expect(container.querySelector('[data-sidebar-layout-shell="true"]')
+      ?.getAttribute('data-sidebar-layout-sidebar-visible')).toBe('false');
+    expect(screen.getByRole('button', {
+      name: 'Показать список проектов',
+    })).toBeTruthy();
+
+    fireEvent(window, new StorageEvent('storage', {
+      key: storageKey,
+      newValue: 'true',
+      oldValue: 'false',
+    }));
+
+    expect(container.querySelector('[data-sidebar-layout-shell="true"]')
+      ?.getAttribute('data-sidebar-layout-sidebar-visible')).toBe('true');
+    expect(screen.getByRole('button', {
+      name: 'Скрыть список проектов',
+    })).toBeTruthy();
+  });
+
+  it('uses transient content-first visibility on compact screens', async () => {
+    setViewportWidth(390);
+    const renderShell = (resetKey: string) => (
+      <SidebarLayoutShell
+        header={(
+          <header>
+            <SidebarToggleButton sidebarLabel="список проектов" />
+          </header>
+        )}
+        sidebar={<aside>Sidebar</aside>}
+        persistenceKey="responsive-project-list"
+        compactSidebarDefaultVisible={false}
+        compactSidebarResetKey={resetKey}
+      >
+        <main>Content</main>
+      </SidebarLayoutShell>
+    );
+    const view = render(renderShell('project-1'));
+    const shell = () => view.container.querySelector<HTMLElement>(
+      '[data-sidebar-layout-shell="true"]',
+    );
+
+    expect(shell()?.getAttribute('data-sidebar-layout-compact')).toBe('true');
+    expect(shell()?.getAttribute('data-sidebar-layout-sidebar-visible')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Показать список проектов' }));
+    expect(shell()?.getAttribute('data-sidebar-layout-sidebar-visible')).toBe('true');
+    expect(window.localStorage.getItem(
+      `${SIDEBAR_VISIBILITY_STORAGE_PREFIX}responsive-project-list`,
+    )).toBeNull();
+
+    view.rerender(renderShell('project-2'));
+    await waitFor(() => expect(
+      shell()?.getAttribute('data-sidebar-layout-sidebar-visible'),
+    ).toBe('false'));
+
+    setViewportWidth(1200);
+    await waitFor(() => expect(shell()?.getAttribute('data-sidebar-layout-compact'))
+      .toBe('false'));
+    expect(shell()?.getAttribute('data-sidebar-layout-sidebar-visible')).toBe('true');
   });
 });

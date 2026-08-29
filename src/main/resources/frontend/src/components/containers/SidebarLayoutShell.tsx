@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   type HTMLAttributes,
   type ReactNode,
 } from 'react';
@@ -23,6 +25,9 @@ export interface SidebarLayoutShellProps
   contentClassName?: string;
   contentProps?: Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'> & DataAttributes;
   defaultSidebarVisible?: boolean;
+  compactSidebarDefaultVisible?: boolean;
+  compactSidebarBreakpoint?: number;
+  compactSidebarResetKey?: string | number;
   persistenceKey: string;
 }
 
@@ -44,19 +49,58 @@ export const SidebarLayoutShell = ({
   contentClassName = '',
   contentProps,
   defaultSidebarVisible = true,
+  compactSidebarDefaultVisible,
+  compactSidebarBreakpoint = 768,
+  compactSidebarResetKey,
   persistenceKey,
   ...rootProps
 }: SidebarLayoutShellProps) => {
-  const [isSidebarVisible, setIsSidebarVisible] = usePersistentSidebarVisibility(
+  const [persistedSidebarVisible, setPersistedSidebarVisible] = usePersistentSidebarVisibility(
     persistenceKey,
     defaultSidebarVisible,
   );
+  const compactBehaviorEnabled = compactSidebarDefaultVisible !== undefined;
+  const [isCompactViewport, setIsCompactViewport] = useState(() => (
+    compactBehaviorEnabled
+      && typeof window !== 'undefined'
+      && window.innerWidth <= compactSidebarBreakpoint
+  ));
+  const [compactSidebarVisible, setCompactSidebarVisible] = useState(
+    compactSidebarDefaultVisible ?? defaultSidebarVisible,
+  );
+
+  useEffect(() => {
+    if (!compactBehaviorEnabled || typeof window === 'undefined') {
+      setIsCompactViewport(false);
+      return undefined;
+    }
+    const updateCompactViewport = () => {
+      setIsCompactViewport(window.innerWidth <= compactSidebarBreakpoint);
+    };
+    updateCompactViewport();
+    window.addEventListener('resize', updateCompactViewport);
+    return () => window.removeEventListener('resize', updateCompactViewport);
+  }, [compactBehaviorEnabled, compactSidebarBreakpoint]);
+
+  useEffect(() => {
+    if (compactSidebarDefaultVisible === undefined) return;
+    setCompactSidebarVisible(compactSidebarDefaultVisible);
+  }, [compactSidebarDefaultVisible, compactSidebarResetKey]);
+
+  const usesCompactVisibility = compactBehaviorEnabled && isCompactViewport;
+  const isSidebarVisible = usesCompactVisibility
+    ? compactSidebarVisible
+    : persistedSidebarVisible;
   const shellClassName = [styles.shell, className].filter(Boolean).join(' ');
   const workspaceClasses = [styles.workspace, workspaceClassName].filter(Boolean).join(' ');
   const contentClasses = [styles.content, contentClassName].filter(Boolean).join(' ');
   const toggleSidebar = useCallback(() => {
-    setIsSidebarVisible((isVisible) => !isVisible);
-  }, []);
+    if (usesCompactVisibility) {
+      setCompactSidebarVisible((isVisible) => !isVisible);
+      return;
+    }
+    setPersistedSidebarVisible((isVisible) => !isVisible);
+  }, [setPersistedSidebarVisible, usesCompactVisibility]);
   const contextValue = useMemo(
     () => ({ isSidebarVisible, toggleSidebar }),
     [isSidebarVisible, toggleSidebar],
@@ -67,6 +111,7 @@ export const SidebarLayoutShell = ({
       <div
         {...rootProps}
         data-sidebar-layout-shell="true"
+        data-sidebar-layout-compact={usesCompactVisibility ? 'true' : 'false'}
         data-sidebar-layout-sidebar-visible={isSidebarVisible ? 'true' : 'false'}
         data-sidebar-layout-persistence-key={persistenceKey}
         className={shellClassName}

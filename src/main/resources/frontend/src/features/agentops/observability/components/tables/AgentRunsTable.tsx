@@ -1,14 +1,12 @@
 import React from 'react';
-import { Button, MessageBar, MessageBarActions, MessageBarBody, Text } from '@fluentui/react-components';
-import { Search20Regular } from '@fluentui/react-icons';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../../components/fluent/AppDataGrid';
-import { AppPageState } from '../../../../../components/fluent/AppPageState';
+import { AppIcon, Button, FeedbackBanner, PageState } from '../../../../../components';
+import { DataTable, type ColumnDef, type SortState } from '../../../../../components/table';
 import { MetricDelta, MetricStatusBadge } from '../../../metrics/components';
 import { AgentRunRowDto, RunsDrillDownFilter } from '../../types';
 import { formatCurrency, formatDateTime, formatDurationSec, formatNumber, formatPercent } from '../../utils/formatters';
 import { buildRunsFilterHints, matchesRunsDrillDownFilter } from '../../utils/runsFilter';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
+import metricStyles from '../../../metrics/components/MetricsPlatform.module.css';
 
 interface AgentRunsTableProps {
   rows: AgentRunRowDto[];
@@ -36,54 +34,66 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
   onRetry,
   onInspectRun,
 }) => {
+  const [sortState, setSortState] = React.useState<SortState>({ field: 'startedAt', desc: true });
+
   if (errorMessage) {
     return (
-      <AppPageState
+      <PageState
         kind="error"
         title="Не удалось загрузить запуски"
         description={errorMessage}
-        actionLabel={onRetry ? 'Повторить' : undefined}
-        onAction={onRetry}
+        onRetry={onRetry}
+        variant="compact"
       />
     );
   }
 
-  const filteredRows = (filter ? rows.filter((run) => matchesRunsDrillDownFilter(run, filter)) : rows)
-    .slice()
-    .sort((left, right) => timestamp(right.startedAt) - timestamp(left.startedAt));
-  const columns: AppDataGridColumn<AgentRunRowDto>[] = [
+  const filteredRows = filter ? rows.filter((run) => matchesRunsDrillDownFilter(run, filter)) : rows;
+  const columns: ColumnDef<AgentRunRowDto>[] = [
     {
-      columnId: 'startedAt',
+      key: 'startedAt',
       label: 'Время запуска',
-      minWidth: 150,
-      compare: (left, right) => timestamp(left.startedAt) - timestamp(right.startedAt),
-      renderCell: (run) => formatDateTime(run.startedAt),
+      width: 'minmax(150px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 0,
+      sortValue: (run) => timestamp(run.startedAt),
+      render: (run) => formatDateTime(run.startedAt),
     },
     {
-      columnId: 'agent',
+      key: 'agent',
       label: 'Агент',
-      minWidth: 165,
-      compare: (left, right) => left.agentName.localeCompare(right.agentName, 'ru'),
-      renderCell: (run) => (
+      width: 'minmax(165px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 1,
+      sortValue: (run) => run.agentName,
+      render: (run) => (
         <div className={metricStyles.metricNameCell}>
-          <Text weight="semibold">{run.agentName}</Text>
-          <Text size={200} className={metricStyles.metricCode}>{run.agentLevel?.trim() || 'Группа не указана'}</Text>
+          <strong>{run.agentName}</strong>
+          <span className={metricStyles.metricCode}>{run.agentLevel?.trim() || 'Группа не указана'}</span>
         </div>
       ),
     },
     {
-      columnId: 'model',
+      key: 'model',
       label: 'Модель',
-      minWidth: 130,
-      compare: (left, right) => (left.modelName ?? '').localeCompare(right.modelName ?? '', 'ru'),
-      renderCell: (run) => run.modelName?.trim() || '-',
+      width: 'minmax(130px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 2,
+      sortValue: (run) => run.modelName ?? '',
+      render: (run) => run.modelName?.trim() || '-',
     },
     {
-      columnId: 'status',
+      key: 'status',
       label: 'Результат',
-      minWidth: 150,
-      compare: (left, right) => left.status.localeCompare(right.status, 'ru'),
-      renderCell: (run) => (
+      width: 'minmax(150px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 3,
+      sortValue: (run) => run.status,
+      render: (run) => (
         <div className={metricStyles.metricNameCell}>
           <MetricStatusBadge status={run.status} />
           {run.verdict ? <MetricStatusBadge status={run.verdict} /> : null}
@@ -91,25 +101,31 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
       ),
     },
     {
-      columnId: 'usage',
+      key: 'usage',
       label: 'Ресурсы',
-      minWidth: 170,
-      compare: (left, right) => optionalNumber(left.totalTokens) - optionalNumber(right.totalTokens),
-      renderCell: (run) => (
+      width: 'minmax(170px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 4,
+      sortValue: (run) => optionalNumber(run.totalTokens),
+      render: (run) => (
         <div className={metricStyles.metricNameCell}>
-          <Text>{formatNumber(run.inputTokens)} + {formatNumber(run.outputTokens)} токенов</Text>
-          <Text size={200}>{formatDurationSec(run.durationMs)} · повторов: {formatNumber(run.retryCount)}</Text>
+          <span>{formatNumber(run.inputTokens)} + {formatNumber(run.outputTokens)} токенов</span>
+          <span>{formatDurationSec(run.durationMs)} · повторов: {formatNumber(run.retryCount)}</span>
         </div>
       ),
     },
     {
-      columnId: 'cost',
+      key: 'cost',
       label: 'Стоимость',
-      minWidth: 150,
-      compare: (left, right) => optionalNumber(left.costUsd) - optionalNumber(right.costUsd),
-      renderCell: (run) => (
+      width: 'minmax(150px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 5,
+      sortValue: (run) => optionalNumber(run.costUsd),
+      render: (run) => (
         <div className={metricStyles.metricNameCell}>
-          <Text weight="semibold">{formatCurrency(run.costUsd)}</Text>
+          <strong>{formatCurrency(run.costUsd)}</strong>
           <MetricDelta
             value={run.baselineCostDeltaPercent}
             formattedValue={run.baselineCostDeltaPercent == null ? undefined : formatPercent(run.baselineCostDeltaPercent)}
@@ -122,11 +138,15 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
   ];
   if (onInspectRun) {
     columns.push({
-      columnId: 'action',
+      key: 'action',
       label: 'Диагностика',
-      minWidth: 112,
-      renderCell: (run) => (
-        <Button appearance="secondary" icon={<Search20Regular />} onClick={() => onInspectRun(run)}>
+      width: '112px',
+      sortable: false,
+      visible: true,
+      order: 6,
+      stretch: false,
+      render: (run) => (
+        <Button appearance="secondary" icon={<AppIcon name="search" />} onClick={() => onInspectRun(run)}>
           Инспектор
         </Button>
       ),
@@ -136,25 +156,33 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
   return (
     <>
       {filter ? (
-        <MessageBar intent="info" className={styles.filterBanner}>
-          <MessageBarBody>
-            <Text weight="semibold">Фильтр запусков: «{filter.label}»</Text>
+        <FeedbackBanner
+          tone="info"
+          className={styles.filterBanner}
+          title={`Фильтр запусков: «${filter.label}»`}
+          body={(
             <div className={styles.filterHints}>
               {buildRunsFilterHints(filter).map((hint) => <MetricStatusBadge key={hint} status="filter" label={hint} showRawStatusInTitle={false} />)}
             </div>
-          </MessageBarBody>
-          {onClearFilter ? <MessageBarActions><Button appearance="secondary" onClick={onClearFilter}>Сбросить</Button></MessageBarActions> : null}
-        </MessageBar>
+          )}
+          actions={onClearFilter ? <Button appearance="secondary" onClick={onClearFilter}>Сбросить</Button> : undefined}
+        />
       ) : null}
-      <AppDataGrid
-        items={filteredRows}
+      <DataTable
+        data={filteredRows}
         columns={columns}
-        getRowId={(run) => run.runId}
+        getItemId={(run) => run.runId}
         getRowLabel={(run) => `${run.agentName}, ${run.status}, ${formatDateTime(run.startedAt)}`}
         ariaLabel="Запуски агентов"
-        loading={isLoading}
-        emptyTitle="Нет запусков за выбранный период"
-        emptyDescription="Измените период или дополнительные фильтры."
+        isLoading={isLoading}
+        loadingMessage="Загрузка запусков…"
+        emptyMessage="Нет запусков за выбранный период. Измените период или дополнительные фильтры."
+        sortState={sortState}
+        onSort={(field) => setSortState((current) => ({
+          field,
+          desc: current.field === field ? !current.desc : false,
+        }))}
+        pagination={false}
         responsiveCards
       />
     </>

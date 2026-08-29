@@ -1,5 +1,5 @@
 import { ShieldX } from 'lucide-react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../components';
 import { useSettingsDialogStore } from '../../../state/useSettingsDialogStore';
 import styles from '../IamManagement.module.css';
 
@@ -10,7 +10,7 @@ export const AccessDenied = ({ permission }: { permission: string }) => {
       <ShieldX size={38} aria-hidden="true" />
       <h1>Недостаточно прав</h1>
       <p>Для этого раздела требуется право <code>{permission}</code> и роль администратора.</p>
-      <Button appearance="secondary" type="button" className={styles.secondaryButton} onClick={openSettings}>
+      <Button variant="secondary" type="button" onClick={openSettings}>
         Вернуться к личным настройкам
       </Button>
     </section>

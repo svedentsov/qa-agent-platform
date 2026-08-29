@@ -26,7 +26,7 @@
     height: 36px;
     padding: 0;
     flex-shrink: 0;
-    transition: all 0.2s;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .backButton:hover {
@@ -97,75 +97,24 @@
     border: 1px solid hsl(var(--border-subtle));
 }
 
-.toggleButton {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.3rem 0.8rem;
-    border-radius: 4px;
-    border: none;
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
+.backButton:focus-visible {
+    outline: var(--focus-ring-width) solid hsl(var(--focus-ring));
+    outline-offset: var(--focus-ring-offset);
 }
 
-.toggleButton:hover {
-    color: hsl(var(--foreground));
-}
+@media (max-width: 767px) {
+    .toolbarContainer {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding-right: 0;
+    }
 
-.toggleButton.active {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-}
+    .rightSection {
+        flex-wrap: wrap;
+    }
 
-.secondaryButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    height: 36px;
-    padding: 0 1rem;
-    background-color: transparent;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-    color: hsl(var(--foreground));
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.secondaryButton:hover:not(:disabled) {
-    background-color: hsl(var(--accent));
-}
-
-.saveButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0 1rem;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    border-radius: var(--radius);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: opacity 0.2s ease;
-    height: 36px;
-    white-space: nowrap;
-}
-
-.saveButton:hover:not(:disabled) {
-    opacity: 0.9;
-}
-
-.saveButton:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+    .toggleGroup {
+        flex: 1 1 100%;
+    }
 }

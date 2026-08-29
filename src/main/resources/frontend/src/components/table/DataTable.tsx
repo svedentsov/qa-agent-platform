@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
+import React, { useMemo, useCallback, useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ColumnDef,
@@ -6,19 +6,33 @@ import {
   DEFAULT_TABLE_PAGE_SIZE,
   TABLE_PAGE_SIZE_OPTIONS,
 } from './types';
-import { naturalSortCompare } from '../../utils/formatters';
+import {
+  orderTableData,
+  type TableSortableValue,
+} from './sorting';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
 import { TablePagination } from './molecules/TablePagination';
+import { SelectionRect } from './atoms/SelectionRect';
 import { TableToolbarButton } from '../table-toolbar';
-import { type SelectionRect, useDragSelection } from './hooks/useDragSelection';
+import { useDragSelection } from './hooks/useDragSelection';
 import { StorybookScrollArea } from '../scroll/organisms/StorybookScrollArea';
 import {
   getOrderedDataColumnKeys,
   reorderColumnKeys,
 } from './columnOrder';
 import styles from './styles/Table.module.css';
+import { cspMutableClassName } from '../../security/cspDynamicStyles';
+import { useDataTableContextMenuActions } from './DataTableContextMenuActions';
+
+const STABLE_PAGE_SIZE_CLASSES: Record<number, string> = {
+  10: styles.stablePaginationHeight10,
+  20: styles.stablePaginationHeight20,
+  50: styles.stablePaginationHeight50,
+  100: styles.stablePaginationHeight100,
+  200: styles.stablePaginationHeight200,
+};
 
 const extractMinTrackWidth = (width: string): number => {
   const minMaxMatch = width.match(/minmax\(\s*(\d+(?:\.\d+)?)px\s*,/i);
@@ -35,8 +49,6 @@ const extractMinTrackWidth = (width: string): number => {
   return 120;
 };
 
-export const STRETCHED_TABLE_COLUMN_THRESHOLD = 5;
-
 const isStructuralColumn = (key: string): boolean => (
   key === 'checkbox' || key === 'actions'
 );
@@ -46,7 +58,75 @@ const stretchTrackWidth = (width: string): string => {
   return `minmax(${extractMinTrackWidth(width)}px, 1fr)`;
 };
 
+const AUTO_FIT_WIDTH_GUTTER = 2;
+
+const measureColumnContentWidth = (
+  viewport: HTMLElement,
+  columnKey: string,
+): number | null => {
+  const matchingElements = Array.from(
+    viewport.querySelectorAll<HTMLElement>('[data-column-key]'),
+  ).filter(element => element.dataset.columnKey === columnKey);
+  if (matchingElements.length === 0 || !document.body) return null;
+
+  const measurementRoot = document.createElement('div');
+  measurementRoot.className = styles.columnAutoFitMeasurementRoot;
+  measurementRoot.setAttribute('aria-hidden', 'true');
+
+  const clones = matchingElements.map((element) => {
+    const measurementTarget = element.getAttribute('role') === 'columnheader'
+      ? Array.from(element.children).find(child => (
+        child instanceof HTMLElement
+        && !child.hasAttribute('data-column-resizer')
+      )) as HTMLElement | undefined ?? element
+      : element;
+    const clone = measurementTarget.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('id');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.classList.add(styles.columnAutoFitMeasurementCell);
+    clone.querySelectorAll<HTMLElement>('[id]').forEach(descendant => {
+      descendant.removeAttribute('id');
+    });
+    return clone;
+  });
+
+  measurementRoot.append(...clones);
+  document.body.appendChild(measurementRoot);
+  try {
+    const measuredWidth = clones.reduce((maximum, clone) => Math.max(
+      maximum,
+      clone.scrollWidth,
+      clone.getBoundingClientRect().width,
+    ), 0);
+    return measuredWidth > 0
+      ? Math.ceil(measuredWidth) + AUTO_FIT_WIDTH_GUTTER
+      : null;
+  } finally {
+    measurementRoot.remove();
+  }
+};
+
 const PIXELS_PER_WHEEL_LINE = 16;
+const HORIZONTAL_OVERFLOW_EDGE_THRESHOLD = 1;
+
+const updateHorizontalOverflowIndicators = (viewport: HTMLDivElement) => {
+  const frame = viewport.closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+  if (!frame) return;
+
+  const maximumScrollLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+  const hasHorizontalOverflow = maximumScrollLeft > HORIZONTAL_OVERFLOW_EDGE_THRESHOLD;
+
+  frame.toggleAttribute(
+    'data-overflow-left',
+    hasHorizontalOverflow
+      && viewport.scrollLeft > HORIZONTAL_OVERFLOW_EDGE_THRESHOLD,
+  );
+  frame.toggleAttribute(
+    'data-overflow-right',
+    hasHorizontalOverflow
+      && viewport.scrollLeft < maximumScrollLeft - HORIZONTAL_OVERFLOW_EDGE_THRESHOLD,
+  );
+};
 
 const normalizeVerticalWheelDelta = (
   event: WheelEvent,
@@ -79,7 +159,7 @@ const findVerticalScrollHost = (
   element: HTMLElement | null,
   delta: number,
 ): HTMLElement | null => {
-  let current = element?.parentElement ?? null;
+  let current = element;
 
   while (current && current !== document.body) {
     if (canConsumeVerticalDelta(current, delta)) return current;
@@ -99,6 +179,7 @@ export const DataTable = <T,>({
   data,
   columns,
   getItemId,
+  getRowLabel,
   ariaLabel,
   generationRow,
   onEdit,
@@ -118,23 +199,74 @@ export const DataTable = <T,>({
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
   sortState,
+  sortStates,
   onSort,
   onMoveColumn,
+  enableColumnResizing = true,
   renderActions,
   renderColumnSettings,
   columnSettings,
   pagination,
   grouping,
   paginationClassName,
+  paginationTarget,
   isLoading = false,
+  loadingMessage = 'Загрузка данных…',
+  error,
+  renderLoadingState,
+  renderEmptyState,
+  renderErrorState,
   emptyMessage = 'Данные не найдены',
   className = '',
   compact = false,
+  responsiveCards = false,
   routeVerticalWheelToAncestor = false,
+  stablePaginationHeight = false,
+  stablePageSize,
   detailingIds,
   processingIds,
 }: DataTableProps<T>) => {
-  const activeSortState = sortState ?? { field: '', desc: true };
+  const sharedContextMenuActions = useDataTableContextMenuActions();
+  const mergedContextMenuItems = useCallback((
+    item: T,
+    actionItems: T[],
+  ) => {
+    const itemActions = getAdditionalContextMenuItems?.(
+      item,
+      actionItems,
+    ) ?? [];
+    if (sharedContextMenuActions.length === 0) return itemActions;
+    return [
+      ...itemActions,
+      ...(itemActions.length > 0 ? [{
+        key: 'shared-actions-divider',
+        label: '-',
+        type: 'divider' as const,
+      }] : []),
+      ...sharedContextMenuActions,
+    ];
+  }, [getAdditionalContextMenuItems, sharedContextMenuActions]);
+  const activeSortStates = useMemo(() => {
+    const candidates = sortStates !== undefined
+      ? sortStates
+      : sortState
+        ? [sortState]
+        : [];
+    const sortableFields = new Set(
+      columns.filter(column => column.sortable).map(column => column.key),
+    );
+    const seenFields = new Set<string>();
+    return candidates.filter((state) => {
+      if (!state.field
+        || !sortableFields.has(state.field)
+        || seenFields.has(state.field)) {
+        return false;
+      }
+      seenFields.add(state.field);
+      return true;
+    });
+  }, [columns, sortState, sortStates]);
+  const activeSortState = activeSortStates[0] ?? { field: '', desc: true };
   const paginationEnabled = pagination !== false;
   const pageSizeOptions = pagination === false
     ? TABLE_PAGE_SIZE_OPTIONS
@@ -146,7 +278,16 @@ export const DataTable = <T,>({
     ? Number.MAX_SAFE_INTEGER
     : requestedInitialPageSize;
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(initialPageSize);
+  const [pageSize, setPageSize] = useState(() => {
+    const storageKey = pagination === false ? undefined : pagination?.storageKey;
+    if (!storageKey || typeof window === 'undefined') return initialPageSize;
+    try {
+      const persisted = Number(window.localStorage.getItem(storageKey));
+      return pageSizeOptions.includes(persisted) ? persisted : initialPageSize;
+    } catch {
+      return initialPageSize;
+    }
+  });
   const controlledMoveColumn = onMoveColumn ?? columnSettings?.onMoveColumn;
   const sourceDataColumnOrder = useMemo(
     () => getOrderedDataColumnKeys(columns),
@@ -156,6 +297,8 @@ export const DataTable = <T,>({
   const [localDataColumnOrder, setLocalDataColumnOrder] = useState<string[]>(
     sourceDataColumnOrder,
   );
+  const [columnWidthOverrides, setColumnWidthOverrides] = useState<Record<string, number>>({});
+  const tableGridStyleKey = useId();
 
   useEffect(() => {
     if (!controlledMoveColumn) {
@@ -210,11 +353,53 @@ export const DataTable = <T,>({
     }
   }, [columns, controlledMoveColumn]);
 
+  const handleResizeColumn = useCallback((key: string, width: number) => {
+    if (!Number.isFinite(width)) return;
+    const roundedWidth = Math.round(width);
+    setColumnWidthOverrides((current) => (
+      current[key] === roundedWidth
+        ? current
+        : { ...current, [key]: roundedWidth }
+    ));
+  }, []);
+
+  const handleResetColumnWidth = useCallback((key: string) => {
+    setColumnWidthOverrides((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
   // Ref для контейнера таблицы (для вычисления координат рамки)
   const tableContainerRef = useRef<HTMLDivElement>(null);
-  const selectionRectElementRef = useRef<HTMLDivElement | null>(null);
-  const latestSelectionRectRef = useRef<SelectionRect | null>(null);
-  const selectionRectFrameRef = useRef<number | null>(null);
+
+  const handleAutoFitColumn = useCallback((
+    key: string,
+    minimum: number,
+    maximum: number,
+  ) => {
+    const preferredWidth = renderedColumns.find(
+      column => column.key === key,
+    )?.autoFitWidth;
+    if (preferredWidth !== undefined && Number.isFinite(preferredWidth)) {
+      handleResizeColumn(
+        key,
+        Math.min(maximum, Math.max(minimum, preferredWidth)),
+      );
+      return;
+    }
+
+    const viewport = tableContainerRef.current;
+    if (!viewport) return;
+    const measuredWidth = measureColumnContentWidth(viewport, key);
+    if (measuredWidth === null) return;
+    handleResizeColumn(
+      key,
+      Math.min(maximum, Math.max(minimum, measuredWidth)),
+    );
+  }, [handleResizeColumn, renderedColumns]);
 
   // Внутреннее состояние выделения для drag selection (если внешнее не предоставлено)
   const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
@@ -240,50 +425,36 @@ export const DataTable = <T,>({
   }, [onSort]);
 
   const sortedData = useMemo(() => {
-    if (!activeSortState.field) return data;
-
-    const activeColumn = columns.find(
-      column => column.key === activeSortState.field,
-    );
-
-    return [...data].sort((a, b) => {
-      const valA = activeColumn?.sortValue
-        ? activeColumn.sortValue(a)
-        : (a as Record<string, unknown>)[activeSortState.field];
-      const valB = activeColumn?.sortValue
-        ? activeColumn.sortValue(b)
-        : (b as Record<string, unknown>)[activeSortState.field];
-
-      if (valA == null && valB == null) return 0;
-      if (valA == null) return 1;
-      if (valB == null) return -1;
-
-      if (typeof valA === 'string' && typeof valB === 'string') {
-        const dateA = Date.parse(valA);
-        const dateB = Date.parse(valB);
-        if (!isNaN(dateA) && !isNaN(dateB)) {
-          return activeSortState.desc ? dateB - dateA : dateA - dateB;
-        }
+    const itemSortValue = (item: T, field: string): TableSortableValue => {
+      const activeColumn = columns.find(column => column.key === field);
+      const value = activeColumn?.sortValue
+        ? activeColumn.sortValue(item)
+        : (item as Record<string, unknown>)[field];
+      if (value == null || typeof value === 'string' || typeof value === 'number') {
+        return value as TableSortableValue;
       }
-
-      if (typeof valA === 'string' && typeof valB === 'string') {
-        const comparison = naturalSortCompare(valA, valB);
-        return activeSortState.desc ? -comparison : comparison;
-      }
-
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return activeSortState.desc ? valB - valA : valA - valB;
-      }
-
-      return 0;
+      return undefined;
+    };
+    return orderTableData({
+      data,
+      sortStates: activeSortStates,
+      getSortValue: itemSortValue,
+      grouping,
     });
-  }, [activeSortState, columns, data]);
+  }, [activeSortStates, columns, data, grouping]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(sortedData.length / pageSize)),
     [pageSize, sortedData.length],
   );
+  const dataIdentity = useMemo(
+    () => data.map(item => getItemId(item)).join('\u0001'),
+    [data, getItemId],
+  );
   const safeCurrentPage = Math.min(currentPage, totalPages);
+  const stablePageSizeClass = stablePaginationHeight
+    ? STABLE_PAGE_SIZE_CLASSES[stablePageSize ?? pageSize] ?? ''
+    : '';
   const displayedData = useMemo(() => {
     if (!paginationEnabled) return sortedData;
     const offset = (safeCurrentPage - 1) * pageSize;
@@ -306,11 +477,22 @@ export const DataTable = <T,>({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeSortState.desc, activeSortState.field]);
+  }, [dataIdentity]);
 
-  useEffect(() => {
+  const handlePageSizeChange = useCallback((nextPageSize: number) => {
+    setPageSize(nextPageSize);
     setCurrentPage(1);
-  }, [data]);
+    const storageKey = pagination !== false
+      ? pagination?.storageKey
+      : undefined;
+    if (storageKey && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(storageKey, String(nextPageSize));
+      } catch {
+        // Storage can be unavailable in restricted browser contexts.
+      }
+    }
+  }, [pagination]);
 
   // Получаем список ID в отсортированном порядке для drag selection
   const sortedItemIds = useMemo(() => 
@@ -378,47 +560,11 @@ export const DataTable = <T,>({
     handleSelectRow(id);
   }, [getSelectionAnchorId, handleSelectRow, selectRange]);
 
-  const applySelectionRect = useCallback(() => {
-    selectionRectFrameRef.current = null;
-
-    const element = selectionRectElementRef.current;
-    const rect = latestSelectionRectRef.current;
-
-    if (!element || !rect || (rect.width <= 5 && rect.height <= 5)) {
-      if (element) {
-        element.style.display = 'none';
-      }
-      return;
-    }
-
-    element.style.display = 'block';
-    element.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
-    element.style.width = `${rect.width}px`;
-    element.style.height = `${rect.height}px`;
-  }, []);
-
-  const handleSelectionRectChange = useCallback((rect: SelectionRect | null) => {
-    latestSelectionRectRef.current = rect;
-
-    if (selectionRectFrameRef.current === null) {
-      selectionRectFrameRef.current = window.requestAnimationFrame(applySelectionRect);
-    }
-  }, [applySelectionRect]);
-
-  const setSelectionRectElement = useCallback((element: HTMLDivElement | null) => {
-    selectionRectElementRef.current = element;
-    applySelectionRect();
-  }, [applySelectionRect]);
-
-  useEffect(() => () => {
-    if (selectionRectFrameRef.current !== null) {
-      window.cancelAnimationFrame(selectionRectFrameRef.current);
-    }
-  }, []);
-
   // Drag selection hook
   const {
     isSelecting: isDragSelecting,
+    hasDragged,
+    selectionRect,
     startSelection,
     startAreaSelection,
     updateSelection,
@@ -430,8 +576,6 @@ export const DataTable = <T,>({
     onSelectRow: handleSelectRow,
     containerRef: tableContainerRef,
     selectOnMouseUpWithoutDrag: false,
-    onSelectionRectChange: handleSelectionRectChange,
-    trackSelectionRectState: false,
   });
 
   const isInteractiveTableTarget = useCallback((target: HTMLElement) => (
@@ -529,33 +673,61 @@ export const DataTable = <T,>({
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
-    const contentColumnCount = visibleColumns.filter(
-      col => !isStructuralColumn(col.key),
-    ).length;
-    const stretchToTableWidth = contentColumnCount > 0
-      && contentColumnCount <= STRETCHED_TABLE_COLUMN_THRESHOLD;
 
-    return visibleColumns.map(col => (
-      stretchToTableWidth && !isStructuralColumn(col.key) && col.stretch !== false
+    return visibleColumns.map((col) => {
+      const resizedWidth = columnWidthOverrides[col.key];
+      if (resizedWidth !== undefined) return `${resizedWidth}px`;
+      return !isStructuralColumn(col.key) && col.stretch !== false
         ? stretchTrackWidth(col.width)
-        : col.width
-    )).join(' ');
-  }, [renderedColumns]);
+        : col.width;
+    }).join(' ');
+  }, [columnWidthOverrides, renderedColumns]);
 
   const minTableWidth = useMemo(() => {
     const safeColumns = renderedColumns ?? [];
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
-    const total = visibleColumns.reduce((sum, col) => sum + extractMinTrackWidth(col.width), 0);
+    const total = visibleColumns.reduce((sum, col) => (
+      sum + (columnWidthOverrides[col.key] ?? extractMinTrackWidth(col.width))
+    ), 0);
     return total > 0 ? `${Math.ceil(total)}px` : '100%';
-  }, [renderedColumns]);
+  }, [columnWidthOverrides, renderedColumns]);
 
   // The scroll viewport already gives both grids `min-width: 100%`.
   // Keep the explicit width definite so long cell content cannot make the
   // body intrinsically wider than the header. Together these two constraints
   // are equivalent to max(100%, minTableWidth), including narrow viewports.
   const tableWidth = minTableWidth;
+  const tableGridClassName = cspMutableClassName(
+    `data-table-grid:${tableGridStyleKey}`,
+    { gridTemplateColumns, width: tableWidth },
+  );
+
+  useEffect(() => {
+    const viewport = tableContainerRef.current;
+    if (!viewport) return undefined;
+
+    const updateIndicators = () => updateHorizontalOverflowIndicators(viewport);
+    const resizeObserver = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(updateIndicators)
+      : null;
+
+    updateIndicators();
+    viewport.addEventListener('scroll', updateIndicators, { passive: true });
+    window.addEventListener('resize', updateIndicators);
+    resizeObserver?.observe(viewport);
+    Array.from(viewport.children).forEach(child => resizeObserver?.observe(child));
+
+    return () => {
+      viewport.removeEventListener('scroll', updateIndicators);
+      window.removeEventListener('resize', updateIndicators);
+      resizeObserver?.disconnect();
+      const frame = viewport.closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+      frame?.removeAttribute('data-overflow-left');
+      frame?.removeAttribute('data-overflow-right');
+    };
+  }, [data.length, gridTemplateColumns, isLoading, tableWidth]);
 
   const handleTableWheel = useCallback((event: WheelEvent) => {
     if (
@@ -609,7 +781,10 @@ export const DataTable = <T,>({
           columns={columnSettings.allColumns}
           onToggleVisibility={columnSettings.onToggleVisibility}
           onMoveColumn={columnSettings.onMoveColumn}
-          onReset={columnSettings.onReset}
+          onReset={() => {
+            setColumnWidthOverrides({});
+            columnSettings.onReset();
+          }}
           trigger={
             <TableToolbarButton
               iconOnly={false}
@@ -708,7 +883,7 @@ export const DataTable = <T,>({
         onDelete={onDelete}
         onBulkClone={onBulkClone}
         onBulkDelete={onBulkDelete}
-        getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+        getAdditionalContextMenuItems={mergedContextMenuItems}
         cloneDisabled={cloneDisabled}
         deleteDisabled={deleteDisabled}
         onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
@@ -721,27 +896,65 @@ export const DataTable = <T,>({
         onMouseEnter={handleRowMouseEnter(itemId)}
         selectedIds={selectedIds}
         selectedItems={selectedItems}
+        getRowLabel={getRowLabel}
       />
     );
   };
 
-  if (isLoading) {
-    return (
-      <div className={`${styles.tableContainer} ${styles.loadingContainer} ${className}`}>
-        <div className={styles.loading}>Загрузка...</div>
-      </div>
-    );
-  }
+  const hasError = error !== null && error !== undefined && error !== false;
+  const stateKind = isLoading
+    ? 'loading'
+    : hasError
+      ? 'error'
+      : data.length === 0
+        ? 'empty'
+        : null;
+  const resolvedError = error instanceof Error
+    ? error.message
+    : error || 'Не удалось загрузить данные';
+  const stateContent = stateKind === 'loading'
+    ? renderLoadingState?.() ?? (
+      <>
+        <span className={styles.loadingSkeleton} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <span>{loadingMessage}</span>
+      </>
+    )
+    : stateKind === 'error'
+      ? renderErrorState?.(error!) ?? resolvedError
+      : stateKind === 'empty'
+        ? renderEmptyState?.() ?? emptyMessage
+        : null;
 
-  if (data.length === 0) {
-    return (
-      <div className={`${styles.tableContainer} ${styles.emptyContainer} ${className}`}>
-        <div className={styles.emptyState}>
-          <p>{emptyMessage}</p>
-        </div>
-      </div>
-    );
-  }
+  const paginationElement = paginationEnabled && stateKind === null ? (
+    <TablePagination
+      className={paginationClassName}
+      currentPage={safeCurrentPage}
+      totalPages={totalPages}
+      pageSize={pageSize}
+      pageSizeOptions={pageSizeOptions}
+      showSummary={pagination?.showSummary}
+      showSummaryLabel={pagination?.showSummaryLabel}
+      variant={pagination?.variant}
+      placement={pagination?.placement}
+      selectedRowCount={selectedItems.length}
+      selectedCurrentPageRowCount={selectedDisplayedCount}
+      currentPageRowCount={displayedItemIds.length}
+      totalRowCount={sortedData.length}
+      onPageChange={setCurrentPage}
+      onPageSizeChange={handlePageSizeChange}
+      onSelectCurrentPage={handleSelectDisplayed}
+      onSelectAllRows={supportsDirectSelectionUpdates
+        ? handleSelectAllRows
+        : undefined}
+      onClearSelection={supportsDirectSelectionUpdates
+        ? handleClearSelection
+        : undefined}
+    />
+  ) : null;
 
   return (
     <div className={styles.dataTableLayout}>
@@ -753,10 +966,15 @@ export const DataTable = <T,>({
 
       <StorybookScrollArea
         ref={tableContainerRef}
-        rootClassName={`${styles.tableScrollRoot} ${compact ? styles.compactTable : ''} ${className}`}
+        rootClassName={`${styles.tableScrollRoot} ${compact ? styles.compactTable : ''} ${
+          stablePaginationHeight ? styles.stablePaginationHeight : ''
+        } ${stablePageSizeClass} ${responsiveCards ? styles.responsiveCards : ''} ${className}`}
         className={styles.tableContainer}
         role="table"
         aria-label={ariaLabel}
+        aria-busy={isLoading || undefined}
+        data-table-state={stateKind ?? 'ready'}
+        tabIndex={0}
         showHorizontalScrollbar
         onMouseDown={handleTableContainerMouseDown}
         onMouseMove={handleMouseMove}
@@ -765,6 +983,8 @@ export const DataTable = <T,>({
           columns={renderedColumns}
           gridTemplateColumns={gridTemplateColumns}
           minTableWidth={tableWidth}
+          gridClassName={tableGridClassName}
+          columnWidths={columnWidthOverrides}
           isAllSelected={paginationEnabled ? pageIsAllSelected : isAllSelected}
           isIndeterminate={paginationEnabled ? pageIsIndeterminate : isIndeterminate}
           onSelectAll={handleSelectDisplayed}
@@ -772,18 +992,39 @@ export const DataTable = <T,>({
           sortState={activeSortState}
           renderColumnSettings={renderColumnSettings}
           onReorderColumns={handleReorderColumns}
+          onResizeColumn={enableColumnResizing ? handleResizeColumn : undefined}
+          onAutoFitColumn={enableColumnResizing ? handleAutoFitColumn : undefined}
+          onResetColumnWidth={enableColumnResizing ? handleResetColumnWidth : undefined}
         />
 
         {/* Generation Row */}
-        {generationRow?.isVisible && generationRow.content}
+        {stateKind === null && generationRow?.isVisible && generationRow.content}
 
         <div
-          className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
-          style={{ gridTemplateColumns, width: tableWidth }}
+          className={`${styles.tableContent} ${
+            isDragSelecting ? styles.dragSelecting : ''
+          } ${tableGridClassName}`}
           role="rowgroup"
           onMouseDown={handleTableContentMouseDown}
         >
-          {displayedGroups
+          {stateKind ? (
+            <div className={styles.tableStateRow} role="row">
+              <div
+                className={`${styles.tableStateCell} ${
+                  stateKind === 'loading' ? styles.loading : stateKind === 'error' ? styles.errorState : styles.emptyState
+                }`}
+                role="cell"
+              >
+                <div
+                  className={styles.tableStateContent}
+                  role={stateKind === 'error' ? 'alert' : 'status'}
+                  aria-live={stateKind === 'error' ? 'assertive' : 'polite'}
+                >
+                  {stateContent}
+                </div>
+              </div>
+            </div>
+          ) : displayedGroups
             ? displayedGroups.map(group => (
               <React.Fragment key={`group:${group.key}`}>
                 <div
@@ -811,40 +1052,20 @@ export const DataTable = <T,>({
 
         {/* Selection Rectangle */}
         {isDragSelecting && createPortal(
-          <div
-            ref={setSelectionRectElement}
-            className={styles.selectionRect}
-            style={{ display: 'none' }}
+          <SelectionRect
+            rect={selectionRect}
+            isActive={isDragSelecting}
+            hasDragged={hasDragged}
           />,
           document.body
         )}
       </StorybookScrollArea>
 
-      {paginationEnabled && (
-        <TablePagination
-          className={paginationClassName}
-          currentPage={safeCurrentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          pageSizeOptions={pageSizeOptions}
-          selectedRowCount={selectedItems.length}
-          selectedCurrentPageRowCount={selectedDisplayedCount}
-          currentPageRowCount={displayedItemIds.length}
-          totalRowCount={sortedData.length}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(nextPageSize) => {
-            setPageSize(nextPageSize);
-            setCurrentPage(1);
-          }}
-          onSelectCurrentPage={handleSelectDisplayed}
-          onSelectAllRows={supportsDirectSelectionUpdates
-            ? handleSelectAllRows
-            : undefined}
-          onClearSelection={supportsDirectSelectionUpdates
-            ? handleClearSelection
-            : undefined}
-        />
-      )}
+      {paginationTarget === null
+        ? null
+        : paginationTarget
+          ? createPortal(paginationElement, paginationTarget)
+          : paginationElement}
     </div>
   );
 };

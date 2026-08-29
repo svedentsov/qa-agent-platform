@@ -1,0 +1,61 @@
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 2;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid hsl(var(--background));
+  border-radius: 8px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  display: grid;
+  place-items: center;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: default;
+  outline: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.clearable {
+  cursor: pointer;
+}
+
+.clearable:hover,
+.clearable:focus-visible {
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  transform: scale(1.04);
+}
+
+.badgeCount,
+.badgeClearIcon {
+  grid-area: 1 / 1;
+}
+
+.badgeCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badgeClearIcon {
+  display: none;
+}
+
+.clearable:hover .badgeCount,
+.clearable:focus-visible .badgeCount {
+  display: none;
+}
+
+.clearable:hover .badgeClearIcon,
+.clearable:focus-visible .badgeClearIcon {
+  display: inline-flex;
+}

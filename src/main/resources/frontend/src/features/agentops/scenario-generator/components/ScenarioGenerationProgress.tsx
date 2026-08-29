@@ -1,4 +1,5 @@
 import { Loader2, RadioTower } from 'lucide-react';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import { ScenarioGenerationProgress as Progress } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -40,7 +41,7 @@ export function ScenarioGenerationProgress({
         </span>
       </div>
       <div className={styles.progressTrack}>
-        <i style={{ width: `${value}%` }} />
+        <i className={cspClassName({ width: `${value}%` })} />
       </div>
       <div className={styles.progressMeta}>
         <span>{value}%</span>

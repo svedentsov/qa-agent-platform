@@ -5,7 +5,10 @@ import {
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
 } from 'lexical';
-import { $convertToMarkdownString } from '@lexical/markdown';
+import {
+  $convertToMarkdownString,
+  type Transformer,
+} from '@lexical/markdown';
 import { AutoLinkNode } from '@lexical/link';
 
 import styles from './KnowledgeEditor.module.css';
@@ -17,26 +20,34 @@ import {
 export const SyncPlugin: FC<{
   onChange?: (markdown: string) => void;
   onMarkdownChange?: (markdown: string) => void;
-}> = ({ onChange, onMarkdownChange }) => {
+  restoreMarkdownFromVisual?: (markdown: string) => string;
+  markdownTransformers?: Array<Transformer>;
+}> = ({
+  onChange,
+  onMarkdownChange,
+  restoreMarkdownFromVisual = (markdown) => markdown,
+  markdownTransformers = MARKDOWN_TRANSFORMERS,
+}) => {
   const [editor] = useLexicalComposerContext();
   const onChangeRef = React.useRef(onChange);
   const onMarkdownChangeRef = React.useRef(onMarkdownChange);
   const prevContentRef = React.useRef<string>('');
-  const isFirstRenderRef = React.useRef(true);
 
   onChangeRef.current = onChange;
   onMarkdownChangeRef.current = onMarkdownChange;
 
   useEffect(() => {
+    editor.getEditorState().read(() => {
+      prevContentRef.current = restoreMarkdownFromVisual(
+        $convertToMarkdownString(markdownTransformers),
+      );
+    });
+
     const removeUpdateListener = editor.registerUpdateListener(({ editorState }) => {
       editorState.read(() => {
-        const markdown = $convertToMarkdownString(MARKDOWN_TRANSFORMERS);
-
-        if (isFirstRenderRef.current) {
-          isFirstRenderRef.current = false;
-          prevContentRef.current = markdown;
-          return;
-        }
+        const markdown = restoreMarkdownFromVisual(
+          $convertToMarkdownString(markdownTransformers),
+        );
 
         if (markdown !== prevContentRef.current) {
           prevContentRef.current = markdown;
@@ -49,14 +60,20 @@ export const SyncPlugin: FC<{
     return () => {
       removeUpdateListener();
     };
-  }, [editor]);
+  }, [editor, markdownTransformers, restoreMarkdownFromVisual]);
 
   return null;
 };
 
 export const SavePlugin: FC<{
   onSave?: (markdown: string) => void;
-}> = ({ onSave }) => {
+  restoreMarkdownFromVisual?: (markdown: string) => string;
+  markdownTransformers?: Array<Transformer>;
+}> = ({
+  onSave,
+  restoreMarkdownFromVisual = (markdown) => markdown,
+  markdownTransformers = MARKDOWN_TRANSFORMERS,
+}) => {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -66,7 +83,9 @@ export const SavePlugin: FC<{
         if ((event.ctrlKey || event.metaKey) && event.key === 's') {
           event.preventDefault();
           editor.getEditorState().read(() => {
-            onSave?.($convertToMarkdownString(MARKDOWN_TRANSFORMERS));
+            onSave?.(restoreMarkdownFromVisual(
+              $convertToMarkdownString(markdownTransformers),
+            ));
           });
           return true;
         }
@@ -74,7 +93,7 @@ export const SavePlugin: FC<{
       },
       COMMAND_PRIORITY_LOW,
     );
-  }, [editor, onSave]);
+  }, [editor, markdownTransformers, onSave, restoreMarkdownFromVisual]);
 
   return null;
 };
@@ -95,14 +114,27 @@ export const RawMarkdownPanel: FC<{
   onChange?: (markdown: string) => void;
   onSave?: (markdown: string) => void;
   editable: boolean;
-}> = ({ markdown, onMarkdownChange, onChange, onSave, editable }) => {
+  transformMarkdownForVisual?: (markdown: string) => string;
+  markdownTransformers?: Array<Transformer>;
+}> = ({
+  markdown,
+  onMarkdownChange,
+  onChange,
+  onSave,
+  editable,
+  transformMarkdownForVisual = (value) => value,
+  markdownTransformers = MARKDOWN_TRANSFORMERS,
+}) => {
   const [editor] = useLexicalComposerContext();
 
   const commitRawMarkdown = useCallback(() => {
     editor.update(() => {
-      importMarkdownIntoEditor(markdown);
+      importMarkdownIntoEditor(
+        transformMarkdownForVisual(markdown),
+        markdownTransformers,
+      );
     });
-  }, [editor, markdown]);
+  }, [editor, markdown, markdownTransformers, transformMarkdownForVisual]);
 
   const handleChange = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextMarkdown = event.target.value;

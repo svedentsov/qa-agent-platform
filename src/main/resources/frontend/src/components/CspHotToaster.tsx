@@ -5,6 +5,7 @@ import toast, {
   type Toast,
   type ToastPosition,
 } from 'react-hot-toast';
+import { CircleCheck, CircleX, Info, LoaderCircle, X } from 'lucide-react';
 import styles from './CspHotToaster.module.css';
 
 const positions: Array<{ position: ToastPosition; className: string }> = [
@@ -19,10 +20,10 @@ const positions: Array<{ position: ToastPosition; className: string }> = [
 const defaultPosition: ToastPosition = 'bottom-right';
 
 const defaultIcon = (item: Toast): ReactNode => {
-  if (item.type === 'success') return '✓';
-  if (item.type === 'error') return '!';
-  if (item.type === 'loading') return null;
-  return '•';
+  if (item.type === 'success') return <CircleCheck aria-hidden="true" size={20} />;
+  if (item.type === 'error') return <CircleX aria-hidden="true" size={20} />;
+  if (item.type === 'loading') return <LoaderCircle aria-hidden="true" size={20} />;
+  return <Info aria-hidden="true" size={20} />;
 };
 
 const ToastItem = ({ item }: { item: Toast }) => (
@@ -39,14 +40,14 @@ const ToastItem = ({ item }: { item: Toast }) => (
     <span className={styles.icon} aria-hidden="true">
       {item.icon ?? defaultIcon(item)}
     </span>
-    <span className={styles.message}>{resolveValue(item.message, item)}</span>
+    <div className={styles.message}>{resolveValue(item.message, item)}</div>
     <button
       type="button"
       className={styles.dismiss}
       aria-label="Закрыть уведомление"
       onClick={() => toast.dismiss(item.id)}
     >
-      ×
+      <X aria-hidden="true" size={18} />
     </button>
   </div>
 );

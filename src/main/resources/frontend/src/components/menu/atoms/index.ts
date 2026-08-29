@@ -1,5 +1,5 @@
 export { Menu } from './Menu';
-export type { MenuProps } from './Menu';
+export type { MenuCloseReason, MenuProps } from './Menu';
 
 export { MenuItem } from './MenuItem';
 export type { MenuItemProps, MenuItemVariant } from './MenuItem';

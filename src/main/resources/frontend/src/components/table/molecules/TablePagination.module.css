@@ -46,8 +46,8 @@
 }
 
 .summaryButton:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px hsl(var(--ring));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
   text-decoration: underline;
 }
 
@@ -106,13 +106,191 @@
 }
 
 .navigationButtons button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px hsl(var(--ring));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .navigationButtons button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.numberedPagination {
+  width: calc(100% - 16px);
+  min-width: 0;
+  margin: 8px;
+  container-type: inline-size;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.numberedPaginationLayout {
+  display: grid;
+  min-width: 0;
+  min-height: 32px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.numberedNavigation,
+.numberedPages,
+.numberedPageSize,
+.numberedPageSizeButton,
+.numberedArrowButton,
+.numberedPageButton,
+.numberedEllipsis {
+  display: inline-flex;
+  align-items: center;
+}
+
+.numberedNavigation {
+  min-width: 0;
+  justify-self: start;
+  gap: 0;
+}
+
+.numberedPages {
+  gap: 0;
+}
+
+.numberedArrowButton,
+.numberedPageButton,
+.numberedEllipsis {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--data-table-cell-color, hsl(var(--muted-foreground)));
+}
+
+.numberedArrowButton,
+.numberedPageButton {
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.numberedPageButton {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.numberedArrowButton:hover:not(:disabled),
+.numberedPageButton:hover:not([data-active='true']) {
+  background: hsl(var(--accent));
+}
+
+.numberedArrowButton:active:not(:disabled),
+.numberedPageButton:active:not([data-active='true']) {
+  background: hsl(var(--muted));
+}
+
+.numberedArrowButton:focus-visible,
+.numberedPageButton:focus-visible,
+.numberedPageSizeButton:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .numberedArrowButton,
+  .numberedPageButton,
+  .numberedPageSizeButton {
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .summaryButton:focus-visible,
+  .navigationButtons button:focus-visible,
+  .numberedArrowButton:focus-visible,
+  .numberedPageButton:focus-visible,
+  .numberedPageSizeButton:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+.numberedArrowButton:disabled {
+  color: hsl(var(--muted-foreground) / 0.55);
+  cursor: default;
+}
+
+.numberedArrowButton > svg {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+  flex: 0 0 var(--button-icon-size);
+}
+
+.numberedPageButton[data-active='true'] {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.numberedEllipsis {
+  color: var(--data-table-cell-color, hsl(var(--muted-foreground)));
+  font-size: 1rem;
+  line-height: 1;
+  user-select: none;
+}
+
+.numberedSummary {
+  min-width: 0;
+  justify-self: center;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.numberedPageSize {
+  justify-self: end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.numberedPageSizeButton {
+  min-width: 56px;
+  height: 32px;
+  justify-content: space-between;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 5px 8px 5px 12px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 9999px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.numberedPageSizeButton:hover {
+  border-color: hsl(var(--border));
+  background: hsl(var(--accent));
+}
+
+@container (max-width: 639px) {
+  .numberedPaginationLayout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+
+  .numberedNavigation {
+    grid-column: 1 / -1;
+  }
+
+  .numberedSummary {
+    justify-self: start;
+  }
 }
 
 @media (max-width: 768px) {

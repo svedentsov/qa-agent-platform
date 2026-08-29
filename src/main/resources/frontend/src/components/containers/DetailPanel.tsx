@@ -1,4 +1,5 @@
 import React from 'react';
+import { cspClassName } from '../../security/cspDynamicStyles';
 import { Heading } from '../elements';
 import styles from './DetailPanel.module.css';
 
@@ -61,7 +62,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   ].filter(Boolean).join(' ');
 
   return (
-    <aside className={classNames} style={panelStyle} id={id}>
+    <aside
+      aria-label={typeof title === 'string' ? title : undefined}
+      className={cspClassName(panelStyle, classNames)}
+      id={id}
+    >
       {(title || actions || onClose) && (
         <div className={styles.detailPanelHeader}>
           <div className={styles.detailPanelTitleWrapper}>
@@ -81,9 +86,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 className={styles.closeButton} 
                 onClick={onClose}
                 aria-label="Закрыть"
+                data-button-height="auto"
+                data-button-width="auto"
                 type="button"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M18 6L6 18M6 6l12 12" />
                 </svg>
               </button>

@@ -1,0 +1,29 @@
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.searchSlot {
+    width: min(280px, 100%);
+    margin-left: auto;
+}
+
+.clearFilterButton {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+    .toolbar {
+        align-items: stretch;
+        flex-direction: column-reverse;
+        gap: 0.5rem;
+    }
+
+    .searchSlot {
+        width: 100%;
+        margin-left: 0;
+    }
+}

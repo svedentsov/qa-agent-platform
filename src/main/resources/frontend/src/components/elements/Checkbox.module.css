@@ -1,39 +1,86 @@
-/* Checkbox - базовый элемент чекбокса */
+/* Checkbox - native Legacy choice control */
+.checkboxField {
+  display: inline-flex;
+  min-width: 0;
+  flex-direction: column;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+}
 
 .checkboxLabel {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: hsl(var(--foreground));
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  color: inherit;
   cursor: pointer;
+  line-height: 1.5;
   user-select: none;
 }
 
 .checkbox {
-  width: 1rem;
-  height: 1rem;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 2px 0 0;
   accent-color: hsl(var(--primary));
+  color-scheme: light dark;
   cursor: pointer;
-  flex-shrink: 0;
 }
 
-.checkbox:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.checkbox:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
-.checkbox:disabled + .checkboxText {
-  opacity: 0.5;
+.checkboxField[data-invalid='true'] .checkbox {
+  outline: 1px solid hsl(var(--destructive));
+  outline-offset: 1px;
+}
+
+.checkboxField[data-disabled='true'] {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.55;
+}
+
+.checkboxField[data-disabled='true'] .checkbox,
+.checkboxField[data-disabled='true'] .checkboxLabel {
   cursor: not-allowed;
 }
 
 .checkboxIcon {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
+  margin-top: 2px;
   color: hsl(var(--muted-foreground));
 }
 
 .checkboxText {
+  min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.checkboxDescription,
+.checkboxError {
+  max-width: 65ch;
+  margin-top: 4px;
+  margin-inline-start: 24px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.checkboxDescription {
+  color: hsl(var(--muted-foreground));
+}
+
+.checkboxError {
+  color: hsl(var(--destructive));
+}
+
+@media (forced-colors: active) {
+  .checkboxField[data-invalid='true'] .checkbox {
+    outline-color: Mark;
+  }
 }

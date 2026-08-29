@@ -1,31 +1,16 @@
 import React, { useState } from 'react';
-import toast from 'react-hot-toast';
+import { CircleCheck, MoreHorizontal, Play, Power } from 'lucide-react';
+import { Field, SearchInput, platformToast } from '../../../components';
+import { Button, Select } from '../../../components/elements';
+import { DropdownMenu } from '../../../components/menu';
 import {
-    Button,
-    Field,
-    Menu,
-    MenuItem,
-    MenuList,
-    MenuPopover,
-    MenuTrigger,
-    SearchBox,
-    Select,
-} from '@fluentui/react-components';
-import {
-    CheckmarkCircle20Regular,
-    MoreHorizontal20Regular,
-    Play20Regular,
-    Power20Regular,
-    Search20Regular,
-} from '@fluentui/react-icons';
-import {
-    AppDataGrid,
-    AppDetailsDrawer,
-    AppFilterBar,
-    AppPageState,
-    AppStatusBadge,
-    type AppDataGridColumn,
-} from '../../../components/fluent';
+    ScheduleDataTable,
+    ScheduleDrawer,
+    ScheduleFilterBar,
+    SchedulePageState,
+    ScheduleStatusBadge,
+    type ScheduleDataTableColumn,
+} from './ScheduleUi';
 import {
     useScheduleMappingActions,
     useScheduleMappingDetail,
@@ -121,15 +106,15 @@ export const ScheduleMappingView: React.FC = () => {
 
     const runAction = (kind: MappingAction, mapping: ScheduleMappingRow) => {
         const options = {
-            onSuccess: () => toast.success(actionSuccess(kind)),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onSuccess: () => platformToast.success(actionSuccess(kind)),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         };
         if (kind === 'validate') actions.validateMutation.mutate(mapping.jobId, options);
         else if (kind === 'toggle') actions.toggleMutation.mutate({ jobId: mapping.jobId, enabled: mapping.enabled }, options);
         else actions.executeMutation.mutate(mapping.jobId, options);
     };
 
-    const columns: AppDataGridColumn<ScheduleMappingRow>[] = [
+    const columns: ScheduleDataTableColumn<ScheduleMappingRow>[] = [
         {
             columnId: 'job',
             label: 'Задача',
@@ -165,7 +150,7 @@ export const ScheduleMappingView: React.FC = () => {
             columnId: 'level',
             label: 'Уровень',
             minWidth: 130,
-            renderCell: (mapping) => <AppStatusBadge tone={levelTone(mapping.level)}>{levelLabel(mapping.level)}</AppStatusBadge>,
+            renderCell: (mapping) => <ScheduleStatusBadge tone={levelTone(mapping.level)}>{levelLabel(mapping.level)}</ScheduleStatusBadge>,
         },
         {
             columnId: 'schema',
@@ -184,9 +169,9 @@ export const ScheduleMappingView: React.FC = () => {
             label: 'Проверка',
             minWidth: 145,
             renderCell: (mapping) => (
-                <AppStatusBadge tone={validationTone(mapping.lastValidationStatus ?? 'UNKNOWN')}>
+                <ScheduleStatusBadge tone={validationTone(mapping.lastValidationStatus ?? 'UNKNOWN')}>
                     {validationLabels[mapping.lastValidationStatus ?? 'UNKNOWN']}
-                </AppStatusBadge>
+                </ScheduleStatusBadge>
             ),
         },
         {
@@ -200,9 +185,9 @@ export const ScheduleMappingView: React.FC = () => {
             label: 'Статус',
             minWidth: 140,
             renderCell: (mapping) => (
-                <AppStatusBadge tone={statusTone(mapping.status, mapping.enabled)}>
+                <ScheduleStatusBadge tone={statusTone(mapping.status, mapping.enabled)}>
                     {mapping.enabled ? scheduleStatusLabels[mapping.status] : 'Неактивно'}
-                </AppStatusBadge>
+                </ScheduleStatusBadge>
             ),
         },
         {
@@ -210,30 +195,21 @@ export const ScheduleMappingView: React.FC = () => {
             label: 'Действия',
             minWidth: 82,
             renderCell: (mapping) => (
-                <Menu>
-                    <MenuTrigger disableButtonEnhancement>
-                        <Button
-                            appearance="subtle"
-                            icon={<MoreHorizontal20Regular />}
-                            aria-label={`Действия для сопоставления ${mapping.jobName}`}
-                        />
-                    </MenuTrigger>
-                    <MenuPopover>
-                        <MenuList>
-                            <MenuItem icon={<CheckmarkCircle20Regular />} onClick={() => runAction('validate', mapping)}>Валидировать</MenuItem>
-                            <MenuItem icon={<Play20Regular />} onClick={() => runAction('execute', mapping)}>Запустить</MenuItem>
-                            <MenuItem icon={<Power20Regular />} onClick={() => runAction('toggle', mapping)}>
-                                {mapping.enabled ? 'Отключить' : 'Включить'}
-                            </MenuItem>
-                        </MenuList>
-                    </MenuPopover>
-                </Menu>
+                <DropdownMenu
+                    triggerIcon={<MoreHorizontal size={18} aria-hidden="true" />}
+                    triggerAriaLabel={`Действия для сопоставления ${mapping.jobName}`}
+                    items={[
+                        { key: 'validate', label: 'Валидировать', icon: <CircleCheck size={16} aria-hidden="true" />, onClick: () => runAction('validate', mapping) },
+                        { key: 'execute', label: 'Запустить', icon: <Play size={16} aria-hidden="true" />, onClick: () => runAction('execute', mapping) },
+                        { key: 'toggle', label: mapping.enabled ? 'Отключить' : 'Включить', icon: <Power size={16} aria-hidden="true" />, onClick: () => runAction('toggle', mapping) },
+                    ]}
+                />
             ),
         },
     ];
 
-    if (isLoading) return <AppPageState kind="loading" title="Загружаем сопоставления…" />;
-    if (isError) return <AppPageState kind="error" title="Сопоставления недоступны" description="Проверьте серверный API расписаний." />;
+    if (isLoading) return <SchedulePageState kind="loading" title="Загружаем сопоставления…" />;
+    if (isError) return <SchedulePageState kind="error" title="Сопоставления недоступны" description="Проверьте серверный API расписаний." />;
 
     const hasFilters = Boolean(query || targetType || level || status || validationStatus);
     const resetFilters = () => {
@@ -248,55 +224,74 @@ export const ScheduleMappingView: React.FC = () => {
         <div className={styles.mappingWorkspace} data-schedule-view="mappings">
             <section className={styles.mappingMain} aria-label="Сопоставления расписаний">
                 <div data-schedule-filter="mappings">
-                    <AppFilterBar
+                    <ScheduleFilterBar
                         label="Фильтры сопоставлений"
                         actions={hasFilters ? <Button appearance="subtle" onClick={resetFilters}>Сбросить фильтры</Button> : undefined}
                     >
                         <Field label="Поиск">
-                            <SearchBox
+                            <SearchInput
                                 value={query}
-                                contentBefore={<Search20Regular />}
                                 placeholder="Задача, обработчик или агент"
-                                onChange={(_, data) => setQuery(data.value)}
+                                onChange={setQuery}
                             />
                         </Field>
                         <Field label="Тип цели">
-                            <Select value={targetType} onChange={(event) => setTargetType(event.target.value as ScheduleTargetType | '')}>
-                                <option value="">Все цели</option>
-                                {(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map((value) => (
-                                    <option key={value} value={value}>{targetTypeLabels[value]}</option>
-                                ))}
-                            </Select>
+                            <Select
+                                value={targetType}
+                                options={[
+                                    { value: '', label: 'Все цели' },
+                                    ...(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map((value) => ({
+                                        value,
+                                        label: targetTypeLabels[value],
+                                    })),
+                                ]}
+                                onChange={(event) => setTargetType(event.currentTarget.value as ScheduleTargetType | '')}
+                            />
                         </Field>
                         <Field label="Уровень">
-                            <Select value={level} onChange={(event) => setLevel(event.target.value as ScheduleMappingLevel | '')}>
-                                <option value="">Все уровни</option>
-                                {(Object.keys(levelLabels) as ScheduleMappingLevel[]).map((value) => (
-                                    <option key={value} value={value}>{levelLabels[value]}</option>
-                                ))}
-                            </Select>
+                            <Select
+                                value={level}
+                                options={[
+                                    { value: '', label: 'Все уровни' },
+                                    ...(Object.keys(levelLabels) as ScheduleMappingLevel[]).map((value) => ({
+                                        value,
+                                        label: levelLabels[value],
+                                    })),
+                                ]}
+                                onChange={(event) => setLevel(event.currentTarget.value as ScheduleMappingLevel | '')}
+                            />
                         </Field>
                         <Field label="Статус сопоставления">
-                            <Select value={status} onChange={(event) => setStatus(event.target.value as JobStatus | '')}>
-                                <option value="">Все статусы</option>
-                                {(Object.keys(scheduleStatusLabels) as JobStatus[]).map((value) => (
-                                    <option key={value} value={value}>{scheduleStatusLabels[value]}</option>
-                                ))}
-                            </Select>
+                            <Select
+                                value={status}
+                                options={[
+                                    { value: '', label: 'Все статусы' },
+                                    ...(Object.keys(scheduleStatusLabels) as JobStatus[]).map((value) => ({
+                                        value,
+                                        label: scheduleStatusLabels[value],
+                                    })),
+                                ]}
+                                onChange={(event) => setStatus(event.currentTarget.value as JobStatus | '')}
+                            />
                         </Field>
                         <Field label="Статус валидации">
-                            <Select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ScheduleValidationStatus | '')}>
-                                <option value="">Любая валидация</option>
-                                {(Object.keys(validationLabels) as ScheduleValidationStatus[]).map((value) => (
-                                    <option key={value} value={value}>{validationLabels[value]}</option>
-                                ))}
-                            </Select>
+                            <Select
+                                value={validationStatus}
+                                options={[
+                                    { value: '', label: 'Любая валидация' },
+                                    ...(Object.keys(validationLabels) as ScheduleValidationStatus[]).map((value) => ({
+                                        value,
+                                        label: validationLabels[value],
+                                    })),
+                                ]}
+                                onChange={(event) => setValidationStatus(event.currentTarget.value as ScheduleValidationStatus | '')}
+                            />
                         </Field>
-                    </AppFilterBar>
+                    </ScheduleFilterBar>
                 </div>
 
                 <div data-schedule-table="mappings">
-                    <AppDataGrid
+                    <ScheduleDataTable
                         items={mappings}
                         columns={columns}
                         getRowId={(mapping) => mapping.jobId}
@@ -346,7 +341,7 @@ const MappingDrawer = ({
     if (!selected) return null;
 
     return (
-        <AppDetailsDrawer
+        <ScheduleDrawer
             open={open}
             onOpenChange={onOpenChange}
             title={selected.jobName}
@@ -354,7 +349,7 @@ const MappingDrawer = ({
             actions={(
                 <>
                     <Button
-                        icon={<CheckmarkCircle20Regular />}
+                        icon={<CircleCheck size={18} aria-hidden="true" />}
                         disabled={actionPending}
                         onClick={() => onAction('validate', selected)}
                     >
@@ -362,14 +357,14 @@ const MappingDrawer = ({
                     </Button>
                     <Button
                         appearance="primary"
-                        icon={<Play20Regular />}
+                        icon={<Play size={18} aria-hidden="true" />}
                         disabled={actionPending}
                         onClick={() => onAction('execute', selected)}
                     >
                         Запустить сейчас
                     </Button>
                     <Button
-                        icon={<Power20Regular />}
+                        icon={<Power size={18} aria-hidden="true" />}
                         disabled={actionPending}
                         onClick={() => onAction('toggle', selected)}
                     >
@@ -379,9 +374,9 @@ const MappingDrawer = ({
             )}
         >
             <div className={styles.panelContent}>
-                <AppStatusBadge tone={validationTone(selected.lastValidationStatus ?? 'UNKNOWN')}>
+                <ScheduleStatusBadge tone={validationTone(selected.lastValidationStatus ?? 'UNKNOWN')}>
                     {validationLabels[selected.lastValidationStatus ?? 'UNKNOWN']}
-                </AppStatusBadge>
+                </ScheduleStatusBadge>
 
                 <section className={styles.panelSection}>
                     <h4 className={styles.panelSectionTitle}>Контракт обработчика</h4>
@@ -439,7 +434,7 @@ const MappingDrawer = ({
                     )) : <p className={styles.emptyText}>Запусков пока нет</p>}
                 </section>
             </div>
-        </AppDetailsDrawer>
+        </ScheduleDrawer>
     );
 };
 

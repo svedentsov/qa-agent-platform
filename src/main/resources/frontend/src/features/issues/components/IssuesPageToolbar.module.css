@@ -36,30 +36,8 @@
 }
 
 .searchBox {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 10px;
-  color: var(--text-muted);
-}
-
-.searchInput {
-  padding: 8px 12px 8px 36px;
   width: 280px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: 14px;
-}
-
-.searchInput:focus {
-  outline: none;
-  border-color: var(--primary);
+  flex: 0 1 280px;
 }
 
 .viewToggle {

@@ -1,6 +1,9 @@
 /* Textarea - базовый элемент многострочного текстового поля */
 
 .textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   width: 100%;
   padding: 0.625rem 0.875rem;
   border: 1px solid hsl(var(--input));
@@ -9,15 +12,20 @@
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   font-family: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   resize: vertical;
   min-height: 80px;
-  transition: all 0.2s;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
 }
 
 .textarea:focus {
-  outline: none;
   border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+.textarea:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .textarea:disabled {
@@ -27,6 +35,10 @@
 
 .textarea::placeholder {
   color: hsl(var(--muted-foreground));
+}
+
+.textarea:read-only:not(:disabled) {
+  background: hsl(var(--muted));
 }
 
 /* Sizes */
@@ -49,16 +61,37 @@
 }
 
 /* States */
-.textareaError {
+.textareaError,
+.textarea[aria-invalid='true'] {
   border-color: hsl(var(--destructive));
 }
 
-.textareaError:focus {
+.textareaError:focus,
+.textarea[aria-invalid='true']:focus {
   border-color: hsl(var(--destructive));
-  box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.1);
+}
+
+.textareaError:focus-visible,
+.textarea[aria-invalid='true']:focus-visible {
+  outline-color: hsl(var(--destructive));
 }
 
 .textareaAutoResize {
   resize: none;
   overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .textareaSmall,
+  .textareaMedium {
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .textarea:focus-visible,
+  .textareaError:focus-visible,
+  .textarea[aria-invalid='true']:focus-visible {
+    outline-color: Highlight;
+  }
 }

@@ -4,7 +4,7 @@ import { EfficiencyRecommendationDto } from '../../types';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
 
 interface EfficiencyRecommendationsCardProps {
   recommendations: EfficiencyRecommendationDto[];

@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import React from 'react';
 import { Activity, Bot, Gauge, ShieldAlert, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
 import { AgentMetricsDashboardResponse } from '../../types';
@@ -6,7 +7,7 @@ import { ScoreBadge } from '../atoms/ScoreBadge';
 import { KpiTile } from '../molecules/KpiTile';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../GovernanceControls';
 
 interface AgentEvaluationWorkspaceProps {
   dashboard?: AgentMetricsDashboardResponse;
@@ -273,7 +274,7 @@ const sparkline = (points: NonNullable<AgentMetricsDashboardResponse['agents'][n
   const max = Math.max(...values, 1);
   return points.slice(-7).map((point, index) => {
     const height = Math.max(18, Math.round(((point.value ?? 0) / max) * 100));
-    return <span key={`${point.timestamp ?? index}-${point.value ?? 0}`} style={{ height: `${height}%` }} />;
+    return <span key={`${point.timestamp ?? index}-${point.value ?? 0}`} className={cspClassName({ height: `${height}%` })} />;
   });
 };
 

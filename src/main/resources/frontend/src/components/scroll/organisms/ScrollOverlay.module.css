@@ -3,13 +3,9 @@
   overflow: auto;
   overflow-x: auto;
   overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
-.container::-webkit-scrollbar {
-  display: none;
-  width: 0;
+.container::-webkit-scrollbar:horizontal {
   height: 0;
 }
 
@@ -42,78 +38,6 @@
 
 .overlay[data-scrollbar-dragging="true"] {
   z-index: 10001;
-}
-
-.overlayVertical {
-  width: 8px;
-  z-index: 10001;
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"] {
-  width: 10px;
-  box-sizing: border-box;
-  padding-block: 5px;
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"] [data-scrollbar-track="true"] {
-  width: 4px;
-  margin-left: auto;
-  margin-right: 4px;
-  border-radius: 9999px;
-  background-color: #0000000f;
-  touch-action: none;
-  user-select: none;
-  transition: all 0.15s cubic-bezier(0, 0, 0.2, 1);
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"] [data-scrollbar-thumb="true"] {
-  right: 0;
-  left: auto;
-  width: 4px;
-  border-radius: 9999px;
-  background-color: #404040;
-  transform: none;
-  transition: all 0.15s cubic-bezier(0, 0, 0.2, 1);
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"] [data-scrollbar-thumb="true"]::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100%;
-  min-width: 28px;
-  height: 100%;
-  min-height: 28px;
-  transform: translate(-50%, -50%);
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-emphasis="thick"] [data-scrollbar-track="true"],
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-dragging="true"] [data-scrollbar-track="true"],
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-emphasis="thick"] [data-scrollbar-thumb="true"],
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-dragging="true"] [data-scrollbar-thumb="true"] {
-  width: 6px;
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-state="visible"] {
-  animation: sidebarScrollbarFadeIn 0.15s cubic-bezier(0, 0, 0.2, 1);
-}
-
-.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-state="hidden"] {
-  opacity: 0;
-  animation: sidebarScrollbarFadeOut 0.15s cubic-bezier(0, 0, 0.2, 1);
-}
-
-@keyframes sidebarScrollbarFadeIn {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes sidebarScrollbarFadeOut {
-  to {
-    opacity: 0;
-  }
 }
 
 .overlayHorizontal {

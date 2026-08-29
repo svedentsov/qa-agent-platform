@@ -2,11 +2,8 @@
 
 .overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background-color: hsl(var(--overlay));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -16,6 +13,7 @@
 
 .modal {
   background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
   border-radius: 12px;
   padding: 24px;
   width: 100%;
@@ -23,7 +21,8 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
 }
 
 .header {
@@ -40,6 +39,8 @@
   margin: 0;
   padding: 0;
   line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .closeButton {
@@ -54,12 +55,23 @@
   color: hsl(var(--muted-foreground));
   cursor: pointer;
   border-radius: 6px;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+
+.closeButton > svg {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+  flex-shrink: 0;
 }
 
 .closeButton:hover {
   background: hsl(var(--accent));
   color: hsl(var(--foreground));
+}
+
+.closeButton:focus-visible {
+  outline: var(--focus-ring-width) solid hsl(var(--ring));
+  outline-offset: var(--focus-ring-offset);
 }
 
 .headerActions {
@@ -77,4 +89,16 @@
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+}
+
+@media (max-width: 767px) {
+  .modal {
+    max-height: calc(100dvh - 32px);
+    padding: 16px;
+  }
+
+  .closeButton {
+    width: var(--control-touch-size);
+    height: var(--control-touch-size);
+  }
 }

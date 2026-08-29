@@ -122,6 +122,11 @@
   background: hsl(var(--muted) / 0.24);
 }
 
+.actions button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 42%, transparent);
+}
+
 @keyframes overlayEnter {
   from { opacity: 0; }
   to { opacity: 1; }

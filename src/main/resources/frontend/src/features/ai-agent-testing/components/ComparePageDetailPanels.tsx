@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock3, DollarSign, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import type {
   AIAgentTestingBaselineComparison,
   BaselineComparisonAssertionTransition,
@@ -124,8 +125,8 @@ export const DistributionPanel: React.FC<{
           const baselineValue = baseline[index]?.value || 0;
           return (
             <div key={bucket.label} className={styles.bucket}>
-              <span className={styles.candidateBar} style={{ height: `${Math.max(4, candidateValue * 54)}px` }} />
-              <span className={styles.baselineBar} style={{ height: `${Math.max(4, baselineValue * 54)}px` }} />
+              <span className={cspClassName({ height: `${Math.max(4, candidateValue * 54)}px` }, styles.candidateBar)} />
+              <span className={cspClassName({ height: `${Math.max(4, baselineValue * 54)}px` }, styles.baselineBar)} />
             </div>
           );
         })}
@@ -251,8 +252,10 @@ export const CompareFooter: React.FC<{ data: AIAgentTestingBaselineComparison }>
         {data.scoreHistory.map((point) => (
           <i
             key={point.runId}
-            className={point.candidate ? styles.sparkCandidate : point.baseline ? styles.sparkBaseline : ''}
-            style={{ height: `${Math.max(6, Math.min(44, point.score || 0) / 2)}px` }}
+            className={cspClassName(
+              { height: `${Math.max(6, Math.min(44, point.score || 0) / 2)}px` },
+              point.candidate ? styles.sparkCandidate : point.baseline ? styles.sparkBaseline : '',
+            )}
             title={`${truncateMiddle(point.runId)} · ${formatNumber(point.score, 1)}`}
           />
         ))}

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { Tooltip } from '../../Tooltip';
+import { FilterActiveBadge } from './FilterActiveBadge';
 import styles from './FilterButton.module.css';
 
 export interface FilterButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -77,12 +78,6 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
         onClick?.(e);
     };
 
-    const handleClearFilters = (e: React.MouseEvent<HTMLButtonElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onClearFilters?.(e);
-    };
-
     const hasBadge = count !== undefined && count > 0;
 
     const button = (
@@ -95,23 +90,18 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
                 aria-pressed={active}
                 aria-expanded={isOpen}
                 {...props}
+                data-table-toolbar-button="true"
             >
                 <SlidersHorizontal size={16} />
             </button>
             {hasBadge && (
-                <button
-                    type="button"
-                    className={`${styles.badge} ${onClearFilters ? styles.clearableBadge : ''}`}
-                    data-button-height="auto"
-                    aria-label="Сбросить фильтры"
-                    title="Сбросить фильтры"
-                    onClick={handleClearFilters}
-                >
-                    <span className={styles.badgeCount}>{count}</span>
-                    {onClearFilters && (
-                        <X className={styles.badgeClearIcon} size={12} aria-hidden="true" />
-                    )}
-                </button>
+                <FilterActiveBadge
+                    count={count}
+                    ariaLabel={onClearFilters
+                        ? 'Сбросить фильтры'
+                        : `Активных фильтров: ${count}`}
+                    onClear={onClearFilters}
+                />
             )}
             {isOpen && dropdown && (
                 <div className={`${styles.dropdownWrapper} ${
@@ -125,7 +115,12 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
 
     if (tooltip && !isOpen) {
         return (
-            <Tooltip content={tooltip} position="top">
+            <Tooltip
+                content={tooltip}
+                position="top"
+                showOnFocus={false}
+                dismissOnClick
+            >
                 {button}
             </Tooltip>
         );

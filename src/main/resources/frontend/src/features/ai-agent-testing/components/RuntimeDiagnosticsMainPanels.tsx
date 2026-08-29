@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Field, SearchBox, Select } from '@fluentui/react-components';
+import { Button, Drawer, Field, SearchInput, Select } from '../../../components';
 import {
   Activity,
   ChevronLeft,
@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { AppDetailsDrawer } from '../../../components/fluent/AppDetailsDrawer';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import type {
   RuntimeDiagnosticsChart,
   RuntimeDiagnosticsEventFilter,
@@ -44,14 +44,14 @@ const SelectFilter: React.FC<{
   onChange: (value: string) => void;
 }> = ({ label, value, options, onChange }) => (
   <Field className={styles.filterSelect} label={label}>
-    <Select value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="all">Все</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label} ({option.count})
-        </option>
-      ))}
-    </Select>
+    <Select
+      value={value}
+      options={[
+        { value: 'all', label: 'Все' },
+        ...options.map((option) => ({ value: option.value, label: `${option.label} (${option.count})` })),
+      ]}
+      onChange={(event) => onChange(event.target.value)}
+    />
   </Field>
 );
 
@@ -94,8 +94,7 @@ const TimelineStep: React.FC<{
   return (
     <Button
       type="button"
-      className={styles.timelineStep}
-      style={{ left: `${left}%` }}
+      className={cspClassName({ left: `${left}%` }, styles.timelineStep)}
       disabled={!clickable}
       onClick={() => (hasEventFilter(step.eventFilter) ? onApplyFilter(step.eventFilter) : onOpenPath(step.inspectorPath))}
       title={clickable ? 'Показать события шага' : step.title}
@@ -173,12 +172,12 @@ export const EventTable: React.FC<{
         </div>
       </div>
       <div className={styles.filtersRow}>
-        <SearchBox
-            className={styles.searchBox}
-            value={filters.search}
-            onChange={(_, data) => onFilterChange({ search: data.value, page: 0 })}
-            placeholder="Поиск по событиям..."
-            aria-label="Поиск по событиям"
+        <SearchInput
+          wrapperClassName={styles.searchBox}
+          value={filters.search}
+          onChange={(value) => onFilterChange({ search: value, page: 0 })}
+          placeholder="Поиск по событиям..."
+          aria-label="Поиск по событиям"
         />
         <SelectFilter
           label="Источник"
@@ -275,7 +274,7 @@ export const ChartPanel: React.FC<{ chart: RuntimeDiagnosticsChart }> = ({ chart
           {chart.points.map((point) => (
             <div key={`${chart.key}-${point.label}`} className={styles.chartRow}>
               <span>{point.label}</span>
-              <i><b className={toneClass(point.tone)} style={{ width: `${Math.max(4, (numberValue(point.value) / max) * 100)}%` }} /></i>
+              <i><b className={cspClassName({ width: `${Math.max(4, (numberValue(point.value) / max) * 100)}%` }, toneClass(point.tone))} /></i>
               <strong>{point.value}</strong>
             </div>
           ))}
@@ -297,12 +296,12 @@ export const DetailsDrawer: React.FC<{
   const displayedEvent = event ?? lastEventRef.current;
 
   return (
-    <AppDetailsDrawer
-      open={Boolean(event)}
-      size="medium"
+    <Drawer
+      isOpen={Boolean(event)}
+      width="560px"
       title={displayedEvent?.eventType ?? 'Детали события'}
       ariaLabel="Детали события"
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
     >
       {displayedEvent ? (
         <>
@@ -328,7 +327,7 @@ export const DetailsDrawer: React.FC<{
         <pre className={styles.payloadBlock}>{jsonPreview(displayedEvent.payload)}</pre>
         </>
       ) : null}
-    </AppDetailsDrawer>
+    </Drawer>
   );
 };
 

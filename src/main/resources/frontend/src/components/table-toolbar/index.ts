@@ -11,6 +11,8 @@
  * - Molecules: 
  *   - BulkActionButton - кнопка массового действия
  *   - ViewModeToggle - переключатель режима отображения (список/карточки)
+ *   - TableSortControl - выбор столбца и направления сортировки
+ *   - TableStatusFilterTabs - приглушённый фильтр статусов/результатов
  *   - FilterField - поле фильтра с label
  *   - FilterControlsPanel - раскладка inline-фильтров
  * - Organisms: 
@@ -49,9 +51,38 @@ export type { FilterControlsPanelProps } from './molecules';
 export { FilterField } from './molecules';
 export type { FilterFieldProps } from './molecules';
 
+export { TableSortControl } from './molecules';
+export type { TableSortControlProps } from './molecules';
+
+export { TableFilterControl } from './molecules';
+export type { TableFilterControlProps } from './molecules';
+
+export { TableNumberRangeFilterControl } from './molecules';
+export type { TableNumberRangeFilterControlProps } from './molecules';
+
+export { TableOptionFilterControl } from './molecules';
+export type {
+  TableOptionFilterControlProps,
+  TableOptionFilterOption,
+} from './molecules';
+
+export { TableFilterVisibilityControl } from './molecules';
+export type {
+  TableFilterVisibilityControlProps,
+  TableFilterVisibilityOption,
+} from './molecules';
+
+export { TableStatusFilterTabs } from './molecules';
+export type {
+  TableStatusFilterOption,
+  TableStatusFilterTabsProps,
+} from './molecules';
+
 // Organisms
 export { DataTableToolbar } from './organisms';
 export type {
+  DataTableToolbarGroupingIcon,
   DataTableToolbarGroupingControl,
+  DataTableToolbarLayout,
   DataTableToolbarProps,
 } from './organisms';

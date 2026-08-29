@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Target,
 } from 'lucide-react';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import { ScenarioGeneratorContext } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -126,7 +127,7 @@ export function ScenarioContextStrip({ context, loading }: ScenarioContextStripP
         <p>Успешность {formatPercent(context.recentRuns.successRate, false)}</p>
         <div className={styles.trendLine} aria-hidden="true">
           {trend.length > 0 ? trend.map((value, index) => (
-            <i key={`${value}-${index}`} style={{ height: `${Math.max(10, Math.min(34, value / 3))}px` }} />
+            <i key={`${value}-${index}`} className={cspClassName({ height: `${Math.max(10, Math.min(34, value / 3))}px` })} />
           )) : null}
         </div>
       </article>

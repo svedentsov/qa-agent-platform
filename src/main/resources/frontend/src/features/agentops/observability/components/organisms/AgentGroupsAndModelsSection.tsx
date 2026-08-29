@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Select } from '@fluentui/react-components';
+import { Button, Select } from '../../../../../components';
 import {
   AgentGroupCostDto,
   AgentGroupCostTrendPointDto,
@@ -38,13 +38,14 @@ export const AgentGroupsAndModelsSection: React.FC<AgentGroupsAndModelsSectionPr
   const groupAction = (
     <Select
       value={granularity}
-      onChange={(_, data) => onGranularityChange(data.value as ObservabilityGranularity)}
+      options={[
+        { value: 'hour', label: 'По часам' },
+        { value: 'day', label: 'По дням' },
+        { value: 'week', label: 'По неделям' },
+      ]}
+      onChange={(event) => onGranularityChange(event.currentTarget.value as ObservabilityGranularity)}
       aria-label="Группировка стоимости по группам"
-    >
-      <option value="hour">По часам</option>
-      <option value="day">По дням</option>
-      <option value="week">По неделям</option>
-    </Select>
+    />
   );
 
   return (

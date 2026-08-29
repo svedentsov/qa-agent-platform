@@ -1,20 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
-import { Button, Checkbox, Field, Input, Select, Tab, TabList } from '@fluentui/react-components';
 import {
-    Add20Regular,
-    CalendarClock20Regular,
-    Copy20Regular,
-    Delete20Regular,
-    Document20Regular,
-    Play20Regular,
-    Power20Regular,
-    Save20Regular,
-    Stop20Regular,
-} from '@fluentui/react-icons';
-import { AppDetailsDrawer, AppStatusBadge } from '../../../components/fluent';
+    CalendarClock,
+    CircleStop,
+    Copy,
+    FileText,
+    Play,
+    Plus,
+    Power,
+    Save,
+    Trash2,
+} from 'lucide-react';
+import { Field, Tabs, platformToast } from '../../../components';
+import { Button, Checkbox, Input, Select } from '../../../components/elements';
 import {
     JobExecutionHistoryRow,
     JobExecutionResponse,
@@ -37,6 +36,7 @@ import {
     useScheduleSummaryActions,
 } from '../hooks/useScheduleJobs';
 import * as api from '../api/scheduleApi';
+import { ScheduleDrawer, ScheduleStatusBadge } from './ScheduleUi';
 import styles from './JobDetailPanel.module.css';
 
 const statusLabels: Record<JobStatus, string> = {
@@ -126,30 +126,30 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
         mutationFn: () => api.executeJob(job.id),
         onSuccess: async () => {
             await invalidateSchedule(queryClient, job.id);
-            toast.success('Задача запущена');
+            platformToast.success('Задача запущена');
             onRefresh();
         },
-        onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+        onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
     });
 
     const cancelMutation = useMutation({
         mutationFn: () => api.cancelJob(job.id),
         onSuccess: async () => {
             await invalidateSchedule(queryClient, job.id);
-            toast.success('Задача остановлена');
+            platformToast.success('Задача остановлена');
             onRefresh();
         },
-        onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+        onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
     });
 
     const enableMutation = useMutation({
         mutationFn: () => job.enabled ? api.disableJob(job.id) : api.enableJob(job.id),
         onSuccess: async () => {
             await invalidateSchedule(queryClient, job.id);
-            toast.success(job.enabled ? 'Задача отключена' : 'Задача включена');
+            platformToast.success(job.enabled ? 'Задача отключена' : 'Задача включена');
             onRefresh();
         },
-        onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+        onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
     });
 
     const copyParameters = async () => {
@@ -158,9 +158,9 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
             if (response.parameters && navigator.clipboard) {
                 await navigator.clipboard.writeText(response.parameters);
             }
-            toast.success('Параметры скопированы');
+            platformToast.success('Параметры скопированы');
         } catch (error) {
-            toast.error(`Ошибка: ${(error as Error).message}`);
+            platformToast.error(`Ошибка: ${(error as Error).message}`);
         }
     };
 
@@ -191,30 +191,30 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
 
     const saveResourceRequirements = async () => {
         if (resourceValidationError) {
-            toast.error(resourceValidationError);
+            platformToast.error(resourceValidationError);
             return;
         }
         try {
             await resourceActions.replaceRequirementsMutation.mutateAsync({ jobId: job.id, requirements: resourceDraft });
-            toast.success('Требования к ресурсам сохранены');
+            platformToast.success('Требования к ресурсам сохранены');
         } catch (error) {
-            toast.error(`Ошибка: ${(error as Error).message}`);
+            platformToast.error(`Ошибка: ${(error as Error).message}`);
         }
     };
 
     const saveReschedule = async () => {
         const validationError = validateRescheduleForm(rescheduleForm);
         if (validationError) {
-            toast.error(validationError);
+            platformToast.error(validationError);
             return;
         }
         const request = rescheduleRequest(rescheduleForm);
         try {
             await resourceActions.rescheduleMutation.mutateAsync({ jobId: job.id, request });
-            toast.success('Расписание обновлено');
+            platformToast.success('Расписание обновлено');
             onRefresh();
         } catch (error) {
-            toast.error(`Ошибка: ${(error as Error).message}`);
+            platformToast.error(`Ошибка: ${(error as Error).message}`);
         }
     };
 
@@ -242,15 +242,15 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     ], []);
 
     return (
-        <AppDetailsDrawer
+        <ScheduleDrawer
             open
             onOpenChange={(open) => { if (!open) onClose(); }}
             title={(
                 <span className={styles.drawerTitle}>
                     <span>{overview?.name ?? job.name}</span>
-                    <AppStatusBadge tone={(overview?.status ?? job.status) === 'COMPLETED' ? 'success' : (overview?.status ?? job.status) === 'FAILED' ? 'danger' : (overview?.status ?? job.status) === 'WARNING' ? 'warning' : 'neutral'}>
+                    <ScheduleStatusBadge tone={(overview?.status ?? job.status) === 'COMPLETED' ? 'success' : (overview?.status ?? job.status) === 'FAILED' ? 'danger' : (overview?.status ?? job.status) === 'WARNING' ? 'warning' : 'neutral'}>
                         {statusLabels[overview?.status ?? job.status]}
-                    </AppStatusBadge>
+                    </ScheduleStatusBadge>
                 </span>
             )}
             ariaLabel={`Детали задачи ${overview?.name ?? job.name}`}
@@ -258,19 +258,12 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
             size="large"
         >
             <nav className={styles.tabList} aria-label="Разделы задачи">
-                <TabList
-                    selectedValue={activeTab}
-                    onTabSelect={(_, data) => setActiveTab(data.value as DetailTab)}
-                >
-                {tabs.map(tab => (
-                    <Tab
-                        key={tab.id}
-                        value={tab.id}
-                    >
-                        {tab.label}
-                    </Tab>
-                ))}
-                </TabList>
+                <Tabs
+                    tabs={tabs}
+                    activeTab={activeTab}
+                    onChange={(value) => setActiveTab(value as DetailTab)}
+                    ariaLabel="Разделы задачи"
+                />
             </nav>
 
             <div className={styles.panelContent}>
@@ -313,10 +306,10 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                         <section className={styles.panelSection}>
                             <h4 className={styles.panelSectionTitle}>Действия</h4>
                             <div className={styles.actionButtons}>
-                                <Button appearance="subtle" icon={<Play20Regular />} onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending || job.status === 'RUNNING'} aria-label="Запустить задачу повторно" />
-                                <Button appearance="subtle" icon={<Stop20Regular />} onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending || job.status !== 'RUNNING'} aria-label="Остановить выполняющуюся задачу" />
-                                <Button appearance="subtle" icon={<Power20Regular />} onClick={() => enableMutation.mutate()} disabled={enableMutation.isPending} aria-label={job.enabled ? 'Отключить задачу' : 'Включить задачу'} />
-                                <Button appearance="subtle" icon={<Copy20Regular />} onClick={copyParameters} disabled={summaryActions.copyParametersMutation.isPending || !job.parameters} aria-label="Скопировать параметры задачи" />
+                                <Button appearance="subtle" icon={<Play size={18} aria-hidden="true" />} onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending || job.status === 'RUNNING'} aria-label="Запустить задачу повторно" />
+                                <Button appearance="subtle" icon={<CircleStop size={18} aria-hidden="true" />} onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending || job.status !== 'RUNNING'} aria-label="Остановить выполняющуюся задачу" />
+                                <Button appearance="subtle" icon={<Power size={18} aria-hidden="true" />} onClick={() => enableMutation.mutate()} disabled={enableMutation.isPending} aria-label={job.enabled ? 'Отключить задачу' : 'Включить задачу'} />
+                                <Button appearance="subtle" icon={<Copy size={18} aria-hidden="true" />} onClick={copyParameters} disabled={summaryActions.copyParametersMutation.isPending || !job.parameters} aria-label="Скопировать параметры задачи" />
                             </div>
                         </section>
 
@@ -328,7 +321,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <div className={styles.executionList}>
                                     {artifacts.map(artifact => (
                                         <div key={artifact.id} className={styles.executionItem}>
-                                            <span><Document20Regular /> {artifact.fileName}</span>
+                                            <span><FileText size={18} aria-hidden="true" /> {artifact.fileName}</span>
                                             <span className={styles.executionDuration}>{formatBytes(artifact.sizeBytes)}</span>
                                         </div>
                                     ))}
@@ -344,7 +337,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                             <h4 className={styles.panelSectionTitle}>Быстрый перенос</h4>
                             <Button
                                 appearance="subtle"
-                                icon={<CalendarClock20Regular />}
+                                icon={<CalendarClock size={18} aria-hidden="true" />}
                                 onClick={saveReschedule}
                                 disabled={resourceActions.rescheduleMutation.isPending}
                                 aria-label="Сохранить расписание"
@@ -355,23 +348,25 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <Select
                                     className={styles.compactSelect}
                                     value={rescheduleForm.triggerType}
-                                    onChange={(_, data) => setRescheduleForm(current => ({
-                                        ...current,
-                                        triggerType: data.value as JobTriggerType,
+                                    options={(Object.keys(triggerLabels) as JobTriggerType[]).map((triggerType) => ({
+                                        value: triggerType,
+                                        label: triggerLabels[triggerType],
                                     }))}
-                                >
-                                    <option value="CRON">Расписание</option>
-                                    <option value="INTERVAL">Интервал</option>
-                                    <option value="ONE_TIME">Один раз</option>
-                                    <option value="EVENT">Событие</option>
-                                </Select>
+                                    onChange={(event) => {
+                                        const triggerType = event.currentTarget.value as JobTriggerType;
+                                        setRescheduleForm((current) => ({ ...current, triggerType }));
+                                    }}
+                                />
                             </Field>
                             {rescheduleForm.triggerType === 'CRON' && (
                                 <Field label="Cron-выражение" className={styles.formField}>
                                     <Input
                                         className={styles.compactInput}
                                         value={rescheduleForm.cronExpression}
-                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, cronExpression: data.value }))}
+                                        onChange={(event) => {
+                                            const cronExpression = event.currentTarget.value;
+                                            setRescheduleForm((current) => ({ ...current, cronExpression }));
+                                        }}
                                         placeholder="0 3 * * *"
                                     />
                                 </Field>
@@ -383,7 +378,10 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                         type="number"
                                         min={1000}
                                         value={String(rescheduleForm.intervalMs)}
-                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, intervalMs: Number(data.value) }))}
+                                        onChange={(event) => {
+                                            const intervalMs = Number(event.currentTarget.value);
+                                            setRescheduleForm((current) => ({ ...current, intervalMs }));
+                                        }}
                                     />
                                 </Field>
                             )}
@@ -393,7 +391,10 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                         className={styles.compactInput}
                                         type="datetime-local"
                                         value={rescheduleForm.executeAt}
-                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, executeAt: data.value }))}
+                                        onChange={(event) => {
+                                            const executeAt = event.currentTarget.value;
+                                            setRescheduleForm((current) => ({ ...current, executeAt }));
+                                        }}
                                     />
                                 </Field>
                             )}
@@ -401,18 +402,25 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <Input
                                     className={styles.compactInput}
                                     value={rescheduleForm.timeZone}
-                                    onChange={(_, data) => setRescheduleForm(current => ({ ...current, timeZone: data.value }))}
+                                    onChange={(event) => {
+                                        const timeZone = event.currentTarget.value;
+                                        setRescheduleForm((current) => ({ ...current, timeZone }));
+                                    }}
                                 />
                             </Field>
                             <Checkbox
                                 className={styles.checkboxRow}
                                 checked={rescheduleForm.enabled}
-                                onChange={(_, data) => setRescheduleForm(current => ({ ...current, enabled: data.checked === true }))}
-                                label="Задача активна"
-                            />
+                                onChange={(event) => {
+                                    const enabled = event.currentTarget.checked;
+                                    setRescheduleForm((current) => ({ ...current, enabled }));
+                                }}
+                            >
+                                Задача активна
+                            </Checkbox>
                             <Button
                                 appearance="primary"
-                                icon={<Save20Regular />}
+                                icon={<Save size={18} aria-hidden="true" />}
                                 onClick={saveReschedule}
                                 disabled={resourceActions.rescheduleMutation.isPending}
                             >
@@ -428,7 +436,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                             <h4 className={styles.panelSectionTitle}>Требования к ресурсам</h4>
                             <Button
                                 appearance="subtle"
-                                icon={<Add20Regular />}
+                                icon={<Plus size={18} aria-hidden="true" />}
                                 onClick={addResourceRequirement}
                                 disabled={resourcePools.length > 0 && resourceDraft.length >= resourcePools.length}
                                 aria-label="Добавить требование к ресурсу"
@@ -442,43 +450,40 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                     <Select
                                         className={styles.compactSelect}
                                         value={requirement.resourceCode}
-                                        onChange={(_, data) => updateResourceRequirement(index, { resourceCode: data.value })}
+                                        options={resourcePools.length > 0
+                                            ? resourcePools.map((pool) => ({ value: pool.code, label: pool.name }))
+                                            : [{ value: requirement.resourceCode, label: requirement.resourceCode }]}
+                                        onChange={(event) => updateResourceRequirement(index, { resourceCode: event.currentTarget.value })}
                                         aria-label={`Ресурс ${index + 1}`}
-                                    >
-                                        {resourcePools.map(pool => (
-                                            <option key={pool.code} value={pool.code}>
-                                                {pool.name}
-                                            </option>
-                                        ))}
-                                        {resourcePools.length === 0 && <option value={requirement.resourceCode}>{requirement.resourceCode}</option>}
-                                    </Select>
+                                    />
                                     <Input
                                         className={styles.compactInput}
                                         type="number"
                                         min={1}
                                         value={String(requirement.requiredUnits ?? 1)}
-                                        onChange={(_, data) => updateResourceRequirement(index, { requiredUnits: Number(data.value) })}
+                                        onChange={(event) => updateResourceRequirement(index, { requiredUnits: Number(event.currentTarget.value) })}
                                         aria-label={`Единицы ресурса ${index + 1}`}
                                     />
                                     <Select
                                         className={styles.compactSelect}
                                         value={requirement.usageMode ?? 'SHARED'}
-                                        onChange={(_, data) => updateResourceRequirement(index, { usageMode: data.value })}
+                                        options={[
+                                            { value: 'SHARED', label: 'Общий' },
+                                            { value: 'EXCLUSIVE', label: 'Эксклюзивный' },
+                                        ]}
+                                        onChange={(event) => updateResourceRequirement(index, { usageMode: event.currentTarget.value })}
                                         aria-label={`Режим использования ресурса ${index + 1}`}
-                                    >
-                                        <option value="SHARED">Общий</option>
-                                        <option value="EXCLUSIVE">Эксклюзивный</option>
-                                    </Select>
+                                    />
                                     <Input
                                         className={styles.compactInput}
                                         value={requirement.notes ?? ''}
-                                        onChange={(_, data) => updateResourceRequirement(index, { notes: data.value })}
+                                        onChange={(event) => updateResourceRequirement(index, { notes: event.currentTarget.value })}
                                         placeholder="Комментарий"
                                         aria-label={`Комментарий к ресурсу ${index + 1}`}
                                     />
                                     <Button
                                         appearance="subtle"
-                                        icon={<Delete20Regular />}
+                                        icon={<Trash2 size={18} aria-hidden="true" />}
                                         onClick={() => removeResourceRequirement(index)}
                                         aria-label={`Удалить ресурс ${index + 1}`}
                                     />
@@ -488,7 +493,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                         {resourceValidationError && <p className={styles.errorText}>{resourceValidationError}</p>}
                         <Button
                             appearance="primary"
-                            icon={<Save20Regular />}
+                            icon={<Save size={18} aria-hidden="true" />}
                             onClick={saveResourceRequirements}
                             disabled={resourceActions.replaceRequirementsMutation.isPending || !!resourceValidationError}
                         >
@@ -501,13 +506,19 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     <section className={styles.panelSection}>
                         <div className={styles.sectionToolbar}>
                             <h4 className={styles.panelSectionTitle}>История запусков</h4>
-                            <Select className={styles.compactSelect} value={statusFilter} onChange={(_, data) => setStatusFilter(data.value)} aria-label="Фильтр истории по статусу">
-                                <option value="">Все</option>
-                                <option value="COMPLETED">Успешно</option>
-                                <option value="WARNING">Предупреждение</option>
-                                <option value="FAILED">Ошибка</option>
-                                <option value="CANCELLED">Отменено</option>
-                            </Select>
+                            <Select
+                                className={styles.compactSelect}
+                                value={statusFilter}
+                                options={[
+                                    { value: '', label: 'Все' },
+                                    { value: 'COMPLETED', label: 'Успешно' },
+                                    { value: 'WARNING', label: 'Предупреждение' },
+                                    { value: 'FAILED', label: 'Ошибка' },
+                                    { value: 'CANCELLED', label: 'Отменено' },
+                                ]}
+                                onChange={(event) => setStatusFilter(event.currentTarget.value)}
+                                aria-label="Фильтр истории по статусу"
+                            />
                         </div>
                         {historyRows.length === 0 ? (
                             <p className={styles.emptyText}>Нет запусков</p>
@@ -601,7 +612,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     </section>
                 )}
             </div>
-        </AppDetailsDrawer>
+        </ScheduleDrawer>
     );
 };
 

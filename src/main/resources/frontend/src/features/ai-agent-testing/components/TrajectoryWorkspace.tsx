@@ -1,30 +1,16 @@
 import type { FormEvent } from 'react';
 import {
+  Badge,
   Button,
-  Card,
+  Drawer,
+  FeedbackBanner,
   Field,
   Input,
-  MessageBar,
-  MessageBarBody,
-  Tab,
-  TabList,
-  Text,
-} from '@fluentui/react-components';
-import {
-  ArrowClockwise20Regular,
-  Open20Regular,
-  Play20Regular,
-  Search20Regular,
-} from '@fluentui/react-icons';
-import {
-  AppDataGrid,
-  AppDetailsDrawer,
-  AppFilterBar,
-  AppPageHeader,
-  AppPageState,
-  AppStatusBadge,
-  type AppDataGridColumn,
-} from '../../../components/fluent';
+  PageState,
+  Tabs,
+} from '../../../components';
+import { PageHeader } from '../../../components/containers';
+import { ExternalLink, Play, RefreshCw, Search } from 'lucide-react';
 import type {
   AgentRuntimeReplayEvaluation,
   AgentRuntimeTrajectory,
@@ -44,6 +30,11 @@ import {
   type TrajectoryRelation,
 } from './trajectoryPageState';
 import { RunStatusBadge } from './RunStatusBadge';
+import {
+  AgentTestingDataTable,
+  type AgentTestingDataTableColumn,
+} from './AgentTestingDataTable';
+import { AgentTestingFilterBar } from './AgentTestingFilterBar';
 
 interface TrajectoryWorkspaceProps {
   runtimeSessionId: string;
@@ -117,7 +108,7 @@ export const TrajectoryWorkspace = ({
   onArtifactTabChange,
   onReplayEval,
 }: TrajectoryWorkspaceProps) => {
-  const columns: AppDataGridColumn<AgentRuntimeTrajectory>[] = [
+  const columns: AgentTestingDataTableColumn<AgentRuntimeTrajectory>[] = [
     {
       columnId: 'trajectoryId',
       label: 'ID записи',
@@ -134,7 +125,7 @@ export const TrajectoryWorkspace = ({
       label: 'ID сообщения',
       minWidth: 150,
       compare: (left, right) => String(left.assistantMessageId ?? '').localeCompare(String(right.assistantMessageId ?? '')),
-      renderCell: (trajectory) => <Text size={200}>{compactId(trajectory.assistantMessageId)}</Text>,
+      renderCell: (trajectory) => <span>{compactId(trajectory.assistantMessageId)}</span>,
     },
     {
       columnId: 'status',
@@ -170,7 +161,8 @@ export const TrajectoryWorkspace = ({
         <Button
           appearance="subtle"
           size="small"
-          icon={<Open20Regular />}
+          iconOnly
+          icon={<ExternalLink size={16} />}
           aria-label={`Открыть запись выполнения ${compactId(trajectory.id)}`}
           onClick={() => onSelectTrajectory(trajectory.id)}
         />
@@ -183,13 +175,13 @@ export const TrajectoryWorkspace = ({
   return (
     <div className={styles.page} data-agent-testing-page="true">
       <div className={styles.content}>
-        <AppPageHeader
+        <PageHeader
           title="Записи выполнения агента"
-          description="Просматривайте последовательность событий, доказательства и результат локального повтора."
+          subtitle="Просматривайте последовательность событий, доказательства и результат локального повтора."
           actions={(
             <>
               <Button appearance="secondary" onClick={() => onNavigate('/chat')}>К чату</Button>
-              <Button appearance="secondary" icon={<ArrowClockwise20Regular />} onClick={onRefresh} disabled={busy}>
+              <Button appearance="secondary" icon={<RefreshCw size={17} />} onClick={onRefresh} disabled={busy}>
                 Обновить
               </Button>
             </>
@@ -197,21 +189,21 @@ export const TrajectoryWorkspace = ({
         />
 
         <div className={styles.pageBody} data-agent-testing-body="true">
-        <Text size={200}>
+        <span>
           {runtimeSessionId ? compactId(runtimeSessionId) : selectedTrajectory ? compactId(selectedTrajectory.sessionId) : 'Сессия не выбрана'}
-        </Text>
+        </span>
         <form data-agent-testing-filter="true" onSubmit={onSubmitFilters}>
-          <AppFilterBar
+          <AgentTestingFilterBar
             label="Поиск записей выполнения"
             actions={(
-              <Button appearance="primary" icon={<Search20Regular />} type="submit">Загрузить</Button>
+              <Button appearance="primary" icon={<Search size={17} />} type="submit">Загрузить</Button>
             )}
           >
             <Field label="ID сессии">
-              <Input value={sessionIdInput} onChange={(_, data) => onSessionIdInputChange(data.value)} placeholder="UUID сессии" />
+              <Input value={sessionIdInput} onChange={(event) => onSessionIdInputChange(event.target.value)} placeholder="UUID сессии" />
             </Field>
             <Field label="ID сообщения ассистента">
-              <Input value={assistantMessageIdInput} onChange={(_, data) => onAssistantMessageIdInputChange(data.value)} placeholder="Необязательный UUID" />
+              <Input value={assistantMessageIdInput} onChange={(event) => onAssistantMessageIdInputChange(event.target.value)} placeholder="Необязательный UUID" />
             </Field>
             <Field label="Лимит">
               <Input
@@ -219,26 +211,24 @@ export const TrajectoryWorkspace = ({
                 min={50}
                 max={200}
                 value={String(limit)}
-                onChange={(_, data) => onLimitChange(Math.max(50, Math.min(Number(data.value) || 50, 200)))}
+                onChange={(event) => onLimitChange(Math.max(50, Math.min(Number(event.target.value) || 50, 200)))}
               />
             </Field>
-          </AppFilterBar>
+          </AgentTestingFilterBar>
         </form>
 
         <section className={styles.metricsGrid} aria-label="Счётчики записей выполнения">
-          <Card className={styles.metric}><Text size={200}>Записи</Text><Text size={500} weight="semibold">{trajectories.length}</Text></Card>
-          <Card className={styles.metric}><Text size={200}>Ошибки</Text><Text size={500} weight="semibold">{failedCount}</Text></Card>
-          <Card className={styles.metric}><Text size={200}>События выбранной записи</Text><Text size={500} weight="semibold">{selectedTrajectory?.eventCount ?? 0}</Text></Card>
-          <Card className={styles.metric}><Text size={200}>Статус</Text><RunStatusBadge status={selectedTrajectory?.status} label={statusLabel(selectedTrajectory?.status)} /></Card>
+          <div className={styles.metric}><span>Записи</span><strong>{trajectories.length}</strong></div>
+          <div className={styles.metric}><span>Ошибки</span><strong>{failedCount}</strong></div>
+          <div className={styles.metric}><span>События выбранной записи</span><strong>{selectedTrajectory?.eventCount ?? 0}</strong></div>
+          <div className={styles.metric}><span>Статус</span><RunStatusBadge status={selectedTrajectory?.status} label={statusLabel(selectedTrajectory?.status)} /></div>
         </section>
 
         {!hasLookup ? (
-          <MessageBar intent="info">
-            <MessageBarBody>Введите ID сессии или ID сообщения ассистента, чтобы загрузить записи выполнения.</MessageBarBody>
-          </MessageBar>
+          <FeedbackBanner tone="info" body="Введите ID сессии или ID сообщения ассистента, чтобы загрузить записи выполнения." />
         ) : (
           <div data-agent-testing-table="true">
-            <AppDataGrid
+            <AgentTestingDataTable
               items={trajectories}
               columns={columns}
               getRowId={(trajectory) => trajectory.id}
@@ -254,16 +244,16 @@ export const TrajectoryWorkspace = ({
           </div>
         )}
 
-        <AppDetailsDrawer
-          open={detailsOpen && Boolean(selectedTrajectory)}
-          onOpenChange={onDetailsOpenChange}
+        <Drawer
+          isOpen={detailsOpen && Boolean(selectedTrajectory)}
+          onClose={() => onDetailsOpenChange(false)}
           title={selectedTrajectory ? `Запись ${compactId(selectedTrajectory.id)}` : 'Запись выполнения'}
           ariaLabel="Детали записи выполнения"
-          size="large"
-          actions={selectedTrajectory ? (
+          width="720px"
+          footer={selectedTrajectory ? (
             <Button
               appearance="primary"
-              icon={<Play20Regular />}
+              icon={<Play size={17} />}
               disabled={replayPending}
               onClick={() => onReplayEval(selectedTrajectory.id)}
             >
@@ -284,9 +274,9 @@ export const TrajectoryWorkspace = ({
                 <section className={styles.evidencePanel} aria-label="Свежесть доказательств">
                   <div>
                     <span>Свежесть доказательств</span>
-                    <AppStatusBadge tone={evidenceView.status === 'FRESH' ? 'success' : 'warning'}>
+                    <Badge variant={evidenceView.status === 'FRESH' ? 'success' : 'warning'}>
                       {evidenceStatusLabel(evidenceView.status)}
-                    </AppStatusBadge>
+                    </Badge>
                   </div>
                   <div><span>Причина устаревания</span><strong>{evidenceReasonLabel(evidenceView.staleReason)}</strong></div>
                   <div><span>Набор ссылок</span><strong>{compactId(evidenceView.referenceSetHash)}</strong></div>
@@ -295,11 +285,10 @@ export const TrajectoryWorkspace = ({
 
               {lastReplayResult ? (
                 <>
-                  <MessageBar intent={lastReplayResult.evalPassed ? 'success' : 'error'}>
-                    <MessageBarBody>
-                      {lastReplayResult.evalPassed ? 'Локальная проверка пройдена' : 'Локальная проверка не пройдена'}
-                    </MessageBarBody>
-                  </MessageBar>
+                  <FeedbackBanner
+                    tone={lastReplayResult.evalPassed ? 'success' : 'error'}
+                    body={lastReplayResult.evalPassed ? 'Локальная проверка пройдена' : 'Локальная проверка не пройдена'}
+                  />
                   <section className={styles.replaySummary} aria-label="Итоги локальной проверки">
                     <div><span>Статус траектории</span><RunStatusBadge status={lastReplayResult.trajectoryStatus} label={statusLabel(lastReplayResult.trajectoryStatus)} /></div>
                     <div><span>Готовность повтора</span><strong>{lastReplayResult.replayReady ? 'Готов' : 'Не готов'}</strong></div>
@@ -321,7 +310,7 @@ export const TrajectoryWorkspace = ({
                     {trajectoryRelations.map((relation) => (
                       <Button
                         key={relation.key}
-                        appearance="outline"
+            variant="outline"
                         disabled={!relation.trajectory}
                         onClick={() => relation.trajectory && onSelectTrajectory(relation.trajectory.id)}
                       >
@@ -343,23 +332,24 @@ export const TrajectoryWorkspace = ({
                       </li>
                     ))}
                   </ol>
-                ) : <AppPageState kind="empty" title="Событий нет" description="Трасса этой записи пока пуста." />}
+                ) : <PageState kind="empty" title="Событий нет" description="Трасса этой записи пока пуста." />}
               </section>
 
-              <TabList
-                selectedValue={artifactTab}
-                onTabSelect={(_, data) => onArtifactTabChange(data.value as ArtifactTab)}
-                aria-label="Артефакты выполнения"
-              >
-                <Tab value="trace">Трасса</Tab>
-                <Tab value="replay">Заготовка повтора</Tab>
-                <Tab value="eval">Сводка оценки</Tab>
-                <Tab value="result">Результат проверки</Tab>
-              </TabList>
+              <Tabs
+                activeTab={artifactTab}
+                onChange={(value) => onArtifactTabChange(value as ArtifactTab)}
+                ariaLabel="Артефакты выполнения"
+                tabs={[
+                  { id: 'trace', label: 'Трасса' },
+                  { id: 'replay', label: 'Заготовка повтора' },
+                  { id: 'eval', label: 'Сводка оценки' },
+                  { id: 'result', label: 'Результат проверки' },
+                ]}
+              />
               <pre className={styles.artifact} tabIndex={0}>{safeJson(artifactValue)}</pre>
             </div>
           ) : null}
-        </AppDetailsDrawer>
+        </Drawer>
         </div>
       </div>
     </div>

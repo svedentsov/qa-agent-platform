@@ -10,6 +10,7 @@ import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { Button, Input, Textarea, Select } from '../../../components/elements';
 import { confirmAction } from '@/components/confirmation/confirmAction';
+import { acquireBodyClass } from '@/security/cspBodyClasses';
 import styles from './PromptEditorModal.module.css';
 
 interface PromptEditorModalProps {
@@ -82,6 +83,7 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
 
     // Закрытие по Escape
     useEffect(() => {
+        let releaseScrollLock = () => undefined;
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 requestClose();
@@ -90,12 +92,12 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
 
         if (isOpen) {
             document.addEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = 'hidden';
+            releaseScrollLock = acquireBodyClass('qa-body-scroll-locked');
         }
 
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = 'auto';
+            releaseScrollLock();
         };
     }, [isOpen, requestClose]);
 

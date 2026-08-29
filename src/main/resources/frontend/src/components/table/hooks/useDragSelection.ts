@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import styles from '../styles/Table.module.css';
 
 export interface DragSelectionOptions {
   /** Список ID элементов в порядке отображения */
@@ -357,14 +358,14 @@ export function useDragSelection({
       window.addEventListener('mouseup', handleMouseUp);
       // Предотвращаем выделение текста при drag selection
       if (state.hasDragged) {
-        // Prevent text selection only after the table drag gesture is confirmed.
-        document.body.style.userSelect = 'none';
+        // A class keeps the gesture compatible with `style-src-attr 'none'`.
+        document.body.classList.add(styles.dragSelectionDocument);
       }
     }
 
     return () => {
       window.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.userSelect = '';
+      document.body.classList.remove(styles.dragSelectionDocument);
     };
   }, [state.isSelecting, state.hasDragged, endSelection]);
 

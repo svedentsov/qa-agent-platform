@@ -5,7 +5,7 @@ import { StatusPill } from '../atoms/StatusPill';
 import { ProgressLine } from '../atoms/ProgressLine';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../GovernanceControls';
 
 interface MetricLibraryWorkspaceProps {
   templates: MetricLibraryTemplateResponse[];

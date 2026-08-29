@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import React from 'react';
 import styles from '../../styles/AgentOpsGovernance.module.css';
 
@@ -19,7 +20,7 @@ export const ProgressLine: React.FC<ProgressLineProps> = ({ value, tone = 'defau
 
   return (
     <div className={styles.progressTrack}>
-      <div className={`${styles.progressFill} ${toneClass}`} style={{ width: `${width}%` }} />
+      <div  className={cspClassName({ width: `${width}%` }, `${styles.progressFill} ${toneClass}`)} />
     </div>
   );
 };

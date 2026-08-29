@@ -1,0 +1,18 @@
+.root {
+    --app-header-utility-control-size: 40px;
+    position: fixed;
+    top: 4px;
+    right: 8px;
+    z-index: 70;
+    display: flex;
+    height: var(--app-header-utility-control-size);
+    align-items: center;
+    gap: var(--app-page-header-actions-gap, 4px);
+}
+
+@media (max-width: 767px) {
+    .root {
+        --app-header-utility-control-size: 44px;
+        top: 2px;
+    }
+}

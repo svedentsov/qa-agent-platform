@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import React, { useMemo } from 'react';
 import {
   Activity,
@@ -21,7 +22,7 @@ import {
   WhatIfScenarioResponse,
 } from '../../types';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select, Slider } from '@fluentui/react-components';
+import { Button, Input, Label, Select, Slider } from '../GovernanceControls';
 
 interface FormulaLabWorkspaceProps {
   models: EvaluationModelSummaryResponse[];
@@ -514,8 +515,7 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                     <span>{row.metricName ?? row.metricCode}</span>
                     <div className={styles.formulaLabSensitivityTrack}>
                       <i
-                        className={positive ? styles.formulaLabSensitivityPositive : styles.formulaLabSensitivityNegative}
-                        style={{ width: `${width}%` }}
+                        className={cspClassName({ width: `${width}%` }, positive ? styles.formulaLabSensitivityPositive : styles.formulaLabSensitivityNegative)}
                       />
                     </div>
                     <strong>{formatSigned(row.maxAbsImpact)}</strong>

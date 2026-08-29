@@ -4,7 +4,7 @@ import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { ProgressBar } from '../atoms/ProgressBar';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
 
 type ProgressTone = 'default' | 'success' | 'warning' | 'danger';
 

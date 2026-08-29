@@ -52,12 +52,16 @@
 }
 
 .headerSubtitle {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--app-page-header-font-family);
   font-size: var(--app-page-header-meta-font-size);
   font-weight: var(--app-page-header-meta-font-weight);
   line-height: var(--app-page-header-meta-line-height);
   color: hsl(var(--muted-foreground));
   margin-left: var(--app-page-header-outer-gap);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .headerNavigation {

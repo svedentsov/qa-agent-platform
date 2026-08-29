@@ -1,23 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import {
-    Button,
-    Checkbox,
-    Field as FormField,
-    Input,
-    Radio,
-    RadioGroup,
-    Select,
-    Textarea,
-} from '@fluentui/react-components';
-import {
-    ArrowClockwise20Regular,
-    CheckmarkCircle20Regular,
-    Clock20Regular,
-    DismissCircle20Regular,
-    Warning20Regular,
-} from '@fluentui/react-icons';
+    CircleCheck,
+    CircleX,
+    Clock,
+    RotateCw,
+    TriangleAlert,
+} from 'lucide-react';
 import {
     CreateScheduledJobRequest,
     FieldValidationError,
@@ -28,9 +17,10 @@ import {
     ScheduledExecutionMode,
     ScheduleWarning
 } from '../types/schedule.types';
-import { FormFieldsGrid } from '../../../components';
-import { AppDialog } from '../../../components/fluent';
+import { Field as FormField, FormFieldsGrid, RadioGroup, platformToast } from '../../../components';
+import { Button, Checkbox, Input, Select, Textarea } from '../../../components/elements';
 import * as api from '../api/scheduleApi';
+import { ScheduleDialog } from './ScheduleUi';
 import styles from './CreateJobModal.module.css';
 
 interface CreateJobModalProps {
@@ -281,9 +271,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
         const validationMessage = fields
             .map(field => getFieldError(errors, field))
             .find((message): message is string => Boolean(message));
-        return validationMessage
-            ? { validationState: 'error' as const, validationMessage }
-            : {};
+        return validationMessage ? { error: validationMessage } : {};
     };
 
     const submitModeFromEvent = (event: React.FormEvent<HTMLFormElement>) => {
@@ -302,7 +290,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             const response = await api.previewJob(request, 5);
             setPreview(response);
             if (!response.valid) {
-                toast.error('Проверьте ошибки в расписании');
+                platformToast.error('Проверьте ошибки в расписании');
                 return;
             }
 
@@ -313,16 +301,16 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleMappings'] });
-            toast.success(requestedSubmitMode === 'saveAndRun' ? 'Задача создана и запущена' : 'Задача создана');
+            platformToast.success(requestedSubmitMode === 'saveAndRun' ? 'Задача создана и запущена' : 'Задача создана');
             onSuccess();
             onClose();
         } catch (error: unknown) {
             const apiError = error as { responseBody?: SchedulePreviewResponse; message?: string };
             if (apiError.responseBody?.errors) {
                 setPreview(apiError.responseBody);
-                toast.error('Проверьте ошибки в расписании');
+                platformToast.error('Проверьте ошибки в расписании');
             } else {
-                toast.error(`Ошибка: ${apiError.message || 'Не удалось создать задачу'}`);
+                platformToast.error(`Ошибка: ${apiError.message || 'Не удалось создать задачу'}`);
             }
         } finally {
             setIsSubmitting(false);
@@ -345,7 +333,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         type="text"
                         className={styles.input}
                         value={formData.cronExpression}
-                        onChange={(_, data) => setFormData({ ...formData, cronExpression: data.value })}
+                        onChange={(event) => setFormData({ ...formData, cronExpression: event.currentTarget.value })}
                         placeholder="0 2 * * *"
                     />
                 </FormField>
@@ -359,7 +347,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         type="number"
                         className={styles.input}
                         value={formData.intervalMs == null ? '' : String(formData.intervalMs)}
-                        onChange={(_, data) => setFormData({ ...formData, intervalMs: parseInt(data.value, 10) || null })}
+                        onChange={(event) => setFormData({ ...formData, intervalMs: parseInt(event.currentTarget.value, 10) || null })}
                         min={1000}
                     />
                 </FormField>
@@ -385,7 +373,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     type="datetime-local"
                     className={styles.input}
                     value={formData.executeAt}
-                    onChange={(_, data) => setFormData({ ...formData, executeAt: data.value })}
+                    onChange={(event) => setFormData({ ...formData, executeAt: event.currentTarget.value })}
                 />
             </FormField>
         );
@@ -420,7 +408,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     );
 
     return (
-        <AppDialog
+        <ScheduleDialog
             open={isOpen}
             onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}
             title={title}
@@ -439,7 +427,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 type="text"
                                 className={styles.input}
                                 value={formData.name}
-                                onChange={(_, data) => setFormData({ ...formData, name: data.value })}
+                                onChange={(event) => setFormData({ ...formData, name: event.currentTarget.value })}
                             />
                         </FormField>
 
@@ -447,7 +435,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <Textarea
                                 className={styles.textarea}
                                 value={formData.description}
-                                onChange={(_, data) => setFormData({ ...formData, description: data.value })}
+                                onChange={(event) => setFormData({ ...formData, description: event.currentTarget.value })}
                                 rows={3}
                             />
                         </FormField>
@@ -460,26 +448,22 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         </div>
                         <RadioGroup
                             className={styles.segmented}
-                            layout="horizontal"
-                            aria-label="Тип триггера"
+                            orientation="horizontal"
+                            label="Тип триггера"
                             value={formData.triggerType}
-                            onChange={(_, data) => updateTrigger(data.value as JobTriggerType)}
-                        >
-                            {(Object.keys(triggerLabels) as JobTriggerType[]).map(type => (
-                                <Radio
-                                    key={type}
-                                    value={type}
-                                    label={triggerLabels[type]}
-                                />
-                            ))}
-                        </RadioGroup>
+                            onValueChange={updateTrigger}
+                            options={(Object.keys(triggerLabels) as JobTriggerType[]).map((type) => ({
+                                value: type,
+                                label: triggerLabels[type],
+                            }))}
+                        />
                         {renderTriggerField()}
                         <FormField label="Часовой пояс" required {...fieldValidation('timeZone')}>
                             <Input
                                 type="text"
                                 className={styles.input}
                                 value={formData.timeZone}
-                                onChange={(_, data) => setFormData({ ...formData, timeZone: data.value })}
+                                onChange={(event) => setFormData({ ...formData, timeZone: event.currentTarget.value })}
                                 placeholder="Europe/Moscow"
                             />
                         </FormField>
@@ -495,27 +479,22 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 type="text"
                                 className={styles.input}
                                 value={formData.handlerClass}
-                                onChange={(_, data) => setFormData({ ...formData, handlerClass: data.value })}
+                                onChange={(event) => setFormData({ ...formData, handlerClass: event.currentTarget.value })}
                                 placeholder="com.svedentsov.qa.schedule.handlers.MyJobHandler"
                             />
                         </FormField>
-                        <FormField label="Режим выполнения" {...fieldValidation('parameters.executionMode')}>
-                            <RadioGroup
-                                className={styles.segmented}
-                                layout="horizontal"
-                                aria-label="Режим выполнения"
-                                value={formData.executionMode}
-                                onChange={(_, data) => setFormData({ ...formData, executionMode: data.value as ScheduledExecutionMode })}
-                            >
-                                {(Object.keys(executionModeLabels) as ScheduledExecutionMode[]).map(mode => (
-                                    <Radio
-                                        key={mode}
-                                        value={mode}
-                                        label={executionModeLabels[mode]}
-                                    />
-                                ))}
-                            </RadioGroup>
-                        </FormField>
+                        <RadioGroup
+                            className={styles.segmented}
+                            orientation="horizontal"
+                            label="Режим выполнения"
+                            value={formData.executionMode}
+                            error={getFieldError(errors, 'parameters.executionMode') ?? undefined}
+                            onValueChange={(value) => setFormData({ ...formData, executionMode: value })}
+                            options={(Object.keys(executionModeLabels) as ScheduledExecutionMode[]).map((mode) => ({
+                                value: mode,
+                                label: executionModeLabels[mode],
+                            }))}
+                        />
                         {formData.executionMode === 'NO_AGENT' && (
                             <>
                                 <FormField
@@ -527,7 +506,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                         type="text"
                                         className={styles.input}
                                         value={formData.deterministicHandlerClass}
-                                        onChange={(_, data) => setFormData({ ...formData, deterministicHandlerClass: data.value })}
+                                        onChange={(event) => setFormData({ ...formData, deterministicHandlerClass: event.currentTarget.value })}
                                         placeholder="com.example.DeterministicHandler"
                                     />
                                 </FormField>
@@ -535,7 +514,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     <Textarea
                                         className={`${styles.textarea} ${styles.codeArea}`}
                                         value={formData.deterministicParameters}
-                                        onChange={(_, data) => setFormData({ ...formData, deterministicParameters: data.value })}
+                                        onChange={(event) => setFormData({ ...formData, deterministicParameters: event.currentTarget.value })}
                                         rows={4}
                                     />
                                 </FormField>
@@ -552,7 +531,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                         type="text"
                                         className={styles.input}
                                         value={formData.gateHandlerClass}
-                                        onChange={(_, data) => setFormData({ ...formData, gateHandlerClass: data.value })}
+                                        onChange={(event) => setFormData({ ...formData, gateHandlerClass: event.currentTarget.value })}
                                         placeholder="com.example.GateHandler"
                                     />
                                 </FormField>
@@ -560,7 +539,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     <Textarea
                                         className={`${styles.textarea} ${styles.codeArea}`}
                                         value={formData.gateParameters}
-                                        onChange={(_, data) => setFormData({ ...formData, gateParameters: data.value })}
+                                        onChange={(event) => setFormData({ ...formData, gateParameters: event.currentTarget.value })}
                                         rows={4}
                                     />
                                 </FormField>
@@ -571,24 +550,26 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 <Select
                                     className={styles.select}
                                     value={formData.targetType}
-                                    onChange={(_, data) => setFormData({ ...formData, targetType: data.value as ScheduleTargetType | '' })}
-                                >
-                                    <option value="">Только обработчик</option>
-                                    {(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map(type => (
-                                        <option key={type} value={type}>{targetTypeLabels[type]}</option>
-                                    ))}
-                                </Select>
+                                    options={[
+                                        { value: '', label: 'Только обработчик' },
+                                        ...(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map((type) => ({
+                                            value: type,
+                                            label: targetTypeLabels[type],
+                                        })),
+                                    ]}
+                                    onChange={(event) => setFormData({ ...formData, targetType: event.currentTarget.value as ScheduleTargetType | '' })}
+                                />
                             </FormField>
                             <FormField label="Уровень">
                                 <Select
                                     className={styles.select}
                                     value={formData.mappingLevel}
-                                    onChange={(_, data) => setFormData({ ...formData, mappingLevel: data.value as ScheduleMappingLevel })}
-                                >
-                                    <option value="INFO">{mappingLevelLabels.INFO}</option>
-                                    <option value="WARN">{mappingLevelLabels.WARN}</option>
-                                    <option value="ERROR">{mappingLevelLabels.ERROR}</option>
-                                </Select>
+                                    options={(Object.keys(mappingLevelLabels) as ScheduleMappingLevel[]).map((level) => ({
+                                        value: level,
+                                        label: mappingLevelLabels[level],
+                                    }))}
+                                    onChange={(event) => setFormData({ ...formData, mappingLevel: event.currentTarget.value as ScheduleMappingLevel })}
+                                />
                             </FormField>
                         </FormFieldsGrid>
                         <FormField label="Имя агента или пайплайна">
@@ -596,7 +577,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 type="text"
                                 className={styles.input}
                                 value={formData.targetName}
-                                onChange={(_, data) => setFormData({ ...formData, targetName: data.value })}
+                                onChange={(event) => setFormData({ ...formData, targetName: event.currentTarget.value })}
                                 placeholder="test-metrics-collector"
                             />
                         </FormField>
@@ -606,7 +587,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     type="text"
                                     className={styles.input}
                                     value={formData.projectId}
-                                    onChange={(_, data) => setFormData({ ...formData, projectId: data.value })}
+                                    onChange={(event) => setFormData({ ...formData, projectId: event.currentTarget.value })}
                                     placeholder="00000000-0000-0000-0000-000000000000"
                                 />
                             </FormField>
@@ -615,7 +596,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     type="text"
                                     className={styles.input}
                                     value={formData.owner}
-                                    onChange={(_, data) => setFormData({ ...formData, owner: data.value })}
+                                    onChange={(event) => setFormData({ ...formData, owner: event.currentTarget.value })}
                                     placeholder="platform-bot"
                                 />
                             </FormField>
@@ -625,7 +606,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 type="text"
                                 className={styles.input}
                                 value={formData.parameterSchemaId}
-                                onChange={(_, data) => setFormData({ ...formData, parameterSchemaId: data.value })}
+                                onChange={(event) => setFormData({ ...formData, parameterSchemaId: event.currentTarget.value })}
                                 placeholder="test_metrics_collector_v1"
                             />
                         </FormField>
@@ -640,7 +621,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <Textarea
                                 className={`${styles.textarea} ${styles.codeArea}`}
                                 value={formData.parameters}
-                                onChange={(_, data) => setFormData({ ...formData, parameters: data.value })}
+                                onChange={(event) => setFormData({ ...formData, parameters: event.currentTarget.value })}
                                 rows={7}
                             />
                         </FormField>
@@ -657,7 +638,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     type="number"
                                     className={styles.input}
                                     value={String(formData.maxRetries)}
-                                    onChange={(_, data) => setFormData({ ...formData, maxRetries: parseInt(data.value, 10) || 0 })}
+                                    onChange={(event) => setFormData({ ...formData, maxRetries: parseInt(event.currentTarget.value, 10) || 0 })}
                                     min={0}
                                 />
                             </FormField>
@@ -667,7 +648,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     type="number"
                                     className={styles.input}
                                     value={String(formData.timeoutMs)}
-                                    onChange={(_, data) => setFormData({ ...formData, timeoutMs: parseInt(data.value, 10) || 0 })}
+                                    onChange={(event) => setFormData({ ...formData, timeoutMs: parseInt(event.currentTarget.value, 10) || 0 })}
                                     min={1}
                                 />
                             </FormField>
@@ -676,9 +657,10 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         <Checkbox
                             className={styles.toggleRow}
                             checked={formData.enabled}
-                            label="Задача активна"
-                            onChange={(_, data) => setFormData({ ...formData, enabled: data.checked === true })}
-                        />
+                            onChange={(event) => setFormData({ ...formData, enabled: event.currentTarget.checked })}
+                        >
+                            Задача активна
+                        </Checkbox>
                     </section>
                 </div>
 
@@ -688,7 +670,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         <Button
                             appearance="subtle"
                             className={styles.refreshButton}
-                            icon={<ArrowClockwise20Regular className={isPreviewLoading ? styles.spin : ''} />}
+                            icon={<RotateCw className={isPreviewLoading ? styles.spin : ''} size={18} aria-hidden="true" />}
                             onClick={() => void refreshPreview()}
                             disabled={isPreviewLoading}
                             aria-label="Обновить предпросмотр"
@@ -698,7 +680,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
                     {previewError && (
                         <div className={styles.statusBlock}>
-                            <DismissCircle20Regular />
+                            <CircleX size={20} aria-hidden="true" />
                             <div>
                                 <strong>Предпросмотр недоступен</strong>
                                 <span>{previewError}</span>
@@ -707,7 +689,9 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     )}
 
                     <div className={`${styles.statusBlock} ${isValid ? styles.valid : styles.invalidStatus}`}>
-                        {isValid ? <CheckmarkCircle20Regular /> : <DismissCircle20Regular />}
+                        {isValid
+                            ? <CircleCheck size={20} aria-hidden="true" />
+                            : <CircleX size={20} aria-hidden="true" />}
                         <div>
                             <strong>{isValid ? 'Расписание валидно' : 'Нужны исправления'}</strong>
                             <span>{preview?.timeZone ? `Часовой пояс: ${preview.timeZone}` : 'Проверка черновика'}</span>
@@ -758,7 +742,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <div className={styles.warningList}>
                                 {preview.warnings.map(warning => (
                                     <div key={`${warning.code}-${warning.message}`} className={styles.warningItem}>
-                                        <Warning20Regular />
+                                        <TriangleAlert size={18} aria-hidden="true" />
                                         <span>{warningText(warning)}</span>
                                     </div>
                                 ))}
@@ -774,7 +758,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <div className={styles.errorList}>
                                 {errors.map(error => (
                                     <div key={`${error.field}-${error.code}`} className={styles.errorItem}>
-                                        <DismissCircle20Regular />
+                                        <CircleX size={18} aria-hidden="true" />
                                         <span>{errorTextByCode[error.code] || error.message}</span>
                                     </div>
                                 ))}
@@ -784,12 +768,12 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
                     {isPreviewLoading && (
                         <div className={styles.loadingOverlay}>
-                            <Clock20Regular className={styles.spin} />
+                            <Clock className={styles.spin} size={18} aria-hidden="true" />
                             <span>Обновление предпросмотра</span>
                         </div>
                     )}
                 </aside>
             </form>
-        </AppDialog>
+        </ScheduleDialog>
     );
 };

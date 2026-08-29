@@ -9,12 +9,13 @@ import {
   useBasicTypeaheadTriggerMatch,
 } from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import { createPortal } from 'react-dom';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { promptAction } from '@/components/confirmation/confirmAction';
 import {
   $getSelection,
   $isRangeSelection,
   $createParagraphNode,
+  KEY_ESCAPE_COMMAND,
   TextNode,
   LexicalEditor,
 } from 'lexical';
@@ -191,6 +192,8 @@ function getBaseOptions(editor: LexicalEditor): ComponentPickerOption[] {
 export default function ComponentPickerPlugin(): JSX.Element {
   const [editor] = useLexicalComposerContext();
   const [queryString, setQueryString] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
     minLength: 0,
@@ -228,9 +231,33 @@ export default function ComponentPickerPlugin(): JSX.Element {
     [editor],
   );
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const closeOnScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && popoverRef.current?.contains(target)) {
+        return;
+      }
+
+      editor.dispatchCommand(
+        KEY_ESCAPE_COMMAND,
+        new KeyboardEvent('keydown', { key: 'Escape' }),
+      );
+    };
+
+    document.addEventListener('scroll', closeOnScroll, true);
+    return () => document.removeEventListener('scroll', closeOnScroll, true);
+  }, [editor, isOpen]);
+
   return (
     <LexicalTypeaheadMenuPlugin<ComponentPickerOption>
       onQueryChange={setQueryString}
+      onOpen={() => setIsOpen(true)}
+      onClose={() => {
+        setIsOpen(false);
+        setQueryString(null);
+      }}
       onSelectOption={onSelectOption}
       triggerFn={checkForTriggerMatch}
       options={options}
@@ -240,7 +267,7 @@ export default function ComponentPickerPlugin(): JSX.Element {
       ) =>
         anchorElementRef.current && options.length
           ? createPortal(
-              <div className="typeahead-popover">
+              <div ref={popoverRef} className="typeahead-popover">
                 <ul>
                   {options.map((option, index) => (
                     <li

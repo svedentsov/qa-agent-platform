@@ -1,8 +1,8 @@
-import type { KeyboardEvent, ReactNode } from 'react';
-import { Card, InfoLabel, Text } from '@fluentui/react-components';
+import type { ReactNode } from 'react';
+import { Tooltip } from '../../../../components';
 import { MetricDelta } from './MetricDelta';
 import { MetricStatusBadge } from './MetricStatusBadge';
-import styles from './MetricsFluent.module.css';
+import styles from './MetricsPlatform.module.css';
 
 export type MetricValueState = 'value' | 'zero' | 'no-data' | 'not-calculated' | 'stale' | 'error';
 
@@ -61,44 +61,30 @@ export const MetricCard = ({
         : state === 'error'
           ? 'error'
           : status;
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!onClick || (event.key !== 'Enter' && event.key !== ' ')) return;
-    event.preventDefault();
-    onClick();
-  };
-
-  return (
-    <Card
-      className={`${styles.metricCard} ${onClick ? styles.metricCardInteractive : ''} ${active ? styles.metricCardActive : ''}`.trim()}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? ariaLabel ?? title : undefined}
-      aria-pressed={onClick ? active : undefined}
-      onClick={onClick}
-      onKeyDown={handleKeyDown}
-    >
+  const content = (
+    <>
       <div className={styles.metricCardHeader}>
         {definition ? (
-          <InfoLabel info={definition} size="small" className={styles.metricTitle}>{title}</InfoLabel>
+          <Tooltip content={definition} position="top" inline>
+            <span className={styles.metricTitle} tabIndex={0}>{title}</span>
+          </Tooltip>
         ) : (
-          <Text size={200} weight="semibold" className={styles.metricTitle}>{title}</Text>
+          <span className={styles.metricTitle}>{title}</span>
         )}
         {stateStatus ? <MetricStatusBadge status={stateStatus} /> : null}
       </div>
       <div className={styles.metricValueRow}>
-        <Text
-          size={state === 'no-data' || state === 'not-calculated' || state === 'error' ? 400 : 700}
-          weight="semibold"
+        <strong
           className={`${styles.metricValue} ${state === 'error' ? styles.metricStateError : ''} ${state !== 'value' && state !== 'zero' && state !== 'stale' ? styles.metricStateValue : ''}`.trim()}
         >
           {displayValue}
-        </Text>
+        </strong>
         {unit && state !== 'no-data' && state !== 'not-calculated' && state !== 'error' ? (
-          <Text size={300} className={styles.metricUnit}>{unit}</Text>
+          <span className={styles.metricUnit}>{unit}</span>
         ) : null}
       </div>
       <div className={styles.metricMeta}>
-        {period ? <Text size={200}>{period}</Text> : null}
+        {period ? <span>{period}</span> : null}
         {delta !== undefined ? (
           <MetricDelta
             value={delta}
@@ -110,6 +96,14 @@ export const MetricCard = ({
         ) : null}
         {meta}
       </div>
-    </Card>
+    </>
   );
+
+  const className = `${styles.metricCard} ${onClick ? styles.metricCardInteractive : ''} ${active ? styles.metricCardActive : ''}`.trim();
+
+  return onClick ? (
+    <button type="button" className={className} aria-label={ariaLabel ?? title} aria-pressed={active} onClick={onClick}>
+      {content}
+    </button>
+  ) : <article className={className}>{content}</article>;
 };

@@ -73,23 +73,23 @@
 }
 
 .priority.critical {
-    background: var(--error-bg);
-    color: var(--error);
+    background: hsl(var(--destructive-muted));
+    color: hsl(var(--destructive));
 }
 
 .priority.high {
-    background: var(--warning-bg);
-    color: var(--warning);
+    background: hsl(var(--warning-muted));
+    color: hsl(var(--warning));
 }
 
 .priority.medium {
-    background: var(--info-bg);
-    color: var(--info);
+    background: hsl(var(--info-muted));
+    color: hsl(var(--info));
 }
 
 .priority.low {
-    background: var(--success-bg);
-    color: var(--success);
+    background: hsl(var(--success-muted));
+    color: hsl(var(--success));
 }
 
 .assignee,

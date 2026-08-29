@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import type { AgentCategory, CategoryInfo } from '../types';
 import * as LucideIcons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from './CategoryBadge.module.css';
 
 // Mapping icon names to Lucide components
@@ -47,20 +48,25 @@ export const CategoryBadge: FC<CategoryBadgeProps> = ({
         );
     }
 
-    const color = categoryInfo?.color || '#64748b';
+    const requestedColor = categoryInfo?.color?.trim() ?? '';
+    const color = /^#[0-9a-f]{6}$/i.test(requestedColor)
+        ? requestedColor
+        : 'hsl(var(--muted-foreground))';
     const icon = categoryInfo?.icon || 'chart';
     const displayName = categoryInfo?.displayName || category;
     const IconComponent = iconMap[icon] || LucideIcons.Tag;
 
     const badgeStyle = {
         '--category-color': color,
-        '--category-bg': `${color}20`,
+        '--category-bg': `color-mix(in srgb, ${color} 12%, transparent)`,
     } as React.CSSProperties;
 
     return (
         <span 
-            className={`${styles.badge} ${styles[size]} ${onClick ? styles.clickable : ''}`}
-            style={badgeStyle}
+            className={cspClassName(
+                badgeStyle,
+                `${styles.badge} ${styles[size]} ${onClick ? styles.clickable : ''}`,
+            )}
             onClick={onClick}
             title={showNativeTitle ? (categoryInfo?.description || displayName) : undefined}
         >

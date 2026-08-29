@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Link2, Trash2, Plus, Loader2 } from 'lucide-react';
+import { Link2, Trash2, Plus, Loader2 } from 'lucide-react';
+import { SearchInput } from '../../../../components/SearchInput';
 import * as requirementsApi from '../../api/requirementsApi';
 import { LinkType, RequirementLinkDto } from '../../api/requirementsApi';
 import { getTestCasesByProject } from '../../api/testCaseApi';
@@ -192,15 +193,14 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
                     <div className={styles.section}>
                         <h4>Добавить связь</h4>
                         
-                        <div className={styles.searchField}>
-                            <Search size={16} className={styles.searchIcon} />
-                            <input
-                                type="text"
-                                placeholder="Поиск тест-кейса..."
-                                value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
-                            />
-                        </div>
+                        <SearchInput
+                            wrapperClassName={styles.searchField}
+                            size="default"
+                            placeholder="Поиск тест-кейса..."
+                            aria-label="Поиск тест-кейса"
+                            value={searchQuery}
+                            onChange={setSearchQuery}
+                        />
 
                         <div className={styles.formRow}>
                             <div className={styles.selectField}>

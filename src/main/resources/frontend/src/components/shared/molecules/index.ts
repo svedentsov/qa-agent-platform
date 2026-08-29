@@ -2,6 +2,9 @@
 export { ItemActions } from './ItemActions';
 export type { ItemActionsProps } from './ItemActions';
 
+export { FloatingActionGroup } from './FloatingActionGroup';
+export type { FloatingActionGroupProps } from './FloatingActionGroup';
+
 export { StepCard } from './StepCard';
 export type { StepCardProps } from './StepCard';
 export {

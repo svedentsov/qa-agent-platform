@@ -7,14 +7,10 @@ import {
   Text,
   type SelectTabData,
   type SelectTabEvent,
-} from '@fluentui/react-components';
-import {
-  ArrowRight20Regular,
-  CheckmarkCircle20Regular,
-  DismissCircle20Regular,
-} from '@fluentui/react-icons';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../../components/fluent/AppDataGrid';
-import { AppPageState } from '../../../../../components/fluent/AppPageState';
+} from '../GovernanceControls';
+import { ArrowRight, CircleCheck, CircleX } from 'lucide-react';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../GovernanceSurfaces';
+import { PageState } from '../GovernanceSurfaces';
 import {
   DataFreshness,
   MetricCard,
@@ -28,7 +24,7 @@ import { InsightList } from '../molecules/InsightList';
 import { MetricContributionRow } from '../molecules/MetricContributionRow';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
+import metricStyles from '../../../metrics/components/MetricsPlatform.module.css';
 
 interface MetricsHubDashboardProps {
   dashboard?: MetricsHubResponse;
@@ -72,11 +68,11 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
   const [summaryTab, setSummaryTab] = useState<SummaryTab>('verdict');
 
   if (isLoading && !dashboard) {
-    return <AppPageState kind="loading" title="Загружаем метрики и итоговые оценки…" />;
+    return <PageState kind="loading" title="Загружаем метрики и итоговые оценки…" />;
   }
   if (errorMessage) {
     return (
-      <AppPageState
+      <PageState
         kind="error"
         title="Не удалось загрузить центр метрик"
         description={errorMessage}
@@ -87,7 +83,7 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
   }
   if (!dashboard) {
     return (
-      <AppPageState
+      <PageState
         kind="empty"
         title="Нет данных за выбранный период"
         description="Измените период, модель или агента и примените фильтры. Нулевые значения будут показаны отдельно от отсутствующих данных."
@@ -113,7 +109,7 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
   const failedHardGates = hardGateResults.length - passedHardGates;
   const compareDelta = compareSummary?.scoreDelta;
 
-  const columns: AppDataGridColumn<MetricScoreDto>[] = [
+  const columns: GovernanceDataGridColumn<MetricScoreDto>[] = [
     {
       columnId: 'metric',
       label: 'Метрика',
@@ -200,7 +196,7 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
       renderCell: (metric) => onOpenMetricRiskDashboard ? (
         <Button
           appearance="subtle"
-          icon={<ArrowRight20Regular />}
+          icon={<ArrowRight />}
           aria-label={`Открыть панель риска для ${metric.metricName}`}
           onClick={() => onOpenMetricRiskDashboard(metric.metricCode)}
         />
@@ -382,7 +378,7 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
         title="Метрики оценки"
         subtitle="Значения, нормализация, вес, вклад и статус каждой метрики."
       >
-        <AppDataGrid
+        <GovernanceDataGrid
           items={metrics}
           columns={columns}
           getRowId={(metric) => metric.metricCode}
@@ -418,8 +414,8 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
                 {hardGateResults.map((gate) => (
                   <li className={metricStyles.summaryItem} key={gate.metricCode}>
                     {gate.passed
-                      ? <CheckmarkCircle20Regular aria-label="Пройдено" />
-                      : <DismissCircle20Regular aria-label="Не пройдено" />}
+                      ? <CircleCheck aria-label="Пройдено" />
+                      : <CircleX aria-label="Не пройдено" />}
                     <div className={metricStyles.summaryItemText}>
                       <Text weight="semibold">{gate.metricName}</Text>
                       <Text size={200}>{gate.reason ?? 'Порог проверен'}</Text>
@@ -427,12 +423,12 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
                   </li>
                 ))}
               </ul>
-            ) : <AppPageState kind="empty" title="Правила не рассчитаны" description="Нет результатов обязательных порогов для текущего среза." />
+            ) : <PageState kind="empty" title="Правила не рассчитаны" description="Нет результатов обязательных порогов для текущего среза." />
           ) : null}
           {summaryTab === 'contributions' ? (
             topContributors.length
               ? topContributors.map((item) => <MetricContributionRow key={item.metricCode} name={item.metricName} contribution={item.contribution} />)
-              : <AppPageState kind="empty" title="Вклады не рассчитаны" description="Нет данных о влиянии отдельных метрик." />
+              : <PageState kind="empty" title="Вклады не рассчитаны" description="Нет данных о влиянии отдельных метрик." />
           ) : null}
           {summaryTab === 'recommendations' ? <InsightList recommendations={recommendations} /> : null}
         </div>

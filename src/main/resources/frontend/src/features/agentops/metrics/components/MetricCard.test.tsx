@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MetricCard } from './MetricCard';
 
 describe('MetricCard', () => {
@@ -16,8 +16,8 @@ describe('MetricCard', () => {
       </div>
     );
 
-    const zeroCard = screen.getByText('Нулевое значение').closest('.fui-Card');
-    const noDataCard = screen.getByText('Нет выборки').closest('.fui-Card');
+    const zeroCard = screen.getByText('Нулевое значение').closest('article');
+    const noDataCard = screen.getByText('Нет выборки').closest('article');
     expect(zeroCard).not.toBeNull();
     expect(noDataCard).not.toBeNull();
     expect(within(zeroCard as HTMLElement).getByText('0')).toBeTruthy();
@@ -26,5 +26,15 @@ describe('MetricCard', () => {
     expect(screen.getAllByText('Не рассчитано').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Устарело').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Ошибка данных').length).toBeGreaterThan(0);
+  });
+
+  it('renders an interactive metric as a native pressed button', () => {
+    const onClick = vi.fn();
+    render(<MetricCard title="Выбранная метрика" value="97%" active onClick={onClick} />);
+
+    const card = screen.getByRole('button', { name: 'Выбранная метрика' });
+    expect(card.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(card);
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

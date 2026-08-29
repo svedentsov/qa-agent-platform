@@ -1,14 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  Button,
-  Field,
-  Input,
-  MessageBar,
-  MessageBarBody,
-  Select,
-} from '@fluentui/react-components';
-import { ArrowReset20Regular } from '@fluentui/react-icons';
-import { AppFilterBar } from '../../../components/fluent';
+import { useEffect, useState, type FormEvent } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { Button, Field, Input, Select } from '../../../components';
 import type { AuditEventType } from '../api/auditApiTypes';
 import type { AuditUrlState, AuditView } from '../utils/auditFilterQuery';
 import { auditFilterValidators, EMPTY_AUDIT_URL_STATE } from '../utils/auditFilterQuery';
@@ -31,6 +23,8 @@ const PERIOD_OPTIONS = [
 ] as const;
 
 type PeriodPreset = (typeof PERIOD_OPTIONS)[number]['value'];
+type ExactFilterKey = 'projectId' | 'runId' | 'requestId' | 'correlationId' | 'traceId';
+type FilterErrorField = ExactFilterKey | 'period';
 
 const toLocalInput = (value?: string): string => {
   if (!value) return '';
@@ -70,12 +64,18 @@ export const AuditFiltersBar = ({
   const [fromLocal, setFromLocal] = useState(toLocalInput(value.from));
   const [toLocal, setToLocal] = useState(toLocalInput(value.to));
   const [error, setError] = useState('');
+  const [errorField, setErrorField] = useState<FilterErrorField>();
+
+  const clearError = () => {
+    setError('');
+    setErrorField(undefined);
+  };
 
   useEffect(() => {
     setDraft(value);
     setFromLocal(toLocalInput(value.from));
     setToLocal(toLocalInput(value.to));
-    setError('');
+    clearError();
   }, [value]);
 
   const apply = () => {
@@ -83,16 +83,18 @@ export const AuditFiltersBar = ({
     const to = toUtc(toLocal);
     if ((fromLocal && !from) || (toLocal && !to)) {
       setError('Проверьте начало и конец периода.');
+      setErrorField('period');
       return;
     }
     if (from && to) {
       const range = Date.parse(to) - Date.parse(from);
       if (range <= 0 || range > maxRangeDays * 86_400_000) {
         setError(`Период должен быть положительным и не длиннее ${maxRangeDays} дней.`);
+        setErrorField('period');
         return;
       }
     }
-    const exactFields: Array<[keyof AuditUrlState, RegExp, string]> = [
+    const exactFields: Array<[ExactFilterKey, RegExp, string]> = [
       ['projectId', auditFilterValidators.uuid, 'ID проекта должен быть UUID.'],
       ['runId', auditFilterValidators.uuid, 'ID запуска должен быть UUID.'],
       ['requestId', auditFilterValidators.requestId, 'Request ID имеет недопустимый формат.'],
@@ -103,10 +105,11 @@ export const AuditFiltersBar = ({
       const candidate = draft[key];
       if (typeof candidate === 'string' && candidate && !pattern.test(candidate)) {
         setError(message);
+        setErrorField(key);
         return;
       }
     }
-    setError('');
+    clearError();
     onApply({ ...draft, from, to, eventId: undefined });
   };
 
@@ -119,7 +122,7 @@ export const AuditFiltersBar = ({
     setDraft(next);
     setFromLocal(toLocalInput(next.from));
     setToLocal(toLocalInput(next.to));
-    setError('');
+    clearError();
     onApply(next);
   };
 
@@ -134,7 +137,7 @@ export const AuditFiltersBar = ({
       eventId: undefined,
     };
     setDraft(next);
-    setError('');
+    clearError();
     onApply(next);
   };
 
@@ -149,7 +152,7 @@ export const AuditFiltersBar = ({
     };
     if (key === 'categories') next.view = 'all';
     setDraft(next);
-    setError('');
+    clearError();
     onApply(next);
   };
 
@@ -158,98 +161,111 @@ export const AuditFiltersBar = ({
     setDraft(empty);
     setFromLocal('');
     setToLocal('');
-    setError('');
+    clearError();
     onApply(empty);
   };
 
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    apply();
+  };
+
+  const periodOptions = [
+    ...(selectedPeriod(draft) === 'custom' ? [{ value: 'custom', label: 'Произвольный' }] : []),
+    ...PERIOD_OPTIONS.map(({ value: optionValue, label }) => ({ value: optionValue, label })),
+  ];
+
   return (
-    <AppFilterBar
-      label="Фильтры аудита"
-      className={styles.filters}
-      actions={(
-        <>
-          <Button appearance="primary" onClick={apply}>Применить фильтры</Button>
-          <Button appearance="secondary" icon={<ArrowReset20Regular />} onClick={reset}>Сбросить</Button>
-        </>
-      )}
-    >
-      <div className={styles.quickFilters}>
+    <form className={styles.filters} aria-label="Фильтры аудита" onSubmit={submit} noValidate>
+      <fieldset className={`${styles.filterGroup} ${styles.quickFilters}`}>
+        <legend className={styles.srOnly}>Быстрые фильтры</legend>
         <Field label="Представление">
           <Select
+            options={VIEW_OPTIONS}
             value={draft.view}
             onChange={(event) => setView(event.target.value as AuditView)}
-          >
-            {VIEW_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
+          />
         </Field>
         <Field label="Период">
           <Select
+            options={periodOptions}
             value={selectedPeriod(draft)}
             onChange={(event) => setPreset(event.target.value as PeriodPreset)}
-          >
-            {selectedPeriod(draft) === 'custom' && <option value="custom">Произвольный</option>}
-            {PERIOD_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
+          />
         </Field>
-      </div>
+      </fieldset>
 
-      <div className={styles.primaryFilters}>
+      <fieldset className={`${styles.filterGroup} ${styles.primaryFilters}`}>
+        <legend className={styles.srOnly}>Основные и точные фильтры</legend>
         <Field label="Категория">
           <Select
+            options={[
+              { value: '', label: 'Все категории' },
+              ...Object.entries(CATEGORY_LABELS).map(([code, label]) => ({ value: code, label })),
+            ]}
             value={first(draft.categories)}
             onChange={(event) => applyPrimaryFilter('categories', event.target.value)}
-          >
-            <option value="">Все категории</option>
-            {Object.entries(CATEGORY_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </Select>
+          />
         </Field>
         <Field label="Тип события">
           <Select
+            options={[
+              { value: '', label: 'Все типы' },
+              ...eventTypes.map((item) => ({ value: item.eventType, label: eventTypeLabel(item.eventType) })),
+            ]}
             value={first(draft.eventTypes)}
             onChange={(event) => applyPrimaryFilter('eventTypes', event.target.value)}
-          >
-            <option value="">Все типы</option>
-            {eventTypes.map((item) => (
-              <option key={item.eventType} value={item.eventType}>{eventTypeLabel(item.eventType)}</option>
-            ))}
-          </Select>
+          />
         </Field>
         <Field label="Результат">
           <Select
+            options={[
+              { value: '', label: 'Все результаты' },
+              ...Object.entries(OUTCOME_LABELS).map(([code, label]) => ({ value: code, label })),
+            ]}
             value={first(draft.outcomes)}
             onChange={(event) => applyPrimaryFilter('outcomes', event.target.value)}
-          >
-            <option value="">Все результаты</option>
-            {Object.entries(OUTCOME_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </Select>
+          />
         </Field>
         <Field label="Важность">
           <Select
+            options={[
+              { value: '', label: 'Любая' },
+              ...Object.entries(SEVERITY_LABELS).map(([code, label]) => ({ value: code, label })),
+            ]}
             value={first(draft.severities)}
             onChange={(event) => applyPrimaryFilter('severities', event.target.value)}
-          >
-            <option value="">Любая</option>
-            {Object.entries(SEVERITY_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </Select>
+          />
         </Field>
-        <Field label="От (локальное время)"><Input type="datetime-local" value={fromLocal} onChange={(event) => setFromLocal(event.currentTarget.value)} /></Field>
-        <Field label="До (локальное время)"><Input type="datetime-local" value={toLocal} onChange={(event) => setToLocal(event.currentTarget.value)} /></Field>
-        <Field label="ID проекта"><Input value={draft.projectId || ''} onChange={(event) => setDraft({ ...draft, projectId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
-        <Field label="ID запуска"><Input value={draft.runId || ''} onChange={(event) => setDraft({ ...draft, runId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
-        <Field label="Request ID"><Input value={draft.requestId || ''} onChange={(event) => setDraft({ ...draft, requestId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
-        <Field label="Correlation ID"><Input value={draft.correlationId || ''} onChange={(event) => setDraft({ ...draft, correlationId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
-        <Field label="Trace ID"><Input value={draft.traceId || ''} onChange={(event) => setDraft({ ...draft, traceId: event.target.value.trim() || undefined })} autoComplete="off" spellCheck={false} /></Field>
-      </div>
+        <Field label="От (локальное время)">
+          <Input type="datetime-local" error={errorField === 'period'} value={fromLocal} onChange={(event) => setFromLocal(event.currentTarget.value)} />
+        </Field>
+        <Field label="До (локальное время)" error={errorField === 'period' ? error : undefined}>
+          <Input type="datetime-local" value={toLocal} onChange={(event) => setToLocal(event.currentTarget.value)} />
+        </Field>
+        <Field label="ID проекта" error={errorField === 'projectId' ? error : undefined}>
+          <Input value={draft.projectId || ''} onChange={(event) => setDraft({ ...draft, projectId: event.target.value.trim() || undefined })} autoComplete="off" />
+        </Field>
+        <Field label="ID запуска" error={errorField === 'runId' ? error : undefined}>
+          <Input value={draft.runId || ''} onChange={(event) => setDraft({ ...draft, runId: event.target.value.trim() || undefined })} autoComplete="off" />
+        </Field>
+        <Field label="Request ID" error={errorField === 'requestId' ? error : undefined}>
+          <Input value={draft.requestId || ''} onChange={(event) => setDraft({ ...draft, requestId: event.target.value.trim() || undefined })} autoComplete="off" />
+        </Field>
+        <Field label="Correlation ID" error={errorField === 'correlationId' ? error : undefined}>
+          <Input value={draft.correlationId || ''} onChange={(event) => setDraft({ ...draft, correlationId: event.target.value.trim() || undefined })} autoComplete="off" />
+        </Field>
+        <Field label="Trace ID" error={errorField === 'traceId' ? error : undefined}>
+          <Input value={draft.traceId || ''} onChange={(event) => setDraft({ ...draft, traceId: event.target.value.trim() || undefined })} autoComplete="off" spellCheck={false} />
+        </Field>
+      </fieldset>
 
-      {error && (
-        <MessageBar intent="error" role="alert" className={styles.filterError}>
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-    </AppFilterBar>
+      <div className={styles.filterActions} role="group" aria-label="Действия с фильтрами">
+        <Button type="submit" variant="primary">Применить фильтры</Button>
+        <Button type="button" variant="secondary" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={reset}>
+          Сбросить
+        </Button>
+      </div>
+    </form>
   );
 };

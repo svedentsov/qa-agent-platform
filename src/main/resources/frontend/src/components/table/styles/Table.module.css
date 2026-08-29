@@ -7,6 +7,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container: data-table / inline-size;
 }
 
 .tableScrollRoot.tableScrollRoot {
@@ -27,8 +28,69 @@
   background: hsl(var(--card));
 }
 
+.tableScrollRoot.tableScrollRoot::before,
+.tableScrollRoot.tableScrollRoot::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 20px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.tableScrollRoot.tableScrollRoot::before {
+  left: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  box-shadow: var(--data-table-frame-left-shadow);
+}
+
+.tableScrollRoot.tableScrollRoot::after {
+  right: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  box-shadow: var(--data-table-frame-right-shadow);
+}
+
+.tableScrollRoot.tableScrollRoot[data-overflow-left]::before,
+.tableScrollRoot.tableScrollRoot[data-overflow-right]::after {
+  opacity: 1;
+}
+
 .tableScrollRoot.compactTable {
   min-height: 0;
+}
+
+.tableScrollRoot.stablePaginationHeight {
+  flex: 0 0 auto;
+  height: 364px;
+  min-height: 364px;
+}
+
+.tableScrollRoot.stablePaginationHeight10 {
+  height: 364px;
+  min-height: 364px;
+}
+
+.tableScrollRoot.stablePaginationHeight20 {
+  height: 684px;
+  min-height: 684px;
+}
+
+.tableScrollRoot.stablePaginationHeight50 {
+  height: 1644px;
+  min-height: 1644px;
+}
+
+.tableScrollRoot.stablePaginationHeight100 {
+  height: 3244px;
+  min-height: 3244px;
+}
+
+.tableScrollRoot.stablePaginationHeight200 {
+  height: 6444px;
+  min-height: 6444px;
 }
 
 .tableUtilityBar {
@@ -55,6 +117,12 @@
   min-width: 0;
   scrollbar-gutter: auto;
   overscroll-behavior: none;
+}
+
+.tableContainer:focus-visible {
+  z-index: 1;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
 }
 
 .loadingContainer,
@@ -159,7 +227,10 @@
   border: 2px solid hsl(var(--border));
   border-radius: 4px;
   background-color: hsl(var(--background));
-  transition: all 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
   position: relative;
   top: 0.5px;
   flex-shrink: 0;
@@ -169,10 +240,10 @@
   border-color: hsl(var(--primary) / 0.5);
 }
 
-.checkbox:focus {
-  outline: none;
+.checkbox:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
   border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
 }
 
 .checkbox:checked {
@@ -274,6 +345,111 @@
     0 4px 12px hsl(var(--foreground) / 0.14);
 }
 
+.headerDragSlotResizing,
+.headerDragSlotResizing > .headerCell,
+.headerDragSlotResizing .sortableHeader {
+  cursor: col-resize;
+}
+
+/*
+ * The hit area overlaps the column boundary, while its visual rule stays
+ * completely hidden until that narrow area is hovered, focused or dragged.
+ */
+.columnResizer {
+  position: absolute;
+  z-index: 6;
+  inset-block: 0;
+  inset-inline-end: -5px;
+  width: 10px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.columnAutoFitMeasurementRoot {
+  position: fixed;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline-start: -100000px;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style paint;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.columnAutoFitMeasurementCell.columnAutoFitMeasurementCell {
+  position: relative !important;
+  inset: auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  flex: none !important;
+  white-space: nowrap !important;
+}
+
+.columnAutoFitMeasurementCell.columnAutoFitMeasurementCell * {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+
+/* The final resize hit area stays inside the grid so it cannot create
+   artificial horizontal overflow on an otherwise fitting table. */
+.headerGrid > .headerDragSlot:last-child .columnResizer {
+  inset-inline-end: 0;
+}
+
+.columnResizer::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 50%;
+  width: 2px;
+  border-radius: 999px;
+  background: hsl(var(--primary) / 0.72);
+  opacity: 0;
+  transform: translateX(-50%) scaleY(0.55);
+  transition:
+    opacity 100ms ease,
+    transform 120ms ease;
+}
+
+.headerGrid > .headerDragSlot:last-child .columnResizer::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  transform: scaleY(0.55);
+}
+
+.columnResizer:hover::after,
+.columnResizer:focus-visible::after,
+.columnResizer[data-resizing='true']::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
+}
+
+.headerGrid > .headerDragSlot:last-child .columnResizer:hover::after,
+.headerGrid > .headerDragSlot:last-child .columnResizer:focus-visible::after,
+.headerGrid > .headerDragSlot:last-child .columnResizer[data-resizing='true']::after {
+  transform: scaleY(1);
+}
+
+.columnResizer:focus-visible::after {
+  box-shadow: 0 0 0 2px hsl(var(--background));
+}
+
 .headerCell.sortable {
   cursor: pointer;
 }
@@ -284,6 +460,12 @@
 
 .headerCellFirst {
   padding-left: 0 !important;
+}
+
+/* Keep tables without a selection column aligned with the toolbar search text. */
+.headerCellFirstNoCheckbox,
+.cellFirstNoCheckbox {
+  padding-left: var(--density-gap, 8px) !important;
 }
 
 .headerCheckboxCell {
@@ -331,8 +513,8 @@
 }
 
 .sortIconPlaceholder {
-  width: 14px;
-  height: 14px;
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -340,8 +522,8 @@
 }
 
 .sortIcon {
-  width: 14px;
-  height: 14px;
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
   flex-shrink: 0;
   pointer-events: none;
 }
@@ -371,15 +553,37 @@
   text-align: left;
   background-color: transparent;
   transition: background-color 0.1s ease;
-  color: hsl(var(--foreground));
-  font-family: var(--font-family-sans, inherit);
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.25;
+  color: var(--data-table-cell-color);
+  font-family: var(--data-table-cell-font-family);
+  font-size: var(--data-table-cell-font-size);
+  font-weight: var(--data-table-cell-font-weight);
+  line-height: var(--data-table-cell-line-height);
   box-sizing: border-box;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell > :not([data-ui-badge='true']) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/*
+ * ATOM: TABLE CELL VALUE
+ * One ordinary cell represents one semantic value. If another independent
+ * value is needed, it belongs in another column rather than a stacked label.
+ */
+.cellValue {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Ячейка с прогрессом - убираем padding, так как MiniProgress имеет свой */
@@ -417,15 +621,25 @@
   align-items: center;
   background-color: transparent;
   transition: background-color 0.1s ease;
-  color: hsl(var(--foreground));
-  font-family: var(--font-family-sans, inherit);
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.25;
+  color: var(--data-table-cell-color);
+  font-family: var(--data-table-cell-font-family);
+  font-size: var(--data-table-cell-font-size);
+  font-weight: var(--data-table-cell-font-weight);
+  line-height: var(--data-table-cell-line-height);
   box-sizing: border-box;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tableRow > div > :not([data-ui-badge='true']) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tableRowInteractive > div:not(.checkboxCell):not(.cellCenter) {
+  cursor: pointer;
 }
 
 .tableRow:hover > div {
@@ -486,6 +700,10 @@
   user-select: none;
 }
 
+.dragSelectionDocument {
+  user-select: none;
+}
+
 .dragSelecting .tableRow > div {
   transition: none;
 }
@@ -516,7 +734,7 @@
   border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, color 0.2s;
   padding: 0;
 }
 
@@ -544,6 +762,11 @@
   z-index: 10020;
   display: flex;
   flex-direction: column;
+}
+
+.settingsIconBtn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .columnSettingsDrawer *,
@@ -635,11 +858,16 @@
 }
 
 .columnSettingsResetButton:focus-visible,
-.columnSettingsCloseButton:focus-visible,
 .columnSettingsSelectAllButton:focus-visible,
 .columnDragHandle:focus-visible {
-  outline: 2px solid hsl(var(--primary));
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 42%, transparent);
+}
+
+.columnSettingsCloseButton:focus-visible {
+  outline: none;
+  background: hsl(var(--accent));
+  box-shadow: none;
 }
 
 .columnSettingsScrollArea {
@@ -890,7 +1118,7 @@
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .pageBtn:hover:not(:disabled) {
@@ -916,26 +1144,79 @@
 /* ============================================
    STATES
    ============================================ */
-.loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 4rem 1rem;
-  width: 100%;
-  min-width: 0;
+.tableStateRow {
+  display: contents;
+}
+
+.pageBtn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.tableStateCell {
   grid-column: 1 / -1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 160px;
+  padding: 2rem 1rem;
+  border-bottom: 0;
+  background: hsl(var(--background));
   color: hsl(var(--muted-foreground));
 }
 
-.emptyState {
+.tableStateContent {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 4rem 1rem;
+  gap: 0.75rem;
   width: 100%;
+  max-width: 42rem;
   min-width: 0;
-  grid-column: 1 / -1;
+  margin-inline: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.loading,
+.emptyState,
+.errorState {
   color: hsl(var(--muted-foreground));
+}
+
+.errorState {
+  color: hsl(var(--destructive));
+}
+
+.loadingSkeleton {
+  display: grid;
+  width: min(28rem, 75%);
+  gap: 0.4rem;
+}
+
+.loadingSkeleton > span {
+  display: block;
+  height: 0.5rem;
+  border-radius: 4px;
+  background: hsl(var(--muted));
+  animation: tableSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+.loadingSkeleton > span:nth-child(2) {
+  width: 82%;
+}
+
+.loadingSkeleton > span:nth-child(3) {
+  width: 64%;
+}
+
+@keyframes tableSkeletonPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* ============================================
@@ -1072,6 +1353,22 @@
   text-align: left;
 }
 
+.tokensCellWrapper:focus-visible,
+.miniProgress:focus-visible,
+.tooltipTrigger:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.tooltipTrigger {
+  min-width: 0;
+}
+
+.tableTooltipPortal {
+  max-width: min(350px, calc(100vw - 16px));
+}
+
 .tokensCell {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1191,8 +1488,6 @@
    ============================================ */
 .tablePill,
 .tablePill.tablePill,
-.statusBadge,
-.statusBadge.statusBadge,
 .priorityBadge,
 .priorityBadge.priorityBadge {
   display: inline-flex;
@@ -1217,36 +1512,86 @@
 .statusBadge.statusBadge {
   max-width: 100%;
   overflow: hidden;
-  color: hsl(222.2 84% 4.9%);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.statusBadge[data-tone='neutral'] {
-  background-color: hsl(220 9% 85%);
+.statusBadgeLabel {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.statusBadge[data-tone='neutral-strong'] {
-  background-color: hsl(220 9% 80%);
+.nonLlmIndicator {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  color: hsl(var(--muted-foreground));
+  line-height: 1;
 }
 
-.statusBadge[data-tone='info'] {
-  background-color: hsl(221 83% 90%);
+.nonLlmIndicator > svg {
+  flex: 0 0 auto;
 }
 
-.statusBadge[data-tone='accent'] {
-  background-color: hsl(25 95% 88%);
+/* CertiK-inspired score scale used by Push Quality score columns. */
+.scoreBadge,
+.scoreBadge.scoreBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  min-width: 40px;
+  height: 20px;
+  min-height: 20px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
-.statusBadge[data-tone='warning'] {
-  background-color: hsl(38 92% 88%);
+.scoreBadge[data-tone='excellent'] {
+  background-color: rgb(37 140 103);
 }
 
-.statusBadge[data-tone='success'] {
-  background-color: hsl(142 71% 88%);
+.scoreBadge[data-tone='good'] {
+  background-color: rgb(121 159 70);
 }
 
-.statusBadge[data-tone='danger'] {
-  background-color: hsl(0 84% 88%);
+.scoreBadge[data-tone='average'] {
+  background-color: rgb(4 124 181);
+}
+
+.scoreBadge[data-tone='fair'] {
+  background-color: rgb(205 178 37);
+}
+
+.scoreBadge[data-tone='poor'] {
+  background-color: rgb(217 151 40);
+}
+
+.scoreBadge[data-tone='empty'] {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  color: rgb(160 161 166);
+  background-color: transparent;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .borderlessPill,
@@ -1329,6 +1674,11 @@
 /* Завершённый прогресс - используем основной цвет */
 .progressCompleted {
   background-color: hsl(var(--primary)) !important;
+}
+
+/* Приостановленный прогресс — статичный предупреждающий сигнал. */
+.progressPaused {
+  background-color: hsl(var(--warning)) !important;
 }
 
 /* Ошибка прогресса */
@@ -1552,13 +1902,17 @@
 }
 
 .menuItem:hover,
-.menuItem:focus,
 .menuItem:active {
   background-color: hsl(var(--accent));
 }
 
 .menuItem:focus {
   outline: none;
+}
+
+.menuItem:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 42%, transparent);
 }
 
 .menuItemDanger {
@@ -1575,15 +1929,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: var(--menu-item-icon-size);
+  height: var(--menu-item-icon-size);
   flex-shrink: 0;
   color: hsl(var(--muted-foreground));
 }
 
 .menuIcon svg {
-  width: 14px;
-  height: 14px;
+  width: var(--menu-item-icon-size);
+  height: var(--menu-item-icon-size);
 }
 
 .menuItem:hover .menuIcon,
@@ -1621,5 +1975,194 @@
   .paginationInfo {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+@container data-table (max-width: 800px) {
+  .tableScrollRoot.tableScrollRoot.responsiveCards {
+    flex: 0 0 auto;
+    width: calc(100% - 16px);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .responsiveCards .tableContainer.tableContainer {
+    height: auto;
+    overflow-x: visible;
+    overflow-y: visible;
+    outline-offset: 2px;
+  }
+
+  .responsiveCards .headerGrid {
+    position: absolute;
+    width: 1px !important;
+    min-width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+  }
+
+  .responsiveCards .tableContent {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100% !important;
+    min-width: 0;
+    grid-template-columns: none !important;
+  }
+
+  .responsiveCards .tableRow {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--card));
+  }
+
+  .responsiveCards .tableRow > div {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 32%) minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    height: auto;
+    min-height: 32px;
+    padding: 6px 8px !important;
+    overflow: visible;
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .responsiveCards .tableRow > div:last-child {
+    border-bottom: 0;
+  }
+
+  .responsiveCards .tableRow > div::before {
+    content: attr(data-label);
+    min-width: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .responsiveCards .tableRow > div > :where(span, a, button, code, div):not([data-ui-badge='true']) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .responsiveCards .checkboxCell,
+  .responsiveCards .cellCenter {
+    justify-content: stretch;
+    text-align: start;
+  }
+
+  .responsiveCards .checkboxCell > input,
+  .responsiveCards .cellCenter > * {
+    justify-self: start;
+  }
+
+  .responsiveCards .tableGroupRow {
+    display: block;
+  }
+
+  .responsiveCards .tableGroupCell {
+    min-height: 32px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+  }
+
+  .responsiveCards .tableStateRow {
+    display: block;
+  }
+
+  .responsiveCards .tableStateCell {
+    min-height: 144px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tableContent,
+  .grid,
+  .checkbox,
+  .sortableHeader,
+  .tableRow > div,
+  .paginationInfoTrigger,
+  .paginationInfoChevron,
+  .pageSizeOption,
+  .pageBtn {
+    transition-duration: 0.01ms !important;
+  }
+
+  .tableRow.processing > div,
+  .loadingSkeleton > span,
+  .progressQueued,
+  .progressGenerating,
+  .progressAnimated {
+    animation: none !important;
+  }
+
+  .miniProgressFill,
+  .progressTooltipPortal,
+  .tableTooltipPortal {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .tableScrollRoot.tableScrollRoot,
+  .responsiveCards .tableRow,
+  .responsiveCards .tableGroupCell,
+  .responsiveCards .tableStateCell,
+  .headerCell,
+  .cell,
+  .tableRow > div {
+    border-color: CanvasText;
+  }
+
+  .tableContainer:focus-visible,
+  .sortableHeader:focus-visible,
+  .tableRow > [role="cell"]:focus-visible,
+  .checkbox:focus-visible,
+  .settingsIconBtn:focus-visible,
+  .pageBtn:focus-visible,
+  .menuItem:focus-visible,
+  .tokensCellWrapper:focus-visible,
+  .miniProgress:focus-visible,
+  .tooltipTrigger:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .tableRow.selected > div,
+  .tableRow.detailing > div {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .checkbox:checked,
+  .checkbox:indeterminate {
+    border-color: Highlight;
+  }
+
+  .selectionRect {
+    border-color: Highlight;
+    background: transparent;
   }
 }

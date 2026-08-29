@@ -56,7 +56,7 @@ import {
   useSidebarStore,
 } from '../state/useSidebarStore';
 import { SidebarButton } from './SidebarButton';
-import { UserMenu } from './UserMenu';
+import { AppHeaderUtilities } from './AppHeaderUtilities';
 import { SidebarHeader } from './SidebarHeader';
 import { StorybookScrollArea } from './scroll/organisms/StorybookScrollArea';
 import { useUserStore } from '../state/useUserStore';
@@ -810,13 +810,14 @@ export const RootSidebar = () => {
   };
 
   return (
-    <aside
-      ref={rootSidebarRef}
-      className={styles.rootSidebar}
-      role={isCompactViewport && !isCollapsed ? 'dialog' : undefined}
-      aria-modal={isCompactViewport && !isCollapsed ? true : undefined}
-      aria-label={isCompactViewport && !isCollapsed ? 'Главное меню' : undefined}
-    >
+    <>
+      <aside
+        ref={rootSidebarRef}
+        className={styles.rootSidebar}
+        role={isCompactViewport && !isCollapsed ? 'dialog' : undefined}
+        aria-modal={isCompactViewport && !isCollapsed ? true : undefined}
+        aria-label={isCompactViewport && !isCollapsed ? 'Главное меню' : undefined}
+      >
       {isCompactViewport && !isCollapsed && (
         <button
           type="button"
@@ -874,9 +875,6 @@ export const RootSidebar = () => {
             </ul>
           </StorybookScrollArea>
         </nav>
-        <div className={styles.sidebarFooter}>
-          <UserMenu />
-        </div>
       </div>
       <div
         className={styles.resizeHandle}
@@ -904,6 +902,8 @@ export const RootSidebar = () => {
         data-resize-intent={resizeIntent}
         data-sidebar-resize-handle="true"
       />
-    </aside>
+      </aside>
+      <AppHeaderUtilities />
+    </>
   );
 };

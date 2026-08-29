@@ -1,12 +1,6 @@
-import { useMemo } from 'react';
-import { Button, Spinner } from '@fluentui/react-components';
-import { ChevronRight20Regular } from '@fluentui/react-icons';
-import {
-  AppDataGrid,
-  AppStatusBadge,
-  type AppDataGridColumn,
-  type AppStatusTone,
-} from '../../../components/fluent';
+import { useCallback, useMemo, useRef } from 'react';
+import { AppIcon, Badge, Button, type BadgeVariant } from '../../../components';
+import { DataTable, type ColumnDef } from '../../../components/table';
 import type { AuditEventListItem } from '../api/auditApiTypes';
 import {
   CATEGORY_LABELS,
@@ -19,10 +13,10 @@ import {
 } from '../utils/auditPresentation';
 import styles from '../pages/AuditPage.module.css';
 
-const outcomeTone = (outcome: string): AppStatusTone => {
+const outcomeVariant = (outcome: string): BadgeVariant => {
   if (outcome === 'SUCCESS') return 'success';
-  if (outcome === 'FAILURE') return 'danger';
-  if (outcome === 'DENIED' || outcome === 'PARTIAL') return 'warning';
+  if (outcome === 'FAILURE' || outcome === 'TIMEOUT') return 'danger';
+  if (outcome === 'DENIED' || outcome === 'PARTIAL' || outcome === 'CANCELLED') return 'warning';
   return 'neutral';
 };
 
@@ -41,133 +35,185 @@ export const AuditEventsTable = ({
   hasMore: boolean;
   loadingMore: boolean;
 }) => {
-  const columns = useMemo<AppDataGridColumn<AuditEventListItem>[]>(() => [
+  const regionRef = useRef<HTMLDivElement>(null);
+  const eventById = useMemo(
+    () => new Map(events.map((event) => [event.eventId, event])),
+    [events],
+  );
+  const selectedIds = useMemo(
+    () => selectedEventId ? new Set([selectedEventId]) : new Set<string>(),
+    [selectedEventId],
+  );
+
+  const resolveRowTrigger = useCallback((eventId: string): HTMLElement | null => {
+    const row = Array.from(regionRef.current?.querySelectorAll<HTMLElement>('[data-table-row="true"]') ?? [])
+      .find((candidate) => candidate.dataset.rowId === eventId);
+    return row?.querySelector<HTMLElement>('[tabindex="0"]') ?? row ?? null;
+  }, []);
+
+  const openEvent = useCallback((event: AuditEventListItem) => {
+    onOpen(event, resolveRowTrigger(event.eventId) ?? regionRef.current ?? document.body);
+  }, [onOpen, resolveRowTrigger]);
+
+  const columns = useMemo<ColumnDef<AuditEventListItem>[]>(() => [
     {
-      columnId: 'occurredAt',
-      label: 'Время',
-      ariaSort: 'descending',
-      minWidth: 156,
-      idealWidth: 176,
-      renderCell: (event) => <time dateTime={event.occurredAt}>{formatLocalTime(event.occurredAt)}</time>,
+      key: 'occurredAt',
+      label: 'Время (сначала новые)',
+      width: 'minmax(156px, 176px)',
+      sortable: false,
+      visible: true,
+      order: 0,
+      render: (event) => <time dateTime={event.occurredAt}>{formatLocalTime(event.occurredAt)}</time>,
     },
     {
-      columnId: 'category',
+      key: 'category',
       label: 'Категория',
-      minWidth: 142,
-      idealWidth: 170,
-      renderCell: (event) => (
-        <AppStatusBadge tone="informative" title={event.category}>
+      width: 'minmax(142px, 170px)',
+      sortable: false,
+      visible: true,
+      order: 1,
+      render: (event) => (
+        <Badge variant="info" title={event.category}>
           {CATEGORY_LABELS[event.category] || event.category}
-        </AppStatusBadge>
+        </Badge>
       ),
     },
     {
-      columnId: 'actor',
+      key: 'actor',
       label: 'Исполнитель',
-      minWidth: 156,
-      idealWidth: 200,
-      renderCell: (event) => (
+      width: 'minmax(156px, 200px)',
+      sortable: false,
+      visible: true,
+      order: 2,
+      render: (event) => (
         <span className={styles.cellValue} title={principalLabel(event.actor)}>{principalLabel(event.actor)}</span>
       ),
     },
     {
-      columnId: 'actorType',
+      key: 'actorType',
       label: 'Тип исполнителя',
-      minWidth: 120,
-      idealWidth: 140,
-      renderCell: (event) => <span className={styles.cellValue}>{event.actor?.type || '—'}</span>,
+      width: 'minmax(120px, 140px)',
+      sortable: false,
+      visible: true,
+      order: 3,
+      render: (event) => <span className={styles.cellValue}>{event.actor?.type || '—'}</span>,
     },
     {
-      columnId: 'eventType',
+      key: 'eventType',
       label: 'Действие',
-      minWidth: 210,
-      idealWidth: 260,
-      renderCell: (event) => (
+      width: 'minmax(210px, 260px)',
+      sortable: false,
+      visible: true,
+      order: 4,
+      render: (event) => (
         <span className={styles.cellValue} title={eventTypeLabel(event.eventType)}>{eventTypeLabel(event.eventType)}</span>
       ),
     },
     {
-      columnId: 'eventCode',
+      key: 'eventCode',
       label: 'Код действия',
-      minWidth: 180,
-      idealWidth: 220,
-      renderCell: (event) => <code className={styles.cellValue} title={event.eventType}>{event.eventType}</code>,
+      width: 'minmax(180px, 220px)',
+      sortable: false,
+      visible: true,
+      order: 5,
+      render: (event) => <code className={styles.cellValue} title={event.eventType}>{event.eventType}</code>,
     },
     {
-      columnId: 'target',
+      key: 'target',
       label: 'Объект',
-      minWidth: 150,
-      idealWidth: 200,
-      renderCell: (event) => (
+      width: 'minmax(150px, 200px)',
+      sortable: false,
+      visible: true,
+      order: 6,
+      render: (event) => (
         <span className={styles.cellValue} title={targetLabel(event.target)}>{targetLabel(event.target)}</span>
       ),
     },
     {
-      columnId: 'targetId',
+      key: 'targetId',
       label: 'ID объекта',
-      minWidth: 110,
-      idealWidth: 140,
-      renderCell: (event) => (
+      width: 'minmax(110px, 140px)',
+      sortable: false,
+      visible: true,
+      order: 7,
+      render: (event) => (
         <code className={styles.cellValue} title={event.target?.id || undefined}>{shortId(event.target?.id)}</code>
       ),
     },
     {
-      columnId: 'outcome',
+      key: 'outcome',
       label: 'Результат',
-      minWidth: 116,
-      idealWidth: 132,
-      renderCell: (event) => (
-        <AppStatusBadge tone={outcomeTone(event.outcome)} title={event.outcome}>
+      width: 'minmax(116px, 132px)',
+      sortable: false,
+      visible: true,
+      order: 8,
+      render: (event) => (
+        <Badge variant={outcomeVariant(event.outcome)} title={event.outcome}>
           {OUTCOME_LABELS[event.outcome] || event.outcome}
-        </AppStatusBadge>
+        </Badge>
       ),
     },
     {
-      columnId: 'context',
+      key: 'context',
       label: 'Контекст',
-      minWidth: 110,
-      idealWidth: 140,
-      renderCell: (event) => (
+      width: 'minmax(110px, 140px)',
+      sortable: false,
+      visible: true,
+      order: 9,
+      render: (event) => (
         <code title={event.scope.projectId || event.correlation.runId || undefined}>
           {shortId(event.scope.projectId || event.correlation.runId || event.correlation.requestId)}
         </code>
       ),
     },
     {
-      columnId: 'details',
-      label: <span className={styles.srOnly}>Детали</span>,
-      minWidth: 52,
-      idealWidth: 52,
-      renderCell: (event) => (
+      key: 'details',
+      label: 'Детали',
+      width: '52px',
+      sortable: false,
+      visible: true,
+      order: 10,
+      stretch: false,
+      render: () => (
         <span className={styles.rowChevron} aria-hidden="true">
-          <ChevronRight20Regular />
+          <AppIcon name="chevron-right" size={20} />
         </span>
       ),
     },
-  ], [onOpen]);
+  ], []);
 
   return (
-    <div className={styles.tableRegion}>
-      <AppDataGrid
+    <div
+      ref={regionRef}
+      className={styles.tableRegion}
+      onClickCapture={(event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest('button, a, input, select, textarea')) return;
+        const row = target.closest<HTMLElement>('[data-table-row="true"]');
+        const rowEvent = row?.dataset.rowId ? eventById.get(row.dataset.rowId) : undefined;
+        if (!row || !rowEvent) return;
+        event.stopPropagation();
+        onOpen(rowEvent, row.querySelector<HTMLElement>('[tabindex="0"]') ?? row);
+      }}
+    >
+      <DataTable
         className={styles.auditGrid}
-        items={events}
+        data={events}
         columns={columns}
-        getRowId={(event) => event.eventId}
+        getItemId={(event) => event.eventId}
         getRowLabel={(event) => `${eventTypeLabel(event.eventType)}, ${formatLocalTime(event.occurredAt)}`}
-        getRowProps={(event) => ({
-          'data-event-id': event.eventId,
-          'aria-current': event.eventId === selectedEventId ? 'true' : undefined,
-          className: event.eventId === selectedEventId ? styles.auditGridRowSelected : undefined,
-        })}
-        onRowClick={onOpen}
+        onRowClick={openEvent}
+        selectedIds={selectedIds}
         ariaLabel="События аудита в порядке от новых к старым"
+        pagination={false}
         responsiveCards
+        routeVerticalWheelToAncestor
       />
       {hasMore && (
         <div className={styles.loadMoreRow}>
           <Button
-            appearance="secondary"
-            icon={loadingMore ? <Spinner size="tiny" /> : undefined}
+            variant="secondary"
+            loading={loadingMore}
             onClick={onLoadMore}
             disabled={loadingMore}
           >

@@ -9,7 +9,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .columnHeaders > div {
@@ -20,18 +20,18 @@
 
 .columnHeaders span,
 .layerTag {
-  color: var(--colorNeutralForeground3);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
 }
 
 .columnHeaders strong {
-  color: var(--colorNeutralForeground1);
-  font-size: var(--fontSizeBase200);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
-.columnHeaders > div[data-layer='fluent'] span {
-  color: var(--colorBrandForeground1);
+.columnHeaders > div[data-contract='composed'] span {
+  color: hsl(var(--primary));
 }
 
 .comparisonRow {
@@ -49,21 +49,21 @@
 .rowIntro h3,
 .cardHeader h4 {
   margin: 0;
-  color: var(--colorNeutralForeground1);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-weight: var(--font-weight-semibold);
 }
 
 .rowIntro h3 {
-  font-size: var(--fontSizeBase300);
-  line-height: var(--lineHeightBase300);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .rowIntro p,
 .cardHeader p {
   margin: 4px 0 0;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase300);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .comparisonCard {
@@ -73,9 +73,9 @@
   gap: 10px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusMedium);
-  background: var(--colorNeutralBackground1);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
 }
 
 .cardHeader {
@@ -91,27 +91,27 @@
 }
 
 .cardHeader h4 {
-  font-size: var(--fontSizeBase200);
+  font-size: var(--font-size-sm);
 }
 
 .layerTag {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  background: var(--colorNeutralBackground2);
+  background: hsl(var(--muted));
   white-space: nowrap;
 }
 
-.comparisonCard[data-layer='fluent'] .layerTag {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground1);
+.comparisonCard[data-contract='composed'] .layerTag {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
 }
 
 .sourcePath {
   overflow-wrap: anywhere;
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
-  font-size: var(--fontSizeBase100);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
 }
 
 .samples {
@@ -120,14 +120,6 @@
   gap: 10px;
   min-width: 0;
   padding-top: 2px;
-}
-
-.samples :global(.fui-Field),
-.samples :global(.fui-Input),
-.samples :global(.fui-SearchBox) {
-  box-sizing: border-box;
-  min-width: 0;
-  width: 100%;
 }
 
 .samples :global(input),
@@ -159,7 +151,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .headerMap > div {
@@ -169,17 +161,17 @@
 }
 
 .headerMap strong {
-  color: var(--colorNeutralForeground1);
-  font-size: var(--fontSizeBase200);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .headerMap span,
 .patternNote,
 .collapseCopy {
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase100);
-  line-height: var(--lineHeightBase200);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .patternNote,
@@ -188,15 +180,15 @@
 }
 
 .patternNote code {
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
   font-size: inherit;
 }
 
 .selectionOutput {
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase100);
-  line-height: var(--lineHeightBase200);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 @media (max-width: 1199px) {

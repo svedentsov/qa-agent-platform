@@ -40,9 +40,10 @@ class ResizeObserverMock {
 }
 
 const getNavigationItem = (title: string) => {
-  const item = screen.getByText(title).closest('[role="button"]');
-  expect(item).not.toBeNull();
-  return item as HTMLElement;
+  const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return screen.getByRole('button', {
+    name: new RegExp(`^${escapedTitle}(?:\\.|$)`),
+  });
 };
 
 const makePage = (overrides: Partial<UnifiedItem>): UnifiedItem => ({

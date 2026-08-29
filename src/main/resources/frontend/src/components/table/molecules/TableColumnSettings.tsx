@@ -6,67 +6,58 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import type { DragEndEvent, Modifier } from '@dnd-kit/core';
-import {
-  sortableKeyboardCoordinates,
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, LockKeyhole, RotateCcw, X } from 'lucide-react';
 import type { ColumnDef, TableColumnSettingsProps } from '../types';
 import styles from '../styles/Table.module.css';
 
 const NON_CONFIGURABLE_COLUMN_KEYS = new Set(['checkbox', 'actions']);
-const restrictToVerticalAxis: Modifier = ({ transform }) => ({
-  ...transform,
-  x: 0,
-});
-const COLUMN_SORT_MODIFIERS: Modifier[] = [restrictToVerticalAxis];
 
 interface SortableColumnItemProps<T> {
   column: ColumnDef<T>;
   canReorder: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  isDragging: boolean;
   onToggleVisibility: (key: string) => void;
+  onMove: (key: string, direction: 'up' | 'down') => void;
+  onDragStart: (event: React.DragEvent<HTMLButtonElement>) => void;
+  onDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
+  onDrop: (event: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd: () => void;
 }
 
 const SortableColumnItem = <T,>({
   column,
   canReorder,
+  canMoveUp,
+  canMoveDown,
+  isDragging,
   onToggleVisibility,
+  onMove,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: SortableColumnItemProps<T>) => {
-  const {
-    attributes,
-    isDragging,
-    listeners,
-    setActivatorNodeRef,
-    setNodeRef,
-    transform,
-    transition,
-  } = useSortable({ id: column.key, disabled: !canReorder });
-
-  const itemStyle: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
   const isHideable = column.hideable !== false;
+  const settingsLabel = column.settingsLabel ?? column.label;
+
+  const handleReorderKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!canReorder) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const direction = event.key === 'ArrowUp' ? 'up' : 'down';
+    if ((direction === 'up' && !canMoveUp) || (direction === 'down' && !canMoveDown)) return;
+    event.preventDefault();
+    onMove(column.key, direction);
+  };
 
   return (
     <div
-      ref={setNodeRef}
       className={`${styles.columnVisibilityItem} ${isDragging ? styles.columnVisibilityItemDragging : ''}`}
-      style={itemStyle}
+      data-column-key={column.key}
+      onDragOver={canReorder ? onDragOver : undefined}
+      onDrop={canReorder ? onDrop : undefined}
     >
       <label
         className={`${styles.columnVisibilityLabel} ${!isHideable ? styles.columnVisibilityLabelLocked : ''}`}
@@ -79,19 +70,21 @@ const SortableColumnItem = <T,>({
           disabled={!isHideable}
           onChange={() => onToggleVisibility(column.key)}
         />
-        <span className={styles.columnVisibilityName}>{column.label}</span>
+        <span className={styles.columnVisibilityName}>{settingsLabel}</span>
         {!isHideable && <LockKeyhole size={14} aria-hidden="true" />}
       </label>
 
       <button
-        ref={setActivatorNodeRef}
         type="button"
         className={styles.columnDragHandle}
         disabled={!canReorder}
-        title="Перетащить для изменения порядка"
-        {...listeners}
-        {...attributes}
-        aria-label={`Изменить порядок колонки «${column.label}»`}
+        draggable={canReorder || undefined}
+        title="Перетащите или используйте стрелки вверх и вниз"
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        aria-label={`Изменить порядок колонки «${settingsLabel}»`}
+        onDragStart={canReorder ? onDragStart : undefined}
+        onDragEnd={canReorder ? onDragEnd : undefined}
+        onKeyDown={handleReorderKeyDown}
       >
         <GripVertical size={16} aria-hidden="true" />
       </button>
@@ -113,10 +106,7 @@ export const TableColumnSettings = <T,>({
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const [draggedColumnKey, setDraggedColumnKey] = useState<string | null>(null);
 
   const sortedColumns = useMemo(
     () => [...columns].sort((left, right) => left.order - right.order),
@@ -178,20 +168,24 @@ export const TableColumnSettings = <T,>({
     hiddenHideableColumns.forEach(column => onToggleVisibility(column.key));
   }, [hiddenHideableColumns, onToggleVisibility]);
 
-  const handleDragEnd = useCallback((event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-
-    const activeIndex = sortedColumns.findIndex(column => column.key === active.id);
-    const overIndex = sortedColumns.findIndex(column => column.key === over.id);
+  const moveColumnTo = useCallback((activeKey: string, overKey: string) => {
+    const activeIndex = sortedColumns.findIndex(column => column.key === activeKey);
+    const overIndex = sortedColumns.findIndex(column => column.key === overKey);
     if (activeIndex === -1 || overIndex === -1) return;
 
     const direction = activeIndex < overIndex ? 'down' : 'up';
     const moveCount = Math.abs(activeIndex - overIndex);
     for (let index = 0; index < moveCount; index += 1) {
-      onMoveColumn(String(active.id), direction);
+      onMoveColumn(activeKey, direction);
     }
   }, [onMoveColumn, sortedColumns]);
+
+  const handleDrop = useCallback((overKey: string) => (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const activeKey = draggedColumnKey || event.dataTransfer.getData('text/plain');
+    if (activeKey && activeKey !== overKey) moveColumnTo(activeKey, overKey);
+    setDraggedColumnKey(null);
+  }, [draggedColumnKey, moveColumnTo]);
 
   const drawer = isOpen ? (
     <aside
@@ -228,7 +222,7 @@ export const TableColumnSettings = <T,>({
             onClick={onReset}
             aria-label="Восстановить по умолчанию"
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw size={16} aria-hidden="true" />
             <span>По умолчанию</span>
           </button>
           <button
@@ -244,28 +238,33 @@ export const TableColumnSettings = <T,>({
       </header>
 
       <div className={styles.columnSettingsScrollArea}>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={COLUMN_SORT_MODIFIERS}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={configurableColumns.map(column => column.key)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className={styles.columnVisibilityList}>
-              {configurableColumns.map(column => (
+        <div className={styles.columnVisibilityList}>
+              {configurableColumns.map((column, index) => (
                 <SortableColumnItem
                   key={column.key}
                   column={column}
                   canReorder={configurableColumns.length > 1}
+                  canMoveUp={index > 0}
+                  canMoveDown={index < configurableColumns.length - 1}
+                  isDragging={draggedColumnKey === column.key}
                   onToggleVisibility={onToggleVisibility}
+                  onMove={onMoveColumn}
+                  onDragStart={(event) => {
+                    setDraggedColumnKey(column.key);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', column.key);
+                  }}
+                  onDragOver={(event) => {
+                    if (draggedColumnKey && draggedColumnKey !== column.key) {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                    }
+                  }}
+                  onDrop={handleDrop(column.key)}
+                  onDragEnd={() => setDraggedColumnKey(null)}
                 />
               ))}
-            </div>
-          </SortableContext>
-        </DndContext>
+        </div>
       </div>
     </aside>
   ) : null;

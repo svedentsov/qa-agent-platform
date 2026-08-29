@@ -1,7 +1,10 @@
 import React, { ReactNode } from 'react';
-import { ListTree } from 'lucide-react';
+import { ListTree, Rows3 } from 'lucide-react';
 import { TableToolbarButton } from '../atoms';
 import styles from './DataTableToolbar.module.css';
+
+export type DataTableToolbarLayout = 'default' | 'table';
+export type DataTableToolbarGroupingIcon = 'tree' | 'rows';
 
 export interface DataTableToolbarGroupingControl {
     enabled: boolean;
@@ -9,15 +12,25 @@ export interface DataTableToolbarGroupingControl {
     label?: string;
     /** Показывать компактную кнопку только с иконкой. */
     iconOnly?: boolean;
+    icon?: DataTableToolbarGroupingIcon;
+    enableTooltip?: string;
+    disableTooltip?: string;
 }
 
 export interface DataTableToolbarProps {
     /** Левая часть панели (кнопки массовых действий, фильтры) */
     left?: ReactNode;
-    /** Правая часть панели (переключатели вида, поиск, доп. действия) */
+    /** Настройка сортировки в правой группе панели. */
+    sorting?: ReactNode;
+    /** Настройка фильтрации в левой группе панели. */
+    filtering?: ReactNode;
+    /** Правая часть панели (переключатели вида и дополнительные действия) */
     right?: ReactNode;
-    /** Управляемая кнопка включения/выключения группировки строк. */
-    grouping?: DataTableToolbarGroupingControl;
+    /** Управляемые кнопки включения/выключения режимов группировки. */
+    grouping?: DataTableToolbarGroupingControl
+        | DataTableToolbarGroupingControl[];
+    /** Общая раскладка панели; table предназначена для панели внутри таблицы. */
+    layout?: DataTableToolbarLayout;
     /** Показывать ли панель (условие для рендера) */
     visible?: boolean;
     /** Дополнительный класс для контейнера */
@@ -53,8 +66,11 @@ export interface DataTableToolbarProps {
  */
 export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
     left,
+    sorting,
+    filtering,
     right,
     grouping,
+    layout = 'default',
     visible = true,
     className = '',
     marginBottom,
@@ -67,32 +83,63 @@ export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
         ? { marginBottom: typeof marginBottom === 'number' ? `${marginBottom}rem` : marginBottom }
         : undefined;
 
+    const groupingControls = grouping == null
+        ? []
+        : Array.isArray(grouping) ? grouping : [grouping];
+    const hasPrimaryControls = Boolean(left || filtering);
+    const hasTrailingActions = Boolean(
+        sorting || right || groupingControls.length > 0,
+    );
+
     return (
         <div 
-            className={`${styles.toolbar} ${className}`} 
+            className={`${styles.toolbar} ${
+                layout === 'table' ? styles.tableLayout : ''
+            } ${className}`}
+            data-table-toolbar="true"
+            data-table-toolbar-layout={layout}
             style={containerStyle}
         >
-            {left && <div className={styles.left}>{left}</div>}
-            {(right || grouping) && (
-                <div className={styles.right}>
-                    {grouping && (
-                        <TableToolbarButton
-                            type="button"
-                            icon={<ListTree size={16} aria-hidden="true" />}
-                            iconOnly={grouping.iconOnly ?? false}
-                            variant={grouping.enabled ? 'primary' : 'default'}
-                            tooltip={grouping.enabled
-                                ? 'Отключить группировку строк'
-                                : 'Включить группировку строк'}
-                            aria-label={`${grouping.label ?? 'Группировка'}: ${
-                                grouping.enabled ? 'включена' : 'выключена'
-                            }`}
-                            aria-pressed={grouping.enabled}
-                            onClick={() => grouping.onChange(!grouping.enabled)}
-                        >
-                            {grouping.label ?? 'Группировка'}
-                        </TableToolbarButton>
-                    )}
+            {hasPrimaryControls && (
+                <div
+                    className={styles.left}
+                    data-table-toolbar-primary-controls="true"
+                >
+                    {left}
+                    {filtering}
+                </div>
+            )}
+            {hasTrailingActions && (
+                <div
+                    className={styles.right}
+                    data-table-toolbar-actions="true"
+                >
+                    {sorting}
+                    {groupingControls.map((control, index) => {
+                        const label = control.label ?? 'Группировка';
+                        const Icon = control.icon === 'rows' ? Rows3 : ListTree;
+                        return (
+                            <TableToolbarButton
+                                key={`${label}-${index}`}
+                                type="button"
+                                icon={<Icon size={16} aria-hidden="true" />}
+                                iconOnly={control.iconOnly ?? false}
+                                variant={control.enabled ? 'primary' : 'default'}
+                                tooltip={control.enabled
+                                    ? control.disableTooltip
+                                        ?? 'Отключить группировку строк'
+                                    : control.enableTooltip
+                                        ?? 'Включить группировку строк'}
+                                aria-label={`${label}: ${
+                                    control.enabled ? 'включена' : 'выключена'
+                                }`}
+                                aria-pressed={control.enabled}
+                                onClick={() => control.onChange(!control.enabled)}
+                            >
+                                {label}
+                            </TableToolbarButton>
+                        );
+                    })}
                     {right}
                 </div>
             )}

@@ -53,7 +53,7 @@ describe('AgentRunsTable', () => {
     const rowsInitially = screen.getAllByRole('row');
     expect(rowsInitially[1].textContent ?? '').toContain('Beta Agent');
 
-    await user.click(screen.getByRole('columnheader', { name: /Агент/ }));
+    await user.click(screen.getByRole('button', { name: /Агент/ }));
 
     const rowsAfterSortAsc = screen.getAllByRole('row');
     expect(rowsAfterSortAsc[1].textContent ?? '').toContain('Alpha Agent');
@@ -125,7 +125,7 @@ describe('AgentRunsTable', () => {
       />
     );
 
-    await user.click(screen.getByRole('columnheader', { name: /Модель/ }));
+    await user.click(screen.getByRole('button', { name: /Модель/ }));
 
     const modelHeader = screen.getByRole('columnheader', { name: /Модель/ });
     expect(modelHeader.getAttribute('aria-sort')).toBe('ascending');
@@ -149,6 +149,6 @@ describe('AgentRunsTable', () => {
 
     const row = screen.getAllByRole('row')[1];
     expect(row.textContent).toContain('Группа не указана');
-    expect(screen.getAllByRole('gridcell')[2].textContent).toBe('-');
+    expect(screen.getAllByRole('cell')[2].textContent).toBe('-');
   });
 });

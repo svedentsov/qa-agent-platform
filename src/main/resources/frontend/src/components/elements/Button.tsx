@@ -2,11 +2,16 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'destructive' | 'success' | 'ghost' | 'outline' | 'link' | 'black';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-ghost' | 'destructive' | 'success' | 'ghost' | 'outline' | 'link' | 'black';
 export type ButtonSize = 'small' | 'medium' | 'large';
 export type ButtonAppearance = 'primary' | 'secondary' | 'subtle' | 'transparent';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Явное исключение из глобального 32px-контракта для составных touch-target элементов. */
+  'data-button-height'?: '32' | 'auto';
+  /** Рендерить кнопку как нативную ссылку для переходов (включая middle/Ctrl/Shift click). */
+  as?: 'button' | 'a';
+  href?: string;
   /** Вариант кнопки */
   variant?: ButtonVariant;
   /** Совместимый алиас для постепенного перехода со старых кнопок на общий компонент. */
@@ -34,7 +39,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  * <Button variant="outline" icon={<Icon />}>Кнопка с иконкой</Button>
  * <Button variant="ghost" iconOnly icon={<Icon />} />
  */
-export const Button: React.FC<ButtonProps> = ({
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   children,
   variant,
   appearance,
@@ -44,10 +49,14 @@ export const Button: React.FC<ButtonProps> = ({
   iconPosition = 'left',
   fullWidth = false,
   iconOnly = false,
+  as = 'button',
+  href,
   disabled,
+  onClick,
   className = '',
+  'data-button-height': dataButtonHeight = '32',
   ...props
-}) => {
+}, ref) => {
   const resolvedVariant: ButtonVariant = variant ?? ({
     primary: 'primary',
     secondary: 'secondary',
@@ -62,6 +71,7 @@ export const Button: React.FC<ButtonProps> = ({
     primary: styles.buttonPrimary,
     secondary: styles.buttonSecondary,
     danger: styles.buttonDanger,
+    'danger-ghost': styles.buttonDangerGhost,
     destructive: styles.buttonDanger,
     success: styles.buttonSuccess,
     ghost: styles.buttonGhost,
@@ -77,8 +87,13 @@ export const Button: React.FC<ButtonProps> = ({
     large: styles.buttonLarge,
   };
 
-  // Карта размеров иконок
-  const iconSize = size === 'small' ? 14 : size === 'large' ? 20 : 16;
+  // Размер самой кнопки не меняет общий визуальный размер её иконки.
+  const iconSize = 16;
+  const iconGraphic = icon ? (
+    <span className={styles.iconGraphic} aria-hidden="true">
+      {icon}
+    </span>
+  ) : null;
 
   // Формируем имя класса
   const classNames = [
@@ -91,25 +106,64 @@ export const Button: React.FC<ButtonProps> = ({
     className,
   ].filter(Boolean).join(' ');
 
+  const idleContent = (
+    <>
+      {iconGraphic && resolvedIconPosition === 'left' && !iconOnly && iconGraphic}
+      {iconGraphic && iconOnly && iconGraphic}
+      {!iconOnly && children}
+      {iconGraphic && resolvedIconPosition === 'right' && !iconOnly && iconGraphic}
+    </>
+  );
+  const content = loading ? (
+    <>
+      <span className={styles.loadingContent} aria-hidden="true">{idleContent}</span>
+      <Loader2 className={styles.spinner} size={iconSize} aria-hidden="true" focusable="false" />
+      {!iconOnly && <span className={styles.visuallyHidden}>{children}</span>}
+    </>
+  ) : idleContent;
+
+  if (as === 'a') {
+    const anchorProps = props as unknown as Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'onClick'>;
+    return (
+      <a
+        {...anchorProps}
+        ref={ref as unknown as React.Ref<HTMLAnchorElement>}
+        className={classNames}
+        href={href}
+        aria-busy={loading || undefined}
+        aria-disabled={disabled || loading || undefined}
+        data-button-height={dataButtonHeight}
+        data-button-width={iconOnly ? 'auto' : undefined}
+        tabIndex={disabled || loading ? -1 : anchorProps.tabIndex}
+        onClick={(event) => {
+          if (disabled || loading) {
+            event.preventDefault();
+            return;
+          }
+          (onClick as unknown as React.MouseEventHandler<HTMLAnchorElement> | undefined)?.(event);
+        }}
+      >
+        {content}
+      </a>
+    );
+  }
+
   return (
     <button
+      {...props}
+      ref={ref}
       className={classNames}
       disabled={disabled || loading}
-      aria-busy={loading}
-      {...props}
+      aria-busy={loading || undefined}
+      data-button-height={dataButtonHeight}
+      data-button-width={iconOnly ? 'auto' : undefined}
+      onClick={onClick}
     >
-      {loading ? (
-        <Loader2 className={styles.spinner} size={iconSize} />
-      ) : (
-        <>
-          {icon && resolvedIconPosition === 'left' && !iconOnly && icon}
-          {icon && iconOnly && icon}
-          {!iconOnly && children}
-          {!loading && icon && resolvedIconPosition === 'right' && !iconOnly && icon}
-        </>
-      )}
+      {content}
     </button>
   );
-};
+});
+
+Button.displayName = 'Button';
 
 export default Button;

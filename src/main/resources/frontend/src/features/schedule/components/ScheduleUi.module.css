@@ -1,0 +1,61 @@
+.filterBar {
+    display: flex;
+    min-width: 0;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.filterContent {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.filterContent > * {
+    min-width: min(100%, 150px);
+    flex: 0 1 190px;
+}
+
+.filterActions,
+.filterMeta,
+.pageStateAction {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.filterMeta {
+    flex-basis: 100%;
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+}
+
+.pageState,
+.tableEmptyState {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: 12px;
+}
+
+@media (max-width: 767px) {
+    .filterBar,
+    .filterContent {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .filterContent > * {
+        width: 100%;
+        flex-basis: auto;
+    }
+
+    .filterActions,
+    .filterActions > * {
+        width: 100%;
+    }
+}

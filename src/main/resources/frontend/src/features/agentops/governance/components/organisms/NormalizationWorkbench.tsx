@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 import React from 'react';
 import {
   AlertTriangle,
@@ -17,7 +18,7 @@ import {
   NormalizationWorkbenchResponse,
   NormalizationWorkbenchSimulationResponse,
 } from '../../types';
-import { Button, Input, Label, Select, Slider } from '@fluentui/react-components';
+import { Button, Input, Label, Select, Slider } from '../GovernanceControls';
 
 interface NormalizationWorkbenchProps {
   workbench?: NormalizationWorkbenchResponse | null;
@@ -212,7 +213,7 @@ const Histogram: React.FC<{ distribution: NormalizationDistribution }> = ({ dist
         distribution.bins.map((bin, index) => (
           <span
             key={`${distribution.metricCode}-${index}`}
-            style={{ height: `${Math.max(8, (bin.count / maxCount) * 100)}%` }}
+            className={cspClassName({ height: `${Math.max(8, (bin.count / maxCount) * 100)}%` })}
             title={`${formatNumber(bin.start)} - ${formatNumber(bin.end)}: ${bin.count}`}
           />
         ))

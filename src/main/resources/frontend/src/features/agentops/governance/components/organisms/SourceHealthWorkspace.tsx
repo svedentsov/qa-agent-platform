@@ -17,7 +17,7 @@ import {
 } from '../../sourceHealthLabels';
 import { canonicalDomainCode, canonicalDomainCodes } from '../../utils/metricDomains';
 import styles from '../../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../GovernanceControls';
 
 interface SourceHealthWorkspaceProps {
   data?: SourceHealthResponse;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { cspClassName } from '../../security/cspDynamicStyles';
 import styles from './Heading.module.css';
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -74,8 +75,7 @@ export const Heading: React.FC<HeadingProps> = ({
 
   return (
     <Tag
-      className={classNames}
-      style={style}
+      className={cspClassName(style, classNames)}
       id={id}
       onClick={onClick}
     >

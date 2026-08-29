@@ -1,0 +1,36 @@
+.group {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 8px;
+  z-index: 3;
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 3px 8px -5px hsl(var(--foreground) / 0.22),
+    0 1px 3px hsl(var(--foreground) / 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .group {
+    border-color: ButtonBorder;
+    background: Canvas;
+    box-shadow: none;
+  }
+}

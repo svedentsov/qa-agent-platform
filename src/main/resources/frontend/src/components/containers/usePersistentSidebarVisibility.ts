@@ -57,6 +57,26 @@ export const usePersistentSidebarVisibility = (
     setIsVisibleState(readVisibility(storageKey, defaultVisible));
   }, [defaultVisible, storageKey]);
 
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== storageKey) {
+        return;
+      }
+      if (event.newValue === 'true') {
+        setIsVisibleState(true);
+        return;
+      }
+      if (event.newValue === 'false') {
+        setIsVisibleState(false);
+        return;
+      }
+      setIsVisibleState(defaultVisible);
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [defaultVisible, storageKey]);
+
   const setIsVisible = useCallback<Dispatch<SetStateAction<boolean>>>((nextValue) => {
     setIsVisibleState((currentValue) => {
       const resolvedValue = typeof nextValue === 'function'

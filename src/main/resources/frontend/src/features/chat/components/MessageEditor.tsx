@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, FC } from 'react';
 import { useClickOutside } from '../../../hooks/useClickOutside';
+import { CHAT_QUERY_LIMIT } from '../hooks/chatInputTypes';
 import styles from './ChatMessage.module.css';
 
 export interface MessageEditorProps {
@@ -18,6 +19,9 @@ export const MessageEditor: FC<MessageEditorProps> = ({
   const [editText, setEditText] = useState(initialText);
   const editorRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const normalizedEditText = editText.trim();
+  const isOverLimit = normalizedEditText.length > CHAT_QUERY_LIMIT;
+  const showCharacterCount = normalizedEditText.length > CHAT_QUERY_LIMIT * 0.8;
 
   useClickOutside(editorRef, onCancel);
 
@@ -32,8 +36,9 @@ export const MessageEditor: FC<MessageEditorProps> = ({
   }, []);
 
   const handleSave = () => {
-    if (editText.trim() && editText.trim() !== initialText.trim()) {
-      onSave(editText.trim());
+    if (isOverLimit) return;
+    if (normalizedEditText && normalizedEditText !== initialText.trim()) {
+      onSave(normalizedEditText);
     } else {
       onCancel();
     }
@@ -66,10 +71,22 @@ export const MessageEditor: FC<MessageEditorProps> = ({
                 onInput={handleTextareaInput}
                 className={styles.editTextarea}
                 aria-label="Редактирование сообщения"
+                aria-invalid={isOverLimit}
+                aria-describedby={showCharacterCount ? 'chat-message-edit-character-count' : undefined}
             />
         </div>
         <div className={styles.editActions}>
-            <button onClick={handleSave} className={styles.saveButton}>{saveButtonText}</button>
+            {showCharacterCount && (
+              <span
+                id="chat-message-edit-character-count"
+                role="status"
+                aria-live="polite"
+                className={`${styles.editCharacterCounter} ${isOverLimit ? styles.editCharacterCounterError : ''}`}
+              >
+                {normalizedEditText.length.toLocaleString('ru-RU')} / {CHAT_QUERY_LIMIT.toLocaleString('ru-RU')}
+              </span>
+            )}
+            <button onClick={handleSave} className={styles.saveButton} disabled={isOverLimit}>{saveButtonText}</button>
             <button onClick={onCancel} className={styles.cancelButton}>Отмена</button>
         </div>
     </div>

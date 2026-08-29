@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../components';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import {
   CheckCircle2,
   RefreshCcw,
@@ -273,7 +274,7 @@ export const RecommendationRail: React.FC<{
       <div className={styles.confidenceBox}>
         <span>Уверенность рекомендации</span>
         <strong>{confidenceLevel || emptyText}</strong>
-        <i style={{ width: `${Math.max(4, Math.min(100, (confidenceScore || 0) * 100))}%` }} />
+        <i className={cspClassName({ width: `${Math.max(4, Math.min(100, (confidenceScore || 0) * 100))}%` })} />
         <small>{confidenceScore == null ? emptyText : `${Math.round(confidenceScore * 100)}%`}</small>
       </div>
     </div>

@@ -1,11 +1,19 @@
-import React, { useState, useCallback, useRef, useLayoutEffect, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useLayoutEffect, useMemo, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from '../styles/Table.module.css';
 
-export type EnrichmentStatus = 'idle' | 'queued' | 'processing' | 'completed' | 'failed';
+export type EnrichmentStatus =
+  | 'idle'
+  | 'queued'
+  | 'processing'
+  | 'paused'
+  | 'completed'
+  | 'failed';
 
 export interface MiniProgressProps {
   value: number; // 0-100
+  ariaLabel?: string;
   showValue?: boolean;
   className?: string;
   status?: EnrichmentStatus;
@@ -18,6 +26,8 @@ export interface MiniProgressProps {
   showStatusText?: boolean;
   /** Кастомный текст статуса */
   statusText?: string;
+  /** Кастомное содержимое подсказки */
+  tooltipContent?: React.ReactNode;
   /** Отключить анимацию перехода (для мгновенного сброса в 0) */
   noTransition?: boolean;
 }
@@ -42,6 +52,7 @@ function formatRemainingTime(ms: number): string {
 
 export const MiniProgress: React.FC<MiniProgressProps> = ({
   value,
+  ariaLabel,
   showValue = false,
   className = '',
   status = 'idle',
@@ -50,6 +61,7 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
   remainingTime,
   showStatusText = false,
   statusText,
+  tooltipContent,
   noTransition = false,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
@@ -57,6 +69,7 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const tooltipRoot = document.getElementById('tooltip-root');
+  const tooltipId = useId();
   
   // Внутренняя анимация прогресса для плавного перехода
   const [animatedValue, setAnimatedValue] = useState(value);
@@ -114,6 +127,7 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
   }, [value, noTransition, animatedValue]);
   
   const clampedValue = Math.min(100, Math.max(0, animatedValue));
+  const displayedValue = Math.round(clampedValue);
   
   // Определяем классы для прогресс-бара
   const progressClasses = useMemo(() => {
@@ -135,6 +149,8 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
     
     if (status === 'completed') {
       classes.push(styles.progressCompleted);
+    } else if (status === 'paused') {
+      classes.push(styles.progressPaused);
     } else if (status === 'failed') {
       classes.push(styles.progressFailed);
     }
@@ -155,6 +171,8 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
           return `Генерация... ${formatRemainingTime(remainingTime)}`;
         }
         return 'Генерация...';
+      case 'paused':
+        return 'На паузе';
       case 'completed':
         return 'Готово';
       case 'failed':
@@ -206,12 +224,12 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
   }, [showTooltip, calculatePosition]);
 
   // Контент тултипа
-  const tooltipContent = (
+  const renderedTooltipContent = (
     <div className={styles.progressTooltipContent}>
-      {indeterminate ? (
-        <span>{displayStatusText || 'Обработка...'}</span>
-      ) : (
-        <span>Прогресс: {Math.round(clampedValue)}%</span>
+      {tooltipContent ?? (
+        indeterminate
+          ? <span>{displayStatusText || 'Обработка...'}</span>
+          : <span>Прогресс: {Math.round(clampedValue)}%</span>
       )}
       {remainingTime && remainingTime > 1000 && status === 'processing' && (
         <span className={styles.progressTooltipTime}>
@@ -228,14 +246,25 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
       data-table-cell-tooltip-owner="true"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocus={handleMouseEnter}
+      onBlur={handleMouseLeave}
+      tabIndex={0}
+      role="progressbar"
+      aria-label={ariaLabel ?? (displayStatusText || 'Прогресс обработки')}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={indeterminate ? undefined : displayedValue}
+      aria-describedby={showTooltip && tooltipRoot ? tooltipId : undefined}
     >
       <div className={styles.miniProgressBar}>
         {indeterminate ? (
           <div className={progressClasses} />
         ) : (
           <div
-            className={progressClasses}
-            style={{ width: `${clampedValue}%` }}
+            className={cspClassName(
+              { width: `${displayedValue}%` },
+              progressClasses,
+            )}
           />
         )}
       </div>
@@ -245,17 +274,20 @@ export const MiniProgress: React.FC<MiniProgressProps> = ({
       )}
       
       {showValue && !indeterminate && (
-        <span className={styles.passRateValue}>{clampedValue}%</span>
+        <span className={styles.passRateValue}>{displayedValue}%</span>
       )}
       
       {tooltipRoot && createPortal(
         <div
+          id={tooltipId}
           ref={tooltipRef}
-          className={`${styles.progressTooltipPortal} ${showTooltip ? styles.visible : ''}`}
-          style={{ top: tooltipPos.top, left: tooltipPos.left }}
+          className={cspClassName(
+            { top: tooltipPos.top, left: tooltipPos.left },
+            `${styles.progressTooltipPortal} ${showTooltip ? styles.visible : ''}`,
+          )}
           role="tooltip"
         >
-          {tooltipContent}
+          {renderedTooltipContent}
         </div>,
         tooltipRoot
       )}

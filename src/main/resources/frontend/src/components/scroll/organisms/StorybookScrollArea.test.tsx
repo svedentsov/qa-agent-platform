@@ -8,27 +8,27 @@ describe('StorybookScrollArea', () => {
     cleanup();
   });
 
-  it('renders the same vertical scrollbar used by the main sidebar', () => {
+  it('renders the shared narrow native scrollbar used by the main sidebar', () => {
     const { container } = render(
       <StorybookScrollArea>
         <div>Content</div>
       </StorybookScrollArea>,
     );
 
-    expect(
-      container.querySelector('[data-storybook-scroll-area="true"]')?.getAttribute('data-scrollbar-orientation'),
-    ).toBe('vertical');
+    const root = container.querySelector('[data-storybook-scroll-area="true"]');
+    expect(root?.getAttribute('data-scrollbar-orientation')).toBe('vertical');
+    expect(root?.firstElementChild?.getAttribute('data-native-scrollbar-appearance')).toBe('compact');
   });
 
-  it('can add a matching horizontal scrollbar for wide tables', () => {
+  it('can expose the matching native horizontal scrollbar for wide tables', () => {
     const { container } = render(
       <StorybookScrollArea showHorizontalScrollbar>
         <div>Content</div>
       </StorybookScrollArea>,
     );
 
-    expect(
-      container.querySelector('[data-storybook-scroll-area="true"]')?.getAttribute('data-scrollbar-orientation'),
-    ).toBe('both');
+    const root = container.querySelector('[data-storybook-scroll-area="true"]');
+    expect(root?.getAttribute('data-scrollbar-orientation')).toBe('both');
+    expect(root?.firstElementChild?.getAttribute('data-native-scrollbar-appearance')).toBe('compact');
   });
 });

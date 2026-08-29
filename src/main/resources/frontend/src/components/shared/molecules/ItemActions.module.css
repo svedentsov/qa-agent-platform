@@ -112,15 +112,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
+    width: var(--menu-item-icon-size);
+    height: var(--menu-item-icon-size);
     flex-shrink: 0;
     color: hsl(var(--muted-foreground));
 }
 
 .menuIcon svg {
-    width: 14px;
-    height: 14px;
+    width: var(--menu-item-icon-size);
+    height: var(--menu-item-icon-size);
 }
 
 .menuItem:hover .menuIcon,

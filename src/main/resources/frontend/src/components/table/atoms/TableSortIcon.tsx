@@ -11,9 +11,9 @@ export const TableSortIcon: React.FC<TableSortIconProps> = ({
   if (!sorted) return null;
 
   return desc ? (
-    <ChevronDown aria-hidden="true" size={14} className={`${styles.sortIcon} ${className}`} />
+    <ChevronDown aria-hidden="true" size={16} className={`${styles.sortIcon} ${className}`} />
   ) : (
-    <ChevronUp aria-hidden="true" size={14} className={`${styles.sortIcon} ${className}`} />
+    <ChevronUp aria-hidden="true" size={16} className={`${styles.sortIcon} ${className}`} />
   );
 };
 

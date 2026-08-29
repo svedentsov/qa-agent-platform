@@ -1,4 +1,5 @@
 import React, { CSSProperties } from 'react';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from '../styles/ToggleGroup.module.css';
 
 export interface ToggleHighlightProps {
@@ -23,8 +24,10 @@ export const ToggleHighlight: React.FC<ToggleHighlightProps> = ({
 }) => {
     return (
         <div
-            className={`${styles.toggleHighlight} ${className || ''}`}
-            style={style}
+            className={cspClassName(
+                style,
+                `${styles.toggleHighlight} ${className || ''}`,
+            )}
             aria-hidden="true"
         />
     );

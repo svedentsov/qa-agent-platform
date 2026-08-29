@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { Menu, MenuItem, MenuDivider, MenuSection } from '../atoms';
-import type { MenuItemVariant } from '../atoms';
+import type { MenuCloseReason, MenuItemVariant } from '../atoms';
 import styles from '../styles/Menu.module.css';
 
 export interface ContextMenuItem {
@@ -59,6 +59,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   
   // Ref для отслеживания времени нажатия правой кнопки мыши
   const rightMouseDownTimeRef = useRef<number | null>(null);
@@ -116,15 +117,36 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     
     // Быстрое нажатие - предотвращаем стандартное меню и показываем своё
     e.preventDefault();
+    returnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     setPosition(calculatePosition(e.clientX, e.clientY));
     setIsOpen(true);
     onOpen?.();
   }, [calculatePosition, onOpen, longPressThreshold]);
 
-  const handleClose = useCallback(() => {
+  const handleClose = useCallback((reason?: MenuCloseReason) => {
     setIsOpen(false);
     onClose?.();
+
+    if (reason === 'escape') {
+      returnFocusRef.current?.focus({ preventScroll: true });
+    }
   }, [onClose]);
+
+  const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const isContextMenuKey = event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+    if (!isContextMenuKey) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.target as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    returnFocusRef.current = target;
+    setPosition(calculatePosition(rect.left, rect.bottom));
+    setIsOpen(true);
+    onOpen?.();
+  }, [calculatePosition, onOpen]);
 
   const handleItemClick = useCallback((onClick?: () => void) => {
     if (onClick) {
@@ -168,6 +190,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         ref={triggerRef}
         onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
+        onKeyDown={handleKeyDown}
         className={styles.contextTrigger}
       >
         {children}
@@ -178,6 +201,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         onClose={handleClose}
         minWidth={minWidth}
         className={className}
+        outsideBoundaryRef={triggerRef}
       >
         {items.map(renderItem)}
       </Menu>

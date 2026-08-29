@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
 import {
-  CheckmarkCircle16Regular,
-  Clock16Regular,
-  DismissCircle16Regular,
-  ErrorCircle16Regular,
-  QuestionCircle16Regular,
-  Warning16Regular,
-} from '@fluentui/react-icons';
-import { AppStatusBadge, type AppStatusTone } from '../../../../components/fluent/AppStatusBadge';
+  CheckCircle2,
+  CircleAlert,
+  CircleHelp,
+  Clock,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react';
+import { Badge, type BadgeVariant } from '../../../../components';
 
 interface MetricStatusBadgeProps {
   status?: string | null;
@@ -79,39 +79,39 @@ export const metricStatusLabel = (status?: string | null): string => {
   return normalized ? STATUS_LABELS[normalized] ?? raw : 'Неизвестно';
 };
 
-const resolveTone = (status?: string | null): AppStatusTone => {
+const resolveTone = (status?: string | null): BadgeVariant => {
   const normalized = normalizeMetricStatus(status);
   if (/pass|success|accept|allow|enable|publish|complete|valid|active|low/.test(normalized)) return 'success';
   if (/warn|conditional|draft|update|confidence|skip|medium|watch|progress/.test(normalized)) return 'warning';
   if (/fail|error|reject|critical|block|disable|invalid|high/.test(normalized)) return 'danger';
   if (/stale/.test(normalized)) return 'warning';
   if (/no_data|not_calculated|insufficient|unknown|none/.test(normalized)) return 'neutral';
-  return 'informative';
+  return 'info';
 };
 
 const resolveIcon = (status?: string | null): ReactElement => {
   const tone = resolveTone(status);
   const normalized = normalizeMetricStatus(status);
-  if (normalized.includes('stale')) return <Clock16Regular />;
+  if (normalized.includes('stale')) return <Clock size={14} />;
   if (normalized.includes('no_data') || normalized.includes('not_calculated') || normalized.includes('unknown')) {
-    return <QuestionCircle16Regular />;
+    return <CircleHelp size={14} />;
   }
-  if (tone === 'success') return <CheckmarkCircle16Regular />;
-  if (tone === 'warning') return <Warning16Regular />;
-  if (tone === 'danger' && normalized.includes('error')) return <ErrorCircle16Regular />;
-  if (tone === 'danger') return <DismissCircle16Regular />;
-  return <QuestionCircle16Regular />;
+  if (tone === 'success') return <CheckCircle2 size={14} />;
+  if (tone === 'warning') return <TriangleAlert size={14} />;
+  if (tone === 'danger' && normalized.includes('error')) return <CircleAlert size={14} />;
+  if (tone === 'danger') return <XCircle size={14} />;
+  return <CircleHelp size={14} />;
 };
 
 export const MetricStatusBadge = ({ status, label, showRawStatusInTitle = true }: MetricStatusBadgeProps) => {
   const raw = (status ?? '').trim();
   return (
-    <AppStatusBadge
-      tone={resolveTone(status)}
-      icon={resolveIcon(status)}
+    <Badge
+      variant={resolveTone(status)}
       title={showRawStatusInTitle && raw ? `Статус: ${raw}` : undefined}
     >
-      {label ?? metricStatusLabel(status)}
-    </AppStatusBadge>
+      {resolveIcon(status)}
+      <span>{label ?? metricStatusLabel(status)}</span>
+    </Badge>
   );
 };

@@ -1,6 +1,6 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useId, useRef } from 'react';
 import { Menu, MenuButton, MenuItem, MenuDivider, MenuSection } from '../atoms';
-import type { MenuItemVariant } from '../atoms';
+import type { MenuCloseReason, MenuItemVariant } from '../atoms';
 import styles from '../styles/Menu.module.css';
 
 export interface DropdownItem {
@@ -64,7 +64,10 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const reactId = useId().replace(/:/g, '');
+  const triggerId = `dropdown-menu-trigger-${reactId}`;
+  const menuId = `dropdown-menu-${reactId}`;
 
   // Размеры меню для позиционирования
   const MENU_HEIGHT = 100;
@@ -100,6 +103,12 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
     return { top, left };
   }, [minWidth]);
 
+  const openMenu = useCallback(() => {
+    setPosition(calculatePosition());
+    setIsOpen(true);
+    onOpen?.();
+  }, [calculatePosition, onOpen]);
+
   const handleToggle = useCallback((e: React.MouseEvent) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
       return;
@@ -107,18 +116,29 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
 
     e.stopPropagation();
     if (!isOpen) {
-      setPosition(calculatePosition());
-      onOpen?.();
+      openMenu();
     } else {
+      setIsOpen(false);
       onClose?.();
     }
-    setIsOpen(prev => !prev);
-  }, [isOpen, calculatePosition, onOpen, onClose]);
+  }, [isOpen, onClose, openMenu]);
 
-  const handleClose = useCallback(() => {
+  const handleClose = useCallback((reason?: MenuCloseReason) => {
     setIsOpen(false);
     onClose?.();
+
+    if (reason === 'escape') {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
   }, [onClose]);
+
+  const handleTriggerKeyDown = useCallback((event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowDown' || isOpen || disabled) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    openMenu();
+  }, [disabled, isOpen, openMenu]);
 
   const handleItemClick = useCallback((onClick?: () => void) => {
     if (onClick) {
@@ -154,8 +174,10 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   };
 
   return (
-    <div className={`${styles.dropdownMenu} ${className || ''}`} ref={triggerRef}>
+    <div className={`${styles.dropdownMenu} ${className || ''}`}>
       <MenuButton
+        ref={triggerRef}
+        id={triggerId}
         icon={triggerIcon}
         label={triggerLabel}
         isOpen={isOpen}
@@ -163,12 +185,17 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
         disabled={disabled}
         size={triggerSize}
         ariaLabel={triggerAriaLabel}
+        ariaControls={menuId}
+        onKeyDown={handleTriggerKeyDown}
       />
       <Menu
+        id={menuId}
         isOpen={isOpen}
         position={position}
         onClose={handleClose}
         minWidth={minWidth}
+        ariaLabelledBy={triggerId}
+        outsideBoundaryRef={triggerRef}
       >
         {items.map(renderItem)}
       </Menu>

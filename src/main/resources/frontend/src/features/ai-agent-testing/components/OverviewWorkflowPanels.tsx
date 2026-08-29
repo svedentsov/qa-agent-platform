@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Field, ProgressBar, SearchBox } from '@fluentui/react-components';
+import { Button, Field, SearchInput } from '../../../components';
 import {
   Activity,
   Bot,
@@ -143,9 +143,9 @@ export const AgentSelector: React.FC<{
         </Button>
       </div>
       <Field className={styles.searchField} label="Поиск агента">
-        <SearchBox
+        <SearchInput
           value={query}
-          onChange={(_, data) => setQuery(data.value)}
+          onChange={setQuery}
           placeholder="Название, категория или код"
         />
       </Field>
@@ -253,10 +253,11 @@ export const WorkflowPanel: React.FC<{
       </ol>
       <div className={styles.workflowProgress}>
         <span>Выполнено этапов: {steps.filter((step) => step.state === 'complete').length} из {steps.length}</span>
-        <ProgressBar
+        <progress
           aria-label="Прогресс этапов тестирования агента"
           aria-valuetext={`${steps.filter((step) => step.state === 'complete').length} из ${steps.length}`}
-          value={steps.filter((step) => step.state === 'complete').length / steps.length}
+          max={steps.length}
+          value={steps.filter((step) => step.state === 'complete').length}
         />
       </div>
       <div className={styles.runSummary}>

@@ -5,6 +5,11 @@ import styles from './TableToolbarButton.module.css';
 export type TableToolbarButtonVariant = 'default' | 'primary' | 'danger' | 'warning' | 'success' | 'ai';
 
 export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+    /** Рендерить кнопку как нативную ссылку для переходов (включая middle/Ctrl/Shift click). */
+    as?: 'button' | 'a';
+    href?: string;
+    target?: React.HTMLAttributeAnchorTarget;
+    rel?: string;
     /** Иконка кнопки */
     icon?: React.ReactNode;
     /** Текст подсказки */
@@ -27,8 +32,8 @@ export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTML
  * TableToolbarButton - атомарная кнопка для панели инструментов над таблицей
  * 
  * Использование:
- * <TableToolbarButton icon={<Download size={18} />} tooltip="Скачать" />
- * <TableToolbarButton icon={<Settings size={18} />} variant="primary">Конфигурация</TableToolbarButton>
+ * <TableToolbarButton icon={<Download size={16} />} tooltip="Скачать" />
+ * <TableToolbarButton icon={<Settings size={16} />} variant="primary">Конфигурация</TableToolbarButton>
  */
 export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButtonProps>(({
     icon,
@@ -39,7 +44,12 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
     loading = false,
     iconOnly = true,
     children,
+    as = 'button',
+    href,
+    target,
+    rel,
     disabled,
+    onClick,
     className = '',
     'aria-label': ariaLabel,
     ...props
@@ -53,22 +63,54 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
         className
     ].filter(Boolean).join(' ');
 
-    const button = (
+    const content = (
+        <>
+            {icon}
+            {!iconOnly && children && <span className={styles.text}>{children}</span>}
+        </>
+    );
+    const button = as === 'a' ? (
+        <a
+            className={buttonClass}
+            href={href}
+            target={target}
+            rel={rel}
+            aria-disabled={disabled || loading || undefined}
+            aria-label={ariaLabel ?? (iconOnly ? tooltip : undefined)}
+            {...(props as unknown as Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'onClick'>)}
+            data-table-toolbar-button="true"
+            onClick={(event) => {
+                if (disabled || loading) {
+                    event.preventDefault();
+                    return;
+                }
+                (onClick as unknown as React.MouseEventHandler<HTMLAnchorElement> | undefined)?.(event);
+            }}
+        >
+            {content}
+        </a>
+    ) : (
         <button
             ref={ref}
             className={buttonClass}
             disabled={disabled}
             aria-label={ariaLabel ?? (iconOnly ? tooltip : undefined)}
+            onClick={onClick}
             {...props}
+            data-table-toolbar-button="true"
         >
-            {icon}
-            {!iconOnly && children && <span className={styles.text}>{children}</span>}
+            {content}
         </button>
     );
 
     if (tooltip) {
         return (
-            <Tooltip content={tooltip} position={tooltipPosition}>
+            <Tooltip
+                content={tooltip}
+                position={tooltipPosition}
+                showOnFocus={false}
+                dismissOnClick
+            >
                 {button}
             </Tooltip>
         );

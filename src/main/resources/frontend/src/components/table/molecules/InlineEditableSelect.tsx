@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from '../styles/InlineEditableSelect.module.css';
 
 export interface InlineEditableSelectOption {
@@ -171,14 +172,11 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
       {isOpen && createPortal(
         <div
           ref={dropdownRef}
-          className={styles.dropdown}
-          role="listbox"
-          style={{
-            position: 'fixed',
+          className={cspClassName({
             top: dropdownPosition.top,
             left: dropdownPosition.left,
-            zIndex: 9999,
-          }}
+          }, styles.dropdown)}
+          role="listbox"
           onMouseDown={handleDropdownMouseDown}
           onMouseUp={handleDropdownMouseUp}
         >
@@ -195,8 +193,10 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
               >
                 {option.indicatorColor && (
                   <span
-                    className={styles.colorIndicator}
-                    style={{ backgroundColor: option.indicatorColor }}
+                    className={cspClassName(
+                      { backgroundColor: option.indicatorColor },
+                      styles.colorIndicator,
+                    )}
                   />
                 )}
                 <span className={option.indicatorColor ? styles.optionLabel : styles.optionText}>

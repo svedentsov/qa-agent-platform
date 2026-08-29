@@ -116,11 +116,6 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     setIsEditing(false);
   }, [item.title]);
 
-  const isInteractiveTarget = useCallback((target: EventTarget | null) => {
-    return target instanceof HTMLElement
-      && Boolean(target.closest('button, input, textarea, select, a, [role="menuitem"]'));
-  }, []);
-
   const getSelectionMode = useCallback((e: React.MouseEvent): NavigationListSelectionMode | null => {
     const modifierState = getSelectionModifierState?.();
 
@@ -136,7 +131,7 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
   }, [getSelectionModifierState, isRangeSelectionActive, isToggleSelectionActive]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0 || isInteractiveTarget(e.target)) {
+    if (e.button !== 0) {
       return;
     }
 
@@ -150,7 +145,7 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     e.stopPropagation();
     selectionClickRef.current = true;
     onSelect?.(item.id, selectionMode);
-  }, [getSelectionMode, isInteractiveTarget, item.id, onSelect]);
+  }, [getSelectionMode, item.id, onSelect]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     if (selectionClickRef.current) {
@@ -160,22 +155,17 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
       return;
     }
 
-    const target = e.target as HTMLElement | null;
     const selectionMode = getSelectionMode(e);
 
-    if (selectionMode && !isInteractiveTarget(target)) {
+    if (selectionMode) {
       e.preventDefault();
       e.stopPropagation();
       onSelect?.(item.id, selectionMode);
       return;
     }
 
-    if (isInteractiveTarget(target)) {
-      return;
-    }
-
     onNavigate(item.id);
-  }, [getSelectionMode, isInteractiveTarget, item.id, onNavigate, onSelect]);
+  }, [getSelectionMode, item.id, onNavigate, onSelect]);
 
   const handleAuxClick = useCallback((e: React.MouseEvent) => {
     if (e.button !== 1) {
@@ -191,17 +181,28 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     window.open(itemUrl, '_blank');
   }, [getItemUrl, item]);
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (
-      isEditing
-      || (e.key !== 'Enter' && e.key !== ' ')
-      || isInteractiveTarget(e.target)
-    ) {
-      return;
+  const isInteractiveTarget = useCallback((target: EventTarget | null) => (
+    target instanceof Element
+    && Boolean(target.closest('button, input, textarea, select, a, [role="menuitem"]'))
+  ), []);
+
+  const handleContainerMouseDown = useCallback((e: React.MouseEvent) => {
+    if (!isInteractiveTarget(e.target)) {
+      handleMouseDown(e);
     }
-    e.preventDefault();
-    onNavigate(item.id);
-  }, [isEditing, isInteractiveTarget, item.id, onNavigate]);
+  }, [handleMouseDown, isInteractiveTarget]);
+
+  const handleContainerClick = useCallback((e: React.MouseEvent) => {
+    if (!isInteractiveTarget(e.target)) {
+      handleClick(e);
+    }
+  }, [handleClick, isInteractiveTarget]);
+
+  const handleContainerAuxClick = useCallback((e: React.MouseEvent) => {
+    if (!isInteractiveTarget(e.target)) {
+      handleAuxClick(e);
+    }
+  }, [handleAuxClick, isInteractiveTarget]);
 
   const handleMouseEnter = useCallback(() => {
     onMouseEnter();
@@ -214,7 +215,7 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     defaultMenuItems.push({
       key: 'rename',
       label: 'Переименовать',
-      icon: <Edit size={14} />,
+      icon: <Edit size={16} />,
       onClick: handleRename,
     });
   }
@@ -223,7 +224,7 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     defaultMenuItems.push({
       key: 'delete',
       label: 'Удалить',
-      icon: <Trash size={14} />,
+      icon: <Trash size={16} />,
       onClick: onDelete,
       variant: 'danger',
     });
@@ -242,6 +243,9 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     item.details ? styles.withDetails : '',
   ].filter(Boolean).join(' ');
   const description = item.description || fallbackDescription;
+  const accessibleName = typeof description === 'string' && description.trim()
+    ? `${item.title}. ${description.trim()}`
+    : item.title;
   const indentLevel = Math.max(0, item.indentLevel ?? 0);
   const itemStyle = {
     '--navigation-list-item-indent': `${indentLevel * 14}px`,
@@ -249,21 +253,30 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
   } as CSSProperties;
   const content = (
     <div
-      onMouseDown={handleMouseDown}
-      onClick={handleClick}
-      onAuxClick={handleAuxClick}
-      onKeyDown={handleKeyDown}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={onMouseLeave}
+      onMouseDown={handleContainerMouseDown}
+      onClick={handleContainerClick}
+      onAuxClick={handleContainerAuxClick}
       className={itemClasses}
       style={itemStyle}
-      role="button"
-      data-button-height="auto"
       data-selected={isSelected ? 'true' : undefined}
-      aria-pressed={isSelected ? true : undefined}
-      tabIndex={0}
-      aria-current={isActive ? 'page' : undefined}
+      data-navigation-list-item="true"
+      data-muted={item.isMuted ? 'true' : undefined}
     >
+      {!isEditing && (
+        <button
+          type="button"
+          className={styles.navigationTarget}
+          aria-label={accessibleName}
+          aria-pressed={isSelected ? true : undefined}
+          aria-current={isActive ? 'page' : undefined}
+          data-button-height="auto"
+          onMouseDown={handleMouseDown}
+          onClick={handleClick}
+          onAuxClick={handleAuxClick}
+        />
+      )}
       {isEditing ? (
         <NavigationItemRenameForm
           value={editingTitle}

@@ -300,23 +300,7 @@
 }
 
 .markdownTableActions {
-    position: absolute;
-    top: 4px;
-    right: 8px;
-    z-index: 3;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 2px;
-    background: #fff;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: 8px;
-    box-shadow:
-        0 3px 8px -5px hsl(var(--foreground) / 0.22),
-        0 1px 3px hsl(var(--foreground) / 0.08);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease;
+    /* Shared geometry and surface: FloatingActionGroup. */
 }
 
 .markdownTableFrame:hover .markdownTableActions,
@@ -333,7 +317,7 @@
     height: 28px;
     padding: 0;
     color: hsl(var(--muted-foreground));
-    background: #fff;
+    background: hsl(var(--card));
     border: 0;
     border-radius: 6px;
     cursor: pointer;
@@ -782,6 +766,19 @@
     box-sizing: border-box;
 }
 
+.editCharacterCounter {
+    align-self: center;
+    margin-right: auto;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.editCharacterCounterError {
+    color: hsl(var(--destructive));
+    font-weight: var(--font-weight-medium);
+}
+
 .saveButton, .cancelButton {
     padding: 0.25rem 0.75rem;
     border: none;
@@ -798,6 +795,11 @@
 .saveButton {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
+}
+
+.saveButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 
 .cancelButton {

@@ -1,5 +1,5 @@
-import { FC, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react';
-import { Input } from '../../../components/elements';
+import { FC, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { SearchInput } from '../../../components/SearchInput';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import { UserPrompt } from '../../prompts/types';
 import styles from './ChatInput.module.css';
@@ -132,29 +132,17 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
             onKeyDown={handleListKeyDown}
         >
             <div className={selectionPopoverStyles.header}>
-                <label className={selectionPopoverStyles.search}>
-                    <Input
-                        value={searchTerm}
-                        onChange={event => onSearchTermChange(event.target.value)}
-                        onKeyDown={event => {
-                            if (event.key === 'Escape') onClose();
-                        }}
-                        placeholder="Поиск"
-                        autoFocus={autoFocusSearch}
-                    />
-                    {searchTerm && (
-                        <button
-                            type="button"
-                            className={selectionPopoverStyles.clearButton}
-                            data-button-height="auto"
-                            onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
-                            onClick={() => onSearchTermChange('')}
-                            aria-label="Очистить поиск"
-                        >
-                            ×
-                        </button>
-                    )}
-                </label>
+                <SearchInput
+                    size="default"
+                    value={searchTerm}
+                    onChange={onSearchTermChange}
+                    onKeyDown={event => {
+                        if (event.key === 'Escape') onClose();
+                    }}
+                    placeholder="Поиск"
+                    aria-label="Поиск промптов"
+                    autoFocus={autoFocusSearch}
+                />
             </div>
             <div
                 className={styles.promptMenuControls}

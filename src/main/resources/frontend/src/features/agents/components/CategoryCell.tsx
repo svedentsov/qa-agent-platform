@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from '
 import { createPortal } from 'react-dom';
 import type { AgentCategory, CategoryInfo } from '../types';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from './CategoryCell.module.css';
 
 interface CategoryCellProps {
@@ -69,8 +70,10 @@ export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryIn
         createPortal(
           <div
             ref={tooltipRef}
-            className={`${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`}
-            style={{ top: tooltipPos.top, left: tooltipPos.left }}
+            className={cspClassName(
+              { top: tooltipPos.top, left: tooltipPos.left },
+              `${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`,
+            )}
             role="tooltip"
           >
             <div className={tooltipStyles.tooltipBody}>{tooltipText}</div>

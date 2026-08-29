@@ -23,6 +23,55 @@
     overflow: visible;
 }
 
+.toolbarActions {
+    display: flex;
+    min-width: 0;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+}
+
+.toolbar[data-density='compact'] {
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    min-height: 32px;
+    padding-inline: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.toolbar[data-density='compact']::-webkit-scrollbar {
+    display: none;
+}
+
+.toolbar[data-sticky='true'] {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 4;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 8px;
+}
+
+.toolbar[data-density='compact'] .toolbarButton {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+}
+
+.toolbar[data-density='compact'] .dropdownButton {
+    width: 112px;
+    height: 28px;
+    flex-basis: 112px;
+}
+
+.toolbar[data-density='compact'] .separator {
+    height: 20px;
+    margin-inline: 2px;
+}
+
 .toolbarButton {
     display: flex;
     align-items: center;
@@ -114,11 +163,9 @@
 }
 
 .dropdownMenu {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    z-index: 100;
-    margin-top: 4px;
+    position: fixed;
+    z-index: 1300;
+    margin: 0;
     padding: 4px;
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border));

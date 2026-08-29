@@ -9,12 +9,25 @@
   align-items: center;
   gap: 2px;
   cursor: pointer;
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-radius: inherit;
 }
 
 .trigger:focus-visible {
-  box-shadow: 0 0 0 2px hsl(var(--ring));
+  outline-color: hsl(var(--ring));
+}
+
+@media (forced-colors: active) {
+  .trigger:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option {
+    transition-duration: 0.01ms;
+  }
 }
 
 .pillTrigger,

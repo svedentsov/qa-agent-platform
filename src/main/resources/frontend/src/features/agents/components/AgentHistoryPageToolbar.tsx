@@ -1,8 +1,7 @@
 import React, { FC } from 'react';
-import { Button } from '@fluentui/react-components';
 import { X } from 'lucide-react';
-import { SearchInput } from '../../../components';
-import styles from '../AgentHistoryPage.module.css';
+import { Button, SearchInput } from '../../../components';
+import styles from './AgentHistoryPageToolbar.module.css';
 
 interface AgentHistoryPageToolbarProps {
     testCaseIdParam: string | null;
@@ -18,10 +17,10 @@ export const AgentHistoryPageToolbar: FC<AgentHistoryPageToolbarProps> = ({
     onClearFilter
 }) => {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', width: '100%' }}>
+        <div className={styles.toolbar}>
             {testCaseIdParam && (
                 <Button
-                    appearance="secondary"
+                    variant="secondary"
                     className={styles.clearFilterButton}
                     onClick={onClearFilter}
                     title="Сбросить фильтр"
@@ -30,11 +29,12 @@ export const AgentHistoryPageToolbar: FC<AgentHistoryPageToolbarProps> = ({
                     Сбросить фильтр
                 </Button>
             )}
-            <div style={{ marginLeft: 'auto' }}>
+            <div className={styles.searchSlot}>
                 <SearchInput
                     value={localSearch}
                     onChange={onSearchChange}
                     placeholder="Поиск по имени агента..."
+                    aria-label="Поиск по имени агента"
                     size="small"
                 />
             </div>

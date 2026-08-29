@@ -1,4 +1,5 @@
-import { Filter, LayoutGrid, List, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { LayoutGrid, List, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Checkbox, SearchInput, Select, Tabs } from '../../../../components';
 import { ScenarioCatalogSummary, ScenarioColumnSettings, ScenarioOption } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -74,83 +75,50 @@ export function ScenarioCatalogToolbar({
 }: ScenarioCatalogToolbarProps) {
   return (
     <section className={styles.toolbar} aria-label="Каталог сценариев">
-      <div className={styles.tabs}>
-        {tabs.map(([value, label, countKey]) => (
-          <button
-            className={`${styles.tabButton} ${tab === value ? styles.tabActive : ''}`}
-            key={value}
-            type="button"
-            onClick={() => onTabChange(value)}
-          >
-            {label}
-            <span>{summary?.[countKey] ?? 0}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className={styles.tabs}
+        ariaLabel="Статус сценариев"
+        tabs={tabs.map(([value, label, countKey]) => ({ id: value, label, count: summary?.[countKey] ?? 0 }))}
+        activeTab={tab}
+        onChange={onTabChange}
+      />
 
       <div className={styles.toolbarMain}>
-        <label className={styles.searchBox}>
-          <Search size={16} />
-          <input
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Поиск сценариев..."
-          />
-        </label>
+        <SearchInput wrapperClassName={styles.searchBox} value={query} onChange={onQueryChange} placeholder="Поиск сценариев..." aria-label="Поиск сценариев" />
 
-        <label className={styles.selectBox}>
-          <Filter size={15} />
-          <select value={checkType} onChange={(event) => onCheckTypeChange(event.target.value)}>
-            <option value="all">Тип: все</option>
-            {checkTypes.map((type) => (
-              <option key={type.value} value={type.value}>{type.label}</option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className={styles.selectBox}
+          value={checkType}
+          aria-label="Тип проверки"
+          onChange={(event) => onCheckTypeChange(event.currentTarget.value)}
+          options={[{ value: 'all', label: 'Тип: все' }, ...checkTypes.map((type) => ({ value: type.value, label: type.label }))]}
+        />
 
-        <select className={styles.compactSelect} value={confidence} onChange={(event) => onConfidenceChange(event.target.value)}>
-          <option value="all">Уверенность: все</option>
-          <option value="high">Высокая</option>
-          <option value="medium">Средняя</option>
-          <option value="low">Низкая</option>
-        </select>
+        <Select className={styles.compactSelect} value={confidence} aria-label="Уверенность" onChange={(event) => onConfidenceChange(event.currentTarget.value)} options={[
+          { value: 'all', label: 'Уверенность: все' }, { value: 'high', label: 'Высокая' }, { value: 'medium', label: 'Средняя' }, { value: 'low', label: 'Низкая' },
+        ]} />
 
-        <select className={styles.compactSelect} value={duplicates} onChange={(event) => onDuplicatesChange(event.target.value)}>
-          <option value="all">Дубликаты: все</option>
-          <option value="none">Нет</option>
-          <option value="possible">Похожие</option>
-          <option value="high">Высокий риск</option>
-        </select>
+        <Select className={styles.compactSelect} value={duplicates} aria-label="Дубликаты" onChange={(event) => onDuplicatesChange(event.currentTarget.value)} options={[
+          { value: 'all', label: 'Дубликаты: все' }, { value: 'none', label: 'Нет' }, { value: 'possible', label: 'Похожие' }, { value: 'high', label: 'Высокий риск' },
+        ]} />
 
-        <select className={styles.compactSelect} value={coverage} onChange={(event) => onCoverageChange(event.target.value)}>
-          <option value="all">Покрытие: все</option>
-          <option value="positive">Прирост</option>
-          <option value="neutral">Нейтрально</option>
-          <option value="negative">Снижение</option>
-        </select>
+        <Select className={styles.compactSelect} value={coverage} aria-label="Покрытие" onChange={(event) => onCoverageChange(event.currentTarget.value)} options={[
+          { value: 'all', label: 'Покрытие: все' }, { value: 'positive', label: 'Прирост' }, { value: 'neutral', label: 'Нейтрально' }, { value: 'negative', label: 'Снижение' },
+        ]} />
 
-        <select className={styles.compactSelect} value={cost} onChange={(event) => onCostChange(event.target.value)}>
-          <option value="all">Стоимость: все</option>
-          <option value="low">Низкая</option>
-          <option value="medium">Средняя</option>
-          <option value="high">Высокая</option>
-        </select>
+        <Select className={styles.compactSelect} value={cost} aria-label="Стоимость" onChange={(event) => onCostChange(event.currentTarget.value)} options={[
+          { value: 'all', label: 'Стоимость: все' }, { value: 'low', label: 'Низкая' }, { value: 'medium', label: 'Средняя' }, { value: 'high', label: 'Высокая' },
+        ]} />
 
-        <select className={styles.compactSelect} value={manualApproval} onChange={(event) => onManualApprovalChange(event.target.value)}>
-          <option value="all">Ручная проверка: все</option>
-          <option value="yes">Требуется</option>
-          <option value="no">Не требуется</option>
-        </select>
+        <Select className={styles.compactSelect} value={manualApproval} aria-label="Ручная проверка" onChange={(event) => onManualApprovalChange(event.currentTarget.value)} options={[
+          { value: 'all', label: 'Ручная проверка: все' }, { value: 'yes', label: 'Требуется' }, { value: 'no', label: 'Не требуется' },
+        ]} />
       </div>
 
       <div className={styles.toolbarFooter}>
-        <select className={styles.sortSelect} value={sort} onChange={(event) => onSortChange(event.target.value)}>
-          <option value="relevance">Сортировка: релевантность</option>
-          <option value="confidence">Уверенность</option>
-          <option value="coverage">Покрытие</option>
-          <option value="cost">Стоимость</option>
-          <option value="createdAt">Дата создания</option>
-        </select>
+        <Select className={styles.sortSelect} value={sort} aria-label="Сортировка сценариев" onChange={(event) => onSortChange(event.currentTarget.value)} options={[
+          { value: 'relevance', label: 'Сортировка: релевантность' }, { value: 'confidence', label: 'Уверенность' }, { value: 'coverage', label: 'Покрытие' }, { value: 'cost', label: 'Стоимость' }, { value: 'createdAt', label: 'Дата создания' },
+        ]} />
         <button className={styles.iconTextButton} type="button" onClick={onReset}>
           <RotateCcw size={15} />
           Сбросить
@@ -172,14 +140,9 @@ export function ScenarioCatalogToolbar({
                 <button type="button" onClick={onColumnsReset}>Сбросить</button>
               </header>
               {columnOptions.map((option) => (
-                <label key={option.key}>
-                  <input
-                    type="checkbox"
-                    checked={columns[option.key]}
-                    onChange={() => onColumnToggle(option.key)}
-                  />
-                  <span>{option.label}</span>
-                </label>
+                <Checkbox key={option.key} checked={columns[option.key]} onChange={() => onColumnToggle(option.key)}>
+                  {option.label}
+                </Checkbox>
               ))}
             </div>
           )}

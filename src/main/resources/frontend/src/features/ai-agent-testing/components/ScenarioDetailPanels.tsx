@@ -1,6 +1,6 @@
 import React from 'react';
-import { Button } from '@fluentui/react-components';
-import toast from 'react-hot-toast';
+import { Button } from '../../../components';
+import { platformToast as toast } from '../../../components/toast';
 import { Copy, FileText, GitCompare, Pencil, TriangleAlert } from 'lucide-react';
 import type {
   AIAgentTestingScenarioDetail,

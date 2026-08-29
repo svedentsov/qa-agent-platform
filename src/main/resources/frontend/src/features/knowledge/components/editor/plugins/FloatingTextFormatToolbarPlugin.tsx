@@ -336,10 +336,12 @@ export function FloatingTextFormatToolbarPlugin(): JSX.Element | null {
       }
     };
 
-    // Обновляем позицию при скролле
+    // Любой внешний scroll завершает краткоживущую операцию форматирования.
     const handleScroll = () => {
       if (isVisible) {
-        updateToolbar();
+        setIsVisible(false);
+        setIsHidden(false);
+        setShowLinkModal(false);
       }
     };
 

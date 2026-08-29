@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Field, Input } from '@fluentui/react-components';
-import { AppDialog } from '../../../components/fluent/AppDialog';
+import { Button, Field, Input, Modal } from '../../../components';
 import { authApi, AuthApiError } from '../../auth/authApi';
 import { useAuthStore } from '../../../state/useUserStore';
 import styles from '../IamManagement.module.css';
@@ -48,15 +47,15 @@ export const ReauthenticateDialog = ({ open, actionLabel, onClose, onAuthenticat
   };
 
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={(nextOpen) => !nextOpen && !submitting && onClose()}
+    <Modal
+      isOpen={open}
+      onClose={() => !submitting && onClose()}
       title="Подтвердите действие"
-      width={460}
-      actions={(
+      maxWidth="460px"
+      footer={(
         <>
-          <Button appearance="secondary" onClick={onClose} disabled={submitting}>Отмена</Button>
-          <Button appearance="primary" type="submit" form="reauthenticate-form" disabled={submitting || !password}>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>Отмена</Button>
+          <Button variant="primary" type="submit" form="reauthenticate-form" loading={submitting} disabled={!password}>
             {submitting ? 'Проверяем…' : 'Подтвердить'}
           </Button>
         </>
@@ -66,7 +65,7 @@ export const ReauthenticateDialog = ({ open, actionLabel, onClose, onAuthenticat
         <p>
           Для действия «{actionLabel}» требуется свежая аутентификация. Введите свой текущий пароль.
         </p>
-        <Field label="Текущий пароль" required>
+        <Field label="Текущий пароль" required className={styles.field} error={error || undefined}>
           <Input
             aria-label="Текущий пароль"
             type="password"
@@ -77,8 +76,7 @@ export const ReauthenticateDialog = ({ open, actionLabel, onClose, onAuthenticat
             disabled={submitting}
           />
         </Field>
-        <div className={styles.errorText} role="alert" aria-live="assertive">{error}</div>
       </form>
-    </AppDialog>
+    </Modal>
   );
 };

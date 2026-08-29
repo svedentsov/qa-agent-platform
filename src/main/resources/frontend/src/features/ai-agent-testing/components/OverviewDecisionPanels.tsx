@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import { Button, Link, Text } from '@fluentui/react-components';
-import { AppDataGrid, type AppDataGridColumn } from '../../../components/fluent';
+import { Button } from '../../../components';
 import {
   Activity,
   ArrowRight,
@@ -24,6 +23,10 @@ import {
   statusLabel,
 } from './overviewPageState';
 import { RunStatusBadge } from './RunStatusBadge';
+import {
+  AgentTestingDataTable,
+  type AgentTestingDataTableColumn,
+} from './AgentTestingDataTable';
 
 const relatedRouteLinks = [
   { label: 'Библиотека сценариев', path: '/ai-agent-testing/scenario-library', icon: <BookOpen size={15} /> },
@@ -97,7 +100,7 @@ export const DecisionRail: React.FC<{
       <div className={styles.linkPanel}>
         <span>Библиотека и доменные оценки</span>
         {relatedRouteLinks.map((link) => (
-          <Link
+          <a
             key={link.path}
             href={link.path}
             onClick={(event) => {
@@ -109,7 +112,7 @@ export const DecisionRail: React.FC<{
             {link.icon}
             <span>{link.label}</span>
             <ArrowRight size={13} />
-          </Link>
+          </a>
         ))}
       </div>
     </aside>
@@ -126,7 +129,7 @@ export const RecentRunsPanel: React.FC<{
     ? runs.filter((run) => run.agentName === selectedAgentName)
     : runs;
   const rows = visibleRuns.length > 0 ? visibleRuns : runs;
-  const columns = useMemo<AppDataGridColumn<AIAgentTestingRun>[]>(() => [
+  const columns = useMemo<AgentTestingDataTableColumn<AIAgentTestingRun>[]>(() => [
     {
       columnId: 'scenario',
       label: 'Сценарий',
@@ -137,7 +140,7 @@ export const RecentRunsPanel: React.FC<{
         </Button>
       ),
     },
-    { columnId: 'agent', label: 'Агент', minWidth: 180, renderCell: (run) => <Text>{run.agentName}</Text> },
+    { columnId: 'agent', label: 'Агент', minWidth: 180, renderCell: (run) => <span>{run.agentName}</span> },
     {
       columnId: 'status',
       label: 'Статус',
@@ -151,7 +154,7 @@ export const RecentRunsPanel: React.FC<{
       label: 'Действия',
       minWidth: 82,
       renderCell: (run) => (
-        <Button appearance="subtle" icon={<ArrowRight size={15} />} aria-label={`Открыть результат ${run.title || run.id}`} onClick={() => onOpenRun(run)} />
+        <Button appearance="subtle" iconOnly icon={<ArrowRight size={15} />} aria-label={`Открыть результат ${run.title || run.id}`} onClick={() => onOpenRun(run)} />
       ),
     },
   ], [onOpenRun]);
@@ -168,7 +171,7 @@ export const RecentRunsPanel: React.FC<{
         </Button>
       </div>
       <div className={styles.recentRunsGrid} data-agent-testing-table>
-        <AppDataGrid
+        <AgentTestingDataTable
           items={rows}
           columns={columns}
           getRowId={(run) => `${run.source}-${run.id}`}

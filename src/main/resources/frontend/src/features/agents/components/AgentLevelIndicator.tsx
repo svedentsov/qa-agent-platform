@@ -2,6 +2,7 @@ import React, { FC, memo, useCallback, useLayoutEffect, useMemo, useRef, useStat
 import { createPortal } from 'react-dom';
 import type { AgentLevel } from '../types';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from './AgentLevelIndicator.module.css';
 
 interface AgentLevelIndicatorProps {
@@ -51,8 +52,10 @@ const SEGMENTS = Array.from({ length: 6 }, (_, i) => i);
 
 const Segment = memo(({ isActive, levelIndex }: { isActive: boolean; levelIndex: number }) => (
   <div
-    className={`${styles.segment} ${isActive ? styles.active : ''}`}
-    style={{ '--level-index': levelIndex } as React.CSSProperties}
+    className={cspClassName(
+      { '--level-index': levelIndex } as React.CSSProperties,
+      `${styles.segment} ${isActive ? styles.active : ''}`,
+    )}
     aria-hidden="true"
   />
 ));
@@ -119,8 +122,10 @@ export const AgentLevelIndicator: FC<AgentLevelIndicatorProps> = memo(({ level }
         createPortal(
           <div
             ref={tooltipRef}
-            className={`${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`}
-            style={{ top: tooltipPos.top, left: tooltipPos.left }}
+            className={cspClassName(
+              { top: tooltipPos.top, left: tooltipPos.left },
+              `${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`,
+            )}
             role="tooltip"
           >
             <div className={tooltipStyles.tooltipBody}>{tooltipContent}</div>

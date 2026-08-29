@@ -1,12 +1,12 @@
 import React, { useCallback, useRef } from 'react';
 import { TableRowProps } from '../types';
 import { TableCheckbox } from '../atoms/TableCheckbox';
+import { TableCellValue } from '../atoms/TableCellValue';
 import { ContextMenu } from '../../menu/molecules';
 import { RowActionsMenu } from '../../menu/organisms';
 import type { ContextMenuItem } from '../../menu/molecules';
 import { Pencil, Trash2, Copy } from 'lucide-react';
 import styles from '../styles/Table.module.css';
-import { applyTableCellTooltip } from '../cellTooltip';
 
 /**
  * Молекула: Строка таблицы
@@ -37,6 +37,7 @@ export const TableRow = <T,>({
   onAuxClick,
   selectedIds,
   selectedItems,
+  getRowLabel,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -51,6 +52,7 @@ export const TableRow = <T,>({
   const hasMultipleSelection = selectedIds && selectedIds.size > 1 && isSelected;
   const selectedCount = selectedIds?.size ?? 0;
   const actionItems = hasMultipleSelection && selectedItems ? selectedItems : [item];
+  const rowLabel = getRowLabel?.(item);
 
   const handleEdit = useCallback(() => {
     onEdit?.(item);
@@ -85,20 +87,20 @@ export const TableRow = <T,>({
     ...(onEdit ? [{
       key: 'edit',
       label: 'Редактировать',
-      icon: <Pencil size={14} />,
+      icon: <Pencil size={16} />,
       onClick: handleEdit,
     }] : []),
     ...(onClone ? [{ 
       key: 'clone', 
       label: hasMultipleSelection ? `Клонировать (${selectedCount})` : 'Клонировать', 
-      icon: <Copy size={14} />, 
+      icon: <Copy size={16} />,
       onClick: handleClone,
       disabled: cloneDisabled,
     }] : []),
     ...(onDelete ? [{
       key: 'delete', 
       label: hasMultipleSelection ? `Удалить (${selectedCount})` : 'Удалить', 
-      icon: <Trash2 size={14} />, 
+      icon: <Trash2 size={16} />,
       onClick: handleDelete, 
       variant: 'danger' as const,
       disabled: deleteDisabled,
@@ -116,9 +118,8 @@ export const TableRow = <T,>({
     onMouseEnter?.();
   }, [onMouseEnter]);
 
-  const handleDataCellMouseEnter = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+  const handleDataCellMouseEnter = useCallback(() => {
     handleMouseEnter();
-    applyTableCellTooltip(event.currentTarget);
   }, [handleMouseEnter]);
 
   // Обработчик auxClick для средней кнопки мыши
@@ -203,7 +204,10 @@ export const TableRow = <T,>({
         data-table-row="true"
         data-row-id={getItemId(item)}
         role="row"
-        className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
+        aria-label={rowLabel}
+        aria-selected={isSelected}
+        aria-busy={isProcessing || undefined}
+        className={`${styles.tableRow} ${onRowClick ? styles.tableRowInteractive : ''} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
         onAuxClick={handleAuxClick}
         onKeyDown={handleRowKeyDown}
       >
@@ -213,7 +217,7 @@ export const TableRow = <T,>({
               <div
                 key={col.key}
                 data-column-key={col.key}
-                data-label={col.label}
+                data-label={col.label || 'Выбор'}
                 data-row-id={getItemId(item)}
                 className={`${styles.cell} ${styles.checkboxCell}`}
                 role="cell"
@@ -237,10 +241,11 @@ export const TableRow = <T,>({
               <div
                 key={col.key}
                 data-column-key={col.key}
-                data-label={col.label}
+                data-label={col.label || 'Действия'}
                 data-row-id={getItemId(item)}
                 className={`${styles.cell} ${styles.cellCenter}`}
                 role="cell"
+                aria-label={rowLabel ? `Действия: ${rowLabel}` : 'Действия со строкой'}
                 onClick={handleActionCellClick}
               >
                 {renderActions ? (
@@ -263,15 +268,26 @@ export const TableRow = <T,>({
               data-column-key={col.key}
               data-label={col.label}
               data-row-id={getItemId(item)}
-              data-table-cell-tooltip-disabled={col.cellTooltip === false ? 'true' : undefined}
-              className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
+              data-table-cell-cardinality="one"
+              className={`${styles.cell} ${col.key === firstDataColumnKey
+                ? (hasCheckboxColumn ? styles.cellFirst : styles.cellFirstNoCheckbox)
+                : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               role="cell"
               tabIndex={onRowClick && col.key === firstDataColumnKey ? 0 : undefined}
+              aria-label={onRowClick && col.key === firstDataColumnKey ? rowLabel : undefined}
               onClick={handleRowClick}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleDataCellMouseEnter}
             >
-              {col.render ? col.render(item, col) : String((item as Record<string, unknown>)[col.key] ?? '')}
+              {col.render
+                ? col.render(item, col)
+                : (
+                  <TableCellValue>
+                    {col.renderValue
+                      ? col.renderValue(item, col)
+                      : String((item as Record<string, unknown>)[col.key] ?? '')}
+                  </TableCellValue>
+                )}
             </div>
           );
         })}

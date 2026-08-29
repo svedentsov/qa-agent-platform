@@ -10,7 +10,11 @@ import { useUserStore } from '../state/useUserStore';
 import { RootSidebar } from './RootSidebar';
 
 vi.mock('./SystemMetricsWidget', () => ({
-  SystemMetricsWidget: () => null,
+  SystemMetricsWidget: () => (
+    <button type="button" aria-label="Системная телеметрия" data-app-header-utility="system-metrics">
+      Телеметрия
+    </button>
+  ),
 }));
 
 class ResizeObserverMock {
@@ -113,12 +117,27 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(document.activeElement).toBe(navControls[0]);
   });
 
-  it('показывает серверный профиль пользователя в нижней части бокового меню', () => {
+  it('показывает системные метрики слева от профиля в глобальной шапке', async () => {
+    const user = userEvent.setup();
     render(
       <RouterProvider>
         <RootSidebar />
       </RouterProvider>
     );
+
+    const sidebar = screen.getByRole('navigation').closest('aside');
+    const headerUtilities = screen.getByRole('group', { name: 'Системные и пользовательские действия' });
+    const accountTrigger = screen.getByRole('button', { name: 'Меню пользователя' });
+    const metricsTrigger = document.querySelector('[data-app-header-utility="system-metrics"]');
+
+    expect(sidebar?.contains(accountTrigger)).toBe(false);
+    expect(sidebar?.contains(metricsTrigger)).toBe(false);
+    expect(headerUtilities.contains(metricsTrigger)).toBe(true);
+    expect(headerUtilities.contains(accountTrigger)).toBe(true);
+    expect(headerUtilities.children[0]?.contains(metricsTrigger)).toBe(true);
+    expect(headerUtilities.children[1]?.contains(accountTrigger)).toBe(true);
+
+    await user.click(accountTrigger);
 
     expect(screen.queryByText('QA Lead')).not.toBeNull();
     expect(screen.queryByText('qa.lead@example.test')).not.toBeNull();

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import styles from './TagsCountCell.module.css';
 
 interface TagsCountCellProps {
@@ -57,8 +58,10 @@ export const TagsCountCell: React.FC<TagsCountCellProps> = ({ tags }) => {
         createPortal(
           <div
             ref={tooltipRef}
-            className={`${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`}
-            style={{ top: tooltipPos.top, left: tooltipPos.left }}
+            className={cspClassName(
+              { top: tooltipPos.top, left: tooltipPos.left },
+              `${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`,
+            )}
             role="tooltip"
           >
             <div className={tooltipStyles.tooltipBody}>{content}</div>

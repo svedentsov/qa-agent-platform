@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Link2, Plus, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { SearchInput } from '../../../components/SearchInput';
 import { createIssueLink, deleteIssueLink, getIssueById, getIssueLinks, searchIssues } from '../api/issuesApi';
 import { IssueLinkDto, IssueResponse } from '../types';
 import { issueErrorMessage } from '../issueErrorMessage';
@@ -212,12 +213,12 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
                         ))}
                     </select>
                     <div className={styles.searchField}>
-                        <input
-                            type="text"
-                            className={styles.input}
+                        <SearchInput
+                            size="default"
                             value={searchQuery}
-                            onChange={e => handleSearchChange(e.target.value)}
+                            onChange={handleSearchChange}
                             placeholder="Найти задачу по названию или ключу"
+                            aria-label="Поиск связанной задачи"
                             autoComplete="off"
                         />
                         {selectedIssue && (

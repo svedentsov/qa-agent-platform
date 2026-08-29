@@ -3,8 +3,9 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { AgentGroupCostDto, AgentGroupCostTrendPointDto } from '../../types';
 import { formatCurrency, formatDateLabel } from '../../utils/formatters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
-import { Button } from '@fluentui/react-components';
+import metricStyles from '../../../metrics/components/MetricsPlatform.module.css';
+import { Button } from '../../../../../components';
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 
 interface AgentGroupCostChartProps {
   points: AgentGroupCostDto[];
@@ -15,12 +16,12 @@ interface AgentGroupCostChartProps {
 }
 
 const GROUP_COLORS: Record<string, string> = {
-  L6: 'var(--colorBrandBackground)',
-  L5: 'var(--colorPalettePurpleBackground3)',
-  L4: 'var(--colorPaletteLightBlueBackground3)',
-  L3: 'var(--colorPaletteMarigoldBackground3)',
-  L2: 'var(--colorNeutralForeground4)',
-  UNKNOWN: 'var(--colorNeutralForeground3)',
+  L6: 'hsl(var(--chart-1))',
+  L5: 'hsl(var(--chart-5))',
+  L4: 'hsl(var(--chart-6))',
+  L3: 'hsl(var(--chart-3))',
+  L2: 'hsl(var(--muted-foreground))',
+  UNKNOWN: 'hsl(var(--foreground-subtle))',
 };
 
 const GROUP_ORDER = ['L6', 'L5', 'L4', 'L3', 'L2', 'UNKNOWN'];
@@ -128,12 +129,12 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
       <div className={styles.chartCanvas} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--colorNeutralForeground3)' }} />
+            <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 12, fill: 'var(--colorNeutralForeground3)' }}
+              tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
               tickFormatter={formatCurrencyTick}
             />
             <Tooltip formatter={(value: number) => formatCurrency(value)} />
@@ -142,7 +143,7 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
                 key={group}
                 dataKey={group}
                 stackId="group-cost"
-                fill={GROUP_COLORS[group] ?? 'var(--colorNeutralForeground3)'}
+                fill={GROUP_COLORS[group] ?? 'hsl(var(--muted-foreground))'}
                 isAnimationActive={false}
               />
             ))}
@@ -152,7 +153,12 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
       <div className={styles.groupsLegend}>
         {groupKeys.map((group) => (
           <span key={group} className={styles.groupsLegendItem}>
-            <span className={styles.groupsLegendDot} style={{ backgroundColor: GROUP_COLORS[group] ?? 'var(--colorNeutralForeground3)' }} />
+            <span
+              className={cspClassName(
+                { backgroundColor: GROUP_COLORS[group] ?? 'hsl(var(--muted-foreground))' },
+                styles.groupsLegendDot,
+              )}
+            />
             {group}
           </span>
         ))}

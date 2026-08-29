@@ -4,7 +4,8 @@ import { EfficiencyIndexDto } from '../../types';
 import { ProgressBar } from '../atoms/ProgressBar';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../../../../../components';
+import { cspClassName } from '../../../../../security/cspDynamicStyles';
 
 interface EfficiencyIndexCardProps {
   efficiencyIndex?: EfficiencyIndexDto | null;
@@ -81,8 +82,10 @@ export const EfficiencyIndexCard: React.FC<EfficiencyIndexCardProps> = ({
               cx="60"
               cy="60"
               r="50"
-              className={styles.scoreRingValue}
-              style={{ strokeDashoffset: `${314 - (314 * efficiencyIndex.totalScore) / 100}` }}
+              className={cspClassName(
+                { strokeDashoffset: `${314 - (314 * efficiencyIndex.totalScore) / 100}` },
+                styles.scoreRingValue,
+              )}
             />
           </svg>
           <div className={styles.scoreRingText}>

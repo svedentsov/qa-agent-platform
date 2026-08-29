@@ -73,7 +73,7 @@ export const NavigationItemActions: React.FC<NavigationItemActionsProps> = memo(
         <button
           ref={moreButtonRef}
           className={styles.moreButton}
-          style={{ opacity: showMoreButton ? 1 : 0 }}
+          data-visible={showMoreButton ? 'true' : undefined}
           onClick={handleMoreClick}
           aria-label="Действия"
           aria-haspopup="menu"

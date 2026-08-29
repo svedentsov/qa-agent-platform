@@ -1,4 +1,5 @@
 import React from 'react';
+import { cspClassName } from '../../security/cspDynamicStyles';
 import styles from './Content.module.css';
 
 export type ContentVariant = 'default' | 'section' | 'card';
@@ -67,9 +68,8 @@ export const Content: React.FC<ContentProps> = ({
 
   return (
     <div 
-      className={classNames} 
+      className={cspClassName(containerStyle, classNames)}
       id={id} 
-      style={containerStyle}
       onScroll={onScroll}
     >
       {children}
