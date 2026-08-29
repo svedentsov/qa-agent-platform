@@ -157,9 +157,9 @@ const dashboard: SecurityComplianceDashboardResponse = {
     pendingAction: 1,
     overdue: 0,
     segments: [
-      { key: 'completed', label: 'Завершены', count: 7, percent: 70, color: '#16a34a' },
-      { key: 'in_progress', label: 'В процессе', count: 2, percent: 20, color: '#2563eb' },
-      { key: 'pending', label: 'Ожидают действий', count: 1, percent: 10, color: '#f59e0b' },
+      { key: 'completed', label: 'Завершены', count: 7, percent: 70, color: 'hsl(var(--success))' },
+      { key: 'in_progress', label: 'В процессе', count: 2, percent: 20, color: 'hsl(var(--info))' },
+      { key: 'pending', label: 'Ожидают действий', count: 1, percent: 10, color: 'hsl(var(--warning))' },
     ],
   },
   recommendations: [

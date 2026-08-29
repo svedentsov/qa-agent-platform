@@ -12,7 +12,7 @@ import {
   Tab,
   TabList,
   Textarea,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { SectionPanel } from '../components/molecules/SectionPanel';
 import { StatusPill } from '../components/atoms/StatusPill';
@@ -42,8 +42,8 @@ import {
   type MetricDomainOption,
 } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../components/GovernanceSurfaces';
 
 type RulesTab = 'rules' | 'groups' | 'profiles' | 'history';
 type RuleModalMode = 'create' | 'edit' | null;
@@ -663,7 +663,7 @@ export const SignalQualityRulesPage: React.FC = () => {
           onSave={handleSaveRule}
         />
       ) : null}
-      <AppDialog
+      <GovernanceDialog
         open={Boolean(pendingCriticalToggle)}
         onOpenChange={(open) => !open && setPendingCriticalToggle(null)}
         title="Выключить критическое правило?"
@@ -687,7 +687,7 @@ export const SignalQualityRulesPage: React.FC = () => {
         )}
       >
         Критическое правило перестанет блокировать расчёт метрик. Проверьте влияние на связанные профили перед продолжением.
-      </AppDialog>
+      </GovernanceDialog>
     </AgentOpsGovernanceTemplate>
   );
 };
@@ -713,7 +713,7 @@ const RulesTable: React.FC<RulesTableProps> = ({
   onEdit,
   onToggle,
 }) => {
-  const columns: AppDataGridColumn<SignalQualityRuleResponse>[] = [
+  const columns: GovernanceDataGridColumn<SignalQualityRuleResponse>[] = [
     {
       columnId: 'rule',
       label: 'Правило',
@@ -800,7 +800,7 @@ const RulesTable: React.FC<RulesTableProps> = ({
     <SectionPanel title="Правила" subtitle={`Показано ${rules.length} из ${total}`}>
       {isError ? <div className={styles.errorState} role="alert">Не удалось загрузить правила</div> : null}
       {!isError ? (
-        <AppDataGrid
+        <GovernanceDataGrid
           items={rules}
           columns={columns}
           getRowId={(rule) => rule.id}
@@ -968,7 +968,7 @@ const CheckResultPanel: React.FC<{
     <SectionPanel title="Итог проверки" subtitle={check.runId ?? undefined}>
       <div className={styles.stack}>
         <div className={styles.scoreHero}>
-          {blocked ? <ShieldAlert size={32} color="#dc2626" /> : <CheckCircle2 size={32} color="#16a34a" />}
+          {blocked ? <ShieldAlert size={32} color="hsl(var(--destructive))" /> : <CheckCircle2 size={32} color="hsl(var(--success))" />}
           <div>
             <StatusPill value={check.metricCalculationStatus} />
             <p className={styles.panelSubtitle}>{checkStatusLabel(check.metricCalculationStatus)}</p>
@@ -1056,7 +1056,7 @@ const RuleModal: React.FC<RuleModalProps> = ({
   onClose,
   onSave,
 }) => (
-  <AppDialog
+  <GovernanceDialog
     open
     onOpenChange={(open) => !open && onClose()}
     title={mode === 'create' ? 'Создать правило' : 'Редактировать правило'}
@@ -1136,5 +1136,5 @@ const RuleModal: React.FC<RuleModalProps> = ({
         label="Правило включено"
       />
     </div>
-  </AppDialog>
+  </GovernanceDialog>
 );

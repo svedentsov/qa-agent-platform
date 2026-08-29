@@ -168,7 +168,7 @@ const metricDomainInspector = {
       groupId: 'group-quality',
       groupCode: 'quality',
       groupName: 'Quality',
-      groupColor: '#2563eb',
+      groupColor: 'hsl(var(--info))',
       weightPercent: 100,
       metricCount: 1,
       metrics: [

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
+import { GovernancePageHeader } from '../components/GovernanceSurfaces';
 import { useAppHeaderLayout } from '../../../../components/containers/AppHeader';
 import { useMetricsSection } from '../../navigation/MetricsSectionShell';
 import styles from '../styles/AgentOpsGovernance.module.css';
@@ -43,7 +43,7 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
       data-agentops-governance-page="true"
     >
       {!hideHeader ? (
-        <AppPageHeader
+        <GovernancePageHeader
           compact={isMetricsSection ? true : undefined}
           sticky={isMetricsSection ? true : undefined}
           title={title}
@@ -51,7 +51,7 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
           actions={compactHeaderActions ?? (!isCompactSection ? headerToolbar : undefined)}
         >
           {!isCompactSection ? headerMeta : null}
-        </AppPageHeader>
+        </GovernancePageHeader>
       ) : null}
 
       <div className={styles.pageBody} data-agentops-governance-body="true">

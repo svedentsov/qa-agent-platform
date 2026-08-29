@@ -1,6 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Button as FluentButton } from '@fluentui/react-components';
-import toast from 'react-hot-toast';
 import {
   AlertTriangle,
   Bell,
@@ -27,7 +25,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
-import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
+import { Button, Input, Modal, PageState, platformToast } from '../../../../components';
+import { PageHeader } from '../../../../components/containers';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import {
   useAddReleaseComment,
   useDecideReleaseReviewer,
@@ -47,7 +47,6 @@ import type {
   ReviewerDto,
   ScenarioPackageReleaseReadinessResponse,
 } from '../types';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
 import styles from '../styles/ScenarioReleaseApprovalPage.module.css';
 
 const statusLabel = (value?: string | null) => {
@@ -213,10 +212,10 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   const runMutation = async (label: string, action: () => Promise<unknown>) => {
     try {
       await action();
-      toast.success(label);
+      platformToast.success(label);
       return true;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Действие не выполнено');
+      platformToast.error(error instanceof Error ? error.message : 'Действие не выполнено');
       return false;
     }
   };
@@ -224,16 +223,16 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   if (!packageId) {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-release-approval">
-        <AppPageHeader
+        <PageHeader
           title="Согласование пакета сценариев"
-          description="Пакет сценариев не выбран."
+          subtitle="Пакет сценариев не выбран."
           actions={(
             <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
               <X size={18} />
             </button>
           )}
         />
-        <div className={styles.emptyState}>Выберите пакет в библиотеке сценариев.</div>
+        <PageState kind="empty" title="Пакет сценариев не выбран" description="Выберите пакет в библиотеке сценариев." />
       </div>
     );
   }
@@ -241,16 +240,16 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   if (approvalQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-release-approval">
-        <AppPageHeader
+        <PageHeader
           title="Согласование пакета сценариев"
-          description={`Загружаем пакет ${packageId}`}
+          subtitle={`Загружаем пакет ${packageId}`}
           actions={(
             <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
               <X size={18} />
             </button>
           )}
         />
-        <div className={styles.emptyState}>Загружаем согласование публикации...</div>
+        <PageState kind="loading" title="Загружаем согласование публикации…" />
       </div>
     );
   }
@@ -258,22 +257,21 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   if (approvalQuery.isError || !data) {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-release-approval">
-        <AppPageHeader
+        <PageHeader
           title="Согласование пакета сценариев"
-          description={`Пакет ${packageId}`}
+          subtitle={`Пакет ${packageId}`}
           actions={(
             <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
               <X size={18} />
             </button>
           )}
         />
-        <div className={styles.emptyState}>
-          <strong>Не удалось открыть согласование</strong>
-          <button type="button" onClick={() => approvalQuery.refetch()}>
-            <RefreshCw size={16} />
-            Повторить
-          </button>
-        </div>
+        <PageState
+          kind="error"
+          title="Не удалось открыть согласование"
+          description="Проверьте соединение и повторите загрузку пакета."
+          onRetry={() => void approvalQuery.refetch()}
+        />
       </div>
     );
   }
@@ -304,7 +302,7 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
 
   const publishPackage = () => {
     if (!data.actions.canPublish) {
-      toast.error(data.actions.disabledReasons[0] ?? 'Публикация пока недоступна');
+      platformToast.error(data.actions.disabledReasons[0] ?? 'Публикация пока недоступна');
       return;
     }
     if (data.readiness.criticalRiskCount > 0) {
@@ -402,27 +400,27 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
         />
       </div>
       {publishRiskDialogOpen && (
-        <AppDialog
-          open
-          modalType="alert"
+        <Modal
+          isOpen
           title="Опубликовать пакет с критическими рисками?"
-          onOpenChange={setPublishRiskDialogOpen}
-          actions={(
+          onClose={() => setPublishRiskDialogOpen(false)}
+          maxWidth="640px"
+          footer={(
             <>
-              <FluentButton
+              <Button
                 appearance="secondary"
                 disabled={publish.isPending}
                 onClick={() => setPublishRiskDialogOpen(false)}
               >
                 Отмена
-              </FluentButton>
-              <FluentButton
+              </Button>
+              <Button
                 appearance="primary"
-                disabled={publish.isPending}
+                loading={publish.isPending}
                 onClick={() => void performPublish()}
               >
                 {publish.isPending ? 'Публикуем…' : 'Опубликовать несмотря на риски'}
-              </FluentButton>
+              </Button>
             </>
           )}
         >
@@ -431,7 +429,7 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
             Пакет будет опубликован в окружение «{data.publicationOptions.targetEnvironment}».
           </p>
           <p>Это может привести к сбоям в пользовательских сценариях. Действие будет записано в аудит.</p>
-        </AppDialog>
+        </Modal>
       )}
     </div>
   );
@@ -451,9 +449,9 @@ const PackageHeader = ({
   onBack: () => void;
 }) => (
   <>
-    <AppPageHeader
+    <PageHeader
       title={`Пакет сценариев: ${data.header.name}`}
-      description={`ID пакета: ${data.header.code} · ${data.header.description ?? 'Описание не задано'}`}
+      subtitle={`ID пакета: ${data.header.code} · ${data.header.description ?? 'Описание не задано'}`}
       actions={(
         <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Закрыть">
           <X size={18} />
@@ -823,7 +821,7 @@ const CommentsPanel = ({
       ))}
     </div>
     <div className={styles.commentInput}>
-      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="Добавить комментарий..." />
+      <Input value={value} onChange={(event) => onChange(event.currentTarget.value)} placeholder="Добавить комментарий..." aria-label="Добавить комментарий" />
       <button type="button" disabled={busy || !value.trim()} onClick={onSubmit} aria-label="Отправить комментарий">
         <Send size={16} />
       </button>
@@ -849,7 +847,7 @@ const ReadinessRail = ({
   <aside className={styles.rail}>
     <section className={styles.readinessPanel}>
       <h2>Готовность к публикации</h2>
-      <div className={styles.progressWrap} style={{ '--score': data.readiness.score } as React.CSSProperties}>
+      <div className={cspClassName({ '--score': data.readiness.score } as React.CSSProperties, styles.progressWrap)}>
         <div className={styles.progressCircle}>
           <strong>{data.readiness.score}%</strong>
           <span>готово</span>

@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -23,7 +24,7 @@ import {
 import { getCurrentActor } from '../utils/currentActor';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '../components/GovernanceControls';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -497,12 +498,11 @@ export const SignalCoverageMatrixPage: React.FC = () => {
                         <tr key={row.rowId}>
                           <th scope="row">
                             <Button
-                              className={styles.signalCoverageRowLabel}
                               type="button"
                               aria-expanded={canCollapse ? !collapsedRows.has(row.rowId) : undefined}
                               aria-label={canCollapse ? `${collapsedRows.has(row.rowId) ? 'Развернуть' : 'Свернуть'} группу ${row.displayName}` : row.displayName}
                               onClick={() => canCollapse ? toggleRow(row.rowId) : undefined}
-                              style={{ paddingLeft: `${row.depth * 18}px` }}
+                              className={cspClassName({ paddingLeft: `${row.depth * 18}px` }, styles.signalCoverageRowLabel)}
                             >
                               {canCollapse ? (collapsedRows.has(row.rowId) ? <ChevronRight size={15} /> : <ChevronDown size={15} />) : <span className={styles.signalCoverageSpacer} />}
                               <span>

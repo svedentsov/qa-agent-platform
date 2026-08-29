@@ -21,13 +21,6 @@ import {
 } from '../hooks/useScenarioBuilderQueries';
 import { ScenarioBuilderPage } from './ScenarioBuilderPage';
 
-vi.mock('react-hot-toast', () => ({
-  default: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 vi.mock('../../../../hooks/useRouter', () => ({
   useRouter: vi.fn(),
 }));

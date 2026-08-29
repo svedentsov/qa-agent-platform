@@ -7,7 +7,7 @@ import {
   MessageBarBody,
   SearchBox,
   Select,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import { MetricsFilterBar } from '../../metrics/components';
 import { MetricsHubDashboard } from '../components/organisms/MetricsHubDashboard';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
@@ -236,6 +236,7 @@ export const MetricsHubPage: React.FC = () => {
           <SearchBox
             value={draftFilters.agentName}
             placeholder="Например, support-agent"
+            aria-label="Агент"
             onChange={(_, data) => setDraftFilters((current) => ({ ...current, agentName: data.value }))}
           />
         </Field>

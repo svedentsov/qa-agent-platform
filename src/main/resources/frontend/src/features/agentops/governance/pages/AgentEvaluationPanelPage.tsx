@@ -44,7 +44,7 @@ import {
   VerdictRail,
 } from './AgentEvaluationPanelPage.sections';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../components/GovernanceControls';
 
 const panelTitle = 'Универсальная панель оценки';
 

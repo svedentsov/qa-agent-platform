@@ -6,7 +6,7 @@ import {
   Popover,
   PopoverSurface,
   PopoverTrigger,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
@@ -33,7 +33,7 @@ import {
 } from '../types';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Select } from '@fluentui/react-components';
+import { Select } from '../components/GovernanceControls';
 
 const formatNumber = (value?: number | null, digits = 2): string => {
   if (value === undefined || value === null || Number.isNaN(Number(value))) {

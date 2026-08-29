@@ -5,7 +5,7 @@
   overflow: auto;
   padding: 0;
   background: var(--page-background-color);
-  color: #101828;
+  color: hsl(var(--foreground));
 }
 
 .pageHeader {
@@ -21,7 +21,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -35,7 +35,7 @@
 
 .pageHeader p {
   margin: 7px 0 0;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 13px;
 }
 
@@ -49,7 +49,7 @@
 }
 
 .updatedAt {
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -59,8 +59,8 @@
 .resetButton {
   height: 32px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
-  color: #344054;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   border-radius: 7px;
   padding: 0 12px;
   display: inline-flex;
@@ -74,15 +74,15 @@
 }
 
 .primaryButton {
-  background: #155eef;
-  border-color: #155eef;
-  color: #ffffff;
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 
 .primaryButton:hover,
 .secondaryButton:hover,
 .resetButton:hover {
-  border-color: #84adff;
+  border-color: hsl(var(--primary) / 0.48);
 }
 
 .primaryButton:disabled,
@@ -102,7 +102,7 @@
 .kpiTile {
   min-height: 86px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 8px;
   padding: 12px 14px;
   display: grid;
@@ -120,12 +120,12 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: #eff4ff;
-  color: #155eef;
+  background: hsl(var(--primary) / 0.10);
+  color: hsl(var(--primary));
 }
 
 .kpiTitle {
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 800;
 }
@@ -139,20 +139,20 @@
 
 .kpiMeta {
   margin-top: 6px;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 700;
 }
 
 .kpi_coverageGaps .kpiIcon,
 .kpi_criticalAgents .kpiIcon {
-  background: #fff1f3;
-  color: #d92d20;
+  background: hsl(var(--destructive) / 0.08);
+  color: hsl(var(--destructive));
 }
 
 .kpi_staleScenarios .kpiIcon {
-  background: #fff7ed;
-  color: #f79009;
+  background: hsl(var(--warning) / 0.08);
+  color: hsl(var(--warning));
 }
 
 .filterBar {
@@ -168,7 +168,7 @@
   min-width: 0;
   min-height: 38px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 7px;
   display: flex;
   align-items: center;
@@ -186,7 +186,7 @@
   padding: 12px 24px 24px;
 }
 
-.filterControl :global(.fui-Select) {
+.filterControl select {
   width: 100%;
   min-width: 0;
   align-self: center;
@@ -198,14 +198,14 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #1d2939;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 700;
 }
 
 .toggleControl {
   justify-content: center;
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
@@ -214,7 +214,7 @@
 .toggleControl input {
   width: 15px;
   height: 15px;
-  accent-color: #155eef;
+  accent-color: hsl(var(--primary));
 }
 
 .resetButton {
@@ -225,20 +225,20 @@
   grid-column: 1 / -1;
   min-height: 28px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 7px;
   padding: 0 10px;
   display: flex;
   align-items: center;
   gap: 9px;
   flex-wrap: wrap;
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
 
 .riskLegend span {
-  color: #101828;
+  color: hsl(var(--foreground));
   font-weight: 900;
 }
 
@@ -253,80 +253,80 @@
 }
 
 .pageAccessiblePalette .riskLow {
-  --risk-color: #0072b2;
-  --risk-bg: #eef8ff;
-  --risk-border: #8fd3ff;
-  color: #075985;
+  --risk-color: hsl(var(--primary));
+  --risk-bg: hsl(var(--primary) / 0.08);
+  --risk-border: hsl(var(--primary) / 0.45);
+  color: hsl(var(--primary));
 }
 
 .pageAccessiblePalette .riskMedium {
-  --risk-color: #e69f00;
-  --risk-bg: #fff9e8;
-  --risk-border: #f5cf76;
-  color: #92400e;
+  --risk-color: hsl(var(--warning));
+  --risk-bg: hsl(var(--warning) / 0.07);
+  --risk-border: hsl(var(--warning) / 0.55);
+  color: hsl(var(--warning));
 }
 
 .pageAccessiblePalette .riskHigh {
-  --risk-color: #d55e00;
-  --risk-bg: #fff4ed;
-  --risk-border: #f7b282;
-  color: #9a3412;
+  --risk-color: hsl(var(--warning));
+  --risk-bg: hsl(var(--warning) / 0.10);
+  --risk-border: hsl(var(--warning) / 0.45);
+  color: hsl(var(--warning));
 }
 
 .pageAccessiblePalette .riskCritical {
-  --risk-color: #cc79a7;
-  --risk-bg: #fff0f8;
-  --risk-border: #efb9d3;
-  color: #9d174d;
+  --risk-color: hsl(var(--destructive) / 0.72);
+  --risk-bg: hsl(var(--destructive) / 0.06);
+  --risk-border: hsl(var(--destructive) / 0.30);
+  color: hsl(var(--destructive));
 }
 
 .pageAccessiblePalette .riskNoData {
-  --risk-color: #666666;
-  --risk-bg: #f3f4f6;
-  --risk-border: #d1d5db;
-  color: #374151;
+  --risk-color: hsl(var(--muted-foreground));
+  --risk-bg: hsl(var(--muted) / 0.45);
+  --risk-border: hsl(var(--border));
+  color: hsl(var(--foreground));
 }
 
 .riskLow {
-  --risk-color: #12b76a;
-  --risk-bg: #ecfdf3;
-  --risk-border: #abefc6;
-  color: #067647;
+  --risk-color: hsl(var(--success));
+  --risk-bg: hsl(var(--success) / 0.10);
+  --risk-border: hsl(var(--success) / 0.32);
+  color: hsl(var(--success));
 }
 
 .riskMedium {
-  --risk-color: #fdb022;
-  --risk-bg: #fffaeb;
-  --risk-border: #fedf89;
-  color: #b54708;
+  --risk-color: hsl(var(--warning));
+  --risk-bg: hsl(var(--warning) / 0.08);
+  --risk-border: hsl(var(--warning) / 0.28);
+  color: hsl(var(--warning));
 }
 
 .riskHigh {
-  --risk-color: #f97316;
-  --risk-bg: #fff7ed;
-  --risk-border: #fed7aa;
-  color: #c2410c;
+  --risk-color: hsl(var(--warning));
+  --risk-bg: hsl(var(--warning) / 0.08);
+  --risk-border: hsl(var(--warning) / 0.30);
+  color: hsl(var(--warning));
 }
 
 .riskCritical {
-  --risk-color: #f04438;
-  --risk-bg: #fff1f3;
-  --risk-border: #fecdca;
-  color: #b42318;
+  --risk-color: hsl(var(--destructive));
+  --risk-bg: hsl(var(--destructive) / 0.08);
+  --risk-border: hsl(var(--destructive) / 0.28);
+  color: hsl(var(--destructive));
 }
 
 .riskNoData {
-  --risk-color: #98a2b3;
-  --risk-bg: #f2f4f7;
-  --risk-border: #e4e7ec;
-  color: #475467;
+  --risk-color: hsl(var(--muted-foreground));
+  --risk-bg: hsl(var(--muted) / 0.50);
+  --risk-border: hsl(var(--border));
+  color: hsl(var(--muted-foreground));
 }
 
 .validationMessage {
   margin: -2px 0 12px;
   border: 1px solid var(--border-color);
-  background: #fff1f3;
-  color: #b42318;
+  background: hsl(var(--destructive) / 0.08);
+  color: hsl(var(--destructive));
   border-radius: 7px;
   padding: 9px 11px;
   font-size: 12px;
@@ -335,9 +335,9 @@
 
 .statusMessage {
   margin: -2px 0 12px;
-  border: 1px solid #b2ccff;
-  background: #eff4ff;
-  color: #1849a9;
+  border: 1px solid hsl(var(--primary) / 0.34);
+  background: hsl(var(--primary) / 0.10);
+  color: hsl(var(--primary));
   border-radius: 7px;
   padding: 9px 11px;
   font-size: 12px;
@@ -357,7 +357,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 900;
 }
@@ -365,7 +365,7 @@
 .savedViewItem {
   height: 30px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 7px;
   display: inline-flex;
   align-items: center;
@@ -376,7 +376,7 @@
   height: 100%;
   border: 0;
   background: transparent;
-  color: #344054;
+  color: hsl(var(--foreground));
   padding: 0 8px;
   font-size: 12px;
   font-weight: 800;
@@ -385,28 +385,28 @@
 
 .savedViewItem button + button {
   border-left: 1px solid var(--border-color);
-  color: #667085;
+  color: hsl(var(--muted-foreground));
 }
 
 .formulaPanel {
   min-height: 42px;
   margin: -2px 0 12px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 8px;
   padding: 9px 12px;
   display: grid;
   grid-template-columns: 18px auto minmax(180px, 1fr);
   align-items: center;
   gap: 8px;
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 800;
 }
 
 .formulaPanel small {
   grid-column: 3;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -428,7 +428,7 @@
 .insightPanel,
 .settingsPanel {
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 8px;
 }
 
@@ -451,7 +451,7 @@
 .selectedCellPanel h2,
 .settingsPanel h2 {
   margin: 0;
-  color: #101828;
+  color: hsl(var(--foreground));
   font-size: 15px;
   line-height: 1.2;
   letter-spacing: 0;
@@ -460,7 +460,7 @@
 .panelHeader span,
 .recommendationRail header span,
 .selectedCellPanel header span {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -471,8 +471,8 @@
   padding: 0 9px;
   display: inline-flex;
   align-items: center;
-  background: #eff8ff;
-  color: #175cd3;
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--primary));
   font-size: 11px;
   font-weight: 900;
 }
@@ -482,7 +482,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 13px;
   font-weight: 800;
   text-align: center;
@@ -515,8 +515,8 @@
   top: 0;
   z-index: 4;
   height: 58px;
-  background: #f8fafc;
-  color: #344054;
+  background: hsl(var(--muted) / 0.30);
+  color: hsl(var(--foreground));
   font-size: 11px;
   font-weight: 900;
   text-align: left;
@@ -532,7 +532,7 @@
 
 .matrixTable thead th small {
   margin-top: 3px;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
 }
 
@@ -544,12 +544,12 @@
   width: 256px;
   min-width: 256px;
   max-width: 256px;
-  background: #ffffff;
+  background: hsl(var(--card));
 }
 
 .matrixTable thead .agentColumn {
   z-index: 7;
-  background: #f8fafc;
+  background: hsl(var(--muted) / 0.30);
 }
 
 .totalColumn,
@@ -557,16 +557,16 @@
   width: 118px;
   min-width: 118px;
   max-width: 118px;
-  background: #ffffff;
+  background: hsl(var(--card));
 }
 
 .matrixTable thead .totalColumn {
-  background: #f8fafc;
+  background: hsl(var(--muted) / 0.30);
 }
 
 .virtualSpacerRow td {
   border-right: 0;
-  background: #ffffff;
+  background: hsl(var(--card));
 }
 
 .rowLabelButton {
@@ -574,7 +574,7 @@
   min-height: 58px;
   border: 0;
   background: transparent;
-  color: #101828;
+  color: hsl(var(--foreground));
   display: flex;
   align-items: center;
   gap: 7px;
@@ -591,9 +591,9 @@
 .levelBadge {
   min-width: 28px;
   height: 20px;
-  border: 1px solid #b2ccff;
-  background: #eff4ff;
-  color: #1849a9;
+  border: 1px solid hsl(var(--primary) / 0.34);
+  background: hsl(var(--primary) / 0.10);
+  color: hsl(var(--primary));
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
@@ -611,7 +611,7 @@
 .rowText strong {
   min-width: 0;
   overflow: hidden;
-  color: #101828;
+  color: hsl(var(--foreground));
   font-size: 12px;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -619,13 +619,13 @@
 }
 
 .rowText small {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
   font-weight: 800;
 }
 
 .row_level .agentCell {
-  background: #f8fbff;
+  background: hsl(var(--card));
 }
 
 .row_level .rowText strong {
@@ -633,7 +633,7 @@
 }
 
 .row_group .agentCell {
-  background: #fbfcff;
+  background: hsl(var(--card));
 }
 
 .matrixCell,
@@ -642,7 +642,7 @@
   min-height: 58px;
   border: 0;
   border-left: 3px solid transparent;
-  background: #ffffff;
+  background: hsl(var(--card));
   display: grid;
   place-items: center;
   align-content: center;
@@ -659,49 +659,49 @@
 
 .matrixCell span,
 .totalButton span {
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 800;
 }
 
 .matrixCell small {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
   font-weight: 800;
 }
 
 .matrixCell:hover,
 .totalButton:hover {
-  outline: 2px solid #84adff;
+  outline: 2px solid hsl(var(--primary) / 0.48);
   outline-offset: -2px;
 }
 
 .cellGood {
-  border-left-color: #12b76a;
-  background: #fcfffd;
-  color: #067647;
+  border-left-color: hsl(var(--success));
+  background: hsl(var(--card));
+  color: hsl(var(--success));
 }
 
 .cellPartial {
-  border-left-color: #fdb022;
-  background: #fffdf5;
-  color: #b54708;
+  border-left-color: hsl(var(--warning));
+  background: hsl(var(--card));
+  color: hsl(var(--warning));
 }
 
 .cellFail {
-  border-left-color: #f04438;
-  background: #fff8f8;
-  color: #b42318;
+  border-left-color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.05);
+  color: hsl(var(--destructive));
 }
 
 .cellNoData {
   border-left-color: var(--border-color);
-  background: #fcfcfd;
-  color: #475467;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
 }
 
 .cellSelected {
-  box-shadow: inset 0 0 0 2px #155eef;
+  box-shadow: inset 0 0 0 2px hsl(var(--primary));
 }
 
 .totalButton {
@@ -734,7 +734,7 @@
 .railTabs span {
   display: grid;
   place-items: center;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   border-right: 1px solid var(--border-color);
 }
 
@@ -743,8 +743,8 @@
 }
 
 .railTabActive {
-  background: #eff4ff;
-  color: #155eef !important;
+  background: hsl(var(--primary) / 0.10);
+  color: hsl(var(--primary)) !important;
 }
 
 .railSection {
@@ -761,7 +761,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #101828;
+  color: hsl(var(--foreground));
   font-size: 12px;
   line-height: 1.2;
 }
@@ -770,8 +770,8 @@
   min-width: 22px;
   height: 20px;
   border-radius: 999px;
-  background: #fff1f3;
-  color: #d92d20;
+  background: hsl(var(--destructive) / 0.08);
+  color: hsl(var(--destructive));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -779,7 +779,7 @@
 }
 
 .railEmpty {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -793,7 +793,7 @@
   width: 100%;
   border: 0;
   background: transparent;
-  color: #101828;
+  color: hsl(var(--foreground));
   padding: 0;
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) 28px auto;
@@ -828,20 +828,20 @@
 }
 
 .railItem small {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 700;
 }
 
 .railItem em {
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 10px;
   font-style: normal;
   font-weight: 800;
 }
 
 .railItem b {
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
@@ -849,8 +849,8 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
-  color: #155eef;
+  background: hsl(var(--card));
+  color: hsl(var(--primary));
   border-radius: 7px;
   display: grid;
   place-items: center;
@@ -878,13 +878,13 @@
 
 .selectedCellGrid h3 {
   margin: 0 0 8px;
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
 .selectedCellGrid p {
   margin: 0;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -893,14 +893,14 @@
   width: 100%;
   min-height: 42px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 7px;
   padding: 8px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #101828;
+  color: hsl(var(--foreground));
   text-align: left;
   cursor: pointer;
 }
@@ -928,7 +928,7 @@
 }
 
 .selectedCellGrid button small {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 700;
 }
@@ -947,20 +947,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 800;
 }
 
 .formulaBreakdown b {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
 .issueList {
   margin: 8px 0 0;
   padding-left: 18px;
-  color: #b42318;
+  color: hsl(var(--destructive));
   font-size: 12px;
   font-weight: 700;
 }
@@ -979,7 +979,7 @@
 
 .insightPanel h3 {
   margin: 0 0 10px;
-  color: #101828;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
@@ -995,7 +995,7 @@
   flex: 1;
   min-width: 4px;
   border-radius: 4px 4px 0 0;
-  background: #155eef;
+  background: hsl(var(--primary));
 }
 
 .riskDonut {
@@ -1020,7 +1020,7 @@
   grid-template-columns: 32px minmax(0, 1fr) 36px;
   align-items: center;
   gap: 8px;
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 800;
 }
@@ -1029,14 +1029,14 @@
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef2f6;
+  background: hsl(var(--muted) / 0.56);
 }
 
 .levelBars em {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #155eef;
+  background: hsl(var(--primary));
 }
 
 .runBars span {
@@ -1054,15 +1054,15 @@
 }
 
 .runPassed {
-  background: #12b76a;
+  background: hsl(var(--success));
 }
 
 .runFailed {
-  background: #f04438;
+  background: hsl(var(--destructive));
 }
 
 .runRunning {
-  background: #155eef;
+  background: hsl(var(--primary));
 }
 
 .environmentList {
@@ -1075,13 +1075,13 @@
   grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 800;
 }
 
 .environmentList strong {
-  color: #079455;
+  color: hsl(var(--success));
   font-size: 11px;
 }
 
@@ -1090,7 +1090,7 @@
   display: flex;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef2f6;
+  background: hsl(var(--muted) / 0.56);
 }
 
 .freshnessLegend {
@@ -1098,7 +1098,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 700;
 }
@@ -1109,12 +1109,12 @@
   grid-template-columns: 22px minmax(0, 1fr);
   gap: 6px 8px;
   align-items: center;
-  color: #344054;
+  color: hsl(var(--foreground));
 }
 
 .comparisonPanel svg {
   grid-row: span 2;
-  color: #155eef;
+  color: hsl(var(--primary));
 }
 
 .comparisonPanel strong {
@@ -1123,7 +1123,7 @@
 }
 
 .comparisonPanel span {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 800;
 }
@@ -1136,7 +1136,7 @@
   width: min(420px, calc(100vw - 48px));
   max-height: calc(100vh - 112px);
   overflow: auto;
-  box-shadow: 0 20px 44px rgb(16 24 40 / 18%);
+  box-shadow: 0 20px 44px hsl(var(--foreground) / 0.18);
 }
 
 .settingsPanel header {
@@ -1152,8 +1152,8 @@
 .settingsPanel header button {
   height: 30px;
   border: 1px solid var(--border-color);
-  background: #ffffff;
-  color: #344054;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   border-radius: 7px;
   padding: 0 10px;
   font-size: 12px;
@@ -1174,7 +1174,7 @@
 }
 
 .densityPicker > span {
-  color: #344054;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 900;
 }
@@ -1192,7 +1192,7 @@
 .densityPicker button {
   border: 0;
   background: transparent;
-  color: #475467;
+  color: hsl(var(--muted-foreground));
   border-radius: 5px;
   font-size: 12px;
   font-weight: 800;
@@ -1200,8 +1200,8 @@
 }
 
 .densityPicker .densityButtonActive {
-  background: #155eef;
-  color: #ffffff;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 
 .dimensionChecklist label {
@@ -1218,7 +1218,7 @@
 .dimensionChecklist input {
   width: 16px;
   height: 16px;
-  accent-color: #155eef;
+  accent-color: hsl(var(--primary));
 }
 
 .dimensionChecklist span {
@@ -1236,12 +1236,12 @@
 }
 
 .dimensionChecklist strong {
-  color: #101828;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
 .dimensionChecklist small {
-  color: #667085;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -1343,5 +1343,27 @@
 
   .matrixScroller {
     max-height: 540px;
+  }
+}
+.page :where(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .page :where(button, input, select, textarea),
+  .matrixCell {
+    border: 1px solid ButtonText;
   }
 }

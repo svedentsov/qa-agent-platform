@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { CSSProperties, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -29,7 +30,7 @@ import {
   RunInspectorTriggeredCheck,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox } from '../components/GovernanceControls';
 
 const statusLabels: Record<string, string> = {
   success: 'Успешно',
@@ -302,8 +303,7 @@ const copyText = async (value: string): Promise<void> => {
 
   const textarea = document.createElement('textarea');
   textarea.value = value;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
+  textarea.className = cspClassName({ position: 'fixed', opacity: 0 });
   document.body.appendChild(textarea);
   textarea.select();
   document.execCommand('copy');
@@ -507,21 +507,20 @@ export const RunInspectorPage: React.FC = () => {
             >
               Запуски
             </Button>
-            <Label className={styles.inspectorRunSearch}>
-              <Search size={15} />
-              <Input
-                value={runIdInput}
-                onChange={(event) => setRunIdInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    openRun();
-                  }
-                }}
-                placeholder="ID запуска"
-                aria-label="ID запуска"
-                title={runIdInput || undefined}
-              />
-            </Label>
+            <SearchBox
+              className={styles.inspectorRunSearch}
+              size="medium"
+              value={runIdInput}
+              onChange={(event) => setRunIdInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  openRun();
+                }
+              }}
+              placeholder="ID запуска"
+              aria-label="Поиск запуска по ID"
+              title={runIdInput || undefined}
+            />
             <Button type="button" className={styles.secondaryButton} onClick={openRun} title="Открыть запуск по указанному ID">
               <Search size={16} />
               Открыть
@@ -700,15 +699,14 @@ const ExtractedSignalsPanel: React.FC<{
         <h2>Извлечённые сигналы ({allCount})</h2>
         <span>{rows.length} отображается</span>
       </div>
-      <Label className={styles.inspectorSignalSearch}>
-        <Search size={15} />
-        <Input
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          placeholder="Поиск сигнала..."
-          aria-label="Поиск сигнала"
-        />
-      </Label>
+      <SearchBox
+        className={styles.inspectorSignalSearch}
+        size="medium"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+        placeholder="Поиск сигнала..."
+        aria-label="Поиск сигнала"
+      />
       <div className={styles.inspectorSegmentedControl} aria-label="Фильтр сигналов">
         <Button type="button" className={qualityFilter === 'all' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('all')}>
           <Filter size={14} />
@@ -888,7 +886,7 @@ const ScoreSummaryPanel: React.FC<{ inspector: RunInspectorResponse }> = ({ insp
     && Math.abs(baseScore - adjustedScore) > 0.0001;
   const scoreForChart = score ?? 0;
   const donutStyle: CSSProperties = {
-    background: `conic-gradient(#10b981 ${scoreForChart}%, #e5e7eb 0)`,
+    background: `conic-gradient(hsl(var(--success)) ${scoreForChart}%, hsl(var(--info-muted)) 0)`,
   };
   return (
     <section className={styles.inspectorPanel}>
@@ -903,7 +901,7 @@ const ScoreSummaryPanel: React.FC<{ inspector: RunInspectorResponse }> = ({ insp
         </div>
       </div>
       <div className={styles.inspectorScoreSummary}>
-        <div className={styles.inspectorScoreDonut} style={donutStyle}>
+        <div  className={cspClassName(donutStyle, styles.inspectorScoreDonut)}>
           <div>
             <strong>{score === null ? '—' : formatNumber(score, 1)}</strong>
             <span>{score === null ? 'нет оценки' : '/100'}</span>

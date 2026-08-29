@@ -37,8 +37,8 @@ const lineageResponse: RunLineageResponse = {
     { code: 'verdict', label: 'Verdict', verdict: 'PASS' },
   ],
   legend: [
-    { code: 'raw_signal', label: 'Raw signals', color: '#2563eb' },
-    { code: 'metric', label: 'Metrics', color: '#f97316' },
+    { code: 'raw_signal', label: 'Raw signals', color: 'hsl(var(--info))' },
+    { code: 'metric', label: 'Metrics', color: 'hsl(var(--warning))' },
   ],
   eventRows: [
     {

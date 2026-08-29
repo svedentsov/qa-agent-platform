@@ -8,7 +8,6 @@ import {
   FileJson,
   GitCompare,
   RefreshCw,
-  Search,
   ShieldCheck,
   UsersRound,
 } from 'lucide-react';
@@ -26,7 +25,7 @@ import {
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { formatDateTime } from '../utils';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 
 type InspectorTab = 'schema' | 'json' | 'checks' | 'consumers' | 'impact';
 
@@ -195,15 +194,15 @@ export const SignalContractsPage: React.FC = () => {
     >
       <section className={styles.signalContractsShell}>
         <div className={styles.signalContractsToolbar}>
-          <Label className={styles.signalContractSearch}>
-            <Search size={16} />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Фильтр по названию..."
-            />
-          </Label>
-          <Select value={sourceId} onChange={(event) => setSourceId(event.target.value)} className={styles.fluentSignalContractSelect}>
+          <SearchBox
+            className={styles.signalContractSearch}
+            size="medium"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Фильтр по названию..."
+            aria-label="Поиск по названию контракта"
+          />
+          <Select value={sourceId} onChange={(event) => setSourceId(event.target.value)} className={styles.platformSignalContractSelect}>
             <option value="">Все источники</option>
             {(registryQuery.data?.sources ?? []).map((source) => (
               <option key={source.id} value={source.id}>
@@ -211,13 +210,13 @@ export const SignalContractsPage: React.FC = () => {
               </option>
             ))}
           </Select>
-          <Select value={status} onChange={(event) => setStatus(event.target.value)} className={styles.fluentSignalContractSelect}>
+          <Select value={status} onChange={(event) => setStatus(event.target.value)} className={styles.platformSignalContractSelect}>
             <option value="">Статус: все</option>
             <option value="active">Текущие</option>
             <option value="draft">Черновики</option>
             <option value="deprecated">Устаревшие</option>
           </Select>
-          <Select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value)} className={styles.fluentSignalContractSelect}>
+          <Select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value)} className={styles.platformSignalContractSelect}>
             <option value="">Проверки: все</option>
             <option value="valid">Валидно</option>
             <option value="warning">Предупреждения</option>

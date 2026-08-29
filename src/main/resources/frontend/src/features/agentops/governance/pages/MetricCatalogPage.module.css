@@ -3,15 +3,15 @@
 }
 
 .searchBox {
-  width: 260px !important;
-  min-width: 260px !important;
-  max-width: 260px !important;
+  width: 260px;
+  min-width: 260px;
+  max-width: 260px;
 }
 
-.groupField :global(.fui-Select) {
-  width: 200px !important;
-  min-width: 200px !important;
-  max-width: 200px !important;
+.groupField :global(select) {
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
 }
 
 .content {
@@ -51,15 +51,15 @@
   justify-content: flex-start;
   flex: 1 1 auto;
   height: 24px;
-  min-height: 24px !important;
-  padding-inline: 0 !important;
-  font-weight: var(--fontWeightSemibold);
+  min-height: 24px;
+  padding-inline: 0;
+  font-weight: var(--font-weight-semibold);
 }
 
 .metricCode {
   max-width: 42%;
   flex: 0 1 auto;
-  color: var(--colorNeutralForeground3);
+  color: hsl(var(--muted-foreground));
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -75,20 +75,20 @@
 .domainButton {
   box-sizing: border-box;
   max-width: 100%;
-  min-width: 0 !important;
+  min-width: 0;
   height: 24px;
-  min-height: 24px !important;
+  min-height: 24px;
   justify-content: flex-start;
-  padding-inline: 5px !important;
+  padding-inline: 5px;
   overflow: hidden;
-  color: var(--colorNeutralForeground2);
+  color: hsl(var(--foreground-subtle));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mutedCellText {
   overflow: hidden;
-  color: var(--colorNeutralForeground3);
+  color: hsl(var(--muted-foreground));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -99,8 +99,8 @@
 
 .thresholdsCell {
   gap: 12px;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
+  color: hsl(var(--foreground-subtle));
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -112,8 +112,8 @@
 }
 
 .thresholdsCell b {
-  color: var(--colorNeutralForeground3);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--muted-foreground));
+  font-weight: var(--font-weight-semibold);
 }
 
 .thresholdsCell i {
@@ -121,19 +121,19 @@
   height: 6px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--colorNeutralForeground3);
+  background: hsl(var(--muted-foreground));
 }
 
 .thresholdsCell i[data-tone='pass'] {
-  background: var(--colorPaletteGreenForeground1);
+  background: hsl(var(--success));
 }
 
 .thresholdsCell i[data-tone='warn'] {
-  background: var(--colorPaletteYellowForeground2);
+  background: hsl(var(--warning));
 }
 
 .thresholdsCell i[data-tone='fail'] {
-  background: var(--colorPaletteRedForeground1);
+  background: hsl(var(--destructive));
 }
 
 .statusCell {
@@ -143,23 +143,23 @@
 }
 
 .hardGateLabel {
-  border-radius: var(--borderRadiusCircular);
+  border-radius: 9999px;
   padding: 1px 6px;
   overflow: hidden;
-  background: var(--colorNeutralBackground3);
-  color: var(--colorNeutralForeground2);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground-subtle));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 @media (max-width: 767px) {
-  .filters :global(.fui-Field),
-  .filters :global(.fui-Select),
+  .filters :global([data-governance-field]),
+  .filters :global(select),
   .filters .searchBox,
-  .groupField :global(.fui-Select) {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: none !important;
+  .groupField :global(select) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
   }
 
   .content {

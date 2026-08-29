@@ -1,5 +1,5 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
-import { tokens } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -13,7 +13,6 @@ import {
   Mail,
   MessageSquare,
   RefreshCw,
-  Search,
   ShieldAlert,
   TrendingDown,
   Webhook,
@@ -35,20 +34,20 @@ import { useTrendsDriftDashboard } from '../hooks/useAgentOpsGovernanceQueries';
 import { TrendsDriftDashboardQuery, TrendsDriftDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox, Select } from '../components/GovernanceControls';
 
 type HeatmapCell = TrendsDriftDashboardResponse['driftHeatmap']['rows'][number]['cells'][number];
 type TrendSeries = TrendsDriftDashboardResponse['metricTrends'][number];
 type RegressionRow = TrendsDriftDashboardResponse['regressions'][number];
 
 const TREND_COLORS = [
-  tokens.colorBrandForeground1,
-  tokens.colorPaletteGreenForeground1,
-  tokens.colorPaletteRedForeground1,
-  tokens.colorPalettePurpleForeground2,
-  tokens.colorPaletteMarigoldForeground2,
-  tokens.colorPaletteTealForeground2,
-  tokens.colorBrandForeground2,
+  'hsl(var(--interactive-foreground))',
+  'hsl(var(--success))',
+  'hsl(var(--destructive))',
+  'hsl(var(--chart-5))',
+  'hsl(var(--warning))',
+  'hsl(var(--chart-6))',
+  'hsl(var(--link-foreground))',
 ];
 const KPI_ORDER = [
   'success_rate',
@@ -572,11 +571,15 @@ export const TrendsDriftPage: React.FC = () => {
 
   const toolbar = (
     <div className={styles.trendsHeaderControls}>
-      <Label className={styles.trendsCompactControl}>
-        <Search size={14} />
-        <Input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Все агенты" />
-      </Label>
-      <Select className={styles.fluentCompactSelect} value={interval} onChange={(event) => setInterval(event.target.value as 'day' | 'hour')}>
+      <SearchBox
+        className={styles.trendsCompactControl}
+        size="medium"
+        value={agentName}
+        onChange={(event) => setAgentName(event.target.value)}
+        placeholder="Все агенты"
+        aria-label="Поиск агента"
+      />
+      <Select className={styles.platformCompactSelect} value={interval} onChange={(event) => setInterval(event.target.value as 'day' | 'hour')}>
         <option value="day">7 дн.</option>
         <option value="hour">Час</option>
       </Select>
@@ -589,7 +592,7 @@ export const TrendsDriftPage: React.FC = () => {
       <div className={styles.trendsComparePill}>
         Сравнить с: {formatPeriod(comparison.compareStart, comparison.compareEnd)}
       </div>
-      <Select className={styles.fluentCompactSelect} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+      <Select className={styles.platformCompactSelect} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
         <option value="all">Все уровни</option>
         {availableLevels.map((level) => (
           <option key={level} value={level}>{level}</option>
@@ -642,7 +645,7 @@ export const TrendsDriftPage: React.FC = () => {
                 </div>
                 <div className={styles.kpiSparkline} aria-hidden="true">
                   {(data?.metricTrends?.find((trend) => trend.metricCode === kpi.key)?.points ?? []).slice(-8).map((point, index) => (
-                    <span key={`${point.timestamp ?? index}`} style={{ height: `${Math.max(5, Math.min(28, Number(point.value ?? 0) * 28))}px` }} />
+                    <span key={`${point.timestamp ?? index}`} className={cspClassName({ height: `${Math.max(5, Math.min(28, Number(point.value ?? 0) * 28))}px` })} />
                   ))}
                 </div>
                 <div className={styles.kpiMeta}>
@@ -675,17 +678,21 @@ export const TrendsDriftPage: React.FC = () => {
                       aria-pressed={active}
                       title={metricLabel(metricCode, data)}
                     >
-                      <i style={{ background: TREND_COLORS[index % TREND_COLORS.length] }} />
+                      <i className={cspClassName({ background: TREND_COLORS[index % TREND_COLORS.length] })} />
                       <span>{metricLabel(metricCode, data)}</span>
                       <strong>{readLabel(latestPoint?.formattedValue)}</strong>
                     </Button>
                   );
                 })}
               </div>
-              <Label className={styles.metricSearchControl}>
-                <Search size={14} />
-                <Input value={metricSearch} onChange={(event) => setMetricSearch(event.target.value)} placeholder="Найти метрику" />
-              </Label>
+              <SearchBox
+                className={styles.metricSearchControl}
+                size="medium"
+                value={metricSearch}
+                onChange={(event) => setMetricSearch(event.target.value)}
+                placeholder="Найти метрику"
+                aria-label="Поиск метрики"
+              />
             </div>
             <div className={styles.metricOptionRail}>
               {visibleMetricOptions.map((metricCode) => (
@@ -708,7 +715,7 @@ export const TrendsDriftPage: React.FC = () => {
               {trendRows.length ? (
                 <ResponsiveContainer width="100%" height={260} minWidth={1} initialDimension={{ width: 760, height: 260 }}>
                   <LineChart data={trendRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--info-muted))" />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={20} />
                     <YAxis tickLine={false} axisLine={false} width={42} />
                     <Tooltip
@@ -853,14 +860,14 @@ export const TrendsDriftPage: React.FC = () => {
                   </span>
                 </Button>
               ))}
-              <Select className={styles.fluentCompactSelect} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+              <Select className={styles.platformCompactSelect} value={severity} onChange={(event) => setSeverity(event.target.value)}>
                 <option value="all">Все уровни</option>
                 <option value="critical">Критический</option>
                 <option value="high">Высокий</option>
                 <option value="medium">Средний</option>
                 <option value="low">Низкий</option>
               </Select>
-              <Select className={styles.fluentCompactSelect} value={status} onChange={(event) => setStatus(event.target.value)}>
+              <Select className={styles.platformCompactSelect} value={status} onChange={(event) => setStatus(event.target.value)}>
                 <option value="all">Все статусы</option>
                 <option value="active">Активен</option>
                 <option value="watching">Наблюдение</option>
@@ -1024,7 +1031,7 @@ export const TrendsDriftPage: React.FC = () => {
                       <div key={item.category ?? item.label} className={styles.verdictDistributionRow}>
                         <span>{verdictLabel(item.category ?? item.label)}</span>
                         <div className={styles.verdictBarTrack}>
-                          <i className={verdictColorClass(item.category)} style={{ width: `${Math.max(0, Math.min(100, Number(item.currentPercent ?? 0)))}%` }} />
+                          <i  className={cspClassName({ width: `${Math.max(0, Math.min(100, Number(item.currentPercent ?? 0)))}%` }, verdictColorClass(item.category))} />
                         </div>
                         <strong>{readLabel(item.formattedCurrentPercent)}</strong>
                         <small className={Number(item.deltaPercent ?? 0) > 0 ? styles.deltaNegative : styles.deltaPositive}>{readLabel(item.formattedDeltaPercent)}</small>

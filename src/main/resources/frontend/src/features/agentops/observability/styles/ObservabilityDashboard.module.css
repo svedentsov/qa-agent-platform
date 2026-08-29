@@ -21,7 +21,7 @@
   margin: 0;
   font-size: 28px;
   font-weight: 700;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -32,7 +32,7 @@
   height: 20px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,17 +53,17 @@
 
 .filterChip {
   border: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 13px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .freshnessChip {
   border: 1px solid var(--border-color);
-  background: #ecfdf3;
-  color: #166534;
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success-border));
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 13px;
@@ -76,7 +76,7 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #16a34a;
+  background: hsl(var(--success));
 }
 
 .actions {
@@ -99,8 +99,8 @@
 }
 
 .primaryButton {
-  color: #ffffff;
-  background: #2563eb;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
 }
 
 .primaryButton:disabled {
@@ -109,8 +109,8 @@
 }
 
 .secondaryButton {
-  color: #1e293b;
-  background: #ffffff;
+  color: hsl(var(--foreground-subtle));
+  background: hsl(var(--card));
   border-color: var(--border-color);
 }
 
@@ -119,15 +119,15 @@
   border-radius: 10px;
   min-height: 34px;
   padding: 0 10px;
-  background: #ffffff;
-  color: #0f172a;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 
 .linkButton {
   background: transparent;
   border: none;
-  color: #2563eb;
+  color: hsl(var(--primary));
   font-size: 12px;
   cursor: pointer;
   padding: 0;
@@ -142,8 +142,8 @@
   height: 28px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground-subtle));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -160,7 +160,7 @@
   gap: 8px;
   align-items: center;
   font-size: 13px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .filtersBar {
@@ -181,7 +181,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
 }
 
@@ -190,8 +190,8 @@
   border-radius: 10px;
   min-height: 38px;
   padding: 0 10px;
-  background: #ffffff;
-  color: #0f172a;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
 }
 
 .inlineInput {
@@ -199,19 +199,19 @@
   border-radius: 10px;
   min-height: 38px;
   padding: 0 10px;
-  background: #ffffff;
-  color: #0f172a;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   font-size: 13px;
   min-width: 210px;
 }
 
 .inputInvalid {
-  border-color: #ef4444;
-  background: #fff7f7;
+  border-color: hsl(var(--destructive));
+  background: hsl(var(--destructive-muted));
 }
 
 .fieldHintError {
-  color: #dc2626;
+  color: hsl(var(--destructive));
   font-size: 11px;
   line-height: 1.2;
 }
@@ -246,7 +246,7 @@
 }
 
 .panel {
-  background: #ffffff;
+  background: hsl(var(--card));
   border: 1px solid var(--border-color);
   border-radius: 14px;
   padding: 14px;
@@ -264,13 +264,13 @@
   margin: 0;
   font-size: 16px;
   font-weight: 650;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .panelSubtitle {
   margin: 4px 0 0;
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .kpiGrid {
@@ -281,7 +281,7 @@
 }
 
 .kpiCard {
-  background: #ffffff;
+  background: hsl(var(--card));
   border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px 14px;
@@ -294,7 +294,7 @@
 .kpiTitle {
   margin: 0;
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-weight: 500;
   line-height: 1.25;
 }
@@ -304,7 +304,7 @@
   font-size: 24px;
   line-height: 1.1;
   font-weight: 700;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .kpiSecondary {
@@ -314,11 +314,11 @@
   gap: 4px;
   font-size: 12px;
   line-height: 1.25;
-  color: #475569;
+  color: hsl(var(--foreground-subtle));
 }
 
 .kpiSecondaryLabel {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .kpiDelta {
@@ -337,20 +337,20 @@
 }
 
 .deltaUp {
-  color: #dc2626;
+  color: hsl(var(--destructive));
 }
 
 .deltaDown {
-  color: #16a34a;
+  color: hsl(var(--success));
 }
 
 .deltaNeutral {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .deltaContext {
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   line-height: 1.2;
 }
 
@@ -390,7 +390,7 @@
 }
 
 .legendLabel {
-  color: #475569;
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
   font-weight: 500;
 }
@@ -408,28 +408,28 @@
 }
 
 .legendSwatchCost {
-  border-top-color: #2563eb;
+  border-top-color: hsl(var(--primary));
 }
 
 .legendSwatchCostCompare {
-  border-top-color: #3b82f6;
+  border-top-color: hsl(var(--chart-1));
   border-top-style: dashed;
 }
 
 .legendSwatchLatencyAvg {
-  border-top-color: #0f9d58;
+  border-top-color: hsl(var(--success));
 }
 
 .legendSwatchLatencyP95 {
-  border-top-color: #16a34a;
+  border-top-color: hsl(var(--success));
   border-top-style: dashed;
 }
 
 .legendToggle {
   border: 1px solid var(--border-color);
   border-radius: 999px;
-  background: #ffffff;
-  color: #0f172a;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   font-size: 12px;
   padding: 4px 10px;
   display: inline-flex;
@@ -452,19 +452,19 @@
 }
 
 .legendDotCurrent {
-  background: #2563eb;
+  background: hsl(var(--primary));
 }
 
 .legendDotCompare {
-  background: #60a5fa;
+  background: hsl(var(--chart-1));
 }
 
 .legendDotLatencyAvg {
-  background: #16a34a;
+  background: hsl(var(--success));
 }
 
 .legendDotLatencyP95 {
-  background: #22c55e;
+  background: hsl(var(--chart-2));
 }
 
 .tableWrap {
@@ -490,7 +490,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #475569;
+  color: hsl(var(--foreground-subtle));
 }
 
 .groupsLegendDot {
@@ -515,13 +515,13 @@
 }
 
 .dataTable th {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-weight: 600;
-  background: #ffffff;
+  background: hsl(var(--card));
 }
 
 .dataTable tbody tr:hover {
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .tableHeaderButton {
@@ -537,14 +537,14 @@
 }
 
 .tableHeaderButton:hover {
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .progressTrack {
   width: 100%;
   height: 7px;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: hsl(var(--border));
   overflow: hidden;
 }
 
@@ -555,19 +555,19 @@
 }
 
 .progressFillDefault {
-  background: #3b82f6;
+  background: hsl(var(--chart-1));
 }
 
 .progressFillSuccess {
-  background: #16a34a;
+  background: hsl(var(--success));
 }
 
 .progressFillWarning {
-  background: #f59e0b;
+  background: hsl(var(--warning));
 }
 
 .progressFillDanger {
-  background: #ef4444;
+  background: hsl(var(--destructive));
 }
 
 .stack {
@@ -578,7 +578,7 @@
 
 .metricLabel {
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .metricRow {
@@ -587,7 +587,7 @@
   gap: 8px;
   margin: 6px 0;
   font-size: 13px;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .metricHint {
@@ -595,7 +595,7 @@
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .insightList {
@@ -620,7 +620,7 @@
 }
 
 .clickableInsight:hover {
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .insightButton {
@@ -638,23 +638,23 @@
 }
 
 .insightButton:hover {
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .insightButton:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
 
 .insightTitle {
   font-size: 13px;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .insightMeta {
   margin-top: 2px;
   font-size: 12px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .insightValueRow {
@@ -664,7 +664,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .severityChip,
@@ -677,16 +677,16 @@
   font-weight: 600;
   line-height: 1.4;
   border: 1px solid var(--border-color);
-  background: #f8fafc;
-  color: #334155;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground-subtle));
 }
 
 .iconWarning {
-  color: #f59e0b;
+  color: hsl(var(--warning));
 }
 
 .iconGood {
-  color: #16a34a;
+  color: hsl(var(--success));
 }
 
 .efficiencyCard {
@@ -715,11 +715,11 @@
 }
 
 .scoreRingBg {
-  stroke: #e2e8f0;
+  stroke: hsl(var(--border));
 }
 
 .scoreRingValue {
-  stroke: #16a34a;
+  stroke: hsl(var(--success));
   stroke-linecap: round;
   stroke-dasharray: 314;
   stroke-dashoffset: 314;
@@ -733,7 +733,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .scoreRingText strong {
@@ -745,14 +745,14 @@
 .scoreRingText span {
   margin-top: 2px;
   font-size: 13px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .efficiencyScore {
   font-size: 46px;
   line-height: 1;
   font-weight: 700;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .metricScale {
@@ -767,7 +767,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .verdict {
@@ -782,18 +782,18 @@
 }
 
 .verdictGood {
-  color: #166534;
-  background: #dcfce7;
+  color: hsl(var(--success-border));
+  background: hsl(var(--success-muted));
 }
 
 .verdictWarning {
-  color: #92400e;
-  background: #fef3c7;
+  color: hsl(var(--warning-border));
+  background: hsl(var(--warning-muted));
 }
 
 .verdictDanger {
-  color: #991b1b;
-  background: #fee2e2;
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive-muted));
 }
 
 .statusPill {
@@ -806,23 +806,23 @@
 }
 
 .statusSuccess {
-  color: #166534;
-  background: #dcfce7;
+  color: hsl(var(--success-border));
+  background: hsl(var(--success-muted));
 }
 
 .statusWarning {
-  color: #92400e;
-  background: #fef3c7;
+  color: hsl(var(--warning-border));
+  background: hsl(var(--warning-muted));
 }
 
 .statusDanger {
-  color: #991b1b;
-  background: #fee2e2;
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive-muted));
 }
 
 .statusNeutral {
-  color: #334155;
-  background: #e2e8f0;
+  color: hsl(var(--foreground-subtle));
+  background: hsl(var(--border));
 }
 
 .stateBox {
@@ -832,7 +832,7 @@
   justify-content: center;
   align-items: center;
   gap: 12px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .donutWrap {
@@ -850,15 +850,15 @@
 }
 
 .dotSuccess {
-  background: #16a34a;
+  background: hsl(var(--success));
 }
 
 .dotDanger {
-  background: #ef4444;
+  background: hsl(var(--destructive));
 }
 
 .emptyHint {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -868,7 +868,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 13px;
   padding: 12px;
 }
@@ -879,7 +879,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
   font-size: 13px;
   padding: 12px;
 }
@@ -892,7 +892,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #b91c1c;
+  color: hsl(var(--destructive));
   font-size: 13px;
   padding: 12px;
 }
@@ -904,8 +904,8 @@
   gap: 8px;
   margin-bottom: 10px;
   font-size: 12px;
-  color: #334155;
-  background: #eef2ff;
+  color: hsl(var(--foreground-subtle));
+  background: hsl(var(--accent));
   border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 8px 10px;
@@ -927,8 +927,8 @@
   display: inline-flex;
   align-items: center;
   font-size: 11px;
-  color: #334155;
-  background: #ffffff;
+  color: hsl(var(--foreground-subtle));
+  background: hsl(var(--card));
   border: 1px solid var(--border-color);
   border-radius: 999px;
   padding: 2px 8px;

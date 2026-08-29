@@ -8,8 +8,8 @@
     flex: 1;
     flex-direction: column;
     overflow: hidden;
-    color: var(--colorNeutralForeground1);
-    background: var(--colorNeutralBackground1);
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
 }
 
 .content {
@@ -47,8 +47,4 @@
 .content:hover::-webkit-scrollbar-thumb {
     background: hsl(var(--muted-foreground) / 0.68);
     background-clip: padding-box;
-}
-
-.content :global([data-app-filter-bar]) {
-    border-bottom: 0;
 }

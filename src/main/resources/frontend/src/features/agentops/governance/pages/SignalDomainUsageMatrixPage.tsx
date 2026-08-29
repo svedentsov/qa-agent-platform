@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, RefreshCw, Save, Search } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Save } from 'lucide-react';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { SectionPanel } from '../components/molecules/SectionPanel';
 import { StatusPill } from '../components/atoms/StatusPill';
@@ -15,7 +15,7 @@ import {
 import { withChangedBy } from '../utils/currentActor';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Label, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 
 const STATUS_OPTIONS: SignalDomainUsageStatus[] = [
   'REQUIRED',
@@ -178,10 +178,14 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
         <div className={styles.filterBar}>
           <Label className={styles.filterControl}>
             Поиск
-            <span className={styles.domainUsageSearch}>
-              <Search size={16} />
-              <Input className={styles.input} value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="policy_violation_flag" />
-            </span>
+            <SearchBox
+              className={styles.domainUsageSearch}
+              size="medium"
+              value={queryText}
+              onChange={(event) => setQueryText(event.target.value)}
+              placeholder="policy_violation_flag"
+              aria-label="Поиск сигнала"
+            />
           </Label>
           <Label className={styles.filterControl}>
             Тип сигнала

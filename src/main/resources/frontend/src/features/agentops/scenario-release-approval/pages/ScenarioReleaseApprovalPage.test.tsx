@@ -14,13 +14,6 @@ import {
 import type { ScenarioPackageReleaseReadinessResponse } from '../types';
 import { ScenarioReleaseApprovalPage } from './ScenarioReleaseApprovalPage';
 
-vi.mock('react-hot-toast', () => ({
-  default: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 vi.mock('../../../../hooks/useRouter', () => ({
   useRouter: vi.fn(),
 }));

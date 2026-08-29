@@ -242,7 +242,9 @@ describe('RunInspectorPage', () => {
     expect(screen.getByText('Итоговая оценка')).toBeTruthy();
     expect(screen.getByText('Структурированный вывод обязателен')).toBeTruthy();
     expect(screen.getByText('Оптимизировать время ответа')).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'ID запуска' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', {
+      name: 'Поиск запуска по ID',
+    })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Граф связей' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Аудит' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Сценарий' })).toBeNull();

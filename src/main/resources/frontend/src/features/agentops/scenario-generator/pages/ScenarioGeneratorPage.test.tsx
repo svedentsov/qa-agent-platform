@@ -33,13 +33,6 @@ const bulkMutateMock = vi.hoisted(() => vi.fn());
 const mutationMock = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const dismissDuplicateMutateMock = vi.hoisted(() => vi.fn());
 
-vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), {
-    success: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
-
 vi.mock('../../../../hooks/useRouter', () => ({
   useRouter: vi.fn(),
 }));
@@ -287,7 +280,7 @@ describe('Страница генератора сценариев', () => {
 
     await user.click(screen.getByRole('button', { name: 'Подробнее' }));
 
-    const drawer = await screen.findByRole('dialog', { name: 'Детали сценария' });
+    const drawer = await screen.findByRole('dialog', { name: 'Проверка возврата по номеру заказа' });
     expect(within(drawer).getByText('Тестирование ИИ-агентов / Сценарии')).toBeTruthy();
     expect(within(drawer).getByText('82% похожести')).toBeTruthy();
     expect(within(drawer).getByText('Проверить отличие входных данных')).toBeTruthy();

@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -10,7 +11,7 @@ import {
   Tab,
   TabList,
   Textarea,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import {
   BookOpen,
   CheckCircle2,
@@ -51,7 +52,7 @@ import {
   MetricDomainOption,
 } from '../utils/metricDomains';
 import { useRouter } from '../../../../hooks/useRouter';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type InspectorTab = 'overview' | 'configuration' | 'inheritance' | 'history';
@@ -256,15 +257,14 @@ const MetricGroupsList: React.FC<{ groups: MetricDomainGroupAssignmentDto[] }> =
         <div key={group.groupId ?? group.groupCode ?? group.groupName} className={styles.metricDomainsGroupRow}>
           <div className={styles.metricDomainsGroupHeader}>
             <span
-              className={styles.metricDomainsGroupSwatch}
-              style={{ background: group.groupColor ?? '#2563eb' }}
+              className={cspClassName({ background: group.groupColor ?? 'hsl(var(--info))' }, styles.metricDomainsGroupSwatch)}
               aria-hidden="true"
             />
             <strong>{group.groupName || group.groupCode || 'Группа метрик'}</strong>
             <b>{formatPercent(group.weightPercent)}</b>
           </div>
           <div className={styles.metricDomainsBarTrack}>
-            <span style={{ width: `${Math.max(2, Math.min(Number(group.weightPercent ?? 0), 100))}%` }} />
+            <span className={cspClassName({ width: `${Math.max(2, Math.min(Number(group.weightPercent ?? 0), 100))}%` })} />
           </div>
           <small>{group.metricCount} метрик</small>
         </div>
@@ -872,7 +872,7 @@ export const MetricDomainsPage: React.FC = () => {
       </div>
 
       {editor ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && !isSaving && setEditor(null)}
           title={editor.mode === 'edit' ? 'Редактировать домен' : 'Создать домен'}
@@ -995,7 +995,7 @@ export const MetricDomainsPage: React.FC = () => {
                 </>
               ) : null}
             </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

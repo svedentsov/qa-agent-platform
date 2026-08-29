@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -21,8 +22,8 @@ import { StatusPill } from '../components/atoms/StatusPill';
 import { useSupportQuality } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { AppFilterBar } from '../../../../components/fluent';
-import { Button, Field, Input, Select } from '@fluentui/react-components';
+import { GovernanceFilterBar } from '../components/GovernanceSurfaces';
+import { Button, Field, Input, Select } from '../components/GovernanceControls';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -291,7 +292,7 @@ export const SupportQualityPage: React.FC = () => {
         </>
       }
     >
-      <AppFilterBar label="Фильтры качества поддержки" className={styles.supportFilterBar}>
+      <GovernanceFilterBar label="Фильтры качества поддержки" className={styles.supportFilterBar}>
         <Field label="Окружение" data-agent-testing-filter-control="true">
           <Input
             value={environment}
@@ -332,7 +333,7 @@ export const SupportQualityPage: React.FC = () => {
             ))}
           </Select>
         </Field>
-      </AppFilterBar>
+      </GovernanceFilterBar>
 
       {supportQualityQuery.isLoading ? (
         <div className={styles.loadingState}>Загружаем дашборд качества поддержки...</div>
@@ -356,7 +357,7 @@ export const SupportQualityPage: React.FC = () => {
                     className={`${styles.scenarioPackageCard} ${scenarioPackage.active ? styles.scenarioPackageCardActive : ''}`}
                     onClick={() => setPackageCode(scenarioPackage.code)}
                   >
-                    <span className={styles.scenarioPackageIcon} style={{ color: scenarioPackage.color ?? undefined }}>
+                    <span  className={cspClassName({ color: scenarioPackage.color ?? undefined }, styles.scenarioPackageIcon)}>
                       <FileText size={18} />
                     </span>
                     <span className={styles.scenarioPackageContent}>
@@ -469,9 +470,8 @@ export const SupportQualityPage: React.FC = () => {
                         {group.metricCount} метрик, {formatNumber(group.weight, 2)}% веса, {formatNumber(group.contribution, 1)} баллов
                       </small>
                       <div className={styles.progressTrack}>
-                        <span
-                          className={styles.progressFill}
-                          style={{ width: `${Math.max(0, Math.min(100, (group.averageScore ?? 0) * 100))}%` }}
+                          <span
+                          className={cspClassName({ width: `${Math.max(0, Math.min(100, (group.averageScore ?? 0) * 100))}%` }, styles.progressFill)}
                         />
                       </div>
                     </div>
@@ -510,9 +510,8 @@ export const SupportQualityPage: React.FC = () => {
                             <div className={styles.supportScoreBar}>
                               <span>{formatMetricScore(metric.normalizedScore)}</span>
                               <div className={styles.progressTrack}>
-                                <span
-                                  className={styles.progressFill}
-                                  style={{ width: `${Math.max(0, Math.min(100, (metric.normalizedScore ?? 0) * 100))}%` }}
+                                  <span
+                                  className={cspClassName({ width: `${Math.max(0, Math.min(100, (metric.normalizedScore ?? 0) * 100))}%` }, styles.progressFill)}
                                 />
                               </div>
                             </div>

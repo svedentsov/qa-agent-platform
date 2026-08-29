@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, SearchBox, Select } from '@fluentui/react-components';
+import { Button, Checkbox, Field, Input, SearchBox, Select } from '../components/GovernanceControls';
 import { Edit3, GitBranch, Plus } from 'lucide-react';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { KpiTile } from '../components/molecules/KpiTile';
@@ -22,9 +22,9 @@ import {
   useSignalMetricMappings,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../components/GovernanceSurfaces';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type MappingModalMode = 'create' | 'edit' | null;
@@ -290,7 +290,7 @@ export const SignalMetricMappingPage: React.FC = () => {
   const canSaveMapping = Boolean(selectedSignalId && selectedMetricId && mappingRole.trim() && !saveMappingMutation.isPending);
   const signalOptions = signalOptionsQuery.data?.items ?? [];
   const metricOptions = metricOptionsQuery.data?.items ?? [];
-  const mappingColumns: AppDataGridColumn<SignalMetricMappingRowDto>[] = [
+  const mappingColumns: GovernanceDataGridColumn<SignalMetricMappingRowDto>[] = [
     {
       columnId: 'signals',
       label: 'Цепочка сигналов',
@@ -462,7 +462,7 @@ export const SignalMetricMappingPage: React.FC = () => {
           {mappingsQuery.error instanceof Error ? (
             <div className={styles.emptyState}>{mappingsQuery.error.message}</div>
           ) : (
-            <AppDataGrid
+            <GovernanceDataGrid
               items={data?.items ?? []}
               columns={mappingColumns}
               getRowId={(row) => row.mappingId}
@@ -487,7 +487,7 @@ export const SignalMetricMappingPage: React.FC = () => {
       </div>
 
       {detailsDrawerOpen ? (
-        <AppDetailsDrawer
+        <GovernanceDetailsDrawer
           open
           onOpenChange={(open) => {
             if (!open) {
@@ -516,11 +516,11 @@ export const SignalMetricMappingPage: React.FC = () => {
           ) : (
             <div className={styles.emptyState}>Загружаем выбранную цепочку…</div>
           )}
-        </AppDetailsDrawer>
+        </GovernanceDetailsDrawer>
       ) : null}
 
       {modalMode ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && !saveMappingMutation.isPending && closeModal()}
           title={modalMode === 'edit' ? 'Редактировать маппинг' : 'Добавить маппинг'}
@@ -602,7 +602,7 @@ export const SignalMetricMappingPage: React.FC = () => {
                 />
               </Field>
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

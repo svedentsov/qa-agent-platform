@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -12,7 +13,6 @@ import {
   Link2,
   MessageSquareText,
   RefreshCw,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Wrench,
@@ -33,7 +33,7 @@ import {
 } from '../types';
 import { metricNameLabel, translateMetricRelationText } from '../metricRelationLabels';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 
 const relationOptions = [
   { value: 'all', label: 'Все связи' },
@@ -520,9 +520,8 @@ const ObjectTraceabilityGraph: React.FC<{
                     </span>
                     <span className={styles.evidenceTraceObjectGraphMetrics}>
                       <span className={styles.evidenceTraceCoverageTrack}>
-                        <span
-                          className={`${styles.evidenceTraceCoverageBar} ${coverageClass(node.status)}`}
-                          style={{ width: `${Math.max(0, Math.min(100, ratioToPercent(node.coveragePercent) ?? 0))}%` }}
+                          <span
+                          className={cspClassName({ width: `${Math.max(0, Math.min(100, ratioToPercent(node.coveragePercent) ?? 0))}%` }, `${styles.evidenceTraceCoverageBar} ${coverageClass(node.status)}`)}
                         />
                       </span>
                       <small>{formatPercent(node.coveragePercent, 0)} · уверенность {formatPercent(node.confidence, 0)}</small>
@@ -881,7 +880,7 @@ export const EvidenceTracePage: React.FC = () => {
                   </div>
                   <Label>
                     <span>Уровень детализации</span>
-                    <Select className={styles.fluentEvidenceGraphSelect} value={data.graph.detailLevel ?? 'standard'} onChange={() => undefined}>
+                    <Select className={styles.platformEvidenceGraphSelect} value={data.graph.detailLevel ?? 'standard'} onChange={() => undefined}>
                       <option value="standard">Стандартный</option>
                     </Select>
                   </Label>
@@ -965,20 +964,20 @@ export const EvidenceTracePage: React.FC = () => {
               <div className={styles.evidenceTraceTableToolbar}>
                 <h2>Связанные объекты ({data.pageMeta.total})</h2>
                 <div className={styles.evidenceTraceTableControls}>
-                  <Select className={styles.fluentEvidenceObjectTypeSelect} value={objectType} onChange={(event) => updateQuery({ objectType: event.target.value })}>
+                  <Select className={styles.platformEvidenceObjectTypeSelect} value={objectType} onChange={(event) => updateQuery({ objectType: event.target.value })}>
                     {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </Select>
-                  <Select className={styles.fluentEvidenceTableSelect} value={relationStatus} onChange={(event) => updateQuery({ relationStatus: event.target.value })}>
+                  <Select className={styles.platformEvidenceTableSelect} value={relationStatus} onChange={(event) => updateQuery({ relationStatus: event.target.value })}>
                     {relationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </Select>
-                  <Label className={styles.evidenceTraceSearch}>
-                    <Search size={15} />
-                    <Input
-                      value={query.query ?? ''}
-                      placeholder="Поиск по таблице..."
-                      onChange={(event) => updateQuery({ query: event.target.value })}
-                    />
-                  </Label>
+                  <SearchBox
+                    className={styles.evidenceTraceSearch}
+                    size="medium"
+                    value={query.query ?? ''}
+                    placeholder="Поиск по таблице..."
+                    aria-label="Поиск по таблице доказательств"
+                    onChange={(event) => updateQuery({ query: event.target.value })}
+                  />
                   <Button
                     type="button"
                     className={styles.evidenceTraceButton}
@@ -1092,9 +1091,8 @@ export const EvidenceTracePage: React.FC = () => {
                                   {item.relationLabel ?? display(item.relationStatus)}
                                 </span>
                                 <span className={styles.evidenceTraceCoverageTrack}>
-                                  <span
-                                    className={`${styles.evidenceTraceCoverageBar} ${coverageClass(item.relationStatus)}`}
-                                    style={{ width: `${Math.max(0, Math.min(100, ratioToPercent(item.coveragePercent) ?? 0))}%` }}
+                                    <span
+                                    className={cspClassName({ width: `${Math.max(0, Math.min(100, ratioToPercent(item.coveragePercent) ?? 0))}%` }, `${styles.evidenceTraceCoverageBar} ${coverageClass(item.relationStatus)}`)}
                                   />
                                 </span>
                                 <small>{formatPercent(item.coveragePercent, 0)}</small>
@@ -1206,9 +1204,8 @@ export const EvidenceTracePage: React.FC = () => {
                       {formatPercent(item.coveragePercent, 0)}
                     </span>
                     <span className={styles.evidenceTraceCoverageTrack}>
-                      <span
-                        className={`${styles.evidenceTraceCoverageBar} ${coverageClass(item.status)}`}
-                        style={{ width: `${Math.max(0, Math.min(100, ratioToPercent(item.coveragePercent) ?? 0))}%` }}
+                        <span
+                        className={cspClassName({ width: `${Math.max(0, Math.min(100, ratioToPercent(item.coveragePercent) ?? 0))}%` }, `${styles.evidenceTraceCoverageBar} ${coverageClass(item.status)}`)}
                       />
                     </span>
                   </div>
@@ -1349,7 +1346,7 @@ export const EvidenceTracePage: React.FC = () => {
                   <Select
                     value={reviewReason}
                     onChange={(event) => setReviewReason(event.target.value)}
-                    className={styles.fluentEvidenceReviewSelect}
+                    className={styles.platformEvidenceReviewSelect}
                     aria-label="Причина ревью"
                   >
                     <option value="">Причина не указана</option>

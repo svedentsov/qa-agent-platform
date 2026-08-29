@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { tokens } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -28,7 +27,7 @@ import { useSignalAnomalyDashboard } from '../hooks/useAgentOpsGovernanceQueries
 import { SignalAnomalyDashboardQuery, SignalAnomalyDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox, Select } from '../components/GovernanceControls';
 
 type SignalCard = SignalAnomalyDashboardResponse['signals'][number];
 
@@ -266,10 +265,14 @@ export const SignalAnomalyCenterPage: React.FC = () => {
           </Label>
           <Label className={styles.filterControl}>
             Агент
-            <div className={styles.inputWithIcon}>
-              <Search size={16} />
-              <Input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Исследовательский агент" />
-            </div>
+            <SearchBox
+              className={styles.inputWithIcon}
+              size="medium"
+              value={agentName}
+              onChange={(event) => setAgentName(event.target.value)}
+              placeholder="Исследовательский агент"
+              aria-label="Поиск агента"
+            />
           </Label>
           <Label className={styles.filterControl}>
             Уровень
@@ -320,7 +323,7 @@ export const SignalAnomalyCenterPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height={280}>
                   <LineChart data={signalChartData} margin={{ top: 12, right: 20, bottom: 8, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--info-muted))" />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={24} />
                     <YAxis tick={{ fontSize: 11 }} width={46} />
                     <Tooltip
@@ -332,13 +335,13 @@ export const SignalAnomalyCenterPage: React.FC = () => {
                         key={`${window.startedAt}-${window.endedAt}`}
                         x1={formatDateTime(window.startedAt)}
                         x2={formatDateTime(window.endedAt)}
-                        fill={tokens.colorPaletteRedBackground1}
+                        fill={'hsl(var(--destructive-muted))'}
                         fillOpacity={0.5}
                       />
                     ))}
-                    <Line type="monotone" dataKey="expectedMax" name="Верхняя граница" stroke={tokens.colorNeutralStrokeAccessible} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="expectedMin" name="Нижняя граница" stroke={tokens.colorNeutralStrokeAccessible} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="observed" name="Наблюдаемое значение" stroke={tokens.colorBrandForeground1} strokeWidth={2.2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="expectedMax" name="Верхняя граница" stroke={'hsl(var(--border-strong))'} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="expectedMin" name="Нижняя граница" stroke={'hsl(var(--border-strong))'} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="observed" name="Наблюдаемое значение" stroke={'hsl(var(--interactive-foreground))'} strokeWidth={2.2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

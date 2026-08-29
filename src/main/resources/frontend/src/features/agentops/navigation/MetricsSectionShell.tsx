@@ -1,6 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { AppHeaderLayoutProvider } from '../../../components/containers/AppHeader';
-import searchIconPolicyStyles from '../../../components/fluent/SectionSearchIconPolicy.module.css';
 import styles from './MetricsSectionShell.module.css';
 
 const MetricsSectionContext = createContext(false);
@@ -210,7 +209,7 @@ export const MetricsSectionShell = ({ children }: { children: ReactNode }) => (
   <MetricsSectionContext.Provider value>
     <AppHeaderLayoutProvider compact sticky>
       <div
-        className={`${styles.shell} ${searchIconPolicyStyles.withoutDecorativeSearchIcons}`}
+        className={styles.shell}
         data-metrics-section="true"
       >
         <div className={styles.content}>{children}</div>

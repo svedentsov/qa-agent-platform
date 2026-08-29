@@ -12,7 +12,7 @@ import {
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { withCreatedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, Select } from '../components/GovernanceControls';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);

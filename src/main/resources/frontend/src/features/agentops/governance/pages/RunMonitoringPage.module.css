@@ -3,7 +3,7 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: var(--density-gap);
   min-height: calc(100vh - 40px);
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .topHeader {
@@ -21,14 +21,14 @@
   width: 32px;
   height: 32px;
   border-radius: 7px;
-  background: #1d6ff2;
-  color: #ffffff;
+  background: hsl(var(--info));
+  color: hsl(var(--primary-foreground));
 }
 
 .topHeader h1 {
   min-width: 0;
   margin: 0;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 18px;
   font-weight: 780;
   line-height: 24px;
@@ -69,13 +69,13 @@
 
 .refreshState {
   gap: 7px;
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 620;
 }
 
 .refreshStale {
-  color: #b45309;
+  color: hsl(var(--warning));
 }
 
 .refreshButton,
@@ -83,8 +83,8 @@
 .primaryButton {
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #ffffff;
-  color: #24324a;
+  background: hsl(var(--surface-elevated));
+  color: hsl(var(--foreground));
   cursor: pointer;
   font-size: 12px;
   font-weight: 720;
@@ -111,7 +111,7 @@
   overflow: hidden;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   padding: 16px 20px;
 }
 
@@ -137,7 +137,7 @@
 .metaItem span,
 .metaItem small {
   overflow: hidden;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 16px;
   text-overflow: ellipsis;
@@ -173,7 +173,7 @@
   min-width: 0;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
 }
 
 .eventPanel {
@@ -192,7 +192,7 @@
 }
 
 .panelHeader span {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -200,7 +200,7 @@
 .panelHeader strong,
 .actionsPanel > strong,
 .baselinePanel > strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 14px;
   font-weight: 760;
 }
@@ -210,8 +210,8 @@
   height: 32px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--surface-elevated));
+  color: hsl(var(--foreground));
   cursor: pointer;
 }
 
@@ -223,24 +223,9 @@
 }
 
 .searchBox {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  color: #64748b;
-  padding: 0 9px;
-}
-
-.searchBox input {
   min-width: 0;
-  border: 0;
-  outline: 0;
-  color: #0f172a;
-  font: inherit;
-  font-size: 12px;
+  width: 100%;
+  max-width: none;
 }
 
 .eventFilters {
@@ -253,8 +238,8 @@
   min-height: 26px;
   border: 1px solid var(--border-color);
   border-radius: 5px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--surface-elevated));
+  color: hsl(var(--foreground));
   cursor: pointer;
   font-size: 11px;
   font-weight: 720;
@@ -262,9 +247,9 @@
 }
 
 .eventFilters .activeFilter {
-  border-color: #2563eb;
-  background: #eef6ff;
-  color: #2563eb;
+  border-color: hsl(var(--info));
+  background: hsl(var(--info-muted));
+  color: hsl(var(--interactive-foreground));
 }
 
 .eventList {
@@ -290,11 +275,11 @@
 }
 
 .eventRowSelected {
-  background: #eef6ff;
+  background: hsl(var(--info-muted));
 }
 
 .eventRow time {
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 18px;
 }
@@ -310,7 +295,7 @@
   top: 16px;
   bottom: -16px;
   width: 1px;
-  background: #dbe3f1;
+  background: hsl(var(--surface-subtle));
   content: "";
 }
 
@@ -322,7 +307,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
 }
 
 .eventContent {
@@ -334,7 +319,7 @@
 
 .eventContent strong {
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 760;
   line-height: 17px;
@@ -344,7 +329,7 @@
 
 .eventContent small {
   overflow: hidden;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 17px;
   text-overflow: ellipsis;
@@ -355,13 +340,13 @@
   display: flex;
   align-items: center;
   border-top: 1px solid var(--border-color);
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   padding: 0 16px;
 }
 
 .eventEmpty {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   padding: 16px;
 }
@@ -393,7 +378,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #334155;
+  color: hsl(var(--foreground));
   cursor: pointer;
   font-size: 13px;
   font-weight: 720;
@@ -401,8 +386,8 @@
 }
 
 .timelineTabs .activeTab {
-  border-bottom-color: #2563eb;
-  color: #2563eb;
+  border-bottom-color: hsl(var(--info));
+  color: hsl(var(--interactive-foreground));
 }
 
 .timelineRuler {
@@ -415,7 +400,7 @@
 .tickRow {
   display: flex;
   justify-content: space-between;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -438,7 +423,7 @@
   top: -10px;
   width: 2px;
   height: 36px;
-  background: #2563eb;
+  background: hsl(var(--info));
 }
 
 .cursor::before {
@@ -449,7 +434,7 @@
   height: 0;
   border-right: 6px solid transparent;
   border-left: 6px solid transparent;
-  border-top: 8px solid #2563eb;
+  border-top: 8px solid hsl(var(--info));
   content: "";
 }
 
@@ -477,7 +462,7 @@
   gap: 12px;
   border: 1px solid currentColor;
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   cursor: pointer;
   font: inherit;
   padding: 14px;
@@ -494,7 +479,7 @@
   right: -21px;
   width: 20px;
   height: 2px;
-  background: #94a3b8;
+  background: hsl(var(--muted-foreground));
   content: "";
 }
 
@@ -516,11 +501,11 @@
 
 .stepCardActive {
   min-height: 188px;
-  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 10px 28px hsl(var(--info) / 0.12);
 }
 
 .stepCardSelected {
-  outline: 3px solid rgba(37, 99, 235, 0.22);
+  outline: 3px solid hsl(var(--info) / 0.22);
   outline-offset: 2px;
 }
 
@@ -539,17 +524,17 @@
   height: 28px;
   border-radius: 50%;
   background: currentColor;
-  color: #ffffff;
+  color: hsl(var(--primary-foreground));
 }
 
 .stepIcon svg {
-  color: #ffffff;
+  color: hsl(var(--primary-foreground));
 }
 
 .stepCard header strong {
   display: -webkit-box;
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
   font-weight: 760;
   line-height: 18px;
@@ -561,7 +546,7 @@
   width: fit-content;
   min-height: 22px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.7);
+  background: hsl(var(--surface-elevated) / 0.7);
   font-size: 11px;
   font-weight: 720;
   padding: 0 8px;
@@ -579,7 +564,7 @@
   overflow: hidden;
   height: 5px;
   border-radius: 6px;
-  background: #e5eaf2;
+  background: hsl(var(--surface-subtle));
 }
 
 .stepProgress i,
@@ -591,7 +576,7 @@
 }
 
 .stepProgress b {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 12px;
   text-align: right;
 }
@@ -612,7 +597,7 @@
 .stepMeta dt,
 .stepMeta dd {
   margin: 0;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -640,7 +625,7 @@
 
 .stepDetailsPanel {
   border-top: 1px solid var(--border-color);
-  background: #fbfdff;
+  background: hsl(var(--surface-subtle));
 }
 
 .stepDetailsPanel header {
@@ -652,13 +637,13 @@
 }
 
 .stepDetailsPanel header strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 
 .stepDetailsPanel header span,
 .stepDetailsEmpty {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -676,18 +661,18 @@
   gap: 4px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   padding: 8px;
 }
 
 .stepDetailsGrid span {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
 .stepDetailsGrid strong {
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -745,7 +730,7 @@
 .currentTaskText strong,
 .currentTaskEta strong {
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
   font-weight: 760;
   text-overflow: ellipsis;
@@ -756,7 +741,7 @@
 .currentTaskProgress span,
 .currentTaskEta span,
 .currentTaskEmpty {
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -773,7 +758,7 @@
 }
 
 .currentTaskProgress strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 12px;
   text-align: right;
 }
@@ -802,7 +787,7 @@
 
 .diagnosticsPanel header strong,
 .pipelineComparisonPanel header strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
   font-weight: 780;
 }
@@ -817,7 +802,7 @@
 
 .diagnosticsPanel p {
   margin: 0;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 17px;
 }
@@ -837,7 +822,7 @@
   gap: 3px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #fbfdff;
+  background: hsl(var(--surface-subtle));
   padding: 8px;
 }
 
@@ -845,7 +830,7 @@
 .pipelineSummary span,
 .diagnosticsGrid small {
   overflow: hidden;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -854,7 +839,7 @@
 .diagnosticsGrid strong,
 .pipelineSummary strong {
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -864,7 +849,7 @@
   display: grid;
   gap: 5px;
   margin: 0;
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 12px;
   line-height: 17px;
   padding-left: 18px;
@@ -886,7 +871,7 @@
 
 .pipelineRows span {
   overflow: hidden;
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 720;
   text-overflow: ellipsis;
@@ -894,7 +879,7 @@
 }
 
 .pipelineRows small {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -926,7 +911,7 @@
 }
 
 .actionItem small {
-  color: #52627a;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   line-height: 1.35;
 }
@@ -981,13 +966,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 11px;
   font-weight: 760;
 }
 
 .metricTileSelected {
-  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.18);
+  box-shadow: inset 0 0 0 2px hsl(var(--info) / 0.18);
 }
 
 .metricInfoButton {
@@ -999,12 +984,12 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   cursor: pointer;
 }
 
 .metricTile strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 22px;
   font-weight: 780;
   line-height: 28px;
@@ -1012,7 +997,7 @@
 
 .metricTile small,
 .baselinePanel small {
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -1047,14 +1032,14 @@
   gap: 8px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   padding: 12px;
 }
 
 .explainPanel strong,
 .decisionPanel > strong,
 .comparisonPanel > strong {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 13px;
   font-weight: 780;
 }
@@ -1062,7 +1047,7 @@
 .explainPanel p,
 .decisionItem p {
   margin: 0;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 17px;
 }
@@ -1084,12 +1069,12 @@
 .explainPanel dt,
 .explainPanel dd {
   margin: 0;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
 .explainPanel dd {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-weight: 720;
 }
 
@@ -1111,7 +1096,7 @@
 .decisionItem small,
 .decisionPanel > small,
 .comparisonRow small {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -1123,7 +1108,7 @@
 
 .comparisonRow span {
   overflow: hidden;
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 720;
   text-overflow: ellipsis;
@@ -1141,33 +1126,33 @@
 }
 
 .baselinePanel span {
-  color: #334155;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
 .toneSuccess {
-  color: #16a34a;
-  background-color: #ecfdf3;
+  color: hsl(var(--success));
+  background-color: hsl(var(--success-muted));
 }
 
 .toneInfo {
-  color: #2563eb;
-  background-color: #eef6ff;
+  color: hsl(var(--interactive-foreground));
+  background-color: hsl(var(--info-muted));
 }
 
 .toneWarning {
-  color: #b45309;
-  background-color: #fffbeb;
+  color: hsl(var(--warning));
+  background-color: hsl(var(--warning-muted));
 }
 
 .toneDanger {
-  color: #dc2626;
-  background-color: #fef2f2;
+  color: hsl(var(--destructive));
+  background-color: hsl(var(--destructive-muted));
 }
 
 .toneNeutral {
-  color: #475569;
-  background-color: #f8fafc;
+  color: hsl(var(--muted-foreground));
+  background-color: hsl(var(--surface-subtle));
 }
 
 .metricTile .toneSuccess,
@@ -1230,7 +1215,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.28);
+  background: hsl(var(--foreground) / 0.28);
   padding: 20px;
 }
 
@@ -1241,9 +1226,9 @@
   gap: 12px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   padding: 14px;
-  box-shadow: 0 18px 60px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 18px 60px hsl(var(--foreground) / 0.18);
 }
 
 .dialogHeader,
@@ -1260,7 +1245,7 @@
   resize: vertical;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font: inherit;
   font-size: 13px;
   padding: 10px;
@@ -1273,9 +1258,9 @@
 }
 
 .primaryButton {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #ffffff;
+  border-color: hsl(var(--info));
+  background: hsl(var(--info));
+  color: hsl(var(--primary-foreground));
 }
 
 .emptyState,
@@ -1285,7 +1270,7 @@
 .skeletonGrid {
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
 }
 
 .emptyState,
@@ -1295,7 +1280,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 10px;
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   padding: 20px;
 }
 
@@ -1314,7 +1299,7 @@
 .recentRunsPage {
   display: grid;
   gap: 14px;
-  color: #0f172a;
+  color: hsl(var(--foreground));
 }
 
 .recentRunsHeader {
@@ -1332,7 +1317,7 @@
 }
 
 .recentRunsHeader span {
-  color: #475569;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -1347,7 +1332,7 @@
   gap: 12px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
+  background: hsl(var(--surface-elevated));
   padding: 14px;
 }
 
@@ -1360,7 +1345,7 @@
 
 .recentRunCard header strong {
   overflow: hidden;
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 14px;
   line-height: 19px;
   text-overflow: ellipsis;
@@ -1390,12 +1375,12 @@
 }
 
 .recentRunCard dt {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
 .recentRunCard dd {
-  color: #0f172a;
+  color: hsl(var(--foreground));
   font-size: 12px;
   font-weight: 720;
 }
@@ -1555,8 +1540,8 @@
   }
 
   .dagCanvas .stepCard {
-    grid-column: auto !important;
-    grid-row: auto !important;
+    grid-column: auto;
+    grid-row: auto;
   }
 
   .dagCanvas .stepCard::before,

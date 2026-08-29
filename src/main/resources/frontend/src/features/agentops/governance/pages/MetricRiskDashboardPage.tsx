@@ -1,5 +1,5 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
-import { tokens } from '@fluentui/react-components';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -47,7 +47,7 @@ import {
 import { MetricRiskDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '../components/GovernanceControls';
 
 type DistributionBucket = NonNullable<MetricRiskDashboardResponse['distribution']>['buckets'][number];
 type BreakdownRow = MetricRiskDashboardResponse['agentBreakdown'][number];
@@ -795,11 +795,11 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           tickFormatter={(value) => formatChartValue(Number(value), data.thresholds?.unit)}
                         />
                         <Tooltip formatter={(value) => [formatChartValue(Number(value), data.thresholds?.unit), '']} />
-                        {showThresholds && toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteGreenForeground1} strokeDasharray="4 4" /> : null}
-                        {showThresholds && toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteMarigoldForeground2} strokeDasharray="4 4" /> : null}
-                        {showThresholds && toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteRedForeground1} strokeDasharray="4 4" /> : null}
-                        <Line type="monotone" dataKey="value" stroke={tokens.colorBrandForeground1} strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls isAnimationActive={false} />
-                        <Line type="monotone" dataKey="movingAverage" stroke={tokens.colorPaletteTealForeground2} strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls isAnimationActive={false} />
+                        {showThresholds && toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke={'hsl(var(--success))'} strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke={'hsl(var(--warning))'} strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke={'hsl(var(--destructive))'} strokeDasharray="4 4" /> : null}
+                        <Line type="monotone" dataKey="value" stroke={'hsl(var(--interactive-foreground))'} strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls isAnimationActive={false} />
+                        <Line type="monotone" dataKey="movingAverage" stroke={'hsl(var(--chart-6))'} strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -835,7 +835,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           onClick={() => setSelectedBucket(bucket)}
                         >
                           <span className={styles.histogramTrack}>
-                            <span className={styles.histogramFill} style={{ height: `${height}%` }} />
+                            <span  className={cspClassName({ height: `${height}%` }, styles.histogramFill)} />
                           </span>
                           <strong>{bucket.count}</strong>
                           <span>{bucket.label}</span>
@@ -934,7 +934,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         />
                         <Scatter
                           data={tokenCorrelationPoints}
-                          fill="#2563eb"
+                          fill="hsl(var(--info))"
                           onClick={(point) => {
                             if (point?.inspectorPath) {
                               navigate(point.inspectorPath);

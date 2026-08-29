@@ -1,4 +1,3 @@
-import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,11 +28,7 @@ vi.mock('../hooks/useAbExperimentQueries', () => ({
   usePromoteAbVariant: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 
-const renderPage = () => render(
-  <FluentProvider theme={webLightTheme}>
-    <AbExperimentsPage />
-  </FluentProvider>,
-);
+const renderPage = () => render(<AbExperimentsPage />);
 
 describe('AbExperimentsPage', () => {
   beforeEach(() => {
@@ -78,7 +73,7 @@ describe('AbExperimentsPage', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { name: 'A/B-эксперименты' })).toBeTruthy();
-    expect(screen.getByRole('grid', { name: 'A/B-эксперименты' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'A/B-эксперименты' })).toBeTruthy();
     expect(screen.getByText('Качество ответа')).toBeTruthy();
     expect(screen.getByText('Задержка ответа')).toBeTruthy();
 

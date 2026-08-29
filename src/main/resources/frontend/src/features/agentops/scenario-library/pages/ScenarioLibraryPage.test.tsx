@@ -27,13 +27,6 @@ vi.mock('@/components/confirmation/confirmAction', () => ({
   promptAction: promptActionMock,
 }));
 
-vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), {
-    success: vi.fn(),
-    error: vi.fn(),
-  }),
-}));
-
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: ReactNode }) => <div data-testid="responsive">{children}</div>,
   LineChart: ({ children }: { children: ReactNode }) => <div data-testid="line-chart">{children}</div>,
@@ -150,7 +143,7 @@ const library: ScenarioLibraryResponse = {
       version: 'v2.3.1',
       owner: 'QA',
       tags: ['banking'],
-      color: '#155eef',
+      color: 'hsl(var(--primary))',
       healthStatus: 'healthy',
       attentionRequired: false,
       stale: false,
@@ -195,8 +188,8 @@ const library: ScenarioLibraryResponse = {
     scoreDistribution: {
       total: 152,
       buckets: [
-        { code: 'excellent', label: 'Отлично', color: '#155eef', count: 43, percent: 28 },
-        { code: 'good', label: 'Хорошо', color: '#12b76a', count: 91, percent: 60 },
+        { code: 'excellent', label: 'Отлично', color: 'hsl(var(--primary))', count: 43, percent: 28 },
+        { code: 'good', label: 'Хорошо', color: 'hsl(var(--success))', count: 91, percent: 60 },
       ],
     },
     scenarios: [],

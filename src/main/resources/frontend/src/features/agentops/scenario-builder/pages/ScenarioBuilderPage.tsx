@@ -1,24 +1,19 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import toast from 'react-hot-toast';
 import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
+  Badge,
   Button,
   Checkbox,
+  Modal,
+  PageState,
   Field,
   Input,
-  Link,
   Select,
   Textarea,
-} from '@fluentui/react-components';
-import {
-  AppDialog,
-  AppPageHeader,
-  AppStatusBadge,
-} from '../../../../components/fluent';
+  platformToast,
+} from '../../../../components';
+import { PageHeader } from '../../../../components/containers';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import {
   AlertTriangle,
   Bot,
@@ -682,7 +677,7 @@ export const ScenarioBuilderPage = () => {
         ...(template.loadRun ?? {}),
       },
     }));
-    toast.success(`Шаблон "${template.title}" применен`);
+    platformToast.success(`Шаблон "${template.title}" применен`);
   };
 
   const updateField = <K extends keyof ScenarioBuilderDraftRequest>(field: K, value: ScenarioBuilderDraftRequest[K]) => {
@@ -769,17 +764,17 @@ export const ScenarioBuilderPage = () => {
         : await createDraftMutation.mutateAsync(payload);
       setCurrentDraftId(saved.draftId);
       setCleanPayloadKey(JSON.stringify({ ...form, draftId: saved.draftId }));
-      toast.success('Черновик сценария сохранен');
+      platformToast.success('Черновик сценария сохранен');
       navigate(getScenarioBuilderPath(currentAgentName, saved.draftId));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось сохранить черновик');
+      platformToast.error(error instanceof Error ? error.message : 'Не удалось сохранить черновик');
     }
   };
 
   const launch = async () => {
     setShowClientErrors(true);
     if (clientErrors.length > 0 || !localReadiness.launchEnabled) {
-      toast.error(clientErrors[0] ?? localReadiness.nextAction);
+      platformToast.error(clientErrors[0] ?? localReadiness.nextAction);
       return;
     }
     try {
@@ -791,10 +786,10 @@ export const ScenarioBuilderPage = () => {
       setLaunchedInspectorUrl(inspectorUrl);
       setLaunchedDashboardUrl(response.dashboardUrl ?? '/agentops/support-quality');
       setShowClientErrors(false);
-      toast.success('Сценарий сохранен и запущен');
+      platformToast.success('Сценарий сохранен и запущен');
       navigate(response.runDetailPath ?? inspectorUrl);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось запустить сценарий');
+      platformToast.error(error instanceof Error ? error.message : 'Не удалось запустить сценарий');
     }
   };
 
@@ -810,10 +805,7 @@ export const ScenarioBuilderPage = () => {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-builder">
         <div className={styles.pageBody} data-agent-testing-body>
-          <div className={styles.banner}>
-            <span>Загружаем рабочую область конструктора сценариев...</span>
-            <RefreshCw size={18} className={styles.spinner} />
-          </div>
+          <PageState kind="loading" title="Загружаем рабочую область конструктора сценариев…" />
         </div>
       </div>
     );
@@ -821,9 +813,9 @@ export const ScenarioBuilderPage = () => {
 
   return (
     <div className={styles.page} data-agent-testing-page="scenario-builder">
-      <AppPageHeader
+      <PageHeader
         title="Новый сценарий проверки ИИ-агента"
-        description="Настройте агента, данные и критерии, затем сохраните черновик или запустите проверку."
+        subtitle="Настройте агента, данные и критерии, затем сохраните черновик или запустите проверку."
         actions={(
           <>
             <Button appearance="secondary" icon={<X size={16} />} onClick={() => requestNavigation('/ai-agent-testing/scenarios')}>
@@ -847,13 +839,13 @@ export const ScenarioBuilderPage = () => {
       <div className={styles.pageBody} data-agent-testing-body>
         <div className={styles.pageContext} data-agent-testing-toolbar="true">
         <nav className={styles.breadcrumbs} aria-label="Навигация сценария">
-          <Link href="/ai-agent-testing/scenarios" onClick={(event) => { event.preventDefault(); requestNavigation('/ai-agent-testing/scenarios'); }}>Сценарии проверок</Link>
+          <a href="/ai-agent-testing/scenarios" onClick={(event) => { event.preventDefault(); requestNavigation('/ai-agent-testing/scenarios'); }}>Сценарии проверок</a>
           <ChevronRight size={15} className={styles.breadcrumbSeparator} />
           <span aria-current="page">Новый сценарий</span>
         </nav>
-        <AppStatusBadge tone={isDirty ? 'warning' : 'success'}>
+        <Badge variant={isDirty ? 'warning' : 'success'}>
           {isDirty ? 'Есть несохранённые изменения' : currentDraftId ? 'Черновик сохранён' : 'Изменений нет'}
-        </AppStatusBadge>
+        </Badge>
         </div>
         {launchedRunId ? (
         <div className={styles.banner}>
@@ -874,7 +866,7 @@ export const ScenarioBuilderPage = () => {
             <Button
               appearance="secondary"
               className={styles.ghostButton}
-              onClick={() => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Поток перестроен из событий выполнения')).catch(() => toast.error('Не удалось перестроить поток'))}
+              onClick={() => void rebuildMutation.mutateAsync(launchedRunId).then(() => platformToast.success('Поток перестроен из событий выполнения')).catch(() => platformToast.error('Не удалось перестроить поток'))}
               disabled={rebuildMutation.isPending}
             >
               {rebuildMutation.isPending ? <RefreshCw size={15} className={styles.spinner} /> : <RefreshCw size={15} />}
@@ -914,7 +906,7 @@ export const ScenarioBuilderPage = () => {
             </div>
             <div className={styles.formGrid}>
               <Field className={styles.field} label="Название сценария" required>
-                <Input id="scenario-name" value={form.name ?? ''} onChange={(_, data) => updateField('name', data.value)} />
+                <Input id="scenario-name" value={form.name ?? ''} onChange={(event) => updateField('name', event.currentTarget.value)} />
               </Field>
               <Field
                 className={styles.wideField}
@@ -922,54 +914,69 @@ export const ScenarioBuilderPage = () => {
                 required
                 hint={`${(form.goal ?? '').length} / ${workspace?.limits?.maxGoalLength ?? 1000}`}
               >
-                <Textarea id="scenario-goal" resize="vertical" value={form.goal ?? ''} onChange={(_, data) => updateField('goal', data.value)} />
+                <Textarea id="scenario-goal" value={form.goal ?? ''} onChange={(event) => updateField('goal', event.currentTarget.value)} />
               </Field>
 
               <Field className={styles.field} label="Выбрать агента" required>
-                <Select id="scenario-agent" value={form.agentId ?? ''} onChange={(_, data) => updateField('agentId', data.value)}>
-                  <option value="">Не выбран</option>
-                  {workspaceAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
-                </Select>
+                <Select
+                  id="scenario-agent"
+                  value={form.agentId ?? ''}
+                  onChange={(event) => updateField('agentId', event.currentTarget.value)}
+                  options={[{ value: '', label: 'Не выбран' }, ...workspaceAgents.map((agent) => ({ value: agent.id, label: agent.name }))]}
+                />
               </Field>
               <Field className={styles.field} label="Уровень агента">
-                <Select id="scenario-level" value={form.agentLevel ?? 'L3'} onChange={(_, data) => updateField('agentLevel', data.value)}>
-                  {workspaceAgentLevels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
-                </Select>
+                <Select
+                  id="scenario-level"
+                  value={form.agentLevel ?? 'L3'}
+                  onChange={(event) => updateField('agentLevel', event.currentTarget.value)}
+                  options={workspaceAgentLevels.map((level) => ({ value: level.value, label: level.label }))}
+                />
               </Field>
               <Field className={styles.field} label="Профиль оценки">
-                <Select id="scenario-prompt" value={form.promptVersionId ?? ''} onChange={(_, data) => updateField('promptVersionId', data.value)}>
-                  <option value="">Профиль по умолчанию</option>
-                  {workspacePromptVersions.map((version) => <option key={version.id} value={version.id}>{version.label}</option>)}
-                </Select>
+                <Select
+                  id="scenario-prompt"
+                  value={form.promptVersionId ?? ''}
+                  onChange={(event) => updateField('promptVersionId', event.currentTarget.value)}
+                  options={[{ value: '', label: 'Профиль по умолчанию' }, ...workspacePromptVersions.map((version) => ({ value: version.id, label: version.label }))]}
+                />
               </Field>
 
               <Field className={styles.field} label="Модель" required>
-                <Select id="scenario-model" value={form.modelId ?? ''} onChange={(_, data) => updateField('modelId', data.value)}>
-                  <option value="">Не выбрана</option>
-                  {workspaceModels.map((model) => <option key={model.id} value={model.id} disabled={!model.available}>{model.available ? model.name : `${model.name} (недоступна)`}</option>)}
-                </Select>
+                <Select
+                  id="scenario-model"
+                  value={form.modelId ?? ''}
+                  onChange={(event) => updateField('modelId', event.currentTarget.value)}
+                  options={[
+                    { value: '', label: 'Не выбрана' },
+                    ...workspaceModels.map((model) => ({ value: model.id, label: model.available ? model.name : `${model.name} (недоступна)`, disabled: !model.available })),
+                  ]}
+                />
               </Field>
               <Field className={styles.field} label="Датасет" required>
-                <Select id="scenario-dataset" value={form.datasetId ?? ''} onChange={(_, data) => selectDataset(data.value)}>
-                  <option value="">Не выбран</option>
-                  {workspaceDatasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.sampleCount}</option>)}
-                </Select>
+                <Select
+                  id="scenario-dataset"
+                  value={form.datasetId ?? ''}
+                  onChange={(event) => selectDataset(event.currentTarget.value)}
+                  options={[{ value: '', label: 'Не выбран' }, ...workspaceDatasets.map((dataset) => ({ value: dataset.id, label: `${dataset.name} · ${dataset.sampleCount}` }))]}
+                />
               </Field>
               <Field className={styles.field} label="Источник знаний">
                 <Select
                   id="scenario-knowledge"
                   value={form.knowledgeSourceId ?? ''}
-                  onChange={(_, data) => updateField('knowledgeSourceId', data.value || null)}
-                >
-                  <option value="">Не выбран</option>
-                  {workspaceKnowledgeSources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
-                </Select>
+                  onChange={(event) => updateField('knowledgeSourceId', event.currentTarget.value || null)}
+                  options={[{ value: '', label: 'Не выбран' }, ...workspaceKnowledgeSources.map((source) => ({ value: source.id, label: source.name }))]}
+                />
               </Field>
 
               <Field className={styles.field} label="Тип проверки" required>
-                <Select id="scenario-check-type" value={form.checkType ?? ''} onChange={(_, data) => selectCheckType(data.value)}>
-                  {workspaceCheckTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-                </Select>
+                <Select
+                  id="scenario-check-type"
+                  value={form.checkType ?? ''}
+                  onChange={(event) => selectCheckType(event.currentTarget.value)}
+                  options={workspaceCheckTypes.map((type) => ({ value: type.value, label: type.label }))}
+                />
               </Field>
               <Field className={styles.field} label="Порог качества" required hint="Минимальный общий балл для успеха">
                 <Input
@@ -978,7 +985,7 @@ export const ScenarioBuilderPage = () => {
                   min={0}
                   max={100}
                   value={String(form.qualityThreshold ?? qualityDefaultFor(workspace, form.checkType ?? ''))}
-                  onChange={(_, data) => updateField('qualityThreshold', clampNumber(Number(data.value), 0, 100))}
+                  onChange={(event) => updateField('qualityThreshold', clampNumber(Number(event.currentTarget.value), 0, 100))}
                 />
               </Field>
               <div className={styles.field}>
@@ -999,7 +1006,7 @@ export const ScenarioBuilderPage = () => {
                 required
                 hint={`${(form.successCriteria ?? '').length} / ${workspace?.limits?.maxSuccessCriteriaLength ?? 2000}`}
               >
-                <Textarea id="scenario-success" resize="vertical" value={form.successCriteria ?? ''} onChange={(_, data) => updateField('successCriteria', data.value)} />
+                <Textarea id="scenario-success" value={form.successCriteria ?? ''} onChange={(event) => updateField('successCriteria', event.currentTarget.value)} />
               </Field>
 
               <div className={styles.wideField}>
@@ -1045,11 +1052,12 @@ export const ScenarioBuilderPage = () => {
                         onChange={(event) => updateCriterion(index, { threshold: clampNumber(event.target.valueAsNumber, 0, 100) })}
                       />
                       <Checkbox
-                          className={styles.inlineCheck}
-                          label="Обяз."
-                          checked={Boolean(criterion.required)}
-                          onChange={(_, data) => updateCriterion(index, { required: data.checked === true })}
-                        />
+                        className={styles.inlineCheck}
+                        checked={Boolean(criterion.required)}
+                        onChange={(event) => updateCriterion(index, { required: event.currentTarget.checked })}
+                      >
+                        Обяз.
+                      </Checkbox>
                       <Button
                         appearance="subtle"
                         className={styles.iconButton}
@@ -1068,29 +1076,32 @@ export const ScenarioBuilderPage = () => {
                 <div className={styles.checkOption}>
                   <Checkbox
                     checked={Boolean(form.requireHumanApproval)}
-                    onChange={(_, data) => updateField('requireHumanApproval', Boolean(data.checked))}
-                    label={<span><strong>Нужно подтверждение человеком</strong><span>Требовать подтверждение при низкой уверенности</span></span>}
-                  />
+                    onChange={(event) => updateField('requireHumanApproval', event.currentTarget.checked)}
+                  >
+                    <span><strong>Нужно подтверждение человеком</strong><span>Требовать подтверждение при низкой уверенности</span></span>
+                  </Checkbox>
                 </div>
                 <div className={styles.checkOption}>
                   <Checkbox
                     checked={form.saveArtifacts !== false}
-                    onChange={(_, data) => updateField('saveArtifacts', Boolean(data.checked))}
-                    label={<span><strong>Сохранять артефакты</strong><span>Сохранять ответы, трассировки и логи запуска</span></span>}
-                  />
+                    onChange={(event) => updateField('saveArtifacts', event.currentTarget.checked)}
+                  >
+                    <span><strong>Сохранять артефакты</strong><span>Сохранять ответы, трассировки и логи запуска</span></span>
+                  </Checkbox>
                 </div>
                 <div className={styles.checkOption}>
                   <Checkbox
                     checked={Boolean(form.compareWithBaseline)}
-                    onChange={(_, data) => {
-                      const checked = Boolean(data.checked);
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
                       updateField('compareWithBaseline', checked);
                       if (!checked) {
                         updateField('baselineId', null);
                       }
                     }}
-                    label={<span><strong>Сравнить с базовой версией</strong><span>Сравнить результаты с выбранным эталонным сценарием</span></span>}
-                  />
+                  >
+                    <span><strong>Сравнить с базовой версией</strong><span>Сравнить результаты с выбранным эталонным сценарием</span></span>
+                  </Checkbox>
                 </div>
               </div>
               {form.compareWithBaseline ? (
@@ -1105,15 +1116,12 @@ export const ScenarioBuilderPage = () => {
                   <Select
                     id="scenario-baseline"
                     value={form.baselineId ?? ''}
-                    onChange={(_, data) => updateField('baselineId', data.value || null)}
-                  >
-                    <option value="">Выберите реальную оценочную карту из истории запусков</option>
-                    {workspaceBaselineOptions.map((baseline) => (
-                      <option key={baseline.id} value={baseline.id}>
-                        {baseline.label}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(event) => updateField('baselineId', event.currentTarget.value || null)}
+                    options={[
+                      { value: '', label: 'Выберите реальную оценочную карту из истории запусков' },
+                      ...workspaceBaselineOptions.map((baseline) => ({ value: baseline.id, label: baseline.label })),
+                    ]}
+                  />
                 </Field>
               ) : null}
             </div>
@@ -1205,11 +1213,12 @@ export const ScenarioBuilderPage = () => {
               <Field className={styles.field} label="Режим запуска">
                 <Select
                   value={String(form.loadRunConfig?.runMode ?? 'parallel')}
-                  onChange={(_, data) => updateConfig('loadRunConfig', 'runMode', data.value)}
-                >
-                  <option value="parallel">Параллельный</option>
-                  <option value="sequential">Последовательный</option>
-                </Select>
+                  onChange={(event) => updateConfig('loadRunConfig', 'runMode', event.currentTarget.value)}
+                  options={[
+                    { value: 'parallel', label: 'Параллельный' },
+                    { value: 'sequential', label: 'Последовательный' },
+                  ]}
+                />
               </Field>
               <NumberField
                 label="Таймаут ответа, сек."
@@ -1272,7 +1281,7 @@ export const ScenarioBuilderPage = () => {
           audit={auditQuery.data}
           auditLoading={auditQuery.isLoading}
           onNavigate={navigate}
-          onRebuild={launchedRunId ? () => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Поток перестроен из событий выполнения')).catch(() => toast.error('Не удалось перестроить поток')) : undefined}
+          onRebuild={launchedRunId ? () => void rebuildMutation.mutateAsync(launchedRunId).then(() => platformToast.success('Поток перестроен из событий выполнения')).catch(() => platformToast.error('Не удалось перестроить поток')) : undefined}
           rebuildPending={rebuildMutation.isPending}
         />
         <PreviewRail
@@ -1284,12 +1293,12 @@ export const ScenarioBuilderPage = () => {
           onOpenRiskMatrix={() => navigate('/agentops/metrics/')}
         />
       </div>
-      <AppDialog
-        open={Boolean(pendingNavigation)}
-        onOpenChange={(open) => { if (!open) setPendingNavigation(null); }}
+      <Modal
+        isOpen={Boolean(pendingNavigation)}
+        onClose={() => setPendingNavigation(null)}
         title="Выйти без сохранения?"
-        modalType="alert"
-        actions={(
+        maxWidth="520px"
+        footer={(
           <>
             <Button appearance="secondary" onClick={() => setPendingNavigation(null)}>Продолжить редактирование</Button>
             <Button
@@ -1306,7 +1315,7 @@ export const ScenarioBuilderPage = () => {
         )}
       >
         Несохранённые изменения сценария будут потеряны.
-      </AppDialog>
+      </Modal>
       </div>
     </div>
   );
@@ -1451,13 +1460,15 @@ const ScenarioTemplatePanel = ({
 
 const NumberField = ({ label, value, min = 0, max, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) => (
   <Field className={styles.field} label={label}>
-    <Input type="number" min={min} max={max} value={String(value)} onChange={(_, data) => onChange(clampNumber(Number(data.value), min, max))} />
+    <Input type="number" min={min} max={max} value={String(value)} onChange={(event) => onChange(clampNumber(Number(event.currentTarget.value), min, max))} />
   </Field>
 );
 
 const BlockToggle = ({ checked, label, description, onChange }: { checked: boolean; label: string; description: string; onChange: (checked: boolean) => void }) => (
   <div className={styles.checkOption}>
-    <Checkbox checked={checked} onChange={(_, data) => onChange(Boolean(data.checked))} label={<span><strong>{label}</strong><span>{description}</span></span>} />
+    <Checkbox checked={checked} onChange={(event) => onChange(event.currentTarget.checked)}>
+      <span><strong>{label}</strong><span>{description}</span></span>
+    </Checkbox>
   </div>
 );
 
@@ -1480,18 +1491,19 @@ const DataBlock = ({
   onToggle: () => void;
   children: ReactNode;
 }) => (
-  <Accordion collapsible openItems={expanded ? [title] : []} onToggle={onToggle}>
-    <AccordionItem value={title}>
-      <AccordionHeader icon={<span className={styles.dataIcon}>{icon}</span>}>
+  <div className={styles.dataBlock}>
+    <button type="button" className={styles.dataRow} aria-expanded={expanded} onClick={onToggle}>
+      <span className={styles.dataIcon}>{icon}</span>
         <span className={styles.dataText}>
           <strong>{title}</strong>
           <span>{description}</span>
-          <span>{badge} · {ready ? 'Готово' : 'Не настроено'}</span>
         </span>
-      </AccordionHeader>
-      <AccordionPanel><div className={styles.dataConfig}>{children}</div></AccordionPanel>
-    </AccordionItem>
-  </Accordion>
+      <span className={styles.badge}>{badge}</span>
+      <span className={ready ? styles.statusReady : styles.statusPending}>{ready ? 'Готово' : 'Не настроено'}</span>
+      <ChevronDown aria-hidden="true" className={expanded ? styles.dataChevronExpanded : styles.dataChevron} />
+    </button>
+    {expanded ? <div className={styles.dataConfig}>{children}</div> : null}
+  </div>
 );
 
 const ScenarioFlow = ({
@@ -1764,9 +1776,10 @@ const RuntimeAuditPanel = ({
         <Checkbox
           className={styles.auditToggle}
           checked={failedOnly}
-          onChange={(_, data) => setFailedOnly(data.checked === true)}
-          label="Только с ошибками"
-        />
+          onChange={(event) => setFailedOnly(event.currentTarget.checked)}
+        >
+          Только с ошибками
+        </Checkbox>
       </div>
       <div className={styles.auditSummary}>
         <span>Всего: <strong>{audit?.runCount ?? 0}</strong></span>
@@ -1779,7 +1792,7 @@ const RuntimeAuditPanel = ({
           <span
             key={run.runId}
             title={`${run.runId}: ${percentLabel(run.completeness?.traceCompletenessPercent)}`}
-            style={{ height: `${Math.max(8, Math.round(run.completeness?.traceCompletenessPercent ?? 0))}%` }}
+            className={cspClassName({ height: `${Math.max(8, Math.round(run.completeness?.traceCompletenessPercent ?? 0))}%` })}
           />
         )) : <small>{loading ? 'Загрузка аудита...' : 'Нет запусков для аудита'}</small>}
       </div>
@@ -1915,8 +1928,8 @@ const PreviewRail = ({
               const baselineHeight = Math.max(8, Math.min(100, Math.round(((point.baseline ?? 0) <= 1 ? (point.baseline ?? 0) * 100 : (point.baseline ?? 0)))));
               return (
                 <span key={point.label} title={`${point.label}: ${formatNumber(point.current)} / ${formatNumber(point.baseline)}`}>
-                  <i style={{ height: `${baselineHeight}%` }} />
-                  <b style={{ height: `${currentHeight}%` }} />
+                  <i className={cspClassName({ height: `${baselineHeight}%` })} />
+                  <b className={cspClassName({ height: `${currentHeight}%` })} />
                 </span>
               );
             })}
@@ -1968,7 +1981,7 @@ const PreviewRail = ({
           ))}
           {risks.length === 0 ? <p className={styles.emptyRailText}>Критичных предупреждений нет.</p> : null}
         </div>
-        <Button appearance="secondary" className={styles.ghostButton} style={{ width: '100%', marginTop: 12 }} onClick={onOpenRiskMatrix}>
+        <Button appearance="secondary" className={`${styles.ghostButton} ${styles.riskMatrixButton}`} onClick={onOpenRiskMatrix}>
           Открыть матрицу рисков
         </Button>
       </div>

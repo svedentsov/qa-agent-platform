@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -19,7 +20,7 @@ import { useRunLineage } from '../hooks/useAgentOpsGovernanceQueries';
 import { RunLineageContribution, RunLineageEventRow, RunLineageResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox, Select } from '../components/GovernanceControls';
 
 type ImpactFilter = 'all' | 'negative' | 'positive';
 type StatusFilter = 'all' | 'failed';
@@ -319,20 +320,19 @@ export const RunLineagePage: React.FC = () => {
       <FilterBar isRefreshing={lineageQuery.isFetching} onRefresh={() => void lineageQuery.refetch()}>
         <Label className={styles.filterControl}>
           Идентификатор запуска
-          <span className={styles.inputWithIcon}>
-            <Search size={16} />
-            <Input
-              className={styles.input}
-              value={runIdInput}
-              onChange={(event) => setRunIdInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  applySearch();
-                }
-              }}
-              placeholder="UUID запуска"
-            />
-          </span>
+          <SearchBox
+            className={styles.inputWithIcon}
+            size="medium"
+            value={runIdInput}
+            onChange={(event) => setRunIdInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                applySearch();
+              }
+            }}
+            placeholder="UUID запуска"
+            aria-label="Поиск запуска по UUID"
+          />
         </Label>
         <Label className={styles.filterControl}>
           Версия модели
@@ -459,7 +459,7 @@ export const RunLineagePage: React.FC = () => {
           <div className={styles.legendRow}>
             {lineage.legend.map((item) => (
               <span key={item.code} className={styles.legendItem}>
-                <span className={styles.legendDot} style={{ backgroundColor: item.color }} />
+                <span  className={cspClassName({ backgroundColor: item.color }, styles.legendDot)} />
                 {legendLabels[item.code] ?? translateText(item.label)}
               </span>
             ))}

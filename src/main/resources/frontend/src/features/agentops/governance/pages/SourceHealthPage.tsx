@@ -10,7 +10,7 @@ import { useDomainProfilesWorkspace, useSourceHealth } from '../hooks/useAgentOp
 import { formatDomainLabel, formatEnvironmentLabel, formatRiskLabel, formatSourceLabel } from '../sourceHealthLabels';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, Select } from '../components/GovernanceControls';
 
 const MIN_LIMIT = 50;
 const MAX_LIMIT = 100;

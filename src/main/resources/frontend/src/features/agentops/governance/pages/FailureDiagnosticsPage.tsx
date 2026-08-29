@@ -19,7 +19,7 @@ import { useFailureDiagnostics, useRetryFailureDiagnosticsRun } from '../hooks/u
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { FailureDiagnosticsOption, FailureDiagnosticsQuery, FailureDiagnosticsResponse } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Label, Select } from '@fluentui/react-components';
+import { Button, Label, Select } from '../components/GovernanceControls';
 
 type Diagnostics = FailureDiagnosticsResponse;
 type TextBlock = NonNullable<Diagnostics['failedStep']['expected']>;
@@ -245,7 +245,7 @@ const RetrySelect: React.FC<{
 }> = ({ label, value, options, onChange }) => (
   <Label className={styles.failureRetryField}>
     <span>{label}</span>
-    <Select className={styles.fluentFailureSelect} value={value} onChange={(event) => onChange(event.target.value)}>
+    <Select className={styles.platformFailureSelect} value={value} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => (
         <option key={option.value} value={option.value} disabled={option.disabled}>
           {option.label}

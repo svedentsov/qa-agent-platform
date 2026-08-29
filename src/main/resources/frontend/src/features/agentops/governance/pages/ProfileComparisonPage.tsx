@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -26,7 +27,7 @@ import {
   EvaluationProfileComparisonProfileScoreDto,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, Select } from '../components/GovernanceControls';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type ProfileLike = {
@@ -791,7 +792,7 @@ export const ProfileComparisonPage: React.FC = () => {
                       </div>
                       <div className={styles.profileComparisonScoreValue}>{formatNumber(score?.totalScore, 1)}</div>
                       <div className={styles.profileComparisonScoreTrack}>
-                        <span style={{ width: `${Math.max(0, Math.min(100, Number(score?.totalScore ?? 0)))}%` }} />
+                        <span className={cspClassName({ width: `${Math.max(0, Math.min(100, Number(score?.totalScore ?? 0)))}%` })} />
                       </div>
                       {score?.chips?.length ? (
                         <div className={styles.profileComparisonChipGrid}>

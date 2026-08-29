@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Button as FluentButton, tokens } from '@fluentui/react-components';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -12,7 +11,6 @@ import {
   Settings2,
   StopCircle,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
 import {
   CartesianGrid,
   Line,
@@ -23,8 +21,18 @@ import {
   YAxis,
 } from 'recharts';
 import { useRouter } from '../../../../hooks/useRouter';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
+import {
+  Button,
+  Field,
+  Input,
+  Modal,
+  SearchInput,
+  Textarea,
+  platformToast,
+} from '../../../../components';
+import { DataTable, type ColumnDef } from '../../../../components/table';
+import { confirmAction } from '../../../../components/confirmation/confirmAction';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import { useUserStore } from '../../../../state/useUserStore';
 import { AgentOpsGovernanceTemplate } from '../../governance/templates/AgentOpsGovernanceTemplate';
 import { MetricsFilterBar } from '../../metrics/components/MetricsFilterBar';
@@ -46,7 +54,6 @@ import {
   AbVariantPane,
 } from '../types';
 import styles from '../styles/AbExperimentsPage.module.css';
-import { Button, Field, Input, Label, SearchBox, Textarea } from '@fluentui/react-components';
 
 const STATUS_LABELS: Record<string, string> = {
   COMPLETED: 'Завершён',
@@ -267,13 +274,16 @@ const AbExperimentsList: React.FC = () => {
       item.ownerName,
     ].some((value) => value?.toLocaleLowerCase('ru').includes(query)));
   }, [data?.items, searchQuery]);
-  const experimentColumns: AppDataGridColumn<AbExperimentListItem>[] = [
+  const experimentColumns: ColumnDef<AbExperimentListItem>[] = [
     {
-      columnId: 'experiment',
+      key: 'experiment',
       label: 'Эксперимент',
-      minWidth: 250,
-      compare: (left, right) => left.name.localeCompare(right.name, 'ru'),
-      renderCell: (item) => (
+      width: 'minmax(250px, 1.4fr)',
+      sortable: true,
+      visible: true,
+      order: 0,
+      sortValue: (item) => item.name,
+      render: (item) => (
         <div className={styles.experimentIdentity}>
           <strong>{item.name}</strong>
           <span>{item.description ?? item.code ?? DASH}</span>
@@ -281,18 +291,24 @@ const AbExperimentsList: React.FC = () => {
       ),
     },
     {
-      columnId: 'status',
+      key: 'status',
       label: 'Статус',
-      minWidth: 140,
-      renderCell: (item) => (
+      width: 'minmax(140px, 0.7fr)',
+      sortable: false,
+      visible: true,
+      order: 1,
+      render: (item) => (
         <span className={`${styles.statusPill} ${cssTone(item.status)}`}>{statusLabel(item.status)}</span>
       ),
     },
     {
-      columnId: 'context',
+      key: 'context',
       label: 'Контекст',
-      minWidth: 210,
-      renderCell: (item) => (
+      width: 'minmax(210px, 1fr)',
+      sortable: false,
+      visible: true,
+      order: 2,
+      render: (item) => (
         <div className={styles.experimentContext}>
           <strong>{item.agentName ?? item.scenarioName ?? 'Общий эксперимент'}</strong>
           <span>{[item.environment, item.modelName].filter(Boolean).join(' · ') || DASH}</span>
@@ -300,18 +316,24 @@ const AbExperimentsList: React.FC = () => {
       ),
     },
     {
-      columnId: 'period',
+      key: 'period',
       label: 'Период',
-      minWidth: 180,
-      compare: (left, right) => (left.periodStart ?? '').localeCompare(right.periodStart ?? ''),
-      renderCell: (item) => `${formatDate(item.periodStart)} – ${formatDate(item.periodEnd)}`,
+      width: 'minmax(180px, 0.8fr)',
+      sortable: true,
+      visible: true,
+      order: 3,
+      sortValue: (item) => item.periodStart ?? '',
+      render: (item) => `${formatDate(item.periodStart)} – ${formatDate(item.periodEnd)}`,
     },
     {
-      columnId: 'confidence',
+      key: 'confidence',
       label: 'Уверенность',
-      minWidth: 125,
-      compare: (left, right) => (left.confidence ?? -1) - (right.confidence ?? -1),
-      renderCell: (item) => formatPercent(item.confidence),
+      width: 'minmax(125px, 0.6fr)',
+      sortable: true,
+      visible: true,
+      order: 4,
+      sortValue: (item) => item.confidence ?? -1,
+      render: (item) => formatPercent(item.confidence),
     },
   ];
 
@@ -377,7 +399,7 @@ const AbExperimentsList: React.FC = () => {
 
     try {
       const created = await createExperiment.mutateAsync(payload);
-      toast.success('A/B-эксперимент создан');
+      platformToast.success('A/B-эксперимент создан');
       setCreateForm(initialCreateForm);
       setCreateOpen(false);
       navigate(`/agentops/ab-experiments/${created.header.id}`);
@@ -406,46 +428,57 @@ const AbExperimentsList: React.FC = () => {
         showReset={Boolean(searchQuery)}
       >
         <Field label="Поиск">
-          <SearchBox
+          <SearchInput
             value={searchQuery}
-            onChange={(_, details) => setSearchQuery(details.value)}
+            onChange={setSearchQuery}
+            aria-label="Поиск"
             placeholder="Название, код, агент или среда"
           />
         </Field>
       </MetricsFilterBar>
 
       {listError ? <div className={styles.emptyState}>{listError}</div> : (
-        <AppDataGrid
+        <DataTable
           className={styles.experimentsGrid}
-          items={experiments}
+          data={experiments}
           columns={experimentColumns}
-          getRowId={(item) => item.id}
+          getItemId={(item) => item.id}
           getRowLabel={(item) => `${item.name}, ${statusLabel(item.status)}`}
           ariaLabel="A/B-эксперименты"
-          loading={isLoading}
-          emptyTitle={searchQuery ? 'Эксперименты не найдены' : 'Пока нет A/B-экспериментов'}
-          emptyDescription={searchQuery
-            ? 'Измените поисковый запрос или сбросьте фильтр.'
-            : 'Создайте первый эксперимент для сравнения версий промпта.'}
+          isLoading={isLoading}
+          loadingMessage="Загрузка A/B-экспериментов…"
+          emptyMessage={searchQuery
+            ? 'Эксперименты не найдены. Измените поисковый запрос или сбросьте фильтр.'
+            : 'Пока нет A/B-экспериментов. Создайте первый эксперимент для сравнения версий промпта.'}
           onRowClick={(item) => navigate(`/agentops/ab-experiments/${item.id}`)}
-          pageSize={25}
-          pageResetKey={searchQuery}
+          pagination={{ initialPageSize: 20 }}
           responsiveCards
         />
       )}
 
-      {isCreateOpen ? (
-        <AppDialog
-          open
-          width={1080}
+      <Modal
+          isOpen={isCreateOpen}
+          maxWidth="1080px"
           title="Создать A/B-эксперимент"
-          onOpenChange={(open) => !open && closeCreateDialog()}
-          actions={(
+          onClose={closeCreateDialog}
+          beforeClose={() => (
+            !createExperiment.isPending
+            && (
+              !Object.values(createForm).some((value) => value.trim())
+              || confirmAction({
+                title: 'Закрыть окно?',
+                message: 'Несохранённые данные эксперимента будут потеряны.',
+                confirmLabel: 'Закрыть',
+                tone: 'warning',
+              })
+            )
+          )}
+          footer={(
             <>
-              <FluentButton appearance="secondary" onClick={closeCreateDialog} disabled={createExperiment.isPending}>
+              <Button appearance="secondary" onClick={closeCreateDialog} disabled={createExperiment.isPending}>
                 Отмена
-              </FluentButton>
-              <FluentButton
+              </Button>
+              <Button
                 appearance="primary"
                 type="submit"
                 form="ab-create-form"
@@ -453,71 +486,60 @@ const AbExperimentsList: React.FC = () => {
                 disabled={createExperiment.isPending}
               >
                 {createExperiment.isPending ? 'Создание…' : 'Создать'}
-              </FluentButton>
+              </Button>
             </>
           )}
         >
           <form id="ab-create-form" className={styles.createDialogForm} onSubmit={handleCreateSubmit}>
             <p className={styles.eyebrow}>Новый эксперимент: задайте контекст и две версии промпта для сравнения.</p>
             <div className={styles.createFormGrid}>
-              <Label>
-                <span>Название</span>
+              <Field label="Название" required>
                 <Input value={createForm.name} onChange={updateCreateField('name')} required />
-              </Label>
-              <Label>
-                <span>Код</span>
+              </Field>
+              <Field label="Код">
                 <Input value={createForm.code} onChange={updateCreateField('code')} placeholder="Если пусто, будет создан из названия" />
-              </Label>
-              <Label className={styles.wideField}>
-                <span>Описание</span>
+              </Field>
+              <Field label="Описание" className={styles.wideField}>
                 <Input value={createForm.description} onChange={updateCreateField('description')} />
-              </Label>
-              <Label>
-                <span>Сценарий</span>
+              </Field>
+              <Field label="Сценарий">
                 <Input value={createForm.scenarioName} onChange={updateCreateField('scenarioName')} />
-              </Label>
-              <Label>
-                <span>Пакет сценариев</span>
+              </Field>
+              <Field label="Пакет сценариев">
                 <Input value={createForm.packageCode} onChange={updateCreateField('packageCode')} />
-              </Label>
-              <Label>
-                <span>Агент</span>
+              </Field>
+              <Field label="Агент">
                 <Input value={createForm.agentName} onChange={updateCreateField('agentName')} />
-              </Label>
-              <Label>
-                <span>Уровень</span>
+              </Field>
+              <Field label="Уровень">
                 <Input value={createForm.agentLevel} onChange={updateCreateField('agentLevel')} />
-              </Label>
-              <Label>
-                <span>Среда</span>
+              </Field>
+              <Field label="Среда">
                 <Input value={createForm.environment} onChange={updateCreateField('environment')} />
-              </Label>
-              <Label>
-                <span>Язык</span>
+              </Field>
+              <Field label="Язык">
                 <Input value={createForm.language} onChange={updateCreateField('language')} />
-              </Label>
-              <Label>
-                <span>Модель</span>
+              </Field>
+              <Field label="Модель">
                 <Input value={createForm.modelName} onChange={updateCreateField('modelName')} />
-              </Label>
-              <Label>
-                <span>Температура</span>
+              </Field>
+              <Field label="Температура">
                 <Input value={createForm.temperature} onChange={updateCreateField('temperature')} inputMode="decimal" />
-              </Label>
-              <Label>
-                <span>Владелец</span>
+              </Field>
+              <Field label="Владелец">
                 <Input value={createForm.ownerName} onChange={updateCreateField('ownerName')} />
-              </Label>
+              </Field>
             </div>
 
             <div className={styles.promptCreateGrid}>
               <section>
                 <div className={styles.promptCreateHeader}>
                   <strong>Базовая версия</strong>
-                  <Input value={createForm.baselineVersionLabel} onChange={updateCreateField('baselineVersionLabel')} placeholder="Версия" />
+                  <Input aria-label="Версия базового промпта" value={createForm.baselineVersionLabel} onChange={updateCreateField('baselineVersionLabel')} placeholder="Версия" />
                 </div>
-                <Input value={createForm.baselineLabel} onChange={updateCreateField('baselineLabel')} placeholder="Название версии" />
+                <Input aria-label="Название базовой версии" value={createForm.baselineLabel} onChange={updateCreateField('baselineLabel')} placeholder="Название версии" />
                 <Textarea
+                  aria-label="Промпт базовой версии"
                   value={createForm.baselinePromptContent}
                   onChange={updateCreateField('baselinePromptContent')}
                   required
@@ -527,10 +549,11 @@ const AbExperimentsList: React.FC = () => {
               <section>
                 <div className={styles.promptCreateHeader}>
                   <strong>Вариант</strong>
-                  <Input value={createForm.variantVersionLabel} onChange={updateCreateField('variantVersionLabel')} placeholder="Версия" />
+                  <Input aria-label="Версия экспериментального промпта" value={createForm.variantVersionLabel} onChange={updateCreateField('variantVersionLabel')} placeholder="Версия" />
                 </div>
-                <Input value={createForm.variantLabel} onChange={updateCreateField('variantLabel')} placeholder="Название версии" />
+                <Input aria-label="Название экспериментальной версии" value={createForm.variantLabel} onChange={updateCreateField('variantLabel')} placeholder="Название версии" />
                 <Textarea
+                  aria-label="Промпт экспериментальной версии"
                   value={createForm.variantPromptContent}
                   onChange={updateCreateField('variantPromptContent')}
                   required
@@ -541,8 +564,7 @@ const AbExperimentsList: React.FC = () => {
 
             {createError ? <div className={styles.formError}>{createError}</div> : null}
           </form>
-        </AppDialog>
-      ) : null}
+      </Modal>
     </AgentOpsGovernanceTemplate>
   );
 };
@@ -617,7 +639,10 @@ const MetricsPanel: React.FC<{ metrics: AbMetricComparisonRow[] }> = ({ metrics 
           <span className={cssTone(row.status)}>{formatPercent(row.deltaPercent)}</span>
           <span className={styles.sparkline}>
             {row.sparkline.slice(0, 16).map((value, index) => (
-              <i key={`${row.metricCode}-${index}`} style={{ height: `${Math.max(6, Math.min(26, value * 28))}px` }} />
+              <i
+                key={`${row.metricCode}-${index}`}
+                className={cspClassName({ height: `${Math.max(6, Math.min(26, value * 28))}px` })}
+              />
             ))}
           </span>
         </div>
@@ -649,15 +674,15 @@ const TrendPanel: React.FC<{ data: AbExperimentDetailsResponse }> = ({ data }) =
       <div className={styles.chartWrap} role="img" aria-label={`${data.trend.title}. ${chartSummary}`}>
         <ResponsiveContainer width="100%" height={190}>
           <LineChart data={chartData} margin={{ top: 12, right: 18, bottom: 0, left: -14 }}>
-            <CartesianGrid stroke={tokens.colorNeutralStroke2} strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 12, fill: tokens.colorNeutralForeground3 }} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: tokens.colorNeutralForeground3 }} axisLine={false} tickLine={false} />
+            <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
             <Tooltip />
             <Line
               type="monotone"
               dataKey="baseline"
               name={baselineLabel}
-              stroke={tokens.colorBrandForeground1}
+              stroke="hsl(var(--chart-1))"
               strokeWidth={2}
               dot={{ r: 3 }}
               isAnimationActive={false}
@@ -666,7 +691,7 @@ const TrendPanel: React.FC<{ data: AbExperimentDetailsResponse }> = ({ data }) =
               type="monotone"
               dataKey="variant"
               name={variantLabel}
-              stroke={tokens.colorPaletteGreenForeground1}
+              stroke="hsl(var(--chart-2))"
               strokeWidth={2}
               dot={{ r: 3 }}
               isAnimationActive={false}
@@ -734,7 +759,7 @@ const RecommendationsPanel: React.FC<{ data: AbExperimentDetailsResponse }> = ({
     <div className={styles.confidenceLine}>
       <span>Уверенность рекомендации</span>
       <div className={styles.progressTrack}>
-        <i style={{ width: `${Math.max(0, Math.min(100, data.recommendations.confidence ?? 0))}%` }} />
+        <i className={cspClassName({ width: `${Math.max(0, Math.min(100, data.recommendations.confidence ?? 0))}%` })} />
       </div>
       <strong>{formatPercent(data.recommendations.confidence)}</strong>
     </div>
@@ -772,7 +797,7 @@ const ProgressPanel: React.FC<{ progress: AbRunProgress }> = ({ progress }) => {
         <small>{formatDateTime(progress.startedAt)} - {formatDateTime(progress.completedAt)}</small>
       </div>
       <div className={styles.progressTrackWide}>
-        <i style={{ width: `${Math.max(0, Math.min(100, progress.progressPercent ?? 0))}%` }} />
+        <i className={cspClassName({ width: `${Math.max(0, Math.min(100, progress.progressPercent ?? 0))}%` })} />
       </div>
       <div className={styles.stepStrip}>
         {progress.steps.map((step) => (
@@ -821,9 +846,9 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
   const handleLaunch = async () => {
     try {
       await launchRun.mutateAsync({ experimentId, payload: { requestedBy: userIdentity(currentUser), forceRecalculate: true } });
-      toast.success('A/B-запуск начат');
+      platformToast.success('A/B-запуск начат');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось запустить A/B-проверку');
+      platformToast.error(error instanceof Error ? error.message : 'Не удалось запустить A/B-проверку');
     }
   };
 
@@ -838,19 +863,19 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
     if (!variant) return;
     try {
       await promoteVariant.mutateAsync({ experimentId, payload: { variantId: variant.id, requestedBy: userIdentity(currentUser) } });
-      toast.success('Вариант назначен основной версией');
+      platformToast.success('Вариант назначен основной версией');
       setPromoteConfirmOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось назначить вариант основным');
+      platformToast.error(error instanceof Error ? error.message : 'Не удалось назначить вариант основным');
     }
   };
 
   const handleCancel = async () => {
     try {
       await cancelRun.mutateAsync(experimentId);
-      toast.success('A/B-запуск отменён');
+      platformToast.success('A/B-запуск отменён');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось отменить A/B-запуск');
+      platformToast.error(error instanceof Error ? error.message : 'Не удалось отменить A/B-запуск');
     }
   };
 
@@ -947,18 +972,18 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
           </Button>
         </div>
       </footer>
-      {promoteConfirmOpen && variant ? (
-        <AppDialog
-          open
-          modalType="alert"
+      {variant ? (
+        <Modal
+          isOpen={promoteConfirmOpen}
           title="Сделать вариант основным?"
-          onOpenChange={(open) => !open && !promoteVariant.isPending && setPromoteConfirmOpen(false)}
-          actions={(
+          onClose={() => !promoteVariant.isPending && setPromoteConfirmOpen(false)}
+          beforeClose={() => !promoteVariant.isPending}
+          footer={(
             <>
-              <FluentButton appearance="secondary" onClick={() => setPromoteConfirmOpen(false)} disabled={promoteVariant.isPending}>Отмена</FluentButton>
-              <FluentButton appearance="primary" onClick={() => void confirmPromote()} disabled={promoteVariant.isPending}>
+              <Button appearance="secondary" onClick={() => setPromoteConfirmOpen(false)} disabled={promoteVariant.isPending}>Отмена</Button>
+              <Button appearance="primary" onClick={() => void confirmPromote()} disabled={promoteVariant.isPending}>
                 {promoteVariant.isPending ? 'Назначаем…' : 'Сделать основным'}
-              </FluentButton>
+              </Button>
             </>
           )}
         >
@@ -966,7 +991,7 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
             Вариант «{displayVariantLabel(variant.label, variant.role)}» станет основной версией
             для эксперимента «{data.header.name}». Текущая базовая версия будет заменена.
           </p>
-        </AppDialog>
+        </Modal>
       ) : null}
       </div>
     </AgentOpsGovernanceTemplate>

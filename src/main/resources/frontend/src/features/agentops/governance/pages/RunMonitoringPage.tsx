@@ -1,5 +1,6 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { CSSProperties, useEffect, useMemo, useState } from 'react';
-import { Button, Field, Textarea } from '@fluentui/react-components';
+import { Button, Field, Input, Label, SearchBox, Textarea } from '../components/GovernanceControls';
 import {
   Activity,
   AlertTriangle,
@@ -18,14 +19,13 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Search,
   TriangleAlert,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRouter } from '../../../../hooks/useRouter';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
 import {
   useRetryFailureDiagnosticsRun,
   useCreateRunScenarioDraft,
@@ -48,7 +48,6 @@ import type {
   RunMonitoringTone,
 } from '../types';
 import styles from './RunMonitoringPage.module.css';
-import { Input, Label } from '@fluentui/react-components';
 
 type Decision = 'accepted' | 'rejected' | 'needs_changes' | 'overridden';
 type TimelineView = 'timeline' | 'dag';
@@ -240,7 +239,7 @@ const DecisionDialog: React.FC<{
   const title = decision === 'accepted' ? 'Утвердить' : decision === 'rejected' ? 'Отклонить' : 'Нужны правки';
 
   return (
-    <AppDialog
+    <GovernanceDialog
       open
       onOpenChange={(open) => !open && !busy && onCancel()}
       title={title}
@@ -263,7 +262,7 @@ const DecisionDialog: React.FC<{
           placeholder="Комментарий к решению"
         />
       </Field>
-    </AppDialog>
+    </GovernanceDialog>
   );
 };
 
@@ -735,15 +734,14 @@ const EventLog: React.FC<{
       <span>{events.length} / {totalEvents}</span>
     </header>
     <div className={styles.eventTools}>
-      <Label className={styles.searchBox}>
-        <Search size={14} />
-        <Input
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Поиск события"
-          aria-label="Поиск по событиям"
-        />
-      </Label>
+      <SearchBox
+        className={styles.searchBox}
+        size="medium"
+        value={search}
+        onChange={(event) => onSearchChange(event.target.value)}
+        placeholder="Поиск события"
+        aria-label="Поиск по событиям"
+      />
       <div className={styles.eventFilters} aria-label="Фильтры событий">
         {eventFilters.map((item) => (
           <Button
@@ -843,11 +841,10 @@ const TimelineRuler: React.FC<{ data: RunMonitoringResponse }> = ({ data }) => (
       {data.timeline.segments.map((segment) => (
         <span
           key={segment.id}
-          className={`${styles.segment} ${toneClass(segment.tone)}`}
-          style={{ flexGrow: Math.max(1, segment.progressPercent ?? 10) }}
+          className={cspClassName({ flexGrow: Math.max(1, segment.progressPercent ?? 10) }, `${styles.segment} ${toneClass(segment.tone)}`)}
         />
       ))}
-      <span className={styles.cursor} style={{ left: `${clamp(data.timeline.overallProgressPercent)}%` }} />
+      <span  className={cspClassName({ left: `${clamp(data.timeline.overallProgressPercent)}%` }, styles.cursor)} />
     </div>
   </div>
 );
@@ -862,8 +859,7 @@ const StepCard: React.FC<{
   return (
     <Button
       type="button"
-      className={`${styles.stepCard} ${toneClass(step.tone)} ${step.active ? styles.stepCardActive : ''} ${selected ? styles.stepCardSelected : ''}`}
-      style={stepGridStyle(index)}
+      className={cspClassName(stepGridStyle(index), `${styles.stepCard} ${toneClass(step.tone)} ${step.active ? styles.stepCardActive : ''} ${selected ? styles.stepCardSelected : ''}`)}
       onClick={() => onSelect(step.id)}
       aria-label={`Открыть детали шага ${step.title}`}
     >
@@ -876,7 +872,7 @@ const StepCard: React.FC<{
       <span className={styles.stepBadge}>{step.statusLabel}</span>
       <div className={styles.stepProgress}>
         <span>
-          <i style={{ width: `${clamp(step.progressPercent)}%` }} />
+          <i className={cspClassName({ width: `${clamp(step.progressPercent)}%` })} />
         </span>
         <b>{clamp(step.progressPercent)}%</b>
       </div>
@@ -987,7 +983,7 @@ const CurrentTaskPanel: React.FC<{ data: RunMonitoringResponse }> = ({ data }) =
         <div className={styles.currentTaskProgress}>
           <span>Прогресс задачи</span>
           <div>
-            <i style={{ width: `${clamp(task.progressPercent)}%` }} />
+            <i className={cspClassName({ width: `${clamp(task.progressPercent)}%` })} />
           </div>
           <strong>{clamp(task.progressPercent)}%</strong>
         </div>

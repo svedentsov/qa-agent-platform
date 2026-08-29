@@ -4,7 +4,7 @@ import { MetricRelationsDashboard } from '../components/organisms/MetricRelation
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { useEvaluationModels, useMetricRelations } from '../hooks/useAgentOpsGovernanceQueries';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Checkbox, Input, Label, Select } from '@fluentui/react-components';
+import { Checkbox, Input, Label, Select } from '../components/GovernanceControls';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);

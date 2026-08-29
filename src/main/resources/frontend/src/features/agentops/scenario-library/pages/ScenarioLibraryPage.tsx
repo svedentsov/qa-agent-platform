@@ -1,24 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
 import { promptAction } from '@/components/confirmation/confirmAction';
 import {
+  Badge,
   Button,
   Checkbox,
+  Drawer,
   Field,
   Input,
-  SearchBox,
+  PageState,
+  SearchInput,
   Select,
-  tokens,
-  type TableRowId,
-} from '@fluentui/react-components';
-import {
-  AppDataGrid,
-  AppDetailsDrawer,
-  AppFilterBar,
-  AppPageHeader,
-  AppStatusBadge,
-  type AppDataGridColumn,
-} from '../../../../components/fluent';
+  Tabs,
+  platformToast,
+} from '../../../../components';
+import { PageHeader } from '../../../../components/containers';
+import { DataTable, type ColumnDef } from '../../../../components/table';
 import {
   Activity,
   AlertTriangle,
@@ -61,6 +57,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useRouter } from '../../../../hooks/useRouter';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import {
   useApproveScenarioPackage,
   useDeleteScenarioLibraryView,
@@ -105,6 +102,14 @@ interface ScenarioLibraryUrlState {
   sort: SortKey;
   direction: SortDirection;
   page: number;
+}
+
+interface ScenarioPackageColumn<T> {
+  columnId: string;
+  label: string;
+  minWidth: number;
+  compare?: (left: T, right: T) => number;
+  renderCell: (item: T) => React.ReactNode;
 }
 
 const DEFAULT_SORT: SortKey = 'latestRunAt';
@@ -481,10 +486,18 @@ const ScoreBar = ({ value }: { value?: number | null }) => {
   const width = Math.max(0, Math.min(value ?? 0, 100));
   return (
     <span className={styles.scoreBar} aria-hidden="true">
-      <span style={{ width: `${width}%` }} />
+      <span className={cspClassName({ width: `${width}%` })} />
     </span>
   );
 };
+
+const chartColor = (index: number) => [
+  'hsl(var(--primary))',
+  'hsl(var(--success))',
+  'hsl(var(--warning))',
+  'hsl(var(--destructive))',
+  'hsl(var(--muted-foreground))',
+][index % 5];
 
 const SortableHeader = ({
   label: title,
@@ -747,14 +760,14 @@ export const ScenarioLibraryPage: React.FC = () => {
     }
     saveViewMutation.mutate(
       { name: name.trim(), filters: currentFilters },
-      { onSuccess: () => toast.success('Представление сохранено'), onError: () => toast.error('Не удалось сохранить представление') }
+      { onSuccess: () => platformToast.success('Представление сохранено'), onError: () => platformToast.error('Не удалось сохранить представление') }
     );
   };
 
   const handleDeleteView = (viewId: string) => {
     deleteViewMutation.mutate(viewId, {
-      onSuccess: () => toast.success('Представление удалено'),
-      onError: () => toast.error('Не удалось удалить представление'),
+      onSuccess: () => platformToast.success('Представление удалено'),
+      onError: () => platformToast.error('Не удалось удалить представление'),
     });
   };
 
@@ -789,7 +802,7 @@ export const ScenarioLibraryPage: React.FC = () => {
   const handleBulkAction = async (action: string) => {
     const packageIds = Array.from(selectedPackageIds);
     if (packageIds.length === 0) {
-      toast.error('Выберите пакеты');
+      platformToast.error('Выберите пакеты');
       return;
     }
     const owner = action === 'change_owner'
@@ -812,10 +825,10 @@ export const ScenarioLibraryPage: React.FC = () => {
       },
       {
         onSuccess: (response) => {
-          toast.success(`Обновлено пакетов: ${response.updated}`);
+          platformToast.success(`Обновлено пакетов: ${response.updated}`);
           setSelectedPackageIds(new Set());
         },
-        onError: () => toast.error('Не удалось выполнить массовое действие'),
+        onError: () => platformToast.error('Не удалось выполнить массовое действие'),
       }
     );
   };
@@ -834,7 +847,7 @@ export const ScenarioLibraryPage: React.FC = () => {
       return;
     }
     if (!runAgentName.trim() || !runModelName.trim()) {
-      toast.error('Укажите агента и модель для запуска');
+      platformToast.error('Укажите агента и модель для запуска');
       return;
     }
     runMutation.mutate(
@@ -852,12 +865,12 @@ export const ScenarioLibraryPage: React.FC = () => {
       },
       {
         onSuccess: (response) => {
-          toast.success('Прогон запущен');
+          platformToast.success('Прогон запущен');
           if (response.runId) {
             navigate(`/agentops/runs/${response.runId}/monitoring`);
           }
         },
-        onError: () => toast.error('Не удалось запустить прогон'),
+        onError: () => platformToast.error('Не удалось запустить прогон'),
       }
     );
   };
@@ -886,11 +899,11 @@ export const ScenarioLibraryPage: React.FC = () => {
       { packageId: selectedPackage.id, payload: { name, code, owner: selectedPackage.owner } },
       {
         onSuccess: (detail) => {
-          toast.success('Копия создана');
+          platformToast.success('Копия создана');
           setSelectedPackageId(detail.id);
           setPersistSelectedPackageId(true);
         },
-        onError: () => toast.error('Не удалось создать копию'),
+        onError: () => platformToast.error('Не удалось создать копию'),
       }
     );
   };
@@ -911,7 +924,7 @@ export const ScenarioLibraryPage: React.FC = () => {
     }
     requestApprovalMutation.mutate(
       { packageId: selectedPackage.id, payload: { reasonCode: 'qa_review_requested', comment } },
-      { onSuccess: () => toast.success('Запрос отправлен'), onError: () => toast.error('Не удалось отправить запрос') }
+      { onSuccess: () => platformToast.success('Запрос отправлен'), onError: () => platformToast.error('Не удалось отправить запрос') }
     );
   };
 
@@ -921,7 +934,7 @@ export const ScenarioLibraryPage: React.FC = () => {
     }
     approveMutation.mutate(
       { packageId: selectedPackage.id, payload: { reasonCode: 'qa_approved', comment: 'Утверждено из библиотеки сценариев' } },
-      { onSuccess: () => toast.success('Пакет утвержден'), onError: () => toast.error('Не удалось утвердить пакет') }
+      { onSuccess: () => platformToast.success('Пакет утвержден'), onError: () => platformToast.error('Не удалось утвердить пакет') }
     );
   };
 
@@ -938,7 +951,7 @@ export const ScenarioLibraryPage: React.FC = () => {
           reasonCode: selectedPackage.lifecycleStatus === 'deprecated' ? 'returned_to_work' : 'deprecated',
         },
       },
-      { onSuccess: () => toast.success('Статус обновлен'), onError: () => toast.error('Не удалось обновить статус') }
+      { onSuccess: () => platformToast.success('Статус обновлен'), onError: () => platformToast.error('Не удалось обновить статус') }
     );
   };
 
@@ -996,7 +1009,7 @@ export const ScenarioLibraryPage: React.FC = () => {
     setDetailsOpen(true);
   };
 
-  const packageColumns: AppDataGridColumn<PackageRowDto>[] = [
+  const packageColumns: ScenarioPackageColumn<PackageRowDto>[] = [
     {
       columnId: 'package',
       label: 'Пакет',
@@ -1107,7 +1120,7 @@ export const ScenarioLibraryPage: React.FC = () => {
       label: 'Утверждение',
       minWidth: 140,
       compare: (left, right) => left.approvalStatus.localeCompare(right.approvalStatus),
-      renderCell: (item) => <AppStatusBadge tone={item.attentionRequired ? 'warning' : 'success'}>{label(item.approvalStatus)}</AppStatusBadge>,
+      renderCell: (item) => <Badge variant={item.attentionRequired ? 'warning' : 'success'}>{label(item.approvalStatus)}</Badge>,
     },
     {
       columnId: 'health',
@@ -1131,11 +1144,23 @@ export const ScenarioLibraryPage: React.FC = () => {
     },
   ];
 
+  const tableColumns: ColumnDef<PackageRowDto>[] = packageColumns.map((column, index) => ({
+    key: column.columnId,
+    label: column.label,
+    width: `${column.minWidth}px`,
+    sortable: false,
+    visible: true,
+    order: index,
+    render: (item) => column.renderCell(item),
+  }));
+  const allRowsSelected = packages.length > 0 && packages.every((item) => selectedPackageIds.has(item.id));
+  const someRowsSelected = !allRowsSelected && packages.some((item) => selectedPackageIds.has(item.id));
+
   return (
     <div className={styles.page} data-agent-testing-page="scenario-library">
-      <AppPageHeader
+      <PageHeader
         title={data?.header.title ?? 'Пакеты сценариев'}
-        description={data?.header.subtitle ?? 'Каталог пакетов проверок ИИ-агентов с уровнями L2–L6'}
+        subtitle={data?.header.subtitle ?? 'Каталог пакетов проверок ИИ-агентов с уровнями L2–L6'}
         actions={(
           <>
             <Button appearance="secondary" icon={<RefreshCw size={16} />} onClick={() => libraryQueryResult.refetch()}>Обновить</Button>
@@ -1147,9 +1172,9 @@ export const ScenarioLibraryPage: React.FC = () => {
 
       <div className={styles.pageBody} data-agent-testing-body>
         <div data-agent-testing-filter>
-          <AppFilterBar label="Фильтры библиотеки сценариев">
+          <section className={styles.filterBar} aria-label="Фильтры библиотеки сценариев">
             <Field label="Поиск">
-              <SearchBox value={queryText} onChange={(_, data) => { setQueryText(data.value); setPage(1); }} placeholder="Пакет, сценарий или домен" />
+              <SearchInput value={queryText} onChange={(value) => { setQueryText(value); setPage(1); }} placeholder="Пакет, сценарий или домен" />
             </Field>
             <FilterSelect value={agentLevel} onChange={onFilterChange(setAgentLevel)} options={data?.levelOptions ?? []} placeholder="Уровень агента" />
             <FilterSelect value={agentType} onChange={onFilterChange(setAgentType)} options={data?.agentTypeOptions ?? []} placeholder="Тип агента" />
@@ -1158,14 +1183,19 @@ export const ScenarioLibraryPage: React.FC = () => {
             <FilterSelect value={status} onChange={onFilterChange(setStatus)} options={data?.statusOptions ?? []} placeholder="Статус" />
             <FilterSelect value={owner} onChange={onFilterChange(setOwner)} options={data?.ownerOptions ?? []} placeholder="Владелец" />
             <Field label="Сортировка" className={styles.filterSelect}>
-              <Select value={sort} aria-label="Сортировка пакетов" onChange={(_, data) => handleSort(data.value as SortKey)}>
-                <option value="name">Пакет</option>
-                <option value="scenarioCount">Сценарии</option>
-                <option value="coverage">Покрытие</option>
-                <option value="score">Оценка</option>
-                <option value="latestRunAt">Последний прогон</option>
-                <option value="status">Статус</option>
-              </Select>
+              <Select
+                value={sort}
+                aria-label="Сортировка пакетов"
+                onChange={(event) => handleSort(event.currentTarget.value as SortKey)}
+                options={[
+                  { value: 'name', label: 'Пакет' },
+                  { value: 'scenarioCount', label: 'Сценарии' },
+                  { value: 'coverage', label: 'Покрытие' },
+                  { value: 'score', label: 'Оценка' },
+                  { value: 'latestRunAt', label: 'Последний прогон' },
+                  { value: 'status', label: 'Статус' },
+                ]}
+              />
             </Field>
             <Button
               appearance={attentionRequired ? 'primary' : 'secondary'}
@@ -1183,7 +1213,7 @@ export const ScenarioLibraryPage: React.FC = () => {
               aria-label={`Направление сортировки: ${direction === 'asc' ? 'по возрастанию' : 'по убыванию'}`}
               onClick={() => handleSort(sort)}
             />
-          </AppFilterBar>
+          </section>
         </div>
 
       {(data?.savedViews?.length ?? 0) > 0 && (
@@ -1229,20 +1259,34 @@ export const ScenarioLibraryPage: React.FC = () => {
             </div>
           )}
 
-          <AppDataGrid
-            items={packages}
-            columns={packageColumns}
-            getRowId={(item) => item.id}
+          <DataTable
+            data={packages}
+            columns={tableColumns}
+            getItemId={(item) => item.id}
             getRowLabel={(item) => `Пакет ${item.name}`}
             onRowClick={openPackage}
             ariaLabel="Пакеты сценариев"
-            loading={libraryQueryResult.isLoading}
-            selectionMode="multiselect"
-            selectedItems={new Set<TableRowId>(selectedPackageIds)}
-            onSelectionChange={(items) => setSelectedPackageIds(new Set(Array.from(items, String)))}
+            isLoading={libraryQueryResult.isLoading}
+            selectedIds={selectedPackageIds}
+            onSelectRow={(id) => setSelectedPackageIds((current) => {
+              const next = new Set(current);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            })}
+            onSelectIds={setSelectedPackageIds}
+            onSelectAll={() => setSelectedPackageIds(allRowsSelected ? new Set() : new Set(packages.map((item) => item.id)))}
+            isAllSelected={allRowsSelected}
+            isIndeterminate={someRowsSelected}
+            pagination={false}
             responsiveCards
-            emptyTitle={libraryQueryResult.isError ? 'Не удалось загрузить библиотеку сценариев' : 'Пакеты не найдены'}
-            emptyDescription={libraryQueryResult.isError ? 'Повторите загрузку каталога.' : 'Измените фильтры или сбросьте сохранённое представление.'}
+            error={libraryQueryResult.isError ? new Error('Не удалось загрузить библиотеку сценариев') : undefined}
+            renderErrorState={() => (
+              <PageState kind="error" variant="compact" title="Не удалось загрузить библиотеку сценариев" onRetry={() => void libraryQueryResult.refetch()} />
+            )}
+            renderEmptyState={() => (
+              <PageState kind="empty" variant="compact" title="Пакеты не найдены" description="Измените фильтры или сбросьте сохранённое представление." />
+            )}
           />
 
           <footer className={styles.pagination}>
@@ -1263,12 +1307,12 @@ export const ScenarioLibraryPage: React.FC = () => {
           </footer>
         </section>
 
-        <AppDetailsDrawer
-          open={detailsOpen && Boolean(selectedPackage)}
-          onOpenChange={setDetailsOpen}
+        <Drawer
+          isOpen={detailsOpen && Boolean(selectedPackage)}
+          onClose={() => setDetailsOpen(false)}
           title={selectedPackage?.name ?? 'Детали пакета сценариев'}
           ariaLabel="Детали пакета сценариев"
-          size="large"
+          width="760px"
         >
           <DetailPanel
             detail={selectedPackage}
@@ -1291,14 +1335,14 @@ export const ScenarioLibraryPage: React.FC = () => {
               if (!selectedPackage) return;
               updateQualityPolicyMutation.mutate(
                 { packageId: selectedPackage.id, payload },
-                { onSuccess: () => toast.success('Пороги качества обновлены'), onError: () => toast.error('Не удалось обновить пороги') }
+                { onSuccess: () => platformToast.success('Пороги качества обновлены'), onError: () => platformToast.error('Не удалось обновить пороги') }
               );
             }}
             onNavigate={navigate}
             qualityProfiles={data?.qualityProfiles ?? []}
             busy={runMutation.isPending || copyMutation.isPending || requestApprovalMutation.isPending || approveMutation.isPending || updateStatusMutation.isPending || updateQualityPolicyMutation.isPending}
           />
-        </AppDetailsDrawer>
+        </Drawer>
       </div>
       </div>
     </div>
@@ -1317,14 +1361,12 @@ const FilterSelect = ({
   placeholder: string;
 }) => (
   <Field label={placeholder} className={styles.filterSelect}>
-    <Select value={value} onChange={onChange} aria-label={placeholder}>
-      <option value="">Все</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {optionLabel(option)}
-        </option>
-      ))}
-    </Select>
+    <Select
+      value={value}
+      onChange={onChange}
+      aria-label={placeholder}
+      options={[{ value: '', label: 'Все' }, ...options.map((option) => ({ value: option.value, label: optionLabel(option) }))]}
+    />
   </Field>
 );
 
@@ -1401,21 +1443,20 @@ const DetailPanel = ({
         </div>
       </div>
 
-      <nav className={styles.tabs}>
-        {detail.tabs.map((tab) => (
-          <button
-            key={tab.code}
-            type="button"
-            className={activeTab === tab.code ? styles.activeTab : undefined}
-            onClick={() => setActiveTab(tab.code as DetailTab)}
-          >
-            {tab.label}
-            {tab.count > 0 && <span>{tab.count}</span>}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        className={styles.tabs}
+        ariaLabel="Разделы пакета сценариев"
+        tabs={detail.tabs.map((tab) => ({
+          id: tab.code,
+          label: tab.label,
+          count: tab.count > 0 ? tab.count : undefined,
+          panelId: 'scenario-package-detail-panel',
+        }))}
+        activeTab={activeTab}
+        onChange={(tab) => setActiveTab(tab as DetailTab)}
+      />
 
-      <div className={styles.detailScroll}>
+      <div id="scenario-package-detail-panel" role="tabpanel" tabIndex={0} className={styles.detailScroll}>
         {activeTab === 'overview' && (
           <>
             <section className={styles.summaryGrid}>
@@ -1459,8 +1500,8 @@ const DetailPanel = ({
                     <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                     <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} domain={[0, 100]} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="score" name="Оценка" stroke={tokens.colorBrandForeground1} strokeWidth={2} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="passRate" name="Доля успешных" stroke={tokens.colorPaletteGreenForeground1} strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="score" name="Оценка" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="passRate" name="Доля успешных" stroke="hsl(var(--success))" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -1485,15 +1526,15 @@ const DetailPanel = ({
                   <ResponsiveContainer width="100%" height={158} minWidth={1} minHeight={1}>
                     <PieChart>
                       <Pie data={scoreDistributionData} dataKey="value" nameKey="name" innerRadius={42} outerRadius={66} paddingAngle={2} isAnimationActive={false}>
-                        {detail.scoreDistribution.buckets.map((bucket) => <Cell key={bucket.code} fill={bucket.color} />)}
+                        {detail.scoreDistribution.buckets.map((bucket, index) => <Cell key={bucket.code} fill={chartColor(index)} />)}
                       </Pie>
                       <Tooltip />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
                 <div className={styles.bucketList}>
-                  {detail.scoreDistribution.buckets.map((bucket) => (
-                    <span key={bucket.code}><i style={{ background: bucket.color }} />{bucket.label}: {percent(bucket.percent)}</span>
+                  {detail.scoreDistribution.buckets.map((bucket, index) => (
+                    <span key={bucket.code}><i className={cspClassName({ backgroundColor: chartColor(index) })} />{bucket.label}: {percent(bucket.percent)}</span>
                   ))}
                 </div>
               </div>
@@ -1541,16 +1582,16 @@ const DetailPanel = ({
               </div>
               <div className={styles.runForm}>
                 <Field label="Агент">
-                  <Input value={runAgentName} onChange={(_, data) => setRunAgentName(data.value)} placeholder="Например, test-designer" />
+                  <Input value={runAgentName} onChange={(event) => setRunAgentName(event.currentTarget.value)} placeholder="Например, test-designer" />
                 </Field>
                 <Field label="Модель">
-                  <Input value={runModelName} onChange={(_, data) => setRunModelName(data.value)} placeholder="Например, qwen2.5" />
+                  <Input value={runModelName} onChange={(event) => setRunModelName(event.currentTarget.value)} placeholder="Например, qwen2.5" />
                 </Field>
                 <Field label="Среда">
-                  <Input value={runEnvironment} onChange={(_, data) => setRunEnvironment(data.value)} placeholder="Например, staging" />
+                  <Input value={runEnvironment} onChange={(event) => setRunEnvironment(event.currentTarget.value)} placeholder="Например, staging" />
                 </Field>
                 <Field label="Уровень">
-                  <Input value={runAgentLevel} onChange={(_, data) => setRunAgentLevel(data.value)} placeholder="Например, L3" />
+                  <Input value={runAgentLevel} onChange={(event) => setRunAgentLevel(event.currentTarget.value)} placeholder="Например, L3" />
                 </Field>
               </div>
               <Button appearance="primary" icon={<Play size={16} />} disabled={busy} onClick={onRun}>
@@ -1701,33 +1742,34 @@ const QualityPolicyPanel = ({
       </div>
       <div className={styles.qualityGrid}>
         <Field label="Профиль">
-          <Select value={draft.profileCode} onChange={(_, data) => patch({ profileCode: data.value })}>
-            {profiles.map((profile) => (
-              <option key={profile.code} value={profile.code}>{profile.label}</option>
-            ))}
-          </Select>
+          <Select
+            value={draft.profileCode}
+            onChange={(event) => patch({ profileCode: event.currentTarget.value })}
+            options={profiles.map((profile) => ({ value: profile.code, label: profile.label }))}
+          />
         </Field>
         <Field label="Мин. оценка">
-          <Input type="number" value={String(draft.scoreMin)} onChange={(_, data) => updateNumber('scoreMin', data.value)} />
+          <Input type="number" value={String(draft.scoreMin)} onChange={(event) => updateNumber('scoreMin', event.currentTarget.value)} />
         </Field>
         <Field label="Мин. покрытие">
-          <Input type="number" value={String(draft.coverageMin)} onChange={(_, data) => updateNumber('coverageMin', data.value)} />
+          <Input type="number" value={String(draft.coverageMin)} onChange={(event) => updateNumber('coverageMin', event.currentTarget.value)} />
         </Field>
         <Field label="Макс. падений">
-          <Input type="number" value={String(draft.maxFailed30d)} onChange={(_, data) => updateNumber('maxFailed30d', data.value)} />
+          <Input type="number" value={String(draft.maxFailed30d)} onChange={(event) => updateNumber('maxFailed30d', event.currentTarget.value)} />
         </Field>
         <Field label="Дней свежести">
-          <Input type="number" value={String(draft.staleAfterDays)} onChange={(_, data) => updateNumber('staleAfterDays', data.value)} />
+          <Input type="number" value={String(draft.staleAfterDays)} onChange={(event) => updateNumber('staleAfterDays', event.currentTarget.value)} />
         </Field>
         <Field label="SLA, часов">
-          <Input type="number" value={String(draft.reviewSlaHours)} onChange={(_, data) => updateNumber('reviewSlaHours', data.value)} />
+          <Input type="number" value={String(draft.reviewSlaHours)} onChange={(event) => updateNumber('reviewSlaHours', event.currentTarget.value)} />
         </Field>
         <Checkbox
           className={styles.checkboxLine}
           checked={draft.requireApproval}
-          onChange={(_, data) => patch({ requireApproval: data.checked === true })}
-          label="Требовать утверждение"
-        />
+          onChange={(event) => patch({ requireApproval: event.currentTarget.checked })}
+        >
+          Требовать утверждение
+        </Checkbox>
       </div>
       <Button
         appearance="secondary"

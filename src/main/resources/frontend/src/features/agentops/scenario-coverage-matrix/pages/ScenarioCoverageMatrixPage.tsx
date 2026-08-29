@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { promptAction } from '@/components/confirmation/confirmAction';
-import { Checkbox, Field, Radio, RadioGroup, Select } from '@fluentui/react-components';
+import { Checkbox, DateField, Drawer, Field, PageState, RadioGroup, SearchInput, Select, type IsoDate } from '../../../../components';
 import {
   AlertTriangle,
   BarChart3,
@@ -25,8 +25,8 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
+import { PageHeader } from '../../../../components/containers';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import {
   useCreateScenarioCoverageRecommendation,
   useDeleteScenarioCoverageMatrixView,
@@ -61,6 +61,20 @@ const daysAgoInput = (days: number) => {
 const startOfDayIso = (value: string) => (value ? `${value}T00:00:00.000Z` : undefined);
 const endOfDayIso = (value: string) => (value ? `${value}T23:59:59.999Z` : undefined);
 const selected = (value: string) => (value && value !== 'all' ? value : undefined);
+
+const riskChartColor = (riskLevel?: string | null) => ({
+  critical: 'hsl(var(--destructive))',
+  high: 'hsl(var(--destructive) / 0.78)',
+  medium: 'hsl(var(--warning))',
+  low: 'hsl(var(--success))',
+  no_data: 'hsl(var(--muted-foreground))',
+}[riskLevel ?? ''] ?? 'hsl(var(--muted-foreground))');
+
+const freshnessChartColor = (key: string, index: number) => ({
+  fresh: 'hsl(var(--success))',
+  stale: 'hsl(var(--destructive))',
+  aging: 'hsl(var(--warning))',
+}[key] ?? ['hsl(var(--primary))', 'hsl(var(--muted-foreground))'][index % 2]);
 
 const formatNumber = (value?: number | null, digits = 0) => {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -203,12 +217,12 @@ const FilterSelect: React.FC<{
   onChange: (value: string) => void;
 }> = ({ label, value, options, allLabel, onChange }) => (
   <Field className={styles.filterControl} label={label}>
-    <Select value={value} aria-label={label} onChange={(_, data) => onChange(data.value)}>
-      <option value="all">{allLabel}</option>
-      {options.map((option) => (
-        <option key={option} value={option}>{option}</option>
-      ))}
-    </Select>
+    <Select
+      value={value}
+      aria-label={label}
+      onChange={(event) => onChange(event.currentTarget.value)}
+      options={[{ value: 'all', label: allLabel }, ...options.map((option) => ({ value: option, label: option }))]}
+    />
   </Field>
 );
 
@@ -302,7 +316,7 @@ const ScenarioCoverageTable: React.FC<{
         <tbody>
           {topSpacerHeight > 0 ? (
             <tr aria-hidden="true" className={styles.virtualSpacerRow}>
-              <td colSpan={columns.length + 2} style={{ height: topSpacerHeight }} />
+              <td colSpan={columns.length + 2} className={cspClassName({ height: `${topSpacerHeight}px` })} />
             </tr>
           ) : null}
           {renderedRows.map((row) => {
@@ -312,8 +326,7 @@ const ScenarioCoverageTable: React.FC<{
                 <th className={styles.agentCell}>
                   <button
                     type="button"
-                    className={styles.rowLabelButton}
-                    style={{ paddingLeft: `${8 + row.depth * 16}px` }}
+                    className={`${styles.rowLabelButton} ${cspClassName({ paddingInlineStart: `${8 + row.depth * 16}px` })}`}
                     onClick={() => canCollapse && onToggleRow(row.rowId)}
                   >
                     {canCollapse ? (
@@ -368,7 +381,7 @@ const ScenarioCoverageTable: React.FC<{
           })}
           {bottomSpacerHeight > 0 ? (
             <tr aria-hidden="true" className={styles.virtualSpacerRow}>
-              <td colSpan={columns.length + 2} style={{ height: bottomSpacerHeight }} />
+              <td colSpan={columns.length + 2} className={cspClassName({ height: `${bottomSpacerHeight}px` })} />
             </tr>
           ) : null}
         </tbody>
@@ -468,7 +481,7 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
         <h3>Динамика покрытия</h3>
         <div className={styles.lineChart}>
           {(insights?.coverageTrend ?? []).map((point) => (
-            <span key={point.date} style={{ height: `${point.averageCoveragePercent}%` }} title={`${point.date}: ${formatNumber(point.averageCoveragePercent, 1)}%`} />
+            <span key={point.date} className={cspClassName({ height: `${point.averageCoveragePercent}%` })} title={`${point.date}: ${formatNumber(point.averageCoveragePercent, 1)}%`} />
           ))}
         </div>
       </article>
@@ -476,7 +489,7 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
         <h3>Распределение риска</h3>
         <div className={styles.riskDonut}>
           {(insights?.riskDistribution ?? []).filter((item) => item.count > 0).slice(0, 4).map((item) => (
-            <span key={item.riskLevel} style={{ backgroundColor: item.color, flexGrow: Math.max(1, item.count) }} title={`${riskLabel(item.riskLevel)}: ${item.count}`} />
+            <span key={item.riskLevel} className={cspClassName({ backgroundColor: riskChartColor(item.riskLevel), flexGrow: Math.max(1, item.count) })} title={`${riskLabel(item.riskLevel)}: ${item.count}`} />
           ))}
         </div>
       </article>
@@ -486,7 +499,7 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
           {(insights?.levelCoverage ?? []).map((item) => (
             <span key={item.agentLevel}>
               <b>{item.agentLevel}</b>
-              <i><em style={{ width: `${Math.min(100, item.coveragePercent)}%` }} /></i>
+              <i><em className={cspClassName({ width: `${Math.min(100, item.coveragePercent)}%` })} /></i>
               <strong>{formatNumber(item.coveragePercent, 0)}%</strong>
             </span>
           ))}
@@ -497,9 +510,9 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
         <div className={styles.runBars}>
           {(insights?.runActivity ?? []).map((item) => (
             <span key={item.date} title={`${item.date}: ${item.total}`}>
-              <i className={styles.runPassed} style={{ height: `${item.passed > 0 ? Math.max(4, item.passed * 8) : 0}px` }} />
-              <i className={styles.runFailed} style={{ height: `${item.failed > 0 ? Math.max(4, item.failed * 8) : 0}px` }} />
-              <i className={styles.runRunning} style={{ height: `${item.running > 0 ? Math.max(4, item.running * 8) : 0}px` }} />
+              <i className={cspClassName({ height: `${item.passed > 0 ? Math.max(4, item.passed * 8) : 0}px` }, styles.runPassed)} />
+              <i className={cspClassName({ height: `${item.failed > 0 ? Math.max(4, item.failed * 8) : 0}px` }, styles.runFailed)} />
+              <i className={cspClassName({ height: `${item.running > 0 ? Math.max(4, item.running * 8) : 0}px` }, styles.runRunning)} />
             </span>
           ))}
         </div>
@@ -519,8 +532,8 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
       <article className={styles.insightPanel}>
         <h3>Свежесть сценариев</h3>
         <div className={styles.freshnessBar}>
-          {(insights?.freshnessBuckets ?? []).map((item) => (
-            <span key={item.key} style={{ backgroundColor: item.color, width: `${item.percent > 0 ? Math.max(2, item.percent) : 0}%` }} title={`${item.label}: ${item.count}`} />
+          {(insights?.freshnessBuckets ?? []).map((item, index) => (
+            <span key={item.key} className={cspClassName({ backgroundColor: freshnessChartColor(item.key, index), width: `${item.percent > 0 ? Math.max(2, item.percent) : 0}%` })} title={`${item.label}: ${item.count}`} />
           ))}
         </div>
         <div className={styles.freshnessLegend}>
@@ -543,7 +556,7 @@ const BottomInsights: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatr
           {topDimensionTrends.length === 0 ? <small>Детальных снимков пока нет</small> : topDimensionTrends.map((item) => (
             <span key={item.dimensionKey}>
               <b>{columnByKey.get(item.dimensionKey) ?? item.dimensionKey}</b>
-              <i><em style={{ width: `${Math.min(100, item.coveragePercent)}%` }} /></i>
+              <i><em className={cspClassName({ width: `${Math.min(100, item.coveragePercent)}%` })} /></i>
               <strong>{formatNumber(item.coveragePercent, 0)}%</strong>
             </span>
           ))}
@@ -563,56 +576,56 @@ const SettingsPanel: React.FC<{
   onColorModeChange: (colorMode: MatrixColorMode) => void;
   onClose: () => void;
 }> = ({ columns, visibleDimensions, density, colorMode, onChange, onDensityChange, onColorModeChange, onClose }) => (
-  <AppDetailsDrawer
-    open
-    onOpenChange={(open) => !open && onClose()}
+  <Drawer
+    isOpen
+    onClose={onClose}
     title="Настроить матрицу"
-    ariaLabel="Настройка матрицы"
-    size="small"
+    width="440px"
   >
     <section className={styles.densityPicker}>
-      <span>Плотность строк</span>
       <RadioGroup
+        label="Плотность строк"
         value={density}
-        layout="horizontal"
-        aria-label="Плотность строк"
-        onChange={(_, data) => onDensityChange(data.value as MatrixDensity)}
-      >
-        <Radio value="comfortable" label="Обычная" />
-        <Radio value="compact" label="Компактная" />
-      </RadioGroup>
+        orientation="horizontal"
+        onValueChange={(value) => onDensityChange(value as MatrixDensity)}
+        options={[
+          { value: 'comfortable', label: 'Обычная' },
+          { value: 'compact', label: 'Компактная' },
+        ]}
+      />
     </section>
     <section className={styles.densityPicker}>
-      <span>Палитра риска</span>
       <RadioGroup
+        label="Палитра риска"
         value={colorMode}
-        layout="horizontal"
-        aria-label="Палитра риска"
-        onChange={(_, data) => onColorModeChange(data.value as MatrixColorMode)}
-      >
-        <Radio value="default" label="Обычная" />
-        <Radio value="accessible" label="Доступная" />
-      </RadioGroup>
+        orientation="horizontal"
+        onValueChange={(value) => onColorModeChange(value as MatrixColorMode)}
+        options={[
+          { value: 'default', label: 'Обычная' },
+          { value: 'accessible', label: 'Доступная' },
+        ]}
+      />
     </section>
     <div className={styles.dimensionChecklist}>
       {columns.map((column) => (
         <Checkbox
-            key={column.key}
-            checked={visibleDimensions.includes(column.key)}
-            onChange={(_, data) => {
-              const next = data.checked === true
-                ? [...visibleDimensions, column.key]
-                : visibleDimensions.filter((key) => key !== column.key);
-              onChange(next.length ? next : [column.key]);
-            }}
-            label={<span>
+          key={column.key}
+          checked={visibleDimensions.includes(column.key)}
+          onChange={(event) => {
+            const next = event.currentTarget.checked
+              ? [...visibleDimensions, column.key]
+              : visibleDimensions.filter((key) => key !== column.key);
+            onChange(next.length ? next : [column.key]);
+          }}
+        >
+          <span>
             <strong>{column.label}</strong>
             <small>{column.description}</small>
-          </span>}
-        />
+          </span>
+        </Checkbox>
       ))}
     </div>
-  </AppDetailsDrawer>
+  </Drawer>
 );
 
 const SavedViewsBar: React.FC<{
@@ -865,9 +878,9 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
       className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}
       data-agent-testing-page="scenario-coverage-matrix"
     >
-      <AppPageHeader
+      <PageHeader
         title="Матрица покрытия сценариев"
-        description={`Карта покрытия тестированием по агентам и измерениям · обновлено ${formatDateTime(data?.header?.updatedAt)}`}
+        subtitle={`Карта покрытия тестированием по агентам и измерениям · обновлено ${formatDateTime(data?.header?.updatedAt)}`}
       />
       <div className={styles.pageBody} data-agent-testing-body="true">
         <div className={styles.headerActions} data-agent-testing-toolbar="true">
@@ -896,10 +909,7 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
       {statusMessage ? <div className={styles.statusMessage}>{statusMessage}</div> : null}
 
       <section className={styles.filterBar} aria-label="Фильтры матрицы покрытия">
-        <label className={styles.searchControl}>
-          <Search size={15} />
-          <input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Поиск агента..." />
-        </label>
+        <SearchInput wrapperClassName={styles.searchControl} value={agentName} onChange={setAgentName} placeholder="Поиск агента..." aria-label="Поиск агента" />
         <FilterSelect label="Уровень" value={agentLevel} options={data?.filters?.agentLevels ?? []} allLabel="Все" onChange={setAgentLevel} />
         <FilterSelect label="Группы" value={agentGroup} options={data?.filters?.agentGroups ?? []} allLabel="Все" onChange={setAgentGroup} />
         <FilterSelect label="Окружение" value={environment} options={data?.filters?.environments ?? []} allLabel="Все" onChange={setEnvironment} />
@@ -907,18 +917,11 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
         <FilterSelect label="Домен" value={domain} options={data?.filters?.domains ?? []} allLabel="Все" onChange={setDomain} />
         <FilterSelect label="Тип" value={checkType} options={data?.filters?.checkTypes ?? []} allLabel="Все" onChange={setCheckType} />
         <FilterSelect label="Риск" value={risk} options={data?.filters?.risks ?? []} allLabel="Все" onChange={setRisk} />
-        <label className={styles.filterControl}>
-          <span>Начало</span>
-          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
-          <span>Окончание</span>
-          <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
-        <label className={styles.toggleControl}>
-          <input type="checkbox" checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
+        <DateField className={styles.filterControl} label="Начало" value={startDate as IsoDate} onChange={(value) => setStartDate(value ?? '')} hint="" />
+        <DateField className={styles.filterControl} label="Окончание" value={endDate as IsoDate} onChange={(value) => setEndDate(value ?? '')} hint="" />
+        <Checkbox className={styles.toggleControl} checked={problemOnly} onChange={(event) => setProblemOnly(event.currentTarget.checked)}>
           Только проблемы
-        </label>
+        </Checkbox>
         <button type="button" className={styles.resetButton} onClick={resetFilters}>Сбросить</button>
         <RiskLegend />
       </section>
@@ -935,9 +938,9 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
               {matrixQuery.isFetching ? <span className={styles.loadingPill}>Обновление</span> : null}
             </header>
             {matrixQuery.isLoading ? (
-              <div className={styles.emptyState}>Загрузка матрицы покрытия...</div>
+              <PageState kind="loading" variant="compact" title="Загружаем матрицу покрытия…" />
             ) : matrixQuery.isError ? (
-              <div className={styles.emptyState}>Не удалось загрузить матрицу покрытия.</div>
+              <PageState kind="error" variant="compact" title="Не удалось загрузить матрицу покрытия" onRetry={() => void matrixQuery.refetch()} />
             ) : (
               <ScenarioCoverageTable
                 columns={columns}

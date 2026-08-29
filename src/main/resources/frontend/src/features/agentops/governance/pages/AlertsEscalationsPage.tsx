@@ -10,7 +10,7 @@ import {
   Tab,
   TabList,
   Textarea,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import {
   Bell,
   Check,
@@ -57,9 +57,9 @@ import {
 } from '../types';
 import { getCurrentActor } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { Label } from '@fluentui/react-components';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
+import { Label } from '../components/GovernanceControls';
 
 type RuleModalState = { mode: 'create' | 'edit'; rule?: AlertsEscalationsRuleRowDto } | null;
 type ChainModalState = { mode: 'create' | 'edit'; chain: AlertsEscalationsChainDto } | null;
@@ -1154,7 +1154,7 @@ const RuleModal: React.FC<{
   };
 
   return (
-    <AppDialog
+    <GovernanceDialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={state?.mode === 'create' ? 'Создать правило' : 'Редактировать правило'}
@@ -1238,7 +1238,7 @@ const RuleModal: React.FC<{
           </Label>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-    </AppDialog>
+    </GovernanceDialog>
   );
 };
 
@@ -1253,7 +1253,7 @@ const AlertDetailsModal: React.FC<{
   onComment: (alert: AlertsEscalationsRecentAlertDto) => void;
   onDryRun: (alert: AlertsEscalationsRecentAlertDto) => void;
 }> = ({ alert, isActionPending, onClose, onAcknowledge, onResolve, onAssign, onSnooze, onComment, onDryRun }) => (
-  <AppDetailsDrawer
+  <GovernanceDetailsDrawer
     open
     onOpenChange={(open) => !open && onClose()}
     title={alert.title}
@@ -1344,7 +1344,7 @@ const AlertDetailsModal: React.FC<{
           ))}
         </div>
       </div>
-  </AppDetailsDrawer>
+  </GovernanceDetailsDrawer>
 );
 
 const AlertActionModal: React.FC<{
@@ -1384,7 +1384,7 @@ const AlertActionModal: React.FC<{
   };
 
   return (
-    <AppDialog
+    <GovernanceDialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
@@ -1418,7 +1418,7 @@ const AlertActionModal: React.FC<{
           </Field>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-    </AppDialog>
+    </GovernanceDialog>
   );
 };
 
@@ -1484,7 +1484,7 @@ const ChainModal: React.FC<{
     onSave(draft);
   };
   return (
-    <AppDialog
+    <GovernanceDialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={state?.mode === 'create' ? 'Создать цепочку' : 'Редактировать цепочку'}
@@ -1556,6 +1556,6 @@ const ChainModal: React.FC<{
           </div>
           {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
         </div>
-    </AppDialog>
+    </GovernanceDialog>
   );
 };

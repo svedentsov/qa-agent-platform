@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, Select } from '@fluentui/react-components';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { Button, Checkbox, Field, Input, Select } from '../components/GovernanceControls';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricLibraryWorkspace } from '../components/organisms/MetricLibraryWorkspace';
 import { useMetricLibraryTemplates } from '../hooks/useAgentOpsGovernanceQueries';
@@ -176,7 +176,7 @@ export const MetricLibraryPage: React.FC = () => {
       />
 
       {dialogMode === 'apply' && dialogTemplate ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
           title="Применить шаблон"
@@ -215,11 +215,11 @@ export const MetricLibraryPage: React.FC = () => {
               label="Опубликовать модель сразу после применения"
             />
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
 
       {dialogMode === 'clone' && dialogTemplate ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
           title="Клонировать шаблон"
@@ -241,11 +241,11 @@ export const MetricLibraryPage: React.FC = () => {
                 />
             </Field>
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
 
       {dialogMode === 'compare' && dialogTemplate ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
           title="Сравнить шаблоны"
@@ -273,7 +273,7 @@ export const MetricLibraryPage: React.FC = () => {
                 </Select>
             </Field>
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

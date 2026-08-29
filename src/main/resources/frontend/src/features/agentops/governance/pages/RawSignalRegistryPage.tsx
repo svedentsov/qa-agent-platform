@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Archive, CheckCircle2, Edit3, Filter, Plus } from 'lucide-react';
-import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 import { useRouter } from '../../../../hooks/useRouter';
 import {
   RawSignalMetricUsageDto,
@@ -23,9 +23,9 @@ import { formatCompactNumber, formatDateTime, formatSeconds } from '../utils';
 import { withChangedBy } from '../utils/currentActor';
 import { canonicalDomainCode, canonicalDomainCodes, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../components/GovernanceSurfaces';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
 import { MetricsFilterBar } from '../../metrics/components/MetricsFilterBar';
 import pageStyles from './RawSignalRegistryPage.module.css';
 
@@ -688,7 +688,7 @@ export const RawSignalRegistryPage: React.FC = () => {
     });
     setDetailsDrawerOpen(false);
     // Mount the dialog after the drawer-triggering click has finished
-    // bubbling. Otherwise Fluent can interpret that same click as an
+    // bubbling. Otherwise Platform can interpret that same click as an
     // outside click on the newly mounted modal and immediately close it.
     window.setTimeout(() => setSignalModalMode('edit'), 50);
   };
@@ -771,7 +771,7 @@ export const RawSignalRegistryPage: React.FC = () => {
       toast.error(error instanceof Error ? error.message : 'Не удалось обновить статус');
     }
   };
-  const signalColumns: AppDataGridColumn<RawSignalSummaryDto>[] = [
+  const signalColumns: GovernanceDataGridColumn<RawSignalSummaryDto>[] = [
     {
       columnId: 'signal',
       label: 'Сигнал',
@@ -964,7 +964,7 @@ export const RawSignalRegistryPage: React.FC = () => {
           ) : registryQuery.error instanceof Error ? (
             <div className={styles.errorState}>Не удалось загрузить реестр: {registryQuery.error.message}</div>
           ) : (
-            <AppDataGrid
+            <GovernanceDataGrid
               className={pageStyles.grid}
               items={signals}
               columns={signalColumns}
@@ -985,7 +985,7 @@ export const RawSignalRegistryPage: React.FC = () => {
           )}
         </div>
 
-        <AppDetailsDrawer
+        <GovernanceDetailsDrawer
           open={detailsDrawerOpen && Boolean(selectedSignal)}
           onOpenChange={(open) => {
             if (!open) {
@@ -1297,10 +1297,10 @@ export const RawSignalRegistryPage: React.FC = () => {
               </section>
             </>
           ) : null}
-        </AppDetailsDrawer>
+        </GovernanceDetailsDrawer>
 
       {signalModalMode ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && closeSignalModal()}
           title={signalModalMode === 'edit' ? 'Редактировать сигнал' : 'Новый сигнал'}
@@ -1405,7 +1405,7 @@ export const RawSignalRegistryPage: React.FC = () => {
             </div>
 
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

@@ -1,6 +1,7 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button } from '@fluentui/react-components';
+import { Button } from '../components/GovernanceControls';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Search,
   Settings2,
   ShieldCheck,
 } from 'lucide-react';
@@ -37,9 +37,9 @@ import {
   MetricRuleRequest,
 } from '../types';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Checkbox, Input, Label, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 
 interface MetricGroupRuleDraft extends MetricGroupRuleRequest {
   ruleId?: string | null;
@@ -398,16 +398,22 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
     if (mode !== 'edit' || !initialRuleFocus?.ruleId) {
       return undefined;
     }
-    const timer = window.setTimeout(() => {
-      const target = Array.from(document.querySelectorAll<HTMLElement>('[data-domain-management-rule]'))
-        .find((element) =>
-          element.dataset.ruleKind === initialRuleFocus.ruleKind
-          && element.dataset.ruleId === initialRuleFocus.ruleId
-        );
-      target?.scrollIntoView?.({ block: 'center' });
-      target?.focus({ preventScroll: true });
-    }, 0);
-    return () => window.clearTimeout(timer);
+    let focusFrame: number | undefined;
+    const drawerFocusFrame = window.requestAnimationFrame(() => {
+      focusFrame = window.requestAnimationFrame(() => {
+        const target = Array.from(document.querySelectorAll<HTMLElement>('[data-domain-management-rule]'))
+          .find((element) =>
+            element.dataset.ruleKind === initialRuleFocus.ruleKind
+            && element.dataset.ruleId === initialRuleFocus.ruleId
+          );
+        target?.scrollIntoView?.({ block: 'center' });
+        target?.focus({ preventScroll: true });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(drawerFocusFrame);
+      if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame);
+    };
   }, [draftMetricRules, draftRules, initialRuleFocus?.ruleId, initialRuleFocus?.ruleKind, mode]);
 
   const patchRule = (groupId: string, patch: Partial<MetricGroupRuleDraft>) => {
@@ -527,7 +533,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
   };
 
   return (
-    <AppDetailsDrawer
+    <GovernanceDetailsDrawer
       open
       onOpenChange={(open) => !open && !isSaving && onClose()}
       title={mode === 'create' ? 'Создать домен' : 'Редактировать домен'}
@@ -1061,7 +1067,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
         ) : null}
 
       </form>
-    </AppDetailsDrawer>
+    </GovernanceDetailsDrawer>
   );
 };
 
@@ -1332,10 +1338,14 @@ export const DomainManagementPage: React.FC = () => {
           </div>
 
           <section className={styles.domainManagementToolbar}>
-            <Label className={styles.domainManagementSearch}>
-              <Search size={16} />
-              <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск доменов..." />
-            </Label>
+            <SearchBox
+              className={styles.domainManagementSearch}
+              size="medium"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Поиск доменов..."
+              aria-label="Поиск доменов"
+            />
             <Select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Все статусы</option>
               <option value="assigned">Назначено</option>
@@ -1380,7 +1390,7 @@ export const DomainManagementPage: React.FC = () => {
               </Button>
             </div>
           ) : matrix && matrix.domains.length > 0 ? (
-            <section className={styles.domainManagementTableWrap} style={matrixColumnStyle}>
+            <section  className={cspClassName(matrixColumnStyle, styles.domainManagementTableWrap)}>
               <table className={styles.domainManagementTable}>
                 <thead>
                   <tr>
@@ -1496,7 +1506,7 @@ export const DomainManagementPage: React.FC = () => {
                       </span>
                       <b>{formatPercent(cell.weightPercent)}</b>
                       <i aria-hidden="true">
-                        <em style={{ width: `${clampPercent(cell.weightPercent)}%` }} />
+                        <em className={cspClassName({ width: `${clampPercent(cell.weightPercent)}%` })} />
                       </i>
                     </div>
                   ))}
@@ -1535,7 +1545,7 @@ export const DomainManagementPage: React.FC = () => {
                 </div>
               ) : null}
             </div>
-            <div className={styles.domainManagementThresholdScale} style={thresholdScaleStyle}>
+            <div  className={cspClassName(thresholdScaleStyle, styles.domainManagementThresholdScale)}>
               <div className={styles.domainManagementThresholdBar} />
               <span className={styles.domainManagementThresholdMarker} data-kind="fail" />
               <span className={styles.domainManagementThresholdMarker} data-kind="warn" />

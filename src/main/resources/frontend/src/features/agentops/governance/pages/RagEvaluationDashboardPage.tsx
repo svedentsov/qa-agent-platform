@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -17,7 +18,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import type { RagEvaluationDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from './RagEvaluationDashboardPage.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, Select } from '../components/GovernanceControls';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -352,14 +353,14 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                     <div className={styles.tableWrap}>
                       <table className={styles.metricTable}>
                         <colgroup>
-                          <col style={{ width: 116 }} />
-                          <col style={{ width: 220 }} />
-                          <col style={{ width: 220 }} />
-                          <col style={{ width: 200 }} />
-                          <col style={{ width: 64 }} />
-                          <col style={{ width: 92 }} />
-                          <col style={{ width: 92 }} />
-                          <col style={{ width: 90 }} />
+                          <col className={cspClassName({ width: 116 })} />
+                          <col className={cspClassName({ width: 220 })} />
+                          <col className={cspClassName({ width: 220 })} />
+                          <col className={cspClassName({ width: 200 })} />
+                          <col className={cspClassName({ width: 64 })} />
+                          <col className={cspClassName({ width: 92 })} />
+                          <col className={cspClassName({ width: 92 })} />
+                          <col className={cspClassName({ width: 90 })} />
                         </colgroup>
                         <thead>
                           <tr>
@@ -608,7 +609,7 @@ export const RagEvaluationDashboardPage: React.FC = () => {
 
                 <section className={styles.scorePanel}>
                   <div className={styles.scoreGrid}>
-                    <div className={styles.donut} style={{ '--score': `${donutScore}%` } as React.CSSProperties}>
+                    <div  className={cspClassName({ '--score': `${donutScore}%` } as React.CSSProperties, styles.donut)}>
                       <div className={styles.donutInner}>
                         <span className={styles.scoreValue}>{formatScore(data?.scoreSummary.weightedScore)}</span>
                       </div>
@@ -643,7 +644,7 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                         <span className={styles.ellipsis}>{item.groupName}</span>
                         <span>{formatPercent(item.weight)}</span>
                         <span className={styles.barTrack}>
-                          <span className={styles.barFill} style={{ width: `${Math.round((item.score ?? 0) * 100)}%` }} />
+                          <span  className={cspClassName({ width: `${Math.round((item.score ?? 0) * 100)}%` }, styles.barFill)} />
                         </span>
                         <span>{formatScore(item.score)}</span>
                         <span className={item.delta && item.delta < 0 ? styles.deltaDown : styles.deltaUp}>{formatDelta(item.delta)}</span>

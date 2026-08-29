@@ -238,8 +238,8 @@ const response: ScenarioCoverageMatrixResponse = {
       { date: '2026-05-25', averageCoveragePercent: 72, targetCoveragePercent: 80, gapPercent: 8 },
     ],
     riskDistribution: [
-      { riskLevel: 'critical', count: 1, percent: 50, color: '#f04438' },
-      { riskLevel: 'low', count: 1, percent: 50, color: '#12b76a' },
+      { riskLevel: 'critical', count: 1, percent: 50, color: 'hsl(var(--destructive))' },
+      { riskLevel: 'low', count: 1, percent: 50, color: 'hsl(var(--success))' },
     ],
     levelCoverage: [
       { agentLevel: 'L4', coveragePercent: 57, status: 'critical', agentCount: 1 },
@@ -251,8 +251,8 @@ const response: ScenarioCoverageMatrixResponse = {
       { environment: 'prod', status: 'warning', runCount: 3, lastRunAt: '2026-05-25T09:00:00Z' },
     ],
     freshnessBuckets: [
-      { key: 'fresh', label: '< 7 дней', count: 8, percent: 80, color: '#12b76a' },
-      { key: 'stale', label: '> 30 дней', count: 2, percent: 20, color: '#f04438' },
+      { key: 'fresh', label: '< 7 дней', count: 8, percent: 80, color: 'hsl(var(--success))' },
+      { key: 'stale', label: '> 30 дней', count: 2, percent: 20, color: 'hsl(var(--destructive))' },
     ],
     dimensionTrends: [
       { date: '2026-05-25', agentName: 'Оркестратор ядра', agentLevel: 'L4', dimensionKey: 'security', coveragePercent: 42, scenarioCount: 1 },
@@ -347,7 +347,7 @@ describe('ScenarioCoverageMatrixPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Настроить матрицу/i }));
-    const dialog = screen.getByRole('dialog', { name: 'Настройка матрицы' });
+    const dialog = screen.getByRole('dialog', { name: 'Настроить матрицу' });
 
     await user.click(within(dialog).getByLabelText(/Безопасность/i));
     await user.click(within(dialog).getByRole('radio', { name: 'Компактная' }));

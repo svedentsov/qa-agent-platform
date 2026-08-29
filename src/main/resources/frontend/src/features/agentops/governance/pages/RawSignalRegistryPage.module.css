@@ -27,13 +27,13 @@
 }
 
 .muted {
-  color: var(--colorNeutralForeground3);
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
 .code {
-  color: var(--colorNeutralForeground3);
-  font-family: var(--fontFamilyMonospace);
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-family-mono);
   font-size: 12px;
 }
 

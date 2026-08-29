@@ -1,14 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import { describe, expect, it } from 'vitest';
 import { isMetricsSectionPath, metricsDirections, MetricsSectionShell } from './MetricsSectionShell';
 
 const renderShell = () => render(
-  <FluentProvider theme={webLightTheme}>
-    <MetricsSectionShell>
-      <div>Содержимое страницы</div>
-    </MetricsSectionShell>
-  </FluentProvider>,
+  <MetricsSectionShell>
+    <div>Содержимое страницы</div>
+  </MetricsSectionShell>,
 );
 
 describe('MetricsSectionShell', () => {

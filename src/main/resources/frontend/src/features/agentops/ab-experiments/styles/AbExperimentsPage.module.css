@@ -2,7 +2,7 @@
 .detailsPage {
   width: 100%;
   min-width: 0;
-  color: #111827;
+  color: hsl(var(--foreground));
   background: transparent;
 }
 
@@ -36,7 +36,7 @@
 
 .experimentIdentity span,
 .experimentContext span {
-  color: var(--colorNeutralForeground3, #616161);
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -58,7 +58,7 @@
 
 .chartCaption {
   margin: 8px 0 0;
-  color: var(--colorNeutralForeground3, #616161);
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -110,7 +110,7 @@
 .listHeader p {
   max-width: 760px;
   margin: 6px 0 0;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 14px;
 }
 
@@ -122,10 +122,10 @@
   min-width: 206px;
   height: 32px;
   padding: 0 16px;
-  border: 1px solid #4f46e5;
+  border: 1px solid hsl(var(--primary));
   border-radius: 6px;
-  background: #4f46e5;
-  color: #ffffff;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
@@ -133,7 +133,7 @@
 
 .eyebrow {
   margin: 0 0 4px;
-  color: #4f46e5;
+  color: hsl(var(--primary));
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -145,8 +145,8 @@
 .progressPanel {
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
 }
 
 .listPanel {
@@ -174,7 +174,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
   font-size: 14px;
   font-weight: 700;
 }
@@ -192,17 +192,17 @@
   padding: 0 10px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #f8fafc;
-  color: #475569;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .primaryBadge {
-  border-color: #bbf7d0;
-  background: #dcfce7;
-  color: #166534;
+  border-color: hsl(var(--success-border));
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success-border));
 }
 
 .emptyState {
@@ -210,7 +210,7 @@
   min-height: 220px;
   place-items: center;
   padding: 24px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 14px;
 }
 
@@ -221,7 +221,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(15, 23, 42, 0.42);
+  background: hsl(var(--foreground) / 0.42);
 }
 
 .createDialog {
@@ -233,8 +233,8 @@
   padding: 18px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
+  background: hsl(var(--card));
+  box-shadow: 0 24px 70px hsl(var(--foreground) / 0.28);
 }
 
 .createDialogHeader,
@@ -265,7 +265,7 @@
 }
 
 .createFormGrid label span {
-  color: #475569;
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
   font-weight: 800;
 }
@@ -280,8 +280,8 @@
   width: 100%;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #ffffff;
-  color: #111827;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   font: inherit;
 }
 
@@ -302,11 +302,11 @@
   padding: 12px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .promptCreateHeader strong {
-  color: #111827;
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 
@@ -328,8 +328,8 @@
   padding: 10px 12px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: hsl(var(--destructive-muted));
+  color: hsl(var(--destructive));
   font-size: 13px;
   font-weight: 700;
 }
@@ -365,8 +365,8 @@
 .listHead {
   padding: 0 16px;
   border-bottom: 1px solid var(--border-color);
-  background: #f8fafc;
-  color: #64748b;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   font-weight: 700;
 }
@@ -376,7 +376,7 @@
   padding: 0 16px;
   border: 0;
   border-bottom: 1px solid var(--border-color);
-  background: #ffffff;
+  background: hsl(var(--card));
   color: inherit;
   cursor: pointer;
   text-align: left;
@@ -403,7 +403,7 @@
 }
 
 .listDescription {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -424,13 +424,13 @@
 
 .breadcrumbs {
   min-width: 0;
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
   font-size: 14px;
 }
 
 .breadcrumbs strong {
   overflow: hidden;
-  color: #111827;
+  color: hsl(var(--foreground));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -450,20 +450,20 @@
   padding: 0 10px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
 }
 
 .runtimeChip small {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .runtimeChip strong {
-  color: #111827;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 
@@ -489,8 +489,8 @@
 .iconOnlyButton {
   width: 34px;
   height: 34px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground-subtle));
 }
 
 .promptGrid {
@@ -505,7 +505,7 @@
 }
 
 .variantPane .promptTitleRow h2 {
-  color: #16a34a;
+  color: hsl(var(--success));
 }
 
 .promptHeader {
@@ -520,7 +520,7 @@
 
 .promptTitleRow h2 {
   margin: 0;
-  color: #4f46e5;
+  color: hsl(var(--primary));
   font-size: 18px;
   line-height: 1;
 }
@@ -528,7 +528,7 @@
 .authorText {
   overflow: hidden;
   max-width: 180px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -538,8 +538,8 @@
 .secondaryButtonSmall {
   height: 32px;
   padding: 0 10px;
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground-subtle));
   font-size: 12px;
 }
 
@@ -560,14 +560,14 @@
 }
 
 .lineNo {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   text-align: center;
   user-select: none;
 }
 
 .codeLine code {
   overflow-wrap: anywhere;
-  color: #111827;
+  color: hsl(var(--foreground));
   white-space: pre-wrap;
 }
 
@@ -579,7 +579,7 @@
   height: 36px;
   padding: 0 14px;
   border-top: 1px solid var(--border-color);
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 
@@ -630,8 +630,8 @@
 
 .metricsHead,
 .problemHead {
-  background: #f8fafc;
-  color: #64748b;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
   font-weight: 700;
 }
 
@@ -649,7 +649,7 @@
 .sparkline i {
   width: 4px;
   border-radius: 2px 2px 0 0;
-  background: #7c3aed;
+  background: hsl(var(--chart-5));
 }
 
 .chartWrap {
@@ -670,12 +670,12 @@
 
 .problemRow {
   border-top: 1px solid var(--border-color);
-  color: #111827;
+  color: hsl(var(--foreground));
   text-decoration: none;
 }
 
 .problemRow:hover {
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .priorityPill,
@@ -693,69 +693,69 @@
 
 .priorityHIGH {
   border: 1px solid var(--border-color);
-  background: #fef2f2;
-  color: #dc2626;
+  background: hsl(var(--destructive-muted));
+  color: hsl(var(--destructive));
 }
 
 .priorityMEDIUM {
-  border: 1px solid #fed7aa;
-  background: #fff7ed;
-  color: #ea580c;
+  border: 1px solid hsl(var(--warning-border));
+  background: hsl(var(--warning-muted));
+  color: hsl(var(--warning-border));
 }
 
 .priorityLOW {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
-  color: #16a34a;
+  border: 1px solid hsl(var(--success-border));
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success));
 }
 
 .statusPill.positive,
 .positive {
-  color: #16a34a;
+  color: hsl(var(--success));
 }
 
 .statusPill.warning,
 .warning {
-  color: #d97706;
+  color: hsl(var(--warning-border));
 }
 
 .statusPill.negative,
 .negative {
-  color: #dc2626;
+  color: hsl(var(--destructive));
 }
 
 .statusPill.neutral,
 .neutral {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .statusPill.positive {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
+  border: 1px solid hsl(var(--success-border));
+  background: hsl(var(--success-muted));
 }
 
 .statusPill.warning {
-  border: 1px solid #fed7aa;
-  background: #fffbeb;
+  border: 1px solid hsl(var(--warning-border));
+  background: hsl(var(--warning-muted));
 }
 
 .statusPill.negative {
   border: 1px solid var(--border-color);
-  background: #fef2f2;
+  background: hsl(var(--destructive-muted));
 }
 
 .statusPill.neutral {
   border: 1px solid var(--border-color);
-  background: #f8fafc;
+  background: hsl(var(--muted));
 }
 
 .positiveText {
-  color: #16a34a;
+  color: hsl(var(--success));
   font-weight: 700;
 }
 
 .negativeText {
-  color: #dc2626;
+  color: hsl(var(--destructive));
   font-weight: 700;
 }
 
@@ -772,7 +772,7 @@
   grid-template-columns: 16px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
-  color: #111827;
+  color: hsl(var(--foreground));
   font-size: 12px;
   line-height: 1.45;
 }
@@ -785,7 +785,7 @@
   margin: 8px 16px 0;
   padding-top: 14px;
   border-top: 1px solid var(--border-color);
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -794,7 +794,7 @@
   overflow: hidden;
   height: 7px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: hsl(var(--border));
 }
 
 .progressTrack i,
@@ -802,7 +802,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #6d5dfc;
+  background: hsl(var(--chart-5));
 }
 
 .diffBox {
@@ -823,7 +823,7 @@
 }
 
 .diffLine span {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   text-align: right;
 }
 
@@ -833,17 +833,17 @@
 }
 
 .diffADDED {
-  background: #f0fdf4;
-  color: #15803d;
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success-border));
 }
 
 .diffREMOVED {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: hsl(var(--destructive-muted));
+  color: hsl(var(--destructive));
 }
 
 .diffUNCHANGED {
-  color: #334155;
+  color: hsl(var(--foreground-subtle));
 }
 
 .progressPanel {
@@ -857,12 +857,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #111827;
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 
 .progressPanelTop small {
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
 }
 
 .progressTrackWide {
@@ -873,7 +873,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  color: #64748b;
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 
@@ -887,8 +887,8 @@
   padding: 10px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  background: hsl(var(--card) / 0.96);
+  box-shadow: 0 12px 30px hsl(var(--foreground) / 0.12);
   backdrop-filter: blur(8px);
 }
 
@@ -903,26 +903,26 @@
 }
 
 .secondaryButton {
-  background: #ffffff;
-  color: #334155;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground-subtle));
 }
 
 .primaryButton {
-  border-color: #4f46e5;
-  background: #4f46e5;
-  color: #ffffff;
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 
 .successButton {
-  border-color: #16a34a;
-  background: #16a34a;
-  color: #ffffff;
+  border-color: hsl(var(--success));
+  background: hsl(var(--success));
+  color: hsl(var(--primary-foreground));
 }
 
 .dangerButton {
-  border-color: #dc2626;
-  background: #dc2626;
-  color: #ffffff;
+  border-color: hsl(var(--destructive));
+  background: hsl(var(--destructive));
+  color: hsl(var(--primary-foreground));
 }
 
 .secondaryButton:disabled,

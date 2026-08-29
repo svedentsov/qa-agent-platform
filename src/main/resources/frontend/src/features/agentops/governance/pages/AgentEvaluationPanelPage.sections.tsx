@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -9,7 +10,6 @@ import {
   Network,
   Play,
   PlusCircle,
-  Search,
   ShieldAlert,
   SlidersHorizontal,
   Workflow,
@@ -41,7 +41,7 @@ import {
   tabLabels,
   toneClass,
 } from './AgentEvaluationPanelPage.utils';
-import { Button, Input, Label } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox } from '../components/GovernanceControls';
 
 const secondaryMetricValue = (value?: string | null, unit?: string | null) => {
   if (!value) {
@@ -244,15 +244,14 @@ export const AgentRail: React.FC<{ data: PanelData; onSelectAgent: (agent: Agent
           <strong>Каталог агентов</strong>
           <SlidersHorizontal size={15} />
         </div>
-        <Label className={styles.evaluationSearch}>
-          <Search size={14} />
-          <Input
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder={displayValue(data.header.agentName, 'Найти агента')}
-            aria-label="Поиск агента"
-          />
-        </Label>
+        <SearchBox
+          className={styles.evaluationSearch}
+          size="medium"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder={displayValue(data.header.agentName, 'Найти агента')}
+          aria-label="Поиск агента"
+        />
         <div className={styles.evaluationAgentTree}>
           {visibleCatalog.length ? visibleCatalog.map((group) => (
             <div key={group.level} className={styles.evaluationTreeGroup}>
@@ -361,7 +360,7 @@ export const MetricProfile: React.FC<{ data: PanelData }> = ({ data }) => {
         <div key={axis.key} className={styles.evaluationProfileRow}>
           <span>{metricLabel(axis.key, axis.label)}</span>
           <div className={styles.evaluationProfileTrack}>
-            <i style={{ width: `${Math.max(4, Math.min(axis.value ?? 0, 100))}%` }} className={toneClass(axis.severity)} />
+            <i className={cspClassName({ width: `${Math.max(4, Math.min(axis.value ?? 0, 100))}%` }, toneClass(axis.severity))}  />
           </div>
           <strong>{compactNumber(axis.value)}</strong>
         </div>
@@ -788,7 +787,7 @@ export const VerdictRail: React.FC<{ data: PanelData }> = ({ data }) => (
       {data.verdictRail.weightedScores.slice(0, 7).map((score) => (
         <div key={score.key} className={styles.evaluationWeightedRow}>
           <span>{metricLabel(score.key, score.label)}</span>
-          <i><b style={{ width: `${Math.max(3, Math.min(score.value ?? 0, 100))}%` }} className={toneClass(score.severity)} /></i>
+          <i><b className={cspClassName({ width: `${Math.max(3, Math.min(score.value ?? 0, 100))}%` }, toneClass(score.severity))}  /></i>
           <strong>{compactNumber(score.value)}</strong>
         </div>
       ))}

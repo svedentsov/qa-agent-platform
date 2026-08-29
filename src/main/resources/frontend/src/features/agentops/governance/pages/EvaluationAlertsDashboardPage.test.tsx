@@ -151,8 +151,8 @@ const dashboard: EvaluationAlertsDashboardResponse = {
     { bucketStart: '2026-05-17T07:45:00.000Z', label: '07:45', info: 0, warning: 1, critical: 1, hardGate: 1, total: 2 },
   ],
   domainDistribution: [
-    { domainCode: 'customer_support', domainName: 'Customer Support', color: '#2563eb', count: 1, percent: 50 },
-    { domainCode: 'billing', domainName: 'billing', color: '#dc2626', count: 1, percent: 50 },
+    { domainCode: 'customer_support', domainName: 'Customer Support', color: 'hsl(var(--info))', count: 1, percent: 50 },
+    { domainCode: 'billing', domainName: 'billing', color: 'hsl(var(--destructive))', count: 1, percent: 50 },
   ],
   recentAcknowledgements: [],
   operationalMetrics: {

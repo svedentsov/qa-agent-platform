@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -34,7 +35,7 @@ import {
   MetricRuleRequest,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '../components/GovernanceControls';
 
 type EditorTab = 'metrics' | 'weights' | 'thresholds' | 'scenarios' | 'exclusions' | 'tracing' | 'cost' | 'approval';
 
@@ -264,7 +265,7 @@ const PresetCard: React.FC<{
     onClick={onSelect}
     disabled={disabled}
   >
-    <span className={styles.profileEditorPresetIcon} style={{ color: preset.color ?? undefined }}>
+    <span  className={cspClassName({ color: preset.color ?? undefined }, styles.profileEditorPresetIcon)}>
       {presetIcons[preset.code] ?? <Settings2 size={24} />}
     </span>
     <strong>{preset.name}</strong>

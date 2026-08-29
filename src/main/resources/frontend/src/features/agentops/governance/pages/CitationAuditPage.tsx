@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -9,7 +10,6 @@ import {
   Layers3,
   MessageSquareText,
   RotateCcw,
-  Search,
   ShieldCheck,
   Target,
   XCircle,
@@ -18,7 +18,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import { useCitationAudit, useReviewCitationClaim } from '../hooks/useAgentOpsGovernanceQueries';
 import type { CitationAuditClaimRow, CitationAuditQuery } from '../types';
 import styles from './CitationAuditPage.module.css';
-import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Input, Label, SearchBox, Select, Textarea } from '../components/GovernanceControls';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -247,10 +247,14 @@ export const CitationAuditPage: React.FC = () => {
         </section>
 
         <section className={styles.filters} aria-label="Фильтры аудита">
-          <Label className={styles.searchField}>
-            <Search size={16} />
-            <Input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setOffset(0); }} placeholder="Поиск по утверждению, источнику или цитате" />
-          </Label>
+          <SearchBox
+            className={styles.searchField}
+            size="medium"
+            value={searchQuery}
+            onChange={(event) => { setSearchQuery(event.target.value); setOffset(0); }}
+            placeholder="Поиск по утверждению, источнику или цитате"
+            aria-label="Поиск по утверждению, источнику или цитате"
+          />
           <Label>
             <span>Статус</span>
             <Select value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}>
@@ -306,7 +310,7 @@ export const CitationAuditPage: React.FC = () => {
             </article>
           ))}
           <article className={styles.scoreTile}>
-            <div className={styles.scoreRing} style={{ '--score': `${Math.max(0, Math.min(100, score))}%` } as React.CSSProperties}>
+            <div  className={cspClassName({ '--score': `${Math.max(0, Math.min(100, score))}%` } as React.CSSProperties, styles.scoreRing)}>
               <strong>{score.toFixed(0)}</strong>
             </div>
             <span>{data?.scoreSummary.label ?? 'Нет данных'}<small>{data?.scoreSummary.qualityGateReason}</small></span>
@@ -362,7 +366,7 @@ export const CitationAuditPage: React.FC = () => {
                       <td>
                         <div className={styles.coverageCell}>
                           <span>{formatPercent(row.citationCoverage)}</span>
-                          <i style={{ width: `${Math.max(0, Math.min(100, row.citationCoverage ?? 0))}%` }} />
+                          <i className={cspClassName({ width: `${Math.max(0, Math.min(100, row.citationCoverage ?? 0))}%` })} />
                         </div>
                       </td>
                       <td><strong>{row.supportStrength}</strong><small>{formatPercent(row.hallucinationRiskPercent)} риск галлюцинации</small></td>

@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,22 +13,24 @@ import {
   TabList,
   Text,
   Textarea,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import {
-  Add20Regular,
-  Archive20Regular,
-  ArrowClockwise20Regular,
-  ArrowRight20Regular,
-  CheckmarkCircle20Regular,
-  Edit20Regular,
-  Open20Regular,
-} from '@fluentui/react-icons';
-import { ArrowUpRight, Layers, X } from 'lucide-react';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { AppFilterBar } from '../../../../components/fluent/AppFilterBar';
-import { AppPageState } from '../../../../components/fluent/AppPageState';
+  Archive,
+  ArrowRight,
+  ArrowUpRight,
+  CircleCheck,
+  ExternalLink,
+  Layers,
+  Pencil,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../components/GovernanceSurfaces';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
+import { GovernanceFilterBar } from '../components/GovernanceSurfaces';
+import { PageState } from '../components/GovernanceSurfaces';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   MetricCatalogQuery,
@@ -199,15 +202,14 @@ const CatalogDomainGroupsList: React.FC<{ groups: MetricDomainGroupAssignmentDto
           <div key={group.groupId ?? group.groupCode ?? group.groupName} className={styles.metricDomainsGroupRow}>
             <div className={styles.metricDomainsGroupHeader}>
               <span
-                className={styles.metricDomainsGroupSwatch}
-                style={{ background: group.groupColor ?? '#2563eb' }}
+                className={cspClassName({ background: group.groupColor ?? 'hsl(var(--info))' }, styles.metricDomainsGroupSwatch)}
                 aria-hidden="true"
               />
               <strong>{group.groupName || group.groupCode || 'Группа метрик'}</strong>
               <b>{formatPercentValue(group.weightPercent)}</b>
             </div>
             <div className={styles.metricDomainsBarTrack}>
-              <span style={{ width: `${weightPercent}%` }} />
+              <span className={cspClassName({ width: `${weightPercent}%` })} />
             </div>
             <small>{group.metricCount} метрик</small>
             {includedMetrics.length ? (
@@ -676,7 +678,7 @@ export const MetricCatalogPage: React.FC = () => {
     setDetailsDrawerOpen(false);
     setMetricForm(metricToForm(selectedMetric));
     // Let the drawer action click finish before mounting the next modal.
-    // This prevents Fluent from treating it as an outside click on the
+    // This prevents Platform from treating it as an outside click on the
     // newly mounted dialog and closing the dialog immediately.
     window.setTimeout(() => setMetricModalMode('edit'), 50);
   };
@@ -802,7 +804,7 @@ export const MetricCatalogPage: React.FC = () => {
     setMetricForm({ ...metricForm, domains: next.join(', ') });
   };
 
-  const catalogColumns: AppDataGridColumn<MetricDefinitionResponse>[] = [
+  const catalogColumns: GovernanceDataGridColumn<MetricDefinitionResponse>[] = [
     {
       columnId: 'metric',
       label: 'Метрика',
@@ -932,7 +934,7 @@ export const MetricCatalogPage: React.FC = () => {
       renderCell: (metric) => (
         <Button
           appearance="subtle"
-          icon={<ArrowRight20Regular />}
+          icon={<ArrowRight />}
           onClick={() => openRiskDashboard(metric.code)}
           aria-label={`Открыть дашборд риска для ${displayMetricName(metric)}`}
         />
@@ -946,12 +948,12 @@ export const MetricCatalogPage: React.FC = () => {
       subtitle="Единый реестр метрик оценки, порогов, источников сигналов и профилей применения."
       toolbarInHeader
       toolbar={(
-        <Button appearance="primary" icon={<Add20Regular />} onClick={openCreateMetric}>
+        <Button appearance="primary" icon={<Plus />} onClick={openCreateMetric}>
           Новая метрика
         </Button>
       )}
     >
-      <AppFilterBar
+      <GovernanceFilterBar
         label="Фильтры каталога метрик"
         className={pageStyles.filters}
         actions={(
@@ -963,7 +965,7 @@ export const MetricCatalogPage: React.FC = () => {
             ) : null}
             <Button
               appearance="secondary"
-              icon={<ArrowClockwise20Regular />}
+              icon={<RefreshCw />}
               onClick={refreshCatalog}
               disabled={isRefreshing}
             >
@@ -1025,11 +1027,11 @@ export const MetricCatalogPage: React.FC = () => {
             ))}
           </Select>
         </Field>
-      </AppFilterBar>
+      </GovernanceFilterBar>
 
       <div className={pageStyles.content}>
         {catalogQuery.error instanceof Error ? (
-            <AppPageState
+            <PageState
               kind="error"
               title="Не удалось загрузить каталог"
               description={catalogQuery.error.message}
@@ -1037,7 +1039,7 @@ export const MetricCatalogPage: React.FC = () => {
               onAction={() => void catalogQuery.refetch()}
             />
           ) : (
-            <AppDataGrid
+            <GovernanceDataGrid
               className={pageStyles.grid}
               items={metrics}
               columns={catalogColumns}
@@ -1055,7 +1057,7 @@ export const MetricCatalogPage: React.FC = () => {
           )}
       </div>
 
-      <AppDetailsDrawer
+      <GovernanceDetailsDrawer
         open={detailsDrawerOpen && Boolean(selectedDomainCode || selectedMetric)}
         onOpenChange={(open) => {
           if (!open) {
@@ -1090,19 +1092,19 @@ export const MetricCatalogPage: React.FC = () => {
                 <div className={styles.drawerActions}>
                   <Button
                     appearance="secondary"
-                    icon={<Open20Regular />}
+                    icon={<ExternalLink />}
                     onClick={() => openRiskDashboard(selectedMetric.code)}
                     aria-label="Открыть дашборд риска"
                   >
                     Риск
                   </Button>
-                  <Button appearance="secondary" icon={<Edit20Regular />} onClick={openEditMetric} aria-label="Редактировать метрику">
+                  <Button appearance="secondary" icon={<Pencil />} onClick={openEditMetric} aria-label="Редактировать метрику">
                     Изменить
                   </Button>
                   {selectedMetric.status === 'archived' || !selectedMetric.active ? (
-                    <Button appearance="secondary" icon={<CheckmarkCircle20Regular />} onClick={() => handleMetricStatus('active')} aria-label="Активировать метрику">Активировать</Button>
+                    <Button appearance="secondary" icon={<CircleCheck />} onClick={() => handleMetricStatus('active')} aria-label="Активировать метрику">Активировать</Button>
                   ) : (
-                    <Button appearance="secondary" icon={<Archive20Regular />} onClick={() => handleMetricStatus('archived')} aria-label="Архивировать метрику">Архивировать</Button>
+                    <Button appearance="secondary" icon={<Archive />} onClick={() => handleMetricStatus('archived')} aria-label="Архивировать метрику">Архивировать</Button>
                   )}
                 </div>
               </div>
@@ -1299,7 +1301,7 @@ export const MetricCatalogPage: React.FC = () => {
                   {(selectedDetail?.trend ?? []).map((point, index) => (
                     <span
                       key={`${point.calculatedAt ?? index}`}
-                      style={{ height: `${Math.max(8, Math.min(54, Number(point.normalizedScore ?? 0) * 54))}px` }}
+                      className={cspClassName({ height: `${Math.max(8, Math.min(54, Number(point.normalizedScore ?? 0) * 54))}px` })}
                       title={`${formatDateTime(point.calculatedAt)}: ${formatScore(point.normalizedScore, 2)}`}
                     />
                   ))}
@@ -1415,10 +1417,10 @@ export const MetricCatalogPage: React.FC = () => {
               </div>
             </>
           ) : null}
-      </AppDetailsDrawer>
+      </GovernanceDetailsDrawer>
 
       {metricModalMode ? (
-        <AppDialog
+        <GovernanceDialog
           open
           onOpenChange={(open) => !open && closeMetricModal()}
           title={metricModalMode === 'edit' ? 'Редактировать метрику' : 'Новая метрика'}
@@ -1532,7 +1534,7 @@ export const MetricCatalogPage: React.FC = () => {
                 label="Жесткое правило"
               />
           </form>
-        </AppDialog>
+        </GovernanceDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

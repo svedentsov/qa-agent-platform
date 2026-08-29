@@ -103,7 +103,7 @@ describe('MetricsHubPage', () => {
     });
   });
 
-  it('uses the same Fluent Select control as Users for finite model choices', async () => {
+  it('uses the same Platform Select control as Users for finite model choices', async () => {
     const user = userEvent.setup();
     vi.mocked(useEvaluationModels).mockReturnValue({
       data: [{

@@ -1,3 +1,4 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -12,8 +13,7 @@ import {
   MenuTrigger,
   Select,
   Textarea,
-  tokens,
-} from '@fluentui/react-components';
+} from '../components/GovernanceControls';
 import {
   Activity,
   AlertTriangle,
@@ -67,9 +67,9 @@ import {
 } from '../types';
 import { getCurrentActor } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { AppDialog } from '../../../../components/fluent/AppDialog';
-import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
-import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
+import { GovernanceDialog } from '../components/GovernanceSurfaces';
+import { GovernanceDetailsDrawer } from '../components/GovernanceSurfaces';
+import { GovernanceDataGrid, type GovernanceDataGridColumn } from '../components/GovernanceSurfaces';
 
 const PERIODS = [
   { value: '15m', label: 'Последние 15 минут' },
@@ -78,11 +78,11 @@ const PERIODS = [
   { value: '7d', label: 'Последние 7 дней' },
 ];
 const DOMAIN_CHART_COLORS = [
-  tokens.colorBrandBackground,
-  tokens.colorPaletteGreenBackground3,
-  tokens.colorPaletteMarigoldBackground3,
-  tokens.colorPalettePurpleBackground2,
-  tokens.colorPaletteTealBackground2,
+  'hsl(var(--primary))',
+  'hsl(var(--success))',
+  'hsl(var(--warning))',
+  'hsl(var(--chart-5))',
+  'hsl(var(--chart-6))',
 ];
 
 const SAVED_VIEWS_STORAGE_KEY = 'agentops:evaluation-alerts:saved-views';
@@ -460,7 +460,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
       query.status ||
       query.responsible
   );
-  const alertColumns: AppDataGridColumn<EvaluationAlertsActiveAlertDto>[] = [
+  const alertColumns: GovernanceDataGridColumn<EvaluationAlertsActiveAlertDto>[] = [
     {
       columnId: 'selection',
       label: 'Выбор',
@@ -745,7 +745,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                 </Button>
               </div>
 
-              <AppDataGrid
+              <GovernanceDataGrid
                 items={activeAlerts}
                 columns={alertColumns}
                 getRowId={(alert) => alert.id}
@@ -769,17 +769,17 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                   aria-label={`Динамика оповещений: всего ${trendSummary.total}, критичных ${trendSummary.critical}, предупреждений ${trendSummary.warning}, информационных ${trendSummary.info}, жестких гейтов ${trendSummary.hardGate}.`}
                 >
                   {hasTrendData ? (
-                    <div aria-hidden="true" style={{ width: '100%', height: '100%' }}>
+                    <div aria-hidden="true" className={cspClassName({ width: '100%', height: '100%' })}>
                       <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                       <BarChart data={trendData} barCategoryGap={3}>
-                        <CartesianGrid stroke={tokens.colorNeutralStroke2} vertical={false} />
-                        <XAxis dataKey="label" tick={{ fill: tokens.colorNeutralForeground3, fontSize: 12 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fill: tokens.colorNeutralForeground3, fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
+                        <CartesianGrid stroke={'hsl(var(--border-subtle))'} vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
                         <Tooltip />
-                        <Bar dataKey="info" name="Информационные" stackId="alerts" fill={tokens.colorBrandBackground} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                        <Bar dataKey="warning" name="Предупреждения" stackId="alerts" fill={tokens.colorPaletteMarigoldBackground3} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                        <Bar dataKey="critical" name="Критичные" stackId="alerts" fill={tokens.colorPaletteRedBackground3} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                        <Bar dataKey="hardGate" name="Жесткие гейты" stackId="hardGate" fill={tokens.colorPalettePurpleBackground2} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="info" name="Информационные" stackId="alerts" fill={'hsl(var(--primary))'} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="warning" name="Предупреждения" stackId="alerts" fill={'hsl(var(--warning))'} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="critical" name="Критичные" stackId="alerts" fill={'hsl(var(--destructive))'} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="hardGate" name="Жесткие гейты" stackId="hardGate" fill={'hsl(var(--chart-5))'} radius={[3, 3, 0, 0]} isAnimationActive={false} />
                       </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -826,7 +826,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                   <div className={styles.evaluationAlertsDomainLegend}>
                     {domainDistribution.map((domain, index) => (
                       <div key={domain.domainCode}>
-                        <span style={{ backgroundColor: DOMAIN_CHART_COLORS[index % DOMAIN_CHART_COLORS.length] }} />
+                        <span className={cspClassName({ backgroundColor: DOMAIN_CHART_COLORS[index % DOMAIN_CHART_COLORS.length] })} />
                         <strong>{domain.domainName}</strong>
                         <small>{domain.percent}% ({domain.count})</small>
                       </div>
@@ -1038,7 +1038,7 @@ const EvaluationAlertActionModal: React.FC<{
   };
 
   return (
-    <AppDialog
+    <GovernanceDialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
@@ -1077,7 +1077,7 @@ const EvaluationAlertActionModal: React.FC<{
           </Field>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-    </AppDialog>
+    </GovernanceDialog>
   );
 };
 
@@ -1099,7 +1099,7 @@ const EvaluationAlertDetailsModal: React.FC<{
   ];
 
   return (
-  <AppDetailsDrawer
+  <GovernanceDetailsDrawer
     open
     onOpenChange={(open) => !open && onClose()}
     title={readLabel(alert.metricName ?? alert.metricCode, 'Оповещение')}
@@ -1179,7 +1179,7 @@ const EvaluationAlertDetailsModal: React.FC<{
         <Button appearance="subtle" onClick={() => onComment(alert)}>Комментарий</Button>
         <Button appearance="primary" onClick={() => onIncident(alert)}>Создать инцидент</Button>
       </div>
-  </AppDetailsDrawer>
+  </GovernanceDetailsDrawer>
   );
 };
 

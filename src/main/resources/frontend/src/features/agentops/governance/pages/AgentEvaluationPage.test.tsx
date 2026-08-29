@@ -174,18 +174,17 @@ describe('Пользовательские сценарии страницы м�
     );
   });
 
-  it('не накладывает legacy-рамку поверх Fluent Select', () => {
+  it('использует нативный платформенный select без дублирующей рамки страницы', () => {
     setupHooks();
 
     render(<AgentEvaluationPage />);
 
     for (const name of ['Модель', 'Пакет сценариев', 'Вердикт', 'Уровень', 'Сортировка', 'Направление']) {
       const select = screen.getByLabelText(name);
-      const fluentRoot = select.closest('.fui-Select');
 
-      expect(select.classList.contains('fui-Select__select')).toBe(true);
-      expect(fluentRoot).not.toBeNull();
-      expect(fluentRoot?.classList.contains(styles.select)).toBe(false);
+      expect(select.tagName).toBe('SELECT');
+      expect(select.parentElement?.tagName).toBe('SPAN');
+      expect(select.classList.contains(styles.select)).toBe(false);
     }
   });
 

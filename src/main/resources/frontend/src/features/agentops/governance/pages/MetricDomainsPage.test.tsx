@@ -165,7 +165,7 @@ const overview: MetricDomainOverviewResponse = {
         groupId: 'group-quality',
         groupCode: 'quality',
         groupName: 'Качество ответа',
-        groupColor: '#2563eb',
+        groupColor: 'hsl(var(--info))',
         weightPercent: 60,
         metricCount: 2,
         metrics: [

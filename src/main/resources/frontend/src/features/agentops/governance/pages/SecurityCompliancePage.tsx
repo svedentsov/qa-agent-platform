@@ -1,5 +1,5 @@
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import React, { useMemo, useState } from 'react';
-import { tokens } from '@fluentui/react-components';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -34,13 +34,13 @@ import {
 } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { Button, Input, Label, Select } from '../components/GovernanceControls';
 
 const SERIES_COLORS = [
-  tokens.colorBrandForeground1,
-  tokens.colorPaletteGreenForeground1,
-  tokens.colorPalettePurpleForeground2,
-  tokens.colorPaletteRedForeground1,
+  'hsl(var(--interactive-foreground))',
+  'hsl(var(--success))',
+  'hsl(var(--chart-5))',
+  'hsl(var(--destructive))',
 ];
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
@@ -290,14 +290,13 @@ const FrameworkScores: React.FC<{ data: SecurityComplianceDashboardResponse }> =
                     <span>{readLabel(row.formattedScore)}</span>
                     <div className={styles.progressTrack}>
                       <div
-                        className={`${styles.progressFill} ${
+                        className={cspClassName({ width: `${Math.max(0, Math.min(100, row.score ?? 0))}%` }, `${styles.progressFill} ${
                           (row.score ?? 0) >= 85
                             ? styles.progressSuccess
                             : (row.score ?? 0) >= 70
                               ? styles.progressWarning
                               : styles.progressDanger
-                        }`}
-                        style={{ width: `${Math.max(0, Math.min(100, row.score ?? 0))}%` }}
+                        }`)}
                       />
                     </div>
                   </div>
@@ -465,14 +464,14 @@ const CheckStatusPanel: React.FC<{ data: SecurityComplianceDashboardResponse }> 
   return (
     <SectionPanel title="Статус проверок">
       <div className={styles.complianceCheckStatus}>
-        <div className={styles.complianceDonut} style={{ background: conic }}>
+        <div  className={cspClassName({ background: conic }, styles.complianceDonut)}>
           <span>{total}</span>
           <small>Всего</small>
         </div>
         <div className={styles.complianceCheckRows}>
           {data.checkStatus.segments.map((segment) => (
             <div key={segment.key}>
-              <span className={styles.complianceStatusDot} style={{ background: segment.color ?? '#94a3b8' }} />
+              <span  className={cspClassName({ background: segment.color ?? 'hsl(var(--info))' }, styles.complianceStatusDot)} />
               <span>{segment.label}</span>
               <strong>{segment.count} ({Number(segment.percent).toFixed(0)}%)</strong>
             </div>

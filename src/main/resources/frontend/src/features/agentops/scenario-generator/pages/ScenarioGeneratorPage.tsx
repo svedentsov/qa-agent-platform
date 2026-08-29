@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
 import { Play, Save, Sparkles } from 'lucide-react';
+import { platformToast } from '../../../../components';
+import { cspClassName } from '../../../../security/cspDynamicStyles';
 import { useRouter } from '../../../../hooks/useRouter';
 import { ScenarioCatalogToolbar } from '../components/ScenarioCatalogToolbar';
 import { ScenarioContextStrip } from '../components/ScenarioContextStrip';
@@ -267,19 +268,19 @@ export function ScenarioGeneratorPage() {
 
   const handleGenerate = () => {
     if (!workspace) {
-      toast.error('Контекст генерации еще не загружен');
+      platformToast.error('Контекст генерации еще не загружен');
       return;
     }
     if (!agentId) {
-      toast.error('Выберите агента');
+      platformToast.error('Выберите агента');
       return;
     }
     if (checkTypes.length === 0) {
-      toast.error('Выберите хотя бы один тип проверки');
+      platformToast.error('Выберите хотя бы один тип проверки');
       return;
     }
     if (!goal.trim()) {
-      toast.error('Укажите цель тестирования');
+      platformToast.error('Укажите цель тестирования');
       return;
     }
     const domain = workspace.domains.find((item) => item.value === domainCode);
@@ -306,26 +307,26 @@ export function ScenarioGeneratorPage() {
         setPage(0);
         setSelectedScenarioIds([]);
         navigate(`/ai-agent-testing/scenarios?generationRunId=${encodeURIComponent(run.generationRunId)}`);
-        toast.success(run.message ?? 'Сценарии сгенерированы');
+        platformToast.success(run.message ?? 'Сценарии сгенерированы');
       },
-      onError: () => toast.error('Не удалось запустить генерацию'),
+      onError: () => platformToast.error('Не удалось запустить генерацию'),
     });
   };
 
   const handlePreview = () => {
     if (!estimateRequest || !goal.trim()) {
-      toast.error('Укажите цель тестирования перед пробной проверкой');
+      platformToast.error('Укажите цель тестирования перед пробной проверкой');
       return;
     }
     previewMutation.mutate({ ...estimateRequest, includePromptPreview: true, dryRun: true }, {
       onSuccess: (preview) => {
         if (preview.readyToGenerate) {
-          toast.success('Пробная проверка пройдена: генерацию можно запускать');
+          platformToast.success('Пробная проверка пройдена: генерацию можно запускать');
         } else {
-          toast.error('Пробная проверка нашла блокеры запуска');
+          platformToast.error('Пробная проверка нашла блокеры запуска');
         }
       },
-      onError: () => toast.error('Не удалось выполнить пробную проверку'),
+      onError: () => platformToast.error('Не удалось выполнить пробную проверку'),
     });
   };
 
@@ -334,8 +335,8 @@ export function ScenarioGeneratorPage() {
       return;
     }
     cancelGenerationMutation.mutate(activeGenerationRunId, {
-      onSuccess: () => toast.success('Генерация отменена'),
-      onError: () => toast.error('Не удалось отменить генерацию'),
+      onSuccess: () => platformToast.success('Генерация отменена'),
+      onError: () => platformToast.error('Не удалось отменить генерацию'),
     });
   };
 
@@ -347,15 +348,15 @@ export function ScenarioGeneratorPage() {
       onSuccess: (run) => {
         setActiveGenerationRunId(run.generationRunId);
         navigate(`/ai-agent-testing/scenarios?generationRunId=${encodeURIComponent(run.generationRunId)}`);
-        toast.success('Повтор генерации запущен');
+        platformToast.success('Повтор генерации запущен');
       },
-      onError: () => toast.error('Не удалось повторить генерацию'),
+      onError: () => platformToast.error('Не удалось повторить генерацию'),
     });
   };
 
   const handleSavePreset = () => {
     if (!workspace || !agentId) {
-      toast.error('Выберите агента перед сохранением пресета');
+      platformToast.error('Выберите агента перед сохранением пресета');
       return;
     }
     savePresetMutation.mutate({
@@ -379,8 +380,8 @@ export function ScenarioGeneratorPage() {
       },
       defaultPreset: false,
     }, {
-      onSuccess: () => toast.success('Пресет сохранен'),
-      onError: () => toast.error('Не удалось сохранить пресет'),
+      onSuccess: () => platformToast.success('Пресет сохранен'),
+      onError: () => platformToast.error('Не удалось сохранить пресет'),
     });
   };
 
@@ -425,7 +426,7 @@ export function ScenarioGeneratorPage() {
     if (typeof settings.qualityGateEnabled === 'boolean') {
       setQualityGateEnabled(settings.qualityGateEnabled);
     }
-    toast.success(`Пресет применен: ${preset.name}`);
+    platformToast.success(`Пресет применен: ${preset.name}`);
   };
 
   const updateSelection = (scenarioId: string, selected: boolean) => {
@@ -436,14 +437,14 @@ export function ScenarioGeneratorPage() {
 
   const updateStatus = (scenarioId: string, lifecycleStatus: string, manualApprovalStatus?: string, comment?: string) => {
     updateStatusMutation.mutate({ scenarioId, lifecycleStatus, manualApprovalStatus, comment }, {
-      onSuccess: () => toast.success('Статус обновлен'),
-      onError: () => toast.error('Не удалось обновить статус'),
+      onSuccess: () => platformToast.success('Статус обновлен'),
+      onError: () => platformToast.error('Не удалось обновить статус'),
     });
   };
 
   const bulkUpdateStatus = (lifecycleStatus: string, manualApprovalStatus?: string) => {
     if (selectedScenarioIds.length === 0) {
-      toast.error('Выберите сценарии для массового действия');
+      platformToast.error('Выберите сценарии для массового действия');
       return;
     }
     bulkStatusMutation.mutate({
@@ -452,51 +453,51 @@ export function ScenarioGeneratorPage() {
       manualApprovalStatus,
     }, {
       onSuccess: (response) => {
-        toast.success(`Обновлено сценариев: ${response.updated}`);
+        platformToast.success(`Обновлено сценариев: ${response.updated}`);
         setSelectedScenarioIds([]);
       },
-      onError: () => toast.error('Не удалось выполнить массовое действие'),
+      onError: () => platformToast.error('Не удалось выполнить массовое действие'),
     });
   };
 
   const publish = (scenarioId: string) => {
     publishMutation.mutate(scenarioId, {
-      onSuccess: () => toast.success('Сценарий опубликован'),
-      onError: () => toast.error('Не удалось опубликовать сценарий'),
+      onSuccess: () => platformToast.success('Сценарий опубликован'),
+      onError: () => platformToast.error('Не удалось опубликовать сценарий'),
     });
   };
 
   const dismissDuplicate = (scenarioId: string, duplicateId: string) => {
     dismissDuplicateMutation.mutate({ scenarioId, duplicateId }, {
-      onSuccess: () => toast.success('Дубль помечен как проверенный'),
-      onError: () => toast.error('Не удалось обновить дубль'),
+      onSuccess: () => platformToast.success('Дубль помечен как проверенный'),
+      onError: () => platformToast.error('Не удалось обновить дубль'),
     });
   };
 
   const archiveCurrentDuplicate = (scenarioId: string, duplicateId: string) => {
     archiveCurrentDuplicateMutation.mutate({ scenarioId, duplicateId }, {
-      onSuccess: () => toast.success('Текущий сценарий перенесен в архив'),
-      onError: () => toast.error('Не удалось архивировать текущий сценарий'),
+      onSuccess: () => platformToast.success('Текущий сценарий перенесен в архив'),
+      onError: () => platformToast.error('Не удалось архивировать текущий сценарий'),
     });
   };
 
   const archiveDuplicate = (scenarioId: string, duplicateId: string) => {
     archiveDuplicateMutation.mutate({ scenarioId, duplicateId }, {
-      onSuccess: () => toast.success('Дубль перенесен в архив'),
-      onError: () => toast.error('Не удалось архивировать дубль'),
+      onSuccess: () => platformToast.success('Дубль перенесен в архив'),
+      onError: () => platformToast.error('Не удалось архивировать дубль'),
     });
   };
 
   const runSelected = (scenarioIds = selectedScenarioIds) => {
     if (scenarioIds.length === 0) {
-      toast.error('Выберите сценарии для запуска');
+      platformToast.error('Выберите сценарии для запуска');
       return;
     }
     const selectedAgentId = agentId
       || scenarios.find((scenario) => scenarioIds.includes(scenario.id))?.agentId
       || detailsQuery.data?.scenario.agentId;
     if (!selectedAgentId) {
-      toast.error('Не удалось определить агента для запуска');
+      platformToast.error('Не удалось определить агента для запуска');
       return;
     }
     runSelectedMutation.mutate({
@@ -506,12 +507,12 @@ export function ScenarioGeneratorPage() {
       language,
     }, {
       onSuccess: (run) => {
-        toast.success(`Прогон запущен: ${run.scenarioCount} сценариев`);
+        platformToast.success(`Прогон запущен: ${run.scenarioCount} сценариев`);
         if (run.inspectorUrl) {
           navigate(run.inspectorUrl);
         }
       },
-      onError: () => toast.error('Не удалось запустить выбранные сценарии'),
+      onError: () => platformToast.error('Не удалось запустить выбранные сценарии'),
     });
   };
 
@@ -773,7 +774,7 @@ function CoverageGroup({
       {items.slice(0, 5).map((item) => (
         <div className={styles.coverageRow} key={`${title}-${item.code}`}>
           <span>{item.label}</span>
-          <i style={{ width: `${Math.max(4, Math.min(100, item.percent))}%` }} />
+          <i className={cspClassName({ width: `${Math.max(4, Math.min(100, item.percent))}%` })} />
           <strong>{item.count}</strong>
         </div>
       ))}

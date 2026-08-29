@@ -19,7 +19,7 @@ import { useRecordReviewerInput, useRunReviewDetails } from '../hooks/useAgentOp
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { RunReviewDetailsResponse } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
+import { Button, Input, Label, Select, Textarea } from '../components/GovernanceControls';
 
 type TabCode = 'metrics' | 'trace' | 'tool_calls' | 'output' | 'evidence' | 'reviewer_notes';
 
