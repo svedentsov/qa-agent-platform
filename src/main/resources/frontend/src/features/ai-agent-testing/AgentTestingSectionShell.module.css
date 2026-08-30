@@ -8,7 +8,8 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background-color: var(--page-background-color);
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--background));
 }
 
 .shell > :global(*) {
@@ -47,12 +48,12 @@
   box-sizing: border-box;
   width: 100%;
   margin: 0;
-  padding: 0 var(--agent-testing-side-padding) !important;
+  padding: 0 var(--agent-testing-side-padding);
 }
 
 .shell :global([data-agent-testing-content])
   :global([data-agent-testing-header]) {
-  padding: 0 !important;
+  padding: 0;
 }
 
 .shell :global([data-agent-testing-body]),
@@ -80,10 +81,8 @@
   display: none;
 }
 
-.shell :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
-.shell :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
-.shell :global([data-agent-testing-filter]) :global(.fui-Field):has(:global(.fui-Select)),
-.shell :global([data-agent-testing-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+.shell :global([data-app-filter-bar]) > :global(*:has(select)),
+.shell :global([data-app-filter-bar]) > :global(*:has(input[type='search'])),
 .shell :global([data-agent-testing-filter-control]) {
   box-sizing: border-box;
   width: 150px;
@@ -92,10 +91,8 @@
   flex: 0 0 150px;
 }
 
-.shell :global([data-app-filter-bar]) :global(.fui-Select),
-.shell :global([data-app-filter-bar]) :global(.fui-SearchBox),
-.shell :global([data-agent-testing-filter]) :global(.fui-Select),
-.shell :global([data-agent-testing-filter]) :global(.fui-SearchBox),
+.shell :global([data-app-filter-bar]) select,
+.shell :global([data-app-filter-bar]) input[type='search'],
 .shell :global([data-agent-testing-filter]) select,
 .shell :global([data-agent-testing-filter]) input[type='search'],
 .shell :global([data-agent-testing-filter]) input[placeholder*='Поиск'] {
@@ -103,48 +100,17 @@
   width: 150px;
   min-width: 150px;
   max-width: 150px;
-  flex: 0 0 150px;
-}
-
-.shell :global([data-app-filter-bar]) :global(.fui-SearchBox),
-.shell :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
-  padding-right: 8px;
-}
-
-.shell :global([data-app-filter-bar]) :global(.fui-SearchBox__input),
-.shell :global([data-agent-testing-filter]) :global(.fui-SearchBox__input) {
-  min-width: 0;
-  padding-right: 0;
-}
-
-.shell :global([data-app-filter-bar]) :global(.fui-SearchBox__contentAfter),
-.shell :global([data-agent-testing-filter]) :global(.fui-SearchBox__contentAfter) {
-  flex: 0 0 24px;
-  box-sizing: border-box;
-  width: 24px;
-  min-width: 24px;
-  max-width: 24px;
-  height: 24px;
-  padding: 0;
-  overflow: visible;
-}
-
-.shell :global([data-app-filter-bar])
-  :global(.fui-SearchBox__input:placeholder-shown)
-  ~ :global(.fui-SearchBox__contentAfter),
-.shell :global([data-agent-testing-filter])
-  :global(.fui-SearchBox__input:placeholder-shown)
-  ~ :global(.fui-SearchBox__contentAfter) {
-  visibility: hidden;
 }
 
 @media (min-width: 768px) {
   .shell :global([data-agent-testing-table]) :global([role='row']),
   .shell :global([data-agent-testing-table]) :global([role='columnheader']),
   .shell :global([data-agent-testing-table]) :global([role='gridcell']),
+  .shell :global([data-agent-testing-table]) :global([role='cell']),
   .shell :global([role='grid']) :global([role='row']),
   .shell :global([role='grid']) :global([role='columnheader']),
   .shell :global([role='grid']) :global([role='gridcell']),
+  .shell :global([role='table']) :global([role='cell']),
   .shell table tr,
   .shell table th,
   .shell table td {
@@ -156,8 +122,10 @@
 
   .shell :global([data-agent-testing-table]) :global([role='columnheader']),
   .shell :global([data-agent-testing-table]) :global([role='gridcell']),
+  .shell :global([data-agent-testing-table]) :global([role='cell']),
   .shell :global([role='grid']) :global([role='columnheader']),
   .shell :global([role='grid']) :global([role='gridcell']),
+  .shell :global([role='table']) :global([role='cell']),
   .shell table th,
   .shell table td {
     min-width: 0;
@@ -168,12 +136,14 @@
     white-space: nowrap;
   }
 
-  .shell :global([data-agent-testing-table]) :global([role='columnheader']) > *,
-  .shell :global([data-agent-testing-table]) :global([role='gridcell']) > *,
-  .shell :global([role='grid']) :global([role='columnheader']) > *,
-  .shell :global([role='grid']) :global([role='gridcell']) > *,
-  .shell table th > *,
-  .shell table td > * {
+  .shell :global([data-agent-testing-table]) :global([role='columnheader']) > :not([data-ui-badge='true']),
+  .shell :global([data-agent-testing-table]) :global([role='gridcell']) > :not([data-ui-badge='true']),
+  .shell :global([data-agent-testing-table]) :global([role='cell']) > :not([data-ui-badge='true']),
+  .shell :global([role='grid']) :global([role='columnheader']) > :not([data-ui-badge='true']),
+  .shell :global([role='grid']) :global([role='gridcell']) > :not([data-ui-badge='true']),
+  .shell :global([role='table']) :global([role='cell']) > :not([data-ui-badge='true']),
+  .shell table th > :not([data-ui-badge='true']),
+  .shell table td > :not([data-ui-badge='true']) {
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -181,7 +151,6 @@
     white-space: nowrap;
   }
 
-  .shell table td :global(.fui-Button),
   .shell table td button {
     box-sizing: border-box;
     height: 24px;
@@ -202,12 +171,12 @@
 
   .shell :global([data-app-page-header]),
   .shell :global([data-agent-testing-header]) {
-    padding: 0 var(--agent-testing-side-padding) !important;
+    padding: 0 var(--agent-testing-side-padding);
   }
 
   .shell :global([data-agent-testing-content])
     :global([data-agent-testing-header]) {
-    padding: 0 !important;
+    padding: 0;
   }
 
   .shell :global([data-agent-testing-body]),
@@ -216,15 +185,11 @@
     padding: 8px var(--agent-testing-side-padding) 20px;
   }
 
-  .shell :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
-  .shell :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
-  .shell :global([data-agent-testing-filter]) :global(.fui-Field):has(:global(.fui-Select)),
-  .shell :global([data-agent-testing-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+  .shell :global([data-app-filter-bar]) > :global(*:has(select)),
+  .shell :global([data-app-filter-bar]) > :global(*:has(input[type='search'])),
   .shell :global([data-agent-testing-filter-control]),
-  .shell :global([data-app-filter-bar]) :global(.fui-Select),
-  .shell :global([data-app-filter-bar]) :global(.fui-SearchBox),
-  .shell :global([data-agent-testing-filter]) :global(.fui-Select),
-  .shell :global([data-agent-testing-filter]) :global(.fui-SearchBox),
+  .shell :global([data-app-filter-bar]) select,
+  .shell :global([data-app-filter-bar]) input[type='search'],
   .shell :global([data-agent-testing-filter]) select,
   .shell :global([data-agent-testing-filter]) input[type='search'],
   .shell :global([data-agent-testing-filter]) input[placeholder*='Поиск'] {
@@ -232,5 +197,42 @@
     min-width: 0;
     max-width: 100%;
     flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell :global(*),
+  .shell :global(*::before),
+  .shell :global(*::after) {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .shell {
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .shell :global(button),
+  .shell :global(a),
+  .shell :global(input),
+  .shell :global(select),
+  .shell :global(textarea),
+  .shell :global([role='tab']),
+  .shell :global([role='row']) {
+    forced-color-adjust: auto;
+  }
+
+  .shell :global([role='alert']),
+  .shell :global([role='status']),
+  .shell :global([data-table-row]),
+  .shell :global(section),
+  .shell :global(aside) {
+    border-color: CanvasText;
   }
 }

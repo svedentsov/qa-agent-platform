@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import { AgentPostRunReviewsPage } from './AgentPostRunReviewsPage';
 import { api } from '../../api';
 import type { AgentPostRunDiagnosticsSnapshot, AgentPostRunReview } from '../../types';
@@ -20,8 +20,8 @@ vi.mock('../../hooks/useRouter', () => ({
   }),
 }));
 
-vi.mock('react-hot-toast', () => ({
-  default: {
+vi.mock('../../components/toast', () => ({
+  platformToast: {
     success: vi.fn(),
     error: vi.fn(),
   },

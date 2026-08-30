@@ -3,11 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentTaskWorkspacesPage } from './AgentTaskWorkspacesPage';
 import { api } from '../../api';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import type { AgentTaskWorkspace, AgentTaskWorkspaceDetail, AgentTaskWorkspaceDiff } from '../chat/types/agentRuntimeTypes';
 
-vi.mock('react-hot-toast', () => ({
-  default: {
+vi.mock('../../components/toast', () => ({
+  platformToast: {
     success: vi.fn(),
     error: vi.fn(),
   },

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { AppHeaderLayoutProvider } from '../../components/containers/AppHeader';
-import searchIconPolicyStyles from '../../components/fluent/SectionSearchIconPolicy.module.css';
 import styles from './AgentsSectionShell.module.css';
 
 const agentSectionRoots = [
@@ -19,7 +18,7 @@ export const isAgentsSectionPath = (pathname: string): boolean => (
 export const AgentsSectionShell = ({ children }: { children: ReactNode }) => (
   <AppHeaderLayoutProvider compact sticky>
     <div
-      className={`${styles.shell} ${searchIconPolicyStyles.withoutDecorativeSearchIcons}`}
+      className={styles.shell}
       data-agents-section="true"
     >
       {children}

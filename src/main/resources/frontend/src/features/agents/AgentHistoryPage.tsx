@@ -1,12 +1,11 @@
 import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { Button } from '@fluentui/react-components';
 import { X, Bot, ExternalLink, Eye, FileText } from 'lucide-react';
 import type { AgentExecutionHistoryDto } from './types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';
 import { formatDateTime } from '../../utils/formatters';
-import { SectionHeader, Heading } from '../../components';
+import { Button, Drawer, Heading, PageState, SectionHeader } from '../../components';
 import {
   ColumnDef,
   DataTable,
@@ -18,7 +17,6 @@ import type { ContextMenuItem } from '../../components/menu';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentHistoryPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
-import { AppDetailsDrawer } from '../../components/fluent/AppDetailsDrawer';
 
 export const AGENT_HISTORY_COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
   { key: 'agentName', label: 'Агент', width: 'minmax(180px, 1fr)', sortable: true, visible: true, order: 1 },
@@ -57,13 +55,12 @@ const ExecutionDetailPanel: FC<{
   onClose: () => void;
 }> = ({ execution, onClose }) => {
   return (
-    <AppDetailsDrawer
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <Drawer
+      isOpen
+      onClose={onClose}
       title={<span className={styles.detailTitle}><Bot size={18} aria-hidden="true" /> {execution.agentName}</span>}
       ariaLabel={`Детали запуска агента ${execution.agentName}`}
-      closeLabel="Закрыть детали запуска"
-      size="large"
+      width="720px"
     >
       <div className={styles.detailBody}>
         <div className={styles.detailSection}>
@@ -122,7 +119,7 @@ const ExecutionDetailPanel: FC<{
           </div>
         )}
       </div>
-    </AppDetailsDrawer>
+    </Drawer>
   );
 };
 
@@ -190,6 +187,14 @@ export const AgentHistoryPage: FC = () => {
 
   const clearTestCaseFilter = () => {
     navigate('/agent-history');
+  };
+
+  const retryLoad = () => {
+    if (testCaseIdParam) {
+      void fetchExecutionsByTestCase(testCaseIdParam, 0);
+    } else {
+      void fetchExecutions(0);
+    }
   };
 
   const handleTableFocus = () => setIsTableFocused(true);
@@ -314,12 +319,12 @@ export const AgentHistoryPage: FC = () => {
                   <>
                     <SearchInput
                       value={localSearch}
-                      onChange={(event) => setLocalSearch(event.target.value)}
+                      onChange={setLocalSearch}
                       placeholder="Поиск по имени агента..."
                     />
                 {testCaseIdParam && (
                   <Button
-                    appearance="secondary"
+                    variant="secondary"
                     className={styles.clearFilterButton}
                     onClick={clearTestCaseFilter}
                     title="Сбросить фильтр"
@@ -356,7 +361,7 @@ export const AgentHistoryPage: FC = () => {
                   <span>Фильтр по тест-кейсу: </span>
                   <code>{testCaseIdParam}</code>
                   <Button
-                    appearance="secondary"
+                    variant="secondary"
                     className={styles.goToTestCaseButton}
                     onClick={() => goToTestCase(testCaseIdParam)}
                     title="Перейти к тест-кейсу"
@@ -374,11 +379,13 @@ export const AgentHistoryPage: FC = () => {
                 onBlur={handleTableBlur}
               >
                 {error ? (
-                  <div className={styles.centered}>
-                    <div className={styles.errorAlert}>
-                      Не удалось загрузить историю: {error.message}
-                    </div>
-                  </div>
+                  <PageState
+                    kind="error"
+                    variant="compact"
+                    title="Не удалось загрузить историю"
+                    description={error.message}
+                    onRetry={retryLoad}
+                  />
                 ) : (
                   <DataTable<AgentExecutionHistoryDto>
                     className={styles.tableWrapper}
@@ -400,6 +407,7 @@ export const AgentHistoryPage: FC = () => {
                     onMoveColumn={moveColumn}
                     getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                     emptyMessage="Нет записей о запусках агентов"
+                    responsiveCards
                   />
                 )}
               </div>

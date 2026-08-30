@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@fluentui/react-components';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
+import { Button } from '../../components';
+import { PageHeader } from '../../components/containers';
 import {
   Activity,
   ArrowLeft,
@@ -88,9 +88,9 @@ export const AIAgentTestingComparePage: React.FC = () => {
   if (!params.candidateRunId) {
     return (
       <div className={styles.page} data-agent-testing-page="compare">
-        <AppPageHeader
+        <PageHeader
           title="Сравнение с эталоном"
-          description="Выберите запуск-кандидат для сопоставления с эталоном."
+          subtitle="Выберите запуск-кандидат для сопоставления с эталоном."
           actions={(
             <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
               <ArrowLeft size={17} />
@@ -113,9 +113,9 @@ export const AIAgentTestingComparePage: React.FC = () => {
   if (comparisonQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="compare">
-        <AppPageHeader
+        <PageHeader
           title="Сравнение с эталоном"
-          description="Загружаем кандидата, эталон и метрики."
+          subtitle="Загружаем кандидата, эталон и метрики."
           actions={(
             <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
               <ArrowLeft size={17} />
@@ -136,9 +136,9 @@ export const AIAgentTestingComparePage: React.FC = () => {
   if (comparisonQuery.isError || !comparisonQuery.data) {
     return (
       <div className={styles.page} data-agent-testing-page="compare">
-        <AppPageHeader
+        <PageHeader
           title="Сравнение с эталоном"
-          description="Данные сравнения временно недоступны."
+          subtitle="Данные сравнения временно недоступны."
           actions={(
             <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
               <ArrowLeft size={17} />
@@ -206,9 +206,9 @@ export const AIAgentTestingComparePage: React.FC = () => {
 
   return (
     <div className={styles.page} data-agent-testing-page="compare">
-      <AppPageHeader
+      <PageHeader
         title="Сравнение с эталоном"
-        description="Сопоставление результата прогона с действующим эталоном и диагностическими данными."
+        subtitle="Сопоставление результата прогона с действующим эталоном и диагностическими данными."
         actions={(
           <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
             <ArrowLeft size={17} />

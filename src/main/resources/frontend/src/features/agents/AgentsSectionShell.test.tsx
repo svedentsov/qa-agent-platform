@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
+import { PageHeader } from '../../components/containers';
 import { AgentsSectionShell, isAgentsSectionPath } from './AgentsSectionShell';
 
 describe('AgentsSectionShell', () => {
@@ -24,7 +24,7 @@ describe('AgentsSectionShell', () => {
   it('makes a regular page header compact and sticky by default', () => {
     render(
       <AgentsSectionShell>
-        <AppPageHeader title="Агенты" description="Каталог агентов" />
+        <PageHeader title="Агенты" subtitle="Каталог агентов" />
       </AgentsSectionShell>,
     );
 

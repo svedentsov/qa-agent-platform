@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@fluentui/react-components';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
-import toast from 'react-hot-toast';
+import { Button } from '../../components';
+import { PageHeader } from '../../components/containers';
+import { platformToast as toast } from '../../components/toast';
 import {
   ArrowLeft,
   BarChart3,
@@ -157,9 +157,9 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
   if (detailQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-detail">
-        <AppPageHeader
+        <PageHeader
           title="Сценарий"
-          description={`Загружаем сценарий ${scenarioId}`}
+          subtitle={`Загружаем сценарий ${scenarioId}`}
           actions={(
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
               <ArrowLeft size={16} />
@@ -177,9 +177,9 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
   if (detailQuery.isError || !detail) {
     return (
       <div className={styles.page} data-agent-testing-page="scenario-detail">
-        <AppPageHeader
+        <PageHeader
           title="Сценарий"
-          description={`Сценарий ${scenarioId}`}
+          subtitle={`Сценарий ${scenarioId}`}
           actions={(
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
               <ArrowLeft size={16} />
@@ -204,9 +204,9 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
 
   return (
     <div className={styles.page} data-agent-testing-page="scenario-detail">
-      <AppPageHeader
+      <PageHeader
         title={`Сценарий: ${detail.header.title}`}
-        description={`ID: ${detail.header.code} · ${detail.header.ownerName || 'владелец не задан'} · версия ${detail.header.version || 'не задана'}`}
+        subtitle={`ID: ${detail.header.code} · ${detail.header.ownerName || 'владелец не задан'} · версия ${detail.header.version || 'не задана'}`}
         actions={(
           <>
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>

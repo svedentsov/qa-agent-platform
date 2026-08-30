@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Field, Input, Modal, SearchInput, Select, Textarea } from '../../components';
 import { AlertTriangle, Bot, CheckCircle2, GitBranch, GitCompare, Network, Play, RotateCcw, Trash2, Wrench } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import { api } from '../../api';
 import { Tooltip } from '../../components/Tooltip';
-import { AppDialog } from '../../components/fluent/AppDialog';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
+import { PageHeader } from '../../components/containers';
 import type {
   AgentTaskWorkspace,
   AgentTaskWorkspaceCheck,
@@ -260,9 +259,9 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
 
   return (
     <div className={styles.page} data-agent-testing-page="true">
-      <AppPageHeader
+      <PageHeader
         title="Рабочие окружения задач"
-        description="Изолированные Git worktree для агентских задач с frozen runtime profile, проверками и evidence."
+        subtitle="Изолированные Git worktree для агентских задач с frozen runtime profile, проверками и evidence."
         actions={(
           <Button type="button" className={styles.primaryButton} onClick={() => setModal('create')}>
             <GitBranch size={16} /> Создать окружение
@@ -279,22 +278,31 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
         </section>
 
         <section className={styles.toolbar} data-agent-testing-filter="true" aria-label="Фильтры рабочих окружений">
-          <Field label="Статус" data-agent-testing-filter-control="true">
-            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
-              {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Select>
-          </Field>
-          <Field label="Режим" data-agent-testing-filter-control="true">
-            <Select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
-              <option value="">Все режимы</option>
-              {RUNTIME_MODES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Select>
-          </Field>
-          <Field label="Поиск" data-agent-testing-filter-control="true">
-            <SearchBox value={search} onChange={(_, data) => setSearch(data.value)} placeholder="Задача, ветка, путь" />
-          </Field>
-          <Checkbox className={styles.checkbox} checked={onlyOpenDefects} onChange={(_, data) => setOnlyOpenDefects(data.checked === true)} label="Только открытые дефекты" />
-          <Checkbox className={styles.checkbox} checked={cleanupRequired} onChange={(_, data) => setCleanupRequired(data.checked === true)} label="Нужна очистка" />
+          <div data-agent-testing-filter-control="true">
+            <Field label="Статус">
+              <Select value={status} options={STATUS_OPTIONS} onChange={(event) => setStatus(event.target.value)} />
+            </Field>
+          </div>
+          <div data-agent-testing-filter-control="true">
+            <Field label="Режим">
+              <Select
+                value={runtimeModeId}
+                options={[{ value: '', label: 'Все режимы' }, ...RUNTIME_MODES]}
+                onChange={(event) => setRuntimeModeId(event.target.value)}
+              />
+            </Field>
+          </div>
+          <div data-agent-testing-filter-control="true">
+            <Field label="Поиск">
+              <SearchInput value={search} onChange={setSearch} placeholder="Задача, ветка, путь" />
+            </Field>
+          </div>
+          <Checkbox className={styles.checkbox} checked={onlyOpenDefects} onChange={(event) => setOnlyOpenDefects(event.target.checked)}>
+            Только открытые дефекты
+          </Checkbox>
+          <Checkbox className={styles.checkbox} checked={cleanupRequired} onChange={(event) => setCleanupRequired(event.target.checked)}>
+            Нужна очистка
+          </Checkbox>
         </section>
 
         <div className={styles.workspaceGrid}>
@@ -634,9 +642,9 @@ const ItemList = <T,>({ items, empty, render }: { items: T[]; empty: string; ren
 );
 
 const Dialog = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
-  <AppDialog open title={title} width={760} onOpenChange={(open) => !open && onClose()}>
+  <Modal isOpen title={title} maxWidth="760px" onClose={onClose}>
     {children}
-  </AppDialog>
+  </Modal>
 );
 
 const CreateWorkspaceModal = ({ isPending, onClose, onSubmit }: {
@@ -664,9 +672,7 @@ const CreateWorkspaceModal = ({ isPending, onClose, onSubmit }: {
         <Field label="Задача"><Input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} /></Field>
         <Field label="Base ref"><Input value={baseRef} onChange={(event) => setBaseRef(event.target.value)} /></Field>
         <Field label="Runtime mode">
-          <Select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
-            {RUNTIME_MODES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </Select>
+          <Select value={runtimeModeId} options={RUNTIME_MODES} onChange={(event) => setRuntimeModeId(event.target.value)} />
         </Field>
         <Field className={styles.fullWidth} label="Причина"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       </div>
@@ -702,7 +708,18 @@ const CheckModal = ({ isPending, onClose, onSubmit }: {
         Ручная запись сохраняется со статусом «не подтверждено». Успех появляется только из квитанции настоящего запуска.
       </div>
       <div className={styles.formGrid}>
-        <Field label="Тип"><Select value={checkType} onChange={(event) => setCheckType(event.target.value)}><option value="UI_CODEX_BROWSER">UI_CODEX_BROWSER</option><option value="BACKEND_TEST">BACKEND_TEST</option><option value="FRONTEND_TEST">FRONTEND_TEST</option><option value="BUILD">BUILD</option></Select></Field>
+        <Field label="Тип">
+          <Select
+            value={checkType}
+            options={[
+              { value: 'UI_CODEX_BROWSER', label: 'UI_CODEX_BROWSER' },
+              { value: 'BACKEND_TEST', label: 'BACKEND_TEST' },
+              { value: 'FRONTEND_TEST', label: 'FRONTEND_TEST' },
+              { value: 'BUILD', label: 'BUILD' },
+            ]}
+            onChange={(event) => setCheckType(event.target.value)}
+          />
+        </Field>
         <Field label="Статус"><Input value="UNKNOWN — не подтверждено" readOnly /></Field>
         <Field className={styles.fullWidth} label="Источник наблюдения"><Input value={command} onChange={(event) => setCommand(event.target.value)} /></Field>
         <Field className={styles.fullWidth} label="Итог"><Textarea value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
@@ -738,7 +755,13 @@ const DefectModal = ({ isPending, onClose, onSubmit }: {
       <div className={styles.referenceBox}>Дефект создаётся только из находки, подтверждённой проверяемой квитанцией.</div>
       <div className={styles.formGrid}>
         <Field label="Сценарий"><Input value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} /></Field>
-        <Field label="Severity"><Select value={severity} onChange={(event) => setSeverity(event.target.value)}><option>S1</option><option>S2</option><option>S3</option></Select></Field>
+        <Field label="Severity">
+          <Select
+            value={severity}
+            options={['S1', 'S2', 'S3'].map((value) => ({ value, label: value }))}
+            onChange={(event) => setSeverity(event.target.value)}
+          />
+        </Field>
         <Field className={styles.fullWidth} label="UUID подтверждённой находки"><Input value={confirmedFindingId} onChange={(event) => setConfirmedFindingId(event.target.value)} /></Field>
         <Field className={styles.fullWidth} label="Фактически"><Textarea value={observed} onChange={(event) => setObserved(event.target.value)} /></Field>
         <Field className={styles.fullWidth} label="Ожидалось"><Textarea value={expected} onChange={(event) => setExpected(event.target.value)} /></Field>

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Select } from '@fluentui/react-components';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
-import toast from 'react-hot-toast';
+import { Button, Checkbox, Select } from '../../components';
+import { PageHeader } from '../../components/containers';
+import { platformToast as toast } from '../../components/toast';
 import {
   Activity,
   ArrowLeft,
@@ -151,9 +151,9 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
   if (diagnosticsQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
-        <AppPageHeader
+        <PageHeader
           title="Диагностика выполнения"
-          description={`Загружаем диагностику запуска ${runId}`}
+          subtitle={`Загружаем диагностику запуска ${runId}`}
           actions={(
             <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
               <ArrowLeft size={16} />
@@ -171,9 +171,9 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
   if (diagnosticsQuery.isError || !diagnosticsQuery.data) {
     return (
       <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
-        <AppPageHeader
+        <PageHeader
           title="Диагностика выполнения"
-          description={`Запуск ${runId}`}
+          subtitle={`Запуск ${runId}`}
           actions={(
             <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
               <ArrowLeft size={16} />
@@ -207,9 +207,9 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
 
   return (
     <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
-      <AppPageHeader
+      <PageHeader
         title="Диагностика выполнения"
-        description={`${formatDate(header.startedAt)} · ${header.durationText || 'длительность н/д'} · ${header.environment || 'среда н/д'} · ${header.agentName || 'агент н/д'}`}
+        subtitle={`${formatDate(header.startedAt)} · ${header.durationText || 'длительность н/д'} · ${header.environment || 'среда н/д'} · ${header.agentName || 'агент н/д'}`}
         actions={(
           <>
               <span className={`${styles.statusPill} ${toneClass(header.live ? 'info' : diagnostics.rightRail.finalVerdict.tone)}`}>
@@ -225,9 +225,13 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
       <div className={styles.content} data-agent-testing-body="true">
         <div className={styles.commandBar} data-agent-testing-toolbar="true">
           <div className={styles.headerActions}>
-            <Select className={styles.fluentRunSelect} value={header.runId} onChange={() => undefined} aria-label="Текущий запуск">
-              <option value={header.runId}>{header.runDisplayName}</option>
-            </Select>
+            <Select
+              className={styles.runSelect}
+              value={header.runId}
+              options={[{ value: header.runId, label: header.runDisplayName }]}
+              onChange={() => undefined}
+              aria-label="Текущий запуск"
+            />
             <Button className={styles.iconButton} type="button" aria-label="Предыдущий запуск" disabled><ChevronLeft size={16} /></Button>
             <Button className={styles.iconButton} type="button" aria-label="Следующий запуск" disabled><ChevronRight size={16} /></Button>
           </div>
@@ -307,9 +311,10 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
         <Checkbox
           className={styles.autoRefreshToggle}
           checked={autoRefresh}
-          onChange={(_, data) => setAutoRefresh(data.checked === true)}
-          label={<span>Автообновление <Activity size={15} aria-hidden="true" /></span>}
-        />
+          onChange={(event) => setAutoRefresh(event.target.checked)}
+        >
+          <span>Автообновление <Activity size={15} aria-hidden="true" /></span>
+        </Checkbox>
       </div>
       <DetailsDrawer event={selectedEvent} onClose={() => setSelectedEvent(null)} onOpenPath={openPath} />
     </div>

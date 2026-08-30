@@ -181,9 +181,9 @@ describe('AIAgentTestingRunDetailPage', () => {
     const pageHeader = pageHeading.closest('[data-app-page-header="true"]');
 
     expect(pageHeader).toBeTruthy();
-    expect(pageHeader?.getAttribute('data-page-header-layout')).toBe('stacked');
+    expect(pageHeader?.getAttribute('data-page-header-layout')).toBe('compact');
     expect(pageHeader?.querySelector('[data-app-page-header-leading="true"]')).toBeTruthy();
-    expect(pageHeading.getAttribute('data-app-page-header-title')).toBe('true');
+    expect(pageHeader?.querySelector('[data-app-page-header-title="true"]')?.contains(pageHeading)).toBe(true);
     expect(pageHeader?.querySelector('[data-app-page-header-meta="true"]')).toBeTruthy();
     expect(pageHeader?.querySelector('[data-app-page-header-actions="true"]')).toBeTruthy();
     expect(await screen.findByText('Результат готов к сравнению')).toBeTruthy();

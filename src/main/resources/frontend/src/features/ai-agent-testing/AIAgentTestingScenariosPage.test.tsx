@@ -100,8 +100,8 @@ describe('AIAgentTestingScenariosPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Все 1/i }));
     expect(await screen.findByText('Проверка политики возврата')).toBeTruthy();
 
-    const searchBox = screen.getByRole('searchbox', { name: 'Поиск' });
-    expect(searchBox.closest('.fui-SearchBox')?.querySelector('.fui-SearchBox__contentBefore')).toBeNull();
+    const searchBox = screen.getByRole('searchbox', { name: 'Сценарий, код или пакет' });
+    expect(searchBox.getAttribute('type')).toBe('search');
 
     fireEvent.change(searchBox, { target: { value: 'not-present' } });
     expect(await screen.findByText(/не найдены/i)).toBeTruthy();

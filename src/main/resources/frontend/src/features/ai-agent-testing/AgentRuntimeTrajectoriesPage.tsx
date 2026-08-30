@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import { api } from '../../api';
 import { useRouter } from '../../hooks/useRouter';
 import type { AgentRuntimeReplayEvaluation } from '../../types';

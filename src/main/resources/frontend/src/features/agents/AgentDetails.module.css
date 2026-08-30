@@ -19,28 +19,45 @@
 .menuList {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    height: auto;
     gap: 0.25rem;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
 }
 
-.menuItem {
+.menuList > [role='tab'] {
     display: flex;
+    width: 100%;
+    height: auto;
     align-items: center;
+    justify-content: flex-start;
     gap: 0.75rem;
     padding: 0.6rem 0.75rem;
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));
     font-size: 0.9rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 120ms ease-out, color 120ms ease-out;
     border: none;
     background: transparent;
     text-align: left;
 }
 
-.menuItem:hover { background-color: hsl(var(--accent)); }
-.menuItem.active { background-color: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.menuList > [role='tab']:hover { background-color: hsl(var(--accent)); }
+.menuList > [role='tab'][aria-selected='true'] {
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    box-shadow: none;
+}
 
-.menuIcon { width: 18px; height: 18px; opacity: 0.8; }
+.menuList > [role='tab']:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+}
 
 .content {
     flex-grow: 1;
@@ -54,6 +71,9 @@
     overflow: hidden;
     height: 100%;
 }
+
+.buildScrollArea { padding: 1.5rem; }
+.runScrollArea { padding: 0; }
 
 .promptContainer {
     display: flex;
@@ -83,39 +103,6 @@
 
 .codeTextarea:focus {
     border-color: hsl(var(--primary));
-}
-
-.actionsBar {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-}
-
-.primaryButton {
-    padding: 0.5rem 1.25rem;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    border-radius: var(--radius);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.secondaryButton {
-    padding: 0.5rem 1.25rem;
-    background-color: transparent;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-    font-size: 0.875rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
 }
 
 .loadingCenter {
@@ -148,7 +135,7 @@
 .inputArea { padding: 1rem 1.5rem; border-top: 1px solid hsl(var(--border)); }
 .inputWrapper { position: relative; max-width: 800px; margin: 0 auto; }
 .runInput { width: 100%; padding: 0.75rem; padding-right: 3rem; border-radius: var(--radius); border: 1px solid hsl(var(--border-subtle)); background-color: hsl(var(--secondary) / 0.3); resize: none; min-height: 50px; font-family: inherit; }
-.runButton { position: absolute; right: 0.75rem; bottom: 0.75rem; background: hsl(var(--primary)); color: white; border: none; border-radius: 4px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.runButton { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 32px; height: 32px; }
 .jsonResult { font-family: var(--font-family-mono); font-size: 0.8rem; margin: 0; }
 
 /* Stats View */
@@ -276,4 +263,36 @@
     font-size: 0.75rem;
     color: hsl(var(--muted-foreground));
     opacity: 0.7;
+}
+
+@media (max-width: 767px) {
+    .container {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 0.75rem 1rem 0;
+        border-right: 0;
+    }
+
+    .buildScrollArea { padding: 1rem; }
+    .chatArea { padding: 1rem; }
+    .inputArea { padding: 0.75rem 1rem; }
+    .statsCard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+    .statsCard { grid-template-columns: 1fr; }
+    .historyItem { align-items: flex-start; flex-wrap: wrap; }
+    .chatMessage { max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menuList > [role='tab'],
+    .statusRunning {
+        transition: none;
+        animation: none;
+    }
 }

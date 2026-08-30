@@ -1,23 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Input, SearchBox, Spinner, Textarea } from '@fluentui/react-components';
 import {
   ChevronsUpDown,
   Check,
-  Loader2,
   MessageSquareText,
   Mic,
   MoreHorizontal,
   Paperclip,
   Plus,
   RotateCcw,
-  Search,
   Send,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { PageHeader } from '../../../components/containers';
-import { AppDialog } from '../../../components/fluent/AppDialog';
+import {
+  Button,
+  Checkbox,
+  FeedbackBanner,
+  Input,
+  Modal,
+  PageState,
+  SearchInput,
+  Textarea,
+  platformToast,
+} from '../../../components';
 import { api } from '../../../api';
 import type { ChatSkillMention, OllamaModel } from '../../../types';
 import type { SkillRunSnapshot } from '../../skills/skillApiTypes';
@@ -435,9 +442,12 @@ export const AgentBuilderPage: React.FC = () => {
   const [isModelDialogOpen, setIsModelDialogOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<'close' | 'delete' | null>(null);
   const [modelSearch, setModelSearch] = useState('');
+  const [modelLoadAttempt, setModelLoadAttempt] = useState(0);
   const [availableModels, setAvailableModels] = useState<OllamaModel[]>([]);
   const [isModelsLoading, setIsModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isTestMode, setIsTestMode] = useState(false);
   const [testTask, setTestTask] = useState('');
   const [testMessages, setTestMessages] = useState<TestMessage[]>([]);
@@ -449,7 +459,7 @@ export const AgentBuilderPage: React.FC = () => {
   const [availableSkills, setAvailableSkills] = useState<SkillRecord[]>(() => readSkills());
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false);
   const promptEditorRef = useRef<HTMLDivElement | null>(null);
-  const optionsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const optionsContainerRef = useRef<HTMLDivElement | null>(null);
   const optionsMenuRef = useRef<HTMLDivElement | null>(null);
   const setTitle = usePageTitleStore((state) => state.setTitle);
 
@@ -460,6 +470,9 @@ export const AgentBuilderPage: React.FC = () => {
     setIsOptionsMenuOpen(false);
     setIsModelDialogOpen(false);
     setModelSearch('');
+    setModelLoadAttempt(0);
+    setIsSaving(false);
+    setIsDeleting(false);
     setIsTestMode(false);
     setTestTask('');
     setTestMessages([]);
@@ -514,12 +527,18 @@ export const AgentBuilderPage: React.FC = () => {
       return undefined;
     }
 
+    const focusFrame = window.requestAnimationFrame(() => {
+      optionsMenuRef.current
+        ?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true });
+    });
+
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) {
         return;
       }
-      if (optionsButtonRef.current?.contains(target) || optionsMenuRef.current?.contains(target)) {
+      if (optionsContainerRef.current?.contains(target) || optionsMenuRef.current?.contains(target)) {
         return;
       }
       setIsOptionsMenuOpen(false);
@@ -528,31 +547,20 @@ export const AgentBuilderPage: React.FC = () => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsOptionsMenuOpen(false);
+        optionsContainerRef.current
+          ?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')
+          ?.focus({ preventScroll: true });
       }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOptionsMenuOpen]);
-
-  useEffect(() => {
-    if (!isModelDialogOpen) {
-      return undefined;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsModelDialogOpen(false);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isModelDialogOpen]);
 
   useEffect(() => {
     if (!isSkillPickerOpen && !isTestMode && !isGuideEditing) {
@@ -628,7 +636,7 @@ export const AgentBuilderPage: React.FC = () => {
     return () => {
       isActive = false;
     };
-  }, [isModelDialogOpen]);
+  }, [isModelDialogOpen, modelLoadAttempt]);
 
   const updateDraft = (key: DraftField, value: string) => {
     setDraft((current) => ({
@@ -708,33 +716,50 @@ export const AgentBuilderPage: React.FC = () => {
   };
 
   const handleSave = async () => {
+    if (isSaving) {
+      return;
+    }
+
+    setIsSaving(true);
     const nextDraft = normalizeDraft({
       ...draft,
       updatedAt: new Date().toISOString(),
     });
-    const savedAgent = saveCustomAgent({
-      id: editingAgentId ?? undefined,
-      name: nextDraft.name,
-      description: nextDraft.description,
-      prompt: nextDraft.prompt,
-      modelName: nextDraft.modelName,
-      skillIds: nextDraft.skillIds,
-    });
-    const savedAgentDraft = draftFromCustomAgent(savedAgent);
-    setDraft(savedAgentDraft);
-    setSavedDraft(savedAgentDraft);
-    setIsOptionsMenuOpen(false);
-
     try {
-      await api.updateCustomAgentSkillBindings(savedAgent.id, {
-        skills: nextDraft.skillIds.map((skillId) => ({ skillId, enabled: true })),
+      const savedAgent = saveCustomAgent({
+        id: editingAgentId ?? undefined,
+        name: nextDraft.name,
+        description: nextDraft.description,
+        prompt: nextDraft.prompt,
+        modelName: nextDraft.modelName,
+        skillIds: nextDraft.skillIds,
       });
-    } catch (error) {
-      console.warn('Не удалось сохранить привязки навыков кастомного агента:', error);
-    }
+      const savedAgentDraft = draftFromCustomAgent(savedAgent);
+      setDraft(savedAgentDraft);
+      setSavedDraft(savedAgentDraft);
+      setIsOptionsMenuOpen(false);
 
-    if (!editingAgentId) {
-      navigate(`/agents/builder/${encodeURIComponent(savedAgent.id)}`);
+      try {
+        await api.updateCustomAgentSkillBindings(savedAgent.id, {
+          skills: nextDraft.skillIds.map((skillId) => ({ skillId, enabled: true })),
+        });
+        platformToast.success('Агент сохранён');
+      } catch (error) {
+        console.warn('Не удалось сохранить привязки навыков кастомного агента:', error);
+        platformToast.warning('Агент сохранён локально', {
+          body: 'Привязки скилов не синхронизированы. Повторите сохранение после восстановления связи.',
+        });
+      }
+
+      if (!editingAgentId) {
+        navigate(`/agents/builder/${encodeURIComponent(savedAgent.id)}`);
+      }
+    } catch (error) {
+      platformToast.error('Не удалось сохранить агента', {
+        body: getRuntimeErrorMessage(error),
+      });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -747,11 +772,20 @@ export const AgentBuilderPage: React.FC = () => {
   };
 
   const confirmDelete = () => {
-    if (!editingAgentId) return;
-    deleteCustomAgent(editingAgentId);
-    setConfirmation(null);
-    setIsOptionsMenuOpen(false);
-    navigate('/agents');
+    if (!editingAgentId || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      deleteCustomAgent(editingAgentId);
+      setConfirmation(null);
+      setIsOptionsMenuOpen(false);
+      platformToast.success('Агент удалён');
+      navigate('/agents');
+    } catch (error) {
+      platformToast.error('Не удалось удалить агента', {
+        body: getRuntimeErrorMessage(error),
+      });
+      setIsDeleting(false);
+    }
   };
 
   const handleApplyPromptTemplate = () => {
@@ -987,20 +1021,14 @@ export const AgentBuilderPage: React.FC = () => {
     return (
       <div className={styles.testComposer}>
         {isUsageNoticeVisible && (
-          <div className={styles.usageNotice}>
-            <div>
-              <strong>Тестовые запуски используют локальную модель</strong>
-              <span>Запрос выполняется через backend runtime и не сохраняется в истории запусков.</span>
-            </div>
-            <Button
-              type="button"
-              appearance="subtle"
-              className={styles.noticeDismiss}
-              aria-label="Скрыть уведомление"
-              onClick={() => setIsUsageNoticeVisible(false)}
-              icon={<X size={16} />}
-            />
-          </div>
+          <FeedbackBanner
+            className={styles.usageNotice}
+            tone="info"
+            title="Тестовые запуски используют локальную модель"
+            body="Запрос выполняется через backend runtime и не сохраняется в истории запусков."
+            dismissLabel="Скрыть уведомление о тестовом запуске"
+            onDismiss={() => setIsUsageNoticeVisible(false)}
+          />
         )}
 
         <div className={styles.composerBox}>
@@ -1014,18 +1042,38 @@ export const AgentBuilderPage: React.FC = () => {
             data-testid="agent-builder-test-input"
           />
           <div className={styles.composerActions}>
-            <Button type="button" appearance="subtle" className={styles.iconAction} aria-label="Прикрепить файл" icon={<Paperclip size={16} />} />
+            <Button
+              type="button"
+              appearance="subtle"
+              className={styles.iconAction}
+              aria-label="Прикрепить файл — функция пока недоступна"
+              title="Функция пока недоступна"
+              icon={<Paperclip size={16} />}
+              iconOnly
+              disabled
+            />
             <div className={styles.composerSpacer} />
-            <Button type="button" appearance="subtle" className={styles.iconAction} aria-label="Голосовой ввод" icon={<Mic size={16} />} />
+            <Button
+              type="button"
+              appearance="subtle"
+              className={styles.iconAction}
+              aria-label="Голосовой ввод — функция пока недоступна"
+              title="Функция пока недоступна"
+              icon={<Mic size={16} />}
+              iconOnly
+              disabled
+            />
             <Button
               type="button"
               appearance="primary"
               className={styles.sendButton}
               disabled={isSendDisabled}
+              loading={isTestRunning}
               onClick={() => handleSendTest(sourceDraft)}
               aria-label="Отправить тестовую задачу"
               data-testid="agent-builder-test-send"
-              icon={isTestRunning ? <Spinner size="tiny" /> : <Send size={16} />}
+              icon={<Send size={16} />}
+              iconOnly
             />
           </div>
         </div>
@@ -1034,7 +1082,7 @@ export const AgentBuilderPage: React.FC = () => {
           {isTestRunning ? (
             <span className={styles.runtimeStatus}>Локальная модель отвечает...</span>
           ) : (
-            <Button type="button" appearance="transparent" className={styles.helpLink}>
+            <Button type="button" appearance="transparent" className={styles.helpLink} onClick={handleStartGuideEditing}>
               Помощь
             </Button>
           )}
@@ -1126,6 +1174,7 @@ export const AgentBuilderPage: React.FC = () => {
           onClick={handleCloseTestMode}
           aria-label="Закрыть тест агента"
           icon={<X size={16} />}
+          iconOnly
         />
         <p>Тестовые запуски не сохраняются</p>
       </header>
@@ -1169,85 +1218,137 @@ export const AgentBuilderPage: React.FC = () => {
     }
 
     return (
-      <AppDialog
-        open
+      <Modal
+        isOpen
         title="Выбор модели"
-        width={720}
-        onOpenChange={(open) => !open && setIsModelDialogOpen(false)}
-        actions={<Button type="button" appearance="secondary" onClick={() => setIsModelDialogOpen(false)}>Закрыть</Button>}
+        maxWidth="720px"
+        onClose={() => setIsModelDialogOpen(false)}
+        footer={<Button type="button" appearance="secondary" onClick={() => setIsModelDialogOpen(false)}>Закрыть</Button>}
       >
         <div data-testid="agent-builder-model-dialog">
           <p>Модель будет использоваться для тестовых запусков этого агента.</p>
 
-          <SearchBox
-            className={styles.modelSearch}
+          <SearchInput
+            wrapperClassName={styles.modelSearch}
             value={modelSearch}
-            onChange={(_, data) => setModelSearch(data.value)}
+            onChange={setModelSearch}
             placeholder="Поиск моделей..."
             aria-label="Поиск моделей"
             data-testid="agent-builder-model-search"
             autoFocus
           />
 
-          <div className={styles.modelList} role="listbox" aria-label="Доступные модели">
-            <Button
-              type="button"
-              appearance="transparent"
-              className={`${styles.modelOption} ${!selectedModelName ? styles.modelOptionSelected : ''}`}
-              onClick={() => selectModel('')}
-              role="option"
-              aria-selected={!selectedModelName}
-              data-testid="agent-builder-model-option-auto"
-            >
-              <span className={styles.modelOptionMain}>
-                <span className={styles.modelOptionTitle}>Авто</span>
-                <span className={styles.modelOptionProvider}>Серверный маршрутизатор</span>
-              </span>
-              <span className={styles.modelOptionMeta}>Система выберет локальную модель по настройкам.</span>
-              {!selectedModelName && <span className={styles.modelOptionState}>Выбрана</span>}
-            </Button>
-
-            {isSelectedModelMissing && (
-              <Button
-                type="button"
-                appearance="transparent"
-                className={`${styles.modelOption} ${styles.modelOptionSelected}`}
-                onClick={() => selectModel(selectedModelName)}
-                role="option"
-                aria-selected="true"
-                data-testid="agent-builder-model-option-missing"
-              >
-                <span className={styles.modelOptionMain}>
-                  <span className={styles.modelOptionTitle}>{selectedModelName}</span>
-                  <span className={styles.modelOptionProvider}>Не найдена локально</span>
-                </span>
-                <span className={styles.modelOptionMeta}>Модель сохранена в агенте, но сейчас не пришла из Ollama.</span>
-                <span className={styles.modelOptionState}>Выбрана</span>
-              </Button>
-            )}
-
+          <div className={styles.modelList}>
             {isModelsLoading ? (
-              <div className={styles.modelDialogState}>
-                <Loader2 size={18} className={styles.modelSpinner} />
-                <span>Загрузка моделей...</span>
-              </div>
+              <PageState
+                className={styles.modelDialogState}
+                kind="loading"
+                variant="compact"
+                title="Загружаем модели…"
+              />
             ) : modelsError ? (
-              <div className={styles.modelDialogState}>
-                <span>Не удалось загрузить модели.</span>
-                <small>{modelsError}</small>
-              </div>
-            ) : filteredModels.length > 0 ? (
-              filteredModels.map(renderModelOption)
+              <PageState
+                className={styles.modelDialogState}
+                kind="error"
+                variant="compact"
+                title="Не удалось загрузить модели"
+                description={modelsError}
+                onRetry={() => setModelLoadAttempt((attempt) => attempt + 1)}
+              />
             ) : (
-              <div className={styles.modelDialogState}>
-                <span>{modelSearch.trim() ? 'Модели не найдены.' : 'Локальные модели не найдены.'}</span>
-                <small>Проверьте, что Ollama запущена и модель скачана.</small>
-              </div>
+              <>
+                <div className={styles.modelOptions} role="listbox" aria-label="Доступные модели">
+                  <Button
+                    type="button"
+                    appearance="transparent"
+                    className={`${styles.modelOption} ${!selectedModelName ? styles.modelOptionSelected : ''}`}
+                    onClick={() => selectModel('')}
+                    role="option"
+                    aria-selected={!selectedModelName}
+                    data-testid="agent-builder-model-option-auto"
+                  >
+                    <span className={styles.modelOptionMain}>
+                      <span className={styles.modelOptionTitle}>Авто</span>
+                      <span className={styles.modelOptionProvider}>Серверный маршрутизатор</span>
+                    </span>
+                    <span className={styles.modelOptionMeta}>Система выберет локальную модель по настройкам.</span>
+                    {!selectedModelName && <span className={styles.modelOptionState}>Выбрана</span>}
+                  </Button>
+
+                  {isSelectedModelMissing && (
+                    <Button
+                      type="button"
+                      appearance="transparent"
+                      className={`${styles.modelOption} ${styles.modelOptionSelected}`}
+                      onClick={() => selectModel(selectedModelName)}
+                      role="option"
+                      aria-selected="true"
+                      data-testid="agent-builder-model-option-missing"
+                    >
+                      <span className={styles.modelOptionMain}>
+                        <span className={styles.modelOptionTitle}>{selectedModelName}</span>
+                        <span className={styles.modelOptionProvider}>Не найдена локально</span>
+                      </span>
+                      <span className={styles.modelOptionMeta}>Модель сохранена в агенте, но сейчас не пришла из Ollama.</span>
+                      <span className={styles.modelOptionState}>Выбрана</span>
+                    </Button>
+                  )}
+
+                  {filteredModels.map(renderModelOption)}
+                </div>
+
+                {filteredModels.length === 0 && (
+                  <PageState
+                    className={styles.modelDialogState}
+                    kind="empty"
+                    variant="compact"
+                    title={modelSearch.trim() ? 'Модели не найдены' : 'Локальные модели не найдены'}
+                    description="Проверьте, что Ollama запущена и модель скачана."
+                  />
+                )}
+              </>
             )}
           </div>
         </div>
-      </AppDialog>
+      </Modal>
     );
+  };
+
+  const handleOptionsMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)'),
+    );
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOptionsMenuOpen(false);
+      optionsContainerRef.current
+        ?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (items.length === 0) {
+      return;
+    }
+
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowDown') {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+    } else if (event.key === 'ArrowUp') {
+      nextIndex = currentIndex < 0 ? items.length - 1 : (currentIndex - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = items.length - 1;
+    }
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      items[nextIndex]?.focus({ preventScroll: true });
+    }
   };
 
   const renderSkillPanel = () => (
@@ -1287,6 +1388,7 @@ export const AgentBuilderPage: React.FC = () => {
                 onClick={() => removeSkill(skill.id)}
                 aria-label={`Убрать скил ${skill.name}`}
                 icon={<X size={12} />}
+                iconOnly
               />
             </span>
           ))}
@@ -1307,7 +1409,7 @@ export const AgentBuilderPage: React.FC = () => {
                 checked={selected}
                 disabled={unavailable && !selected}
                 onChange={() => toggleSkill(skill.id)}
-                label={(
+              >
                   <span>
                   <strong>{skill.name}</strong>
                   <small>
@@ -1316,8 +1418,7 @@ export const AgentBuilderPage: React.FC = () => {
                       : skill.description || skillValidationStatusLabel(skill.validationStatus)}
                   </small>
                   </span>
-                )}
-              />
+              </Checkbox>
             );
           }) : (
             <div className={styles.skillEmptyState}>
@@ -1355,9 +1456,8 @@ export const AgentBuilderPage: React.FC = () => {
             data-testid="agent-builder-description"
           />
         </div>
-        <div className={styles.displayOptions}>
+        <div ref={optionsContainerRef} className={styles.displayOptions}>
           <Button
-            ref={optionsButtonRef}
             type="button"
             appearance="subtle"
             className={styles.displayOptionsButton}
@@ -1367,10 +1467,17 @@ export const AgentBuilderPage: React.FC = () => {
             onClick={() => setIsOptionsMenuOpen((current) => !current)}
             data-testid="agent-builder-display-options"
             icon={<MoreHorizontal size={16} aria-hidden="true" />}
+            iconOnly
           />
 
           {isOptionsMenuOpen && (
-            <div ref={optionsMenuRef} className={styles.displayOptionsMenu} role="menu">
+            <div
+              ref={optionsMenuRef}
+              className={styles.displayOptionsMenu}
+              role="menu"
+              aria-label="Дополнительные параметры конструктора"
+              onKeyDown={handleOptionsMenuKeyDown}
+            >
               {displayOptions.map((option) => {
                 const isChecked = displaySettings[option.key];
                 return (
@@ -1476,7 +1583,14 @@ export const AgentBuilderPage: React.FC = () => {
             <Button type="button" appearance="secondary" onClick={handleCloseBuilder} data-testid="agent-builder-close">
               Закрыть
             </Button>
-            <Button type="button" appearance="primary" onClick={handleSave} disabled={!isDraftDirty} data-testid="agent-builder-save">
+            <Button
+              type="button"
+              appearance="primary"
+              onClick={handleSave}
+              disabled={!isDraftDirty || isSaving}
+              loading={isSaving}
+              data-testid="agent-builder-save"
+            >
               Сохранить
             </Button>
           </>
@@ -1489,36 +1603,35 @@ export const AgentBuilderPage: React.FC = () => {
       </div>
       {renderModelDialog()}
       {confirmation === 'close' ? (
-        <AppDialog
-          open
-          modalType="alert"
+        <Modal
+          isOpen
           title="Закрыть конструктор?"
-          onOpenChange={(open) => !open && setConfirmation(null)}
-          actions={(
+          onClose={() => setConfirmation(null)}
+          footer={(
             <>
               <Button type="button" appearance="secondary" onClick={() => setConfirmation(null)}>Продолжить редактирование</Button>
               <Button type="button" appearance="primary" onClick={closeBuilderWithoutSaving}>Закрыть без сохранения</Button>
             </>
           )}
         >
-          <p>Несохранённые изменения агента будут потеряны.</p>
-        </AppDialog>
+          <p role="alert">Несохранённые изменения агента будут потеряны.</p>
+        </Modal>
       ) : null}
       {confirmation === 'delete' ? (
-        <AppDialog
-          open
-          modalType="alert"
+        <Modal
+          isOpen
           title={`Удалить агента «${draft.name || 'Без названия'}»?`}
-          onOpenChange={(open) => !open && setConfirmation(null)}
-          actions={(
+          onClose={() => setConfirmation(null)}
+          beforeClose={() => !isDeleting}
+          footer={(
             <>
-              <Button type="button" appearance="secondary" onClick={() => setConfirmation(null)}>Отмена</Button>
-              <Button type="button" appearance="primary" onClick={confirmDelete}>Удалить агента</Button>
+              <Button type="button" appearance="secondary" onClick={() => setConfirmation(null)} disabled={isDeleting}>Отмена</Button>
+              <Button type="button" variant="danger" onClick={confirmDelete} loading={isDeleting}>Удалить агента</Button>
             </>
           )}
         >
-          <p>Агент будет удалён из локального каталога. Это действие нельзя отменить.</p>
-        </AppDialog>
+          <p role="alert">Агент будет удалён из локального каталога. Это действие нельзя отменить.</p>
+        </Modal>
       ) : null}
     </div>
   );

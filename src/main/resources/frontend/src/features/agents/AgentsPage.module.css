@@ -137,11 +137,11 @@
 }
 
 .deleteAction {
-  color: rgb(190, 18, 60);
+  color: hsl(var(--destructive));
 }
 
 .deleteAction:hover {
-  background: rgba(190, 18, 60, 0.08);
+  background: hsl(var(--destructive) / 0.08);
 }
 
 @media (max-width: 1180px) {

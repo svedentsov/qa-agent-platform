@@ -277,7 +277,7 @@ describe('AgentDraftTestbenchPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText(/75%/)).toBeTruthy();
+    expect((await screen.findByRole('progressbar', { name: 'Ход генерации черновиков' })).getAttribute('value')).toBe('75');
     expect(await screen.findByText('Генерируем черновики тест-кейсов')).toBeTruthy();
     expect(await screen.findByText('Модель недоступна')).toBeTruthy();
 

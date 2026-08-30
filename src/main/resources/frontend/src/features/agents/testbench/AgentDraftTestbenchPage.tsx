@@ -1,19 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Button,
-  Checkbox,
-  Field,
-  Input,
-  SearchBox,
-  Select,
-  Spinner,
-  Tab,
-  TabList,
-  Textarea,
-  ToggleButton,
-} from '@fluentui/react-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import {
   AlertTriangle,
   Bell,
@@ -26,10 +12,8 @@ import {
   FileText,
   GitCompare,
   HelpCircle,
-  Loader2,
   Play,
   RefreshCw,
-  Search,
   ShieldCheck,
   UserCircle,
 } from 'lucide-react';
@@ -38,6 +22,18 @@ import { getProjectRequirements, RequirementDto } from '../../tms/api/requiremen
 import { TestCaseProject } from '../../tms/types';
 import { useTestCasesStore } from '../../tms/useTestCasesStore';
 import { useRouter } from '../../../hooks/useRouter';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  SearchInput,
+  Select,
+  Tabs,
+  Textarea,
+  ToggleButton,
+  platformToast,
+} from '../../../components';
 import {
   compareDraftGenerationRuns,
   createDraftGenerationRun,
@@ -278,17 +274,16 @@ function metricCards(run?: DraftGenerationRunResponse) {
 async function copyText(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(`${label} скопирован`);
+    platformToast.success(`${label} скопирован`);
   } catch {
     const textarea = document.createElement('textarea');
     textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
+    textarea.className = styles.clipboardFallback;
     document.body.appendChild(textarea);
     textarea.select();
     const copied = document.execCommand('copy');
     document.body.removeChild(textarea);
-    copied ? toast.success(`${label} скопирован`) : toast.error('Не удалось скопировать');
+    copied ? platformToast.success(`${label} скопирован`) : platformToast.error('Не удалось скопировать');
   }
 }
 
@@ -374,10 +369,12 @@ function DraftsTable({
                       className={styles.iconButton}
                       onClick={() => onOpenDraft(draft.testCaseId as string)}
                       disabled={openingDraftId === draft.testCaseId}
+                      loading={openingDraftId === draft.testCaseId}
+                      iconOnly
                       title="Открыть черновик"
                       type="button"
                       aria-label={`Открыть черновик ${draft.title || draft.testCaseId}`}
-                      icon={openingDraftId === draft.testCaseId ? <Spinner size="tiny" /> : <ExternalLink size={15} />}
+                      icon={<ExternalLink size={15} />}
                     />
                   )}
                 </td>
@@ -661,26 +658,26 @@ export const AgentDraftTestbenchPage: React.FC = () => {
     onSuccess: (run) => {
       setActiveRunId(run.runId);
       setActiveTab('json');
-      toast.success('Прогон запущен');
+      platformToast.success('Прогон запущен');
       queryClient.invalidateQueries({ queryKey: ['draft-generation-runs'] });
     },
-    onError: (error: Error) => toast.error(`Не удалось запустить прогон: ${error.message}`),
+    onError: (error: Error) => platformToast.error(`Не удалось запустить прогон: ${error.message}`),
   });
 
   const retryMutation = useMutation({
     mutationFn: (runId: string) => retryDraftGenerationRun(runId),
     onSuccess: (run) => {
       setActiveRunId(run.runId);
-      toast.success('Повторный прогон запущен');
+      platformToast.success('Повторный прогон запущен');
       queryClient.invalidateQueries({ queryKey: ['draft-generation-runs'] });
     },
-    onError: (error: Error) => toast.error(`Не удалось повторить прогон: ${error.message}`),
+    onError: (error: Error) => platformToast.error(`Не удалось повторить прогон: ${error.message}`),
   });
 
   const compareMutation = useMutation({
     mutationFn: () => compareDraftGenerationRuns({ leftRunId: historyRuns[0].runId, rightRunId: historyRuns[1].runId }),
-    onSuccess: () => toast.success('Сравнение прогонов выполнено'),
-    onError: (error: Error) => toast.error(`Не удалось сравнить прогоны: ${error.message}`),
+    onSuccess: () => platformToast.success('Сравнение прогонов выполнено'),
+    onError: (error: Error) => platformToast.error(`Не удалось сравнить прогоны: ${error.message}`),
   });
 
   const canRun = !!selectedProjectId && selectedRequirementIds.length > 0 && testTypes.length > 0 && !createRunMutation.isPending;
@@ -714,7 +711,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
     try {
       const exists = await testCaseExists(testCaseId);
       if (!exists) {
-        toast.error('Черновик тест-кейса уже не найден. Обновите прогон или запустите генерацию повторно.');
+        platformToast.error('Черновик тест-кейса уже не найден. Обновите прогон или запустите генерацию повторно.');
         await queryClient.invalidateQueries({ queryKey: ['draft-generation-run', activeRunId] });
         await queryClient.invalidateQueries({ queryKey: ['draft-generation-runs', selectedProjectId] });
         return;
@@ -725,7 +722,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
         navigate(`/tms/${testCaseId}/edit`);
         return;
       }
-      toast.error(`Не удалось открыть черновик: ${(error as Error).message}`);
+      platformToast.error(`Не удалось открыть черновик: ${(error as Error).message}`);
     } finally {
       setOpeningDraftId(null);
     }
@@ -751,8 +748,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
           <strong>Стенд</strong>
         </nav>
         <div className={styles.topActions}>
-          <Button appearance="subtle" className={styles.iconButton} title="Справка" aria-label="Справка" type="button" icon={<HelpCircle size={17} />} />
-          <Button appearance="subtle" className={styles.iconButton} title="Уведомления" aria-label="Уведомления" type="button" icon={<Bell size={17} />} />
+          <Button appearance="subtle" className={styles.iconButton} iconOnly title="Справка" aria-label="Справка" type="button" icon={<HelpCircle size={17} />} />
+          <Button appearance="subtle" className={styles.iconButton} iconOnly title="Уведомления" aria-label="Уведомления" type="button" icon={<Bell size={17} />} />
           <div className={styles.avatar}><UserCircle size={18} /></div>
         </div>
       </header>
@@ -770,18 +767,15 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               className={styles.select}
               value={selectedProjectId || ''}
               onChange={(event) => setSelectedProjectId(event.target.value || null)}
-            >
-              <option value="">Выберите проект</option>
-              {activeProjects.map((project) => (
-                <option value={project.id} key={project.id}>{project.name}</option>
-              ))}
-            </Select>
+              placeholder="Выберите проект"
+              options={activeProjects.map((project) => ({ value: project.id, label: project.name }))}
+            />
             </Field>
 
-            <SearchBox
-              className={styles.searchBox}
+            <SearchInput
+              wrapperClassName={styles.searchBox}
               value={requirementSearch}
-              onChange={(_, data) => setRequirementSearch(data.value)}
+              onChange={setRequirementSearch}
               placeholder="Поиск требований..."
               aria-label="Поиск требований"
             />
@@ -801,14 +795,13 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                   key={requirement.id}
                   checked={selectedRequirementIds.includes(requirement.id)}
                   onChange={() => toggleRequirement(requirement.id)}
-                  label={(
+                >
                     <>
                       <span className={styles.requirementCode}>{requirementCode(index)}</span>
                       <span className={styles.requirementTitle}>{requirement.title}</span>
                       <PriorityBadge priority={requirement.priority} />
                     </>
-                  )}
-                />
+                </Checkbox>
               ))}
             </div>
             {hiddenRequirements > 0 && (
@@ -851,12 +844,12 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               {TEST_TYPES.map((type) => (
                 <ToggleButton
                   key={type}
-                  checked={testTypes.includes(type)}
+                  id={`test-type-${type}`}
+                  label={typeLabels[type] || type}
+                  isActive={testTypes.includes(type)}
                   className={`${styles.chip} ${testTypes.includes(type) ? styles.chipActive : ''}`}
                   onClick={() => toggleTestType(type)}
-                >
-                  {typeLabels[type] || type}
-                </ToggleButton>
+                />
               ))}
             </div>
 
@@ -876,12 +869,12 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               {PRIORITIES.map((item) => (
                 <ToggleButton
                   key={item}
-                  checked={priority === item}
+                  id={`priority-${item}`}
+                  label={priorityLabels[item] || item}
+                  isActive={priority === item}
                   className={priority === item ? styles.segmentActive : undefined}
                   onClick={() => setPriority(item)}
-                >
-                  {priorityLabels[item] || item}
-                </ToggleButton>
+                />
               ))}
             </div>
 
@@ -890,9 +883,10 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                 appearance="primary"
                 className={styles.primaryButton}
                 disabled={!canRun || createRunMutation.isPending}
+                loading={createRunMutation.isPending}
                 onClick={() => createRunMutation.mutate()}
                 type="button"
-                icon={createRunMutation.isPending ? <Spinner size="tiny" /> : <Play size={15} />}
+                icon={<Play size={15} />}
               >
                 Запустить
               </Button>
@@ -937,28 +931,27 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               {formatDuration(activeRun?.durationMs)}
             </div>
           </div>
-          <div className={styles.progressTrack}>
-            <div className={styles.progressFill} style={{ width: `${progress}%` }} />
-          </div>
+          <progress className={styles.progressTrack} value={progress} max={100} aria-label="Ход генерации черновиков">{progress}%</progress>
 
-          <TabList
+          <Tabs
+            id="draft-testbench-tabs"
             className={styles.tabs}
-            selectedValue={activeTab}
-            onTabSelect={(_, data) => setActiveTab(data.value as 'raw' | 'json' | 'drafts')}
-            aria-label="Результаты генерации"
-          >
-            <Tab value="raw" className={activeTab === 'raw' ? styles.tabActive : undefined} icon={<FileText size={14} />}>
-              Сырой ответ модели
-            </Tab>
-            <Tab value="json" className={activeTab === 'json' ? styles.tabActive : undefined} icon={<Braces size={14} />}>
-              Извлеченный JSON
-            </Tab>
-            <Tab value="drafts" className={activeTab === 'drafts' ? styles.tabActive : undefined} icon={<FileText size={14} />}>
-              Черновики
-            </Tab>
-          </TabList>
+            activeTab={activeTab}
+            onChange={(value) => setActiveTab(value as 'raw' | 'json' | 'drafts')}
+            ariaLabel="Результаты генерации"
+            tabs={[
+              { id: 'raw', label: 'Сырой ответ модели', icon: <FileText size={14} />, panelId: 'draft-testbench-panel' },
+              { id: 'json', label: 'Извлеченный JSON', icon: <Braces size={14} />, panelId: 'draft-testbench-panel' },
+              { id: 'drafts', label: 'Черновики', icon: <FileText size={14} />, panelId: 'draft-testbench-panel' },
+            ]}
+          />
 
-          <div className={styles.resultArea}>
+          <div
+            id="draft-testbench-panel"
+            role="tabpanel"
+            aria-labelledby={`draft-testbench-tabs-tab-${activeTab}-${activeTab === 'raw' ? 0 : activeTab === 'json' ? 1 : 2}`}
+            className={styles.resultArea}
+          >
             <div className={styles.resultToolbar}>
               <span>{activeTab === 'raw' ? 'Сырой ответ модели' : activeTab === 'json' ? 'Извлеченный JSON' : 'Черновики'}</span>
               {activeTab === 'json' && (

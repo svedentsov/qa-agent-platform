@@ -1,35 +1,18 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import {
+  Badge,
   Button,
   Field,
   Input,
-  Link,
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-  SearchBox,
-  Tab,
-  TabList,
-} from '@fluentui/react-components';
-import {
-  Add20Regular,
-  ArrowClockwise20Regular,
-  MoreHorizontal20Regular,
-  Open20Regular,
-  Play20Regular,
-} from '@fluentui/react-icons';
-import {
-  AppDataGrid,
-  AppFilterBar,
-  AppPageHeader,
-  AppPageState,
-  AppStatusBadge,
-  type AppDataGridColumn,
-} from '../../components/fluent';
+  PageState,
+  SearchInput,
+  Tabs,
+} from '../../components';
+import { PageHeader } from '../../components/containers';
+import { DropdownMenu } from '../../components/menu';
+import { ExternalLink, MoreHorizontal, Play, Plus, RefreshCw } from 'lucide-react';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingScenarios, launchAIAgentTestingScenario } from './api';
 import type { ScenarioSummaryDto } from './types';
@@ -40,6 +23,11 @@ import {
   getScenarioDetailPath,
 } from './testingNavigation';
 import { RunStatusBadge } from './components/RunStatusBadge';
+import {
+  AgentTestingDataTable,
+  type AgentTestingDataTableColumn,
+} from './components/AgentTestingDataTable';
+import { AgentTestingFilterBar } from './components/AgentTestingFilterBar';
 import styles from './AIAgentTestingRunAnalysis.module.css';
 
 type ReadinessFilter = 'all' | 'ready' | 'needs-work' | 'without-baseline' | 'failed';
@@ -166,14 +154,14 @@ export const AIAgentTestingScenariosPage = () => {
     openScenario(scenario.id);
   };
 
-  const columns = useMemo<AppDataGridColumn<ScenarioGridRow>[]>(() => [
+  const columns = useMemo<AgentTestingDataTableColumn<ScenarioGridRow>[]>(() => [
     {
       columnId: 'scenario',
       label: 'Сценарий',
       minWidth: 220,
       compare: (left, right) => left.scenario.title.localeCompare(right.scenario.title),
       renderCell: ({ scenario }) => (
-        <Link
+        <a
           href={getScenarioDetailPath(scenario.id)}
           onClick={(event) => {
             if (!shouldUseClientNavigation(event)) return;
@@ -182,7 +170,7 @@ export const AIAgentTestingScenariosPage = () => {
           }}
         >
           {scenario.title}
-        </Link>
+        </a>
       ),
     },
     {
@@ -218,9 +206,9 @@ export const AIAgentTestingScenariosPage = () => {
       label: 'Оракул',
       minWidth: 130,
       renderCell: ({ scenario }) => (
-        <AppStatusBadge tone={scenario.hasOracle ? 'success' : 'warning'}>
+        <Badge variant={scenario.hasOracle ? 'success' : 'warning'}>
           {scenario.hasOracle ? 'Задан' : 'Не задан'}
-        </AppStatusBadge>
+        </Badge>
       ),
     },
     {
@@ -228,9 +216,9 @@ export const AIAgentTestingScenariosPage = () => {
       label: 'Эталон',
       minWidth: 130,
       renderCell: ({ scenario }) => (
-        <AppStatusBadge tone={scenario.baselineRunId ? 'success' : 'warning'}>
+        <Badge variant={scenario.baselineRunId ? 'success' : 'warning'}>
           {scenario.baselineRunId ? 'Есть' : 'Нет'}
-        </AppStatusBadge>
+        </Badge>
       ),
     },
     {
@@ -265,7 +253,7 @@ export const AIAgentTestingScenariosPage = () => {
             <Button
               size="small"
               appearance="primary"
-              icon={primary.kind === 'launch' ? <Play20Regular /> : <Open20Regular />}
+              icon={primary.kind === 'launch' ? <Play size={16} /> : <ExternalLink size={16} />}
               disabled={isLaunching}
               title={primary.title}
               onClick={() => runPrimaryAction(scenario)}
@@ -275,34 +263,32 @@ export const AIAgentTestingScenariosPage = () => {
             <Button size="small" appearance="subtle" onClick={() => openScenario(scenario.id)}>
               Открыть сценарий
             </Button>
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button
-                  size="small"
-                  appearance="subtle"
-                  icon={<MoreHorizontal20Regular />}
-                  aria-label={`Другие действия для сценария ${scenario.title}`}
-                />
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  {scenario.lastRunId && primary.kind !== 'open-run' ? (
-                    <MenuItem onClick={() => openRun(scenario.lastRunId!)}>Открыть последний результат</MenuItem>
-                  ) : null}
-                  {scenario.lastRunId && scenario.baselineRunId && scenario.lastRunId !== scenario.baselineRunId ? (
-                    <MenuItem onClick={() => {
-                      const path = getComparePath(scenario.baselineRunId!, scenario.lastRunId!);
-                      if (path) navigate(path);
-                    }}>Сравнить с эталоном</MenuItem>
-                  ) : null}
-                  {scenario.hasOracle && scenario.lastRunId ? (
-                    <MenuItem icon={<ArrowClockwise20Regular />} onClick={() => launchMutation.mutate(scenario)}>
-                      Запустить снова
-                    </MenuItem>
-                  ) : null}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
+            <DropdownMenu
+              triggerIcon={<MoreHorizontal size={17} />}
+              triggerSize="sm"
+              triggerAriaLabel={`Другие действия для сценария ${scenario.title}`}
+              items={[
+                ...(scenario.lastRunId && primary.kind !== 'open-run' ? [{
+                  key: 'open-last-run',
+                  label: 'Открыть последний результат',
+                  onClick: () => openRun(scenario.lastRunId!),
+                }] : []),
+                ...(scenario.lastRunId && scenario.baselineRunId && scenario.lastRunId !== scenario.baselineRunId ? [{
+                  key: 'compare',
+                  label: 'Сравнить с эталоном',
+                  onClick: () => {
+                    const path = getComparePath(scenario.baselineRunId!, scenario.lastRunId!);
+                    if (path) navigate(path);
+                  },
+                }] : []),
+                ...(scenario.hasOracle && scenario.lastRunId ? [{
+                  key: 'rerun',
+                  label: 'Запустить снова',
+                  icon: <RefreshCw size={15} />,
+                  onClick: () => launchMutation.mutate(scenario),
+                }] : []),
+              ]}
+            />
           </div>
         );
       },
@@ -312,13 +298,13 @@ export const AIAgentTestingScenariosPage = () => {
   return (
     <div className={styles.page} data-agent-testing-page="scenarios">
       <div className={styles.content}>
-        <AppPageHeader
+        <PageHeader
           title="Сценарии тестирования ИИ-агентов"
-          description="Выберите сценарий, проверьте готовность и перейдите к запуску или результату."
+          subtitle="Выберите сценарий, проверьте готовность и перейдите к запуску или результату."
           actions={(
             <>
               <Button appearance="secondary" onClick={() => navigate('/ai-agent-testing')}>К обзору</Button>
-              <Button appearance="primary" icon={<Add20Regular />} onClick={() => navigate(getScenarioBuilderPath(agentName))}>
+              <Button appearance="primary" icon={<Plus size={17} />} onClick={() => navigate(getScenarioBuilderPath(agentName))}>
                 Новый сценарий
               </Button>
             </>
@@ -327,54 +313,52 @@ export const AIAgentTestingScenariosPage = () => {
 
         <div className={styles.pageBody} data-agent-testing-body>
           <div data-agent-testing-filter>
-            <AppFilterBar
+            <AgentTestingFilterBar
               label="Фильтры сценариев"
               actions={(
-                <Button appearance="secondary" icon={<ArrowClockwise20Regular />} onClick={() => scenariosQuery.refetch()}>
+                <Button appearance="secondary" icon={<RefreshCw size={17} />} onClick={() => scenariosQuery.refetch()}>
                   Обновить
                 </Button>
               )}
             >
               <Field label="Агент">
-                <Input value={agentName} onChange={(_, data) => setAgentName(data.value)} placeholder="Имя агента" />
+                <Input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Имя агента" />
               </Field>
               <Field label="Поиск">
-                <SearchBox
+                <SearchInput
                   value={query}
-                  onChange={(_, data) => setQuery(data.value)}
-                  contentBefore={null}
+                  onChange={setQuery}
                   placeholder="Сценарий, код или пакет"
                 />
               </Field>
-            </AppFilterBar>
+            </AgentTestingFilterBar>
           </div>
 
-          <TabList
-            selectedValue={readinessFilter}
-            onTabSelect={(_, data) => setReadinessFilter(data.value as ReadinessFilter)}
-            aria-label="Фильтр готовности сценариев"
-          >
-            {readinessFilters.map((filter) => {
+          <Tabs
+            activeTab={readinessFilter}
+            onChange={(value) => setReadinessFilter(value as ReadinessFilter)}
+            ariaLabel="Фильтр готовности сценариев"
+            tabs={readinessFilters.map((filter) => {
               const count = filter.value === 'all' ? scenarioStats.total
                 : filter.value === 'ready' ? scenarioStats.ready
                   : filter.value === 'needs-work' ? scenarioStats.needsWork
                     : filter.value === 'without-baseline' ? scenarioStats.withoutBaseline
                       : scenarioStats.failed;
-              return <Tab key={filter.value} value={filter.value}>{filter.label} {count}</Tab>;
+              return { id: filter.value, label: filter.label, count };
             })}
-          </TabList>
+          />
 
           <div data-agent-testing-table>
             {scenariosQuery.isError ? (
-              <AppPageState
+              <PageState
                 kind="error"
                 title="Сценарии недоступны"
                 description="Повторите запрос или проверьте доступ к выбранному агенту."
-                actionLabel="Повторить"
-                onAction={() => scenariosQuery.refetch()}
+                retryLabel="Повторить"
+                onRetry={() => scenariosQuery.refetch()}
               />
             ) : (
-              <AppDataGrid
+              <AgentTestingDataTable
                 items={rows}
                 columns={columns}
                 getRowId={(row) => row.scenario.id}
@@ -387,7 +371,7 @@ export const AIAgentTestingScenariosPage = () => {
                 emptyTitle="Сценарии не найдены"
                 emptyDescription="Измените фильтры или создайте сценарий для выбранного агента."
                 emptyAction={(
-                  <Button appearance="primary" icon={<Add20Regular />} onClick={() => navigate(getScenarioBuilderPath(agentName))}>
+                  <Button appearance="primary" icon={<Plus size={17} />} onClick={() => navigate(getScenarioBuilderPath(agentName))}>
                     Создать сценарий
                   </Button>
                 )}

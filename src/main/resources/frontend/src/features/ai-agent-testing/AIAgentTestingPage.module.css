@@ -1,7 +1,7 @@
 .page {
   min-height: 100%;
   overflow: auto;
-  background: var(--page-background-color);
+  background: hsl(var(--background));
   color: hsl(var(--foreground));
 }
 
@@ -21,7 +21,7 @@
   min-height: 48px;
 }
 
-.content > :global(.fui-MessageBar) {
+.content > :global([role='alert']) {
   margin: 8px 0 14px;
 }
 
@@ -196,18 +196,18 @@
 
 .miniTrend path {
   fill: none;
-  stroke: hsl(154 66% 36%);
+  stroke: hsl(var(--success));
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
 }
 
 .deltaPositive {
-  color: var(--colorPaletteGreenForeground1) !important;
+  color: hsl(var(--success));
 }
 
 .deltaNegative {
-  color: var(--colorPaletteRedForeground1) !important;
+  color: hsl(var(--destructive));
 }
 
 .workspace {
@@ -279,8 +279,8 @@
   margin: 12px 14px 0;
 }
 
-.searchField :global(.fui-Field__label) {
-  font-size: var(--fontSizeBase200);
+.searchField label {
+  font-size: 12px;
 }
 
 .agentList {
@@ -322,28 +322,28 @@
 }
 
 .toneBlue {
-  background: hsl(214 95% 94%);
-  color: hsl(217 82% 45%);
+  background: hsl(var(--info-muted));
+  color: hsl(var(--info));
 }
 
 .toneGreen {
-  background: hsl(152 76% 93%);
-  color: hsl(154 72% 32%);
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success));
 }
 
 .toneCyan {
-  background: hsl(190 80% 93%);
-  color: hsl(190 78% 32%);
+  background: hsl(var(--info-muted));
+  color: hsl(var(--info));
 }
 
 .toneAmber {
-  background: hsl(38 92% 92%);
-  color: hsl(34 90% 39%);
+  background: hsl(var(--warning-muted));
+  color: hsl(var(--warning));
 }
 
 .toneRed {
-  background: hsl(0 86% 94%);
-  color: hsl(0 74% 46%);
+  background: hsl(var(--destructive-muted));
+  color: hsl(var(--destructive));
 }
 
 .agentText,
@@ -406,8 +406,8 @@
   display: grid;
   gap: 6px;
   margin: 0 14px 14px;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
 }
 
 .workflowStep {
@@ -448,19 +448,19 @@
 }
 
 .step_complete {
-  border-color: hsl(154 66% 40% / 0.26);
-  background: hsl(152 76% 94%);
+  border-color: hsl(var(--success-border) / 0.52);
+  background: hsl(var(--success-muted));
 }
 
 :global([data-color-mode='dark']) .step_complete {
-  border-color: hsl(154 56% 46% / 0.42);
-  background: hsl(154 42% 16%);
+  border-color: hsl(var(--success-border));
+  background: hsl(var(--success-muted));
 }
 
 .step_complete .stepIndex,
 .step_complete .stepIcon {
-  background: hsl(154 72% 36%);
-  color: white;
+  background: hsl(var(--success));
+  color: hsl(var(--success-foreground));
 }
 
 .step_active,
@@ -478,19 +478,19 @@
 }
 
 .step_blocked {
-  border-color: hsl(0 74% 54% / 0.30);
-  background: hsl(0 86% 96%);
+  border-color: hsl(var(--destructive-border) / 0.62);
+  background: hsl(var(--destructive-muted));
 }
 
 :global([data-color-mode='dark']) .step_blocked {
-  border-color: hsl(0 68% 56% / 0.46);
-  background: hsl(0 42% 19%);
+  border-color: hsl(var(--destructive-border));
+  background: hsl(var(--destructive-muted));
 }
 
 .step_blocked .stepIndex,
 .step_blocked .stepIcon {
-  background: hsl(0 74% 48%);
-  color: white;
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
 }
 
 .step_idle {
@@ -599,7 +599,7 @@
   flex-direction: column;
 }
 
-.decisionActions > :global(.fui-Button) {
+.decisionActions > button {
   width: 100%;
 }
 
@@ -617,7 +617,7 @@
   line-height: 16px;
 }
 
-.linkPanel > :global(.fui-Link) {
+.linkPanel > a {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) 16px;
   align-items: center;
@@ -632,11 +632,11 @@
   cursor: pointer;
 }
 
-.linkPanel > :global(.fui-Link):hover {
+.linkPanel > a:hover {
   background: hsl(var(--muted) / 0.34);
 }
 
-.linkPanel > :global(.fui-Link) span {
+.linkPanel > a span {
   overflow: hidden;
   font-size: 12px;
   font-weight: 700;
@@ -654,11 +654,11 @@
   min-width: 0;
   justify-content: flex-start;
   padding: 0;
-  color: var(--colorBrandForegroundLink);
-  font-weight: var(--fontWeightSemibold);
+  color: hsl(var(--primary));
+  font-weight: 600;
 }
 
-.runLink :global(.fui-Button__content) {
+.runLink {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -729,18 +729,18 @@
 }
 
 .statusPassed {
-  background: hsl(152 76% 92%);
-  color: hsl(154 72% 29%);
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success));
 }
 
 .statusFailed {
-  background: hsl(0 86% 94%);
-  color: hsl(0 74% 44%);
+  background: hsl(var(--destructive-muted));
+  color: hsl(var(--destructive));
 }
 
 .statusRunning {
-  background: hsl(38 92% 92%);
-  color: hsl(34 90% 38%);
+  background: hsl(var(--warning-muted));
+  color: hsl(var(--warning));
 }
 
 .statusNeutral {
@@ -812,32 +812,35 @@
   padding: 12px 24px 24px;
 }
 
-.pageBody > :global(.fui-MessageBar) {
+.pageBody > :global([role='alert']) {
   margin: 0;
 }
 
 @media (min-width: 768px) {
   [data-agent-testing-table] :global([role='row']),
   [data-agent-testing-table] :global([role='columnheader']),
-  [data-agent-testing-table] :global([role='gridcell']) {
+  [data-agent-testing-table] :global([role='gridcell']),
+  [data-agent-testing-table] :global([role='cell']) {
     box-sizing: border-box;
-    height: 32px !important;
-    min-height: 32px !important;
-    max-height: 32px !important;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
   }
 
   [data-agent-testing-table] :global([role='columnheader']),
-  [data-agent-testing-table] :global([role='gridcell']) {
+  [data-agent-testing-table] :global([role='gridcell']),
+  [data-agent-testing-table] :global([role='cell']) {
     min-width: 0;
     overflow: hidden;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
+    padding-top: 0;
+    padding-bottom: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   [data-agent-testing-table] :global([role='columnheader']) > *,
-  [data-agent-testing-table] :global([role='gridcell']) > * {
+  [data-agent-testing-table] :global([role='gridcell']) > *,
+  [data-agent-testing-table] :global([role='cell']) > * {
     min-width: 0;
     max-height: 30px;
     overflow: hidden;
@@ -886,8 +889,8 @@
     flex-direction: column;
   }
 
-  .headerActions > :global(.fui-Button),
-  .inlineActions > :global(.fui-Button) {
+  .headerActions > button,
+  .inlineActions > button {
     width: 100%;
   }
 

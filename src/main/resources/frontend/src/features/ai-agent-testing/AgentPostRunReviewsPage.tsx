@@ -1,27 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import { Activity, AlertTriangle, ArrowDownUp, ExternalLink, Info, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import {
   Button,
+  Drawer,
   Field,
   Input,
-  SearchBox,
+  Modal,
+  SearchInput,
   Select,
-} from '@fluentui/react-components';
-import {
-  AppDataGrid,
-  AppDetailsDrawer,
-  AppDialog,
-  AppFilterBar,
-  AppFilterField,
-  AppPageHeader,
-  type AppDataGridColumn,
-} from '../../components/fluent';
+} from '../../components';
+import { PageHeader } from '../../components/containers';
 import { api } from '../../api';
 import { useRouter } from '../../hooks/useRouter';
 import type { AgentPostRunCandidateRef, AgentPostRunDiagnosticsSnapshot, AgentPostRunReview } from '../../types';
 import { RunStatusBadge } from './components/RunStatusBadge';
+import {
+  AgentTestingDataTable,
+  type AgentTestingDataTableColumn,
+} from './components/AgentTestingDataTable';
+import { AgentTestingFilterBar } from './components/AgentTestingFilterBar';
 import styles from './AgentPostRunReviewsPage.module.css';
 
 const QUERY_KEY = ['agent-runtime', 'post-run-reviews'] as const;
@@ -591,7 +590,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
     retryMutation.mutate(selectedReview.id);
   };
 
-  const reviewColumns: AppDataGridColumn<AgentPostRunReview>[] = [
+  const reviewColumns: AgentTestingDataTableColumn<AgentPostRunReview>[] = [
     {
       columnId: 'reviewId',
       label: 'ID ревью',
@@ -649,9 +648,9 @@ export const AgentPostRunReviewsPage: React.FC = () => {
   return (
     <div className={styles.page} data-agent-testing-page="true">
       <div className={styles.content}>
-        <AppPageHeader
+        <PageHeader
           title="Ревью после прогона"
-          description="Проверяйте доказательства, кандидатов на улучшение и безопасно повторяйте неуспешные ревью."
+          subtitle="Проверяйте доказательства, кандидатов на улучшение и безопасно повторяйте неуспешные ревью."
           actions={(
             <>
               <Button appearance="secondary" onClick={() => navigate('/ai-agent-testing')}>К обзору</Button>
@@ -664,7 +663,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
 
         <div className={styles.pageBody} data-agent-testing-body="true">
         <form data-agent-testing-filter="true" onSubmit={applyFilters}>
-          <AppFilterBar
+          <AgentTestingFilterBar
             label="Фильтры ревью после прогона"
             actions={(
               <>
@@ -674,33 +673,27 @@ export const AgentPostRunReviewsPage: React.FC = () => {
             )}
           >
             <Field label="Статус">
-              <Select value={status} onChange={(_, data) => setStatus(data.value)} aria-label="Фильтр по статусу ревью">
-                {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </Select>
+              <Select value={status} options={STATUS_OPTIONS} onChange={(event) => setStatus(event.target.value)} aria-label="Фильтр по статусу ревью" />
             </Field>
-            <AppFilterField label="Итог" description={REVIEW_HELP.noOp}>
-              <Select value={outcome} onChange={(_, data) => setOutcome(data.value)} aria-label="Фильтр по итогу ревью">
-                {OUTCOME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </Select>
-            </AppFilterField>
+            <Field label="Итог" hint={REVIEW_HELP.noOp}>
+              <Select value={outcome} options={OUTCOME_OPTIONS} onChange={(event) => setOutcome(event.target.value)} aria-label="Фильтр по итогу ревью" />
+            </Field>
             <Field label="Источник">
-              <Select value={source} onChange={(_, data) => setSource(data.value)} aria-label="Фильтр по источнику ревью">
-                {SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </Select>
+              <Select value={source} options={SOURCE_OPTIONS} onChange={(event) => setSource(event.target.value)} aria-label="Фильтр по источнику ревью" />
             </Field>
-            <AppFilterField label="Режим выполнения" description={REVIEW_HELP.fingerprint}>
-              <Input value={runtimeModeId} onChange={(_, data) => setRuntimeModeId(data.value)} placeholder="Например TMS_WORKER" />
-            </AppFilterField>
+            <Field label="Режим выполнения" hint={REVIEW_HELP.fingerprint}>
+              <Input value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)} placeholder="Например TMS_WORKER" />
+            </Field>
             <Field label="Лимит">
               <Input
                 type="number"
                 min={50}
                 max={200}
                 value={String(limit)}
-                onChange={(_, data) => setLimit(Math.min(200, Math.max(50, Number(data.value) || 50)))}
+                onChange={(event) => setLimit(Math.min(200, Math.max(50, Number(event.target.value) || 50)))}
               />
             </Field>
-          </AppFilterBar>
+          </AgentTestingFilterBar>
         </form>
 
         <section className={styles.metricsGrid} aria-label="Сводка ревью после прогона">
@@ -723,19 +716,17 @@ export const AgentPostRunReviewsPage: React.FC = () => {
               <h2>Записи ревью</h2>
             </div>
             <div data-agent-testing-filter="true">
-            <AppFilterBar label="Поиск и сортировка очереди ревью">
+            <AgentTestingFilterBar label="Поиск и сортировка очереди ревью">
               <Field label="Поиск">
-                <SearchBox
+                <SearchInput
                   value={searchTerm}
-                  onChange={(_, data) => setSearchTerm(data.value)}
+                  onChange={setSearchTerm}
                   placeholder="ID, источник, режим, итог"
                   aria-label="Поиск по очереди ревью"
                 />
               </Field>
               <Field label="Сортировка">
-                <Select value={sortField} onChange={(_, data) => setSortField(data.value as SortField)} aria-label="Сортировка очереди ревью">
-                  {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Select>
+                <Select value={sortField} options={[...SORT_OPTIONS]} onChange={(event) => setSortField(event.target.value as SortField)} aria-label="Сортировка очереди ревью" />
               </Field>
               <Button
                 appearance="secondary"
@@ -747,17 +738,20 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 {sortDirection === 'desc' ? 'По убыванию' : 'По возрастанию'}
               </Button>
               <Field label="На странице">
-                <Select value={String(pageSize)} onChange={(_, data) => setPageSize(Number(data.value))} aria-label="Количество строк на странице">
-                  {[50, 100, 200].map((value) => <option key={value} value={value}>{value}</option>)}
-                </Select>
+                <Select
+                  value={String(pageSize)}
+                  options={[50, 100, 200].map((value) => ({ value: String(value), label: String(value) }))}
+                  onChange={(event) => setPageSize(Number(event.target.value))}
+                  aria-label="Количество строк на странице"
+                />
               </Field>
-            </AppFilterBar>
+            </AgentTestingFilterBar>
             </div>
             {listErrorMessage ? (
               <div className={styles.inlineError} role="alert">Не удалось загрузить очередь ревью. {listErrorMessage}</div>
             ) : (
               <div data-agent-testing-table="true">
-                <AppDataGrid
+                <AgentTestingDataTable
                   items={sortedReviews}
                   columns={reviewColumns}
                   getRowId={(review) => review.id}
@@ -774,12 +768,12 @@ export const AgentPostRunReviewsPage: React.FC = () => {
             )}
           </div>
 
-          <AppDetailsDrawer
-            open={detailsOpen && Boolean(selectedReview)}
-            onOpenChange={setDetailsOpen}
+          <Drawer
+            isOpen={detailsOpen && Boolean(selectedReview)}
+            onClose={() => setDetailsOpen(false)}
             title={selectedReview ? `Ревью ${shortId(selectedReview.id)}` : 'Детали ревью'}
             ariaLabel="Детали ревью после прогона"
-            size="large"
+            width="720px"
           >
             {selectedReview ? <RunStatusBadge status={selectedReview.status} label={reviewStatusLabel(selectedReview)} /> : null}
 
@@ -860,14 +854,13 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 <pre className={styles.artifact}>{jsonBlock(selectedReview)}</pre>
               </>
             )}
-          </AppDetailsDrawer>
+          </Drawer>
         </section>
-        <AppDialog
-          open={retryDialogOpen}
-          onOpenChange={setRetryDialogOpen}
+        <Modal
+          isOpen={retryDialogOpen}
+          onClose={() => setRetryDialogOpen(false)}
           title="Повторить ревью?"
-          modalType="alert"
-          actions={(
+          footer={(
             <>
               <Button appearance="secondary" onClick={() => setRetryDialogOpen(false)}>Отмена</Button>
               <Button appearance="primary" onClick={confirmRetry} disabled={retryMutation.isPending}>Повторить ревью</Button>
@@ -875,7 +868,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
           )}
         >
           Система заново обработает эту траекторию. Уже созданные кандидаты не должны дублироваться.
-        </AppDialog>
+        </Modal>
         </div>
       </div>
     </div>

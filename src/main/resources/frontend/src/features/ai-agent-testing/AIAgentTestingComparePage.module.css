@@ -263,11 +263,11 @@
 }
 
 .dotSuccess {
-  background: hsl(154 68% 38%);
+  background: hsl(var(--success));
 }
 
 .dotWarning {
-  background: hsl(36 92% 48%);
+  background: hsl(var(--warning));
 }
 
 .dotDanger {
@@ -375,15 +375,15 @@
 }
 
 .successNotice {
-  border: 1px solid hsl(154 68% 38% / 0.24);
-  background: hsl(154 68% 38% / 0.08);
-  color: hsl(154 66% 30%);
+  border: 1px solid hsl(var(--success-border) / 0.55);
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success));
 }
 
 .warningNotice {
-  border: 1px solid hsl(36 92% 48% / 0.28);
-  background: hsl(36 92% 48% / 0.10);
-  color: hsl(34 90% 36%);
+  border: 1px solid hsl(var(--warning-border) / 0.62);
+  background: hsl(var(--warning-muted));
+  color: hsl(var(--warning));
 }
 
 .baselineNotice {
@@ -603,11 +603,11 @@
 }
 
 .toneSuccess {
-  color: hsl(154 66% 32%);
+  color: hsl(var(--success));
 }
 
 .toneWarning {
-  color: hsl(34 90% 38%);
+  color: hsl(var(--warning));
 }
 
 .toneDanger {
@@ -661,7 +661,7 @@
 
 .legendSuccess,
 .legendCandidate {
-  background: hsl(154 68% 38%);
+  background: hsl(var(--success));
 }
 
 .legendDanger {
@@ -669,7 +669,7 @@
 }
 
 .legendWarning {
-  background: hsl(36 92% 48%);
+  background: hsl(var(--warning));
 }
 
 .legendNeutral {
@@ -887,7 +887,7 @@
 }
 
 .diff_added {
-  background: hsl(154 68% 38% / 0.055);
+  background: hsl(var(--success-muted) / 0.7);
 }
 
 .diff_removed {
@@ -895,7 +895,7 @@
 }
 
 .diff_changed {
-  background: hsl(36 92% 48% / 0.075);
+  background: hsl(var(--warning-muted) / 0.75);
 }
 
 .mutedText {
@@ -998,7 +998,7 @@
 }
 
 .candidateBar {
-  background: hsl(154 68% 38% / 0.72);
+  background: hsl(var(--success) / 0.72);
 }
 
 .baselineBar {
@@ -1239,7 +1239,7 @@
 }
 
 .historySpark .sparkCandidate {
-  background: hsl(154 68% 38%);
+  background: hsl(var(--success));
 }
 
 .historySpark .sparkBaseline {

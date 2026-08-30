@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Field, Select } from '@fluentui/react-components';
+import { Button, Field, Select } from '../../components';
 import { Copy } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { platformToast as toast } from '../../components/toast';
 import { api } from '../../api';
 import { useRouter } from '../../hooks/useRouter';
 import type {
@@ -227,8 +227,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
     const fallback = document.createElement('textarea');
     fallback.value = runtimeDiagnosticsText;
     fallback.setAttribute('readonly', 'true');
-    fallback.style.position = 'fixed';
-    fallback.style.left = '-9999px';
+    fallback.className = styles.clipboardFallback;
     document.body.appendChild(fallback);
     fallback.select();
     const copied = document.execCommand('copy');
@@ -437,17 +436,16 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
 
         <section className={styles.policyPanel} aria-label="Политика режима выполнения">
           <div className={styles.policyControls}>
-            <Field label="Режим диагностики" data-agent-testing-filter-control="true">
-              <Select
-                aria-label="Выбор режима диагностики"
-                value={diagnosticsRuntimeModeId}
-                onChange={(event) => setDiagnosticsRuntimeModeId(event.target.value)}
-              >
-                {RUNTIME_MODE_OPTIONS.map((option) => (
-                  <option key={option.value || 'effective'} value={option.value}>{option.label}</option>
-                ))}
-              </Select>
-            </Field>
+            <div data-agent-testing-filter-control="true">
+              <Field label="Режим диагностики">
+                <Select
+                  aria-label="Выбор режима диагностики"
+                  value={diagnosticsRuntimeModeId}
+                  options={[...RUNTIME_MODE_OPTIONS]}
+                  onChange={(event) => setDiagnosticsRuntimeModeId(event.target.value)}
+                />
+              </Field>
+            </div>
             <div>
               <span>Отображаемое имя</span>
               <strong>{runtimeMode?.displayName || runtimeModeId}</strong>

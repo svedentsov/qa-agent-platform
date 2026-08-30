@@ -19,8 +19,8 @@ vi.mock('../../hooks/useRouter', () => ({
   }),
 }));
 
-vi.mock('react-hot-toast', () => ({
-  default: {
+vi.mock('../../components/toast', () => ({
+  platformToast: {
     success: vi.fn(),
     error: vi.fn(),
   },

@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Field, Input, SearchBox, Select, Tab, TabList } from '@fluentui/react-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import {
   BadgeCheck,
   Bell,
@@ -21,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
-import { AppDialog } from '../../../components/fluent/AppDialog';
+import { Button, Field, Input, Modal, SearchInput, Select, Tabs, platformToast } from '../../../components';
 import {
   approveTestbenchBaseline,
   compareTestbenchRuns,
@@ -230,7 +228,7 @@ function canApproveBaseline(run?: TestbenchRunDto): boolean {
 
 async function copyText(text: string) {
   await navigator.clipboard?.writeText(text);
-  toast.success('Скопировано');
+  platformToast.success('Скопировано');
 }
 
 function CodeBlock({
@@ -251,8 +249,8 @@ function CodeBlock({
         <strong>{title}</strong>
         <div className={styles.codeActions}>
           {formatButton ? <Button type="button" appearance="transparent" size="small">Форматировать</Button> : null}
-          <Button type="button" appearance="subtle" size="small" aria-label={`Копировать: ${title}`} onClick={() => copyText(text)} icon={<Copy size={14} />} />
-          <Button type="button" appearance="subtle" size="small" aria-label={`Развернуть: ${title}`} icon={<Maximize2 size={14} />} />
+          <Button type="button" appearance="subtle" size="small" iconOnly aria-label={`Копировать: ${title}`} onClick={() => copyText(text)} icon={<Copy size={14} />} />
+          <Button type="button" appearance="subtle" size="small" iconOnly aria-label={`Развернуть: ${title}`} icon={<Maximize2 size={14} />} />
         </div>
       </header>
       <div className={`${styles.codePanel} ${dark ? styles.codePanelDark : styles.codePanelLight}`}>
@@ -275,6 +273,14 @@ function AgentCatalogSidebar({
   agentName: string;
 }) {
   const { navigate } = useRouter();
+  const [searchTerm, setSearchTerm] = useState('');
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase('ru-RU');
+  const visibleGroups = groups
+    .map((group) => ({
+      ...group,
+      agents: group.agents.filter((agent) => agent.name.toLocaleLowerCase('ru-RU').includes(normalizedSearch)),
+    }))
+    .filter((group) => group.agents.length > 0);
 
   return (
     <aside className={styles.agentCatalog}>
@@ -283,15 +289,15 @@ function AgentCatalogSidebar({
         <strong>Платформа ИИ-агентов</strong>
       </div>
       <div className={styles.catalogSearch}>
-        <SearchBox placeholder="Поиск агентов..." aria-label="Поиск агентов" />
-        <Button type="button" appearance="subtle" aria-label="Фильтр агентов" icon={<Filter size={15} />} />
+        <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Поиск агентов..." aria-label="Поиск агентов" />
+        <Button type="button" appearance="subtle" iconOnly aria-label="Фильтр агентов" icon={<Filter size={15} />} />
       </div>
       <div className={styles.catalogScroll}>
-        {groups.map((group) => (
+        {visibleGroups.map((group) => (
           <section className={styles.catalogGroup} key={group.level}>
             <header>
               <span>{catalogTitleLabels[group.title] || group.title}</span>
-              <small>{group.count} агентов</small>
+              <small>{group.agents.length} агентов</small>
             </header>
             {group.agents.map((agent) => (
               <Button
@@ -344,15 +350,15 @@ function BaselineDialog({
   pending: boolean;
 }) {
   return (
-    <AppDialog
-      open
-      modalType="alert"
+    <Modal
+      isOpen
       title="Утвердить базовую версию?"
-      onOpenChange={(open) => !open && onClose()}
-      actions={(
+      onClose={onClose}
+      beforeClose={() => !pending}
+      footer={(
         <>
           <Button appearance="secondary" onClick={onClose} disabled={pending}>Отмена</Button>
-          <Button appearance="primary" onClick={onApprove} disabled={pending} icon={<BadgeCheck size={15} />}>
+          <Button appearance="primary" onClick={onApprove} loading={pending} icon={<BadgeCheck size={15} />}>
             {pending ? 'Утверждаем…' : 'Утвердить базовую версию'}
           </Button>
         </>
@@ -367,7 +373,7 @@ function BaselineDialog({
           <dd>{verdictLabels[run.verdict || ''] || run.verdict}</dd>
         </dl>
         <p>Текущая активная базовая версия сценария будет заменена этим прогоном.</p>
-    </AppDialog>
+    </Modal>
   );
 }
 
@@ -415,25 +421,36 @@ function ScenarioPanel({
       <section>
         <h2>Сценарий</h2>
         <Field label="Пакет сценариев">
-        <Select value={packageId} onChange={(event) => onPackageChange(event.target.value)}>
-          {packages.map((item) => (
-            <option value={item.id} key={item.id}>
-              {translateValue(item.title, packageTitleLabels)} {item.version}
-            </option>
-          ))}
-        </Select>
+        <Select
+          value={packageId}
+          onChange={(event) => onPackageChange(event.target.value)}
+          options={packages.map((item) => ({
+            value: item.id,
+            label: `${translateValue(item.title, packageTitleLabels)} ${item.version}`,
+          }))}
+        />
         </Field>
 
         <Field label="Сценарий">
-        <Select value={scenarioId} onChange={(event) => onScenarioChange(event.target.value)}>
-          {scenarios.map((item) => <option value={item.id} key={item.id}>{item.code}: {translateValue(item.title, scenarioTitleLabels)}</option>)}
-        </Select>
+        <Select
+          value={scenarioId}
+          onChange={(event) => onScenarioChange(event.target.value)}
+          options={scenarios.map((item) => ({
+            value: item.id,
+            label: `${item.code}: ${translateValue(item.title, scenarioTitleLabels)}`,
+          }))}
+        />
         </Field>
 
         <Field label="Версия">
-        <Select value={versionId} onChange={(event) => onVersionChange(event.target.value)}>
-          {versions.map((item) => <option value={item.id} key={item.id}>{item.version}{item.active ? ' (активная)' : ''}</option>)}
-        </Select>
+        <Select
+          value={versionId}
+          onChange={(event) => onVersionChange(event.target.value)}
+          options={versions.map((item) => ({
+            value: item.id,
+            label: `${item.version}${item.active ? ' (активная)' : ''}`,
+          }))}
+        />
         </Field>
         <Button type="button" appearance="transparent" className={styles.linkButton}>Просмотр сценария</Button>
       </section>
@@ -441,7 +458,7 @@ function ScenarioPanel({
       <section>
         <header className={styles.panelHeader}>
           <h3>Входные данные (JSON)</h3>
-          <Button type="button" appearance="subtle" size="small" aria-label="Копировать входные данные" onClick={() => copyText(stringifyJson(activeVersion?.inputPayload))} icon={<Copy size={14} />} />
+          <Button type="button" appearance="subtle" size="small" iconOnly aria-label="Копировать входные данные" onClick={() => copyText(stringifyJson(activeVersion?.inputPayload))} icon={<Copy size={14} />} />
         </header>
         <pre className={styles.payloadPreview}>{stringifyJson(activeVersion?.inputPayload)}</pre>
       </section>
@@ -449,18 +466,23 @@ function ScenarioPanel({
       <section>
         <h3>Конфигурация запуска</h3>
         <Field label="Модель">
-        <Select value={model} onChange={(event) => onModelChange(event.target.value)}>
-          <option value={model}>{model}</option>
-          <option value="gpt-4o-2024-05-13">gpt-4o-2024-05-13</option>
-          <option value="local-ollama-qwen2.5">local-ollama-qwen2.5</option>
-        </Select>
+        <Select
+          value={model}
+          onChange={(event) => onModelChange(event.target.value)}
+          options={Array.from(new Set([model, 'gpt-4o-2024-05-13', 'local-ollama-qwen2.5']))
+            .map((value) => ({ value, label: value }))}
+        />
         </Field>
 
         <Field label="Окружение">
-        <Select value={environment} onChange={(event) => onEnvironmentChange(event.target.value)}>
-          <option value="prod-like (eu-central-1)">{environmentLabels['prod-like (eu-central-1)']}</option>
-          <option value="stage-local">{environmentLabels['stage-local']}</option>
-        </Select>
+        <Select
+          value={environment}
+          onChange={(event) => onEnvironmentChange(event.target.value)}
+          options={[
+            { value: 'prod-like (eu-central-1)', label: environmentLabels['prod-like (eu-central-1)'] },
+            { value: 'stage-local', label: environmentLabels['stage-local'] },
+          ]}
+        />
         </Field>
 
         <strong>Доступ к инструментам</strong>
@@ -506,24 +528,21 @@ function CenterPanel({
   const testCases = getTestCases(parsedOutput);
   return (
     <section className={styles.centerPanel}>
-      <TabList
+      <Tabs
+        id="agent-testbench-tabs"
         className={styles.tabs}
-        selectedValue={activeTab}
-        onTabSelect={(_, data) => onTabChange(data.value as MainTab)}
-        aria-label="Данные прогона"
-      >
-        {tabs.map((tab) => (
-          <Tab
-            value={tab.id}
-            className={activeTab === tab.id ? styles.tabActive : undefined}
-            key={tab.id}
-          >
-            {tab.label}
-          </Tab>
-        ))}
-      </TabList>
+        activeTab={activeTab}
+        onChange={(value) => onTabChange(value as MainTab)}
+        ariaLabel="Данные прогона"
+        tabs={tabs.map((tab) => ({ ...tab, panelId: 'agent-testbench-panel' }))}
+      />
 
-      <div className={styles.centerContent}>
+      <div
+        id="agent-testbench-panel"
+        role="tabpanel"
+        aria-labelledby={`agent-testbench-tabs-tab-${activeTab}-${tabs.findIndex((tab) => tab.id === activeTab)}`}
+        className={styles.centerContent}
+      >
         {activeTab === 'input' ? (
           <>
             <CodeBlock title="Вход (сырой)" text={stringifyJson(inputPayload)} formatButton />
@@ -713,10 +732,10 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
     onSuccess: (run) => {
       setActiveRunId(run.runId);
       setActiveTab('trace');
-      toast.success('Тест запущен');
+      platformToast.success('Тест запущен');
       queryClient.invalidateQueries({ queryKey: ['agent-testbench', 'runs'] });
     },
-    onError: (error: Error) => toast.error(`Не удалось запустить тест: ${error.message}`),
+    onError: (error: Error) => platformToast.error(`Не удалось запустить тест: ${error.message}`),
   });
 
   const createRunSetMutation = useMutation({
@@ -724,26 +743,26 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
     onSuccess: (response) => {
       setActiveRunId(response.runs[0]?.runId ?? null);
       setActiveTab('trace');
-      toast.success(`Набор запущен: ${response.totalRuns}`);
+      platformToast.success(`Набор запущен: ${response.totalRuns}`);
       queryClient.invalidateQueries({ queryKey: ['agent-testbench', 'runs'] });
     },
-    onError: (error: Error) => toast.error(`Не удалось запустить набор: ${error.message}`),
+    onError: (error: Error) => platformToast.error(`Не удалось запустить набор: ${error.message}`),
   });
 
   const compareMutation = useMutation({
     mutationFn: () => compareTestbenchRuns(historyRuns[0].runId, historyRuns[1].runId),
-    onSuccess: () => toast.success('Прогоны сравнены'),
-    onError: (error: Error) => toast.error(`Не удалось сравнить прогоны: ${error.message}`),
+    onSuccess: () => platformToast.success('Прогоны сравнены'),
+    onError: (error: Error) => platformToast.error(`Не удалось сравнить прогоны: ${error.message}`),
   });
 
   const approveBaselineMutation = useMutation({
     mutationFn: () => approveTestbenchBaseline(activeRunId as string),
     onSuccess: () => {
       setBaselineDialogOpen(false);
-      toast.success('Базовая версия утверждена');
+      platformToast.success('Базовая версия утверждена');
       queryClient.invalidateQueries({ queryKey: ['agent-testbench'] });
     },
-    onError: (error: Error) => toast.error(`Не удалось утвердить базовую версию: ${error.message}`),
+    onError: (error: Error) => platformToast.error(`Не удалось утвердить базовую версию: ${error.message}`),
   });
 
   const readyToRun = !!selectedVersionId && !createRunMutation.isPending;
@@ -859,9 +878,7 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
                 <span className={`${styles.statusBadge} ${statusClass(activeRun?.status)}`}>{statusLabels[activeRun?.status || 'QUEUED'] || activeRun?.status || 'В ожидании'}</span>
               </div>
               <p>{stageLabels[currentStage] || currentStage}</p>
-              <div className={styles.progressTrack}>
-                <div style={{ width: `${progress}%` }} />
-              </div>
+              <progress className={styles.progressTrack} value={progress} max={100} aria-label="Ход выполнения прогона">{progress}%</progress>
             </section>
 
             <section>
@@ -919,7 +936,7 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
         <div className={styles.compareDock}>
           <header>
             <strong>Сравнение прогонов</strong>
-            <Button type="button" appearance="subtle" aria-label="Закрыть сравнение" onClick={() => compareMutation.reset()} icon={<X size={16} />} />
+            <Button type="button" appearance="subtle" iconOnly aria-label="Закрыть сравнение" onClick={() => compareMutation.reset()} icon={<X size={16} />} />
           </header>
           <pre>{stringifyJson(compareMutation.data.differences)}</pre>
         </div>

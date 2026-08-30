@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@fluentui/react-components';
-import toast from 'react-hot-toast';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
+import { Button } from '../../components';
+import { platformToast as toast } from '../../components/toast';
+import { PageHeader } from '../../components/containers';
 import {
   Activity,
   ArrowLeft,
@@ -103,9 +103,9 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   if (detailQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="run-detail">
-        <AppPageHeader
+        <PageHeader
           title="Детали прогона"
-          description={`Загружаем данные запуска ${runId}`}
+          subtitle={`Загружаем данные запуска ${runId}`}
           actions={(
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
               <ArrowLeft size={15} />
@@ -125,9 +125,9 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   if (detailQuery.isError || !detail) {
     return (
       <div className={styles.page} data-agent-testing-page="run-detail">
-        <AppPageHeader
+        <PageHeader
           title="Детали прогона"
-          description={`Запуск ${runId}`}
+          subtitle={`Запуск ${runId}`}
           actions={(
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
               <ArrowLeft size={15} />
@@ -147,9 +147,9 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   return (
     <div className={styles.page} data-agent-testing-page="run-detail">
       <div className={styles.content}>
-        <AppPageHeader
+        <PageHeader
           title={`Детали прогона: ${detail.scenario?.title || detail.agent.title}`}
-          description={`${detail.agent.name} · ${detail.agent.level || 'уровень не задан'} · ${detail.scenario?.packageTitle || 'пакет не задан'} · ${formatDate(detail.run.startedAt)} · ${formatDuration(detail.run.durationMs)}`}
+          subtitle={`${detail.agent.name} · ${detail.agent.level || 'уровень не задан'} · ${detail.scenario?.packageTitle || 'пакет не задан'} · ${formatDate(detail.run.startedAt)} · ${formatDuration(detail.run.durationMs)}`}
           actions={(
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
               <ArrowLeft size={15} />

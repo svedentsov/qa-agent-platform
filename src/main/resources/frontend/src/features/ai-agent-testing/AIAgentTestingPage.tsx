@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, MessageBar, MessageBarActions, MessageBarBody } from '@fluentui/react-components';
-import { ArrowClockwise20Regular, BookOpen20Regular } from '@fluentui/react-icons';
-import { AppPageHeader } from '../../components/fluent';
+import { BookOpen, RefreshCw } from 'lucide-react';
+import { Button, FeedbackBanner } from '../../components';
+import { PageHeader } from '../../components/containers';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingOverview } from './api';
 import type { AIAgentTestingRun } from './types';
@@ -121,20 +121,20 @@ export const AIAgentTestingPage: React.FC = () => {
   return (
     <div className={styles.page} data-agent-testing-page="overview">
       <div className={styles.content}>
-        <AppPageHeader
+        <PageHeader
           title="Тестирование ИИ-агентов"
-          description="Единый маршрут от выбора агента до результата прогона и решения по эталону."
+          subtitle="Единый маршрут от выбора агента до результата прогона и решения по эталону."
           actions={(
             <>
               <Button
                 appearance="secondary"
-                icon={<ArrowClockwise20Regular className={overviewQuery.isFetching ? styles.spinIcon : undefined} />}
+                icon={<RefreshCw className={overviewQuery.isFetching ? styles.spinIcon : undefined} size={18} />}
                 onClick={() => overviewQuery.refetch()}
                 disabled={overviewQuery.isFetching}
               >
                 Обновить
               </Button>
-              <Button appearance="secondary" icon={<BookOpen20Regular />} onClick={openDocumentation}>
+              <Button appearance="secondary" icon={<BookOpen size={18} />} onClick={openDocumentation}>
                 Документация
               </Button>
             </>
@@ -143,12 +143,11 @@ export const AIAgentTestingPage: React.FC = () => {
 
         <div className={styles.pageBody} data-agent-testing-body>
           {overviewQuery.isError && (
-            <MessageBar intent="error">
-              <MessageBarBody>Данные раздела временно недоступны.</MessageBarBody>
-              <MessageBarActions>
-                <Button appearance="transparent" onClick={() => overviewQuery.refetch()}>Повторить</Button>
-              </MessageBarActions>
-            </MessageBar>
+            <FeedbackBanner
+              tone="error"
+              body="Данные раздела временно недоступны."
+              actions={<Button appearance="transparent" onClick={() => overviewQuery.refetch()}>Повторить</Button>}
+            />
           )}
 
           <KpiStrip analytics={analytics} trend={trend} />

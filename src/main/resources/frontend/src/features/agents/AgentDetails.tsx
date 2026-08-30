@@ -1,16 +1,22 @@
 import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
-import { Button, Tab, TabList, Textarea } from '@fluentui/react-components';
-import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, Bot, CheckCircle, XCircle, Clock, BarChart3 } from 'lucide-react';
+import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, CheckCircle, XCircle, Clock, BarChart3 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
+import { Button, Modal, Tabs, Textarea } from '../../components';
 import type { AgentRuntimeJsonObject } from '../../types';
 import type { AgentDefinition, AgentExecutionHistoryDto, AgentExecutionStats, AgentResult } from './types';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from './agentRunArguments';
 import { AgentDetailsToolbar } from './components/AgentDetailsToolbar';
-import { AppDialog } from '../../components/fluent/AppDialog';
 import styles from './AgentDetails.module.css';
+
+const DETAIL_TABS = [
+    { id: 'prompt', label: 'Промпт', icon: <Sparkles size={18} /> },
+    { id: 'stats', label: 'Статистика', icon: <BarChart3 size={18} /> },
+    { id: 'tools', label: 'Инструменты', icon: <Wrench size={18} /> },
+    { id: 'knowledge', label: 'Знания', icon: <Book size={18} /> },
+];
 
 const PromptView: FC<{
     agent: AgentDefinition;
@@ -55,17 +61,19 @@ const PromptView: FC<{
         }
     });
 
-    const handleSave = useCallback(() => saveMutation.mutate(), [saveMutation]);
+    const savePrompt = saveMutation.mutate;
+    const isSaving = saveMutation.isPending;
+    const handleSave = useCallback(() => savePrompt(), [savePrompt]);
     const handleReset = useCallback(() => setResetConfirmOpen(true), []);
 
     useEffect(() => {
         onStateChange({
             isDirty,
-            isSaving: saveMutation.isPending,
+            isSaving,
             onSave: handleSave,
             onReset: handleReset
         });
-    }, [isDirty, saveMutation.isPending, handleSave, handleReset, onStateChange]);
+    }, [isDirty, isSaving, handleSave, handleReset, onStateChange]);
 
     if (isLoading) return <div className={styles.loadingCenter}><Loader2 className="animate-spin" /></div>;
     if (isError) return (
@@ -89,18 +97,17 @@ const PromptView: FC<{
                 />
             </div>
         </div>
-        {resetConfirmOpen ? (
-          <AppDialog
-            open
-            modalType="alert"
+        <Modal
+            isOpen={resetConfirmOpen}
             title="Сбросить промпт?"
-            onOpenChange={(open) => !open && !resetMutation.isPending && setResetConfirmOpen(false)}
-            actions={(
+            onClose={() => setResetConfirmOpen(false)}
+            beforeClose={() => !resetMutation.isPending}
+            footer={(
               <>
-                <Button appearance="secondary" onClick={() => setResetConfirmOpen(false)} disabled={resetMutation.isPending}>Отмена</Button>
+                <Button variant="secondary" onClick={() => setResetConfirmOpen(false)} disabled={resetMutation.isPending}>Отмена</Button>
                 <Button
-                  appearance="primary"
-                  disabled={resetMutation.isPending}
+                  variant="danger"
+                  loading={resetMutation.isPending}
                   onClick={() => resetMutation.mutate(undefined, { onSettled: () => setResetConfirmOpen(false) })}
                 >
                   {resetMutation.isPending ? 'Сбрасываем…' : 'Сбросить'}
@@ -109,8 +116,7 @@ const PromptView: FC<{
             )}
           >
             <p>Текущие изменения промпта будут удалены, а содержимое восстановится из исходной версии.</p>
-          </AppDialog>
-        ) : null}
+          </Modal>
       </>
     );
 };
@@ -287,11 +293,12 @@ const RunView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
                 <div className={styles.inputWrapper}>
                     <Textarea aria-label="Аргументы запуска агента" className={styles.runInput} value={input} onChange={e => setInput(e.target.value)} placeholder="Аргументы..." />
                     <Button
-                      appearance="primary"
+                      variant="primary"
                       className={styles.runButton}
                       onClick={handleRun}
                       disabled={testMutation.isPending}
                       aria-label="Запустить агента"
+                      iconOnly
                       icon={<Send size={16} />}
                     />
                 </div>
@@ -325,31 +332,26 @@ export const AgentDetails: FC<{ agent: AgentDefinition; onBack: () => void }> = 
         <div className={styles.container}>
             {viewMode === 'build' && (
                 <div className={styles.sidebar}>
-                    <TabList
+                    <Tabs
+                        id="agent-details-tabs"
                         className={styles.menuList}
-                        vertical
-                        selectedValue={activeTab}
-                        onTabSelect={(_, data) => setActiveTab(data.value as string)}
-                        aria-label="Раздел настройки агента"
-                    >
-                        {[
-                            { id: 'prompt', label: 'Промпт', icon: Sparkles, desc: 'Логика' },
-                            { id: 'stats', label: 'Статистика', icon: BarChart3, desc: 'Метрики' },
-                            { id: 'tools', label: 'Инструменты', icon: Wrench, desc: 'Функции' },
-                            { id: 'knowledge', label: 'Знания', icon: Book, desc: 'Контекст' }
-                        ].map(item => (
-                            <Tab key={item.id} value={item.id} className={`${styles.menuItem} ${activeTab === item.id ? styles.active : ''}`} icon={<item.icon className={styles.menuIcon} />}>
-                                <div style={{display:'flex', flexDirection:'column'}}>
-                                    <span>{item.label}</span>
-                                    <span style={{fontSize:'0.7rem', opacity:0.7}}>{item.desc}</span>
-                                </div>
-                            </Tab>
-                        ))}
-                    </TabList>
+                        activeTab={activeTab}
+                        onChange={setActiveTab}
+                        ariaLabel="Раздел настройки агента"
+                        tabs={DETAIL_TABS.map((tab) => ({
+                            ...tab,
+                            panelId: `agent-details-panel-${tab.id}`,
+                        }))}
+                    />
                 </div>
             )}
             <div className={styles.content}>
-                <div className={`${styles.scrollArea} customScrollbar`} style={{padding: viewMode === 'run' ? 0 : '1.5rem'}}>
+                <div
+                    id={viewMode === 'build' ? `agent-details-panel-${activeTab}` : undefined}
+                    role={viewMode === 'build' ? 'tabpanel' : undefined}
+                    aria-labelledby={viewMode === 'build' ? `agent-details-tabs-tab-${activeTab}-${DETAIL_TABS.findIndex((tab) => tab.id === activeTab)}` : undefined}
+                    className={`${styles.scrollArea} ${viewMode === 'run' ? styles.runScrollArea : styles.buildScrollArea} customScrollbar`}
+                >
                     {viewMode === 'run' ? (
                         <RunView agent={agent} />
                     ) : activeTab === 'prompt' ? (
