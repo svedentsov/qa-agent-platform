@@ -49,13 +49,11 @@ export const App: FC<AppProps> = ({
   const sendMessage = actions.sendMessage;
   const headerTitle = chatTitle?.trim() || 'Чат';
   const composerOverlayRef = useRef<HTMLDivElement>(null);
-  const composerHoverTargetRef = useRef<HTMLDivElement>(null);
   const scrollButtonLongPressTimerRef = useRef<number | null>(null);
   const scrollButtonLongPressDirectionRef = useRef<ChatScrollLongPressDirection | null>(null);
   const scrollButtonLongPressActivatedRef = useRef(false);
   const skipScrollButtonClickRef = useRef(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(128);
-  const [isComposerHovered, setIsComposerHovered] = useState(false);
   const [activeScrollButtonLongPress, setActiveScrollButtonLongPress] = useState<ChatScrollLongPressDirection | null>(null);
 
   const searchTerm = useChatSidebarStore(s => s.searchTerm);
@@ -119,42 +117,6 @@ export const App: FC<AppProps> = ({
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener('resize', updateComposerHeight);
-    };
-  }, []);
-
-  useEffect(() => {
-    const updateHoverState = (event: PointerEvent | MouseEvent) => {
-      const target = composerHoverTargetRef.current;
-
-      if (!target) {
-        setIsComposerHovered(false);
-      } else {
-        const composerElement = target.querySelector('[class*="inputWrapper"]') as HTMLElement | null;
-        const rect = (composerElement ?? target).getBoundingClientRect();
-        const isInside = event.clientX >= rect.left
-          && event.clientX <= rect.right
-          && event.clientY >= rect.top
-          && event.clientY <= rect.bottom;
-
-        setIsComposerHovered(previous => previous === isInside ? previous : isInside);
-      }
-
-    };
-
-    const resetHoverState = () => {
-      setIsComposerHovered(false);
-    };
-
-    window.addEventListener('pointermove', updateHoverState, { passive: true });
-    window.addEventListener('mousemove', updateHoverState, { passive: true });
-    window.addEventListener('pointerleave', resetHoverState);
-    window.addEventListener('mouseleave', resetHoverState);
-
-    return () => {
-      window.removeEventListener('pointermove', updateHoverState);
-      window.removeEventListener('mousemove', updateHoverState);
-      window.removeEventListener('pointerleave', resetHoverState);
-      window.removeEventListener('mouseleave', resetHoverState);
     };
   }, []);
 
@@ -323,9 +285,6 @@ export const App: FC<AppProps> = ({
             className={chatMessageContainerClass}
             ref={refs.containerRef}
             hideHorizontalScrollbar
-            hideVerticalScrollbar={isComposerHovered}
-            hideScrollbarsWhenIdle
-            verticalOverlayScope="self"
           >
             <div className={messagesWrapperClass}>
               {state.isLoading && (
@@ -433,10 +392,7 @@ export const App: FC<AppProps> = ({
                 </button>
               </div>
             )}
-            <div
-              ref={composerHoverTargetRef}
-              className={styles.chatInputHoverTarget}
-            >
+            <div className={styles.chatInputHoverTarget}>
               <ChatInput
                 key={sessionId}
                 onSendMessage={actions.sendMessage}

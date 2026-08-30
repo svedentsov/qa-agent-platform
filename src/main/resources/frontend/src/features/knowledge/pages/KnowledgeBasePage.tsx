@@ -300,7 +300,7 @@ export const KnowledgeBasePage: FC = () => {
                                     <SearchInput
                                         placeholder="Поиск по базе знаний..."
                                         value={searchTerm}
-                                        onChange={(e) => handleSearchChange(e.target.value)}
+                                        onChange={handleSearchChange}
                                     />
                                     <FilterButton
                                         tooltip={activeKnowledgeFilterCount > 0 ? `Фильтры: ${activeKnowledgeFilterCount}` : 'Фильтры'}

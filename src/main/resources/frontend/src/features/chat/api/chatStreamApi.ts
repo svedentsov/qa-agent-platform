@@ -10,6 +10,7 @@ import {
     assistantStreamEventMetadata,
     AssistantStreamProtocolError,
 } from './assistantStreamProtocol';
+import { CHAT_HISTORY_CONTEXT_LIMIT } from '../hooks/chatInputTypes';
 
 type BuildIdentityHeaders = (endpoint: string) => Record<string, string>;
 type ProcessSSEResponse = (
@@ -94,6 +95,7 @@ export const createChatStreamResponse = ({
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
+        .slice(-CHAT_HISTORY_CONTEXT_LIMIT)
         .map(m => ({type: m.type.toUpperCase(), content: m.text}));
 
     const endpoint = '/orchestrator/ask-stream';

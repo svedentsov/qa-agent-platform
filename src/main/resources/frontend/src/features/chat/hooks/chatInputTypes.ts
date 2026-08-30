@@ -1,6 +1,7 @@
 import type { PromptUsage } from '@/types';
 
-export const CHAT_QUERY_LIMIT = 4096;
+export const CHAT_QUERY_LIMIT = 65_536;
+export const CHAT_HISTORY_CONTEXT_LIMIT = 10;
 
 export type PromptInsertMode = 'insert' | 'replace' | 'send';
 export type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';

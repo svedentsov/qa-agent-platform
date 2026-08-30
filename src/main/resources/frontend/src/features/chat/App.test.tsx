@@ -175,28 +175,22 @@ describe('App chat scroll controls', () => {
     expect(controls?.querySelectorAll('button')).toHaveLength(2);
   });
 
-  it('keeps the vertical scrollbar visible while message actions are hovered', async () => {
+  it('uses the native vertical scrollbar without a custom overlay', async () => {
     render(<App sessionId="session-1" />);
 
     const scrollContainer = document.querySelector<HTMLElement>('[class*="chatMessageContainer"]');
-    const messageActions = document.querySelector<HTMLElement>('[data-chat-message-actions="true"]');
     expect(scrollContainer).not.toBeNull();
-    expect(messageActions).not.toBeNull();
-    if (!scrollContainer || !messageActions) throw new Error('Expected chat scroll container and message actions');
+    if (!scrollContainer) throw new Error('Expected chat scroll container');
 
     Object.defineProperty(scrollContainer, 'scrollHeight', { configurable: true, value: 1_000 });
     Object.defineProperty(scrollContainer, 'clientHeight', { configurable: true, value: 300 });
     fireEvent.scroll(scrollContainer);
 
     await waitFor(() => {
-      expect(document.querySelector('[class*="overlayVertical"]')).not.toBeNull();
+      expect(scrollContainer.getAttribute('data-native-vertical-scrollbar')).toBe('true');
     });
-
-    fireEvent.pointerMove(messageActions, { clientX: 20, clientY: 20 });
-
-    await waitFor(() => {
-      expect(document.querySelector('[class*="overlayVertical"]')).not.toBeNull();
-    });
+    expect(document.querySelector('[class*="overlayVertical"]')).toBeNull();
+    expect(document.querySelector('[data-orientation="vertical"]')).toBeNull();
   });
 
   it('keeps fallback controls available when turn markers are not measured yet', () => {
