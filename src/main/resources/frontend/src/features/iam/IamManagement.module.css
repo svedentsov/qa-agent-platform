@@ -1,197 +1,803 @@
-.page { display: flex; flex-direction: column; gap: 20px; width: 100%; min-width: 0; color: hsl(var(--foreground)); }
-.pageHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 18px; border-bottom: 1px solid hsl(var(--border)); }
-.pageHeader h1, .detailHeader h1 { margin: 2px 0 6px; font-size: clamp(1.45rem, 2vw, 1.85rem); line-height: 1.2; }
-.pageHeader p, .detailHeader p { margin: 0; color: hsl(var(--muted-foreground)); line-height: 1.5; }
-.eyebrow { color: hsl(var(--primary)) !important; font-size: .74rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
-
-.primaryButton, .secondaryButton, .dangerButton, .iconButton, .textButton, .backButton {
-  border-radius: var(--radius); min-height: 36px; padding: 8px 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  font: inherit; font-size: .86rem; font-weight: 650; cursor: pointer; transition: border-color .15s, background .15s, color .15s, opacity .15s;
+.page {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 20px;
+  color: hsl(var(--foreground));
 }
-.primaryButton { border: 1px solid hsl(var(--primary)); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
-.secondaryButton { border: 1px solid hsl(var(--border)); background: hsl(var(--background)); color: hsl(var(--foreground)); }
-.dangerButton { border: 1px solid hsl(var(--destructive)); background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground, 0 0% 100%)); }
-.iconButton { width: 38px; padding: 8px; border: 1px solid hsl(var(--border)); background: transparent; color: hsl(var(--muted-foreground)); }
-.textButton, .backButton { min-height: auto; padding: 4px 2px; border: 0; background: transparent; color: hsl(var(--primary)); }
-.backButton { align-self: flex-start; color: hsl(var(--muted-foreground)); }
-.primaryButton:hover, .dangerButton:hover { filter: brightness(.96); }
-.secondaryButton:hover, .iconButton:hover { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
-.primaryButton:disabled, .secondaryButton:disabled, .dangerButton:disabled, .iconButton:disabled { opacity: .5; cursor: not-allowed; }
 
-.toolbar, .matrixToolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.toolbar select, .matrixToolbar select, .matrixToolbar input, .field input, .field select, .field textarea, .reasonField input, .searchField {
-  border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .86rem;
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block-end: 18px;
+  border-bottom: 1px solid hsl(var(--border));
 }
-.toolbar select, .matrixToolbar select, .matrixToolbar input { min-height: 38px; padding: 8px 10px; }
-.searchField { display: flex; align-items: center; gap: 8px; min-width: min(320px, 100%); padding: 0 11px; }
-.searchField input { flex: 1; min-height: 36px; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
-.toolbar :focus-visible, .matrixToolbar :focus-visible, .field :focus-visible, .reasonField :focus-visible, button:focus-visible { outline: 2px solid hsl(var(--ring) / .55); outline-offset: 2px; }
 
-.tableWrap { width: 100%; overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--card)); }
-.table { width: 100%; min-width: 930px; border-collapse: collapse; font-size: .84rem; }
-.table th { padding: 11px 14px; text-align: left; color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / .35); font-size: .73rem; letter-spacing: .04em; text-transform: uppercase; }
-.table td { padding: 13px 14px; vertical-align: middle; border-top: 1px solid hsl(var(--border)); }
-.table tbody tr:hover { background: hsl(var(--accent) / .35); }
-.userLink { display: flex; align-items: center; gap: 10px; min-width: 270px; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
-.userLink span:last-child { display: grid; gap: 3px; }
-.userLink small, .blockHint { color: hsl(var(--muted-foreground)); font-size: .76rem; font-weight: 400; }
-.blockHint { display: block; margin-top: 3px; white-space: nowrap; }
-.avatar, .largeAvatar { display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; color: hsl(var(--primary)); background: hsl(var(--primary) / .13); font-weight: 750; }
-.avatar { width: 36px; height: 36px; font-size: .73rem; }
-.largeAvatar { width: 64px; height: 64px; font-size: 1rem; }
-.chips, .sourceChips { display: flex; gap: 5px; flex-wrap: wrap; }
-.chips span, .sourceChips, .directChip, .systemBadge, .lockedBadge, .selfBadge, .countBadge, .roleBadges em {
-  border: 1px solid hsl(var(--border)); border-radius: 999px; padding: 3px 7px; background: hsl(var(--muted) / .45); color: hsl(var(--muted-foreground)); font-size: .68rem; font-style: normal; font-weight: 650;
+.pageHeader h1 {
+  margin: 2px 0 6px;
+  font-size: clamp(1.45rem, 2vw, 1.85rem);
+  line-height: 1.2;
 }
-.statusBadge { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 8px; font-size: .7rem; font-weight: 700; }
-.statusACTIVE { color: hsl(145 65% 28%); background: hsl(145 70% 45% / .14); }
-.statusDISABLED { color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); }
-.statusLOCKED { color: hsl(24 75% 35%); background: hsl(35 90% 50% / .16); }
-.inlineWarning { display: block; margin-top: 5px; color: hsl(30 80% 38%); font-size: .68rem; }
-.pagination { display: flex; justify-content: space-between; align-items: center; gap: 14px; color: hsl(var(--muted-foreground)); font-size: .8rem; }
-.pagination > div { display: flex; align-items: center; gap: 10px; }
 
-.loadingState, .emptyState, .errorPanel, .stateCard { min-height: 190px; border: 1px dashed hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 24px; text-align: center; color: hsl(var(--muted-foreground)); }
-.emptyState h2, .emptyState h3, .stateCard h1 { margin: 0; color: hsl(var(--foreground)); }
-.emptyState p, .stateCard p { margin: 0 0 8px; }
-.errorPanel { border-style: solid; border-color: hsl(var(--destructive) / .35); color: hsl(var(--destructive)); }
-.errorPanel span { color: hsl(var(--muted-foreground)); }
-.inlineError, .liveRegion { min-height: 0; font-size: .82rem; }
-.liveRegion:not(:empty) { padding: 10px 12px; border: 1px solid hsl(145 60% 40% / .3); border-radius: var(--radius); color: hsl(145 55% 30%); background: hsl(145 65% 45% / .1); }
-.inlineError { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid hsl(var(--destructive) / .35); border-radius: var(--radius); color: hsl(var(--destructive)); background: hsl(var(--destructive) / .07); }
-.inlineError button { border: 0; background: transparent; color: inherit; display: inline-flex; gap: 5px; cursor: pointer; }
+.pageHeader p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}
 
-.detailHeader { display: flex; align-items: center; gap: 14px; }
-.userDetailsPage { box-sizing: border-box; min-height: 100%; gap: 0; padding: 0; }
-.userDetailsBody { display: flex; min-width: 0; flex-direction: column; gap: 24px; padding: 12px 24px 24px; }
-.userDetailsPage .tabs { border-bottom: 0; }
-.accessPage { box-sizing: border-box; min-height: 100%; gap: 0; padding: 0; }
-.accessBody { display: flex; min-width: 0; flex-direction: column; gap: 24px; padding: 12px 24px 24px; }
-.accessPage .accessFilters { padding: 0; border-bottom: 0; }
-.accessPage .roleEditor { gap: 20px; }
-.titleLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.selfBadge { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .35); background: hsl(var(--primary) / .08); }
-.tabs { overflow-x: auto; border-bottom: 1px solid var(--colorNeutralStroke2); }
-.tabs > :global(.fui-TabList) { min-width: max-content; }
+.eyebrow {
+  color: hsl(var(--interactive-foreground));
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
 
-.panel, .roleEditor { display: flex; flex-direction: column; gap: 18px; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--card)); }
-.panelHeading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-.panelHeading h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: 1.08rem; }
-.panelHeading p { margin: 0; color: hsl(var(--muted-foreground)); font-size: .82rem; line-height: 1.45; }
-.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
-.field, .reasonField { width: 100%; }
-.field :global(.fui-Input), .field :global(.fui-Select), .field :global(.fui-Textarea), .reasonField :global(.fui-Input) { width: 100%; }
-.field :global(.fui-Textarea) textarea { min-height: 82px; }
-.hint { color: var(--colorNeutralForeground3); font-size: var(--fontSizeBase200); font-weight: 400; line-height: 1.45; }
-.optional { color: hsl(var(--muted-foreground)); font-weight: 400; }
-.metadataGrid, .secretDetails { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.metadataGrid div, .secretDetails div { padding: 11px; border-radius: var(--radius); background: hsl(var(--muted) / .35); }
-.metadataGrid dt, .secretDetails dt { color: hsl(var(--muted-foreground)); font-size: .7rem; }
-.metadataGrid dd, .secretDetails dd { margin: 4px 0 0; font-size: .84rem; font-weight: 600; overflow-wrap: anywhere; }
-.saveBar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: end; gap: 10px; padding: 12px; margin: 0 -8px -8px; border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--background) / .96); box-shadow: 0 -6px 20px rgb(0 0 0 / .06); backdrop-filter: blur(8px); }
-.reasonField { flex: 1; min-width: 190px; }
+.primaryButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid hsl(var(--primary));
+  border-radius: var(--radius);
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, color .15s, opacity .15s;
+}
 
-.subsection { display: grid; gap: 11px; }
-.subsection h3 { margin: 0; font-size: .94rem; }
-.roleChoiceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.choiceCard { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 12px; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); }
-.choiceChecked { border-color: hsl(var(--primary) / .5); background: hsl(var(--primary) / .05); }
-.choiceBody { display: grid; gap: 3px; }
-.choiceCard code, .permissionTitle code, .roleEditor code, .roleList code { font-size: .68rem; color: hsl(var(--muted-foreground)); }
-.choiceCard small { color: hsl(var(--muted-foreground)); font-size: .72rem; }
-.permissionGroups { display: grid; gap: 12px; }
-.permissionGroup { min-width: 0; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); overflow: hidden; background: var(--colorNeutralBackground1); }
-.permissionGroup :global(.fui-AccordionHeader__button) { background: var(--colorNeutralBackground2); }
-.permissionGroupHeader { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.categoryAction { padding: 8px 0 12px; border-bottom: 1px solid var(--colorNeutralStroke2); }
-.permissionRows { display: grid; }
-.permissionRow { display: grid; gap: 4px; padding: 12px 4px; border-top: 1px solid var(--colorNeutralStroke2); }
-.permissionRow:first-child { border-top: 0; }
-.permissionRow:hover { background: var(--colorNeutralBackground1Hover); }
-.permissionRow > :global(.fui-Checkbox) { align-items: flex-start; }
-.permissionBody { min-width: 0; display: grid; gap: 4px; }
-.permissionTitle { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.permissionRow > :global(.fui-Text) { padding-left: 28px; color: var(--colorNeutralForeground3); }
-.permissionDependencies { margin-left: 28px; color: var(--colorNeutralForeground2); font-size: var(--fontSizeBase200); }
-.permissionDependencies summary { cursor: pointer; color: var(--colorBrandForeground1); }
-.permissionDependencies ul { margin: 6px 0 0; padding-left: 18px; }
-.riskBadge { border-radius: 999px; padding: 2px 6px; font-size: .6rem; font-weight: 750; }
-.riskLOW { color: hsl(145 60% 29%); background: hsl(145 65% 45% / .13); }
-.riskMEDIUM { color: hsl(42 80% 30%); background: hsl(44 85% 50% / .14); }
-.riskHIGH { color: hsl(24 78% 36%); background: hsl(25 90% 52% / .14); }
-.riskCRITICAL { color: hsl(var(--destructive)); background: hsl(var(--destructive) / .12); }
-.directChip { justify-self: start; color: hsl(var(--primary)); border-color: hsl(var(--primary) / .3); background: hsl(var(--primary) / .07); }
-.sourceChips { justify-self: start; }
-.effectivePermissionList { display: grid; gap: 5px; padding: 2px 0; margin: 0; list-style: none; }
-.effectivePermissionList li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 9px; border-radius: var(--borderRadiusSmall); background: var(--colorNeutralBackground2); }
-.effectivePermissionList li span { color: var(--colorNeutralForeground3); text-align: right; }
+.primaryButton:hover {
+  filter: brightness(.96);
+}
 
-.securityActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.securityActions article { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 15px; border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
-.securityActions h3 { margin: 0 0 4px; font-size: .92rem; }
-.securityActions p { margin: 0; color: hsl(var(--muted-foreground)); font-size: .76rem; line-height: 1.45; }
-.securityActions .field { width: 100%; }
-.warningBox, .infoBox { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid hsl(35 85% 48% / .35); border-radius: var(--radius); color: hsl(30 80% 34%); background: hsl(38 90% 50% / .09); }
-.warningBox strong, .infoBox strong { font-size: .84rem; }
-.warningBox p, .infoBox p { margin: 3px 0 0; color: hsl(var(--muted-foreground)); font-size: .75rem; line-height: 1.45; }
-.infoBox { border-color: hsl(var(--primary) / .3); color: hsl(var(--primary)); background: hsl(var(--primary) / .07); }
+.primaryButton:disabled {
+  border-color: hsl(var(--disabled-border));
+  color: hsl(var(--disabled-foreground));
+  background: hsl(var(--disabled-background));
+  cursor: not-allowed;
+}
 
-.rolesLayout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
-.roleList { position: sticky; top: 0; min-width: 0; }
-.desktopRoleTabs > :global(.fui-TabList) { width: 100%; gap: 8px; }
-.roleTab { width: 100%; min-height: 76px; height: auto; justify-content: flex-start; padding: 10px 12px; border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusMedium); background: var(--colorNeutralBackground1); }
-.roleTab[aria-selected="true"] { border-color: var(--colorBrandStroke1); background: var(--colorBrandBackground2); }
-.roleTabContent { width: 100%; min-width: 0; display: grid; gap: 5px; text-align: left; white-space: normal; }
-.roleTabTitle { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.roleTabContent > :global(.fui-Text) { color: var(--colorNeutralForeground3); }
-.mobileRoleSelect { display: none; width: 100%; }
-.roleBadges { display: flex; gap: 4px; flex-wrap: wrap; }
-.roleEditor { min-width: 0; }
-.summaryCount { display: grid; text-align: right; }
-.summaryCount strong { font-size: 1.25rem; }
-.summaryCount span { color: hsl(var(--muted-foreground)); font-size: .68rem; }
-.matrixToolbar input { flex: 1; min-width: 180px; }
-.lockedBadge { color: hsl(var(--primary)); }
+.toolbar {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 
-.modalForm, .secretDialog, .passwordForm, .profileForm { display: grid; gap: 14px; }
-.modalForm > p, .formIntro { margin: 0; color: hsl(var(--muted-foreground)); font-size: .82rem; line-height: 1.5; }
-.modalActions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
-.errorText { min-height: 18px; color: hsl(var(--destructive)); font-size: .78rem; }
-.secretDetails { grid-template-columns: 1fr; }
-.secretValue { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px; padding: 12px; border: 1px solid hsl(var(--primary) / .35); border-radius: var(--radius); background: hsl(var(--primary) / .06); }
-.secretValue code { overflow-wrap: anywhere; user-select: all; font-size: .92rem; }
-.secretValue button { border: 0; background: transparent; color: hsl(var(--primary)); cursor: pointer; }
-.diffGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.diffGrid > div { padding: 11px; border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
-.diffGrid h3 { margin: 0 0 8px; font-size: .82rem; }
-.diffGrid ul { margin: 0; padding-left: 18px; }
-.diffGrid p { color: hsl(var(--muted-foreground)); font-size: .75rem; }
-.confirmCheck { display: flex; align-items: flex-start; gap: 8px; font-size: .82rem; font-weight: 600; }
-.passwordForm { max-width: 620px; }
-.profileForm { max-width: 620px; margin-bottom: 16px; }
-.successText { min-height: 18px; color: hsl(var(--success, 142 70% 35%)); font-size: .78rem; }
-.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.toolbar > * {
+  min-width: min(190px, 100%);
+}
+
+.toolbar > :last-child {
+  min-width: auto;
+  margin-inline-start: auto;
+}
+
+.accessFilters {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.toolbar :focus-visible,
+.field :focus-visible,
+.reasonField :focus-visible,
+.roleTab:focus-visible,
+.permissionGroupSummary:focus-visible,
+button:focus-visible {
+  outline: var(--focus-ring-width) solid hsl(var(--focus-ring));
+  outline-offset: var(--focus-ring-offset);
+}
+
+.userDetailsPage,
+.accessPage {
+  box-sizing: border-box;
+  min-height: 100%;
+  gap: 0;
+  padding: 0;
+}
+
+.userDetailsBody,
+.accessBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+  padding: 12px 24px 24px;
+}
+
+.tabs {
+  overflow-x: auto;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.panel,
+.roleEditor {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.panelHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panelHeading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 5px;
+  font-size: 1.08rem;
+}
+
+.panelHeading p {
+  max-width: 72ch;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.field,
+.reasonField {
+  width: 100%;
+  min-width: 0;
+}
+
+.field textarea {
+  min-height: 82px;
+}
+
+.hint {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.5;
+}
+
+.metadataGrid,
+.secretDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.metadataGrid div,
+.secretDetails div {
+  min-width: 0;
+  padding: 11px;
+  border-radius: var(--radius);
+  background: hsl(var(--surface-subtle));
+}
+
+.metadataGrid dt,
+.secretDetails dt {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.metadataGrid dd,
+.secretDetails dd {
+  margin: 4px 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  margin: 0 -8px -8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--surface-elevated));
+  box-shadow: var(--shadow-sm);
+}
+
+.reasonField {
+  flex: 1;
+  min-width: 190px;
+}
+
+.subsection {
+  display: grid;
+  gap: 11px;
+}
+
+.subsection h3 {
+  margin: 0;
+  font-size: .94rem;
+}
+
+.roleChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.choiceCard {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.choiceChecked {
+  border-color: hsl(var(--primary) / .5);
+  background: hsl(var(--primary) / .05);
+}
+
+.choiceBody {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.choiceCard code,
+.permissionTitle code,
+.roleEditor code,
+.roleList code {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.choiceCard small {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.permissionGroups {
+  display: grid;
+  gap: 12px;
+}
+
+.permissionGroup {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+fieldset.permissionGroup {
+  padding: 12px;
+}
+
+.permissionGroup legend {
+  padding-inline: 6px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.permissionGroupSummary {
+  padding: 12px;
+  background: hsl(var(--surface-subtle));
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.permissionGroupBody {
+  padding: 0 12px 12px;
+}
+
+.permissionGroupHeader {
+  display: inline-flex;
+  width: calc(100% - 18px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.permissionGroupHeader small {
+  color: hsl(var(--muted-foreground));
+  font-weight: var(--font-weight-normal);
+}
+
+.categoryAction {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.permissionRows {
+  display: grid;
+}
+
+.permissionRow {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding: 12px 4px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.permissionRow:first-child {
+  border-top: 0;
+}
+
+.permissionRow:hover {
+  background: hsl(var(--accent) / .55);
+}
+
+.permissionRow > small {
+  padding-inline-start: 28px;
+  color: hsl(var(--muted-foreground));
+}
+
+.permissionBody {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.permissionBody > small {
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}
+
+.permissionTitle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.permissionDependencies {
+  margin-inline-start: 28px;
+  color: hsl(var(--foreground-subtle));
+  font-size: var(--font-size-xs);
+}
+
+.permissionDependencies summary,
+.effectiveDetails summary {
+  color: hsl(var(--interactive-foreground));
+  cursor: pointer;
+}
+
+.permissionDependencies ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+
+.riskBadge,
+.directChip,
+.sourceChips,
+.systemBadge,
+.countBadge,
+.roleBadges em {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  padding: 3px 7px;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  font-size: var(--font-size-xs);
+  font-style: normal;
+  font-weight: var(--font-weight-semibold);
+}
+
+.riskBadge {
+  color: hsl(var(--warning));
+  border-color: hsl(var(--warning-border));
+  background: hsl(var(--warning-muted));
+}
+
+.directChip {
+  color: hsl(var(--interactive-foreground));
+  border-color: hsl(var(--info-border));
+  background: hsl(var(--info-muted));
+}
+
+.effectivePermissionList,
+.effectiveDetails ul {
+  display: grid;
+  gap: 5px;
+  padding: 2px 0;
+  margin: 0;
+  list-style: none;
+}
+
+.effectivePermissionList li,
+.effectiveDetails li {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border-radius: var(--radius);
+  background: hsl(var(--surface-subtle));
+  overflow-wrap: anywhere;
+}
+
+.effectivePermissionList li span,
+.effectiveDetails li span {
+  color: hsl(var(--muted-foreground));
+  text-align: end;
+}
+
+.effectiveDetails {
+  padding-block: 4px;
+}
+
+.securityActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.securityActions article {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.securityActions h3 {
+  margin: 0 0 4px;
+  font-size: .92rem;
+}
+
+.securityActions p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.securityActions .field {
+  width: 100%;
+}
+
+.warningBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid hsl(var(--warning-border));
+  border-radius: var(--radius);
+  color: hsl(var(--warning));
+  background: hsl(var(--warning-muted));
+}
+
+.warningBox strong {
+  font-size: var(--font-size-sm);
+}
+
+.warningBox p {
+  margin: 3px 0 0;
+  color: hsl(var(--foreground-subtle));
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.rolesLayout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.roleList {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+
+.desktopRoleTabs {
+  display: grid;
+  gap: 8px;
+}
+
+.roleTab {
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  height: auto;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.roleTab:hover {
+  background: hsl(var(--accent));
+}
+
+.roleTab[aria-selected="true"] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / .08);
+}
+
+.roleTabContent {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 5px;
+  white-space: normal;
+}
+
+.roleTabContent > small {
+  color: hsl(var(--muted-foreground));
+  overflow-wrap: anywhere;
+}
+
+.roleTabTitle {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobileRoleSelect {
+  display: none;
+  width: 100%;
+}
+
+.roleBadges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.summaryCount {
+  display: grid;
+  flex: 0 0 auto;
+  text-align: end;
+}
+
+.summaryCount strong {
+  font-size: 1.25rem;
+}
+
+.summaryCount span {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.modalForm,
+.secretDialog,
+.passwordForm,
+.profileForm {
+  display: grid;
+  gap: 14px;
+}
+
+.secretDetails {
+  grid-template-columns: 1fr;
+}
+
+.secretValue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid hsl(var(--info-border));
+  border-radius: var(--radius);
+  background: hsl(var(--info-muted));
+}
+
+.secretValue code {
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-size: .92rem;
+}
+
+.secretValue button {
+  border: 0;
+  color: hsl(var(--interactive-foreground));
+  background: transparent;
+  cursor: pointer;
+}
+
+.diffGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.diffGrid > div {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.diffGrid h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-size-sm);
+}
+
+.diffGrid ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.diffGrid p {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+}
+
+.errorText,
+.successText {
+  min-height: 18px;
+  font-size: var(--font-size-xs);
+}
+
+.errorText {
+  color: hsl(var(--destructive));
+}
+
+.successText {
+  color: hsl(var(--success));
+}
+
+.stateCard {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 24px;
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius);
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+
+.stateCard h1 {
+  margin: 0;
+  color: hsl(var(--foreground));
+}
+
+.stateCard p {
+  margin: 0 0 8px;
+}
 
 @media (max-width: 980px) {
-  .rolesLayout { grid-template-columns: 1fr; }
-  .roleList { position: static; }
-  .securityActions { grid-template-columns: 1fr; }
+  .rolesLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .roleList {
+    position: static;
+  }
+
+  .securityActions {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
-  .userDetailsPage { gap: 0; padding: 0; }
-  .userDetailsBody { gap: 16px; padding: 8px 16px 20px; }
-  .accessPage { gap: 0; padding: 0; }
-  .accessBody { gap: 16px; padding: 8px 16px 20px; }
-  .pageHeader, .panelHeading, .pagination { align-items: stretch; flex-direction: column; }
-  .toolbar { align-items: stretch; }
-  .toolbar > *, .toolbar select, .searchField { width: 100%; }
-  .formGrid, .metadataGrid, .roleChoiceGrid, .diffGrid { grid-template-columns: 1fr; }
-  .saveBar { flex-wrap: wrap; }
-  .saveBar .reasonField { flex-basis: 100%; }
-  .rolesLayout { display: block; }
-  .roleList { margin-bottom: 12px; }
-  .desktopRoleTabs { display: none; }
-  .mobileRoleSelect { display: inline-flex; }
-  .detailHeader { align-items: flex-start; }
+  .userDetailsBody,
+  .accessBody {
+    gap: 16px;
+    padding: 8px 16px 20px;
+  }
+
+  .pageHeader,
+  .panelHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar {
+    align-items: stretch;
+  }
+
+  .toolbar > *,
+  .toolbar > :last-child {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .formGrid,
+  .metadataGrid,
+  .roleChoiceGrid,
+  .diffGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .saveBar {
+    flex-wrap: wrap;
+  }
+
+  .saveBar .reasonField {
+    flex-basis: 100%;
+  }
+
+  .rolesLayout {
+    display: block;
+  }
+
+  .roleList {
+    margin-block-end: 12px;
+  }
+
+  .desktopRoleTabs {
+    display: none;
+  }
+
+  .mobileRoleSelect {
+    display: inline-flex;
+  }
+
+  .roleTab,
+  .permissionGroupSummary {
+    min-height: var(--control-touch-size);
+  }
+
+  .effectivePermissionList li,
+  .effectiveDetails li {
+    flex-direction: column;
+  }
+
+  .effectivePermissionList li span,
+  .effectiveDetails li span {
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryButton {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .primaryButton,
+  .choiceChecked,
+  .roleTab[aria-selected="true"],
+  .warningBox {
+    border-color: CanvasText;
+  }
 }

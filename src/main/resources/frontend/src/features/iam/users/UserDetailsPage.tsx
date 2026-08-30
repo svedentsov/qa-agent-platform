@@ -1,33 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Badge,
   Button,
   Checkbox,
   Field,
+  FeedbackBanner,
   Input,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
+  Modal,
+  PageState,
   Select,
-  Tab,
-  TabList,
-} from '@fluentui/react-components';
+  Tabs,
+} from '../../../components';
+import { PageHeader } from '../../../components/containers';
 import {
-  ArrowLeft20Regular,
-  ArrowSync20Regular,
-  Save20Regular,
-} from '@fluentui/react-icons';
-import {
+  ArrowLeft,
   KeyRound,
   LockKeyhole,
+  RefreshCw,
+  Save,
   Shield,
   ShieldAlert,
   UserRound,
 } from 'lucide-react';
-import { AppDialog } from '../../../components/fluent/AppDialog';
-import { AppPageHeader } from '../../../components/fluent/AppPageHeader';
-import { AppPageState } from '../../../components/fluent/AppPageState';
-import { AppStatusBadge } from '../../../components/fluent/AppStatusBadge';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
 import { useAuthStore } from '../../../state/useUserStore';
@@ -234,7 +229,7 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
   const backToUsersAction = (
     <Button
       appearance="transparent"
-      icon={<ArrowLeft20Regular />}
+      icon={<ArrowLeft aria-hidden="true" />}
       onClick={() => navigate('/users')}
     >
       Пользователи
@@ -244,9 +239,9 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
   if (userQuery.isLoading) {
     return (
       <div className={`${styles.page} ${styles.userDetailsPage}`}>
-        <AppPageHeader title="Карточка пользователя" actions={backToUsersAction} />
+        <PageHeader title="Карточка пользователя" actions={backToUsersAction} sticky={false} />
         <div className={styles.userDetailsBody}>
-          <AppPageState kind="loading" title="Загружаем карточку пользователя…" />
+          <PageState kind="loading" title="Загружаем карточку пользователя…" />
         </div>
       </div>
     );
@@ -254,14 +249,13 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
   if (userQuery.isError || !user) {
     return (
       <div className={`${styles.page} ${styles.userDetailsPage}`}>
-        <AppPageHeader title="Карточка пользователя" actions={backToUsersAction} />
+        <PageHeader title="Карточка пользователя" actions={backToUsersAction} sticky={false} />
         <div className={styles.userDetailsBody}>
-          <AppPageState
+          <PageState
             kind="error"
             title="Карточка пользователя недоступна"
             description={errorMessage(userQuery.error)}
-            actionLabel="К списку пользователей"
-            onAction={() => navigate('/users')}
+            primaryAction={{ label: 'К списку пользователей', onClick: () => navigate('/users') }}
           />
         </div>
       </div>
@@ -276,49 +270,60 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
 
   return (
     <div className={`${styles.page} ${styles.userDetailsPage}`}>
-      <AppPageHeader
+      <PageHeader
         title={user.displayName}
-        description={`${user.username}${user.email ? ` · ${user.email}` : ''}`}
-        actions={(
+        subtitle={`${user.username}${user.email ? ` · ${user.email}` : ''}`}
+        sticky={false}
+        badges={(
           <>
-            <AppStatusBadge tone={user.status === 'ACTIVE' ? 'success' : user.status === 'LOCKED' ? 'danger' : 'warning'}>
+            <Badge variant={user.status === 'ACTIVE' ? 'success' : user.status === 'LOCKED' ? 'danger' : 'warning'}>
               {STATUS_LABELS[user.status]}
-            </AppStatusBadge>
-            {isSelf && <AppStatusBadge tone="brand">Это вы</AppStatusBadge>}
-            {backToUsersAction}
+            </Badge>
+            {isSelf && <Badge variant="primary">Это вы</Badge>}
           </>
+        )}
+        actions={(
+          backToUsersAction
         )}
       />
 
       <div className={styles.userDetailsBody}>
-        <nav className={styles.tabs} aria-label="Разделы карточки пользователя">
-          <TabList
-            selectedValue={tab}
-            onTabSelect={(_, data) => setTab(data.value as DetailTab)}
-            aria-label="Разделы карточки пользователя"
-          >
-            <Tab value="profile" icon={<UserRound size={17} />}>Профиль</Tab>
-            <Tab value="access" icon={<Shield size={17} />}>Доступ</Tab>
-            <Tab value="security" icon={<LockKeyhole size={17} />}>Безопасность</Tab>
-          </TabList>
-        </nav>
+        <Tabs
+          id="user-details-tabs"
+          className={styles.tabs}
+          ariaLabel="Разделы карточки пользователя"
+          activeTab={tab}
+          onChange={(next) => setTab(next as DetailTab)}
+          tabs={[
+            { id: 'profile', label: 'Профиль', icon: <UserRound size={17} />, panelId: 'user-profile-panel' },
+            { id: 'access', label: 'Доступ', icon: <Shield size={17} />, panelId: 'user-access-panel' },
+            { id: 'security', label: 'Безопасность', icon: <LockKeyhole size={17} />, panelId: 'user-security-panel' },
+          ]}
+        />
 
-      <div className={styles.liveRegion} aria-live="polite">{message}</div>
+      {message && <FeedbackBanner tone="success" title="Операция выполнена" body={message} />}
       {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-          {error.includes('другом окне') && (
-            <MessageBarActions>
-              <Button appearance="transparent" icon={<ArrowSync20Regular />} onClick={() => userQuery.refetch()}>
+        <FeedbackBanner
+          tone="error"
+          title="Не удалось выполнить операцию"
+          body={error}
+          actions={error.includes('другом окне')
+            ? (
+              <Button appearance="transparent" icon={<RefreshCw aria-hidden="true" />} onClick={() => userQuery.refetch()}>
                 Перезагрузить
               </Button>
-            </MessageBarActions>
-          )}
-        </MessageBar>
+            )
+            : undefined}
+        />
       )}
 
       {tab === 'profile' && (
-        <section className={styles.panel} aria-labelledby="profile-heading">
+        <section
+          id="user-profile-panel"
+          className={styles.panel}
+          role="tabpanel"
+          aria-labelledby="user-details-tabs-tab-profile-0"
+        >
           <div className={styles.panelHeading}><div><h2 id="profile-heading">Профиль</h2><p>Основные данные и состояние учетной записи.</p></div></div>
           <div className={styles.formGrid}>
             <Field className={styles.field} label="Имя">
@@ -331,9 +336,16 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
               <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={!canManage} maxLength={320} />
             </Field>
             <Field className={styles.field} label="Статус" hint={isSelf ? 'Собственную учетную запись нельзя отключить.' : undefined}>
-              <Select value={status} onChange={(event) => setStatus(event.target.value as IamUserStatus)} disabled={!canManage || isSelf}>
-                <option value="ACTIVE">Активен</option><option value="DISABLED">Отключён</option><option value="LOCKED">Заблокирован</option>
-              </Select>
+              <Select
+                value={status}
+                onChange={(event) => setStatus(event.target.value as IamUserStatus)}
+                disabled={!canManage || isSelf}
+                options={[
+                  { value: 'ACTIVE', label: 'Активен' },
+                  { value: 'DISABLED', label: 'Отключён' },
+                  { value: 'LOCKED', label: 'Заблокирован' },
+                ]}
+              />
             </Field>
           </div>
           <dl className={styles.metadataGrid}>
@@ -352,7 +364,7 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
               }}>Отменить</Button>
               <Button
                 appearance="primary"
-                icon={<Save20Regular />}
+                icon={<Save aria-hidden="true" />}
                 disabled={submitting}
                 onClick={() => status !== 'ACTIVE' && user.status === 'ACTIVE' ? setDeactivationOpen(true) : void saveProfile()}
               >
@@ -364,7 +376,22 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
       )}
 
       {tab === 'access' && (
-        <AccessPanel
+        <div
+          id="user-access-panel"
+          role="tabpanel"
+          aria-labelledby="user-details-tabs-tab-access-1"
+        >
+        {rolesQuery.isLoading || permissionsQuery.isLoading ? (
+          <PageState kind="loading" variant="compact" title="Загружаем роли и права…" />
+        ) : rolesQuery.isError || permissionsQuery.isError ? (
+          <PageState
+            kind="error"
+            variant="compact"
+            title="Не удалось загрузить настройки доступа"
+            description={errorMessage(rolesQuery.error ?? permissionsQuery.error)}
+            onRetry={() => { void rolesQuery.refetch(); void permissionsQuery.refetch(); }}
+          />
+        ) : <AccessPanel
           user={user}
           roles={rolesQuery.data ?? []}
           catalog={permissionsQuery.data ?? []}
@@ -385,10 +412,17 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
           }}
           onSave={() => void saveAccess(false)}
         />
+        }
+        </div>
       )}
 
       {tab === 'security' && (
-        <section className={styles.panel} aria-labelledby="security-heading">
+        <section
+          id="user-security-panel"
+          className={styles.panel}
+          role="tabpanel"
+          aria-labelledby="user-details-tabs-tab-security-2"
+        >
           <div className={styles.panelHeading}><div><h2 id="security-heading">Безопасность</h2><p>Пароль и активные серверные сессии.</p></div></div>
           {user.mustChangePassword && <div className={styles.warningBox}><ShieldAlert size={20} /><div><strong>Ожидается смена пароля</strong><p>Пользователь находится в ограниченной сессии либо ещё не вошёл.</p></div></div>}
           <div className={styles.securityActions}>
@@ -435,13 +469,13 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
       </div>
 
       {deactivationOpen ? (
-      <AppDialog
-        open
-        onOpenChange={(open) => !open && !submitting && setDeactivationOpen(false)}
+      <Modal
+        isOpen
+        onClose={() => { if (!submitting) setDeactivationOpen(false); }}
         title={`Отключить ${user.displayName}?`}
-        width={520}
-        modalType="alert"
-        actions={(
+        maxWidth="520px"
+        beforeClose={() => !submitting}
+        footer={(
           <>
             <Button appearance="secondary" onClick={() => setDeactivationOpen(false)} disabled={submitting}>Отмена</Button>
             <Button appearance="primary" disabled={!profileReason.trim() || submitting} onClick={() => void saveProfile()}>
@@ -456,17 +490,17 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
             <Input value={profileReason} onChange={(event) => setProfileReason(event.target.value)} maxLength={500} required />
           </Field>
         </div>
-      </AppDialog>
+      </Modal>
       ) : null}
 
       {adminConfirmationOpen ? (
-      <AppDialog
-        open
-        onOpenChange={(open) => !open && !submitting && setAdminConfirmationOpen(false)}
+      <Modal
+        isOpen
+        onClose={() => { if (!submitting) setAdminConfirmationOpen(false); }}
         title="Изменить роль ADMIN?"
-        width={540}
-        modalType="alert"
-        actions={(
+        maxWidth="540px"
+        beforeClose={() => !submitting}
+        footer={(
           <>
             <Button appearance="secondary" onClick={() => setAdminConfirmationOpen(false)} disabled={submitting}>Отмена</Button>
             <Button appearance="primary" onClick={() => void saveAccess(true)} disabled={submitting}>
@@ -478,7 +512,7 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
         <div className={styles.modalForm}>
           <div className={styles.warningBox}><ShieldAlert size={20} /><div><strong>Критичное изменение доступа</strong><p>Роль ADMIN даёт полный human-доступ и управление IAM. Текущие сессии пользователя будут завершены.</p></div></div>
         </div>
-      </AppDialog>
+      </Modal>
       ) : null}
 
       <ReauthenticateDialog
@@ -565,9 +599,9 @@ const AccessPanel = ({
                   checked={checked}
                   disabled={!canManage || selfAdminRemoval}
                   aria-label={`Роль ${role.name} ${role.code}`}
-                  onChange={(_, data) => {
+                  onChange={(event) => {
                   const next = new Set(selectedRoleIds);
-                  if (data.checked === true) next.add(role.id); else next.delete(role.id);
+                  if (event.target.checked) next.add(role.id); else next.delete(role.id);
                   onRolesChange(next);
                   }}
                 />
@@ -598,10 +632,16 @@ const AccessPanel = ({
                       checked={direct || inherited}
                       disabled={!canManage || inherited}
                       aria-label={`Индивидуальное право ${permission.name} ${permission.code}`}
-                      onChange={(_, data) => toggleDirect(permission, data.checked === true)}
+                      onChange={(event) => toggleDirect(permission, event.target.checked)}
                     />
                     <span className={styles.permissionBody}>
-                      <span className={styles.permissionTitle}><strong>{permission.name}</strong><code>{permission.code}</code><span className={`${styles.riskBadge} ${styles[`risk${permission.riskLevel}`]}`}>{permission.riskLevel}</span></span>
+                      <span className={styles.permissionTitle}>
+                        <strong>{permission.name}</strong>
+                        <code>{permission.code}</code>
+                        <Badge variant={permission.riskLevel === 'LOW' ? 'success' : permission.riskLevel === 'CRITICAL' ? 'danger' : 'warning'}>
+                          {permission.riskLevel}
+                        </Badge>
+                      </span>
                       <small>{permission.description}</small>
                       {permission.dependencies.length > 0 && <small>Требует: {permission.dependencies.join(', ')}</small>}
                       {inherited && <span className={styles.sourceChips}>Через {inheritedSources.map((source) => source.sourceCode || source.source).join(', ')}</span>}
@@ -630,7 +670,7 @@ const AccessPanel = ({
             <Input value={reason} onChange={(event) => onReasonChange(event.target.value)} maxLength={500} required />
           </Field>
           <Button appearance="secondary" onClick={onReset}>Отменить</Button>
-          <Button appearance="primary" icon={<Save20Regular />} disabled={submitting || !reason.trim()} onClick={onSave}>Сохранить доступ</Button>
+          <Button appearance="primary" icon={<Save aria-hidden="true" />} disabled={submitting || !reason.trim()} onClick={onSave}>Сохранить доступ</Button>
         </div>
       )}
     </section>

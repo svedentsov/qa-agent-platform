@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Button,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  MessageBarTitle,
-} from '@fluentui/react-components';
-import { ArrowClockwise20Regular } from '@fluentui/react-icons';
-import { AppPageHeader, AppPageState, AppStatusBadge } from '../../../components/fluent';
+import { AppIcon, Badge, Button, FeedbackBanner, PageState } from '../../../components';
+import { PageHeader } from '../../../components/containers/PageHeader';
 import { useRouter } from '../../../hooks/useRouter';
 import { useAuthStore } from '../../../state/useUserStore';
 import { useSettingsDialogStore } from '../../../state/useSettingsDialogStore';
@@ -40,7 +33,7 @@ const queryErrorMessage = (error: unknown): string => {
 };
 
 const ErrorState = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => (
-  <AppPageState
+  <PageState
     kind="error"
     title="Не удалось загрузить аудит"
     description={(
@@ -51,21 +44,20 @@ const ErrorState = ({ error, onRetry }: { error: unknown; onRetry: () => void })
         )}
       </span>
     )}
-    actionLabel="Повторить"
-    onAction={onRetry}
+    retryLabel="Повторить"
+    onRetry={onRetry}
   />
 );
 
 const AuditHeader = ({ scope }: { scope?: string }) => (
-  <AppPageHeader
-    compact
+  <PageHeader
     sticky
     title="Аудит"
-    description="Хронология действий пользователей, агентов, интеграций и системных процессов."
-    actions={scope ? (
-      <AppStatusBadge tone="informative" title="Область серверной авторизации аудита">
+    subtitle="Хронология действий пользователей, агентов, интеграций и системных процессов."
+    badges={scope ? (
+      <Badge variant="info" title="Область серверной авторизации аудита">
         Область: {scope}
-      </AppStatusBadge>
+      </Badge>
     ) : undefined}
   />
 );
@@ -101,9 +93,9 @@ export const AuditPage = () => {
       return;
     }
     const focusFrame = window.requestAnimationFrame(() => {
-      const target = Array.from(document.querySelectorAll<HTMLElement>('[data-event-id]'))
-        .find((row) => row.dataset.eventId === focusEventId)
-        ?? null;
+      const row = Array.from(document.querySelectorAll<HTMLElement>('[data-row-id]'))
+        .find((candidate) => candidate.dataset.rowId === focusEventId);
+      const target = row?.querySelector<HTMLElement>('[tabindex="0"]') ?? row ?? null;
       if (!target) return;
       target.focus({ preventScroll: true });
       auditPendingFocusEventId = undefined;
@@ -153,7 +145,7 @@ export const AuditPage = () => {
       <section className={styles.page}>
         <AuditHeader />
         <div className={styles.content}>
-          <AppPageState kind="loading" title="Проверяем доступ к аудиту…" />
+          <PageState kind="loading" title="Проверяем доступ к аудиту…" />
         </div>
       </section>
     );
@@ -175,7 +167,7 @@ export const AuditPage = () => {
       <section className={styles.page}>
         <AuditHeader />
         <div className={styles.content}>
-          <AppPageState
+          <PageState
             kind="empty"
             title="Раздел аудита отключён"
             description="Интерфейс находится за серверным rollout-флагом. Серверная авторизация останется обязательной после включения."
@@ -190,12 +182,11 @@ export const AuditPage = () => {
       <section className={styles.page}>
         <AuditHeader />
         <div className={styles.content}>
-          <AppPageState
-            kind="error"
+          <PageState
+            kind="denied"
             title="Недостаточно прав"
             description={<>Для раздела требуется право <code>AUDIT_VIEW</code> и роль администратора.</>}
-            actionLabel="Вернуться к личным настройкам"
-            onAction={openSettings}
+            primaryAction={{ label: 'Вернуться к личным настройкам', onClick: openSettings }}
           />
         </div>
       </section>
@@ -224,87 +215,89 @@ export const AuditPage = () => {
       <div className={styles.content}>
         {queries.capabilities.data.export && <AuditExportPanel filters={filters} />}
 
-      {queries.eventTypes.isError && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
-            <MessageBarTitle>Каталог типов временно недоступен</MessageBarTitle>
-            Список событий остаётся доступен, но фильтр по типу ограничен.
-          </MessageBarBody>
-        </MessageBar>
-      )}
+        {queries.eventTypes.isError && (
+          <FeedbackBanner
+            tone="warning"
+            title="Каталог типов временно недоступен"
+            body="Список событий остаётся доступен, но фильтр по типу ограничен."
+          />
+        )}
 
-      {firstPage && <AuditSourceHealth sources={firstPage.sourceHealth || []} />}
+        {firstPage && <AuditSourceHealth sources={firstPage.sourceHealth || []} />}
 
-      {firstPage && (
-        <MessageBar intent="info">
-          <MessageBarBody>
-            Snapshot зафиксирован {formatLocalTime(firstPage.snapshotAt)}
-            <span className={styles.srOnly}>; UTC {formatUtcTime(firstPage.snapshotAt)}</span>.
-            Новые события не меняют уже открытую выдачу.
-          </MessageBarBody>
-          <MessageBarActions>
-            <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={refreshSnapshot}>
-              Обновить выдачу
-            </Button>
-          </MessageBarActions>
-        </MessageBar>
-      )}
+        {firstPage && (
+          <FeedbackBanner
+            tone="info"
+            body={(
+              <>
+                Snapshot зафиксирован {formatLocalTime(firstPage.snapshotAt)}
+                <span className={styles.srOnly}>; UTC {formatUtcTime(firstPage.snapshotAt)}</span>.
+                {' '}Новые события не меняют уже открытую выдачу.
+              </>
+            )}
+            actions={(
+              <Button variant="ghost" icon={<AppIcon name="refresh" size={16} />} onClick={refreshSnapshot}>
+                Обновить выдачу
+              </Button>
+            )}
+          />
+        )}
 
-      {queries.newEvents.data?.hasNewEvents && (
-        <MessageBar intent="info" aria-live="polite">
-          <MessageBarBody>После текущего snapshot появились новые события. Открытая выдача не изменена.</MessageBarBody>
-          <MessageBarActions>
-            <Button appearance="primary" onClick={refreshSnapshot}>Показать новые события</Button>
-          </MessageBarActions>
-        </MessageBar>
-      )}
+        {queries.newEvents.data?.hasNewEvents && (
+          <FeedbackBanner
+            tone="info"
+            body="После текущего snapshot появились новые события. Открытая выдача не изменена."
+            actions={<Button variant="primary" onClick={refreshSnapshot}>Показать новые события</Button>}
+          />
+        )}
 
-      {queries.newEvents.isError && firstPage && (
-        <MessageBar intent="warning">
-          <MessageBarBody>Не удалось проверить наличие новых событий. Текущий snapshot остаётся доступен.</MessageBarBody>
-        </MessageBar>
-      )}
+        {queries.newEvents.isError && firstPage && (
+          <FeedbackBanner
+            tone="warning"
+            body="Не удалось проверить наличие новых событий. Текущий snapshot остаётся доступен."
+          />
+        )}
 
-      {cursorError && events.length > 0 && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
-            <MessageBarTitle>Snapshot устарел</MessageBarTitle>
-            Продолжить эту выдачу нельзя. Обновите её, чтобы не смешивать старые и новые строки.
-          </MessageBarBody>
-          <MessageBarActions>
-            <Button appearance="subtle" onClick={refreshSnapshot}>Начать с нового snapshot</Button>
-          </MessageBarActions>
-        </MessageBar>
-      )}
+        {cursorError && events.length > 0 && (
+          <FeedbackBanner
+            tone="warning"
+            title="Snapshot устарел"
+            body="Продолжить эту выдачу нельзя. Обновите её, чтобы не смешивать старые и новые строки."
+            actions={<Button variant="ghost" onClick={refreshSnapshot}>Начать с нового snapshot</Button>}
+          />
+        )}
 
-      {queries.events.isPending && <AppPageState kind="loading" title="Загружаем события аудита…" />}
-      {queries.events.isError && events.length === 0 && <ErrorState error={queries.events.error} onRetry={refreshSnapshot} />}
-      {!queries.events.isPending && !queries.events.isError && events.length === 0 && (
-        <AppPageState
-          kind={filtered ? 'no-results' : 'empty'}
-          title={filtered ? 'По фильтрам событий не найдено' : 'Событий за последние 24 часа нет'}
-          description={filtered ? 'Измените период или снимите часть фильтров.' : 'Новые события появятся после действий в системе.'}
-          actionLabel={filtered ? 'Сбросить фильтры' : undefined}
-          onAction={filtered ? () => applyState({ ...EMPTY_AUDIT_URL_STATE }) : undefined}
-        />
-      )}
-      {events.length > 0 && (
-        <AuditEventsTable
-          events={events}
-          selectedEventId={state.eventId}
-          onOpen={openEvent}
-          onLoadMore={() => void queries.events.fetchNextPage()}
-          hasMore={Boolean(lastPage?.hasMore && !cursorError)}
-          loadingMore={queries.events.isFetchingNextPage}
-        />
-      )}
+        {queries.events.isPending && <PageState kind="loading" title="Загружаем события аудита…" />}
+        {queries.events.isError && events.length === 0 && (
+          <ErrorState error={queries.events.error} onRetry={refreshSnapshot} />
+        )}
+        {!queries.events.isPending && !queries.events.isError && events.length === 0 && (
+          <PageState
+            kind="empty"
+            title={filtered ? 'По фильтрам событий не найдено' : 'Событий за последние 24 часа нет'}
+            description={filtered ? 'Измените период или снимите часть фильтров.' : 'Новые события появятся после действий в системе.'}
+            primaryAction={filtered ? {
+              label: 'Сбросить фильтры',
+              onClick: () => applyState({ ...EMPTY_AUDIT_URL_STATE }),
+            } : undefined}
+          />
+        )}
+        {events.length > 0 && (
+          <AuditEventsTable
+            events={events}
+            selectedEventId={state.eventId}
+            onOpen={openEvent}
+            onLoadMore={() => void queries.events.fetchNextPage()}
+            hasMore={Boolean(lastPage?.hasMore && !cursorError)}
+            loadingMore={queries.events.isFetchingNextPage}
+          />
+        )}
         {queries.events.isFetchNextPageError && !cursorError && (
-          <MessageBar intent="error">
-            <MessageBarBody>Не удалось загрузить следующую страницу. Текущие строки сохранены.</MessageBarBody>
-            <MessageBarActions>
-              <Button appearance="subtle" onClick={() => void queries.events.fetchNextPage()}>Повторить</Button>
-            </MessageBarActions>
-          </MessageBar>
+          <FeedbackBanner
+            tone="error"
+            body="Не удалось загрузить следующую страницу. Текущие строки сохранены."
+            actions={<Button variant="ghost" onClick={() => void queries.events.fetchNextPage()}>Повторить</Button>}
+          />
         )}
       </div>
 

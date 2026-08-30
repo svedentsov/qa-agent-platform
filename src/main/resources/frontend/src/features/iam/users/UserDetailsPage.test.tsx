@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '../../../queryClient';
 import { useAuthStore } from '../../../state/useUserStore';
 import { iamApi, IamApiError } from '../api/iamApi';
-import type { IamUserDetail } from '../api/iamApiTypes';
+import type { IamRoleSummary, IamUserDetail } from '../api/iamApiTypes';
 
 const router = vi.hoisted(() => ({
   search: '?tab=security',
@@ -31,6 +31,31 @@ const USER: IamUserDetail = {
   lastLoginAt: null,
   lastActivityAt: null,
   version: 3,
+};
+
+const USER_ROLE: IamRoleSummary = {
+  id: 'role-user',
+  code: 'USER',
+  name: 'Пользователь',
+  description: 'Рабочая роль',
+  system: true,
+  defaultRole: true,
+  editable: true,
+  archived: false,
+  permissions: [],
+  userCount: 10,
+  securityVersion: 1,
+  version: 1,
+};
+
+const ADMIN_ROLE: IamRoleSummary = {
+  ...USER_ROLE,
+  id: 'role-admin',
+  code: 'ADMIN',
+  name: 'Администратор',
+  description: 'Полный доступ',
+  defaultRole: false,
+  editable: false,
 };
 
 const renderPage = () => render(
@@ -114,5 +139,40 @@ describe('UserDetailsPage login protection controls', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Подтвердите действие' })).not.toBeNull();
     expect(screen.getByText(/сброс защиты входа пользователя/)).not.toBeNull();
+  });
+
+  it('requires a confirmation before granting the ADMIN role and saves the audited access change', async () => {
+    router.search = '?tab=access';
+    const accessUser: IamUserDetail = {
+      ...USER,
+      roles: [{ id: USER_ROLE.id, code: USER_ROLE.code, name: USER_ROLE.name, source: 'SYSTEM' }],
+    };
+    vi.mocked(iamApi.getUser).mockResolvedValue(accessUser);
+    vi.mocked(iamApi.listRoles).mockResolvedValue([USER_ROLE, ADMIN_ROLE]);
+    const replace = vi.spyOn(iamApi, 'replaceUserAccess').mockResolvedValue({
+      ...accessUser,
+      roles: [
+        ...accessUser.roles,
+        { id: ADMIN_ROLE.id, code: ADMIN_ROLE.code, name: ADMIN_ROLE.name, source: 'SYSTEM' },
+      ],
+      version: 4,
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Роль Администратор ADMIN' }));
+    await user.type(screen.getByRole('textbox', { name: 'Причина изменения' }), 'Согласовано с владельцем системы');
+    await user.click(screen.getByRole('button', { name: 'Сохранить доступ' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Изменить роль ADMIN?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Подтвердить изменение' }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('user-42', {
+      roleIds: ['role-user', 'role-admin'],
+      directPermissions: [],
+      version: 3,
+      reason: 'Согласовано с владельцем системы',
+      confirmed: true,
+    }));
   });
 });

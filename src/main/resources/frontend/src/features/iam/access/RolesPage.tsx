@@ -1,38 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
   Badge,
   Button,
   Checkbox,
   Field,
+  FeedbackBanner,
   Input,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  SearchBox,
+  Modal,
+  PageState,
+  SearchInput,
   Select,
-  Tab,
-  TabList,
-  Text,
-} from '@fluentui/react-components';
-import {
-  ArrowClockwise20Regular,
-  Save20Regular,
-  Shield20Regular,
-  Warning20Regular,
-} from '@fluentui/react-icons';
-import {
-  AppDialog,
-  AppFilterBar,
-  AppPageHeader,
-  AppPageState,
-  AppStatusBadge,
-  type AppStatusTone,
-} from '../../../components/fluent';
+  type BadgeVariant,
+} from '../../../components';
+import { PageHeader } from '../../../components/containers';
+import { RefreshCw, Save } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
 import { iamApi, IamApiError } from '../api/iamApi';
@@ -51,11 +33,11 @@ const sameSet = (left: Iterable<string>, right: Iterable<string>) => {
   return a.size === b.size && [...a].every((item) => b.has(item));
 };
 
-const riskPresentation: Record<PermissionRisk, { label: string; tone: AppStatusTone; description: string }> = {
-  LOW: { label: 'Низкий риск', tone: 'success', description: 'Обычная рабочая возможность.' },
-  MEDIUM: { label: 'Средний риск', tone: 'warning', description: 'Может изменить данные или поведение проекта.' },
-  HIGH: { label: 'Высокий риск', tone: 'warning', description: 'Может затронуть доступ, интеграции или критичные данные.' },
-  CRITICAL: { label: 'Критический риск', tone: 'danger', description: 'Может дать административный доступ или нарушить безопасность.' },
+const riskPresentation: Record<PermissionRisk, { label: string; variant: BadgeVariant; description: string }> = {
+  LOW: { label: 'Низкий риск', variant: 'success', description: 'Обычная рабочая возможность.' },
+  MEDIUM: { label: 'Средний риск', variant: 'warning', description: 'Может изменить данные или поведение проекта.' },
+  HIGH: { label: 'Высокий риск', variant: 'warning', description: 'Может затронуть доступ, интеграции или критичные данные.' },
+  CRITICAL: { label: 'Критический риск', variant: 'danger', description: 'Может дать административный доступ или нарушить безопасность.' },
 };
 
 export const RolesPage = ({ canManage }: { canManage: boolean }) => {
@@ -91,13 +73,14 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
   }, [role?.id, role?.version]);
 
   const pageHeader = (
-    <AppPageHeader
+    <PageHeader
       title="Права и роли"
-      description="Системные роли и единый каталог возможностей платформы."
+      subtitle="Системные роли и единый каталог возможностей платформы."
+      sticky={false}
       actions={(
         <Button
           appearance="secondary"
-          icon={<ArrowClockwise20Regular />}
+          icon={<RefreshCw aria-hidden="true" />}
           onClick={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
         >
           Обновить
@@ -111,7 +94,7 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
       <div className={`${styles.page} ${styles.accessPage}`}>
         {pageHeader}
         <div className={styles.accessBody}>
-          <AppPageState kind="loading" title="Загружаем роли и каталог прав…" />
+          <PageState kind="loading" title="Загружаем роли и каталог прав…" />
         </div>
       </div>
     );
@@ -121,12 +104,12 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
       <div className={`${styles.page} ${styles.accessPage}`}>
         {pageHeader}
         <div className={styles.accessBody}>
-          <AppPageState
+          <PageState
             kind="error"
             title="Не удалось загрузить права и роли"
             description={(rolesQuery.error as Error)?.message || (catalogQuery.error as Error)?.message}
-            actionLabel="Повторить"
-            onAction={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
+            retryLabel="Повторить"
+            onRetry={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
           />
         </div>
       </div>
@@ -247,19 +230,17 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
 
       <div className={styles.accessBody}>
         {message && (
-          <MessageBar intent="success">
-            <MessageBarBody>{message}</MessageBarBody>
-          </MessageBar>
+          <FeedbackBanner tone="success" title="Роль обновлена" body={message} />
         )}
         {error && (
-          <MessageBar intent="error">
-            <MessageBarBody>{error}</MessageBarBody>
-            {error.includes('другом окне') && (
-              <MessageBarActions>
-                <Button appearance="transparent" onClick={() => rolesQuery.refetch()}>Перезагрузить</Button>
-              </MessageBarActions>
-            )}
-          </MessageBar>
+          <FeedbackBanner
+            tone="error"
+            title="Не удалось применить изменения"
+            body={error}
+            actions={error.includes('другом окне')
+              ? <Button appearance="transparent" onClick={() => rolesQuery.refetch()}>Перезагрузить</Button>
+              : undefined}
+          />
         )}
 
         <div className={styles.rolesLayout}>
@@ -269,38 +250,65 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
             aria-label="Выберите роль"
             value={role.code}
             onChange={(event) => requestRole(event.target.value)}
-          >
-            {roles.filter((candidate) => !candidate.archived).map((candidate) => (
-              <option key={candidate.id} value={candidate.code}>{candidate.name} · {candidate.userCount} пользователей</option>
-            ))}
-          </Select>
-          <div className={styles.desktopRoleTabs}>
-            <TabList
-              vertical
-              selectedValue={role.code}
-              onTabSelect={(_, data) => requestRole(String(data.value))}
-              aria-label="Системные роли"
-            >
+            options={roles.filter((candidate) => !candidate.archived).map((candidate) => ({
+              value: candidate.code,
+              label: `${candidate.name} · ${candidate.userCount} пользователей`,
+            }))}
+          />
+          <div className={styles.desktopRoleTabs} role="tablist" aria-label="Системные роли" aria-orientation="vertical">
               {roles.filter((candidate) => !candidate.archived).map((candidate) => (
-                <Tab key={candidate.id} value={candidate.code} className={styles.roleTab}>
+                <button
+                  key={candidate.id}
+                  type="button"
+                  role="tab"
+                  id={`role-tab-${candidate.code}`}
+                  aria-controls="role-editor-panel"
+                  aria-selected={role.code === candidate.code}
+                  tabIndex={role.code === candidate.code ? 0 : -1}
+                  className={styles.roleTab}
+                  onClick={() => requestRole(candidate.code)}
+                  onKeyDown={(event) => {
+                    const visibleRoles = roles.filter((item) => !item.archived);
+                    const index = visibleRoles.findIndex((item) => item.code === candidate.code);
+                    const nextIndex = event.key === 'ArrowDown'
+                      ? (index + 1) % visibleRoles.length
+                      : event.key === 'ArrowUp'
+                        ? (index - 1 + visibleRoles.length) % visibleRoles.length
+                        : event.key === 'Home'
+                          ? 0
+                          : event.key === 'End'
+                            ? visibleRoles.length - 1
+                            : -1;
+                    if (nextIndex >= 0) {
+                      event.preventDefault();
+                      const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                      tabs?.[nextIndex]?.focus();
+                      requestRole(visibleRoles[nextIndex].code);
+                    }
+                  }}
+                >
                   <span className={styles.roleTabContent}>
                     <span className={styles.roleTabTitle}>
                       <strong>{candidate.name}</strong>
                       <code>{candidate.code}</code>
                     </span>
-                    <Text size={200}>{candidate.userCount} пользователей · {candidate.permissions.length} прав</Text>
+                    <small>{candidate.userCount} пользователей · {candidate.permissions.length} прав</small>
                     <span className={styles.roleBadges}>
-                      {candidate.system && <Badge appearance="tint">Системная</Badge>}
-                      {candidate.defaultRole && <Badge appearance="tint" color="brand">По умолчанию</Badge>}
+                      {candidate.system && <Badge variant="neutral">Системная</Badge>}
+                      {candidate.defaultRole && <Badge variant="primary">По умолчанию</Badge>}
                     </span>
                   </span>
-                </Tab>
+                </button>
               ))}
-            </TabList>
           </div>
         </aside>
 
-        <section className={styles.roleEditor} aria-labelledby="role-editor-title">
+        <section
+          id="role-editor-panel"
+          className={styles.roleEditor}
+          role="tabpanel"
+          aria-labelledby={`role-tab-${role.code}`}
+        >
           <header className={styles.panelHeading}>
             <div>
               <h2 id="role-editor-title">{role.name} <code>{role.code}</code></h2>
@@ -312,48 +320,50 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
           </header>
 
           {!editable && (
-            <MessageBar intent="info" icon={<Shield20Regular />}>
-              <MessageBarBody>
-                <strong>Роль доступна только для просмотра.</strong>{' '}
-                {role.code === 'ADMIN'
-                  ? 'ADMIN получает полный набор пользовательских прав через серверное правило wildcard.'
-                  : 'Этот набор нельзя редактировать.'}
-              </MessageBarBody>
-            </MessageBar>
+            <FeedbackBanner
+              tone="info"
+              title="Роль доступна только для просмотра"
+              body={role.code === 'ADMIN'
+                ? 'ADMIN получает полный набор пользовательских прав через серверное правило wildcard.'
+                : 'Этот набор нельзя редактировать.'}
+            />
           )}
 
-          <AppFilterBar
-            label="Фильтры каталога прав"
-            className={styles.accessFilters}
-            actions={(searchInput || category || risk) && (
-              <Button appearance="subtle" onClick={resetFilters}>Сбросить фильтры</Button>
-            )}
-          >
+          <section className={`${styles.toolbar} ${styles.accessFilters}`} aria-label="Фильтры каталога прав">
             <Field label="Поиск права">
-              <SearchBox
+              <SearchInput
                 value={searchInput}
-                onChange={(_, data) => setSearchInput(data.value)}
+                onChange={setSearchInput}
                 placeholder="Например, управление аудитом"
               />
             </Field>
             <Field label="Категория">
-              <Select value={category} onChange={(event) => setCategory(event.target.value)}>
-                <option value="">Все категории</option>
-                {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-              </Select>
+              <Select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                options={[{ value: '', label: 'Все категории' }, ...categories.map((item) => ({ value: item, label: item }))]}
+              />
             </Field>
             <Field label="Уровень риска">
-              <Select value={risk} onChange={(event) => setRisk(event.target.value as PermissionRisk | '')}>
-                <option value="">Любой риск</option>
-                {(Object.keys(riskPresentation) as PermissionRisk[]).map((level) => (
-                  <option key={level} value={level}>{riskPresentation[level].label}</option>
-                ))}
-              </Select>
+              <Select
+                value={risk}
+                onChange={(event) => setRisk(event.target.value as PermissionRisk | '')}
+                options={[
+                  { value: '', label: 'Любой риск' },
+                  ...(Object.keys(riskPresentation) as PermissionRisk[]).map((level) => ({
+                    value: level,
+                    label: riskPresentation[level].label,
+                  })),
+                ]}
+              />
             </Field>
-          </AppFilterBar>
+            {(searchInput || category || risk) && (
+              <Button appearance="subtle" onClick={resetFilters}>Сбросить фильтры</Button>
+            )}
+          </section>
 
           {filtered.length > 0 ? (
-            <Accordion multiple collapsible defaultOpenItems={Object.keys(grouped)} className={styles.permissionGroups}>
+            <div className={styles.permissionGroups}>
               {Object.entries(grouped).map(([groupName, permissions]) => {
                 const categoryItems = assignable.filter((permission) => permission.category === groupName && permission.grantPolicy !== 'BASELINE');
                 const selectedCount = categoryItems.filter((permission) => selected.has(permission.code)).length;
@@ -361,21 +371,23 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
                   ? true
                   : selectedCount > 0 ? 'mixed' : false;
                 return (
-                  <AccordionItem key={groupName} value={groupName} className={styles.permissionGroup}>
-                    <AccordionHeader>
+                  <details key={groupName} className={styles.permissionGroup} open>
+                    <summary className={styles.permissionGroupSummary}>
                       <span className={styles.permissionGroupHeader}>
                         <span>{groupName}</span>
-                        <Text size={200}>{selectedCount} из {categoryItems.length}</Text>
+                        <small>{selectedCount} из {categoryItems.length}</small>
                       </span>
-                    </AccordionHeader>
-                    <AccordionPanel>
+                    </summary>
+                    <div className={styles.permissionGroupBody}>
                       {editable && categoryItems.length > 0 && (
                         <div className={styles.categoryAction}>
                           <Checkbox
-                            checked={categoryChecked}
-                            label={categoryChecked === true ? 'Снять все права категории' : 'Выбрать все права категории'}
-                            onChange={(_, data) => toggleCategory(groupName, data.checked === true)}
-                          />
+                            checked={categoryChecked === true}
+                            indeterminate={categoryChecked === 'mixed'}
+                            onChange={(event) => toggleCategory(groupName, event.target.checked)}
+                          >
+                            {categoryChecked === true ? 'Снять все права категории' : 'Выбрать все права категории'}
+                          </Checkbox>
                         </div>
                       )}
                       <div className={styles.permissionRows}>
@@ -391,22 +403,21 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
                                 checked={selected.has(permission.code) || role.code === 'ADMIN'}
                                 disabled={!editable || baseline}
                                 aria-describedby={disabledReason ? `${permission.code}-disabled-reason` : undefined}
-                                onChange={(_, data) => toggle(permission, data.checked === true)}
-                                label={(
-                                  <span className={styles.permissionBody}>
+                                onChange={(event) => toggle(permission, event.target.checked)}
+                              >
+                                <span className={styles.permissionBody}>
                                     <span className={styles.permissionTitle}>
                                       <strong>{permission.name}</strong>
                                       <code>{permission.code}</code>
-                                      <AppStatusBadge tone={riskInfo.tone} title={riskInfo.description}>
+                                      <Badge variant={riskInfo.variant} title={riskInfo.description}>
                                         {riskInfo.label}
-                                      </AppStatusBadge>
-                                      {baseline && <Badge appearance="tint" color="brand">Базовое</Badge>}
+                                      </Badge>
+                                      {baseline && <Badge variant="primary">Базовое</Badge>}
                                     </span>
-                                    {permission.description && <Text size={200}>{permission.description}</Text>}
-                                  </span>
-                                )}
-                              />
-                              {disabledReason && <Text id={`${permission.code}-disabled-reason`} size={200}>{disabledReason}</Text>}
+                                    {permission.description && <small>{permission.description}</small>}
+                                </span>
+                              </Checkbox>
+                              {disabledReason && <small id={`${permission.code}-disabled-reason`}>{disabledReason}</small>}
                               {permission.dependencies.length > 0 && (
                                 <details className={styles.permissionDependencies}>
                                   <summary>Зависимости: {permission.dependencies.length}</summary>
@@ -417,25 +428,24 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
                           );
                         })}
                       </div>
-                    </AccordionPanel>
-                  </AccordionItem>
+                    </div>
+                  </details>
                 );
               })}
-            </Accordion>
+            </div>
           ) : (
-            <AppPageState
-              kind="no-results"
+            <PageState
+              kind="empty"
+              variant="compact"
               title="Права не найдены"
               description="Измените условия поиска или сбросьте фильтры."
-              actionLabel="Сбросить фильтры"
-              onAction={resetFilters}
+              primaryAction={{ label: 'Сбросить фильтры', onClick: resetFilters }}
             />
           )}
 
-          <Accordion collapsible>
-            <AccordionItem value="service-permissions">
-              <AccordionHeader>Административные, служебные и внутренние права</AccordionHeader>
-              <AccordionPanel>
+          <details className={styles.permissionGroup}>
+              <summary className={styles.permissionGroupSummary}>Административные, служебные и внутренние права</summary>
+              <div className={styles.permissionGroupBody}>
                 <ul className={styles.effectivePermissionList}>
                   {catalog.filter((permission) => !assignable.includes(permission)).map((permission) => (
                     <li key={permission.code}>
@@ -444,9 +454,8 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
                     </li>
                   ))}
                 </ul>
-              </AccordionPanel>
-            </AccordionItem>
-          </Accordion>
+              </div>
+          </details>
 
           {editable && dirty && (
             <div className={styles.saveBar} role="region" aria-label="Несохранённые изменения роли">
@@ -454,26 +463,26 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
                 className={styles.reasonField}
                 label="Причина изменения"
                 required
-                validationState={error === 'Укажите причину изменения роли.' ? 'error' : 'none'}
-                validationMessage={error === 'Укажите причину изменения роли.' ? error : undefined}
+                error={error === 'Укажите причину изменения роли.' ? error : undefined}
               >
-                <Input value={reason} onChange={(_, data) => { setReason(data.value); setError(''); }} maxLength={500} />
+                <Input value={reason} onChange={(event) => { setReason(event.target.value); setError(''); }} maxLength={500} />
               </Field>
-              <Badge appearance="tint" color="informative">Изменений: {diff.added.length + diff.removed.length}</Badge>
+              <Badge variant="info">Изменений: {diff.added.length + diff.removed.length}</Badge>
               <Button appearance="secondary" onClick={() => { setSelected(new Set(role.permissions)); setReason(''); setError(''); }}>Отменить</Button>
-              <Button appearance="primary" icon={<Save20Regular />} onClick={openImpact}>Проверить и сохранить</Button>
+              <Button appearance="primary" icon={<Save aria-hidden="true" />} onClick={openImpact}>Проверить и сохранить</Button>
             </div>
           )}
         </section>
         </div>
       </div>
 
-      <AppDialog
-        open={impactOpen}
-        onOpenChange={(open) => { if (!saving) setImpactOpen(open); }}
+      <Modal
+        isOpen={impactOpen}
+        onClose={() => { if (!saving) setImpactOpen(false); }}
         title="Влияние изменения роли"
-        width={620}
-        actions={(
+        maxWidth="620px"
+        beforeClose={() => !saving}
+        footer={(
           <>
             <Button appearance="secondary" disabled={saving} onClick={() => setImpactOpen(false)}>Отмена</Button>
             <Button
@@ -487,12 +496,11 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
         )}
       >
         <div className={styles.modalForm}>
-          <MessageBar intent="warning" icon={<Warning20Regular />}>
-            <MessageBarBody>
-              <strong>Затронуто пользователей: {role.userCount}.</strong>{' '}
-              Их REST-сессии станут устаревшими сразу, открытые SSE/WebSocket закроются не позднее срока authorization lease.
-            </MessageBarBody>
-          </MessageBar>
+          <FeedbackBanner
+            tone="warning"
+            title={`Затронуто пользователей: ${role.userCount}`}
+            body="Их REST-сессии станут устаревшими сразу, открытые SSE/WebSocket закроются не позднее срока authorization lease."
+          />
           <div className={styles.diffGrid}>
             <div><h3>Добавится ({diff.added.length})</h3>{diff.added.length ? <ul>{diff.added.map((code) => <li key={code}><code>{code}</code></li>)}</ul> : <p>Нет изменений</p>}</div>
             <div><h3>Удалится ({diff.removed.length})</h3>{diff.removed.length ? <ul>{diff.removed.map((code) => <li key={code}><code>{code}</code></li>)}</ul> : <p>Нет изменений</p>}</div>
@@ -500,19 +508,20 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
           {changedHighRisk && (
             <Checkbox
               checked={highRiskConfirmed}
-              onChange={(_, data) => setHighRiskConfirmed(data.checked === true)}
-              label="Я понимаю влияние изменения прав высокого или критического риска."
-            />
+              onChange={(event) => setHighRiskConfirmed(event.target.checked)}
+            >
+              Я понимаю влияние изменения прав высокого или критического риска.
+            </Checkbox>
           )}
         </div>
-      </AppDialog>
+      </Modal>
 
-      <AppDialog
-        open={discardOpen}
-        onOpenChange={setDiscardOpen}
+      <Modal
+        isOpen={discardOpen}
+        onClose={() => setDiscardOpen(false)}
         title="Отменить несохранённые изменения?"
-        width={480}
-        actions={(
+        maxWidth="480px"
+        footer={(
           <>
             <Button appearance="secondary" onClick={() => { setDiscardOpen(false); setPendingRoleCode(null); }}>Продолжить редактирование</Button>
             <Button
@@ -531,7 +540,7 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
         )}
       >
         Вы изменили набор прав роли. При переходе к другой роли эти изменения будут потеряны.
-      </AppDialog>
+      </Modal>
     </div>
   );
 };

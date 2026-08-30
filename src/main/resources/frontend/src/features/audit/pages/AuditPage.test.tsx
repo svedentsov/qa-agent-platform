@@ -7,7 +7,6 @@ import { useUserStore } from '../../../state/useUserStore';
 import { auditApi, AuditApiError } from '../api/auditApi';
 import { authApi } from '../../auth/authApi';
 import type { AuditEventDetail, AuditEventListItem, AuditEventPage } from '../api/auditApiTypes';
-import { FluentThemeProvider } from '../../../components/fluent';
 import { AuditPage } from './AuditPage';
 
 vi.mock('../api/auditApi', async (importOriginal) => {
@@ -124,11 +123,9 @@ const profile = (stamp: string) => ({
 const renderPage = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rendered = render(
-    <FluentThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider><AuditPage /></RouterProvider>
-      </QueryClientProvider>
-    </FluentThemeProvider>,
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider><AuditPage /></RouterProvider>
+    </QueryClientProvider>,
   );
   return { ...rendered, queryClient };
 };
@@ -187,14 +184,15 @@ describe('AuditPage', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(within(rows[0]).getByText('Запуск агента завершён')).toBeTruthy();
     expect(within(rows[1]).getByText('Запуск агента завершился ошибкой')).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Время' }).getAttribute('aria-sort')).toBe('descending');
+    const timeHeader = screen.getByRole('columnheader', { name: 'Время (сначала новые)' });
+    expect(within(timeHeader).queryByRole('button')).toBeNull();
     expect(screen.queryByRole('button', { name: /редактировать/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /удалить/i })).toBeNull();
     expect(await screen.findByText('Результаты могут быть неполными')).toBeTruthy();
     expect(screen.getByText(/1 источник требует внимания/)).toBeTruthy();
     expect(screen.queryByText('agent-runtime')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Подробнее' }));
-    const sourceDrawer = await screen.findByRole('dialog', { name: 'Технические сведения об источниках аудита' });
+    const sourceDrawer = await screen.findByRole('dialog', { name: 'Состояние источников аудита' });
     expect(within(sourceDrawer).getByText('agent-runtime')).toBeTruthy();
     await user.keyboard('{Escape}');
     const opener = await screen.findByRole(
@@ -202,20 +200,21 @@ describe('AuditPage', () => {
       { name: /Запуск агента завершён,/ },
       { timeout: 5_000 },
     );
+    const openerCell = within(opener).getByRole('cell', { name: /Запуск агента завершён,/ });
     await user.click(opener);
     const dialog = await screen.findByRole('dialog', { name: 'Запуск агента завершён' });
     expect(window.location.search).toContain(`event=${newest.eventId}`);
     expect(within(dialog).getByText('Часть полей скрыта')).toBeTruthy();
-    expect(document.querySelector('.fui-OverlayDrawer__backdrop')).toBeNull();
-    expect(screen.getByRole('grid', { name: 'События аудита в порядке от новых к старым' })).toBeTruthy();
-    const closeButton = within(dialog).getByRole('button', { name: 'Закрыть детали' });
+    expect(document.body.contains(dialog)).toBe(true);
+    expect(screen.getByRole('table', { name: 'События аудита в порядке от новых к старым' })).toBeTruthy();
+    const closeButton = within(dialog).getByRole('button', { name: 'Закрыть панель' });
     await waitFor(() => {
       expect(document.activeElement).toBe(closeButton);
     });
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(opener));
+    await waitFor(() => expect(document.activeElement).toBe(openerCell));
   });
 
   it('раскрывает причину ошибки ассистента и копирует безопасный пакет для Codex', async () => {

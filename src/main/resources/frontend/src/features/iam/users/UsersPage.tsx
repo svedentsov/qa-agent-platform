@@ -10,39 +10,28 @@ import {
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Avatar,
+  Badge,
   Button,
   Field,
+  FeedbackBanner,
   Input,
-  Link,
-  MessageBar,
-  MessageBarBody,
-  SearchBox,
+  Modal,
+  PageState,
+  SearchInput,
   Select,
-  Text,
   Textarea,
-} from '@fluentui/react-components';
+} from '../../../components';
+import { PageHeader } from '../../../components/containers';
+import { DataTable, type ColumnDef } from '../../../components/table';
 import {
-  Add20Regular,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
-  Delete20Regular,
-  MoreHorizontal20Regular,
-  Open20Regular,
-  Person20Regular,
-  Search20Regular,
-  ArrowClockwise20Regular,
-} from '@fluentui/react-icons';
-import {
-  AppDataGrid,
-  AppDialog,
-  AppFilterBar,
-  AppPageHeader,
-  AppPageState,
-  AppStatusBadge,
-  type AppDataGridColumn,
-  type AppStatusTone,
-} from '../../../components/fluent';
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
@@ -64,7 +53,7 @@ const STATUS_LABELS: Record<IamUserStatus, string> = {
   DISABLED: 'Отключён',
   LOCKED: 'Заблокирован',
 };
-const STATUS_TONES: Record<IamUserStatus, AppStatusTone> = {
+const STATUS_TONES: Record<IamUserStatus, 'success' | 'neutral' | 'danger'> = {
   ACTIVE: 'success',
   DISABLED: 'neutral',
   LOCKED: 'danger',
@@ -78,6 +67,13 @@ const ROLE_LABELS: Record<string, string> = {
 const dateTime = (value?: string | null) => value
   ? new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
   : '—';
+
+const initials = (value: string) => value
+  .trim()
+  .split(/\s+/)
+  .slice(0, 2)
+  .map((part) => part[0]?.toUpperCase())
+  .join('') || '?';
 
 const numberParam = (params: URLSearchParams, name: string, fallback: number) => {
   const value = Number(params.get(name));
@@ -125,6 +121,7 @@ const UserActionsMenu = ({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close(true);
+      else if (event.key === 'Tab') close();
     };
     const onViewportChange = () => close();
     document.addEventListener('pointerdown', onPointerDown);
@@ -169,7 +166,9 @@ const UserActionsMenu = ({
     if (!items.length) return;
     event.preventDefault();
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === 'Home'
+    const next = current < 0
+      ? event.key === 'ArrowUp' || event.key === 'End' ? items.length - 1 : 0
+      : event.key === 'Home'
       ? 0
       : event.key === 'End'
         ? items.length - 1
@@ -179,21 +178,20 @@ const UserActionsMenu = ({
     items[next]?.focus();
   };
 
-  const portalTarget = triggerRef.current?.closest<HTMLElement>('.fui-FluentProvider') ?? document.body;
-
   return (
     <>
-      <Button
+      <button
         ref={triggerRef}
-        size="small"
-        appearance="subtle"
-        icon={<MoreHorizontal20Regular />}
+        type="button"
+        className={styles.menuTrigger}
         aria-label={`Действия для пользователя ${user.displayName}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={toggle}
-      />
+      >
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </button>
       {open && createPortal(
         <div
           ref={menuRef}
@@ -215,7 +213,7 @@ const UserActionsMenu = ({
               onOpen();
             }}
           >
-            <Open20Regular aria-hidden="true" />
+            <ExternalLink size={16} aria-hidden="true" />
             <span>Открыть пользователя</span>
           </button>
           {canDelete && (
@@ -228,12 +226,12 @@ const UserActionsMenu = ({
                 onDelete();
               }}
             >
-              <Delete20Regular aria-hidden="true" />
+              <Trash2 size={16} aria-hidden="true" />
               <span>Удалить пользователя</span>
             </button>
           )}
         </div>,
-        portalTarget,
+        document.body,
       )}
     </>
   );
@@ -334,16 +332,18 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
       setDeleting(false);
     }
   };
-  const columns = useMemo<AppDataGridColumn<IamUserSummary>[]>(() => [
+  const columns = useMemo<ColumnDef<IamUserSummary>[]>(() => [
     {
-      columnId: 'user',
+      key: 'user',
       label: 'Пользователь',
-      minWidth: 180,
-      idealWidth: 220,
-      renderCell: (user) => (
+      width: 'minmax(180px, 1.4fr)',
+      sortable: false,
+      visible: true,
+      order: 0,
+      render: (user) => (
         <div className={styles.userIdentity}>
-          <Avatar name={user.displayName} color="colorful" size={24} />
-          <Link
+          <span className={styles.avatar} aria-hidden="true">{initials(user.displayName)}</span>
+          <a
             href={userHref(user.id)}
             title={user.displayName}
             onClick={(event) => {
@@ -353,106 +353,115 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
             }}
           >
             {user.displayName}
-          </Link>
+          </a>
         </div>
       ),
     },
     {
-      columnId: 'username',
+      key: 'username',
       label: 'Логин',
-      minWidth: 100,
-      idealWidth: 130,
-      renderCell: (user) => <Text className={styles.cellValue} title={user.username}>{user.username}</Text>,
+      width: 'minmax(110px, 1fr)',
+      sortable: false,
+      visible: true,
+      order: 1,
+      render: (user) => <span className={styles.cellValue} title={user.username}>{user.username}</span>,
     },
     {
-      columnId: 'email',
+      key: 'email',
       label: 'Email',
-      minWidth: 180,
-      idealWidth: 220,
-      renderCell: (user) => (
-        <Text className={styles.cellValue} title={user.email ?? undefined}>{user.email || '—'}</Text>
+      width: 'minmax(180px, 1.4fr)',
+      sortable: false,
+      visible: true,
+      order: 2,
+      render: (user) => (
+        <span className={styles.cellValue} title={user.email ?? undefined}>{user.email || '—'}</span>
       ),
     },
     {
-      columnId: 'status',
+      key: 'status',
       label: 'Статус',
-      minWidth: 110,
-      idealWidth: 120,
-      renderCell: (user) => (
-        <AppStatusBadge tone={STATUS_TONES[user.status]}>{STATUS_LABELS[user.status]}</AppStatusBadge>
+      width: '120px',
+      sortable: false,
+      visible: true,
+      order: 3,
+      render: (user) => (
+        <Badge variant={STATUS_TONES[user.status]}>{STATUS_LABELS[user.status]}</Badge>
       ),
     },
     {
-      columnId: 'passwordChange',
+      key: 'passwordChange',
       label: 'Смена пароля',
-      minWidth: 120,
-      idealWidth: 130,
-      renderCell: (user) => (
-        <Text className={styles.cellValue}>{user.mustChangePassword ? 'Требуется' : 'Не требуется'}</Text>
+      width: '130px',
+      sortable: false,
+      visible: true,
+      order: 4,
+      render: (user) => (
+        <span className={styles.cellValue}>{user.mustChangePassword ? 'Требуется' : 'Не требуется'}</span>
       ),
     },
     {
-      columnId: 'roles',
+      key: 'roles',
       label: 'Роли',
-      minWidth: 140,
-      idealWidth: 180,
-      renderCell: (user) => (
+      width: 'minmax(140px, 1fr)',
+      sortable: false,
+      visible: true,
+      order: 5,
+      render: (user) => (
         <div className={styles.badges} title={user.roles.map((role) => ROLE_LABELS[role] ?? role).join(', ')}>
           {user.roles.map((role) => (
-            <AppStatusBadge key={role} tone={role === 'ADMIN' ? 'brand' : 'neutral'} title={role}>
+            <Badge key={role} variant={role === 'ADMIN' ? 'primary' : 'neutral'} title={role}>
               {ROLE_LABELS[role] ?? role}
-            </AppStatusBadge>
+            </Badge>
           ))}
         </div>
       ),
     },
     {
-      columnId: 'effectivePermissions',
+      key: 'effectivePermissions',
       label: 'Все права',
-      minWidth: 120,
-      idealWidth: 140,
-      renderCell: (user) => <Text weight="semibold">{user.effectivePermissionCount}</Text>,
+      width: '120px',
+      sortable: false,
+      visible: true,
+      order: 6,
+      render: (user) => <strong>{user.effectivePermissionCount}</strong>,
     },
     {
-      columnId: 'directPermissions',
+      key: 'directPermissions',
       label: 'Индивид. права',
-      minWidth: 130,
-      idealWidth: 150,
-      renderCell: (user) => <Text>{user.directPermissionCount}</Text>,
+      width: '130px',
+      sortable: false,
+      visible: true,
+      order: 7,
+      render: (user) => <span>{user.directPermissionCount}</span>,
     },
     {
-      columnId: 'lastLogin',
+      key: 'lastLogin',
       label: 'Последний вход',
-      minWidth: 145,
-      idealWidth: 160,
-      renderCell: (user) => <Text className={styles.cellValue}>{dateTime(user.lastLoginAt)}</Text>,
+      width: '155px',
+      sortable: false,
+      visible: true,
+      order: 8,
+      render: (user) => <span className={styles.cellValue}>{dateTime(user.lastLoginAt)}</span>,
     },
     {
-      columnId: 'lastActivity',
+      key: 'lastActivity',
       label: 'Активность',
-      minWidth: 145,
-      idealWidth: 160,
-      renderCell: (user) => <Text className={styles.cellValue}>{dateTime(user.lastActivityAt)}</Text>,
+      width: '155px',
+      sortable: false,
+      visible: true,
+      order: 9,
+      render: (user) => <span className={styles.cellValue}>{dateTime(user.lastActivityAt)}</span>,
     },
     {
-      columnId: 'actions',
+      key: 'actions',
       label: 'Действия',
-      minWidth: 70,
-      idealWidth: 80,
-      renderCell: (user) => (
-        <UserActionsMenu
-          user={user}
-          canDelete={canManage && user.id !== currentUser?.id}
-          onOpen={() => openUser(user.id)}
-          onDelete={() => {
-            setUserToDelete(user);
-            setDeleteReason('');
-            setDeleteError('');
-          }}
-        />
-      ),
+      width: '80px',
+      sortable: false,
+      visible: true,
+      order: 10,
+      align: 'center',
     },
-  ], [canManage, currentUser?.id, navigate]);
+  ], [navigate]);
 
   const filtered = Boolean(query.search || query.status || query.role);
   const totalElements = usersQuery.data?.totalElements ?? 0;
@@ -461,122 +470,146 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
 
   return (
     <div className={styles.page}>
-      <AppPageHeader
+      <PageHeader
         title="Пользователи"
-        description="Учётные записи людей, их статус, роли и индивидуальные права."
+        subtitle="Учётные записи людей, их статус, роли и индивидуальные права."
+        sticky={false}
         actions={canManage ? (
-          <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreateOpen(true)}>
+          <Button appearance="primary" icon={<Plus aria-hidden="true" />} onClick={() => setCreateOpen(true)}>
             Создать пользователя
           </Button>
         ) : undefined}
       />
 
-      <AppFilterBar
-        label="Фильтры пользователей"
-        className={styles.filtersWithoutDivider}
-        actions={(
-          <>
+      <section className={`${styles.filters} ${styles.filtersWithoutDivider}`} aria-label="Фильтры пользователей">
+        <Field label="Поиск">
+          <SearchInput
+            wrapperClassName={styles.searchBox}
+            value={searchInput}
+            onChange={setSearchInput}
+            placeholder="Имя, логин или email"
+          />
+        </Field>
+        <Field label="Статус">
+          <Select
+            value={query.status}
+            onChange={(event) => updateQuery({ status: event.target.value, page: null })}
+            options={[
+              { value: '', label: 'Все статусы' },
+              { value: 'ACTIVE', label: 'Активные' },
+              { value: 'DISABLED', label: 'Отключённые' },
+              { value: 'LOCKED', label: 'Заблокированные' },
+            ]}
+          />
+        </Field>
+        <Field label="Роль">
+          <Select
+            value={query.role}
+            onChange={(event) => updateQuery({ role: event.target.value, page: null })}
+            options={[
+              { value: '', label: 'Все роли' },
+              { value: 'ADMIN', label: 'Администратор' },
+              { value: 'USER', label: 'Пользователь' },
+            ]}
+          />
+        </Field>
+        <Field label="Сортировка">
+          <Select
+            value={`${query.sort}:${query.direction}`}
+            onChange={(event) => {
+              const [sort, direction] = event.target.value.split(':');
+              updateQuery({ sort, direction, page: null });
+            }}
+            options={[
+              { value: 'username:asc', label: 'Логин: А—Я' },
+              { value: 'display_name:asc', label: 'Имя: А—Я' },
+              { value: 'last_login_at:desc', label: 'Недавний вход' },
+              { value: 'last_activity_at:desc', label: 'Недавняя активность' },
+              { value: 'status:asc', label: 'Статус' },
+            ]}
+          />
+        </Field>
+        <div className={styles.filterActions}>
             {filtered && <Button appearance="subtle" onClick={resetFilters}>Сбросить</Button>}
             <Button
               appearance="secondary"
-              icon={<ArrowClockwise20Regular />}
+              icon={<RefreshCw aria-hidden="true" />}
               onClick={() => void usersQuery.refetch()}
               disabled={usersQuery.isFetching}
             >
               Обновить
             </Button>
-          </>
-        )}
-      >
-        <Field label="Поиск">
-          <SearchBox
-            className={styles.searchBox}
-            value={searchInput}
-            onChange={(_, data) => setSearchInput(data.value)}
-            placeholder="Имя, логин или email"
-            contentBefore={<Search20Regular />}
-          />
-        </Field>
-        <Field label="Статус">
-          <Select value={query.status} onChange={(event) => updateQuery({ status: event.target.value, page: null })}>
-            <option value="">Все статусы</option>
-            <option value="ACTIVE">Активные</option>
-            <option value="DISABLED">Отключённые</option>
-            <option value="LOCKED">Заблокированные</option>
-          </Select>
-        </Field>
-        <Field label="Роль">
-          <Select value={query.role} onChange={(event) => updateQuery({ role: event.target.value, page: null })}>
-            <option value="">Все роли</option>
-            <option value="ADMIN">Администратор</option>
-            <option value="USER">Пользователь</option>
-          </Select>
-        </Field>
-        <Field label="Сортировка">
-          <Select value={`${query.sort}:${query.direction}`} onChange={(event) => {
-            const [sort, direction] = event.target.value.split(':');
-            updateQuery({ sort, direction, page: null });
-          }}>
-            <option value="username:asc">Логин: А—Я</option>
-            <option value="display_name:asc">Имя: А—Я</option>
-            <option value="last_login_at:desc">Недавний вход</option>
-            <option value="last_activity_at:desc">Недавняя активность</option>
-            <option value="status:asc">Статус</option>
-          </Select>
-        </Field>
-      </AppFilterBar>
+        </div>
+      </section>
 
       <div className={styles.content}>
         {usersQuery.isError ? (
-          <AppPageState
+          <PageState
             kind="error"
             title="Не удалось загрузить пользователей"
             description={usersQuery.error instanceof Error ? usersQuery.error.message : 'Неизвестная ошибка'}
-            actionLabel="Повторить"
-            onAction={() => void usersQuery.refetch()}
+            retryLabel="Повторить"
+            onRetry={() => void usersQuery.refetch()}
           />
         ) : usersQuery.isLoading ? (
-          <AppPageState kind="loading" title="Загружаем пользователей…" />
+          <PageState kind="loading" title="Загружаем пользователей…" />
         ) : usersQuery.data?.items.length === 0 ? (
-          <AppPageState
-            kind={filtered ? 'no-results' : 'empty'}
+          <PageState
+            kind="empty"
             title={filtered ? 'Пользователи не найдены' : 'Пользователей пока нет'}
             description={filtered
               ? 'Измените поиск или фильтры.'
               : 'Создайте первую учётную запись.'}
-            action={filtered
-              ? <Button onClick={resetFilters}>Сбросить фильтры</Button>
+            primaryAction={filtered
+              ? { label: 'Сбросить фильтры', onClick: resetFilters }
               : canManage
-                ? <Button appearance="primary" icon={<Person20Regular />} onClick={() => setCreateOpen(true)}>Создать пользователя</Button>
+                ? { label: 'Создать пользователя', onClick: () => setCreateOpen(true) }
                 : undefined}
           />
         ) : (
-          <AppDataGrid
-            className={styles.usersGrid}
+          <DataTable
             ariaLabel="Список пользователей"
-            items={usersQuery.data?.items ?? []}
+            data={usersQuery.data?.items ?? []}
             columns={columns}
-            getRowId={(user) => user.id}
+            getItemId={(user) => user.id}
             getRowLabel={(user) => `пользователя ${user.displayName}`}
+            pagination={false}
+            compact
+            responsiveCards
+            onRowClick={(user) => openUser(user.id)}
+            renderActions={(user) => (
+              <UserActionsMenu
+                user={user}
+                canDelete={canManage && user.id !== currentUser?.id}
+                onOpen={() => openUser(user.id)}
+                onDelete={() => {
+                  setUserToDelete(user);
+                  setDeleteReason('');
+                  setDeleteError('');
+                }}
+              />
+            )}
           />
         )}
 
         {usersQuery.data && usersQuery.data.totalPages > 0 && (
           <nav className={styles.pagination} aria-label="Страницы пользователей">
-            <Text size={200} aria-live="polite">
+            <span aria-live="polite">
               {pageStart}–{pageEnd} из {totalElements.toLocaleString('ru-RU')}
-            </Text>
+            </span>
             <Button
               appearance="subtle"
-              icon={<ChevronLeft20Regular />}
+              icon={<ChevronLeft aria-hidden="true" />}
+              iconOnly
               disabled={query.page === 0}
               onClick={() => updateQuery({ page: Math.max(0, (query.page ?? 0) - 1) })}
               aria-label="Предыдущая страница"
             />
-            <Text size={200}>Страница {(query.page ?? 0) + 1} из {usersQuery.data.totalPages}</Text>
+            <span>Страница {(query.page ?? 0) + 1} из {usersQuery.data.totalPages}</span>
             <Button
               appearance="subtle"
-              icon={<ChevronRight20Regular />}
+              icon={<ChevronRight aria-hidden="true" />}
+              iconOnly
               disabled={(query.page ?? 0) + 1 >= usersQuery.data.totalPages}
               onClick={() => updateQuery({ page: (query.page ?? 0) + 1 })}
               aria-label="Следующая страница"
@@ -604,13 +637,13 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
         />
       )}
       {userToDelete && (
-        <AppDialog
-          open
-          onOpenChange={(nextOpen) => { if (!nextOpen) closeDeleteDialog(); }}
+        <Modal
+          isOpen
+          onClose={closeDeleteDialog}
           title={`Удалить ${userToDelete.displayName}?`}
-          width={520}
-          modalType="alert"
-          actions={(
+          maxWidth="520px"
+          beforeClose={() => !deleting}
+          footer={(
             <>
               <Button appearance="secondary" onClick={closeDeleteDialog} disabled={deleting}>Отмена</Button>
               <Button
@@ -624,29 +657,25 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
           )}
         >
           <div className={styles.form}>
-            <MessageBar intent="warning">
-              <MessageBarBody>
-                Пользователь потеряет доступ, все его сессии завершатся, а логин и email можно будет использовать снова.
-                История действий и авторство сохранятся для аудита.
-              </MessageBarBody>
-            </MessageBar>
+            <FeedbackBanner
+              tone="warning"
+              title="Доступ будет удалён"
+              body="Пользователь потеряет доступ, все его сессии завершатся, а логин и email можно будет использовать снова. История действий и авторство сохранятся для аудита."
+            />
             <Field label="Причина удаления" required>
               <Textarea
                 value={deleteReason}
-                onChange={(_, data) => setDeleteReason(data.value)}
+                onChange={(event) => setDeleteReason(event.target.value)}
                 maxLength={500}
-                resize="vertical"
                 required
                 autoFocus
               />
             </Field>
             {deleteError && (
-              <MessageBar intent="error">
-                <MessageBarBody>{deleteError}</MessageBarBody>
-              </MessageBar>
+              <FeedbackBanner tone="error" title="Не удалось удалить пользователя" body={deleteError} />
             )}
           </div>
-        </AppDialog>
+        </Modal>
       )}
       <ReauthenticateDialog
         open={deleteNeedsReauthentication}
@@ -707,12 +736,13 @@ const CreateUserDialog = ({
   };
 
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={(nextOpen) => { if (!nextOpen && !submitting) onClose(); }}
+    <Modal
+      isOpen={open}
+      onClose={() => { if (!submitting) onClose(); }}
       title="Новый пользователь"
-      width={560}
-      actions={(
+      maxWidth="560px"
+      beforeClose={() => !submitting}
+      footer={(
         <>
           <Button type="button" appearance="secondary" onClick={onClose} disabled={submitting}>Отмена</Button>
           <Button type="submit" form="create-iam-user" appearance="primary" disabled={submitting}>
@@ -722,25 +752,23 @@ const CreateUserDialog = ({
       )}
     >
       <form id="create-iam-user" className={styles.form} onSubmit={submit}>
-        <Text>Роль <strong>Пользователь</strong> назначается автоматически. Временный пароль сгенерирует сервер.</Text>
+        <p className={styles.formIntro}>Роль <strong>Пользователь</strong> назначается автоматически. Временный пароль сгенерирует сервер.</p>
         <Field label="Имя" required>
-          <Input value={displayName} onChange={(_, data) => setDisplayName(data.value)} maxLength={200} required autoFocus />
+          <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} required autoFocus />
         </Field>
         <Field label="Логин" required>
-          <Input value={username} onChange={(_, data) => setUsername(data.value)} maxLength={100} autoCapitalize="none" required />
+          <Input value={username} onChange={(event) => setUsername(event.target.value)} maxLength={100} autoCapitalize="none" required />
         </Field>
         <Field label="Email" hint="Необязательно">
-          <Input type="email" value={email} onChange={(_, data) => setEmail(data.value)} maxLength={320} />
+          <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={320} />
         </Field>
         <Field label="Причина" hint="Будет записана в аудит">
-          <Textarea value={reason} onChange={(_, data) => setReason(data.value)} maxLength={500} resize="vertical" />
+          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} />
         </Field>
         {error && (
-          <MessageBar intent="error">
-            <MessageBarBody>{error}</MessageBarBody>
-          </MessageBar>
+          <FeedbackBanner tone="error" title="Не удалось создать пользователя" body={error} />
         )}
       </form>
-    </AppDialog>
+    </Modal>
   );
 };

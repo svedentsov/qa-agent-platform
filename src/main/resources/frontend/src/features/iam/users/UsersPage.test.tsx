@@ -123,10 +123,10 @@ describe('UsersPage account management', () => {
       name: 'Действия для пользователя Demo Operator',
     }));
     expect(screen.getByText('demo-operator@example.invalid')).not.toBeNull();
-    expect(screen.getByRole('grid', { name: 'Список пользователей' })).not.toBeNull();
+    expect(screen.getByRole('table', { name: 'Список пользователей' })).not.toBeNull();
     await user.click(await screen.findByRole('menuitem', { name: 'Удалить пользователя' }));
 
-    const dialog = await screen.findByRole('alertdialog', { name: 'Удалить Demo Operator?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Удалить Demo Operator?' });
     const submit = within(dialog).getByRole('button', { name: 'Удалить' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
 
@@ -140,5 +140,21 @@ describe('UsersPage account management', () => {
       version: 7,
       reason: 'Сотрудник покинул компанию',
     }));
+  });
+
+  it('closes the row actions menu with Escape and restores focus to its trigger', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const trigger = await screen.findByRole('button', {
+      name: 'Действия для пользователя Demo Operator',
+    });
+    await user.click(trigger);
+    expect(await screen.findByRole('menu', { name: 'Действия для пользователя Demo Operator' })).not.toBeNull();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });
