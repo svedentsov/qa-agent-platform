@@ -172,7 +172,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     setIsDirty,
   } = useTestCaseForm(existingTestCase);
 
-  // Refs для textarea полей
   const handleConfirmLeave = useCallback(() => {
     const action = leaveConfirmation?.onConfirm;
     setLeaveConfirmation(null);
@@ -180,32 +179,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     setIsDirty(false);
     action?.();
   }, [leaveConfirmation, setIsDirty, setTestCaseFormDirty]);
-
-  const descriptionRef = useRef<HTMLTextAreaElement>(null);
-  const preconditionsRef = useRef<HTMLTextAreaElement>(null);
-  const expectedResultRef = useRef<HTMLTextAreaElement>(null);
-
-  // Авто-ресайз при загрузке данных и переключении вкладок
-  useEffect(() => {
-    // Ресайз выполняем только когда вкладка "Подробнее" активна
-    if (activeTab !== 'details') return;
-
-    const resizeTextarea = (ref: React.RefObject<HTMLTextAreaElement>) => {
-      if (ref.current) {
-        ref.current.style.height = 'auto';
-        ref.current.style.height = `${ref.current.scrollHeight}px`;
-      }
-    };
-
-    // Небольшая задержка для корректного рендера DOM после переключения вкладки
-    const timer = setTimeout(() => {
-      resizeTextarea(descriptionRef);
-      resizeTextarea(preconditionsRef);
-      resizeTextarea(expectedResultRef);
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, [formData.description, formData.preconditions, formData.expectedResult, activeTab]);
 
   // Мутация создания
   const createMutation = useMutation({
@@ -290,13 +263,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       return;
     }
     navigate(`/tms/projects/${effectiveProjectId}`);
-  };
-
-  // Авто-ресайз textarea
-  const handleTextareaInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
-    const textarea = e.currentTarget;
-    textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
   };
 
   // Обработчик ревью
@@ -633,11 +599,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                               <div className={styles.formControl}>
                                 <textarea
                                   id="description"
-                                  ref={descriptionRef}
                                   className={styles.formTextarea}
                                   value={formData.description}
                                   onChange={(e) => handleChange('description', e.target.value)}
-                                  onInput={handleTextareaInput}
                                   placeholder="Краткое описание назначения тест-кейса..."
                                   rows={1}
                                 />
@@ -650,11 +614,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                               <div className={styles.formControl}>
                                 <textarea
                                   id="preconditions"
-                                  ref={preconditionsRef}
                                   className={styles.formTextarea}
                                   value={formData.preconditions}
                                   onChange={(e) => handleChange('preconditions', e.target.value)}
-                                  onInput={handleTextareaInput}
                                   placeholder="Условия, которые должны быть выполнены перед тестом..."
                                   rows={1}
                                 />
@@ -667,11 +629,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                               <div className={styles.formControl}>
                                 <textarea
                                   id="expectedResult"
-                                  ref={expectedResultRef}
                                   className={`${styles.formTextarea} ${errors.expectedResult ? styles.inputError : ''}`}
                                   value={formData.expectedResult}
                                   onChange={(e) => handleChange('expectedResult', e.target.value)}
-                                  onInput={handleTextareaInput}
                                   placeholder="Опишите ожидаемое поведение системы..."
                                   rows={1}
                                 />

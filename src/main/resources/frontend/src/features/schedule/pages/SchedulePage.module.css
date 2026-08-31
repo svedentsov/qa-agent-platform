@@ -18,7 +18,7 @@
     background-color: transparent;
 }
 
-:global(main.page-content) > :global(.fluent-migration-scope):has(> .pageWrapper) {
+:global(main.page-content):has(.pageWrapper) {
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
@@ -40,21 +40,14 @@
 }
 
 .elevenLabsTabsNav {
-    --eleven-tab-active-background: rgb(0 0 0 / 4.3%);
-    --eleven-tab-active-foreground: #0f0f10;
-    --eleven-tab-inactive-foreground: rgb(0 0 0 / 53%);
-    --eleven-tab-hover-background: rgb(0 0 0 / 4.3%);
     display: flex;
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
-    height: 36px;
-    min-height: 36px;
-    flex: 0 0 36px;
+    min-height: 40px;
+    flex: 0 0 auto;
     align-items: center;
     padding: 0;
-    background-color: transparent !important;
-    box-shadow: none;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -65,85 +58,9 @@
     display: none;
 }
 
-.elevenLabsTabList {
-    display: inline-flex !important;
-    box-sizing: border-box;
+.scheduleTabs {
     width: max-content;
     min-width: max-content;
-    height: 36px;
-    align-items: center;
-    justify-content: center;
-    gap: 0 !important;
-    padding: 0 !important;
-    border-radius: 10px;
-    background: transparent !important;
-    color: var(--eleven-tab-inactive-foreground);
-    font-family: Inter, var(--font-family-sans), sans-serif;
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.elevenLabsTab {
-    display: flex !important;
-    box-sizing: border-box !important;
-    height: 36px !important;
-    min-width: 0 !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 0 12px !important;
-    border: 0 !important;
-    border-radius: 7px !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: var(--eleven-tab-inactive-foreground) !important;
-    font-family: inherit !important;
-    font-size: 14px !important;
-    font-weight: 500 !important;
-    line-height: 20px !important;
-    text-align: center;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-        background-color 120ms cubic-bezier(0.4, 0, 0.2, 1),
-        color 120ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.elevenLabsTab::after {
-    display: none !important;
-}
-
-.elevenLabsTab[data-state="active"] {
-    background: var(--eleven-tab-active-background) !important;
-    color: var(--eleven-tab-active-foreground) !important;
-}
-
-.elevenLabsTab[data-state="inactive"]:hover {
-    background: var(--eleven-tab-hover-background) !important;
-    color: var(--eleven-tab-active-foreground) !important;
-}
-
-.elevenLabsTab:focus-visible {
-    outline: 2px solid rgb(0 0 0 / 16%);
-    outline-offset: -2px;
-}
-
-.elevenLabsTab :global(.fui-Tab__content) {
-    overflow: hidden;
-    color: inherit;
-    font: inherit;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.elevenLabsTab :global(.fui-Tab__content--reserved-space) {
-    display: none;
-}
-
-:global(html[data-color-mode="dark"]) .elevenLabsTabsNav {
-    --eleven-tab-active-background: rgb(255 255 255 / 8%);
-    --eleven-tab-active-foreground: #f5f5f5;
-    --eleven-tab-inactive-foreground: rgb(255 255 255 / 53%);
-    --eleven-tab-hover-background: rgb(255 255 255 / 8%);
 }
 
 .pageWrapper :global([data-schedule-view]) {
@@ -174,13 +91,10 @@
     display: none;
 }
 
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-Select)),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+.pageWrapper :global([data-app-filter-bar] > div:first-child > *),
 .pageWrapper :global([data-schedule-filter-control]),
-.pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Field):has(:global(.fui-Select)),
-.dashboardToolbar :global(.fui-Field):has(:global(.fui-Select)) {
+.pageWrapper :global([data-schedule-period-toolbar] > *:has(select)),
+.dashboardToolbar > :global(*:has(select)) {
     box-sizing: border-box;
     width: 150px;
     min-width: 150px;
@@ -188,12 +102,12 @@
     flex: 0 0 150px;
 }
 
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-Select),
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-Select),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox),
-.pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Select),
-.dashboardToolbar :global(.fui-Select) {
+.pageWrapper :global([data-app-filter-bar] select),
+.pageWrapper :global([data-app-filter-bar] input[type='search']),
+.pageWrapper :global([data-schedule-filter] select),
+.pageWrapper :global([data-schedule-filter] input[type='search']),
+.pageWrapper :global([data-schedule-period-toolbar] select),
+.dashboardToolbar select {
     box-sizing: border-box;
     width: 150px;
     min-width: 150px;
@@ -201,37 +115,9 @@
     flex: 0 0 150px;
 }
 
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox) {
-    padding-right: 8px;
-}
-
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox__input),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox__input) {
+.pageWrapper :global([data-app-filter-bar] input[type='search']),
+.pageWrapper :global([data-schedule-filter] input[type='search']) {
     min-width: 0;
-    padding-right: 0;
-}
-
-.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox__contentAfter),
-.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox__contentAfter) {
-    flex: 0 0 24px;
-    box-sizing: border-box;
-    width: 24px;
-    min-width: 24px;
-    max-width: 24px;
-    height: 24px;
-    padding: 0;
-    overflow: visible;
-    visibility: visible;
-}
-
-.pageWrapper :global([data-app-filter-bar])
-    :global(.fui-SearchBox__input:placeholder-shown)
-    ~ :global(.fui-SearchBox__contentAfter),
-.pageWrapper :global([data-schedule-filter])
-    :global(.fui-SearchBox__input:placeholder-shown)
-    ~ :global(.fui-SearchBox__contentAfter) {
-    visibility: hidden;
 }
 
 .jobCell {
@@ -240,9 +126,9 @@
     gap: 2px;
 }
 
-.jobCell > :global(.fui-Text) {
+.jobCell > * {
     overflow: hidden;
-    color: var(--colorNeutralForeground3);
+    color: hsl(var(--muted-foreground));
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -253,17 +139,14 @@
     min-width: 0;
     justify-content: flex-start;
     padding: 0;
-    color: var(--colorBrandForegroundLink);
-    font-weight: var(--fontWeightSemibold);
-}
-
-.jobLink :global(.fui-Button__content) {
     overflow: hidden;
+    color: hsl(var(--link-foreground));
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.fluentNumberInput {
+.numberInput {
     box-sizing: border-box;
     width: 100%;
 }
@@ -373,7 +256,7 @@
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .primaryButton:hover {
@@ -814,6 +697,77 @@
     background: hsl(var(--muted) / 0.16);
 }
 
+.chartSvg {
+    display: block;
+    width: 100%;
+    height: 260px;
+    overflow: visible;
+}
+
+.donutSvg {
+    display: block;
+    width: 100%;
+    height: 230px;
+}
+
+.chartAxis {
+    stroke: hsl(var(--border-strong));
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.chartLine {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.chartLineDashed {
+    stroke-dasharray: 7 6;
+}
+
+.chartSeriesPrimary {
+    fill: hsl(var(--chart-1));
+    stroke: hsl(var(--chart-1));
+}
+
+.chartSeriesSecondary {
+    fill: hsl(var(--chart-5));
+    stroke: hsl(var(--chart-5));
+}
+
+.chartSeriesWarning {
+    fill: hsl(var(--chart-3));
+    stroke: hsl(var(--chart-3));
+}
+
+.chartSeriesDanger {
+    fill: hsl(var(--chart-4));
+    stroke: hsl(var(--chart-4));
+}
+
+.chartSeriesSuccess {
+    fill: hsl(var(--chart-2));
+    stroke: hsl(var(--chart-2));
+}
+
+.chartSeriesMuted {
+    fill: hsl(var(--muted-foreground));
+    stroke: hsl(var(--muted-foreground));
+}
+
+.donutTrack,
+.donutSegment {
+    fill: none;
+    stroke-width: 28;
+}
+
+.donutTrack {
+    stroke: hsl(var(--muted));
+}
+
 .retryLegend {
     display: grid;
     gap: 0.45rem;
@@ -838,6 +792,22 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
+}
+
+.retryLegendSwatchPrimary {
+    background: hsl(var(--chart-1));
+}
+
+.retryLegendSwatchSecondary {
+    background: hsl(var(--chart-5));
+}
+
+.retryLegendSwatchWarning {
+    background: hsl(var(--chart-3));
+}
+
+.retryLegendSwatchDanger {
+    background: hsl(var(--chart-4));
 }
 
 .reliabilityPill {
@@ -1434,7 +1404,7 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    background: rgb(15 23 42 / 0.38);
+    background: hsl(var(--foreground) / 0.38);
 }
 
 .timeoutDialog {
@@ -1446,7 +1416,7 @@
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     background: hsl(var(--card));
-    box-shadow: 0 20px 55px rgb(15 23 42 / 0.22);
+    box-shadow: var(--shadow-overlay);
 }
 
 .timeoutDialogHeader {
@@ -1685,7 +1655,6 @@
         white-space: nowrap;
     }
 
-    .pageWrapper :global([data-schedule-table]) table td :global(.fui-Button),
     .pageWrapper :global([data-schedule-table]) table td button {
         box-sizing: border-box;
         height: 24px;
@@ -1801,19 +1770,16 @@
         padding: 12px var(--schedule-side-padding);
     }
 
-    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
-    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
-    .pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-Select)),
-    .pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+    .pageWrapper :global([data-app-filter-bar] > div:first-child > *),
     .pageWrapper :global([data-schedule-filter-control]),
-    .pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Field):has(:global(.fui-Select)),
-    .dashboardToolbar :global(.fui-Field):has(:global(.fui-Select)),
-    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Select),
-    .pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
-    .pageWrapper :global([data-schedule-filter]) :global(.fui-Select),
-    .pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox),
-    .pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Select),
-    .dashboardToolbar :global(.fui-Select) {
+    .pageWrapper :global([data-schedule-period-toolbar] > *:has(select)),
+    .dashboardToolbar > :global(*:has(select)),
+    .pageWrapper :global([data-app-filter-bar] select),
+    .pageWrapper :global([data-app-filter-bar] input[type='search']),
+    .pageWrapper :global([data-schedule-filter] select),
+    .pageWrapper :global([data-schedule-filter] input[type='search']),
+    .pageWrapper :global([data-schedule-period-toolbar] select),
+    .dashboardToolbar select {
         width: 100%;
         min-width: 0;
         max-width: 100%;

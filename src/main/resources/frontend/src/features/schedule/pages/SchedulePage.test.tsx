@@ -369,9 +369,10 @@ describe('Дашборд сбоев расписаний', () => {
     expect(headerTabs?.querySelector('[role="tablist"]')).toBeTruthy();
     expect(headerTabs?.parentElement?.getAttribute('data-schedule-content')).toBe('true');
     expect(timelineTab.getAttribute('aria-selected')).toBe('true');
-    expect(timelineTab.getAttribute('data-state')).toBe('active');
-    expect(timelineTab.hasAttribute('data-radix-collection-item')).toBe(true);
-    expect(screen.getByRole('tab', { name: 'Сбои' }).getAttribute('data-state')).toBe('inactive');
+    expect(timelineTab.tabIndex).toBe(0);
+    const failuresTab = screen.getByRole('tab', { name: 'Сбои' });
+    expect(failuresTab.getAttribute('aria-selected')).toBe('false');
+    expect(failuresTab.tabIndex).toBe(-1);
   });
 
   it('показывает triage сбоев без действий импорта и экспорта', async () => {

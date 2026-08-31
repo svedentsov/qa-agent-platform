@@ -270,6 +270,7 @@
 
 /* Textarea Styles */
 .formTextarea {
+  field-sizing: content;
   width: 100%;
   min-width: 0;
   min-height: 2.25rem;
@@ -280,8 +281,8 @@
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   font-family: inherit;
-  resize: none;
-  overflow: hidden;
+  resize: vertical;
+  overflow-y: auto;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   box-sizing: border-box;
 }

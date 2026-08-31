@@ -8,8 +8,8 @@ import {
   History,
   Sparkles,
 } from 'lucide-react';
-import { Button } from '@fluentui/react-components';
-import { AppPageHeader } from '../../../components/fluent';
+import { PageHeader } from '../../../components/containers/PageHeader';
+import { Button } from '../../../components/elements';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { RagTestDataGenerator } from '../components/RagTestDataGenerator';
 import { PiiAnonymizer } from '../components/PiiAnonymizer';
@@ -164,8 +164,7 @@ export const DataToolsPage: React.FC = () => {
     const fallback = document.createElement('textarea');
     fallback.value = summaryText;
     fallback.setAttribute('readonly', 'true');
-    fallback.style.position = 'fixed';
-    fallback.style.left = '-9999px';
+    fallback.className = styles.clipboardFallback;
     document.body.appendChild(fallback);
     fallback.select();
     const copied = document.execCommand('copy');
@@ -206,9 +205,10 @@ export const DataToolsPage: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <AppPageHeader
+      <PageHeader
         title="Инструменты работы с данными"
-        description="Генерация RAG-сценариев, обезличивание PII и подготовка датасетов в одном рабочем пространстве."
+        subtitle="Генерация RAG-сценариев, обезличивание PII и подготовка датасетов в одном рабочем пространстве."
+        sticky={false}
         actions={(
           <Button
             appearance="secondary"

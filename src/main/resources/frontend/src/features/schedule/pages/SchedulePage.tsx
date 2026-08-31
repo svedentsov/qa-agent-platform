@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
-import { Button, Field, Input, Tab, TabList } from '@fluentui/react-components';
-import { Add20Regular } from '@fluentui/react-icons';
-import { AppDialog, AppPageHeader, AppPageState } from '../../../components/fluent';
+import { Plus } from 'lucide-react';
+import { Field, Tabs, platformToast } from '../../../components';
+import { PageHeader } from '../../../components/containers';
+import { Button, Input } from '../../../components/elements';
 import { useRouter } from '../../../hooks/useRouter';
 import { CreateJobModal } from '../components/CreateJobModal';
 import { ScheduleFailuresView } from '../components/ScheduleFailuresView';
 import { ScheduleListView } from '../components/ScheduleListView';
 import { ScheduleMappingView } from '../components/ScheduleMappingView';
 import { ScheduleReliabilityView } from '../components/ScheduleReliabilityView';
+import { ScheduleDialog, SchedulePageState } from '../components/ScheduleUi';
 import { ScheduleTimelineView } from '../components/timeline/ScheduleTimelineView';
 import {
     useJobExecutions,
@@ -130,28 +131,28 @@ export const SchedulePage: React.FC = () => {
         if (!deleteDialog) return;
         deleteMutation.mutate(deleteDialog.id, {
             onSuccess: () => setDeleteDialog(null),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         });
     };
 
     const handleExecute = (id: number) => {
         executeMutation.mutate(id, {
-            onSuccess: () => toast.success('Задача запущена'),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onSuccess: () => platformToast.success('Задача запущена'),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         });
     };
 
     const handleTimelineCancel = (id: number) => {
         cancelJobMutation.mutate(id, {
-            onSuccess: () => toast.success('Задача отменена'),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onSuccess: () => platformToast.success('Задача отменена'),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         });
     };
 
     const handleTimelineToggle = (id: number, enabled: boolean) => {
         toggleMutation.mutate({ id, enabled }, {
-            onSuccess: () => toast.success(enabled ? 'Задача выключена' : 'Задача включена'),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onSuccess: () => platformToast.success(enabled ? 'Задача выключена' : 'Задача включена'),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         });
     };
 
@@ -173,8 +174,8 @@ export const SchedulePage: React.FC = () => {
         currentTimeoutMs?: number | null,
     ) => {
         const mutationOptions = {
-            onSuccess: () => toast.success('Действие выполнено'),
-            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            onSuccess: () => platformToast.success('Действие выполнено'),
+            onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
         };
         if (actionId === 'retry_now') {
             failureActions.retryNowMutation.mutate(executionId, mutationOptions);
@@ -194,7 +195,7 @@ export const SchedulePage: React.FC = () => {
         }
         if (actionId === 'increase_timeout') {
             if (!scheduledJobId) {
-                toast.error('Не удалось определить задачу для изменения таймаута');
+                platformToast.error('Не удалось определить задачу для изменения таймаута');
                 return;
             }
             const timeoutMs = currentTimeoutMs ?? selectedFailure?.timeoutMs ?? 300000;
@@ -216,12 +217,12 @@ export const SchedulePage: React.FC = () => {
             { jobId: timeoutDialog.scheduledJobId, timeoutMs },
             {
                 onSuccess: () => {
-                    toast.success('Действие выполнено');
+                    platformToast.success('Действие выполнено');
                     setTimeoutDialog(null);
                     setTimeoutDraft('');
                     setTimeoutError('');
                 },
-                onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+                onError: (error: Error) => platformToast.error(`Ошибка: ${error.message}`),
             },
         );
     };
@@ -232,11 +233,13 @@ export const SchedulePage: React.FC = () => {
     };
 
     const scheduleHeader = (
-        <AppPageHeader
+        <PageHeader
             title="Расписание задач"
-            description="Планирование и выполнение"
+            subtitle="Планирование и выполнение"
+            className={styles.pageHeader}
+            sticky={false}
             actions={(
-                <Button appearance="primary" icon={<Add20Regular />} onClick={() => setIsCreateModalOpen(true)}>
+                <Button appearance="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setIsCreateModalOpen(true)}>
                     {activeView === 'mappings' ? 'Создать сопоставление' : 'Создать задачу'}
                 </Button>
             )}
@@ -249,26 +252,14 @@ export const SchedulePage: React.FC = () => {
             aria-label="Представления расписания"
             data-elevenlabs-tabs="true"
         >
-            <TabList
-                className={styles.elevenLabsTabList}
-                selectedValue={activeView}
-                onTabSelect={(_, data) => navigate(scheduleViewPaths[data.value as ScheduleView])}
-            >
-                {scheduleViews.map(({ value, label }) => {
-                    const isActive = activeView === value;
-                    return (
-                        <Tab
-                            key={value}
-                            className={styles.elevenLabsTab}
-                            value={value}
-                            data-state={isActive ? 'active' : 'inactive'}
-                            data-radix-collection-item=""
-                        >
-                            {label}
-                        </Tab>
-                    );
-                })}
-            </TabList>
+            <Tabs
+                id="schedule-view-tabs"
+                className={styles.scheduleTabs}
+                tabs={scheduleViews.map(({ value, label }) => ({ id: value, label }))}
+                activeTab={activeView}
+                onChange={(value) => navigate(scheduleViewPaths[value as ScheduleView])}
+                ariaLabel="Представления расписания"
+            />
         </nav>
     );
 
@@ -278,7 +269,7 @@ export const SchedulePage: React.FC = () => {
                 {scheduleHeader}
                 <div className={styles.sectionContent} data-schedule-content="true">
                     {scheduleNavigation}
-                    <AppPageState kind="loading" title="Загружаем расписание…" />
+                    <SchedulePageState kind="loading" title="Загружаем расписание…" />
                 </div>
             </div>
         );
@@ -384,7 +375,7 @@ export const SchedulePage: React.FC = () => {
                 onSuccess={() => undefined}
                 title={activeView === 'mappings' ? 'Создание сопоставления расписания' : 'Создание задачи расписания'}
             />
-            <AppDialog
+            <ScheduleDialog
                 open={Boolean(timeoutDialog)}
                 onOpenChange={(open) => {
                     if (!open && !failureActions.timeoutMutation.isPending) {
@@ -407,26 +398,25 @@ export const SchedulePage: React.FC = () => {
                     <Field
                         label="Таймаут, мс"
                         required
-                        validationState={timeoutError ? 'error' : 'none'}
-                        validationMessage={timeoutError || undefined}
+                        error={timeoutError || undefined}
                     >
                         <Input
-                            className={styles.fluentNumberInput}
+                            className={styles.numberInput}
                             type="number"
                             min={1}
                             step={1000}
                             value={timeoutDraft}
-                            onChange={(_, data) => {
-                                setTimeoutDraft(data.value);
+                            onChange={(event) => {
+                                setTimeoutDraft(event.currentTarget.value);
                                 setTimeoutError('');
                             }}
                             autoFocus
                         />
                     </Field>
                 </form>
-            </AppDialog>
+            </ScheduleDialog>
 
-            <AppDialog
+            <ScheduleDialog
                 open={Boolean(deleteDialog)}
                 onOpenChange={(open) => {
                     if (!open && !deleteMutation.isPending) setDeleteDialog(null);
@@ -444,7 +434,7 @@ export const SchedulePage: React.FC = () => {
                 )}
             >
                 Задача «{deleteDialog?.name}» и её будущие запуски будут удалены. История уже выполненных запусков сохранится в аудите.
-            </AppDialog>
+            </ScheduleDialog>
         </div>
     );
 };
