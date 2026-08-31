@@ -62,14 +62,30 @@ import {
     ProjectsPage,
     PushProfileBuilderPage,
     PushEvaluatorDetailPage,
+    PushEvaluatorQualityComparisonPage,
+    PushQualityAnnotationPage,
+    PushQualityAnnotationBatchesPage,
     PushEvaluatorLibraryPage,
     PushDictionariesPage,
     PushDatasetsPage,
+    PushGoldenProgramPage,
     PushOperationalDashboardPage,
     PushOperationsOverviewPage,
+    PushQualityControlRoomPage,
+    PushQualityInvestigationPage,
+    PushQualityCalendarPage,
+    PushQualityDynamicsPage,
+    PushQualityRegressionPage,
+    PushQualityEfficiencyPage,
+    PushQualityStabilityPage,
+    PushQualityTransitionsPage,
+    PushEvaluatorHealthPage,
+    PushCoverageDebuggerPage,
+    PushCheckRunMatrixPage,
+    PushProblemAssociationsPage,
     PushPersonalizationLabPage,
     PushQualityPage,
-    PushQualityRowPage,
+    PushAuditTriagePage,
     PushQualityRowNextPage,
     PushReferenceSnapshotsPage,
     RagEvaluationDashboardPage,
@@ -102,16 +118,14 @@ import {
 import {getPageBoundaryKey} from './routing/pageBoundaryKey';
 import {getScenarioBuilderPath} from './features/ai-agent-testing/testingNavigation';
 import {matchPushQualityRunRoute} from './features/push-quality/pushQualityRunRoute';
-import {matchPushQualityRowRoute} from './features/push-quality/pushQualityRowRoute';
 import {matchPushQualityRowNextRoute} from './features/push-quality/pushQualityRowNextRoute';
+import {matchPushQualityTriageRoute} from './features/push-quality/pushQualityTriageRoute';
+import {PushEvaluatorQualityLegacyRouteGate} from './features/push-quality/PushEvaluatorQualityLegacyRouteGate';
 
 import {RootSidebar} from './components/RootSidebar';
 import {ThemeApplier} from './components/ThemeApplier';
-import {FluentThemeProvider} from './components/fluent/FluentThemeProvider';
-import {AppToastProvider} from './components/fluent/AppToastProvider';
 import {CspHotToaster} from './components/CspHotToaster';
 import {ConfirmationDialogHost} from './components/confirmation';
-import {isFluentMigrationPath} from './components/fluent/fluentMigrationRoutes';
 
 import {SettingsProvider} from './features/settings/SettingsContext';
 
@@ -155,6 +169,32 @@ type AppRoute = {
     PageComponent: React.ElementType;
 };
 
+const LegacyHealthPage = () => (
+    <PushEvaluatorQualityLegacyRouteGate routeId="health">
+        <PushEvaluatorHealthPage/>
+    </PushEvaluatorQualityLegacyRouteGate>
+);
+const LegacyDynamicsPage = () => (
+    <PushEvaluatorQualityLegacyRouteGate routeId="dynamics">
+        <PushQualityDynamicsPage/>
+    </PushEvaluatorQualityLegacyRouteGate>
+);
+const LegacyStabilityPage = () => (
+    <PushEvaluatorQualityLegacyRouteGate routeId="stability">
+        <PushQualityStabilityPage/>
+    </PushEvaluatorQualityLegacyRouteGate>
+);
+const LegacyEfficiencyPage = () => (
+    <PushEvaluatorQualityLegacyRouteGate routeId="efficiency">
+        <PushQualityEfficiencyPage/>
+    </PushEvaluatorQualityLegacyRouteGate>
+);
+const LegacyTransitionsPage = () => (
+    <PushEvaluatorQualityLegacyRouteGate routeId="transitions">
+        <PushQualityTransitionsPage/>
+    </PushEvaluatorQualityLegacyRouteGate>
+);
+
 const routes: AppRoute[] = [
     {path: '/audit', PageComponent: AuditPage},
     {path: '/projects', PageComponent: ProjectsPage},
@@ -166,8 +206,22 @@ const routes: AppRoute[] = [
     {path: '/ai-agent-testing/push-quality/templates', PageComponent: PushEvaluatorLibraryPage},
     {path: '/ai-agent-testing/push-quality/operations', PageComponent: PushOperationalDashboardPage},
     {path: '/ai-agent-testing/push-quality/overview', PageComponent: PushOperationsOverviewPage},
+    {path: '/ai-agent-testing/push-quality/control-room', PageComponent: PushQualityControlRoomPage},
+    {path: '/ai-agent-testing/push-quality/investigation', PageComponent: PushQualityInvestigationPage},
+    {path: '/ai-agent-testing/push-quality/calendar', PageComponent: PushQualityCalendarPage},
+    {path: '/ai-agent-testing/push-quality/dynamics', PageComponent: LegacyDynamicsPage},
+    {path: '/ai-agent-testing/push-quality/regressions', PageComponent: PushQualityRegressionPage},
+    {path: '/ai-agent-testing/push-quality/efficiency', PageComponent: LegacyEfficiencyPage},
+    {path: '/ai-agent-testing/push-quality/stability', PageComponent: LegacyStabilityPage},
+    {path: '/ai-agent-testing/push-quality/transitions', PageComponent: LegacyTransitionsPage},
+    {path: '/ai-agent-testing/push-quality/health', PageComponent: LegacyHealthPage},
+    {path: '/ai-agent-testing/push-quality/coverage', PageComponent: PushCoverageDebuggerPage},
+    {path: '/ai-agent-testing/push-quality/check-matrix', PageComponent: PushCheckRunMatrixPage},
+    {path: '/ai-agent-testing/push-quality/related-issues', PageComponent: PushProblemAssociationsPage},
     {path: '/ai-agent-testing/push-quality/audits', PageComponent: PushQualityPage},
+    {path: '/ai-agent-testing/push-quality/datasets/golden', PageComponent: PushGoldenProgramPage},
     {path: '/ai-agent-testing/push-quality/datasets', PageComponent: PushDatasetsPage},
+    {path: '/ai-agent-testing/push-quality/annotation-batches', PageComponent: PushQualityAnnotationBatchesPage},
     {path: '/ai-agent-testing/push-quality/personalization', PageComponent: PushPersonalizationLabPage},
     {path: '/ai-agent-testing/push-quality/references', PageComponent: PushReferenceSnapshotsPage},
     {path: '/ai-agent-testing/push-quality/dictionaries', PageComponent: PushDictionariesPage},
@@ -236,7 +290,6 @@ const routes: AppRoute[] = [
     {path: '/agentops/evaluation-panel', PageComponent: AgentEvaluationPanelPage},
     {path: '/agentops/source-health', PageComponent: SourceHealthPage},
     {path: '/agentops/security-compliance', PageComponent: SecurityCompliancePage},
-    {path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage},
 ];
 
 const normalizeRoutePath = (path: string) => (path.endsWith('/') ? path.slice(0, -1) : path);
@@ -356,6 +409,11 @@ const PageRouter = () => {
         return <WelcomePage/>;
     }
 
+    const pushTriageRoute = matchPushQualityTriageRoute(pathname);
+    if (pushTriageRoute) {
+        return <PushAuditTriagePage runId={pushTriageRoute.runId}/>;
+    }
+
     const pushRowNextRoute = matchPushQualityRowNextRoute(pathname);
     if (pushRowNextRoute) {
         return (
@@ -367,13 +425,25 @@ const PageRouter = () => {
         );
     }
 
-    const pushRowRoute = matchPushQualityRowRoute(pathname);
-    if (pushRowRoute) {
+    const pushEvaluatorComparisonMatch = pathname.match(
+        /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)\/quality-comparisons\/([^/]+)$/,
+    );
+    if (pushEvaluatorComparisonMatch) {
         return (
-            <PushQualityRowPage
-                runId={pushRowRoute.runId}
-                rowId={pushRowRoute.rowId}
-                rowEvaluationId={pushRowRoute.rowEvaluationId}
+            <PushEvaluatorQualityComparisonPage
+                evaluatorCode={decodeURIComponent(pushEvaluatorComparisonMatch[1])}
+                comparisonId={decodeURIComponent(pushEvaluatorComparisonMatch[2])}
+            />
+        );
+    }
+
+    const pushQualityAnnotationMatch = pathname.match(
+        /^\/ai-agent-testing\/push-quality\/annotation-batches\/([^/]+)$/,
+    );
+    if (pushQualityAnnotationMatch) {
+        return (
+            <PushQualityAnnotationPage
+                batchId={decodeURIComponent(pushQualityAnnotationMatch[1])}
             />
         );
     }
@@ -581,11 +651,7 @@ const PageContentBoundary = () => {
 
     return (
         <AppErrorBoundary key={boundaryKey} onRecover={() => navigate('/knowledge')}>
-            {isFluentMigrationPath(pathname) ? (
-                <FluentThemeProvider className="fluent-migration-scope">
-                    <AppToastProvider>{scopedPageContent}</AppToastProvider>
-                </FluentThemeProvider>
-            ) : scopedPageContent}
+            {scopedPageContent}
         </AppErrorBoundary>
     );
 };

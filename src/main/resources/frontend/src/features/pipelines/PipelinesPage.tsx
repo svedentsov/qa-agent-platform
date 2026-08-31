@@ -383,7 +383,7 @@ export const PipelinesPage: FC = () => {
                 left={(
                   <SearchInput
                     value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
+                    onChange={setSearchTerm}
                     placeholder="Поиск пайплайнов..."
                   />
                 )}

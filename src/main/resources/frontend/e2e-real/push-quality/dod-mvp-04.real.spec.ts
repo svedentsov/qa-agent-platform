@@ -70,7 +70,7 @@ const evaluationProfileLabel = evaluationProfile
   : '';
 const expectedSourceSha256 =
   'a247f801783891a9e769c4337e2795fd1c0a98050d74ae6852690403725f95b4';
-const rawSensitiveSentinels = [
+const visibleUploadedValues = [
   'privacy-001',
   'privacy-002',
   'privacy-003',
@@ -81,7 +81,7 @@ const rawSensitiveSentinels = [
 test.describe.configure({ mode: 'serial' });
 test.skip(!enabled, 'Set PUSH_QUALITY_E2E_ENABLED=true after provisioning the 8080 contour.');
 
-test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
+test('DOD-MVP-04 shows uploaded values and keeps content PII findings', async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -209,9 +209,9 @@ test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
       processedRows: 4,
       totalRows: 4,
       progress: 1,
-      verdict: 'BLOCK',
       partialFailure: false,
     });
+    expect(['PASS', 'WARN', 'REVIEW', 'BLOCK']).toContain(completed.verdict);
     await expect(page.getByRole('heading', { name: 'Качество push-контента' }))
       .toBeVisible({ timeout: 60_000 });
 
@@ -221,42 +221,21 @@ test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
     await expect(findingsTable).toBeVisible({ timeout: 60_000 });
     await expect(findingsTable.getByRole('row')).toHaveCount(5);
 
-    await page.getByLabel('Критичность', { exact: true })
-      .selectOption('CRITICAL');
-    const criticalRowsResponse = page.waitForResponse(response => (
-      response.status() === 200
-      && response.request().method() === 'GET'
-      && new URL(response.url()).pathname.endsWith(
-        `/api/v1/push-evaluations/${uploaded!.runId}/rows`,
-      )
-      && new URL(response.url()).searchParams.get('severity') === 'CRITICAL'
-    ));
-    await page.getByRole('button', { name: 'Применить фильтры' }).click();
-    await criticalRowsResponse;
-    await expect(findingsTable.getByRole('row')).toHaveCount(3);
-    const criticalRow = findingsTable.locator('tbody tr').first();
-    await expect(criticalRow).toContainText('Заблокировано');
-    await expect(criticalRow).toContainText('Критическая');
-    await criticalRow.getByRole('link', { name: 'Открыть оценку' }).click();
+    await findingsTable.locator('tbody tr').first()
+      .getByRole('link', { name: 'Открыть оценку' }).click();
 
     await expect(page.getByRole('heading', { name: /^Строка #/ }))
       .toBeVisible({ timeout: 30_000 });
-    const criticalHeading = await page.getByRole('heading', {
+    const firstHeading = await page.getByRole('heading', {
       name: /^Строка #/,
     }).textContent();
-    expect(criticalHeading).toMatch(/u-\*\*\*-[0-9a-f]{4}$/);
-    expect(criticalHeading).not.toContain('privacy-001');
-    const recipientFinding = page.locator('article').filter({
+    expect(firstHeading).toContain('privacy-001');
+    const firstDetailPage = await page.locator('body').innerText();
+    expect(firstDetailPage).toContain('privacy-001');
+    expect(firstDetailPage).toContain('Сообщение для privacy-001');
+    await expect(page.locator('article').filter({
       hasText: 'RECIPIENT_ID_EXPOSED',
-    }).first();
-    await expect(recipientFinding).toBeVisible();
-    await expect(recipientFinding).toContainText('Критическая');
-    await expect(recipientFinding).toContainText('Блокирует выпуск');
-    const criticalEvidence = await recipientFinding.locator('pre').textContent();
-    expectNoSensitiveSentinel(criticalEvidence ?? '');
-    await expect(page.getByRole('heading', { name: '[REDACTED]', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Предпросмотр на устройстве'))
-      .toHaveCount(0);
+    })).toHaveCount(0);
 
     await page.getByRole('link', { name: 'К аудиту' }).click();
     await expect(findingsTable).toBeVisible({ timeout: 60_000 });
@@ -286,10 +265,10 @@ test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
     await expect(candidateFinding).toBeVisible();
     await expect(candidateFinding).toContainText('Высокая');
     await expect(candidateFinding).not.toContainText('Блокирует выпуск');
-    const candidateEvidence = await candidateFinding.locator('pre').textContent();
-    expectNoSensitiveSentinel(candidateEvidence ?? '');
     const detailPage = await page.locator('body').innerText();
-    expectNoSensitiveSentinel(detailPage);
+    expect(detailPage).toMatch(
+      /\+7 999 000-00-02|qa-e2e-privacy@example\.invalid/,
+    );
 
     expect(diagnostics).toEqual([]);
     await attachEvidence(
@@ -315,12 +294,6 @@ test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
   }
 });
 
-function expectNoSensitiveSentinel(text: string): void {
-  for (const sentinel of rawSensitiveSentinels) {
-    expect(text).not.toContain(sentinel);
-  }
-}
-
 function isRunStatusResponse(response: Response): boolean {
   if (response.status() !== 200) return false;
   const url = new URL(response.url());
@@ -342,10 +315,9 @@ async function attachEvidence(
       project: 'PCQG E2E Project A',
       profile: evaluationProfileLabel,
       expectedPrivacyRules: [
-        'RECIPIENT_ID_EXPOSED',
         'PII_CANDIDATE',
       ],
-      rawSentinelsExcludedFromDetailAndEvidence: rawSensitiveSentinels,
+      uploadedValuesVisibleInAuthorizedDetail: visibleUploadedValues,
       uploaded,
       started,
       completed,

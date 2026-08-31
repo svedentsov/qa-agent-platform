@@ -55,6 +55,84 @@ export const formatChatDateSmart = (dateString: string | undefined): string => {
   return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date);
 };
 
+const TABLE_COMPACT_UNITS = [
+  { value: 1_000, suffix: 'K' },
+  { value: 1_000_000, suffix: 'M' },
+  { value: 1_000_000_000, suffix: 'B' },
+  { value: 1_000_000_000_000, suffix: 'T' },
+] as const;
+
+const tableIntegerFormatter = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 0,
+});
+
+const TABLE_VISIBLE_DIGITS = 4;
+
+/**
+ * Keeps four visible digits around the decimal separator. The leading zero in
+ * a sub-unit value counts as a digit, so zero is rendered as `0.000`.
+ */
+const formatTableDigits = (value: number): string => {
+  const absoluteValue = Math.abs(value);
+  const integerDigits = absoluteValue < 1
+    ? 1
+    : Math.floor(Math.log10(absoluteValue)) + 1;
+  const initialFractionDigits = Math.max(
+    0,
+    TABLE_VISIBLE_DIGITS - integerDigits,
+  );
+  const roundedValue = Number(absoluteValue.toFixed(initialFractionDigits));
+  const roundedIntegerDigits = roundedValue < 1
+    ? 1
+    : Math.floor(Math.log10(roundedValue)) + 1;
+  const fractionDigits = Math.max(
+    0,
+    TABLE_VISIBLE_DIGITS - roundedIntegerDigits,
+  );
+  return absoluteValue.toFixed(fractionDigits);
+};
+
+/**
+ * Compact table notation with four visible digits: 154.9K, 1.413M.
+ * Values below one thousand remain unabridged.
+ */
+export const formatCompactTableNumber = (value: number): string => {
+  if (!Number.isFinite(value)) return '—';
+  const absoluteValue = Math.abs(value);
+  if (absoluteValue < TABLE_COMPACT_UNITS[0].value) {
+    return tableIntegerFormatter.format(value);
+  }
+
+  let unitIndex = 0;
+  for (let index = 1; index < TABLE_COMPACT_UNITS.length; index += 1) {
+    if (absoluteValue < TABLE_COMPACT_UNITS[index].value) break;
+    unitIndex = index;
+  }
+  while (unitIndex < TABLE_COMPACT_UNITS.length - 1) {
+    const scaled = absoluteValue / TABLE_COMPACT_UNITS[unitIndex].value;
+    if (Number(formatTableDigits(scaled)) < 1_000) break;
+    unitIndex += 1;
+  }
+  const unit = TABLE_COMPACT_UNITS[unitIndex];
+  const compactValue = formatTableDigits(value / unit.value);
+  return `${value < 0 ? '-' : ''}${compactValue}${unit.suffix}`;
+};
+
+/**
+ * USD notation with four visible digits. Exact source values remain untouched
+ * for calculations, sorting and aggregation.
+ */
+export const formatCompactTableUsd = (value: number): string => {
+  if (!Number.isFinite(value)) return '—';
+  if (Math.abs(value) < TABLE_COMPACT_UNITS[0].value) {
+    return value < 0
+      ? `-$${formatTableDigits(value)}`
+      : `$${formatTableDigits(value)}`;
+  }
+  const compact = formatCompactTableNumber(Math.abs(value));
+  return value < 0 ? `-$${compact}` : `$${compact}`;
+};
+
 export const formatChatMessageMetaDate = (dateString: string | undefined): string => {
   const date = safeParseDate(dateString);
   if (!date) return '';

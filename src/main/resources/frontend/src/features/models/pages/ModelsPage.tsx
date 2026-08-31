@@ -464,7 +464,7 @@ export const ModelsPage: FC = () => {
                             left={(
                                 <SearchInput
                                     value={searchTerm}
-                                    onChange={(event) => setSearchTerm(event.target.value)}
+                                    onChange={setSearchTerm}
                                     placeholder="Поиск моделей..."
                                 />
                             )}

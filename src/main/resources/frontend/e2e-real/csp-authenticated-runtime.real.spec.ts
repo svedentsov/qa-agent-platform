@@ -15,12 +15,6 @@ interface StyledElement {
   style: string;
 }
 
-interface TabsterHost {
-  descriptor: string;
-  route: string;
-  tabster: string;
-}
-
 const username = process.env.QA_CSP_PROBE_USERNAME;
 const password = process.env.QA_CSP_PROBE_PASSWORD;
 const strictCspReportOnly = [
@@ -43,10 +37,12 @@ const routes = [
   '/welcome',
   '/chat',
   '/agents',
+  '/design-system',
   '/agentops/metrics-hub',
   '/ai-agent-testing',
   '/ai-agent-testing/scenarios',
   '/ai-agent-testing/scenario-coverage-matrix',
+  '/ai-agent-testing/push-quality',
   '/schedule',
   '/audit',
   '/users',
@@ -95,7 +91,7 @@ const installStrictCspProbe = async (page: Page): Promise<void> => {
 const readRouteEvidence = async (
   page: Page,
   route: string,
-): Promise<{ styledElements: StyledElement[]; tabsterHosts: TabsterHost[]; violations: CspViolation[] }> => page.evaluate((currentRoute) => {
+): Promise<{ styledElements: StyledElement[]; violations: CspViolation[] }> => page.evaluate((currentRoute) => {
   const probeWindow = window as typeof window & { __qaCspViolations?: Omit<CspViolation, 'route'>[] };
   const routeViolations = probeWindow.__qaCspViolations ?? [];
   probeWindow.__qaCspViolations = [];
@@ -127,11 +123,6 @@ const readRouteEvidence = async (
 
   return {
     styledElements,
-    tabsterHosts: Array.from(document.querySelectorAll<HTMLElement>('[data-tabster]')).map((element) => ({
-      descriptor: describeElement(element),
-      route: currentRoute,
-      tabster: element.getAttribute('data-tabster') ?? '',
-    })),
     violations: routeViolations.map((violation) => ({
       ...violation,
       route: currentRoute,
@@ -186,40 +177,6 @@ const proveCssomDynamicStyleSupport = async (page: Page): Promise<void> => {
   });
 };
 
-const proveFluentRuntimeStyleSupport = async (page: Page): Promise<void> => {
-  const result = await page.evaluate(() => {
-    const fluentButton = document.querySelector<HTMLElement>('.fui-Button');
-    const fluentStylesheets = Array.from(document.styleSheets).filter(
-      (stylesheet) => {
-        const ownerNode = stylesheet.ownerNode as HTMLElement | null;
-        return ownerNode?.tagName === 'STYLE'
-          && ownerNode.hasAttribute('data-make-styles-bucket');
-      },
-    );
-    const dynamicRuleCount = fluentStylesheets.reduce((count, stylesheet) => {
-      try {
-        return count + stylesheet.cssRules.length;
-      } catch {
-        return count;
-      }
-    }, 0);
-    const computed = fluentButton ? getComputedStyle(fluentButton) : null;
-    return {
-      buttonCount: document.querySelectorAll('.fui-Button').length,
-      buttonBorderStyle: computed?.borderStyle ?? '',
-      buttonDisplay: computed?.display ?? '',
-      dynamicRuleCount,
-      dynamicStylesheetCount: fluentStylesheets.length,
-    };
-  });
-
-  expect(result.buttonCount).toBeGreaterThan(0);
-  expect(result.dynamicStylesheetCount).toBeGreaterThan(0);
-  expect(result.dynamicRuleCount).toBeGreaterThan(0);
-  expect(result.buttonBorderStyle).not.toBe('outset');
-  expect(result.buttonDisplay).not.toBe('block');
-};
-
 const uniqueBy = <T>(items: T[], key: (item: T) => string): T[] => {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -248,8 +205,7 @@ test('authenticated Docker routes are compatible with strict style-src-attr CSP'
   await proveCssomDynamicStyleSupport(page);
 
   const violations: CspViolation[] = [...initialEvidence.violations];
-  const styledElements: StyledElement[] = [];
-  const tabsterHosts: TabsterHost[] = [...initialEvidence.tabsterHosts];
+  const styledElements: StyledElement[] = [...initialEvidence.styledElements];
   for (const route of routes) {
     await page.evaluate((targetRoute) => {
       window.history.pushState({}, '', targetRoute);
@@ -258,13 +214,9 @@ test('authenticated Docker routes are compatible with strict style-src-attr CSP'
     await expect(page).toHaveURL(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[?#]|$)`));
     await expect(page.locator('#app-root')).not.toBeEmpty();
     await page.waitForTimeout(750);
-    if (route === '/agentops/metrics-hub') {
-      await proveFluentRuntimeStyleSupport(page);
-    }
     const evidence = await readRouteEvidence(page, route);
     violations.push(...evidence.violations);
     styledElements.push(...evidence.styledElements);
-    tabsterHosts.push(...evidence.tabsterHosts);
   }
 
   const uniqueStyledElements = uniqueBy(
@@ -280,13 +232,8 @@ test('authenticated Docker routes are compatible with strict style-src-attr CSP'
       counts[item.route] = (counts[item.route] ?? 0) + 1;
       return counts;
     }, {});
-    const uniqueTabsterHosts = uniqueBy(
-      tabsterHosts,
-      (item) => `${item.descriptor}|${item.tabster}`,
-    );
     console.info('CSP inline-style diagnostics', JSON.stringify({
       routeCounts,
-      tabsterHostSamples: uniqueTabsterHosts.slice(0, 40),
     }, null, 2));
   }
 

@@ -2,15 +2,20 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const expectNoBlockingAxeViolations = async (page: Page) => {
-  // Fluent UI uses Tabster focus sentinels for roving-tabindex and focus trapping.
-  // They are intentionally hidden from the accessibility tree while remaining
-  // keyboard-focusable, which is reported by axe as aria-hidden-focus.
-  const result = await new AxeBuilder({ page })
-    .exclude('[data-tabster-dummy]')
-    .analyze();
+  const result = await new AxeBuilder({ page }).analyze();
   const blocking = result.violations.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious');
   expect(blocking, blocking.map((violation) => `${violation.id}: ${violation.help}`).join('\n')).toEqual([]);
 };
+
+const auditEventsTable = (page: Page) => page.getByRole('table', {
+  name: 'События аудита в порядке от новых к старым',
+});
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const auditEventOpener = (page: Page, eventLabel: string) => auditEventsTable(page).getByRole('cell', {
+  name: new RegExp(`^${escapeRegExp(eventLabel)},`),
+});
 
 type IdentityMode = 'admin' | 'user';
 
@@ -581,16 +586,16 @@ test('ADMIN расследует snapshot, related и sensitive event без у�
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Аудит' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Подтвердить и создать экспорт' })).toHaveCount(0);
   await expect(page.getByText('Полнота данных не подтверждена')).toBeVisible();
-  const eventGrid = page.getByRole('grid');
-  await expect(eventGrid.getByText('Вход выполнен', { exact: true })).toBeVisible();
-  await expect(eventGrid.getByText('Неудачная попытка входа', { exact: true })).toHaveCount(0);
+  const eventTable = auditEventsTable(page);
+  await expect(eventTable.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  await expect(eventTable.getByText('Неудачная попытка входа', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/После текущего snapshot появились новые события/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Показать новые события' }).click();
-  await expect(eventGrid.getByText('Неудачная попытка входа', { exact: true })).toBeVisible();
+  await expect(eventTable.getByText('Неудачная попытка входа', { exact: true })).toBeVisible();
   expect(state.listRequests).toBe(2);
 
-  const opener = page.getByRole('button', { name: 'Открыть событие: Вход выполнен' });
+  const opener = auditEventOpener(page, 'Вход выполнен');
   await opener.click();
   const drawer = page.getByRole('dialog', { name: 'Вход выполнен' });
   await expect(drawer).toBeVisible();
@@ -628,7 +633,7 @@ test('E2E-002: rollout оставляет ADMIN nav discoverable, а USER permis
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Аудит' })).toHaveCount(0);
-  await expect(page.getByRole('grid')).toHaveCount(0);
+  await expect(auditEventsTable(page)).toHaveCount(0);
   await expect(page.getByText('Вход выполнен', { exact: true })).toHaveCount(0);
 
   const directApiResult = await page.evaluate(async () => {
@@ -690,10 +695,9 @@ test('E2E-006: browser refresh восстанавливает URL filters и о�
 test('CUI-026 regression: обратный локальный период остаётся в форме и не меняет выдачу', async ({ page }) => {
   const state = await installAuditMocks(page, 'admin');
   await page.goto('/audit');
-  const grid = page.getByRole('grid');
-  await expect(grid.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  const table = auditEventsTable(page);
+  await expect(table.getByText('Вход выполнен', { exact: true })).toBeVisible();
 
-  await page.getByText('Точные фильтры и период', { exact: true }).click();
   await page.getByLabel('От (локальное время)').fill('2026-07-17T12:00');
   await page.getByLabel('До (локальное время)').fill('2026-07-17T11:00');
   await page.getByRole('button', { name: 'Применить фильтры' }).click();
@@ -701,7 +705,7 @@ test('CUI-026 regression: обратный локальный период ос�
   await expect(page.getByRole('alert')).toContainText('Период должен быть положительным и не длиннее 31 дней.');
   await expect(page.getByLabel('От (локальное время)')).toHaveValue('2026-07-17T12:00');
   await expect(page.getByLabel('До (локальное время)')).toHaveValue('2026-07-17T11:00');
-  await expect(grid.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  await expect(table.getByText('Вход выполнен', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/audit$/);
   expect(state.listRequests).toBe(1);
 });
@@ -713,7 +717,7 @@ test('E2E-007: source degradation явно предупреждает о неп�
   const warning = page.getByText('Результаты могут быть неполными', { exact: false }).first();
   await expect(warning).toBeVisible();
   await page.getByRole('button', { name: 'Подробнее' }).click();
-  const sourceDrawer = page.getByRole('dialog', { name: 'Технические сведения об источниках аудита' });
+  const sourceDrawer = page.getByRole('dialog', { name: 'Состояние источников аудита' });
   await expect(sourceDrawer).toContainText('producer-runtime-completeness');
   await expect(sourceDrawer).toContainText('Задержка 37 с');
 });
@@ -723,12 +727,12 @@ test('drawer удерживает focus, закрывается Escape и раб
   await installAuditMocks(page, 'admin');
   await page.goto('/audit');
 
-  const opener = page.getByRole('button', { name: 'Открыть событие: Вход выполнен' });
+  const opener = auditEventOpener(page, 'Вход выполнен');
   await opener.click();
   const drawer = page.getByRole('dialog', { name: 'Вход выполнен' });
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveCSS('width', '390px');
-  await expect(page.getByRole('button', { name: 'Закрыть детали' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Закрыть панель' })).toBeFocused();
 
   const unnamedControls = await drawer.locator('button, input, select, textarea, a[href]').evaluateAll((controls) => (
     controls.filter((control) => {
@@ -747,7 +751,7 @@ test('drawer удерживает focus, закрывается Escape и раб
   await page.keyboard.press('Shift+Tab');
   await expect(drawer.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Закрыть детали' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Закрыть панель' })).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
@@ -759,12 +763,12 @@ test('UI-013: axe не находит critical/serious violations в обяза�
     await installAuditMocks(page, 'admin');
     await page.goto('/audit');
     await expect(page.getByRole('heading', { name: 'Аудит', exact: true })).toBeVisible();
-    await expect(page.getByRole('grid')).toBeVisible();
+    await expect(auditEventsTable(page)).toBeVisible();
     await expectNoBlockingAxeViolations(page);
   });
 
   await test.step('detail drawer', async () => {
-    await page.getByRole('button', { name: 'Открыть событие: Вход выполнен' }).click();
+    await auditEventOpener(page, 'Вход выполнен').click();
     await expect(page.getByRole('dialog', { name: 'Вход выполнен' })).toBeVisible();
     await expectNoBlockingAxeViolations(page);
   });
@@ -802,8 +806,7 @@ test('UI-013: axe не находит critical/serious violations в обяза�
     const confirmation = page.getByRole('dialog', { name: 'Подтвердите действие' });
     await expect(confirmation).toBeVisible();
     await confirmation.evaluate(async (element) => {
-      // Fluent can cancel an outgoing motion while the confirmation dialog is
-      // entering. A cancelled animation is already settled for axe purposes.
+      // A cancelled outgoing motion is already settled for axe purposes.
       await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
     });
     await expectNoBlockingAxeViolations(page);
@@ -858,10 +861,10 @@ test('E2E-EXP-001: export применяет server filters, reauth, polling и 
   }), exportToken)).toEqual({ url: false, local: false, session: false, dom: false });
 
   await page.getByRole('button', { name: 'Обновить выдачу' }).click();
-  const grid = page.getByRole('grid');
-  await expect(grid.getByText('Экспорт аудита запрошен', { exact: true })).toBeVisible();
-  await expect(grid.getByText('Экспорт аудита завершён', { exact: true })).toBeVisible();
-  await expect(grid.getByText('Экспорт аудита скачан', { exact: true })).toBeVisible();
+  const table = auditEventsTable(page);
+  await expect(table.getByText('Экспорт аудита запрошен', { exact: true })).toBeVisible();
+  await expect(table.getByText('Экспорт аудита завершён', { exact: true })).toBeVisible();
+  await expect(table.getByText('Экспорт аудита скачан', { exact: true })).toBeVisible();
 });
 
 test('E2E-EXP-002: export без sensitive permission не раскрывает restricted fields', async ({ page }) => {
@@ -875,7 +878,7 @@ test('E2E-EXP-002: export без sensitive permission не раскрывает 
   await installAuditMocks(page, 'admin', true, true, false);
   await page.goto('/audit');
 
-  await page.getByRole('button', { name: 'Открыть событие: Вход выполнен' }).click();
+  await auditEventOpener(page, 'Вход выполнен').click();
   const drawer = page.getByRole('dialog', { name: 'Вход выполнен' });
   await expect(drawer.getByText('Часть полей скрыта')).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Показать чувствительные поля' })).toHaveCount(0);
@@ -941,7 +944,7 @@ test('E2E-003: ADMIN расследует изменение роли от сп�
   await installProductJourneyMocks(page);
   await page.goto('/audit?view=users');
 
-  await page.locator(`[data-event-id="${iamChangeId}"]`).getByRole('button').click();
+  await auditEventOpener(page, 'Права роли заменены').click();
   const drawer = page.getByRole('dialog', { name: 'Права роли заменены' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText('Platform Owner')).toBeVisible();
@@ -967,7 +970,7 @@ test('E2E-004: Security расследует denied login без attempted crede
   await installProductJourneyMocks(page);
   await page.goto('/audit?view=security');
 
-  await page.locator(`[data-event-id="${deniedLoginId}"]`).getByRole('button').click();
+  await auditEventOpener(page, 'Неудачная попытка входа').click();
   const drawer = page.getByRole('dialog', { name: 'Неудачная попытка входа' });
   await expect(drawer.getByText('INVALID_CREDENTIALS', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByText('Authentication gateway')).toBeVisible();
@@ -990,7 +993,7 @@ test('E2E-AGT-001: user → parent → child → approval → side effect → ou
   await installProductJourneyMocks(page);
   await page.goto('/audit?view=agents');
 
-  await page.locator(`[data-event-id="${agentDelegationId}"]`).getByRole('button').click();
+  await auditEventOpener(page, 'Делегирование начато').click();
   let drawer = page.getByRole('dialog', { name: 'Делегирование начато' });
   await expect(drawer.getByText('QA Lead')).toBeVisible();
   await expect(drawer.getByText('Child Specialist')).toBeVisible();
@@ -1020,7 +1023,7 @@ test('E2E-AGT-002: scheduler → agent показывает SYSTEM initiator о�
   await installProductJourneyMocks(page);
   await page.goto('/audit?view=agents');
 
-  await page.locator(`[data-event-id="${schedulerRunId}"]`).getByRole('button').click();
+  await auditEventOpener(page, 'Запуск агента начат').click();
   const drawer = page.getByRole('dialog', { name: 'Запуск агента начат' });
   await expect(drawer.getByText('Nightly Scheduler')).toBeVisible();
   await expect(drawer.getByText('Система · nightly-scheduler')).toBeVisible();

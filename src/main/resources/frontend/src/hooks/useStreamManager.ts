@@ -17,6 +17,7 @@ import {
 import { cleanLlmResponse } from '../utils/formatters';
 import { normalizeGenerationStats } from '../features/chat/utils/generationStats';
 import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
+import { CHAT_HISTORY_CONTEXT_LIMIT } from '../features/chat/hooks/chatInputTypes';
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
@@ -25,6 +26,14 @@ const STREAM_FAILURE_TEXT = 'Произошла ошибка в потоке.';
 const AGENT_STREAM_STARTED_STEP = 'Поток событий агентского режима открыт';
 const RUNTIME_INTERRUPTED_EVENT = 'runtime.interrupted';
 const RUNTIME_STATUS_EVENT = 'runtime.status';
+
+const priorHistoryForTransport = (historyThroughCurrentTurn: Message[], query: string): Message[] => {
+  const lastMessage = historyThroughCurrentTurn[historyThroughCurrentTurn.length - 1];
+  const priorHistory = lastMessage?.type === 'user' && lastMessage.text === query
+    ? historyThroughCurrentTurn.slice(0, -1)
+    : historyThroughCurrentTurn;
+  return priorHistory.slice(-CHAT_HISTORY_CONTEXT_LIMIT);
+};
 
 const visibleStreamError = (error: unknown): string => {
   const message = error instanceof Error ? error.message.trim() : '';
@@ -201,7 +210,7 @@ export function useStreamManager() {
     query: string,
     assistantMessageId: string,
     clientTurnId: string,
-    historyForContext: Message[],
+    historyThroughCurrentTurn: Message[],
     fileIds?: string[],
     knowledgePageIds?: string[],
     parentMessageId?: string,
@@ -220,7 +229,7 @@ export function useStreamManager() {
         clientTurnId,
         // The transport serializes history as role/content only. Persist that minimal equivalent
         // plus stable UI identity instead of retaining citations, prompts or attachments twice.
-        history: historyForContext.map(message => ({
+        history: historyThroughCurrentTurn.map(message => ({
           id: message.id,
           type: message.type,
           text: message.text,
@@ -256,8 +265,8 @@ export function useStreamManager() {
       // The transport parent identifies the turn being regenerated/edited. The optimistic
       // assistant belongs to the last USER in the submitted history, which is a distinct USER id
       // for edited-prompt forks and the same id for ordinary regeneration.
-      parentId: historyForContext.length > 0
-        ? historyForContext[historyForContext.length - 1].id
+      parentId: historyThroughCurrentTurn.length > 0
+        ? historyThroughCurrentTurn[historyThroughCurrentTurn.length - 1].id
         : parentMessageId,
       interactionMode,
     };
@@ -296,7 +305,7 @@ export function useStreamManager() {
         sessionId,
         clientTurnId,
         abortController.signal,
-        historyForContext,
+        priorHistoryForTransport(historyThroughCurrentTurn, query),
         fileIds,
         knowledgePageIds,
         parentMessageId,

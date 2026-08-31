@@ -344,7 +344,7 @@ export const PromptsPage: React.FC = () => {
                                     <SearchInput
                                         placeholder="Поиск промптов..."
                                         value={searchTerm}
-                                        onChange={(e) => handleSearch(e.target.value)}
+                                        onChange={handleSearch}
                                     />
                                     <FilterButton
                                         tooltip={activePromptFilterCount > 0 ? `Фильтры: ${activePromptFilterCount}` : 'Фильтры'}

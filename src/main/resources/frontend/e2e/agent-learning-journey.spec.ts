@@ -285,7 +285,10 @@ test.describe('Learning Journey UI', () => {
     try {
       await page.goto('/agent-learning/journey');
 
-      await expect(page.getByRole('heading', { name: 'Путь обучения' })).toBeVisible();
+      await expect(page.getByRole('heading', {
+        name: 'Путь обучения',
+        exact: true,
+      })).toBeVisible();
       await expect(page.getByLabel('Фильтры пути обучения')).toBeVisible();
       await expect(page.getByText('Патч навыка продвинут после успешного replay')).toBeVisible();
       await expect(page.getByText('Кандидат памяти отклонен из-за слабого evidence')).toBeVisible();
@@ -299,7 +302,7 @@ test.describe('Learning Journey UI', () => {
       await expect(page).toHaveURL(/hasRollback=true/);
       await page.getByLabel('Поиск').fill('trace:safe-1');
       await page.getByRole('textbox', { name: 'Агент' }).fill('agent-learning');
-      await page.getByRole('textbox', { name: 'Автор' }).fill('svedentsov');
+      await page.getByRole('textbox', { name: 'Автор' }).fill(promotedEvent.actor);
       await page.getByRole('textbox', { name: 'Проект' }).fill(promotedEvent.projectId);
       await page.getByRole('textbox', { name: 'Рабочая область' }).fill(promotedEvent.workspaceId);
       await expect(page).toHaveURL(/q=trace%3Asafe-1/);
@@ -319,7 +322,10 @@ test.describe('Learning Journey UI', () => {
       await expect(diffDialog).toHaveAttribute('aria-modal', 'true');
       await expect(diffDialog.getByText('+++ new')).toBeVisible();
       await expect(diffDialog.getByText('SECRET_TOKEN')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Закрыть изменения' }).click();
+      await diffDialog.getByRole('button', {
+        name: 'Закрыть',
+        exact: true,
+      }).click();
 
       await page.getByRole('button', { name: 'Архивировать' }).click();
       const archiveDialog = page.getByRole('dialog', { name: 'Архивировать знание?' });
@@ -377,7 +383,10 @@ test.describe('Learning Journey UI', () => {
 
     try {
       await page.goto('/agent-learning/journey');
-      await expect(page.getByRole('heading', { name: 'Путь обучения' })).toBeVisible();
+      await expect(page.getByRole('heading', {
+        name: 'Путь обучения',
+        exact: true,
+      })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Показать изменения' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Создать задачу' })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -394,12 +403,16 @@ test.describe('Learning Journey UI', () => {
   test('empty and API error states are shown in Russian', async ({ page }) => {
     await installJourneyMocks(page, { detailsStatus: 'ACTIVE', empty: true });
     await page.goto('/agent-learning/journey');
-    await expect(page.getByText('Пока нет событий обучения по выбранным фильтрам.')).toBeVisible();
+    await expect(page.getByRole('status', {
+      name: 'Событий обучения не найдено',
+    })).toBeVisible();
 
     await page.unroute('**/api/v1/**');
     await installJourneyMocks(page, { detailsStatus: 'ACTIVE', failEvents: true });
     await page.reload();
-    await expect(page.getByText('Не удалось загрузить путь обучения.')).toBeVisible();
+    await expect(page.getByRole('alert', {
+      name: 'Не удалось загрузить путь обучения',
+    })).toBeVisible();
   });
 });
 

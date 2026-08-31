@@ -205,7 +205,7 @@ test.describe('Authentication UI contract', () => {
     state.loginMode = 'invalid';
     await installAuthFlowMocks(page, state);
     await page.goto('/login');
-    await expect(page.getByRole('button', { name: 'Войти' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Войти' })).toBeEnabled();
 
     await fillCredentials(page, 'missing-user', 'wrong-password');
     await page.getByRole('button', { name: 'Войти' }).click();
@@ -273,7 +273,9 @@ test.describe('Authentication UI contract', () => {
 
     await page.getByRole('button', { name: 'Меню пользователя' }).click();
     await page.getByRole('menuitem', { name: 'Выйти' }).click();
-    await page.getByRole('menuitem', { name: 'Подтвердить выход' }).click();
+    await page.getByRole('group', { name: 'Подтверждение выхода' })
+      .getByRole('menuitem', { name: 'Выйти' })
+      .click();
 
     await expect(page).toHaveURL(/\/login\?reason=logged-out$/);
     await expect(page.getByText('Вы безопасно вышли из системы.')).toBeVisible();
@@ -383,13 +385,13 @@ test.describe('Authentication UI contract', () => {
     await expect(username).toHaveAttribute('enterkeyhint', 'next');
     await expect(password).toHaveAttribute('autocomplete', 'current-password');
     await expect(password).toHaveAttribute('enterkeyhint', 'go');
-    await expect(submit).toBeDisabled();
+    await expect(submit).toBeEnabled();
     await username.fill('demo-user');
-    await expect(submit).toBeDisabled();
+    await expect(submit).toBeEnabled();
     await password.fill('Correct horse battery staple');
     await expect(submit).toBeEnabled();
     await username.fill('   ');
-    await expect(submit).toBeDisabled();
+    await expect(submit).toBeEnabled();
     await username.fill('demo-user');
     await expect(submit).toBeEnabled();
     await page.getByRole('button', { name: 'Показать пароль' }).click();

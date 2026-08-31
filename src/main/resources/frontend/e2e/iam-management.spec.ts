@@ -386,7 +386,7 @@ test.describe('IAM settings journeys', () => {
     await page.getByLabel('Статус').selectOption('DISABLED');
     await page.getByLabel('Причина изменения').fill('User left the project');
     await page.getByRole('button', { name: 'Сохранить' }).click();
-    const deactivation = page.getByRole('alertdialog', { name: 'Отключить Regular User?' });
+    const deactivation = page.getByRole('dialog', { name: 'Отключить Regular User?' });
     await deactivation.getByRole('button', { name: 'Отключить' }).click();
     await expect(page.getByText('Профиль пользователя обновлён.')).toBeVisible();
     expect(state.profileRequests).toEqual([{
@@ -444,7 +444,7 @@ test.describe('IAM settings journeys', () => {
     await page.getByRole('checkbox', { name: /Администратор ADMIN/ }).check();
     await page.getByLabel('Причина изменения').fill('Promote incident commander');
     await page.getByRole('button', { name: 'Сохранить доступ' }).click();
-    const confirmation = page.getByRole('alertdialog', { name: 'Изменить роль ADMIN?' });
+    const confirmation = page.getByRole('dialog', { name: 'Изменить роль ADMIN?' });
     await confirmation.getByRole('button', { name: 'Подтвердить изменение' }).click();
 
     const reauthentication = page.getByRole('dialog', { name: 'Подтвердите действие' });

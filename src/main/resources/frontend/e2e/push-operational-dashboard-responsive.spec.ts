@@ -166,9 +166,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 }
 
 async function expectNoBlockingAxeViolations(page: Page): Promise<void> {
-  const result = await new AxeBuilder({ page })
-    .exclude('[data-tabster-dummy]')
-    .analyze();
+  const result = await new AxeBuilder({ page }).analyze();
   const blocking = result.violations.filter(violation => (
     violation.impact === 'critical' || violation.impact === 'serious'
   ));
@@ -194,7 +192,7 @@ test.describe('Push operational dashboard responsive contract', () => {
 
       await expect(page.getByRole('heading', {
         level: 1,
-        name: 'Операционные метрики push-аудита',
+        name: 'Метрики push-аудита',
       })).toBeVisible();
       if (viewport.width <= 760) {
         const closeProjectList = page.getByRole('button', {
@@ -204,16 +202,16 @@ test.describe('Push operational dashboard responsive contract', () => {
       }
       await expect(page.getByRole('heading', {
         level: 2,
-        name: 'Часть операционных данных недоступна',
+        name: 'Некоторые группы метрик недоступны',
       })).toBeVisible();
       await expect(page.getByRole('heading', {
         level: 3,
-        name: 'Сначала проверьте',
+        name: 'Требуют внимания',
       })).toBeVisible();
       await expect(page.getByRole('button', {
         name: /Ошибки.*За выбранный период нет наблюдений/,
       })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Обновить' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Обновить сводку' })).toBeVisible();
       await expect(page.getByRole('link', {
         name: 'Расширенный анализ в AgentOps',
       })).toBeVisible();
@@ -235,9 +233,9 @@ test.describe('Push operational dashboard responsive contract', () => {
         await expect(page.getByRole('heading', { name: 'Ошибки' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Ошибки' })).toBeFocused();
       } else {
-        await expect(page.getByText(/2 → 8 · рост, \+6/)).toBeVisible();
+        await expect(page.getByText(/2 → 8 · рост: \+6/)).toBeVisible();
         const technicalDetails = page.getByText(
-          'Технические детали сводки',
+          'Версии и период сводки',
         ).locator('..');
         await expect(technicalDetails).not.toHaveAttribute('open', '');
       }

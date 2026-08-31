@@ -49,29 +49,38 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/assets/docs');
 });
 
-test('Storybook scrollbar is flush with the panel edge and leaves the resize handle operable', async ({ page }) => {
+test('native Storybook scrollbar is flush with the panel edge and leaves the resize handle operable', async ({ page }) => {
   const handle = page.locator('[data-sidebar-resize-handle="true"]');
   const sidebar = handle.locator('..');
   const scrollArea = page.locator('[data-storybook-scroll-area="true"]');
-  const scrollbar = page.locator('[data-storybook-scrollbar="vertical"]');
-  const thumb = page.locator('[data-storybook-scroll-thumb="true"]');
+  const viewport = scrollArea.locator('[data-docs-sidebar-scroll-viewport="true"]');
   await expect(handle).toBeVisible();
-  await scrollArea.hover();
-  await expect(scrollbar).toBeVisible();
+  await expect(viewport).toBeVisible();
 
   const sidebarBefore = await sidebar.boundingBox();
   const scrollAreaBox = await scrollArea.boundingBox();
-  const scrollbarBox = await scrollbar.boundingBox();
-  const thumbBox = await thumb.boundingBox();
+  const viewportBox = await viewport.boundingBox();
   const handleBefore = await handle.boundingBox();
 
   expect(sidebarBefore).not.toBeNull();
   expect(scrollAreaBox).not.toBeNull();
-  expect(scrollbarBox).not.toBeNull();
-  expect(thumbBox).not.toBeNull();
+  expect(viewportBox).not.toBeNull();
   expect(handleBefore).not.toBeNull();
-  expect(Math.round(scrollbarBox?.width ?? 0)).toBe(9);
   expect(Math.round(handleBefore?.width ?? 0)).toBe(10);
+  expect(Math.round(viewportBox?.width ?? 0)).toBe(Math.round(scrollAreaBox?.width ?? 0));
+  expect(Math.round((scrollAreaBox?.x ?? 0) + (scrollAreaBox?.width ?? 0))).toBe(
+    Math.round((viewportBox?.x ?? 0) + (viewportBox?.width ?? 0)),
+  );
+  const scrollbarGeometry = await viewport.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const scrollbarStyle = getComputedStyle(element, '::-webkit-scrollbar');
+    return {
+      overflowY: style.overflowY,
+      width: scrollbarStyle.width,
+      height: scrollbarStyle.height,
+    };
+  });
+  expect(scrollbarGeometry).toEqual({ overflowY: 'auto', width: '9px', height: '9px' });
   const handleStyles = await handle.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
@@ -89,19 +98,6 @@ test('Storybook scrollbar is flush with the panel edge and leaves the resize han
     transitionDuration: '0.2s',
     transitionTimingFunction: 'ease-in-out',
   });
-  const scrollbarEdgeOffset = (scrollAreaBox?.x ?? 0) + (scrollAreaBox?.width ?? 0)
-    - (scrollbarBox?.x ?? 0) - (scrollbarBox?.width ?? 0);
-  const panelBorderOffset = (sidebarBefore?.x ?? 0) + (sidebarBefore?.width ?? 0)
-    - (scrollbarBox?.x ?? 0) - (scrollbarBox?.width ?? 0);
-  const thumbEdgeOffset = (scrollAreaBox?.x ?? 0) + (scrollAreaBox?.width ?? 0)
-    - (thumbBox?.x ?? 0) - (thumbBox?.width ?? 0);
-  const resizeHandleCenterClearance = (handleBefore?.x ?? 0) + (handleBefore?.width ?? 0) / 2
-    - (thumbBox?.x ?? 0) - (thumbBox?.width ?? 0);
-  expect(Math.round(scrollbarEdgeOffset)).toBe(0);
-  expect(Math.round(panelBorderOffset)).toBe(1);
-  expect(Math.round(thumbEdgeOffset)).toBe(0);
-  expect(resizeHandleCenterClearance).toBeGreaterThanOrEqual(3);
-
   const resizedTargetX = (sidebarBefore?.x ?? 0) + (sidebarBefore?.width ?? 240) + 80;
   await dragToX(page, handle, resizedTargetX);
   await expect.poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0)).toBe(
@@ -109,87 +105,57 @@ test('Storybook scrollbar is flush with the panel edge and leaves the resize han
   );
 });
 
-test('vertical scrollbar matches the Fluent UI Storybook appearance and hover timing', async ({ page }) => {
+test('native vertical scrollbar matches the platform Storybook appearance and supports scrolling', async ({ page }) => {
   const scrollArea = page.locator('[data-storybook-scroll-area="true"]');
-  const scrollbar = page.locator('[data-storybook-scrollbar="vertical"]');
-  const thumb = page.locator('[data-storybook-scroll-thumb="true"]');
+  const viewport = scrollArea.locator('[data-docs-sidebar-scroll-viewport="true"]');
+  await expect(viewport).toBeVisible();
 
-  await scrollArea.hover();
-  await expect(scrollbar).toBeVisible();
-  await expect(thumb).toBeVisible();
-
-  const styles = await scrollbar.evaluate((element) => {
-    const trackStyle = getComputedStyle(element);
-    const thumbElement = element.querySelector<HTMLElement>('[data-storybook-scroll-thumb="true"]');
-    if (!thumbElement) throw new Error('Scrollbar thumb is missing');
-    const thumbStyle = getComputedStyle(thumbElement);
+  const styles = await viewport.evaluate((element) => {
+    const viewportStyle = getComputedStyle(element);
+    const rootStyle = getComputedStyle(element.parentElement as HTMLElement);
+    const scrollbarStyle = getComputedStyle(element, '::-webkit-scrollbar');
+    const trackStyle = getComputedStyle(element, '::-webkit-scrollbar-track');
+    const thumbStyle = getComputedStyle(element, '::-webkit-scrollbar-thumb');
 
     return {
+      viewport: {
+        overflowY: viewportStyle.overflowY,
+        overflowX: viewportStyle.overflowX,
+        scrollbarWidth: viewportStyle.scrollbarWidth,
+      },
+      tokens: {
+        size: rootStyle.getPropertyValue('--storybook-scrollbar-size').trim(),
+        thumbColor: rootStyle.getPropertyValue('--storybook-scrollbar-thumb-color').trim(),
+      },
+      scrollbar: {
+        width: scrollbarStyle.width,
+        height: scrollbarStyle.height,
+      },
       track: {
-        width: trackStyle.width,
-        paddingLeft: trackStyle.paddingLeft,
-        paddingRight: trackStyle.paddingRight,
-        marginTop: trackStyle.marginTop,
-        marginBottom: trackStyle.marginBottom,
-        borderRadius: trackStyle.borderRadius,
-        userSelect: trackStyle.userSelect,
-        touchAction: trackStyle.touchAction,
         backgroundColor: trackStyle.backgroundColor,
-        transitionDuration: trackStyle.transitionDuration,
       },
       thumb: {
-        width: thumbStyle.width,
-        backgroundColor: thumbStyle.backgroundColor,
-        opacity: thumbStyle.opacity,
         borderRadius: thumbStyle.borderRadius,
-        transitionDuration: thumbStyle.transitionDuration,
+        borderTopWidth: thumbStyle.borderTopWidth,
+        backgroundClip: thumbStyle.backgroundClip,
       },
     };
   });
 
-  expect(styles.track).toEqual({
-    width: '9px',
-    paddingLeft: '3px',
-    paddingRight: '0px',
-    marginTop: '3px',
-    marginBottom: '3px',
-    borderRadius: '9px',
-    userSelect: 'none',
-    touchAction: 'none',
-    backgroundColor: 'rgba(0, 0, 0, 0)',
-    transitionDuration: '0.2s',
-  });
+  expect(styles.viewport).toEqual({ overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'thin' });
+  expect(styles.tokens).toEqual({ size: '9px', thumbColor: '#5c6870' });
+  expect(styles.scrollbar).toEqual({ width: '9px', height: '9px' });
+  expect(styles.track.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(styles.thumb).toEqual({
-    width: '6px',
-    backgroundColor: 'rgb(92, 104, 112)',
-    opacity: '0.5',
     borderRadius: '9px',
-    transitionDuration: '0.2s',
+    borderTopWidth: '3px',
+    backgroundClip: 'padding-box',
   });
 
-  await thumb.hover();
-  await expect.poll(() => thumb.evaluate((element) => getComputedStyle(element).opacity)).toBe('0.8');
-
-  const viewport = scrollArea.locator('[data-radix-scroll-area-viewport]');
   await viewport.evaluate((element) => { element.scrollTop = 0; });
-  await scrollArea.hover();
+  await viewport.hover();
   await page.mouse.wheel(0, 240);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-
-  await viewport.evaluate((element) => { element.scrollTop = 0; });
-  await thumb.hover();
-  const thumbBox = await thumb.boundingBox();
-  if (!thumbBox) throw new Error('Scrollbar thumb is not visible');
-  await page.mouse.move(thumbBox.x + thumbBox.width / 2, thumbBox.y + thumbBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(thumbBox.x + thumbBox.width / 2, thumbBox.y + thumbBox.height / 2 + 80, { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-
-  await page.mouse.move(800, 400);
-  await page.waitForTimeout(300);
-  await expect(scrollbar).toBeVisible();
-  await expect(scrollbar).toBeHidden({ timeout: 1_000 });
 });
 
 test('double click resets a custom width and then collapses at the default width', async ({ page }) => {

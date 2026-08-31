@@ -76,6 +76,50 @@ describe('useStreamManager', () => {
     vi.useRealTimers();
   });
 
+  it('sends only the last ten prior branch messages while retaining the current turn locally', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const priorHistory: Message[] = Array.from({length: 12}, (_, index) => ({
+      id: `prior-${index}`,
+      type: index % 2 === 0 ? 'user' : 'assistant',
+      text: `prior message ${index}`,
+      createdAt: `2026-08-29T10:00:${String(index).padStart(2, '0')}.000Z`,
+    }));
+    const currentUser: Message = {
+      id: 'current-user',
+      type: 'user',
+      text: 'current query',
+      createdAt: '2026-08-29T10:01:00.000Z',
+    };
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'current-assistant',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-08-29T10:01:01.000Z',
+      isStreaming: true,
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield {type: 'done', message: 'ok', outcome: 'SUCCEEDED'};
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    await act(async () => {
+      await result.current.startStream(
+        'session-1',
+        currentUser.text,
+        'current-assistant',
+        'client-current',
+        [...priorHistory, currentUser],
+      );
+    });
+
+    expect(mocks.streamChatResponse.mock.calls[0][4]).toEqual(priorHistory.slice(-10));
+    expect(useStreamingStore.getState().streamDescriptors.get('current-assistant')?.command.history)
+      .toEqual([...priorHistory, currentUser]);
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0]?.parentId)
+      .toBe(currentUser.id);
+    vi.clearAllTimers();
+  });
+
   it('persists canonical failed outcome metadata only after the terminal event is applied', async () => {
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
     queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{

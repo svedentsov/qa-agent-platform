@@ -218,15 +218,6 @@
       "payloadFields": ["bucketSetVersion", "buckets", "underflow", "overflow"]
     },
     {
-      "metricKey": "provider_limit_margin_histogram",
-      "presentation": "CHART",
-      "valueType": "HISTOGRAM",
-      "denominatorCode": "FILTERED_ROWS",
-      "expectedStatus": "N/A",
-      "expectedReasonCode": "PROVIDER_HARD_LIMIT_NOT_CONFIGURED",
-      "payloadFields": ["value"]
-    },
-    {
       "metricKey": "exact_duplicate_rate",
       "presentation": "KPI",
       "valueType": "RATE",

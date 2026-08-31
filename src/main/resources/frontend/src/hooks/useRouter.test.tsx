@@ -13,7 +13,9 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RouterProvider,
+  useNavigationBlocker,
   useRouter,
+  type NavigationBlocker,
   type NavigationPreparation,
 } from './useRouter';
 
@@ -46,6 +48,11 @@ const RouterHarness = () => {
   );
 };
 
+const GuardedRouterHarness = ({ blocker }: { blocker: NavigationBlocker }) => {
+  useNavigationBlocker(blocker);
+  return <RouterHarness />;
+};
+
 const renderRouter = (prepareNavigation?: NavigationPreparation) => render(
   <RouterProvider prepareNavigation={prepareNavigation}>
     <RouterHarness />
@@ -71,9 +78,38 @@ const InternalLinkHarness = () => {
   return (
     <>
       <output data-testid="link-location">{pathname}{search}</output>
-      <a href="/ai-agent-testing/push-quality/run-1/rows/row-1">
+      <a href="/ai-agent-testing/push-quality/run-1/rows/row-1/next">
         Open row
       </a>
+    </>
+  );
+};
+
+const PushQualitySectionLinksHarness = () => {
+  const { pathname, search } = useRouter();
+  return (
+    <>
+      <output data-testid="section-location">{pathname}{search}</output>
+      <div data-push-quality-navigation-row="true">
+        <a
+          role="tab"
+          href="/ai-agent-testing/push-quality?projectId=project-1"
+        >
+          Overview
+        </a>
+        <a
+          role="tab"
+          href="/ai-agent-testing/push-quality/audits?projectId=project-1"
+        >
+          Audits
+        </a>
+        <a
+          role="tab"
+          href="/ai-agent-testing/push-quality/profiles?projectId=project-1"
+        >
+          Profiles
+        </a>
+      </div>
     </>
   );
 };
@@ -192,6 +228,51 @@ describe('RouterProvider prepared navigation', () => {
     warning.mockRestore();
   });
 
+  it('keeps the current route visible when a registered blocker rejects navigation', async () => {
+    const blocker = vi.fn(() => false);
+    render(
+      <RouterProvider>
+        <GuardedRouterHarness blocker={blocker} />
+      </RouterProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Target' }));
+
+    await waitFor(() => expect(blocker).toHaveBeenCalledWith({
+      fromPathname: '/current',
+      fromSearch: '?mode=stable',
+      replace: false,
+      target: '/target',
+    }));
+    expect(window.location.pathname).toBe('/current');
+    expect(screen.getByTestId('visible-page').textContent).toBe('/current');
+    expect(screen.getByTestId('pending-state').textContent).toBe('ready');
+  });
+
+  it('restores the current URL when a blocker rejects Back or Forward navigation', async () => {
+    const blocker = vi.fn(() => false);
+    render(
+      <RouterProvider>
+        <GuardedRouterHarness blocker={blocker} />
+      </RouterProvider>,
+    );
+
+    act(() => {
+      window.history.pushState({}, '', '/target?from=history');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await waitFor(() => expect(blocker).toHaveBeenCalledWith({
+      fromPathname: '/current',
+      fromSearch: '?mode=stable',
+      replace: true,
+      target: '/target?from=history',
+    }));
+    await waitFor(() => expect(window.location.pathname).toBe('/current'));
+    expect(window.location.search).toBe('?mode=stable');
+    expect(screen.getByTestId('visible-page').textContent).toBe('/current');
+  });
+
   it('routes internal Push Quality table links without a document reload', async () => {
     window.history.replaceState(
       {},
@@ -208,13 +289,128 @@ describe('RouterProvider prepared navigation', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open row' }));
 
     await waitFor(() => expect(window.location.pathname).toBe(
-      '/ai-agent-testing/push-quality/run-1/rows/row-1',
+      '/ai-agent-testing/push-quality/run-1/rows/row-1/next',
     ));
     expect(window.location.search).toBe('?projectId=project-1');
     expect(screen.getByTestId('link-location').textContent).toBe(
-      '/ai-agent-testing/push-quality/run-1/rows/row-1?projectId=project-1',
+      '/ai-agent-testing/push-quality/run-1/rows/row-1/next?projectId=project-1',
     );
     expect(prepareNavigation).toHaveBeenCalledOnce();
+  });
+
+  it('prepares a Push Quality link on intent and reuses that work on click', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality/audits?projectId=project-1',
+    );
+    const preparation = deferred();
+    const prepareNavigation = vi.fn(() => preparation.promise);
+    render(
+      <RouterProvider prepareNavigation={prepareNavigation}>
+        <InternalLinkHarness />
+      </RouterProvider>,
+    );
+    const link = screen.getByRole('link', { name: 'Open row' });
+
+    fireEvent.pointerOver(link);
+
+    await waitFor(() => expect(prepareNavigation).toHaveBeenCalledOnce());
+    expect(screen.getByTestId('link-location').textContent).toBe(
+      '/ai-agent-testing/push-quality/audits?projectId=project-1',
+    );
+
+    fireEvent.click(link);
+    expect(prepareNavigation).toHaveBeenCalledOnce();
+    expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/audits',
+    );
+
+    await act(async () => preparation.resolve());
+    await waitFor(() => expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/run-1/rows/row-1/next',
+    ));
+  });
+
+  it('prepares focused Push Quality links for keyboard navigation', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality/audits?projectId=project-1',
+    );
+    const prepareNavigation = vi.fn(() => Promise.resolve());
+    render(
+      <RouterProvider prepareNavigation={prepareNavigation}>
+        <InternalLinkHarness />
+      </RouterProvider>,
+    );
+
+    fireEvent.focusIn(screen.getByRole('link', { name: 'Open row' }));
+
+    await waitFor(() => expect(prepareNavigation).toHaveBeenCalledOnce());
+    expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/audits',
+    );
+  });
+
+  it('prewarms sibling Push Quality sections and reuses them on navigation', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality?projectId=project-1',
+    );
+    const prepareNavigation = vi.fn(() => Promise.resolve());
+    render(
+      <RouterProvider prepareNavigation={prepareNavigation}>
+        <PushQualitySectionLinksHarness />
+      </RouterProvider>,
+    );
+
+    await waitFor(() => expect(prepareNavigation).toHaveBeenCalledTimes(2));
+    expect(prepareNavigation.mock.calls.map(([request]) => request.target)).toEqual(
+      expect.arrayContaining([
+        '/ai-agent-testing/push-quality/audits?projectId=project-1',
+        '/ai-agent-testing/push-quality/profiles?projectId=project-1',
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Profiles' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/profiles',
+    ));
+    expect(prepareNavigation.mock.calls.filter(
+      ([request]) => request.target
+        === '/ai-agent-testing/push-quality/profiles?projectId=project-1',
+    )).toHaveLength(1);
+  });
+
+  it('keeps current content visible while Back or Forward target is prepared', async () => {
+    const preparation = deferred();
+    const prepareNavigation = vi.fn(() => preparation.promise);
+    renderRouter(prepareNavigation);
+
+    act(() => {
+      window.history.pushState({}, '', '/target?from=history');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(window.location.pathname).toBe('/target');
+    expect(screen.getByTestId('visible-page').textContent).toBe('/current');
+    expect(screen.getByTestId('pending-page').textContent).toBe('/target');
+    expect(screen.getByTestId('pending-state').textContent).toBe('pending');
+    expect(prepareNavigation).toHaveBeenCalledWith({
+      fromPathname: '/current',
+      fromSearch: '?mode=stable',
+      replace: true,
+      target: '/target?from=history',
+    });
+
+    await act(async () => preparation.resolve());
+    await waitFor(() => {
+      expect(screen.getByTestId('visible-page').textContent).toBe('/target');
+    });
+    expect(screen.getByTestId('pending-state').textContent).toBe('ready');
   });
 
   it('leaves modified internal link clicks to the browser', () => {

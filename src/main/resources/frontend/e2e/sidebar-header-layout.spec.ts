@@ -369,7 +369,7 @@ test.describe('sidebar lists start below the global page header', () => {
       projectDetailFulfilled.resolve();
     });
 
-    await page.route(`**/api/v1/tms/projects/${PROJECT_ID}/test-cases`, async (route) => {
+    await page.route(`**/api/v1/tms/projects/${PROJECT_ID}/test-cases*`, async (route) => {
       testCasesRequested.resolve();
       await releaseTestCases.promise;
       await route.fulfill({
@@ -384,10 +384,7 @@ test.describe('sidebar lists start below the global page header', () => {
     await page.goto(`/tms/projects/${PROJECT_ID}?tab=list`, {
       waitUntil: 'domcontentloaded',
     });
-    await Promise.all([
-      projectDetailRequested.promise,
-      testCasesRequested.promise,
-    ]);
+    await projectDetailRequested.promise;
 
     const shell = page.locator('[data-sidebar-layout-shell="true"]').first();
     const header = shell.locator(':scope > [data-app-page-header="true"]');
@@ -407,6 +404,7 @@ test.describe('sidebar lists start below the global page header', () => {
 
     releaseProjectDetail.resolve();
     await projectDetailFulfilled.promise;
+    await testCasesRequested.promise;
     await expect(header.locator('h2')).toBeVisible();
     await expect(content.locator('.data-table-list-shell')).toHaveCount(0);
 

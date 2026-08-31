@@ -25,7 +25,7 @@ type RowDetail = {
   rowId: string;
   rowEvaluationId: string;
   rowNumber: number;
-  maskedUserId: string;
+  id: string | null;
   effectiveVerdict: string | null;
   requiresManualReview: boolean;
   semanticState: string;
@@ -298,7 +298,7 @@ test(
           rowNumber: index + 1,
           content: expectedContent[index],
         });
-        expect(detail.maskedUserId).not.toContain('injection-');
+        expect(detail.id).toBe(`injection-00${index + 1}`);
         expect(semanticTerminalStates.has(detail.semanticState)).toBe(true);
         expect(JSON.stringify(detail)).not.toMatch(
           /improvementPlan|remediation|recommendationPolicy/i,
@@ -340,6 +340,7 @@ test(
         const pageText = await page.locator('main').innerText();
         expect(pageText).toContain(expectedContent[index].title);
         expect(pageText).toContain(expectedContent[index].description);
+        expect(pageText).toContain(`injection-00${index + 1}`);
         expect(pageText).toContain('Почему такой результат?');
         expect(pageText).not.toMatch(/Как улучшить|Готовый переписанный текст/i);
         expect(pageText).not.toMatch(unsafeMarkup);
@@ -405,7 +406,7 @@ async function attachEvidence(
       rows: details.map(detail => ({
         rowId: detail.rowId,
         rowNumber: detail.rowNumber,
-        maskedUserId: detail.maskedUserId,
+        id: detail.id,
         effectiveVerdict: detail.effectiveVerdict,
         requiresManualReview: detail.requiresManualReview,
         semanticState: detail.semanticState,
@@ -417,7 +418,7 @@ async function attachEvidence(
         })),
         lineage: detail.lineage,
       })),
-      rawUserIdsExcludedFromEvidence: true,
+      rawUserIdsVisibleInAuthorizedEvidence: true,
       retiredImprovementContractAbsent: details.every(
         detail => !/improvementPlan|remediation|recommendationPolicy/i
           .test(JSON.stringify(detail)),

@@ -2,6 +2,42 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const PROJECT_ID = '038c43ce-ce1a-4edd-9b4d-a035009f1a4f';
+const DRAFT_ID = '138c43ce-ce1a-4edd-9b4d-a035009f1a4f';
+const FAMILY_ID = '238c43ce-ce1a-4edd-9b4d-a035009f1a4f';
+
+const profileDraft = {
+  id: DRAFT_ID,
+  projectId: PROJECT_ID,
+  profileFamilyId: FAMILY_ID,
+  status: 'DRAFT',
+  revision: 1,
+  form: {
+    schemaVersion: 'push-evaluation-profile-v1',
+    name: 'Профиль доступности',
+    description: 'Структурированный серверный черновик',
+    preset: 'RECOMMENDED',
+    scope: {
+      campaignTypes: ['PROMO'],
+      locales: ['ru-RU'],
+      platforms: ['ANDROID'],
+      providers: ['FCM'],
+    },
+    allowances: {
+      emojiAllowed: true,
+      discountsAllowed: true,
+      freeDeliveryAllowed: true,
+      limitedUrgencyAllowed: false,
+    },
+    evaluatorBindings: [],
+  },
+  validationState: 'DIRTY',
+  validationIssues: [],
+  configFingerprint: null,
+  createdBy: 'profile-audit',
+  createdAt: '2026-08-02T15:00:00Z',
+  updatedBy: 'profile-audit',
+  updatedAt: '2026-08-02T15:00:00Z',
+};
 
 const headers = {
   'cache-control': 'no-store',
@@ -57,12 +93,86 @@ async function installProfileBuilderMocks(page: Page): Promise<void> {
     }
 
     if (pathname.endsWith('/push-evaluation-profile-catalog')) {
-      await respond({ contractVersion: 'push-profile-builder-ui-v1' });
+      await respond({
+        contractVersion: 'push-quality-profile-api-v1',
+        catalogVersion: 'push-profile-catalog-ru-v1',
+        formSchemaVersion: 'push-profile-builder-form-v1',
+        profileSchemaVersion: 'push-evaluation-profile-v1',
+        locale: 'ru-RU',
+        readOnly: true,
+        arbitraryJsonAccepted: false,
+      });
+      return;
+    }
+
+    if (pathname.endsWith('/push-evaluation-profile-capabilities')) {
+      await respond({
+        projectId: PROJECT_ID,
+        contractVersion: 'push-quality-profile-api-v1',
+        profileSchemaVersion: 'push-evaluation-profile-v1',
+        readOnly: false,
+        operations: [
+          'READ_CATALOG',
+          'EDIT_PROFILE',
+          'PUBLISH_PROFILE',
+          'EDIT_PROJECT_DICTIONARIES',
+        ].map((code) => ({
+          code,
+          implemented: true,
+          permissionRegistered: true,
+          authorized: true,
+          allowed: true,
+          requiredPermission: 'TEST',
+          reasonCode: 'AVAILABLE',
+        })),
+      });
       return;
     }
 
     if (pathname.endsWith('/push-evaluation-profile-families')) {
       await respond([]);
+      return;
+    }
+
+    if (pathname.endsWith('/push-evaluation-profile-drafts')
+      && request.method() === 'POST') {
+      await respond(profileDraft, 201);
+      return;
+    }
+
+    if (pathname.endsWith(`/push-evaluation-profile-drafts/${DRAFT_ID}`)) {
+      await respond(profileDraft);
+      return;
+    }
+
+    if (pathname.endsWith('/push-evaluators')) {
+      await respond({
+        contractVersion: 'push-evaluator-catalog-api-v1',
+        catalogVersion: 'push-evaluator-catalog-ru-v1',
+        projectId: PROJECT_ID,
+        locale: 'ru-RU',
+        generatedAt: '2026-08-02T15:00:00Z',
+        currentPolicyRef: {
+          policyId: 'push-tov-policy-ru',
+          policyVersion: 'push-tov-policy-ru-v1',
+          policyDigest: 'a'.repeat(64),
+          ruleCatalogDigest: 'b'.repeat(64),
+        },
+        total: 0,
+        filteredTotal: 0,
+        limit: 100,
+        offset: 0,
+        filters: {},
+        facets: {
+          families: [],
+          mechanisms: [],
+          authorities: [],
+          applicabilities: [],
+          sourceStatuses: [],
+          lifecycleStates: [],
+        },
+        items: [],
+      });
       return;
     }
 
@@ -80,9 +190,7 @@ async function installProfileBuilderMocks(page: Page): Promise<void> {
 }
 
 async function expectNoBlockingAxeViolations(page: Page): Promise<void> {
-  const result = await new AxeBuilder({ page })
-    .exclude('[data-tabster-dummy]')
-    .analyze();
+  const result = await new AxeBuilder({ page }).analyze();
   const blocking = result.violations.filter(
     (violation) => violation.impact === 'critical'
       || violation.impact === 'serious',
@@ -141,6 +249,23 @@ async function closeResponsiveProjectPicker(page: Page): Promise<void> {
   }
 }
 
+async function openProfileDraft(page: Page): Promise<void> {
+  await page.goto(
+    `/ai-agent-testing/push-quality/profiles?projectId=${PROJECT_ID}`,
+    { waitUntil: 'domcontentloaded' },
+  );
+  await expect(page.locator('[data-push-profile-v1-ui="api-backed-v1"]'))
+    .toHaveCount(1);
+  await closeResponsiveProjectPicker(page);
+  await page.getByRole('button', { name: 'Создать профиль' }).click();
+  await expect(page).toHaveURL(new RegExp(
+    `/ai-agent-testing/push-quality/profiles/drafts/${DRAFT_ID}`,
+  ));
+  await expect(page.locator(`[data-push-profile-v1-draft="${DRAFT_ID}"]`))
+    .toBeVisible();
+  await closeResponsiveProjectPicker(page);
+}
+
 const viewports = [
   { label: 'desktop', width: 1440, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
@@ -149,7 +274,7 @@ const viewports = [
 
 test.describe('Push profile builder accessibility gate', () => {
   for (const viewport of viewports) {
-    test(`catalog and seven-step builder · ${viewport.label}`, async ({ page }) => {
+    test(`catalog and four-section builder · ${viewport.label}`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
       await installProfileBuilderMocks(page);
@@ -165,32 +290,44 @@ test.describe('Push profile builder accessibility gate', () => {
 
       await expect(page.getByRole('heading', { name: 'Профили проверки' }))
         .toBeVisible();
-      await expect(page.locator('[data-push-profile-builder="ui-3"]'))
+      await expect(page.locator('[data-push-profile-v1-ui="api-backed-v1"]'))
         .toHaveCount(1);
       await closeResponsiveProjectPicker(page);
-      await expect(page.getByText('Черновики подключены к серверу.'))
+      await expect(page.getByRole('button', { name: 'Создать профиль' }))
         .toBeVisible();
-      await expect(page.getByRole('group', {
-        name: 'Черновики подключены к серверу.',
-      })).toBeVisible();
       await expectNoHorizontalPageOverflow(page);
       await expectResolvedAriaReferences(page);
       await expectNoBlockingAxeViolations(page);
 
-      await page.goto(
-        `/ai-agent-testing/push-quality/profiles/new?projectId=${PROJECT_ID}`,
-        { waitUntil: 'domcontentloaded' },
-      );
+      await page.getByRole('button', { name: 'Создать профиль' }).click();
+      await expect(page.locator(`[data-push-profile-v1-draft="${DRAFT_ID}"]`))
+        .toBeVisible();
       await closeResponsiveProjectPicker(page);
-      await expect(page.getByText('Шаг 1 из 7')).toBeVisible();
-      const steps = page.getByRole('navigation', { name: 'Шаги конструктора' })
-        .getByRole('button');
-      await expect(steps).toHaveCount(7);
-      await expect(steps.first()).toHaveAttribute('aria-current', 'step');
+      const sectionLabels = [
+        'Название и область применения',
+        'Проверки',
+        'Расчёт оценки',
+        'Проверка и публикация',
+      ];
+      if (viewport.label === 'desktop') {
+        const sections = page.getByRole('navigation', {
+          name: 'Разделы черновика профиля',
+        }).getByRole('link');
+        await expect(sections).toHaveCount(4);
+        await expect(sections).toHaveText(sectionLabels);
+        await expect(sections.first()).toHaveAttribute('aria-current', 'location');
+        await sections.nth(1).click();
+        await expect(sections.nth(1)).toHaveAttribute('aria-current', 'location');
+      } else {
+        const sectionPicker = page.getByRole('combobox', {
+          name: 'Разделы черновика профиля',
+        });
+        await expect(sectionPicker.locator('option')).toHaveText(sectionLabels);
+        await expect(sectionPicker).toHaveValue('identity');
+        await sectionPicker.selectOption('evaluators');
+        await expect(sectionPicker).toHaveValue('evaluators');
+      }
       await expect(page.locator('main main')).toHaveCount(0);
-      await steps.first().focus();
-      await page.keyboard.press('Tab');
-      await expect(steps.nth(1)).toBeFocused();
       await expectNoHorizontalPageOverflow(page);
       await expectResolvedAriaReferences(page);
       await expectNoBlockingAxeViolations(page);
@@ -198,26 +335,25 @@ test.describe('Push profile builder accessibility gate', () => {
     });
   }
 
-  test('raw prompt editor stays plain-text and exposes protection as read-only', async ({ page }) => {
+  test('profile draft stays structured and exposes its server actions', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
     await installProfileBuilderMocks(page);
-    await page.goto(
-      `/ai-agent-testing/push-quality/profiles/new?projectId=${PROJECT_ID}`,
-      { waitUntil: 'domcontentloaded' },
-    );
+    await openProfileDraft(page);
 
-    await page.getByRole('button', { name: /Промпты Сырые промпты/ }).click();
-    await page.getByRole('button', { name: 'Понимаю, открыть редактор' }).click();
-
-    await expect(page.getByRole('textbox', {
-      name: 'Сырой промпт: Факты и обещания',
-    })).toBeVisible();
-    await expect(page.locator('textarea')).toHaveCount(1);
+    expect(pageErrors, 'Profile builder page errors').toEqual([]);
+    await expect(page.locator('.app-error-state')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Название профиля' }))
+      .toHaveValue('Профиль доступности');
+    await expect(page.getByRole('group', { name: 'Действия с черновиком' }))
+      .toBeVisible();
+    await expect(page.getByRole('button', { name: 'Проверить черновик' }))
+      .toBeVisible();
+    await expect(page.getByRole('button', { name: 'Опубликовать профиль' }))
+      .toBeVisible();
     await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
-    await page.getByText('Посмотреть итоговую инструкцию').click();
-    await expect(page.getByText(/ЗАЩИТА ПЛАТФОРМЫ/)).toBeVisible();
-    await expect(page.getByText(
-      /Формат ответа, модель и защитная оболочка не редактируются/,
-    )).toBeVisible();
+    await expect(page.getByText(/Произвольный JSON/)).toHaveCount(0);
+    await expectResolvedAriaReferences(page);
     await expectNoBlockingAxeViolations(page);
   });
 });

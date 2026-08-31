@@ -213,6 +213,37 @@ describe('parseSSEEvent', () => {
     expect(body.agentMentions).toBeUndefined();
   });
 
+  it('serializes at most the last ten prior messages', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response(
+      assistantFrame('completed', {message: 'ok', outcome: 'SUCCEEDED'}),
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    const history = Array.from({length: 12}, (_, index) => ({
+      id: `message-${index}`,
+      type: index % 2 === 0 ? 'user' as const : 'assistant' as const,
+      text: `history ${index}`,
+      createdAt: `2026-08-29T10:00:${String(index).padStart(2, '0')}.000Z`,
+    }));
+
+    for await (const _event of streamChatResponse(
+      'current query',
+      SESSION_ID,
+      CLIENT_TURN_ID,
+      new AbortController().signal,
+      history,
+    )) {
+      // Consume the terminal stream so the request body can be asserted below.
+    }
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.query).toBe('current query');
+    expect(body.history).toEqual(history.slice(-10).map(message => ({
+      type: message.type.toUpperCase(),
+      content: message.text,
+    })));
+    expect(body.history).toHaveLength(10);
+  });
+
   it('resumes an interrupted versioned stream from Last-Event-ID without resubmitting effects', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response(assistantFrame('content', {text: 'first'}, 0)))

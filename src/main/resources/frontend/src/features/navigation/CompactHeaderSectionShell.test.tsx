@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AppPageHeader } from '../../components/fluent/AppPageHeader';
+import { PageHeader } from '../../components/containers/PageHeader';
 import {
   CompactHeaderSectionShell,
   isCompactHeaderSectionPath,
@@ -27,7 +27,7 @@ describe('CompactHeaderSectionShell', () => {
   it('makes a regular page header compact and sticky by default', () => {
     render(
       <CompactHeaderSectionShell>
-        <AppPageHeader title="Пользователи" description="Управление доступом" />
+        <PageHeader title="Пользователи" subtitle="Управление доступом" />
       </CompactHeaderSectionShell>,
     );
 

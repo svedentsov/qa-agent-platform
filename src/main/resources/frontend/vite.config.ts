@@ -202,12 +202,12 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setupDom.ts'],
-    // Complex Fluent UI interactions can exceed Vitest's 5 s default when the
-    // full JSDOM suite runs concurrently on constrained developer/CI hosts.
+    // Complex UI interactions can exceed Vitest's 5 s default when the full
+    // JSDOM suite runs concurrently on constrained developer/CI hosts.
     testTimeout: 15_000,
     // Playwright owns the real-backend browser suite. Importing those specs in
     // Vitest produces zero-test suites and false failures before a browser starts.
-    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-real/**'],
+    exclude: [...configDefaults.exclude, '.codex-tmp/**', 'e2e/**', 'e2e-real/**'],
   },
   resolve: {
     alias: {
@@ -289,7 +289,7 @@ export default defineConfig(({ command }) => ({
           if (!moduleId.includes('/node_modules/')) {
             return undefined
           }
-          if (moduleId.includes('/node_modules/lucide-react/') || moduleId.includes('/node_modules/react-icons/') || moduleId.includes('/node_modules/@ant-design/icons')) {
+          if (moduleId.includes('/node_modules/lucide-react/') || moduleId.includes('/node_modules/react-icons/')) {
             return 'vendor-icons'
           }
           if (moduleId.includes('/node_modules/react/') || moduleId.includes('/node_modules/react-dom/') || moduleId.includes('/node_modules/react-router-dom/') || moduleId.includes('/node_modules/scheduler/')) {
@@ -297,12 +297,6 @@ export default defineConfig(({ command }) => ({
           }
           if (moduleId.includes('/node_modules/@tanstack/') || moduleId.includes('/node_modules/zustand/')) {
             return 'vendor-state'
-          }
-          if (moduleId.includes('/node_modules/@fluentui/') || moduleId.includes('/node_modules/@griffel/') || moduleId.includes('/node_modules/tabster/')) {
-            return 'vendor-fluent'
-          }
-          if (moduleId.includes('/node_modules/antd/') || moduleId.includes('/node_modules/@ant-design/') || moduleId.includes('/node_modules/@rc-component/') || moduleId.includes('/node_modules/rc-') || moduleId.includes('/node_modules/@emotion/') || moduleId.includes('/node_modules/dayjs/')) {
-            return 'vendor-antd'
           }
           if (moduleId.includes('/node_modules/lexical/') || moduleId.includes('/node_modules/@lexical/') || moduleId.includes('/node_modules/yjs/') || moduleId.includes('/node_modules/lib0/')) {
             return 'vendor-editor'

@@ -20,6 +20,7 @@ interface RouterContextType {
   isNavigationPending: boolean;
   navigate: (path: string | null) => void;
   replace: (path: string | null) => void;
+  registerNavigationBlocker: (blocker: NavigationBlocker) => () => void;
 }
 
 export type NavigationPreparationRequest = {
@@ -32,6 +33,10 @@ export type NavigationPreparationRequest = {
 export type NavigationPreparation = (
   request: NavigationPreparationRequest,
 ) => Promise<void> | void;
+
+export type NavigationBlocker = (
+  request: NavigationPreparationRequest,
+) => Promise<boolean> | boolean;
 
 const RouterContext = createContext<RouterContextType | null>(null);
 
@@ -70,6 +75,15 @@ const toBrowserPath = (fullPath: string) => {
     return `${DEV_BASE_PATH}${url.pathname}${url.search}${url.hash}`;
 };
 
+const readBrowserLocation = () => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+        pathname: toAppPathname(window.location.pathname),
+        search: window.location.search,
+        sessionId: params.get('sessionId'),
+    };
+};
+
 const useLocationState = () => {
     const pendingHistoryCommit = useRef<{
         appPathname: string;
@@ -77,30 +91,7 @@ const useLocationState = () => {
         replace: boolean;
         search: string;
     } | null>(null);
-    const [state, setState] = useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        const pathname = toAppPathname(window.location.pathname);
-        return {
-            pathname,
-            search: window.location.search,
-            sessionId: params.get('sessionId')
-        };
-    });
-
-    useEffect(() => {
-        const handlePopState = () => {
-            pendingHistoryCommit.current = null;
-            const params = new URLSearchParams(window.location.search);
-            const pathname = toAppPathname(window.location.pathname);
-            setState({
-                pathname,
-                search: window.location.search,
-                sessionId: params.get('sessionId')
-            });
-        };
-        window.addEventListener('popstate', handlePopState);
-        return () => window.removeEventListener('popstate', handlePopState);
-    }, []);
+    const [state, setState] = useState(readBrowserLocation);
 
     useLayoutEffect(() => {
         const commit = pendingHistoryCommit.current;
@@ -139,7 +130,42 @@ const useLocationState = () => {
         }
     }, []);
 
-    return { ...state, setLocation };
+    const syncFromBrowser = useCallback(() => {
+        pendingHistoryCommit.current = null;
+        setState(readBrowserLocation());
+    }, []);
+
+    return { ...state, setLocation, syncFromBrowser };
+};
+
+const PUSH_QUALITY_ROOT = '/ai-agent-testing/push-quality';
+const MAX_PREPARED_NAVIGATIONS = 32;
+const PREPARED_NAVIGATION_TTL_MS = 5 * 60_000;
+const PUSH_QUALITY_SECTION_LINK_SELECTOR =
+  '[data-push-quality-navigation-row="true"] a[role="tab"][href]';
+
+const pushQualityAnchorTarget = (
+  anchor: HTMLAnchorElement,
+  currentSearch: string,
+): string | null => {
+  if (
+    anchor.hasAttribute('download')
+    || (anchor.target && anchor.target !== '_self')
+  ) return null;
+
+  const rawHref = anchor.getAttribute('href');
+  if (!rawHref || rawHref.startsWith('#')) return null;
+  const url = new URL(anchor.href, window.location.origin);
+  if (
+    url.origin !== window.location.origin
+    || !url.pathname.startsWith(PUSH_QUALITY_ROOT)
+  ) return null;
+
+  if (!url.searchParams.has('projectId')) {
+    const currentProjectId = new URLSearchParams(currentSearch).get('projectId');
+    if (currentProjectId) url.searchParams.set('projectId', currentProjectId);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 };
 
 export const RouterProvider = ({
@@ -150,13 +176,37 @@ export const RouterProvider = ({
   prepareNavigation?: NavigationPreparation;
 }) => {
   const setCurrentSessionIdInStore = useSessionStore((state) => state.setCurrentSessionId);
-  const { pathname, search, sessionId, setLocation } = useLocationState();
+  const {
+    pathname,
+    search,
+    sessionId,
+    setLocation,
+    syncFromBrowser,
+  } = useLocationState();
   const [pendingLocation, setPendingLocation] = useState<{
     pathname: string;
     search: string;
   } | null>(null);
   const navigationSequence = useRef(0);
   const pendingBrowserTarget = useRef<string | null>(null);
+  const preparationCache = useRef(new Map<string, Promise<void>>());
+  const navigationBlockers = useRef(new Set<NavigationBlocker>());
+
+  const registerNavigationBlocker = useCallback((blocker: NavigationBlocker) => {
+    navigationBlockers.current.add(blocker);
+    return () => {
+      navigationBlockers.current.delete(blocker);
+    };
+  }, []);
+
+  const navigationAllowed = useCallback(async (
+    request: NavigationPreparationRequest,
+  ): Promise<boolean> => {
+    for (const blocker of Array.from(navigationBlockers.current)) {
+      if (!await blocker(request)) return false;
+    }
+    return true;
+  }, []);
 
   useEffect(() => {
     navigationSequence.current += 1;
@@ -168,6 +218,45 @@ export const RouterProvider = ({
     setCurrentSessionIdInStore(sessionId);
   }, [sessionId, setCurrentSessionIdInStore]);
 
+  const prepareTarget = useCallback((
+    target: string,
+    shouldReplace: boolean,
+  ): Promise<void> => {
+    if (!prepareNavigation) return Promise.resolve();
+    const browserTarget = toBrowserPath(target);
+    const cached = preparationCache.current.get(browserTarget);
+    if (cached) return cached;
+
+    let preparation: Promise<void>;
+    try {
+      preparation = Promise.resolve(prepareNavigation({
+        fromPathname: pathname,
+        fromSearch: search,
+        replace: shouldReplace,
+        target,
+      })).then(() => undefined);
+    } catch (error) {
+      preparation = Promise.reject(error);
+    }
+    preparationCache.current.set(browserTarget, preparation);
+    void preparation.then(() => {
+      window.setTimeout(() => {
+        if (preparationCache.current.get(browserTarget) === preparation) {
+          preparationCache.current.delete(browserTarget);
+        }
+      }, PREPARED_NAVIGATION_TTL_MS);
+    }).catch(() => {
+      if (preparationCache.current.get(browserTarget) === preparation) {
+        preparationCache.current.delete(browserTarget);
+      }
+    });
+    if (preparationCache.current.size > MAX_PREPARED_NAVIGATIONS) {
+      const oldest = preparationCache.current.keys().next().value;
+      if (oldest) preparationCache.current.delete(oldest);
+    }
+    return preparation;
+  }, [pathname, prepareNavigation, search]);
+
   const commitNavigation = useCallback((
     path: string | null,
     shouldReplace: boolean,
@@ -178,40 +267,62 @@ export const RouterProvider = ({
       + window.location.search
       + window.location.hash;
     if (browserTarget === current) return;
-    if (!prepareNavigation) {
-      setLocation(target, shouldReplace);
+    const startNavigation = () => {
+      if (!prepareNavigation) {
+        setLocation(target, shouldReplace);
+        return;
+      }
+      if (pendingBrowserTarget.current === browserTarget) return;
+
+      const targetUrl = new URL(target, window.location.origin);
+      const sequence = navigationSequence.current + 1;
+      navigationSequence.current = sequence;
+      pendingBrowserTarget.current = browserTarget;
+      setPendingLocation({
+        pathname: toAppPathname(targetUrl.pathname),
+        search: targetUrl.search,
+      });
+      void (async () => {
+        try {
+          await prepareTarget(target, shouldReplace);
+        } catch (error) {
+          console.warn('Navigation preparation failed; showing the target error state.', error);
+        }
+        if (navigationSequence.current !== sequence) return;
+        startTransition(() => {
+          setLocation(target, shouldReplace);
+          pendingBrowserTarget.current = null;
+          setPendingLocation(null);
+        });
+      })();
+    };
+
+    if (navigationBlockers.current.size === 0) {
+      startNavigation();
       return;
     }
     if (pendingBrowserTarget.current === browserTarget) return;
 
-    const targetUrl = new URL(target, window.location.origin);
-
     const sequence = navigationSequence.current + 1;
     navigationSequence.current = sequence;
     pendingBrowserTarget.current = browserTarget;
-    setPendingLocation({
-      pathname: toAppPathname(targetUrl.pathname),
-      search: targetUrl.search,
-    });
     void (async () => {
+      let allowed = false;
       try {
-        await prepareNavigation({
+        allowed = await navigationAllowed({
           fromPathname: pathname,
           fromSearch: search,
           replace: shouldReplace,
           target,
         });
       } catch (error) {
-        console.warn('Navigation preparation failed; showing the target error state.', error);
+        console.warn('Navigation blocker failed; keeping the current page visible.', error);
       }
       if (navigationSequence.current !== sequence) return;
-      startTransition(() => {
-        setLocation(target, shouldReplace);
-        pendingBrowserTarget.current = null;
-        setPendingLocation(null);
-      });
+      pendingBrowserTarget.current = null;
+      if (allowed) startNavigation();
     })();
-  }, [pathname, prepareNavigation, search, setLocation]);
+  }, [navigationAllowed, pathname, prepareNavigation, prepareTarget, search, setLocation]);
 
   const navigate = useCallback((path: string | null) => {
     commitNavigation(path, false);
@@ -220,6 +331,86 @@ export const RouterProvider = ({
   const replace = useCallback((path: string | null) => {
     commitNavigation(path, true);
   }, [commitNavigation]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const target = `${toAppPathname(window.location.pathname)}`
+        + window.location.search
+        + window.location.hash;
+      const targetUrl = new URL(target, window.location.origin);
+      if (
+        toAppPathname(targetUrl.pathname) === pathname
+        && targetUrl.search === search
+      ) {
+        pendingBrowserTarget.current = null;
+        setPendingLocation(null);
+        return;
+      }
+
+      const browserTarget = window.location.pathname
+        + window.location.search
+        + window.location.hash;
+      const completeHistoryNavigation = () => {
+        const sequence = navigationSequence.current + 1;
+        navigationSequence.current = sequence;
+        pendingBrowserTarget.current = browserTarget;
+        setPendingLocation({
+          pathname: toAppPathname(targetUrl.pathname),
+          search: targetUrl.search,
+        });
+        void (async () => {
+          try {
+            await prepareTarget(target, true);
+          } catch (error) {
+            console.warn('History navigation preparation failed; showing the target error state.', error);
+          }
+          if (navigationSequence.current !== sequence) return;
+          startTransition(() => {
+            syncFromBrowser();
+            pendingBrowserTarget.current = null;
+            setPendingLocation(null);
+          });
+        })();
+      };
+
+      if (navigationBlockers.current.size === 0) {
+        completeHistoryNavigation();
+        return;
+      }
+
+      const sequence = navigationSequence.current + 1;
+      navigationSequence.current = sequence;
+      pendingBrowserTarget.current = browserTarget;
+      void (async () => {
+        let allowed = false;
+        try {
+          allowed = await navigationAllowed({
+            fromPathname: pathname,
+            fromSearch: search,
+            replace: true,
+            target,
+          });
+        } catch (error) {
+          console.warn('History navigation blocker failed; restoring the current page.', error);
+        }
+        if (navigationSequence.current !== sequence) return;
+        pendingBrowserTarget.current = null;
+        if (allowed) {
+          completeHistoryNavigation();
+          return;
+        }
+        window.history.replaceState(
+          window.history.state,
+          '',
+          toBrowserPath(`${pathname}${search}`),
+        );
+        setPendingLocation(null);
+      })();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [navigationAllowed, pathname, prepareTarget, search, syncFromBrowser]);
 
   useEffect(() => {
     const handleInternalPushQualityLink = (event: MouseEvent) => {
@@ -234,19 +425,10 @@ export const RouterProvider = ({
       ) return;
 
       const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
-      if (
-        !anchor
-        || anchor.hasAttribute('download')
-        || (anchor.target && anchor.target !== '_self')
-      ) return;
-
-      const rawHref = anchor.getAttribute('href');
-      if (!rawHref || rawHref.startsWith('#')) return;
-      const url = new URL(anchor.href, window.location.origin);
-      if (
-        url.origin !== window.location.origin
-        || !url.pathname.startsWith('/ai-agent-testing/push-quality')
-      ) return;
+      if (!anchor) return;
+      const target = pushQualityAnchorTarget(anchor, search);
+      if (!target) return;
+      const url = new URL(target, window.location.origin);
 
       const currentPath = window.location.pathname
         + window.location.search
@@ -257,11 +439,6 @@ export const RouterProvider = ({
         && url.hash
       ) return;
 
-      if (!url.search) {
-        const currentProjectId = new URLSearchParams(search).get('projectId');
-        if (currentProjectId) url.searchParams.set('projectId', currentProjectId);
-      }
-      const target = `${url.pathname}${url.search}${url.hash}`;
       event.preventDefault();
       if (target !== currentPath) navigate(target);
     };
@@ -272,6 +449,57 @@ export const RouterProvider = ({
     };
   }, [navigate, search]);
 
+  useEffect(() => {
+    const handlePushQualityNavigationIntent = (event: Event) => {
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor) return;
+      const target = pushQualityAnchorTarget(anchor, search);
+      if (!target) return;
+      const currentPath = window.location.pathname
+        + window.location.search
+        + window.location.hash;
+      if (toBrowserPath(target) === currentPath) return;
+      void prepareTarget(target, false).catch(() => undefined);
+    };
+
+    document.addEventListener('pointerover', handlePushQualityNavigationIntent, true);
+    document.addEventListener('focusin', handlePushQualityNavigationIntent, true);
+    return () => {
+      document.removeEventListener('pointerover', handlePushQualityNavigationIntent, true);
+      document.removeEventListener('focusin', handlePushQualityNavigationIntent, true);
+    };
+  }, [prepareTarget, search]);
+
+  useEffect(() => {
+    if (
+      !prepareNavigation
+      || !pathname.startsWith(PUSH_QUALITY_ROOT)
+    ) return;
+
+    const prewarmSectionRoutes = () => {
+      const currentPath = window.location.pathname
+        + window.location.search
+        + window.location.hash;
+      const targets = new Set(
+        Array.from(document.querySelectorAll<HTMLAnchorElement>(
+          PUSH_QUALITY_SECTION_LINK_SELECTOR,
+        ))
+          .map(anchor => pushQualityAnchorTarget(anchor, search))
+          .filter((target): target is string => (
+            target !== null && toBrowserPath(target) !== currentPath
+          )),
+      );
+
+      targets.forEach((target) => {
+        void prepareTarget(target, false).catch(() => undefined);
+      });
+    };
+
+    const timeoutId = window.setTimeout(prewarmSectionRoutes, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [pathname, prepareNavigation, prepareTarget, search]);
+
   const value = {
     pathname,
     search,
@@ -281,6 +509,7 @@ export const RouterProvider = ({
     isNavigationPending: pendingLocation !== null,
     navigate,
     replace,
+    registerNavigationBlocker,
   };
 
   return (
@@ -296,4 +525,18 @@ export const useRouter = (): RouterContextType => {
     throw new Error('useRouter must be used within a RouterProvider');
   }
   return context;
+};
+
+export const useNavigationBlocker = (
+  blocker: NavigationBlocker,
+  enabled = true,
+): void => {
+  const { registerNavigationBlocker } = useRouter();
+  const blockerRef = useRef(blocker);
+  blockerRef.current = blocker;
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return registerNavigationBlocker(request => blockerRef.current(request));
+  }, [enabled, registerNavigationBlocker]);
 };

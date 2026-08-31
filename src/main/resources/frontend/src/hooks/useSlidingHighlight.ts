@@ -12,6 +12,10 @@ interface SlidingHighlightOptions {
   direction?: 'horizontal' | 'vertical';
   cacheKey?: string;
   animate?: boolean;
+  /** Анимировать первое перемещение из сохранённой позиции после повторного монтажа. */
+  animateFromCachedPosition?: boolean;
+  /** Измерять весь интерактивный элемент или только его визуальный контент. */
+  measurement?: 'border-box' | 'content-box';
 }
 
 type MeasuredHighlightStyle = Omit<HighlightStyle, 'transition'>;
@@ -23,6 +27,11 @@ const cachedHighlightStyles = new Map<string, MeasuredHighlightStyle>();
 
 const escapeHighlightId = (value: string) => {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+};
+
+const cssPixels = (value: string): number => {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 };
 
 const scheduleAfterNextPaint = (callback: () => void) => {
@@ -77,7 +86,13 @@ export function useSlidingHighlight(
   options: SlidingHighlightOptions = {},
   dependencies: DependencyList = []
 ): HighlightStyle {
-  const { direction = 'horizontal', cacheKey, animate = true } = options;
+  const {
+    direction = 'horizontal',
+    cacheKey,
+    animate = true,
+    animateFromCachedPosition = true,
+    measurement = 'border-box',
+  } = options;
   const transition = animate ? HIGHLIGHT_TRANSITION : 'none';
   const cachedStyle = cacheKey ? cachedHighlightStyles.get(cacheKey) : undefined;
   const initialCachedStyleRef = useRef(cachedStyle);
@@ -102,21 +117,42 @@ export function useSlidingHighlight(
 
     const containerRect = container.getBoundingClientRect();
     const buttonRect = activeButton.getBoundingClientRect();
-    const offsetX = buttonRect.left - containerRect.left;
-    const offsetY = buttonRect.top - containerRect.top;
+    const computedStyle = measurement === 'content-box'
+      ? window.getComputedStyle(activeButton)
+      : null;
+    const insetLeft = computedStyle
+      ? cssPixels(computedStyle.borderLeftWidth) + cssPixels(computedStyle.paddingLeft)
+      : 0;
+    const insetRight = computedStyle
+      ? cssPixels(computedStyle.paddingRight) + cssPixels(computedStyle.borderRightWidth)
+      : 0;
+    const insetTop = computedStyle
+      ? cssPixels(computedStyle.borderTopWidth) + cssPixels(computedStyle.paddingTop)
+      : 0;
+    const insetBottom = computedStyle
+      ? cssPixels(computedStyle.paddingBottom) + cssPixels(computedStyle.borderBottomWidth)
+      : 0;
+    const offsetX = buttonRect.left - containerRect.left + insetLeft;
+    const offsetY = buttonRect.top - containerRect.top + insetTop;
+    const measuredWidth = measurement === 'content-box'
+      ? Math.max(0, buttonRect.width - insetLeft - insetRight)
+      : activeButton.offsetWidth;
+    const measuredHeight = measurement === 'content-box'
+      ? Math.max(0, buttonRect.height - insetTop - insetBottom)
+      : activeButton.offsetHeight;
 
     return {
       opacity: 1,
       transform: direction === 'horizontal'
         ? `translateX(${offsetX}px)`
         : `translate(${offsetX}px, ${offsetY}px)`,
-      ...(direction === 'horizontal' && { width: `${activeButton.offsetWidth}px` }),
+      ...(direction === 'horizontal' && { width: `${measuredWidth}px` }),
       ...(direction === 'vertical' && {
-        width: `${activeButton.offsetWidth}px`,
-        height: `${activeButton.offsetHeight}px`,
+        width: `${measuredWidth}px`,
+        height: `${measuredHeight}px`,
       }),
     };
-  }, [containerRef, activeItemId, direction]);
+  }, [containerRef, activeItemId, direction, measurement]);
 
   const commitStyle = useCallback((nextStyle: MeasuredHighlightStyle, nextTransition = transition) => {
     setStyle({ ...nextStyle, transition: nextTransition });
@@ -137,7 +173,7 @@ export function useSlidingHighlight(
     if (!hasMeasuredInitialPositionRef.current) {
       hasMeasuredInitialPositionRef.current = true;
 
-      if (!initialCachedStyleRef.current) {
+      if (!initialCachedStyleRef.current || !animateFromCachedPosition) {
         commitStyle(nextStyle, 'none');
         return () => {};
       }
@@ -151,10 +187,12 @@ export function useSlidingHighlight(
 
     commitStyle(nextStyle);
     return () => {};
-  }, [commitStyle, measurePosition, transition]);
+  }, [animateFromCachedPosition, commitStyle, measurePosition, transition]);
 
   useLayoutEffect(() => {
-    const cancelInitialUpdate = recalculatePosition(Boolean(initialCachedStyleRef.current));
+    const cancelInitialUpdate = recalculatePosition(
+      Boolean(initialCachedStyleRef.current && animateFromCachedPosition),
+    );
     const container = containerRef.current;
     let resizeObserver: ResizeObserver | null = null;
 
@@ -171,7 +209,13 @@ export function useSlidingHighlight(
             resizeObserver.disconnect();
         }
     };
-  }, [activeItemId, recalculatePosition, containerRef.current?.children.length, ...dependencies]);
+  }, [
+    activeItemId,
+    animateFromCachedPosition,
+    recalculatePosition,
+    containerRef.current?.children.length,
+    ...dependencies,
+  ]);
 
   return style;
 }

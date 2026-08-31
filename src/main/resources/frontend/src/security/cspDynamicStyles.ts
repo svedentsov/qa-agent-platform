@@ -8,6 +8,12 @@ interface PendingRule {
   declarations: Array<[string, string]>;
 }
 
+interface MutableRule {
+  className: string;
+  declarations: Array<[string, string]>;
+  rule: CSSStyleRule | null;
+}
+
 const MAX_DYNAMIC_RULES = 20_000;
 const CLASS_PREFIX = 'qa-csp-ds-';
 const unitlessProperties = new Set([
@@ -61,8 +67,10 @@ const declarationKeyByClass = new Map<string, string>();
 const declarationsByClass = new Map<string, Array<[string, string]>>();
 const insertedClasses = new Set<string>();
 const pendingRules: PendingRule[] = [];
+const mutableRulesByKey = new Map<string, MutableRule>();
 let cachedStylesheet: CSSStyleSheet | null = null;
 let flushScheduled = false;
+let mutableClassSequence = 0;
 
 const toCssProperty = (property: string): string => {
   if (property.startsWith('--')) return property;
@@ -133,6 +141,9 @@ const allocateClassName = (key: string): string => {
 const invalidateStylesheet = (): void => {
   cachedStylesheet = null;
   insertedClasses.clear();
+  mutableRulesByKey.forEach((record) => {
+    record.rule = null;
+  });
   declarationsByClass.forEach((declarations, className) => {
     if (!pendingRules.some((pending) => pending.className === className)) {
       pendingRules.push({ className, declarations });
@@ -183,6 +194,33 @@ const insertRule = (stylesheet: CSSStyleSheet, pending: PendingRule): void => {
   insertedClasses.add(pending.className);
 };
 
+const replaceRuleDeclarations = (
+  rule: CSSStyleRule,
+  declarations: Array<[string, string]>,
+): void => {
+  while (rule.style.length > 0) {
+    const property = rule.style[0];
+    if (!property) break;
+    rule.style.removeProperty(property);
+  }
+  declarations.forEach(([property, value]) => {
+    rule.style.setProperty(property, value);
+  });
+};
+
+const upsertMutableRule = (stylesheet: CSSStyleSheet, record: MutableRule): void => {
+  if (!record.rule || record.rule.parentStyleSheet !== stylesheet) {
+    const index = stylesheet.insertRule(`.${record.className} {}`, stylesheet.cssRules.length);
+    const insertedRule = stylesheet.cssRules[index];
+    if (!(insertedRule instanceof CSSStyleRule)) {
+      stylesheet.deleteRule(index);
+      throw new Error('Unable to allocate a CSSStyleRule for mutable CSP styles.');
+    }
+    record.rule = insertedRule;
+  }
+  replaceRuleDeclarations(record.rule, record.declarations);
+};
+
 const flushPendingRules = (): void => {
   flushScheduled = false;
   const stylesheet = findWritableStylesheet();
@@ -195,6 +233,7 @@ const flushPendingRules = (): void => {
   while (pendingRules.length > 0) {
     insertRule(stylesheet, pendingRules.shift()!);
   }
+  mutableRulesByKey.forEach((record) => upsertMutableRule(stylesheet, record));
 };
 
 const scheduleFlush = (): void => {
@@ -222,7 +261,53 @@ export const cspClassName = (
   return existing ? `${existing} ${className}` : className;
 };
 
+/**
+ * Allocates one reusable CSSOM rule for a high-churn third-party DOM node.
+ * Updating the same key mutates that rule instead of growing the stylesheet.
+ */
+export const cspMutableClassName = (
+  key: string,
+  style: DynamicStyle | undefined,
+): string => {
+  const normalizedKey = key.trim();
+  if (!normalizedKey) throw new Error('A non-empty key is required for mutable CSP styles.');
+
+  let record = mutableRulesByKey.get(normalizedKey);
+  if (!record) {
+    mutableClassSequence += 1;
+    record = {
+      className: `qa-csp-ms-${mutableClassSequence.toString(36)}`,
+      declarations: [],
+      rule: null,
+    };
+    mutableRulesByKey.set(normalizedKey, record);
+  }
+  record.declarations = normalizeDeclarations(style);
+
+  const stylesheet = findWritableStylesheet();
+  if (stylesheet) upsertMutableRule(stylesheet, record);
+  else scheduleFlush();
+  return record.className;
+};
+
+export const releaseCspMutableClassName = (key: string): void => {
+  const record = mutableRulesByKey.get(key.trim());
+  if (!record) return;
+
+  const stylesheet = record.rule?.parentStyleSheet;
+  if (stylesheet && record.rule) {
+    try {
+      const index = Array.from(stylesheet.cssRules).indexOf(record.rule);
+      if (index >= 0) stylesheet.deleteRule(index);
+    } catch {
+      // The owning stylesheet may have been detached during route teardown.
+    }
+  }
+  mutableRulesByKey.delete(key.trim());
+};
+
 export const __resetCspDynamicStylesForTests = (): void => {
+  Array.from(mutableRulesByKey.keys()).forEach(releaseCspMutableClassName);
   classByDeclarationKey.clear();
   declarationKeyByClass.clear();
   declarationsByClass.clear();
@@ -230,4 +315,5 @@ export const __resetCspDynamicStylesForTests = (): void => {
   pendingRules.length = 0;
   cachedStylesheet = null;
   flushScheduled = false;
+  mutableClassSequence = 0;
 };
