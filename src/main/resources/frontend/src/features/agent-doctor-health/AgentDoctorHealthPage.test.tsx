@@ -157,6 +157,20 @@ function mockHappyPath(currentDiagnosis: AgentDiagnosis = diagnosis) {
   });
 }
 
+function mockEmptyPath() {
+  apiMock.getAgentDoctorDiagnostics.mockResolvedValue({
+    ...diagnostics,
+    totalScans: 0,
+    totalDiagnoses: 0,
+    diagnosesByStatus: {},
+    diagnosesBySeverity: {},
+    repairsByStatus: {},
+    lastScan: null,
+  });
+  apiMock.listAgentDoctorScans.mockResolvedValue([]);
+  apiMock.listAgentDoctorDiagnoses.mockResolvedValue([]);
+}
+
 afterEach(() => {
   cleanup();
   useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
@@ -175,6 +189,48 @@ describe('AgentDoctorHealthPage', () => {
     expect(screen.getByText('Repeated search tool')).toBeTruthy();
     expect(screen.getByText('Limit retry loop')).toBeTruthy();
     expect(screen.getByText('planner retry budget is too loose')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Открыть скан test-case-generator' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Открыть диагноз Tool loop diagnosis' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: 'Предлагать ремонт' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Статус диагноза' })).toBeTruthy();
+  });
+
+  it('announces the initial loading state without presenting false empty results', () => {
+    const pending = new Promise<never>(() => undefined);
+    apiMock.getAgentDoctorDiagnostics.mockReturnValue(pending);
+    apiMock.listAgentDoctorScans.mockReturnValue(pending);
+    apiMock.listAgentDoctorDiagnoses.mockReturnValue(pending);
+
+    renderPage();
+
+    expect(screen.getByRole('status', { name: 'Загружаем состояние агентов' })).toBeTruthy();
+    expect(screen.queryByText('Нет сканов здоровья')).toBeNull();
+    expect(screen.queryByText('Нет диагнозов')).toBeNull();
+  });
+
+  it('shows recoverable error state when the initial health data cannot be loaded', async () => {
+    apiMock.getAgentDoctorDiagnostics.mockRejectedValue(new Error('Сервис здоровья временно недоступен'));
+    apiMock.listAgentDoctorScans.mockResolvedValue([]);
+    apiMock.listAgentDoctorDiagnoses.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByRole('alert', { name: 'Не удалось загрузить часть данных о здоровье агентов' })).toBeTruthy();
+    expect(screen.getByText('Сервис здоровья временно недоступен')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    await waitFor(() => expect(apiMock.getAgentDoctorDiagnostics.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('renders explicit empty states when no scans or diagnoses exist', async () => {
+    mockEmptyPath();
+
+    renderPage();
+
+    expect(await screen.findByText('Нет сканов здоровья')).toBeTruthy();
+    expect(screen.getByText('Нет диагнозов')).toBeTruthy();
+    expect(screen.getByText('Нет выбранного скана')).toBeTruthy();
+    expect(screen.getByText('Нет выбранного диагноза')).toBeTruthy();
   });
 
   it('runs a health scan with scoped request', async () => {
@@ -224,8 +280,14 @@ describe('AgentDoctorHealthPage', () => {
 
     renderPage();
 
-    fireEvent.change(await screen.findByLabelText('Агент'), { target: { value: '' } });
-    expect(await screen.findByText('Укажите агента')).toBeTruthy();
+    const agentInput = await screen.findByLabelText('Агент');
+    fireEvent.change(agentInput, { target: { value: '' } });
+    const error = await screen.findByText('Укажите агента');
+    const invalidAgentInput = screen.getByLabelText('Агент');
+    expect(error).toBeTruthy();
+    expect(invalidAgentInput.getAttribute('aria-invalid')).toBe('true');
+    expect(invalidAgentInput.getAttribute('aria-errormessage')).toBe(error.id);
+    expect(invalidAgentInput.getAttribute('aria-describedby')?.split(' ')).toContain(error.id);
     expect((screen.getByRole('button', { name: 'Запустить скан' }) as HTMLButtonElement).disabled).toBe(true);
     expect(apiMock.runAgentDoctorScan).not.toHaveBeenCalled();
   });

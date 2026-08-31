@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
-import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
 import {
   Archive,
   CheckCircle2,
@@ -15,7 +13,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
-import { AppPageHeader } from '../../components/fluent';
+import { Field } from '../../components/FormFields';
+import { SearchInput } from '../../components/SearchInput';
+import { PageHeader } from '../../components/containers/PageHeader';
+import { Badge, Button, Checkbox, Input, Select, Textarea } from '../../components/elements';
+import { PageState } from '../../components/feedback';
+import { platformToast } from '../../components/toast';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
   AgentExperienceAuditEvent,
@@ -25,7 +28,6 @@ import type {
   ExperienceStatus,
 } from './agentExperienceMemoryApiTypes';
 import styles from './AgentExperienceMemoryPage.module.css';
-import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 const QUERY_KEY = ['agent-experience-memory'];
 
@@ -99,11 +101,11 @@ const hasMemoryEditPermission = (roles?: string[], permissions?: string[]) => {
   ].includes(value));
 };
 
-const statusBadgeClass = (status?: ExperienceStatus | null) => {
-  if (status === 'ACTIVE') return `${styles.badge} ${styles.badgeGreen}`;
-  if (status === 'REVIEW_REQUIRED' || status === 'DRAFT') return `${styles.badge} ${styles.badgeAmber}`;
-  if (status === 'REJECTED' || status === 'CONTRADICTED') return `${styles.badge} ${styles.badgeRed}`;
-  return styles.badge;
+const statusBadgeVariant = (status?: ExperienceStatus | null) => {
+  if (status === 'ACTIVE') return 'success' as const;
+  if (status === 'REVIEW_REQUIRED' || status === 'DRAFT') return 'warning' as const;
+  if (status === 'REJECTED' || status === 'CONTRADICTED') return 'danger' as const;
+  return 'neutral' as const;
 };
 
 const jsonPreview = (value: unknown) => JSON.stringify(value ?? {}, null, 2);
@@ -158,7 +160,7 @@ const EventList = ({ events }: { events: AgentExperienceAuditEvent[] }) => (
     {events.slice(0, 8).map((event) => (
       <div className={styles.eventRow} key={event.id}>
         <strong>{event.eventType}</strong>
-        <span className={styles.badge}>{compactDate(event.createdAt)}</span>
+        <Badge variant="neutral">{compactDate(event.createdAt)}</Badge>
         {event.actor && <code>{event.actor}</code>}
         {event.reason && <p>{event.reason}</p>}
       </div>
@@ -174,9 +176,9 @@ const RetrievalResults = ({ result }: { result?: AgentExperienceRetrieveResponse
   return (
     <div className={styles.retrieveResults}>
       <div className={styles.meta}>
-        <span className={styles.badge}>Записей: {result.records.length}</span>
-        <span className={styles.badge}>Токенов: {result.tokenEstimate}</span>
-        <span className={styles.badge}>Пропущено: {result.omitted.length}</span>
+        <Badge variant="neutral">Записей: {result.records.length}</Badge>
+        <Badge variant="neutral">Токенов: {result.tokenEstimate}</Badge>
+        <Badge variant="neutral">Пропущено: {result.omitted.length}</Badge>
       </div>
       {result.records.length === 0 ? (
         <div className={styles.empty}>Подходящая память не найдена</div>
@@ -188,8 +190,8 @@ const RetrievalResults = ({ result }: { result?: AgentExperienceRetrieveResponse
           </div>
           <p>{record.lesson}</p>
           <div className={styles.meta}>
-            <span className={styles.badge}>Уверенность {pct(record.confidence)}</span>
-            {record.citations.map((item) => <span className={styles.badge} key={item}>{item}</span>)}
+            <Badge variant="neutral">Уверенность {pct(record.confidence)}</Badge>
+            {record.citations.map((item) => <Badge variant="neutral" key={item}>{item}</Badge>)}
           </div>
           {record.reasons.length > 0 && (
             <ul className={styles.list}>
@@ -220,6 +222,8 @@ export const AgentExperienceMemoryPage: React.FC = () => {
   const [curatorReport, setCuratorReport] = useState<Record<string, unknown> | null>(null);
   const [feedbackLocked, setFeedbackLocked] = useState(false);
   const feedbackLockTimerRef = useRef<number | null>(null);
+  const reviewTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const previousRecordIdRef = useRef<string | undefined>(undefined);
 
   const diagnosticsQuery = useQuery({
     queryKey: [...QUERY_KEY, 'diagnostics'],
@@ -238,6 +242,9 @@ export const AgentExperienceMemoryPage: React.FC = () => {
   );
 
   useEffect(() => {
+    const previousRecordId = previousRecordIdRef.current;
+    previousRecordIdRef.current = selectedRecord?.id;
+    if (previousRecordId === undefined || previousRecordId === selectedRecord?.id) return;
     setPendingReview(null);
     setReviewReason('');
     setReviewReasonError('');
@@ -274,10 +281,10 @@ export const AgentExperienceMemoryPage: React.FC = () => {
     onSuccess: (record) => {
       setSelectedId(record.id);
       setTrajectoryId('');
-      toast.success('Опыт извлечен');
+      platformToast.success('Опыт извлечен');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось извлечь опыт'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось извлечь опыт'),
   });
 
   const reviewMutation = useMutation({
@@ -293,10 +300,10 @@ export const AgentExperienceMemoryPage: React.FC = () => {
       setPendingReview(null);
       setReviewReason('');
       setReviewReasonError('');
-      toast.success('Запись памяти обновлена');
+      platformToast.success('Запись памяти обновлена');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось выполнить действие проверки'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось выполнить действие проверки'),
   });
 
   const retrieveMutation = useMutation({
@@ -308,7 +315,7 @@ export const AgentExperienceMemoryPage: React.FC = () => {
       minConfidence: 0.5,
       includeDraft,
     }),
-    onError: (error) => toast.error((error as Error).message || 'Не удалось выполнить поиск памяти'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось выполнить поиск памяти'),
   });
 
   const feedbackMutation = useMutation({
@@ -321,10 +328,10 @@ export const AgentExperienceMemoryPage: React.FC = () => {
       });
     },
     onSuccess: () => {
-      toast.success('Оценка сохранена');
+      platformToast.success('Оценка сохранена');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось сохранить оценку'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось сохранить оценку'),
     onSettled: releaseFeedbackLockSoon,
   });
 
@@ -332,15 +339,14 @@ export const AgentExperienceMemoryPage: React.FC = () => {
     mutationFn: () => api.runAgentExperienceCurator({ actor: auditActor, reason: 'Ручной запуск куратора из UI' }),
     onSuccess: (report) => {
       setCuratorReport(report);
-      toast.success('Куратор завершил запуск');
+      platformToast.success('Куратор завершил запуск');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Куратор завершился ошибкой'),
+    onError: (error) => platformToast.error((error as Error).message || 'Куратор завершился ошибкой'),
   });
 
   const busy = diagnosticsQuery.isFetching
     || recordsQuery.isFetching
-    || eventsQuery.isFetching
     || extractMutation.isPending
     || reviewMutation.isPending
     || retrieveMutation.isPending
@@ -349,13 +355,14 @@ export const AgentExperienceMemoryPage: React.FC = () => {
     || curatorMutation.isPending;
 
   const submitFeedback = (rating: 'HELPFUL' | 'NOT_HELPFUL') => {
-    if (!selectedRecord || !canEdit || busy || feedbackLocked) return;
+    if (!selectedRecord || !canEdit || feedbackMutation.isPending || feedbackLocked) return;
     setFeedbackLocked(true);
     feedbackMutation.mutate({ rating });
   };
 
-  const runReview = (action: ReviewAction, label: string) => {
+  const runReview = (action: ReviewAction, label: string, trigger: HTMLButtonElement) => {
     if (!selectedRecord) return;
+    reviewTriggerRef.current = trigger;
     setPendingReview({
       action,
       title: `Причина: ${label}`,
@@ -380,21 +387,33 @@ export const AgentExperienceMemoryPage: React.FC = () => {
     setPendingReview(null);
     setReviewReason('');
     setReviewReasonError('');
+    reviewTriggerRef.current?.focus();
   };
 
   return (
-    <div className={`${styles.page} ${sectionStyles.page}`}>
-      <AppPageHeader
-        className={`${styles.header} ${sectionStyles.header}`}
+    <div className={styles.page}>
+      <PageHeader
+        className={styles.header}
         title="Память опыта"
-        description="Переиспользуемые уроки с доказательствами, поиском с учетом области и аудитом проверки."
+        subtitle="Переиспользуемые уроки с доказательствами, поиском с учетом области и аудитом проверки."
+        sticky={false}
         actions={(
           <>
-            <Button appearance="secondary" className={styles.button} onClick={invalidate} disabled={busy}>
-              <RefreshCw size={16} /> Обновить
+            <Button
+              variant="secondary"
+              icon={<RefreshCw size={16} aria-hidden="true" />}
+              onClick={invalidate}
+              disabled={busy}
+            >
+              Обновить
             </Button>
-            <Button appearance="secondary" className={styles.button} onClick={() => curatorMutation.mutate()} disabled={!canEdit || busy}>
-              <DatabaseZap size={16} /> Куратор
+            <Button
+              variant="secondary"
+              icon={<DatabaseZap size={16} aria-hidden="true" />}
+              onClick={() => curatorMutation.mutate()}
+              disabled={!canEdit || busy}
+            >
+              Куратор
             </Button>
           </>
         )}
@@ -426,12 +445,12 @@ export const AgentExperienceMemoryPage: React.FC = () => {
           />
         </Field>
         <Button
-          appearance="primary"
-          className={`${styles.button} ${styles.buttonPrimary}`}
+          variant="primary"
+          icon={<RotateCcw size={16} aria-hidden="true" />}
           disabled={!canEdit || !trajectoryId.trim() || busy}
           onClick={() => extractMutation.mutate(trajectoryId.trim())}
         >
-          <RotateCcw size={16} /> Извлечь
+          Извлечь
         </Button>
       </div>
 
@@ -439,34 +458,54 @@ export const AgentExperienceMemoryPage: React.FC = () => {
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Записи</h2>
-            <Select
-              className={styles.select}
-              value={status}
-              onChange={(event) => setStatus(event.target.value as ExperienceStatus | '')}
-              aria-label="Статус записи памяти"
-            >
-              {statusOptions.map((option) => (
-                <option key={option.label} value={option.value}>{option.label}</option>
-              ))}
-            </Select>
+            <div className={styles.selectSlot}>
+              <Select
+                className={styles.select}
+                options={statusOptions}
+                value={status}
+                onChange={(event) => setStatus(event.target.value as ExperienceStatus | '')}
+                aria-label="Статус записи памяти"
+              />
+            </div>
           </div>
           <div className={styles.recordList}>
-            {records.length === 0 ? (
-              <div className={styles.empty}>Нет записей памяти</div>
+            {recordsQuery.isPending ? (
+              <PageState
+                kind="loading"
+                variant="compact"
+                title="Загружаем записи памяти…"
+              />
+            ) : recordsQuery.isError ? (
+              <PageState
+                kind="error"
+                variant="compact"
+                title="Не удалось загрузить записи памяти"
+                description={(recordsQuery.error as Error).message || 'Повторите попытку.'}
+                onRetry={() => void recordsQuery.refetch()}
+                retrying={recordsQuery.isFetching}
+              />
+            ) : records.length === 0 ? (
+              <PageState
+                kind="empty"
+                variant="compact"
+                title="Нет записей памяти"
+                description="Измените фильтр или извлеките опыт из траектории."
+              />
             ) : records.map((record) => (
               <Button
-                appearance="subtle"
+                variant="ghost"
                 key={record.id}
                 aria-label={`Открыть память ${record.title}`}
+                aria-pressed={selectedRecord?.id === record.id}
                 className={`${styles.recordRow} ${selectedRecord?.id === record.id ? styles.recordRowActive : ''}`}
                 onClick={() => setSelectedId(record.id)}
               >
                 <span>
                   <span className={styles.recordTitle}>{record.title}</span>
                   <span className={styles.meta}>
-                    <span className={statusBadgeClass(record.status)}>{statusLabel(record.status)}</span>
-                    <span className={styles.badge}>{typeLabel(record.type)}</span>
-                    <span className={styles.badge}>{record.projectId || 'глобально'}</span>
+                    <Badge variant={statusBadgeVariant(record.status)}>{statusLabel(record.status)}</Badge>
+                    <Badge variant="neutral">{typeLabel(record.type)}</Badge>
+                    <Badge variant="neutral">{record.projectId || 'глобально'}</Badge>
                   </span>
                 </span>
                 <span className={styles.scorePill}>{pct(record.confidenceOverall)}</span>
@@ -478,10 +517,17 @@ export const AgentExperienceMemoryPage: React.FC = () => {
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Детали</h2>
-            <span className={statusBadgeClass(selectedRecord?.status)}>{statusLabel(selectedRecord?.status)}</span>
+            {selectedRecord && (
+              <Badge variant={statusBadgeVariant(selectedRecord.status)}>{statusLabel(selectedRecord.status)}</Badge>
+            )}
           </div>
           {!selectedRecord ? (
-            <div className={styles.empty}>Нет выбранной записи памяти</div>
+            <PageState
+              kind="empty"
+              variant="compact"
+              title="Нет выбранной записи памяти"
+              description="Выберите запись слева, чтобы изучить доказательства и аудит."
+            />
           ) : (
             <div className={styles.detail}>
               <div className={styles.detailHeader}>
@@ -489,10 +535,10 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                   <h2 className={styles.detailTitle}>{selectedRecord.title}</h2>
                   <p className={styles.detailSummary}>{selectedRecord.summary}</p>
                   <div className={styles.meta}>
-                    <span className={styles.badge}>{typeLabel(selectedRecord.type)}</span>
-                    <span className={styles.badge}>{selectedRecord.domain || 'без домена'}</span>
-                    <span className={styles.badge}>{selectedRecord.repository || 'без репозитория'}</span>
-                    {selectedRecord.globalScope && <span className={`${styles.badge} ${styles.badgeAmber}`}>Глобальная область</span>}
+                    <Badge variant="neutral">{typeLabel(selectedRecord.type)}</Badge>
+                    <Badge variant="neutral">{selectedRecord.domain || 'без домена'}</Badge>
+                    <Badge variant="neutral">{selectedRecord.repository || 'без репозитория'}</Badge>
+                    {selectedRecord.globalScope && <Badge variant="warning">Глобальная область</Badge>}
                   </div>
                 </div>
                 <span className={styles.scorePill}>{pct(selectedRecord.confidenceOverall)}</span>
@@ -500,52 +546,52 @@ export const AgentExperienceMemoryPage: React.FC = () => {
 
               <div className={styles.actionBar}>
                 <Button
-                  appearance="primary"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
-                  disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || busy}
-                  onClick={() => runReview('activate', 'Активировать')}
+                  variant="primary"
+                  icon={<CheckCircle2 size={16} aria-hidden="true" />}
+                  disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || reviewMutation.isPending}
+                  onClick={(event) => runReview('activate', 'Активировать', event.currentTarget)}
                 >
-                  <CheckCircle2 size={16} /> Активировать
+                  Активировать
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={`${styles.button} ${styles.buttonDanger}`}
-                  disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || busy}
-                  onClick={() => runReview('reject', 'Отклонить')}
+                  variant="danger"
+                  icon={<XCircle size={16} aria-hidden="true" />}
+                  disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || reviewMutation.isPending}
+                  onClick={(event) => runReview('reject', 'Отклонить', event.currentTarget)}
                 >
-                  <XCircle size={16} /> Отклонить
+                  Отклонить
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={styles.button}
-                  disabled={!canEdit || selectedRecord.status !== 'ACTIVE' || busy}
-                  onClick={() => runReview('stale', 'Пометить устаревшей')}
+                  variant="secondary"
+                  icon={<ShieldAlert size={16} aria-hidden="true" />}
+                  disabled={!canEdit || selectedRecord.status !== 'ACTIVE' || reviewMutation.isPending}
+                  onClick={(event) => runReview('stale', 'Пометить устаревшей', event.currentTarget)}
                 >
-                  <ShieldAlert size={16} /> Устарело
+                  Устарело
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={styles.button}
-                  disabled={!canEdit || selectedRecord.status === 'ARCHIVED' || busy}
-                  onClick={() => runReview('archive', 'Архивировать')}
+                  variant="secondary"
+                  icon={<Archive size={16} aria-hidden="true" />}
+                  disabled={!canEdit || selectedRecord.status === 'ARCHIVED' || reviewMutation.isPending}
+                  onClick={(event) => runReview('archive', 'Архивировать', event.currentTarget)}
                 >
-                  <Archive size={16} /> Архивировать
+                  Архивировать
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={styles.button}
-                  disabled={!canEdit || busy}
+                  variant="secondary"
+                  icon={<ThumbsUp size={16} aria-hidden="true" />}
+                  disabled={!canEdit || feedbackLocked || feedbackMutation.isPending}
                   onClick={() => submitFeedback('HELPFUL')}
                 >
-                  <ThumbsUp size={16} /> Полезно
+                  Полезно
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={styles.button}
-                  disabled={!canEdit || busy}
+                  variant="secondary"
+                  icon={<ThumbsDown size={16} aria-hidden="true" />}
+                  disabled={!canEdit || feedbackLocked || feedbackMutation.isPending}
                   onClick={() => submitFeedback('NOT_HELPFUL')}
                 >
-                  <ThumbsDown size={16} /> Не полезно
+                  Не полезно
                 </Button>
               </div>
 
@@ -554,31 +600,34 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                   className={styles.reasonForm}
                   aria-label="Причина проверки памяти"
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape' && !busy) {
+                    if (event.key === 'Escape' && !reviewMutation.isPending) {
                       event.preventDefault();
                       cancelReviewAction();
                     }
                   }}
                   onSubmit={submitReviewAction}
                 >
-                  <Field className={styles.reasonLabel} label={pendingReview.title}>
-                  <Textarea
-                    aria-required="true"
-                    className={styles.reasonInput}
-                    rows={3}
-                    value={reviewReason}
-                    onChange={(event) => {
-                      setReviewReason(event.target.value);
-                      if (reviewReasonError) setReviewReasonError('');
-                    }}
-                  />
+                  <Field
+                    label={pendingReview.title}
+                    error={reviewReasonError || undefined}
+                  >
+                    <Textarea
+                      autoFocus
+                      aria-required="true"
+                      className={styles.reasonInput}
+                      rows={3}
+                      value={reviewReason}
+                      onChange={(event) => {
+                        setReviewReason(event.target.value);
+                        if (reviewReasonError) setReviewReasonError('');
+                      }}
+                    />
                   </Field>
-                  {reviewReasonError && <p className={styles.reasonError}>{reviewReasonError}</p>}
                   <div className={styles.reasonActions}>
-                    <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+                    <Button variant="primary" type="submit" disabled={reviewMutation.isPending}>
                       {pendingReview.submitLabel}
                     </Button>
-                    <Button appearance="secondary" className={styles.button} type="button" onClick={cancelReviewAction} disabled={busy}>
+                    <Button variant="secondary" type="button" onClick={cancelReviewAction} disabled={reviewMutation.isPending}>
                       Отмена
                     </Button>
                   </div>
@@ -641,7 +690,20 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                 <JsonBlock title="Метаданные" value={selectedRecord.metadata} />
                 <section className={styles.sectionBox}>
                   <h3 className={styles.sectionTitle}>События аудита</h3>
-                  <EventList events={eventsQuery.data ?? []} />
+                  {eventsQuery.isPending ? (
+                    <PageState kind="loading" variant="compact" title="Загружаем события…" />
+                  ) : eventsQuery.isError ? (
+                    <PageState
+                      kind="error"
+                      variant="compact"
+                      title="Не удалось загрузить события"
+                      description={(eventsQuery.error as Error).message || 'Повторите попытку.'}
+                      onRetry={() => void eventsQuery.refetch()}
+                      retrying={eventsQuery.isFetching}
+                    />
+                  ) : (
+                    <EventList events={eventsQuery.data ?? []} />
+                  )}
                 </section>
               </div>
             </div>
@@ -653,20 +715,21 @@ export const AgentExperienceMemoryPage: React.FC = () => {
         <div className={styles.panelHeader}>
           <h2 className={styles.panelTitle}>Предпросмотр поиска</h2>
           <Button
-            appearance="primary"
-            className={`${styles.button} ${styles.buttonPrimary}`}
+            variant="primary"
+            icon={<Search size={16} aria-hidden="true" />}
             disabled={!retrieveQuery.trim() || retrieveMutation.isPending}
+            loading={retrieveMutation.isPending}
             onClick={() => retrieveMutation.mutate()}
           >
-            <Search size={16} /> Найти
+            Найти
           </Button>
         </div>
         <div className={styles.retrieveForm}>
           <Field className={`${styles.field} ${styles.searchField}`} label="Запрос">
-            <SearchBox
-              className={styles.searchControl}
+            <SearchInput
+              wrapperClassName={styles.searchControl}
               value={retrieveQuery}
-              onChange={(_, data) => setRetrieveQuery(data.value)}
+              onChange={setRetrieveQuery}
               aria-label="Запрос"
             />
           </Field>
@@ -679,11 +742,23 @@ export const AgentExperienceMemoryPage: React.FC = () => {
           <Checkbox
             className={styles.checkboxField}
             checked={includeDraft}
-            onChange={(_, data) => setIncludeDraft(data.checked === true)}
-            label="Включать черновики"
-          />
+            onChange={(event) => setIncludeDraft(event.target.checked)}
+          >
+            Включать черновики
+          </Checkbox>
         </div>
-        <RetrievalResults result={retrieveMutation.data} />
+        {retrieveMutation.isError ? (
+          <PageState
+            kind="error"
+            variant="compact"
+            title="Не удалось выполнить поиск памяти"
+            description={(retrieveMutation.error as Error).message || 'Проверьте запрос и повторите попытку.'}
+            onRetry={() => retrieveMutation.mutate()}
+            retrying={retrieveMutation.isPending}
+          />
+        ) : (
+          <RetrievalResults result={retrieveMutation.data} />
+        )}
       </section>
     </div>
   );

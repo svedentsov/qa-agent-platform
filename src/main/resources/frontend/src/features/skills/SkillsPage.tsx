@@ -12,8 +12,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { SearchInput } from '../../components';
+import { PageHeader } from '../../components/containers';
 import { Button } from '../../components/elements';
-import { AppPageHeader } from '../../components/fluent';
 import { confirmAction } from '@/components/confirmation/confirmAction';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
@@ -1027,9 +1027,9 @@ export const SkillsPage: React.FC = () => {
 
   return (
     <div className={`${styles.page} ${isDetailRoute ? styles.pageDetail : ''}`}>
-      <AppPageHeader
+      <PageHeader
         title={isDetailRoute ? editDraft?.name ?? 'Скил' : 'Скилы'}
-        description={isDetailRoute
+        subtitle={isDetailRoute
           ? 'Редактирование инструкции и файлов скила.'
           : 'Инструкции, которые можно подключать к агентам и использовать в чате.'}
         actions={isDetailRoute ? (
@@ -1037,11 +1037,11 @@ export const SkillsPage: React.FC = () => {
             К списку
           </Button>
         ) : (
-          <button type="button" className={styles.newSkillButton} onClick={() => openCreate('manual')}>
-            <Plus size={15} />
+          <Button type="button" variant="primary" icon={<Plus size={15} />} onClick={() => openCreate('manual')}>
             Новый скил
-          </button>
+          </Button>
         )}
+        sticky={false}
       />
       {isDetailRoute ? renderDetailPage() : renderListPage()}
       {createOpen && isDetailRoute && (

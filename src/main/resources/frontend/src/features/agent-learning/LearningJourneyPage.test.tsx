@@ -54,6 +54,15 @@ const journeyItem: LearningJourneyItem = {
   actions: ['OPEN_EVIDENCE', 'VIEW_DIFF', 'ROLLBACK', 'CREATE_FOLLOW_UP', 'ARCHIVE'],
 };
 
+const secondJourneyItem: LearningJourneyItem = {
+  ...journeyItem,
+  id: 'journey:event-2',
+  eventType: 'SKILL_LOADED',
+  eventTime: '2026-07-04T09:45:00Z',
+  artifactRef: 'skillVersion:66666666-6666-6666-6666-666666666666',
+  summary: 'Версия скилла загружена в безопасном режиме',
+};
+
 const details: LearningJourneyArtifactDetails = {
   artifactRef: journeyItem.artifactRef,
   artifactType: 'SKILL_VERSION',
@@ -165,6 +174,70 @@ afterEach(() => {
 });
 
 describe('LearningJourneyPage', () => {
+  it('announces loading while the journey request is pending', async () => {
+    apiMock.listLearningJourneyEvents.mockImplementation(() => new Promise(() => undefined));
+
+    renderPage();
+
+    const loading = await screen.findByRole('status', { name: 'Загружаем путь обучения…' });
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('renders an empty state with a filter recovery action', async () => {
+    apiMock.listLearningJourneyEvents.mockResolvedValue({ items: [], nextCursor: null });
+    apiMock.getLearningJourneyDiagnostics.mockResolvedValue({
+      totalEvents: 0,
+      activeArtifacts: 0,
+      runtimeUsageEvents: 0,
+      warningEvents: 0,
+      generatedAt: '2026-07-04T10:10:00Z',
+      eventsByType: {},
+      artifactsByType: {},
+      alerts: [],
+    });
+
+    renderPage();
+
+    const empty = await screen.findByRole('status', { name: 'Событий обучения не найдено' });
+    expect(within(empty).getByRole('button', { name: 'Сбросить фильтры' })).toBeTruthy();
+  });
+
+  it('shows a journey error and retries without dropping filters', async () => {
+    apiMock.listLearningJourneyEvents.mockRejectedValue(new Error('journey unavailable'));
+
+    renderPage();
+
+    const error = await screen.findByRole('alert', { name: 'Не удалось загрузить путь обучения' });
+    fireEvent.click(within(error).getByRole('button', { name: 'Повторить' }));
+
+    await waitFor(() => {
+      expect(apiMock.listLearningJourneyEvents.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it('moves timeline selection with Arrow keys and exposes the controlled details region', async () => {
+    apiMock.listLearningJourneyEvents.mockResolvedValue({
+      items: [journeyItem, secondJourneyItem],
+      nextCursor: null,
+    });
+
+    renderPage();
+
+    const first = await screen.findByRole('button', { name: 'Открыть событие Знание продвинуто' });
+    const second = screen.getByRole('button', { name: 'Открыть событие Скилл загружен' });
+    expect(first.getAttribute('aria-controls')).toBe('learning-journey-details');
+    expect(first.getAttribute('aria-current')).toBe('true');
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(second);
+      expect(second.getAttribute('aria-current')).toBe('true');
+    });
+    expect(apiMock.getLearningJourneyArtifactDetails).toHaveBeenCalledWith(secondJourneyItem.artifactRef);
+  });
+
   it('renders Russian journey timeline, details and usage proof', async () => {
     renderPage();
 
@@ -200,13 +273,13 @@ describe('LearningJourneyPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Создать связанную задачу' }));
     expect(await screen.findByText('Укажите заголовок задачи')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Заголовок задачи'), {
+    fireEvent.change(within(dialog).getByLabelText(/Заголовок задачи/), {
       target: { value: 'Уточнить область скилла' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Создать связанную задачу' }));
     expect(await screen.findByText('Укажите причину действия')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Причина'), {
+    fireEvent.change(within(dialog).getByLabelText(/Причина/), {
       target: { value: 'Нужно уточнить разрешенные режимы выполнения' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Создать связанную задачу' }));
@@ -266,7 +339,7 @@ describe('LearningJourneyPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Архивировать' }));
     expect(await screen.findByText('Укажите причину действия')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Причина архивирования'), {
+    fireEvent.change(within(dialog).getByLabelText(/Причина архивирования/), {
       target: { value: 'Знание устарело после изменения workflow' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Архивировать' }));
@@ -289,7 +362,7 @@ describe('LearningJourneyPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Откатить' }));
     expect(await screen.findByText('Укажите причину действия')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Причина отката'), {
+    fireEvent.change(within(dialog).getByLabelText(/Причина отката/), {
       target: { value: 'После promotion выросли regression failures' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Откатить' }));

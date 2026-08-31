@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PROFILE, useUserStore } from '../../state/useUserStore';
 import { AgentSkillCuratorPage } from './AgentSkillCuratorPage';
 import type { AgentSkillCuratorDiagnostics, AgentSkillCuratorRunReport, AgentSkillProposal } from './skillCuratorApiTypes';
@@ -156,6 +157,10 @@ function mockHappyPath() {
   });
 }
 
+beforeEach(() => {
+  useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
+});
+
 afterEach(() => {
   cleanup();
   useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
@@ -167,7 +172,7 @@ describe('AgentSkillCuratorPage', () => {
   it('renders proposal inbox, evidence, duplicate and safety panels', async () => {
     mockHappyPath();
 
-    renderPage();
+    const { container } = renderPage();
 
     expect(await screen.findByText('Входящие предложения')).toBeTruthy();
     expect(await screen.findAllByText('Reusable test design skill')).not.toHaveLength(0);
@@ -185,6 +190,52 @@ describe('AgentSkillCuratorPage', () => {
     expect(screen.getByText('trajectory:trace-1')).toBeTruthy();
     expect(screen.getByText('Объединить с существующим скилом')).toBeTruthy();
     expect((screen.getByRole('button', { name: /Применить/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('progressbar', { name: 'Итог: 82%' }) as HTMLProgressElement).value).toBe(82);
+    expect(container.querySelector('[style]')).toBeNull();
+  });
+
+  it('announces the initial loading state', async () => {
+    apiMock.getAgentSkillCuratorDiagnostics.mockReturnValue(new Promise(() => undefined));
+    apiMock.listAgentSkillProposals.mockReturnValue(new Promise(() => undefined));
+
+    renderPage();
+
+    const loading = await screen.findByRole('status', { name: 'Загружаем предложения' });
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('group', { name: 'Предложения навыков' })).toBeNull();
+  });
+
+  it('renders an accessible empty queue without losing the status filter', async () => {
+    apiMock.getAgentSkillCuratorDiagnostics.mockResolvedValue({
+      ...diagnostics,
+      proposalsByStatus: {},
+    });
+    apiMock.listAgentSkillProposals.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByRole('status', { name: 'Нет предложений' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Нет выбранного предложения' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Статус предложения' })).toBeTruthy();
+  });
+
+  it('shows a load error and retries both page queries', async () => {
+    apiMock.getAgentSkillCuratorDiagnostics
+      .mockRejectedValueOnce(new Error('curator service unavailable'))
+      .mockResolvedValue(diagnostics);
+    apiMock.listAgentSkillProposals.mockResolvedValue([proposal]);
+
+    renderPage();
+
+    const errorState = await screen.findByRole('alert', { name: 'Не удалось загрузить предложения' });
+    expect(errorState.textContent).toContain('curator service unavailable');
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }));
+
+    await waitFor(() => {
+      expect(apiMock.getAgentSkillCuratorDiagnostics).toHaveBeenCalledTimes(2);
+      expect(apiMock.listAgentSkillProposals).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findAllByText('Reusable test design skill')).not.toHaveLength(0);
   });
 
   it('requires a reviewer reason before reject action is submitted', async () => {
@@ -192,8 +243,11 @@ describe('AgentSkillCuratorPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Отклонить/i }));
-    fireEvent.change(await screen.findByLabelText('Причина решения'), {
+    const rejectButton = await screen.findByRole('button', { name: /Отклонить/i }) as HTMLButtonElement;
+    await waitFor(() => expect(rejectButton.disabled).toBe(false));
+    fireEvent.click(rejectButton);
+    await waitFor(() => expect(rejectButton.getAttribute('aria-expanded')).toBe('true'));
+    fireEvent.change(await screen.findByLabelText(/Причина решения/), {
       target: { value: 'needs stronger evidence' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить решение' }));
@@ -211,8 +265,11 @@ describe('AgentSkillCuratorPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Одобрить/i }));
-    fireEvent.change(await screen.findByLabelText('Причина решения'), {
+    const approveButton = await screen.findByRole('button', { name: /Одобрить/i }) as HTMLButtonElement;
+    await waitFor(() => expect(approveButton.disabled).toBe(false));
+    fireEvent.click(approveButton);
+    await waitFor(() => expect(approveButton.getAttribute('aria-expanded')).toBe('true'));
+    fireEvent.change(await screen.findByLabelText(/Причина решения/), {
       target: { value: 'approved after evidence review' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить решение' }));
@@ -230,10 +287,17 @@ describe('AgentSkillCuratorPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Одобрить/i }));
+    const approveButton = await screen.findByRole('button', { name: /Одобрить/i }) as HTMLButtonElement;
+    await waitFor(() => expect(approveButton.disabled).toBe(false));
+    fireEvent.click(approveButton);
+    const reason = await screen.findByLabelText(/Причина решения/) as HTMLTextAreaElement;
     fireEvent.click(await screen.findByRole('button', { name: 'Сохранить решение' }));
 
     expect(apiMock.approveAgentSkillProposal).not.toHaveBeenCalled();
+    const validationMessage = await screen.findByText('Укажите причину решения');
+    expect(validationMessage.getAttribute('role')).toBe('alert');
+    expect(reason.getAttribute('aria-invalid')).toBe('true');
+    expect(reason.getAttribute('aria-errormessage')).toBeTruthy();
   });
 
   it('does not submit reject when reviewer cancels reason form', async () => {
@@ -241,10 +305,99 @@ describe('AgentSkillCuratorPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Отклонить/i }));
+    const rejectButton = await screen.findByRole('button', { name: /Отклонить/i }) as HTMLButtonElement;
+    await waitFor(() => expect(rejectButton.disabled).toBe(false));
+    fireEvent.click(rejectButton);
+    await screen.findByLabelText(/Причина решения/);
     fireEvent.click(await screen.findByRole('button', { name: 'Отмена' }));
 
     expect(apiMock.rejectAgentSkillProposal).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/Причина решения/)).toBeNull();
+    expect(rejectButton.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('submits trajectory extraction from the keyboard and trims the identifier', async () => {
+    mockHappyPath();
+    apiMock.extractSkillCandidateFromTrajectory.mockResolvedValue({ proposal: null });
+    const user = userEvent.setup();
+
+    renderPage();
+
+    const input = await screen.findByLabelText(/UUID траектории/);
+    await user.type(input, '  trace-2  ');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(apiMock.extractSkillCandidateFromTrajectory).toHaveBeenCalledWith('trace-2');
+    });
+  });
+
+  it('links an empty trajectory validation message to the input', async () => {
+    mockHappyPath();
+
+    renderPage();
+
+    const form = await screen.findByRole('form', { name: 'Извлечение предложения из траектории' });
+    const input = screen.getByLabelText(/UUID траектории/);
+    fireEvent.submit(form);
+
+    const validationMessage = await screen.findByText('Укажите UUID траектории');
+    expect(validationMessage.getAttribute('role')).toBe('alert');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-errormessage')).toBe(validationMessage.id);
+    expect(apiMock.extractSkillCandidateFromTrajectory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Пробный запуск', true],
+    ['Применить', false],
+  ] as const)('submits the %s action with its dry-run contract', async (actionName, dryRun) => {
+    apiMock.getAgentSkillCuratorDiagnostics.mockResolvedValue({
+      ...diagnostics,
+      writerEnabled: true,
+      proposalsByStatus: { APPROVED: 1 },
+    });
+    apiMock.listAgentSkillProposals.mockResolvedValue([approvedProposal]);
+    apiMock.applyAgentSkillProposal.mockResolvedValue({ ...approvedProposal, status: 'APPLIED' });
+
+    renderPage();
+
+    const action = await screen.findByRole('button', { name: new RegExp(actionName, 'i') }) as HTMLButtonElement;
+    await waitFor(() => expect(action.disabled).toBe(false));
+    fireEvent.click(action);
+
+    await waitFor(() => {
+      expect(apiMock.applyAgentSkillProposal).toHaveBeenCalledWith('proposal-1', {
+        dryRun,
+        actor: DEFAULT_USER_PROFILE.username,
+      });
+    });
+  });
+
+  it('keeps proposal selection operable from the keyboard', async () => {
+    mockHappyPath();
+    const secondProposal: AgentSkillProposal = {
+      ...proposal,
+      proposalId: 'proposal-2',
+      title: 'Second reusable skill',
+      createdAt: '2026-07-03T08:30:00Z',
+    };
+    apiMock.listAgentSkillProposals.mockResolvedValue([proposal, secondProposal]);
+    const user = userEvent.setup();
+
+    renderPage();
+
+    const first = await screen.findByRole('button', { name: /Reusable test design skill/ });
+    const second = screen.getByRole('button', { name: /Second reusable skill/ });
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    expect(second.getAttribute('aria-pressed')).toBe('false');
+
+    second.focus();
+    await user.keyboard('{Enter}');
+
+    expect(second.getAttribute('aria-pressed')).toBe('true');
+    expect(first.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(second);
   });
 
   it('renders reviewer metadata when a review decision is present', async () => {

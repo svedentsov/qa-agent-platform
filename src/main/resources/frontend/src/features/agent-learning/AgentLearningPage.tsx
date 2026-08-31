@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
-import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   CheckCircle2,
   GitCompare,
@@ -14,7 +12,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
-import { AppPageHeader } from '../../components/fluent';
+import { Button } from '../../components/elements/Button';
+import { Input } from '../../components/elements/Input';
+import { Select } from '../../components/elements/Select';
+import { Textarea } from '../../components/elements/Textarea';
+import { Field } from '../../components/FormFields';
+import { PageState } from '../../components/feedback/PageState';
+import { PageHeader } from '../../components/containers/PageHeader';
+import { platformToast } from '../../components/toast/platformToast';
 import { useRouter } from '../../hooks/useRouter';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
@@ -368,38 +373,50 @@ const AgentLearningDiagnosticsPanel = ({
   data,
   isLoading,
   isError,
+  onRetry,
 }: {
   data?: AgentLearningDiagnostics | null;
   isLoading: boolean;
   isError: boolean;
+  onRetry: () => void;
 }) => {
   const diagnostics = asDiagnostics(data);
   if (isLoading && !diagnostics) {
-    return <section className={styles.opsPanel}>Загружаем контур эксплуатации...</section>;
+    return (
+      <section className={styles.opsPanel} aria-label="Контур эксплуатации">
+        <PageState
+          kind="loading"
+          variant="compact"
+          title="Загружаем контур эксплуатации…"
+          className={styles.pageState}
+        />
+      </section>
+    );
   }
   if (isError) {
     return (
       <section className={styles.opsPanel} aria-label="Контур эксплуатации">
-        <div className={styles.opsHeader}>
-          <div>
-            <p className={styles.opsEyebrow}>Эксплуатация</p>
-            <h2 className={styles.panelTitle}>Контур эксплуатации</h2>
-          </div>
-          <span className={`${styles.badge} ${styles.badgeRed}`}>Диагностика недоступна</span>
-        </div>
+        <PageState
+          kind="error"
+          variant="compact"
+          title="Диагностика недоступна"
+          description="Повторите загрузку эксплуатационных показателей."
+          onRetry={onRetry}
+          className={styles.pageState}
+        />
       </section>
     );
   }
   if (!diagnostics) {
     return (
       <section className={styles.opsPanel} aria-label="Контур эксплуатации">
-        <div className={styles.opsHeader}>
-          <div>
-            <p className={styles.opsEyebrow}>Эксплуатация</p>
-            <h2 className={styles.panelTitle}>Контур эксплуатации</h2>
-          </div>
-          <span className={styles.badge}>Нет данных</span>
-        </div>
+        <PageState
+          kind="empty"
+          variant="compact"
+          title="Диагностика пока пуста"
+          description="Эксплуатационные показатели появятся после первых событий обучения."
+          className={styles.pageState}
+        />
       </section>
     );
   }
@@ -411,7 +428,6 @@ const AgentLearningDiagnosticsPanel = ({
     <section className={styles.opsPanel} aria-label="Контур эксплуатации">
       <div className={styles.opsHeader}>
         <div>
-          <p className={styles.opsEyebrow}>Эксплуатация</p>
           <h2 className={styles.panelTitle}>Контур эксплуатации</h2>
         </div>
         <span
@@ -588,19 +604,45 @@ const CandidateDetailsPanel = ({
   details,
   isLoading,
   isError,
+  onRetry,
 }: {
   details?: AgentLearningCandidateDetails | null;
   isLoading: boolean;
   isError: boolean;
+  onRetry: () => void;
 }) => {
   if (isLoading) {
-    return <div className={styles.empty}>Загружаем безопасный предпросмотр...</div>;
+    return (
+      <PageState
+        kind="loading"
+        variant="compact"
+        title="Загружаем безопасный предпросмотр…"
+        className={styles.pageState}
+      />
+    );
   }
   if (isError) {
-    return <div className={styles.empty}>Не удалось загрузить безопасный предпросмотр кандидата</div>;
+    return (
+      <PageState
+        kind="error"
+        variant="compact"
+        title="Не удалось загрузить безопасный предпросмотр"
+        description="Повторите загрузку данных кандидата."
+        onRetry={onRetry}
+        className={styles.pageState}
+      />
+    );
   }
   if (!details) {
-    return <div className={styles.empty}>Безопасный предпросмотр пока недоступен</div>;
+    return (
+      <PageState
+        kind="empty"
+        variant="compact"
+        title="Безопасный предпросмотр пока недоступен"
+        description="Он появится после подготовки доказательств кандидата."
+        className={styles.pageState}
+      />
+    );
   }
 
   return (
@@ -739,10 +781,10 @@ export const AgentLearningPage: React.FC = () => {
       blockOnSafetyFailure: true,
     }),
     onSuccess: () => {
-      toast.success('Оценка завершена');
+      platformToast.success('Оценка завершена');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Оценка не выполнена'),
+    onError: (error) => platformToast.error((error as Error).message || 'Оценка не выполнена'),
     onSettled: releaseEvaluateFeedbackLockSoon,
   });
 
@@ -754,13 +796,13 @@ export const AgentLearningPage: React.FC = () => {
         promotionMode,
       }),
     onSuccess: (_, variables) => {
-      toast.success(variables.promotionMode === 'CANARY' ? 'Канарейка запущена' : 'Кандидат продвинут');
+      platformToast.success(variables.promotionMode === 'CANARY' ? 'Канарейка запущена' : 'Кандидат продвинут');
       setPendingAction(null);
       setActionReason('');
       setActionReasonError('');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Продвижение не выполнено'),
+    onError: (error) => platformToast.error((error as Error).message || 'Продвижение не выполнено'),
   });
 
   const rollbackMutation = useMutation({
@@ -770,13 +812,13 @@ export const AgentLearningPage: React.FC = () => {
         reason,
       }),
     onSuccess: () => {
-      toast.success('Откат выполнен');
+      platformToast.success('Откат выполнен');
       setPendingAction(null);
       setActionReason('');
       setActionReasonError('');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Откат не выполнен'),
+    onError: (error) => platformToast.error((error as Error).message || 'Откат не выполнен'),
   });
 
   const rejectMutation = useMutation({
@@ -786,13 +828,13 @@ export const AgentLearningPage: React.FC = () => {
         reason,
       }),
     onSuccess: () => {
-      toast.success('Кандидат отклонен');
+      platformToast.success('Кандидат отклонен');
       setPendingAction(null);
       setActionReason('');
       setActionReasonError('');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Отклонение не выполнено'),
+    onError: (error) => platformToast.error((error as Error).message || 'Отклонение не выполнено'),
   });
 
   const busy = candidatesQuery.isFetching
@@ -900,13 +942,43 @@ export const AgentLearningPage: React.FC = () => {
     setSelectedId(candidateId);
     navigate(`/agent-learning?candidateId=${encodeURIComponent(candidateId)}`);
   };
+  const handleCandidateKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    candidateId: string,
+  ) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectCandidate(candidateId);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+
+    const candidateButtons = Array.from(
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-candidate-row="true"]') ?? [],
+    );
+    if (candidateButtons.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = Math.max(0, candidateButtons.indexOf(event.currentTarget));
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? candidateButtons.length - 1
+        : event.key === 'ArrowDown'
+          ? Math.min(currentIndex + 1, candidateButtons.length - 1)
+          : Math.max(currentIndex - 1, 0);
+    const nextButton = candidateButtons[nextIndex];
+    const nextCandidateId = nextButton.dataset.candidateId;
+    nextButton.focus();
+    if (nextCandidateId) selectCandidate(nextCandidateId);
+  };
 
   return (
     <div className={`${styles.page} ${sectionStyles.page}`}>
-      <AppPageHeader
+      <PageHeader
         className={`${styles.header} ${sectionStyles.header}`}
         title="Контур оценки"
-        description="Кандидаты, доказательства повторной оценки, вердикты проверки, состояние продвижения и аудит откатов в одном рабочем экране."
+        subtitle="Кандидаты, доказательства повторной оценки, вердикты проверки, состояние продвижения и аудит откатов в одном рабочем экране."
         actions={(
           <Button
             appearance="secondary"
@@ -926,6 +998,9 @@ export const AgentLearningPage: React.FC = () => {
         data={diagnosticsQuery.data}
         isLoading={diagnosticsQuery.isFetching}
         isError={diagnosticsQuery.isError}
+        onRetry={() => {
+          void diagnosticsQuery.refetch();
+        }}
       />
 
       <div className={styles.layout}>
@@ -933,28 +1008,31 @@ export const AgentLearningPage: React.FC = () => {
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Кандидаты</h2>
             <div className={styles.filters}>
-              <Field className={styles.filterField} label="Статус" title="Фильтр применяется на сервере и оставляет только кандидатов с выбранным статусом">
-                <Select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as LearningCandidateStatus | '')}>
-                  {statusOptions.map((option) => (
-                    <option key={option.label} value={option.value}>{option.label}</option>
-                  ))}
-                </Select>
+              <Field className={styles.filterField} label="Статус" hint="Фильтр применяется на сервере">
+                <Select
+                  className={styles.select}
+                  options={statusOptions}
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value as LearningCandidateStatus | '')}
+                />
               </Field>
-              <Field className={styles.filterField} label="Тип" title="Тип показывает, что именно предлагает кандидат: память, навык, промпт или политика режима">
-                <Select className={styles.select} value={candidateType} onChange={(event) => setCandidateType(event.target.value as LearningCandidateType | '')}>
-                  {candidateTypeOptions.map((option) => (
-                    <option key={option.label} value={option.value}>{option.label}</option>
-                  ))}
-                </Select>
+              <Field className={styles.filterField} label="Тип" hint="Память, навык, промпт или политика режима">
+                <Select
+                  className={styles.select}
+                  options={candidateTypeOptions}
+                  value={candidateType}
+                  onChange={(event) => setCandidateType(event.target.value as LearningCandidateType | '')}
+                />
               </Field>
-              <Field className={styles.filterField} label="Вердикт" title="Вердикт отражает результат проверок безопасности и качества перед продвижением">
-                <Select className={styles.select} value={gateVerdict} onChange={(event) => setGateVerdict(event.target.value as LearningGateVerdict | '')}>
-                  {gateOptions.map((option) => (
-                    <option key={option.label} value={option.value}>{option.label}</option>
-                  ))}
-                </Select>
+              <Field className={styles.filterField} label="Вердикт" hint="Результат проверок безопасности и качества">
+                <Select
+                  className={styles.select}
+                  options={gateOptions}
+                  value={gateVerdict}
+                  onChange={(event) => setGateVerdict(event.target.value as LearningGateVerdict | '')}
+                />
               </Field>
-              <Field className={styles.filterField} label="Режим" title="Оставьте пустым, чтобы видеть все режимы выполнения">
+              <Field className={styles.filterField} label="Режим" hint="Оставьте пустым, чтобы видеть все режимы">
                 <Input
                   className={styles.input}
                   value={runtimeModeId}
@@ -962,7 +1040,7 @@ export const AgentLearningPage: React.FC = () => {
                   placeholder="например TMS_WORKER"
                 />
               </Field>
-              <Field className={styles.filterField} label="Цель" title="Фильтр по цели изменения: идентификатор навыка, ключ памяти, промпт или ссылка политики">
+              <Field className={styles.filterField} label="Цель" hint="Навык, ключ памяти, промпт или ссылка политики">
                 <Input
                   className={styles.input}
                   value={targetRef}
@@ -970,27 +1048,55 @@ export const AgentLearningPage: React.FC = () => {
                   placeholder="например skill-1"
                 />
               </Field>
-              <Button appearance="subtle" className={styles.iconButton} onClick={resetFilters} title="Сбросить все фильтры" aria-label="Сбросить все фильтры">
-                <RotateCcw size={16} />
-              </Button>
+              <Button
+                appearance="subtle"
+                className={styles.iconButton}
+                onClick={resetFilters}
+                title="Сбросить все фильтры"
+                aria-label="Сбросить все фильтры"
+                iconOnly
+                icon={<RotateCcw size={16} />}
+              />
             </div>
           </div>
           <div className={styles.candidateList}>
-            {candidates.length === 0 ? (
-              <div className={styles.empty}>Кандидаты не найдены</div>
+            {candidatesQuery.isLoading ? (
+              <PageState
+                kind="loading"
+                variant="compact"
+                title="Загружаем кандидатов…"
+                className={styles.pageState}
+              />
+            ) : candidatesQuery.isError ? (
+              <PageState
+                kind="error"
+                variant="compact"
+                title="Не удалось загрузить кандидатов"
+                description="Повторите запрос очереди оценки."
+                onRetry={() => {
+                  void candidatesQuery.refetch();
+                }}
+                className={styles.pageState}
+              />
+            ) : candidates.length === 0 ? (
+              <PageState
+                kind="empty"
+                variant="compact"
+                title="Кандидаты не найдены"
+                description="Измените фильтры или дождитесь нового предложения обучения."
+                className={styles.pageState}
+              />
             ) : candidates.map((candidate) => (
               <Button
                 appearance="subtle"
                 key={candidate.id}
+                data-candidate-row="true"
+                data-candidate-id={candidate.id}
                 aria-label={`Открыть кандидата ${candidate.summary}`}
+                aria-current={selectedCandidate?.id === candidate.id ? 'true' : undefined}
                 className={`${styles.candidateRow} ${selectedCandidate?.id === candidate.id ? styles.candidateRowActive : ''}`}
                 onClick={() => selectCandidate(candidate.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    selectCandidate(candidate.id);
-                  }
-                }}
+                onKeyDown={(event) => handleCandidateKeyDown(event, candidate.id)}
               >
                 <span>
                   <span className={styles.candidateTitle}>{candidate.summary}</span>
@@ -1031,8 +1137,8 @@ export const AgentLearningPage: React.FC = () => {
 
               <div className={styles.actionBar}>
                 <Button
-                  appearance="primary"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  variant="primary"
+                  className={styles.button}
                   disabled={!canEdit || !canEvaluate(selectedCandidate) || busy}
                   onClick={runEvaluation}
                   title="Запустить повторную оценку кандидата с проверкой безопасности"
@@ -1049,8 +1155,8 @@ export const AgentLearningPage: React.FC = () => {
                   <GitCompare size={16} /> Канарейка
                 </Button>
                 <Button
-                  appearance="primary"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  variant="primary"
+                  className={styles.button}
                   disabled={!canEdit || !canPromote(selectedCandidate) || busy}
                   onClick={() => runPromotion('PROMOTE')}
                   title="Продвинуть кандидата в активное состояние после проверки доказательств и рисков"
@@ -1058,8 +1164,8 @@ export const AgentLearningPage: React.FC = () => {
                   <CheckCircle2 size={16} /> Продвинуть
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={`${styles.button} ${styles.buttonDanger}`}
+                  variant="danger"
+                  className={styles.button}
                   disabled={!canEdit || !canRollback(selectedCandidate) || busy}
                   onClick={runRollback}
                   title="Откатить уже продвинутого кандидата или канарейку с обязательной причиной"
@@ -1067,8 +1173,8 @@ export const AgentLearningPage: React.FC = () => {
                   <Undo2 size={16} /> Откатить
                 </Button>
                 <Button
-                  appearance="secondary"
-                  className={`${styles.button} ${styles.buttonDanger}`}
+                  variant="danger"
+                  className={styles.button}
                   disabled={!canEdit || !canReject(selectedCandidate) || busy}
                   onClick={runReject}
                   title="Отклонить кандидата без применения изменений. Причина попадет в audit-событие."
@@ -1087,7 +1193,12 @@ export const AgentLearningPage: React.FC = () => {
               )}
 
               {pendingAction && (
-                <form className={styles.reasonForm} aria-label="Причина действия обучения" onSubmit={submitLearningAction}>
+                <form
+                  className={styles.reasonForm}
+                  aria-label="Причина действия обучения"
+                  onSubmit={submitLearningAction}
+                  noValidate
+                >
                   <div className={styles.actionScope} aria-label="Область действия">
                     <span>
                       <strong>Агент</strong>
@@ -1106,9 +1217,13 @@ export const AgentLearningPage: React.FC = () => {
                       <code>{selectedCandidate.targetRef}</code>
                     </span>
                   </div>
-                  <Field className={styles.reasonLabel} label={pendingAction.title}>
+                  <Field
+                    className={styles.reasonLabel}
+                    label={pendingAction.title}
+                    required
+                    error={actionReasonError}
+                  >
                     <Textarea
-                      aria-required="true"
                       className={styles.reasonInput}
                       rows={3}
                       value={actionReason}
@@ -1118,9 +1233,8 @@ export const AgentLearningPage: React.FC = () => {
                       }}
                     />
                   </Field>
-                  {actionReasonError && <p className={styles.reasonError}>{actionReasonError}</p>}
                   <div className={styles.reasonActions}>
-                    <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+                    <Button variant="primary" className={styles.button} type="submit" disabled={busy}>
                       {pendingAction.submitLabel}
                     </Button>
                     <Button appearance="secondary" className={styles.button} type="button" onClick={cancelLearningAction} disabled={busy}>
@@ -1187,6 +1301,9 @@ export const AgentLearningPage: React.FC = () => {
                   details={detailsQuery.data}
                   isLoading={detailsQuery.isFetching}
                   isError={detailsQuery.isError}
+                  onRetry={() => {
+                    void detailsQuery.refetch();
+                  }}
                 />
               </section>
 

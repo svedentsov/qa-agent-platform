@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PROFILE, useUserStore } from '../../state/useUserStore';
 import { AgentExperienceMemoryPage } from './AgentExperienceMemoryPage';
 import type {
@@ -122,9 +122,12 @@ function mockHappyPath() {
   });
 }
 
+beforeEach(() => {
+  useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
+});
+
 afterEach(() => {
   cleanup();
-  useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -150,8 +153,10 @@ describe('AgentExperienceMemoryPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Активировать/i }));
-    fireEvent.change(await screen.findByLabelText('Причина: Активировать'), {
+    const activateButton = await screen.findByRole('button', { name: /Активировать/i });
+    expect((activateButton as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(activateButton);
+    fireEvent.change(await screen.findByLabelText(/Причина: Активировать/), {
       target: { value: 'review passed' },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Активировать' })[1]);
@@ -170,9 +175,12 @@ describe('AgentExperienceMemoryPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Активировать/i }));
+    const reasonInput = await screen.findByLabelText(/Причина: Активировать/);
     fireEvent.click(screen.getAllByRole('button', { name: 'Активировать' })[1]);
 
-    expect(await screen.findByText('Укажите причину решения')).toBeTruthy();
+    const validationMessage = await screen.findByText('Укажите причину решения');
+    expect(reasonInput.getAttribute('aria-invalid')).toBe('true');
+    expect(reasonInput.getAttribute('aria-errormessage')).toBe(validationMessage.id);
     expect(apiMock.activateAgentExperienceRecord).not.toHaveBeenCalled();
   });
 
@@ -181,13 +189,69 @@ describe('AgentExperienceMemoryPage', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Архивировать/i }));
-    const reasonInput = await screen.findByLabelText('Причина: Архивировать');
+    const archiveButton = await screen.findByRole('button', { name: /Архивировать/i });
+    archiveButton.focus();
+    fireEvent.click(archiveButton);
+    const reasonInput = await screen.findByLabelText(/Причина: Архивировать/);
+    expect(document.activeElement).toBe(reasonInput);
     fireEvent.change(reasonInput, { target: { value: 'закрыть форму без сохранения' } });
     fireEvent.keyDown(reasonInput, { key: 'Escape' });
 
-    expect(screen.queryByLabelText('Причина: Архивировать')).toBeNull();
+    expect(screen.queryByLabelText(/Причина: Архивировать/)).toBeNull();
+    expect(document.activeElement).toBe(archiveButton);
     expect(apiMock.archiveAgentExperienceRecord).not.toHaveBeenCalled();
+  });
+
+  it('announces the records loading state', async () => {
+    apiMock.getAgentExperienceMemoryDiagnostics.mockResolvedValue(diagnostics);
+    apiMock.listAgentExperienceRecords.mockImplementation(() => new Promise(() => undefined));
+
+    renderPage();
+
+    const loadingTitle = await screen.findByText('Загружаем записи памяти…');
+    const loadingState = loadingTitle.closest('[role="status"]');
+    expect(loadingState?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('shows an explicit empty state for the selected status filter', async () => {
+    apiMock.getAgentExperienceMemoryDiagnostics.mockResolvedValue(diagnostics);
+    apiMock.listAgentExperienceRecords.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByText('Нет записей памяти')).toBeTruthy();
+    expect(screen.getByText('Измените фильтр или извлеките опыт из траектории.')).toBeTruthy();
+  });
+
+  it('retries the records query from the error state', async () => {
+    mockHappyPath();
+    apiMock.listAgentExperienceRecords
+      .mockRejectedValueOnce(new Error('memory service unavailable'))
+      .mockResolvedValueOnce([record]);
+
+    renderPage();
+
+    const errorState = await screen.findByRole('alert');
+    expect(errorState.textContent).toContain('Не удалось загрузить записи памяти');
+    expect(errorState.textContent).toContain('memory service unavailable');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByRole('button', { name: `Открыть память ${record.title}` })).toBeTruthy();
+    expect(apiMock.listAgentExperienceRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it('exposes native labels and selection state for keyboard users', async () => {
+    mockHappyPath();
+
+    renderPage();
+
+    const recordButton = await screen.findByRole('button', { name: `Открыть память ${record.title}` });
+    expect(recordButton.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('combobox', { name: 'Статус записи памяти' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Запрос' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Включать черновики' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Траектория' })).toBeTruthy();
   });
 
   it('runs retrieval preview with scoped request', async () => {

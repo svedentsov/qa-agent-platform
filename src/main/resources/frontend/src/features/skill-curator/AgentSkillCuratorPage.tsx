@@ -1,7 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
-import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   CheckCircle2,
   GitMerge,
@@ -13,7 +11,17 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
-import { AppPageHeader } from '../../components/fluent';
+import {
+  Button,
+  FeedbackBanner,
+  Field,
+  Input,
+  PageState,
+  platformToast,
+  Select,
+  Textarea,
+} from '../../components';
+import { PageHeader } from '../../components/containers';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type { AgentSkillCuratorRunReport, AgentSkillProposal, ProposalStatus, SkillQualityScore } from './skillCuratorApiTypes';
 import styles from './AgentSkillCuratorPage.module.css';
@@ -86,7 +94,8 @@ const safetyVerdictLabel = (value?: string | null) => (value ? safetyVerdictLabe
 
 type ReviewActionKind = 'approve' | 'changes' | 'reject';
 
-const pct = (value?: number | null) => `${Math.round((value ?? 0) * 100)}%`;
+const percentValue = (value?: number | null) => Math.max(0, Math.min(100, Math.round((value ?? 0) * 100)));
+const pct = (value?: number | null) => `${percentValue(value)}%`;
 const hasCuratorEditPermission = (roles?: string[], permissions?: string[]) => {
   const authorities = [...(roles ?? []), ...(permissions ?? [])].map((value) => value.trim().toUpperCase());
   return authorities.some((value) => [
@@ -122,13 +131,17 @@ const ScorePanel = ({ score }: { score?: SkillQualityScore | null }) => (
   <div className={styles.scoreRows}>
     {scoreRows.map((row) => {
       const value = Number(score?.[row.key] ?? 0);
+      const percent = percentValue(value);
       return (
         <div key={row.key} className={styles.scoreRow}>
           <span>{row.label}</span>
-          <span className={styles.barTrack} aria-hidden="true">
-            <span className={styles.barFill} style={{ width: pct(value) }} />
-          </span>
-          <strong>{pct(value)}</strong>
+          <progress
+            className={styles.scoreProgress}
+            value={percent}
+            max={100}
+            aria-label={`${row.label}: ${percent}%`}
+          />
+          <strong>{percent}%</strong>
         </div>
       );
     })}
@@ -158,9 +171,18 @@ const ProposalDetail = ({
 }) => {
   const [reviewAction, setReviewAction] = useState<{ kind: ReviewActionKind; proposalId: string; label: string } | null>(null);
   const [reviewReason, setReviewReason] = useState('');
+  const [reviewReasonError, setReviewReasonError] = useState('');
+  const reviewFormId = useId();
 
   if (!proposal) {
-    return <div className={styles.empty}>Нет выбранного предложения</div>;
+    return (
+      <PageState
+        kind="empty"
+        variant="compact"
+        title="Нет выбранного предложения"
+        description="Выберите предложение слева, чтобы открыть доказательства и действия проверки."
+      />
+    );
   }
   const canReview = proposal.status === 'READY_FOR_REVIEW' || proposal.status === 'CHANGES_REQUESTED';
   const unsafeProposal = proposal.safety?.safeToPropose === false;
@@ -175,13 +197,15 @@ const ProposalDetail = ({
   const openReview = (kind: ReviewActionKind, label: string) => {
     setReviewAction({ kind, proposalId: proposal.proposalId, label });
     setReviewReason('');
+    setReviewReasonError('');
   };
   const submitReview = (event: React.FormEvent) => {
     event.preventDefault();
     if (!activeReviewAction) return;
     const reason = reviewReason.trim();
     if (!reason) {
-      toast.error('Укажите причину решения');
+      setReviewReasonError('Укажите причину решения');
+      platformToast.error('Укажите причину решения');
       return;
     }
     if (activeReviewAction.kind === 'approve') {
@@ -193,6 +217,7 @@ const ProposalDetail = ({
     }
     setReviewAction(null);
     setReviewReason('');
+    setReviewReasonError('');
   };
   return (
     <div className={styles.detail}>
@@ -211,47 +236,106 @@ const ProposalDetail = ({
       </div>
 
       <div className={styles.actionBar}>
-        <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} disabled={!canEdit || !canApprove || busy} onClick={() => openReview('approve', 'Одобрить')}>
-          <CheckCircle2 size={16} /> Одобрить
+        <Button
+          type="button"
+          variant="primary"
+          className={styles.button}
+          icon={<CheckCircle2 size={16} />}
+          disabled={!canEdit || !canApprove || busy}
+          aria-controls={reviewFormId}
+          aria-expanded={activeReviewAction?.kind === 'approve'}
+          onClick={() => openReview('approve', 'Одобрить')}
+        >
+          Одобрить
         </Button>
-        <Button appearance="secondary" className={styles.button} disabled={!canEdit || !canReview || busy} onClick={() => openReview('changes', 'Запросить правки')}>
-          <RotateCcw size={16} /> Правки
+        <Button
+          type="button"
+          variant="secondary"
+          className={styles.button}
+          icon={<RotateCcw size={16} />}
+          disabled={!canEdit || !canReview || busy}
+          aria-controls={reviewFormId}
+          aria-expanded={activeReviewAction?.kind === 'changes'}
+          onClick={() => openReview('changes', 'Запросить правки')}
+        >
+          Правки
         </Button>
-        <Button appearance="secondary" className={`${styles.button} ${styles.buttonDanger}`} disabled={!canEdit || !canReview || busy} onClick={() => openReview('reject', 'Отклонить')}>
-          <XCircle size={16} /> Отклонить
+        <Button
+          type="button"
+          variant="danger"
+          className={styles.button}
+          icon={<XCircle size={16} />}
+          disabled={!canEdit || !canReview || busy}
+          aria-controls={reviewFormId}
+          aria-expanded={activeReviewAction?.kind === 'reject'}
+          onClick={() => openReview('reject', 'Отклонить')}
+        >
+          Отклонить
         </Button>
-        <Button appearance="secondary" className={styles.button} disabled={!canEdit || !canApply || busy} onClick={() => onDryRun(proposal.proposalId)}>
-          <PlayCircle size={16} /> Пробный запуск
+        <Button
+          type="button"
+          variant="secondary"
+          className={styles.button}
+          icon={<PlayCircle size={16} />}
+          disabled={!canEdit || !canApply || busy}
+          onClick={() => onDryRun(proposal.proposalId)}
+        >
+          Пробный запуск
         </Button>
-        <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} disabled={!canEdit || !canApply || !writerEnabled || busy} onClick={() => onApply(proposal.proposalId)}>
-          <GitMerge size={16} /> Применить
+        <Button
+          type="button"
+          variant="primary"
+          className={styles.button}
+          icon={<GitMerge size={16} />}
+          disabled={!canEdit || !canApply || !writerEnabled || busy}
+          onClick={() => onApply(proposal.proposalId)}
+        >
+          Применить
         </Button>
       </div>
 
       {unsafeProposal ? (
-        <div className={styles.safetyBlock}>Небезопасное предложение нельзя одобрить или применить.</div>
+        <FeedbackBanner
+          className={styles.safetyBlock}
+          tone="error"
+          title="Действия заблокированы"
+          body="Небезопасное предложение нельзя одобрить или применить."
+        />
       ) : null}
 
       {activeReviewAction ? (
-        <form className={styles.reviewForm} onSubmit={submitReview}>
-          <Field label="Причина решения">
-          <Textarea
-            className={styles.reviewTextarea}
-            value={reviewReason}
-            onChange={(event) => setReviewReason(event.target.value)}
-            placeholder={`${activeReviewAction.label}: причина`}
-            aria-required="true"
-            rows={3}
-          />
+        <form id={reviewFormId} className={styles.reviewForm} onSubmit={submitReview} noValidate>
+          <Field
+            label="Причина решения"
+            required
+            error={reviewReasonError}
+            hint="Кратко зафиксируйте основание решения для журнала аудита."
+          >
+            <Textarea
+              className={styles.reviewTextarea}
+              value={reviewReason}
+              onChange={(event) => {
+                setReviewReason(event.target.value);
+                if (reviewReasonError) setReviewReasonError('');
+              }}
+              placeholder={`${activeReviewAction.label}: причина`}
+              rows={3}
+            />
           </Field>
           <div className={styles.reviewActions}>
-            <Button appearance="secondary" className={styles.button} type="button" onClick={() => {
-              setReviewAction(null);
-              setReviewReason('');
-            }}>
+            <Button
+              variant="secondary"
+              className={styles.button}
+              type="button"
+              onClick={() => {
+                setReviewAction(null);
+                setReviewReason('');
+                setReviewReasonError('');
+              }}
+            >
               Отмена
             </Button>
-            <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+            <Button variant="primary" className={styles.button} type="submit" disabled={busy}>
               Сохранить решение
             </Button>
           </div>
@@ -348,12 +432,12 @@ const ProposalDetail = ({
 
       <section className={styles.section}>
         <h3 className={styles.sectionTitle}>Изменения</h3>
-        <pre className={styles.code}>{proposal.diff}</pre>
+        <pre className={styles.code} tabIndex={0} aria-label="Предлагаемые изменения">{proposal.diff}</pre>
       </section>
 
       <section className={styles.section}>
         <h3 className={styles.sectionTitle}>SKILL.md</h3>
-        <pre className={styles.code}>{proposal.proposedSkillMd}</pre>
+        <pre className={styles.code} tabIndex={0} aria-label="Предлагаемый файл SKILL.md">{proposal.proposedSkillMd}</pre>
       </section>
     </div>
   );
@@ -367,6 +451,7 @@ export const AgentSkillCuratorPage: React.FC = () => {
   const [status, setStatus] = useState<ProposalStatus | ''>('READY_FOR_REVIEW');
   const [selectedId, setSelectedId] = useState('');
   const [trajectoryId, setTrajectoryId] = useState('');
+  const [trajectoryError, setTrajectoryError] = useState('');
   const [lastRunReport, setLastRunReport] = useState<AgentSkillCuratorRunReport | null>(null);
   const [scanFeedbackLocked, setScanFeedbackLocked] = useState(false);
   const scanLockTimerRef = useRef<number | null>(null);
@@ -416,10 +501,10 @@ export const AgentSkillCuratorPage: React.FC = () => {
     onSuccess: (updated) => {
       setStatus(updated.status);
       setSelectedId(updated.proposalId);
-      toast.success('Решение сохранено');
+      platformToast.success('Решение сохранено');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось сохранить решение'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось сохранить решение'),
   });
 
   const applyMutation = useMutation({
@@ -428,31 +513,31 @@ export const AgentSkillCuratorPage: React.FC = () => {
     onSuccess: (updated, variables) => {
       setStatus(updated.status);
       setSelectedId(updated.proposalId);
-      toast.success(variables.dryRun ? 'Пробный запуск выполнен' : 'Предложение применено');
+      platformToast.success(variables.dryRun ? 'Пробный запуск выполнен' : 'Предложение применено');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось применить предложение'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось применить предложение'),
   });
 
   const extractMutation = useMutation({
     mutationFn: (id: string) => api.extractSkillCandidateFromTrajectory(id),
     onSuccess: (result) => {
-      toast.success(result.proposal ? 'Предложение создано' : 'Кандидат сохранен');
+      platformToast.success(result.proposal ? 'Предложение создано' : 'Кандидат сохранен');
       setTrajectoryId('');
       setStatus(result.proposal?.status ?? '');
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Не удалось извлечь кандидата'),
+    onError: (error) => platformToast.error((error as Error).message || 'Не удалось извлечь кандидата'),
   });
 
   const backgroundMutation = useMutation({
     mutationFn: () => api.runAgentSkillCuratorBackground(),
     onSuccess: (report) => {
       setLastRunReport(report);
-      toast.success(`Сканирование: предложений создано ${report.proposalsCreated}`);
+      platformToast.success(`Сканирование: предложений создано ${report.proposalsCreated}`);
       invalidate();
     },
-    onError: (error) => toast.error((error as Error).message || 'Фоновое сканирование не выполнено'),
+    onError: (error) => platformToast.error((error as Error).message || 'Фоновое сканирование не выполнено'),
     onSettled: releaseScanFeedbackLockSoon,
   });
 
@@ -468,9 +553,13 @@ export const AgentSkillCuratorPage: React.FC = () => {
 
   const submitExtract = (event: React.FormEvent) => {
     event.preventDefault();
-    if (trajectoryId.trim()) {
-      extractMutation.mutate(trajectoryId.trim());
+    const normalizedTrajectoryId = trajectoryId.trim();
+    if (!normalizedTrajectoryId) {
+      setTrajectoryError('Укажите UUID траектории');
+      return;
     }
+    setTrajectoryError('');
+    extractMutation.mutate(normalizedTrajectoryId);
   };
 
   const startBackgroundScan = () => {
@@ -479,143 +568,220 @@ export const AgentSkillCuratorPage: React.FC = () => {
     backgroundMutation.mutate();
   };
 
+  const retryPageQueries = () => {
+    void Promise.all([
+      diagnosticsQuery.refetch(),
+      proposalsQuery.refetch(),
+    ]);
+  };
+
+  const initialLoading = diagnosticsQuery.isPending || proposalsQuery.isPending;
+  const pageLoadError = diagnosticsQuery.error ?? proposalsQuery.error;
+
   return (
     <div className={`${styles.page} ${sectionStyles.page}`}>
-      <AppPageHeader
+      <PageHeader
         className={`${styles.header} ${sectionStyles.header}`}
         title="Входящие предложения"
-        description="Кандидаты, проверки безопасности, поиск дублей, согласование и контролируемая запись в SKILL.md."
+        subtitle="Кандидаты, проверки безопасности, поиск дублей, согласование и контролируемая запись в SKILL.md."
         actions={(
           <>
-            <Button appearance="secondary" className={styles.button} onClick={invalidate} disabled={busy}>
-              <RefreshCw size={16} /> Обновить
+            <Button
+              type="button"
+              variant="secondary"
+              className={styles.button}
+              icon={<RefreshCw size={16} />}
+              onClick={invalidate}
+              disabled={busy}
+            >
+              Обновить
             </Button>
-            <Button appearance="secondary" className={styles.button} onClick={startBackgroundScan} disabled={!canEdit || busy || !diagnostics?.backgroundEnabled}>
-              <PlayCircle size={16} /> Сканировать
+            <Button
+              type="button"
+              variant="secondary"
+              className={styles.button}
+              icon={<PlayCircle size={16} />}
+              onClick={startBackgroundScan}
+              disabled={!canEdit || busy || !diagnostics?.backgroundEnabled}
+            >
+              Сканировать
             </Button>
           </>
         )}
       />
 
-      <form className={styles.inputRow} onSubmit={submitExtract} aria-label="Извлечение предложения из траектории">
-        <Input
-          className={styles.input}
-          value={trajectoryId}
-          onChange={(event) => setTrajectoryId(event.target.value)}
-          placeholder="UUID траектории"
-          aria-label="UUID траектории"
+      {initialLoading ? (
+        <PageState
+          kind="loading"
+          title="Загружаем предложения"
+          description="Получаем диагностику куратора и очередь проверки."
         />
-        <Button appearance="secondary" className={styles.button} type="submit" disabled={!canEdit || !trajectoryId.trim() || busy}>
-          <Sparkles size={16} /> Извлечь
-        </Button>
-      </form>
+      ) : pageLoadError ? (
+        <PageState
+          kind="error"
+          title="Не удалось загрузить предложения"
+          description={(pageLoadError as Error).message || 'Сервис куратора навыков временно недоступен.'}
+          onRetry={retryPageQueries}
+          retryLabel="Повторить загрузку"
+          retrying={diagnosticsQuery.isFetching || proposalsQuery.isFetching}
+        />
+      ) : (
+        <>
+          <form
+            className={styles.inputRow}
+            onSubmit={submitExtract}
+            aria-label="Извлечение предложения из траектории"
+            noValidate
+          >
+            <Field
+              className={styles.inputField}
+              label="UUID траектории"
+              required
+              error={trajectoryError}
+            >
+              <Input
+                className={styles.input}
+                value={trajectoryId}
+                onChange={(event) => {
+                  setTrajectoryId(event.target.value);
+                  if (trajectoryError) setTrajectoryError('');
+                }}
+                placeholder="Например, 7b5d…"
+                autoComplete="off"
+              />
+            </Field>
+            <Button
+              variant="secondary"
+              className={styles.extractButton}
+              icon={<Sparkles size={16} />}
+              type="submit"
+              disabled={!canEdit || !trajectoryId.trim() || busy}
+            >
+              Извлечь
+            </Button>
+          </form>
 
-      <section className={styles.stats}>
-        <div className={styles.stat}>
-          <p className={styles.statLabel}>На проверке</p>
-          <p className={styles.statValue}>{proposalCounts.READY_FOR_REVIEW ?? 0}</p>
-        </div>
-        <div className={styles.stat}>
-          <p className={styles.statLabel}>Одобрено</p>
-          <p className={styles.statValue}>{proposalCounts.APPROVED ?? 0}</p>
-        </div>
-        <div className={styles.stat}>
-          <p className={styles.statLabel}>Применено</p>
-          <p className={styles.statValue}>{proposalCounts.APPLIED ?? 0}</p>
-        </div>
-        <div className={styles.stat}>
-          <p className={styles.statLabel}>Заблокировано</p>
-          <p className={styles.statValue}>{candidateCounts.BLOCKED_BY_SAFETY ?? 0}</p>
-        </div>
-        <div className={styles.stat}>
-          <p className={styles.statLabel}>Запись</p>
-          <p className={styles.statValue}>{diagnostics?.writerEnabled ? 'Вкл' : 'Выкл'}</p>
-        </div>
-      </section>
-
-      {lastRunReport ? (
-        <section className={styles.runReport} aria-label="Отчет фонового запуска">
-          <div>
-            <h2 className={styles.panelTitle}>Фоновый запуск</h2>
-            <p className={styles.runReportTime}>{compactDate(lastRunReport.startedAt)} - {compactDate(lastRunReport.finishedAt)}</p>
-          </div>
-          <div className={styles.runReportStats}>
-            <span>
-              <strong>{lastRunReport.scanned}</strong>
-              Просканировано
-            </span>
-            <span>
-              <strong>{lastRunReport.candidatesCreated}</strong>
-              Кандидаты
-            </span>
-            <span>
-              <strong>{lastRunReport.proposalsCreated}</strong>
-              Предложения
-            </span>
-          </div>
-          {lastRunReport.notes.length ? (
-            <ul className={styles.runReportNotes}>
-              {lastRunReport.notes.map((note) => <li key={note}>{note}</li>)}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
-
-      <div className={styles.layout}>
-        <section className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Предложения</h2>
-            <div className={styles.filters}>
-              <Select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as ProposalStatus | '')} aria-label="Статус предложения">
-                {statusOptions.map((option) => (
-                  <option key={option.label} value={option.value}>{option.label}</option>
-                ))}
-              </Select>
+          <section className={styles.stats} aria-label="Сводка куратора навыков">
+            <div className={styles.stat}>
+              <p className={styles.statLabel}>На проверке</p>
+              <p className={styles.statValue}>{proposalCounts.READY_FOR_REVIEW ?? 0}</p>
             </div>
-          </div>
-          <div className={styles.proposalList}>
-            {proposals.length === 0 ? (
-              <div className={styles.empty}>Нет предложений для выбранного фильтра</div>
-            ) : proposals.map((proposal) => (
-              <Button
-                appearance="subtle"
-                key={proposal.proposalId}
-                className={`${styles.proposalRow} ${selectedProposal?.proposalId === proposal.proposalId ? styles.proposalRowActive : ''}`}
-                onClick={() => setSelectedId(proposal.proposalId)}
-              >
-                <span>
-                  <span className={styles.proposalTitle}>{proposal.title}</span>
-                  <span className={styles.proposalMeta}>
-                    <span className={badgeClass(proposal)}>{statusLabel(proposal.status)}</span>
-                    <span className={styles.badge}>{actionLabel(proposal.action)}</span>
-                    <span className={styles.badge}>{duplicateLevelLabel(proposal.duplicates?.level)}</span>
-                    <span className={styles.badge}>{compactDate(proposal.createdAt)}</span>
-                  </span>
-                </span>
-                <span className={styles.scorePill}>{pct(proposal.score?.overall)}</span>
-              </Button>
-            ))}
-          </div>
-        </section>
+            <div className={styles.stat}>
+              <p className={styles.statLabel}>Одобрено</p>
+              <p className={styles.statValue}>{proposalCounts.APPROVED ?? 0}</p>
+            </div>
+            <div className={styles.stat}>
+              <p className={styles.statLabel}>Применено</p>
+              <p className={styles.statValue}>{proposalCounts.APPLIED ?? 0}</p>
+            </div>
+            <div className={styles.stat}>
+              <p className={styles.statLabel}>Заблокировано</p>
+              <p className={styles.statValue}>{candidateCounts.BLOCKED_BY_SAFETY ?? 0}</p>
+            </div>
+            <div className={styles.stat}>
+              <p className={styles.statLabel}>Запись</p>
+              <p className={styles.statValue}>{diagnostics?.writerEnabled ? 'Вкл' : 'Выкл'}</p>
+            </div>
+          </section>
 
-        <section className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Детали</h2>
-            <span className={styles.badge}>{diagnostics?.autoProposalEnabled ? 'Автопредложение' : 'Ручное предложение'}</span>
+          {lastRunReport ? (
+            <section className={styles.runReport} aria-label="Отчет фонового запуска">
+              <div>
+                <h2 className={styles.panelTitle}>Фоновый запуск</h2>
+                <p className={styles.runReportTime}>
+                  {compactDate(lastRunReport.startedAt)} - {compactDate(lastRunReport.finishedAt)}
+                </p>
+              </div>
+              <div className={styles.runReportStats}>
+                <span>
+                  <strong>{lastRunReport.scanned}</strong>
+                  Просканировано
+                </span>
+                <span>
+                  <strong>{lastRunReport.candidatesCreated}</strong>
+                  Кандидаты
+                </span>
+                <span>
+                  <strong>{lastRunReport.proposalsCreated}</strong>
+                  Предложения
+                </span>
+              </div>
+              {lastRunReport.notes.length ? (
+                <ul className={styles.runReportNotes}>
+                  {lastRunReport.notes.map((note) => <li key={note}>{note}</li>)}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+
+          <div className={styles.layout}>
+            <section className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <h2 className={styles.panelTitle}>Предложения</h2>
+                <div className={styles.filters}>
+                  <Select
+                    className={styles.select}
+                    value={status}
+                    options={statusOptions}
+                    onChange={(event) => setStatus(event.target.value as ProposalStatus | '')}
+                    aria-label="Статус предложения"
+                  />
+                </div>
+              </div>
+              <div className={styles.proposalList} role="group" aria-label="Предложения навыков">
+                {proposals.length === 0 ? (
+                  <PageState
+                    className={styles.empty}
+                    kind="empty"
+                    variant="compact"
+                    title="Нет предложений"
+                    description="Для выбранного статуса очередь пуста. Измените фильтр или запустите сканирование."
+                  />
+                ) : proposals.map((proposal) => (
+                  <Button
+                    variant="ghost"
+                    key={proposal.proposalId}
+                    className={`${styles.proposalRow} ${selectedProposal?.proposalId === proposal.proposalId ? styles.proposalRowActive : ''}`}
+                    onClick={() => setSelectedId(proposal.proposalId)}
+                    aria-pressed={selectedProposal?.proposalId === proposal.proposalId}
+                  >
+                    <span>
+                      <span className={styles.proposalTitle}>{proposal.title}</span>
+                      <span className={styles.proposalMeta}>
+                        <span className={badgeClass(proposal)}>{statusLabel(proposal.status)}</span>
+                        <span className={styles.badge}>{actionLabel(proposal.action)}</span>
+                        <span className={styles.badge}>{duplicateLevelLabel(proposal.duplicates?.level)}</span>
+                        <span className={styles.badge}>{compactDate(proposal.createdAt)}</span>
+                      </span>
+                    </span>
+                    <span className={styles.scorePill}>{pct(proposal.score?.overall)}</span>
+                  </Button>
+                ))}
+              </div>
+            </section>
+
+            <section className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <h2 className={styles.panelTitle}>Детали</h2>
+                <span className={styles.badge}>
+                  {diagnostics?.autoProposalEnabled ? 'Автопредложение' : 'Ручное предложение'}
+                </span>
+              </div>
+              <ProposalDetail
+                proposal={selectedProposal}
+                busy={busy}
+                writerEnabled={Boolean(diagnostics?.writerEnabled)}
+                canEdit={canEdit}
+                onApprove={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'approve', reason })}
+                onReject={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'reject', reason })}
+                onRequestChanges={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'changes', reason })}
+                onDryRun={(proposalId) => applyMutation.mutate({ proposalId, dryRun: true })}
+                onApply={(proposalId) => applyMutation.mutate({ proposalId, dryRun: false })}
+              />
+            </section>
           </div>
-          <ProposalDetail
-            proposal={selectedProposal}
-            busy={busy}
-            writerEnabled={Boolean(diagnostics?.writerEnabled)}
-            canEdit={canEdit}
-            onApprove={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'approve', reason })}
-            onReject={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'reject', reason })}
-            onRequestChanges={(proposalId, reason) => reviewMutation.mutate({ proposalId, action: 'changes', reason })}
-            onDryRun={(proposalId) => applyMutation.mutate({ proposalId, dryRun: true })}
-            onApply={(proposalId) => applyMutation.mutate({ proposalId, dryRun: false })}
-          />
-        </section>
-      </div>
+        </>
+      )}
     </div>
   );
 };

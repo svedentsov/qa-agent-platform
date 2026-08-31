@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PROFILE, useUserStore } from '../../state/useUserStore';
 import { AgentLearningPage } from './AgentLearningPage';
@@ -183,6 +183,7 @@ function mockHappyPath() {
 }
 
 beforeEach(() => {
+  useUserStore.setState({ user: DEFAULT_USER_PROFILE, isAuthenticated: true });
   apiMock.getAgentLearningDiagnostics.mockResolvedValue(diagnostics);
 });
 
@@ -195,6 +196,37 @@ afterEach(() => {
 });
 
 describe('AgentLearningPage', () => {
+  it('announces the candidate loading state', async () => {
+    apiMock.listAgentLearningCandidates.mockImplementation(() => new Promise(() => undefined));
+
+    renderPage();
+
+    const loading = await screen.findByRole('status', { name: 'Загружаем кандидатов…' });
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('shows an actionable error and retries the candidate request', async () => {
+    apiMock.listAgentLearningCandidates.mockRejectedValue(new Error('candidate queue unavailable'));
+
+    renderPage();
+
+    const error = await screen.findByRole('alert', { name: 'Не удалось загрузить кандидатов' });
+    fireEvent.click(within(error).getByRole('button', { name: 'Повторить' }));
+
+    await waitFor(() => {
+      expect(apiMock.listAgentLearningCandidates.mock.calls.length).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  it('renders the filtered empty state without masking the page controls', async () => {
+    apiMock.listAgentLearningCandidates.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByRole('status', { name: 'Кандидаты не найдены' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Сбросить все фильтры' })).toBeTruthy();
+  });
+
   it('renders candidates, latest evaluation and gate findings', async () => {
     mockHappyPath();
 
@@ -335,7 +367,7 @@ describe('AgentLearningPage', () => {
     expect(actionScope.textContent).toContain('11111111-1111-1111-1111-111111111111');
     expect(actionScope.textContent).toContain('Режим');
     expect(actionScope.textContent).toContain('AGENT_DEFAULT');
-    fireEvent.change(await screen.findByLabelText('Причина продвижения'), {
+    fireEvent.change(await screen.findByLabelText(/Причина продвижения/), {
       target: { value: 'promote after replay pass' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Продвинуть кандидата' }));
@@ -367,7 +399,7 @@ describe('AgentLearningPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Отклонить' }));
-    fireEvent.change(await screen.findByLabelText('Причина отклонения'), {
+    fireEvent.change(await screen.findByLabelText(/Причина отклонения/), {
       target: { value: 'reject after review' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Отклонить кандидата' }));
