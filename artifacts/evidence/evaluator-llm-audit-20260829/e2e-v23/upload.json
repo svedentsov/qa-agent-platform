@@ -1,0 +1,135 @@
+{
+  "evidenceVersion": "pcqg-e13-browser-upload-v1",
+  "uploadedAt": "2026-08-29T06:14:45.3868261+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "runId": "5f7c378e-89a7-420a-bc8b-6fcf6b767c42",
+  "sourceSha256": "9cf179076c17042e99612f8e41689e01cbc8ea1e3a99a2825f926823e4e8420b",
+  "rows": 6,
+  "profileId": "e041acff-7222-487d-a861-ae473d9316e0",
+  "profileVersion": 23,
+  "bindings": 94,
+  "upload": {
+    "runId": "5f7c378e-89a7-420a-bc8b-6fcf6b767c42",
+    "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+    "status": "UPLOADED",
+    "evaluationStarted": false,
+    "startedAt": null,
+    "sourceSha256": "9cf179076c17042e99612f8e41689e01cbc8ea1e3a99a2825f926823e4e8420b",
+    "sourceFilename": "evaluator-output-contract-v23.csv",
+    "sourceState": "AVAILABLE",
+    "retentionDeadline": "2026-08-30T06:14:45.325369Z",
+    "preflight": {
+      "status": "READY",
+      "encoding": "UTF-8",
+      "delimiter": ",",
+      "headers": [
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text"
+      ],
+      "totalRows": 6,
+      "previewRowLimit": 20,
+      "previewRows": [
+        {
+          "id": "v23-clean",
+          "push_title": "Заказ готов",
+          "insight_description": "",
+          "push_text": "Заберите его в удобное время",
+          "insight_title": ""
+        },
+        {
+          "id": "v23-concise-boundary",
+          "push_title": "Новая подборка недели",
+          "insight_description": "",
+          "push_text": "Можно, если захотите, посмотреть готовые блюда",
+          "insight_title": ""
+        },
+        {
+          "id": "v23-semantic-defect",
+          "push_title": "Кофейная пауза",
+          "insight_description": "",
+          "push_text": "Кофе к перерыву на кофе",
+          "insight_title": ""
+        },
+        {
+          "id": "v23-word-defect",
+          "push_title": "Кофейный кофе",
+          "insight_description": "",
+          "push_text": "Кофе для любителей кофе",
+          "insight_title": ""
+        },
+        {
+          "id": "v23-friendly-defect",
+          "push_title": "Вы опять всё забыли",
+          "insight_description": "",
+          "push_text": "Даже простую покупку пришлось напомнить",
+          "insight_title": ""
+        },
+        {
+          "id": "v23-part-defect",
+          "push_title": "Полка для ванной",
+          "insight_description": "",
+          "push_text": "Пополняем её привычными средствами",
+          "insight_title": ""
+        }
+      ],
+      "inputSchemaVersion": "push-candidate-row-v2",
+      "requiredHeaders": [
+        "push_title",
+        "push_text"
+      ],
+      "ignoredHeaders": [],
+      "proposedColumnMapping": {
+        "id": "id",
+        "insightTitle": "insight_title",
+        "insightDescription": "insight_description",
+        "pushTitle": "push_title",
+        "pushText": "push_text"
+      },
+      "errors": []
+    },
+    "preflightErrors": [],
+    "schemaReady": true,
+    "startAllowed": true,
+    "allowedActions": [
+      "START",
+      "CANCEL"
+    ],
+    "progress": 0.0,
+    "totalRows": 6,
+    "processedRows": 0,
+    "partialFailure": false,
+    "partialFailureCount": 0,
+    "totalScore": null,
+    "verdict": null,
+    "decisionVersion": 0,
+    "runType": "INITIAL",
+    "parentRunId": null,
+    "rootRunId": null,
+    "failureCode": null,
+    "job": null,
+    "evaluatorPlan": null,
+    "timeline": [
+      {
+        "sequenceNumber": 1,
+        "previousStatus": null,
+        "newStatus": "UPLOADED",
+        "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+        "occurredAt": "2026-08-29T06:14:45.325369Z"
+      }
+    ],
+    "createdAt": "2026-08-29T06:14:45.325369Z",
+    "uploadedAt": "2026-08-29T06:14:45.325369Z",
+    "updatedAt": "2026-08-29T06:14:45.325369Z",
+    "completedAt": null,
+    "etag": "\"push-draft-0\"",
+    "statusUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42",
+    "startUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42/start",
+    "rowsUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42/rows",
+    "cancelUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42/cancel",
+    "retryUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42/retry",
+    "rescoreUrl": "/api/v1/push-evaluations/5f7c378e-89a7-420a-bc8b-6fcf6b767c42/rescore"
+  }
+}

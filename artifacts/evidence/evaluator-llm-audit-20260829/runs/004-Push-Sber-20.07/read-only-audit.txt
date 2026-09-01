@@ -1,0 +1,120 @@
+Pager usage is off.
+BEGIN
+RUN
+                  id                  |              profile_id              | profile_version |  status   | progress | processed_rows | total_rows | partial_failure_count | total_score | exact_formula_score | display_score | verdict | failure_code |        completed_at         
+--------------------------------------+--------------------------------------+-----------------+-----------+----------+----------------+------------+-----------------------+-------------+---------------------+---------------+---------+--------------+-----------------------------
+ c51dace2-cc5c-42f0-8c8d-a6cdbdd0793c | 86d008d6-ce43-4db0-8349-68a433bc96be |              22 | COMPLETED | 1.000000 |             20 |         20 |                     0 |      98.100 | 0.98131375          | 98.1          | REVIEW  |              | 2026-08-28 14:42:53.5673+00
+(1 row)
+
+PROFILE_SNAPSHOT
+                  id                  | version |  status   | evaluator_bindings | formula_weights |                                                                              groups                                                                               
+--------------------------------------+---------+-----------+--------------------+-----------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 86d008d6-ce43-4db0-8349-68a433bc96be |      22 | PUBLISHED |                 94 |              92 | [{"label": "Общее качество", "order": 0, "weight": 50, "groupId": "QUALITY"}, {"label": "Русский язык", "order": 1, "weight": 50, "groupId": "RUSSIAN_LANGUAGE"}]
+(1 row)
+
+RESULT_CARDINALITY_AND_CONTRACT
+ rows | completed_rows | min_results_per_row | max_results_per_row | accepted_results | evaluator_codes | rows_not_94 | rows_with_duplicates | non_terminal_results | bad_execution_status | bad_numeric_scores | missing_reasons | reasons_without_cyrillic 
+------+----------------+---------------------+---------------------+------------------+-----------------+-------------+----------------------+----------------------+----------------------+--------------------+-----------------+--------------------------
+   20 |             20 |                  94 |                  94 |             1880 |              94 |           0 |                    0 |                    0 |                    0 |                  0 |               0 |                        0
+(1 row)
+
+RESULT_STATUS_COUNTS
+ applicability  | execution_status |  status   | result_count 
+----------------+------------------+-----------+--------------
+ APPLICABLE     | COMPLETED        | COMPLETED |         1860
+ NOT_APPLICABLE | NOT_CALLED       | SKIPPED   |           20
+(2 rows)
+
+NOT_APPLICABLE_CODES
+      evaluator_code      | skipped_rows 
+--------------------------+--------------
+ TOV_PRODUCT_SCENARIO_FIT |           20
+(1 row)
+
+ROW_VERDICTS
+ effective_verdict | rows 
+-------------------+------
+ PASS              |    2
+ REVIEW            |   18
+(2 rows)
+
+ row_number | quality_score | effective_verdict 
+------------+---------------+-------------------
+          1 |      97.54500 | REVIEW
+          2 |      99.22500 | REVIEW
+          3 |      99.33000 | REVIEW
+          4 |      99.19000 | REVIEW
+          5 |      94.60400 | REVIEW
+          6 |      96.61500 | REVIEW
+          7 |      95.44000 | REVIEW
+          8 |      98.21500 | REVIEW
+          9 |      99.14000 | REVIEW
+         10 |      95.55000 | REVIEW
+         11 |      99.98000 | PASS
+         12 |      97.43800 | REVIEW
+         13 |      98.68400 | REVIEW
+         14 |      99.51500 | PASS
+         15 |      99.02000 | REVIEW
+         16 |      97.84400 | REVIEW
+         17 |      98.26600 | REVIEW
+         18 |      99.20000 | REVIEW
+         19 |      98.81500 | REVIEW
+         20 |      99.01300 | REVIEW
+(20 rows)
+
+NUMERIC_SCORE_DISTRIBUTION
+ distinct_scores | min_score | max_score | non_quarter_results 
+-----------------+-----------+-----------+---------------------
+              28 |         0 |         1 |                  87
+(1 row)
+
+KEY_OWNER_RESULTS
+ row_number |        evaluator_code         | raw_score | evaluator_version |                                                                                                      reason                                                                                                      |                                                                                          evidence                                                                                          
+------------+-------------------------------+-----------+-------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+          4 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы, разрыв отсутствует                                                                                                                                                                  | []
+          6 | TOV_PART_COHERENCE            |         1 | 34                | Тема заголовка и описание согласованы: заголовок указывает на полезный десерт, а описание уточняет, что это протеиновые десерты для фитнес-рациона.                                                              | []
+          7 | TOV_RUSSIAN_ORTHOGRAPHY       |         1 | 7                 | Орфографических ошибок не обнаружено.                                                                                                                                                                            | []
+         12 | TOV_PART_COHERENCE            |      0.35 | 34                | Тема в заголовке и описание не совпадают: в заголовке упоминается молоко, а в описании говорится о поиске и заказе отдельно без упоминания молока.                                                               | [{"field": "title", "quote": "Закончилось молоко?", "occurrence": 1}, {"field": "description", "quote": "Найдите в поиске и закажите отдельно. Доставим от 15 минут 🛒", "occurrence": 1}]
+         14 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Нейтральное предложение без предположения о проблеме                                                                                                                                                             | []
+         15 | TOV_RUSSIAN_COLLOCATION       |         1 | 9                 | Нарушений лексической сочетаемости не обнаружено.                                                                                                                                                                | []
+         18 | TOV_PART_COHERENCE            |         1 | 34                | Тема заголовка «Утро без суеты» и описание «Новинки готовых завтраков в Самокате» согласованы: заголовок обозначает сценарий, а описание раскрывает тип товара, который будет доставлен в рамках этого сценария. | []
+         19 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Нейтральный призыв без предписания                                                                                                                                                                               | []
+         20 | TOV_RUSSIAN_AGREEMENT         |         1 | 7                 | Нарушений согласования не обнаружено.                                                                                                                                                                            | []
+(9 rows)
+
+PROVIDER_AND_PROMPT_CONTRACT
+ exchanges | unavailable_exchanges | empty_requests | empty_responses | prompt_snapshot_mismatches | legacy_evidence_index_requests | removed_context_fields_in_requests | responses_without_score_last 
+-----------+-----------------------+----------------+-----------------+----------------------------+--------------------------------+------------------------------------+------------------------------
+      1137 |                     0 |              0 |               0 |                          0 |                              0 |                                  0 |                            0
+(1 row)
+
+RETRY_RECOVERY
+ batches | min_attempts | max_attempts | batches_without_single_completion | recovered_retry_batches 
+---------+--------------+--------------+-----------------------------------+-------------------------
+    1080 |            1 |            2 |                                 0 |                      56
+(1 row)
+
+        status         |     failure_reason_code      | attempts | input_tokens | output_tokens 
+-----------------------+------------------------------+----------+--------------+---------------
+ COMPLETED             |                              |     1080 |      1213409 |         49400
+ REJECTED_BY_VALIDATOR | INVENTED_EVIDENCE_OR_LITERAL |        1 |          689 |            72
+ RETRYABLE_FAILURE     | SCHEMA_OUTPUT_INVALID        |       56 |        44443 |          2643
+(3 rows)
+
+      output_schema_version      | stage_results | accepted_result_count 
+---------------------------------+---------------+-----------------------
+ configurable-evaluator-score-v2 |          1080 |                  1080
+(1 row)
+
+BUDGET_TELEMETRY
+ reservations | missing_telemetry | reserved_tokens | actual_input_tokens | actual_output_tokens 
+--------------+-------------------+-----------------+---------------------+----------------------
+         1137 |                 0 |        12232866 |             1259598 |                52214
+(1 row)
+
+RECOVERED_ZERO_TOKEN_PROVIDER_FAILURE
+ row_number | semantic_batch_id | attempt_number | status | failure_reason_code | input_tokens | output_tokens | latency_millis | retry_attempt | retry_status | retry_input_tokens | retry_output_tokens 
+------------+-------------------+----------------+--------+---------------------+--------------+---------------+----------------+---------------+--------------+--------------------+---------------------
+(0 rows)
+
+ROLLBACK

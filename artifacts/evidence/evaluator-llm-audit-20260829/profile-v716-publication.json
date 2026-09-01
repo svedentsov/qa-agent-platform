@@ -1,0 +1,34 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v1",
+  "publishedAt": "2026-08-29T06:55:10.5345439+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 23,
+  "profileId": "06d71c69-92d3-44f7-a99a-b18b40a41322",
+  "profileVersion": 24,
+  "defaultProfile": true,
+  "bindingCount": 94,
+  "formulaWeightCount": 92,
+  "changedVersions": [
+    {
+      "evaluatorCode": "TOV_INFORMATION_ORDER",
+      "before": "9323eb26-c7d4-4050-80ea-2d15fe6693af",
+      "after": "64ac1ab1-5a23-4453-9683-27c2b38f7265"
+    },
+    {
+      "evaluatorCode": "TOV_PART_INDEPENDENCE",
+      "before": "bae453d7-a9d1-4b3c-9715-3c88e1367b81",
+      "after": "875fe0a0-b752-496c-bae1-274a45c7851a"
+    },
+    {
+      "evaluatorCode": "TOV_USER_BENEFIT",
+      "before": "5ad94f00-635f-4792-bd18-b2aa6cf97d39",
+      "after": "c306b5f8-bcac-4ed9-86e2-99adfadc82ee"
+    },
+    {
+      "evaluatorCode": "TOV_WORD_REPETITION",
+      "before": "b9f7afb0-acf4-427f-9d90-8b00945dda9d",
+      "after": "a29b3848-4493-4e24-841a-f0f3c551bf3a"
+    }
+  ]
+}

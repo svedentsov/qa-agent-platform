@@ -1,0 +1,170 @@
+{
+  "evidenceVersion": "pcqg-e13-browser-upload-v1",
+  "uploadedAt": "2026-08-29T09:50:28.2478602+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "runId": "2430a79d-853e-4ff9-9040-d3e6f8853950",
+  "sourceSha256": "77bd8d63b6b11eae2c3688e0c3424e89b351d2b480c0d1797339ecec7454c3c5",
+  "rows": 11,
+  "profileId": "4faf3536-3247-4198-9f7f-ebb380a8d2ba",
+  "profileVersion": 27,
+  "bindings": 94,
+  "upload": {
+    "runId": "2430a79d-853e-4ff9-9040-d3e6f8853950",
+    "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+    "status": "UPLOADED",
+    "evaluationStarted": false,
+    "startedAt": null,
+    "sourceSha256": "77bd8d63b6b11eae2c3688e0c3424e89b351d2b480c0d1797339ecec7454c3c5",
+    "sourceFilename": "v27-historical-insight-regressions.csv",
+    "sourceState": "AVAILABLE",
+    "retentionDeadline": "2026-08-30T09:50:28.222146Z",
+    "preflight": {
+      "status": "READY",
+      "encoding": "UTF-8",
+      "delimiter": ",",
+      "headers": [
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text"
+      ],
+      "totalRows": 11,
+      "previewRowLimit": 20,
+      "previewRows": [
+        {
+          "insight_title": "Регулярно бывает в двух городах: Москва и Санкт-Петербург",
+          "push_text": "Работает в Москве и Петербурге. Предпочтения сохранятся",
+          "insight_description": "В данных доставки зафиксированы заказы на два разных адреса: 50 заказов в Москве и 10 в Санкт-Петербурге. Заказы в СПб приходятся на разные даты (14.02.26 и 07.03.26), что указывает на регулярное присутствие в обоих городах, а не разовую поездку.",
+          "push_title": "Единый аккаунт 🗺️",
+          "id": "v27-historical-insight-row-2"
+        },
+        {
+          "insight_title": "В семье есть маленький ребёнок до 3 лет",
+          "push_text": "Питание и гигиена. Доставка от 15 минут, бесплатно",
+          "insight_description": "В нескольких заказах встречаются товары с прямыми детскими маркерами: детское мыло-пенка (2 заказа), детская вода, творог от 6 месяцев. Сигналы не единичные, но и не массовые — достаточно для средней уверенности.",
+          "push_title": "Забота о малыше 🍼",
+          "id": "v27-historical-insight-row-12"
+        },
+        {
+          "insight_title": "Покупает премиальные продукты регулярно",
+          "push_text": "Бесплатная доставка. Оплата бонусами СберСпасибо до 99%",
+          "insight_description": "В 6+ разных заказах встречается красная икра (горбуши, лососевая) стоимостью 100-120 тыс. руб. за банку, а также дорогие деликатесы. Это не единичные праздничные покупки, а повторяющийся паттерн.",
+          "push_title": "Премиум за 15 минут",
+          "id": "v27-historical-insight-row-15"
+        },
+        {
+          "insight_title": "Предпочитает полезные завтраки",
+          "push_text": "Йогурты и мюсли с быстрой доставкой",
+          "insight_description": "В одном утреннем заказе (август, 09:42) пользователь купил греческий йогурт двух видов и запечённые мюсли — классическая комбинация для здорового завтрака. Сигнал единичный, но товары purchased вместе.",
+          "push_title": "Завтрак за 15 минут 🥣",
+          "id": "v27-historical-insight-row-19"
+        },
+        {
+          "insight_title": "Женский пол пользователя",
+          "push_text": "Доставка от 15 минут. Без похода в магазин",
+          "insight_description": "В 2 заказах (август и февраль) встречаются средства женской гигиены — прокладки Always и тампоны Kotex. Это прямые маркеры, маловероятно для покупки в подарок из-за специфики товаров и регулярности.",
+          "push_title": "Товары для женщин 🌸",
+          "id": "v27-historical-insight-row-33"
+        },
+        {
+          "insight_title": "Предпочитает лечебно-столовую минеральную воду",
+          "push_text": "Привезём за 15 минут. Бесплатно",
+          "insight_description": "Минеральная вода — топ-1 категория (21 позиция). Пользователь покупает несколько брендов (Ессентуки №4, Borjomi, Рычал-Су, Baikal Reserve) в 10+ разных заказах на протяжении года, что указывает на осознанный выбор в пользу лечебно-столовой воды.",
+          "push_title": "Лечебная вода 💧",
+          "id": "v27-historical-insight-row-41"
+        },
+        {
+          "insight_title": "Живёт по одному адресу, без детей",
+          "push_text": "Бесплатно в Москве. Оплата бонусами 99%. Кешбек 20% Прайм",
+          "insight_description": "Все 128 строк данных — на один адрес в Москве, без вариаций геолокации. В данных нет прямых маркеров детей (подгузники, смеси, детское питание с возрастом, канцелярия). Kinder и сладости не считаются маркерами ребёнка по правилам.",
+          "push_title": "Доставка от 15 минут ⏱",
+          "id": "v27-historical-insight-row-43"
+        },
+        {
+          "insight_title": "Покупает премиальные продукты",
+          "push_text": "Оплата бонусами до 99%, для Прайм бесплатно",
+          "insight_description": "В заказах регулярно встречаются товары повышенного ценового сегмента: сыр Маасдам, форель слабосоленая, премиальный кофе Monarch, круассаны с начинкой. Средний чек 4000-10000+ рублей, есть заказы на 15000-32000 рублей.",
+          "push_title": "Премиум с доставкой ⚡",
+          "id": "v27-historical-insight-row-60"
+        },
+        {
+          "insight_title": "Ребёнок от 6 месяцев",
+          "push_text": "Доставка питания и воды бесплатно. Курьер от 15 минут",
+          "insight_description": "Пользователь регулярно покупает детскую воду (10+ заказов за 8 месяцев) и детский нектар ФрутоНяня с маркировкой «с 6 месяцев», что прямо указывает на наличие младенца/малыша раннего возраста.",
+          "push_title": "Всё для малыша 🍼",
+          "id": "v27-historical-insight-row-62"
+        },
+        {
+          "insight_title": "Предпочтение здорового питания",
+          "push_text": "Быстрый повтор заказа в приложении. Доставка от 15 минут",
+          "insight_description": "Хлебцы разных брендов (Dr. Körner, Самокат Пикантэ, Щедрые, Kruazett) встречаются в 13 заказах, плюс обезжиренные йогурты, творожные десерты и рыбные котлеты Creative Kitchen — устойчивый паттерн здорового выбора.",
+          "push_title": "Ваш полезный выбор 🥗",
+          "id": "v27-historical-insight-row-63"
+        },
+        {
+          "insight_title": "Переезд из Реутова в Москву",
+          "push_text": "Самокат доставит от 15 минут. Локация обновляется в приложении",
+          "insight_description": "Пользователь сменил основной адрес доставки: до сентября 2025 заказы преимущественно на адрес «Реутов», с сентября 2025 по март 2026 — почти исключительно «Москва». Это указывает на переезд или смену основного места жительства.",
+          "push_title": "Переезд в Москву 🏠",
+          "id": "v27-historical-insight-row-83"
+        }
+      ],
+      "inputSchemaVersion": "push-candidate-row-v2",
+      "requiredHeaders": [
+        "push_title",
+        "push_text"
+      ],
+      "ignoredHeaders": [],
+      "proposedColumnMapping": {
+        "id": "id",
+        "insightTitle": "insight_title",
+        "insightDescription": "insight_description",
+        "pushTitle": "push_title",
+        "pushText": "push_text"
+      },
+      "errors": []
+    },
+    "preflightErrors": [],
+    "schemaReady": true,
+    "startAllowed": true,
+    "allowedActions": [
+      "START",
+      "CANCEL"
+    ],
+    "progress": 0.0,
+    "totalRows": 11,
+    "processedRows": 0,
+    "partialFailure": false,
+    "partialFailureCount": 0,
+    "totalScore": null,
+    "verdict": null,
+    "decisionVersion": 0,
+    "runType": "INITIAL",
+    "parentRunId": null,
+    "rootRunId": null,
+    "failureCode": null,
+    "job": null,
+    "evaluatorPlan": null,
+    "timeline": [
+      {
+        "sequenceNumber": 1,
+        "previousStatus": null,
+        "newStatus": "UPLOADED",
+        "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+        "occurredAt": "2026-08-29T09:50:28.222146Z"
+      }
+    ],
+    "createdAt": "2026-08-29T09:50:28.222146Z",
+    "uploadedAt": "2026-08-29T09:50:28.222146Z",
+    "updatedAt": "2026-08-29T09:50:28.222146Z",
+    "completedAt": null,
+    "etag": "\"push-draft-0\"",
+    "statusUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950",
+    "startUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950/start",
+    "rowsUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950/rows",
+    "cancelUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950/cancel",
+    "retryUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950/retry",
+    "rescoreUrl": "/api/v1/push-evaluations/2430a79d-853e-4ff9-9040-d3e6f8853950/rescore"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "evidenceVersion": "pcqg-v726-browser-upload-reconstructed-v1",
+  "uploadedAt": "2026-08-29T15:00:03.346199Z",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "runId": "5fe010cb-e859-49cf-ab3d-9ee0c26013c4",
+  "sourceSha256": "b3c6e3a91b699234253ce6d9851a8626cbfd1b63be7e27cb40de5aadc89b9e0d",
+  "rows": 10,
+  "profileIdAtStart": "5bfba202-d2d8-445e-84b1-ba4c1d47a644",
+  "profileVersionAtStart": 30,
+  "bindings": 95,
+  "uploadStatusObservedBeforeStart": "UPLOADED",
+  "sourceStateObservedBeforeStart": "AVAILABLE",
+  "preflightStatusObservedBeforeStart": "READY",
+  "evaluationStartedByUpload": false,
+  "uiStartAt": "2026-08-29T15:02:40.121898Z",
+  "provenance": "Authenticated multipart upload completed before the uploader failed only while writing its missing local evidence directory. Run identity, source hash, preflight state and profile pinned by the single UI start were then reconstructed with read-only SQL and verified in the pre-start UI. No second upload was issued."
+}

@@ -1,0 +1,24 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v1",
+  "publishedAt": "2026-08-29T07:19:56.9492405+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 24,
+  "profileId": "1eeb6bdd-d07d-4d8c-b007-2e9417f91dfb",
+  "profileVersion": 25,
+  "defaultProfile": true,
+  "bindingCount": 94,
+  "formulaWeightCount": 92,
+  "changedVersions": [
+    {
+      "evaluatorCode": "TOV_INFORMATION_ORDER",
+      "before": "64ac1ab1-5a23-4453-9683-27c2b38f7265",
+      "after": "8efa2084-bea8-41ea-b006-0a4f6b6fdc45"
+    },
+    {
+      "evaluatorCode": "TOV_WORD_REPETITION",
+      "before": "a29b3848-4493-4e24-841a-f0f3c551bf3a",
+      "after": "73659ca5-f92d-4514-b60a-0c8d9e6ce687"
+    }
+  ]
+}

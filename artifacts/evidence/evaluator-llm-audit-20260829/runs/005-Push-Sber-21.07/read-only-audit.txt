@@ -1,0 +1,119 @@
+Pager usage is off.
+BEGIN
+RUN
+                  id                  |              profile_id              | profile_version |  status   | progress | processed_rows | total_rows | partial_failure_count | total_score | exact_formula_score | display_score | verdict | failure_code |         completed_at          
+--------------------------------------+--------------------------------------+-----------------+-----------+----------+----------------+------------+-----------------------+-------------+---------------------+---------------+---------+--------------+-------------------------------
+ b99158fa-57c1-4d0d-9141-2e578ae9fccc | 86d008d6-ce43-4db0-8349-68a433bc96be |              22 | COMPLETED | 1.000000 |             20 |         20 |                     0 |      98.300 | 0.9833625           | 98.3          | REVIEW  |              | 2026-08-28 15:15:59.966662+00
+(1 row)
+
+PROFILE_SNAPSHOT
+                  id                  | version |  status   | evaluator_bindings | formula_weights |                                                                              groups                                                                               
+--------------------------------------+---------+-----------+--------------------+-----------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 86d008d6-ce43-4db0-8349-68a433bc96be |      22 | PUBLISHED |                 94 |              92 | [{"label": "Общее качество", "order": 0, "weight": 50, "groupId": "QUALITY"}, {"label": "Русский язык", "order": 1, "weight": 50, "groupId": "RUSSIAN_LANGUAGE"}]
+(1 row)
+
+RESULT_CARDINALITY_AND_CONTRACT
+ rows | completed_rows | min_results_per_row | max_results_per_row | accepted_results | evaluator_codes | rows_not_94 | rows_with_duplicates | non_terminal_results | bad_execution_status | bad_numeric_scores | missing_reasons | reasons_without_cyrillic 
+------+----------------+---------------------+---------------------+------------------+-----------------+-------------+----------------------+----------------------+----------------------+--------------------+-----------------+--------------------------
+   20 |             20 |                  94 |                  94 |             1880 |              94 |           0 |                    0 |                    0 |                    0 |                  0 |               0 |                        0
+(1 row)
+
+RESULT_STATUS_COUNTS
+ applicability  | execution_status |  status   | result_count 
+----------------+------------------+-----------+--------------
+ APPLICABLE     | COMPLETED        | COMPLETED |         1860
+ NOT_APPLICABLE | NOT_CALLED       | SKIPPED   |           20
+(2 rows)
+
+NOT_APPLICABLE_CODES
+      evaluator_code      | skipped_rows 
+--------------------------+--------------
+ TOV_PRODUCT_SCENARIO_FIT |           20
+(1 row)
+
+ROW_VERDICTS
+ effective_verdict | rows 
+-------------------+------
+ PASS              |    6
+ REVIEW            |   14
+(2 rows)
+
+ row_number | quality_score | effective_verdict 
+------------+---------------+-------------------
+          1 |      99.31500 | REVIEW
+          2 |      99.32400 | REVIEW
+          3 |      99.66900 | PASS
+          4 |      97.16000 | REVIEW
+          5 |      97.18000 | REVIEW
+          6 |      96.74000 | REVIEW
+          7 |      95.99000 | REVIEW
+          8 |      98.64100 | PASS
+          9 |      98.65500 | REVIEW
+         10 |      95.01800 | REVIEW
+         11 |      99.44000 | REVIEW
+         12 |      99.09500 | REVIEW
+         13 |      99.05000 | PASS
+         14 |      97.00800 | REVIEW
+         15 |      98.63000 | REVIEW
+         16 |      99.40600 | PASS
+         17 |      98.46000 | PASS
+         18 |      99.37500 | PASS
+         19 |      99.60500 | REVIEW
+         20 |      98.96500 | REVIEW
+(20 rows)
+
+NUMERIC_SCORE_DISTRIBUTION
+ distinct_scores | min_score | max_score | non_quarter_results 
+-----------------+-----------+-----------+---------------------
+              27 |         0 |         1 |                  64
+(1 row)
+
+KEY_OWNER_RESULTS
+ row_number |        evaluator_code         | raw_score | evaluator_version |                                                                         reason                                                                          | evidence 
+------------+-------------------------------+-----------+-------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------+----------
+          4 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы: заголовок указывает на категорию, а описание раскрывает её и предлагает действие.                                          | []
+          6 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие в заголовке и описании согласованы: заголовок указывает на диетический сценарий, а описание предлагает соответствующий продукт.         | []
+          7 | TOV_RUSSIAN_ORTHOGRAPHY       |         1 | 7                 | Орфографических ошибок не обнаружено.                                                                                                                   | []
+         12 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы, разрыв не обнаружен                                                                                                        | []
+         14 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Нейтральное предложение без предположения о проблеме                                                                                                    | []
+         15 | TOV_RUSSIAN_COLLOCATION       |         1 | 9                 | Нарушений лексической сочетаемости не обнаружено.                                                                                                       | []
+         18 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы: заголовок описывает сценарий «утро без готовки», а описание предоставляет конкретное решение – доставку готовых завтраков. | []
+         19 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Описывается предложение без утверждения проблемного состояния или обязательного действия                                                                | []
+         20 | TOV_RUSSIAN_AGREEMENT         |         1 | 7                 | Нарушений согласования не обнаружено.                                                                                                                   | []
+(9 rows)
+
+PROVIDER_AND_PROMPT_CONTRACT
+ exchanges | unavailable_exchanges | empty_requests | empty_responses | prompt_snapshot_mismatches | legacy_evidence_index_requests | removed_context_fields_in_requests | responses_without_score_last 
+-----------+-----------------------+----------------+-----------------+----------------------------+--------------------------------+------------------------------------+------------------------------
+      1137 |                     0 |              0 |               0 |                          0 |                              0 |                                  0 |                            0
+(1 row)
+
+RETRY_RECOVERY
+ batches | min_attempts | max_attempts | batches_without_single_completion | recovered_retry_batches 
+---------+--------------+--------------+-----------------------------------+-------------------------
+    1080 |            1 |            2 |                                 0 |                      57
+(1 row)
+
+      status       |  failure_reason_code  | attempts | input_tokens | output_tokens 
+-------------------+-----------------------+----------+--------------+---------------
+ COMPLETED         |                       |     1080 |      1208955 |         48371
+ RETRYABLE_FAILURE | SCHEMA_OUTPUT_INVALID |       57 |        41992 |          2426
+(2 rows)
+
+      output_schema_version      | stage_results | accepted_result_count 
+---------------------------------+---------------+-----------------------
+ configurable-evaluator-score-v2 |          1080 |                  1080
+(1 row)
+
+BUDGET_TELEMETRY
+ reservations | missing_telemetry | reserved_tokens | actual_input_tokens | actual_output_tokens 
+--------------+-------------------+-----------------+---------------------+----------------------
+         1137 |                 0 |        12233457 |             1250947 |                50797
+(1 row)
+
+RECOVERED_ZERO_TOKEN_PROVIDER_FAILURE
+ row_number | semantic_batch_id | attempt_number | status | failure_reason_code | input_tokens | output_tokens | latency_millis | retry_attempt | retry_status | retry_input_tokens | retry_output_tokens 
+------------+-------------------+----------------+--------+---------------------+--------------+---------------+----------------+---------------+--------------+--------------------+---------------------
+(0 rows)
+
+ROLLBACK

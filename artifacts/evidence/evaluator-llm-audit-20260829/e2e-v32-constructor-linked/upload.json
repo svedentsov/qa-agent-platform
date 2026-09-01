@@ -1,0 +1,163 @@
+{
+  "evidenceVersion": "pcqg-e13-browser-upload-v1",
+  "uploadedAt": "2026-08-30T04:51:22.0971906+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "runId": "f0b976da-90a1-40e5-9a5e-22134e8e6134",
+  "sourceSha256": "b3c6e3a91b699234253ce6d9851a8626cbfd1b63be7e27cb40de5aadc89b9e0d",
+  "rows": 10,
+  "profileId": "c6a5a9a2-bf73-4fd0-b0c9-4aee9b251942",
+  "profileVersion": 32,
+  "bindings": 95,
+  "upload": {
+    "runId": "f0b976da-90a1-40e5-9a5e-22134e8e6134",
+    "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+    "status": "UPLOADED",
+    "evaluationStarted": false,
+    "startedAt": null,
+    "sourceSha256": "b3c6e3a91b699234253ce6d9851a8626cbfd1b63be7e27cb40de5aadc89b9e0d",
+    "sourceFilename": "v724-reference-grounding-targeted.csv",
+    "sourceState": "AVAILABLE",
+    "retentionDeadline": "2026-08-31T04:51:22.036752Z",
+    "preflight": {
+      "status": "READY",
+      "encoding": "UTF-8",
+      "delimiter": ",",
+      "headers": [
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text"
+      ],
+      "totalRows": 10,
+      "previewRowLimit": 20,
+      "previewRows": [
+        {
+          "insight_description": "",
+          "push_text": "Заберите его в удобное время",
+          "insight_title": "",
+          "id": "v724-no-owned-claims",
+          "push_title": "Заказ готов"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Продукты уже в приложении",
+          "insight_title": "",
+          "id": "v724-delivery-is-not-health",
+          "push_title": "Доставка от 15 минут"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Витамин Д поддерживает нормальную работу иммунной системы",
+          "insight_title": "",
+          "id": "v724-health-support-anchor-reference-required",
+          "push_title": "Поддержка иммунитета"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Йогурт снижает риск простуды",
+          "insight_title": "",
+          "id": "v724-health-unsupported",
+          "push_title": "Йогурт от простуды"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Йогурт укрепляет иммунитет и снижает риск простуды",
+          "insight_title": "",
+          "id": "v724-health-two-unsupported-claims",
+          "push_title": "Полезный йогурт"
+        },
+        {
+          "insight_description": "",
+          "push_text": "В этом йогурте нет добавленного сахара",
+          "insight_title": "",
+          "id": "v724-property-no-exact-product",
+          "push_title": "Йогурт без сахара"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Эта овощная смесь подходит для жарки",
+          "insight_title": "",
+          "id": "v724-scenario-no-exact-product",
+          "push_title": "Овощная смесь для жарки"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Краковская колбаса уже в приложении",
+          "insight_title": "",
+          "id": "v724-known-product-category",
+          "push_title": "Краковская колбаса"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Краковская колбаса подходит для гриля",
+          "insight_title": "",
+          "id": "v724-known-product-missing-scenario",
+          "push_title": "Краковская колбаса для гриля"
+        },
+        {
+          "insight_description": "",
+          "push_text": "Йогурт без сахара подходит для завтрака",
+          "insight_title": "",
+          "id": "v724-property-and-scenario-missing",
+          "push_title": "Йогурт без сахара для завтрака"
+        }
+      ],
+      "inputSchemaVersion": "push-candidate-row-v2",
+      "requiredHeaders": [
+        "push_title",
+        "push_text"
+      ],
+      "ignoredHeaders": [],
+      "proposedColumnMapping": {
+        "id": "id",
+        "insightTitle": "insight_title",
+        "insightDescription": "insight_description",
+        "pushTitle": "push_title",
+        "pushText": "push_text"
+      },
+      "errors": []
+    },
+    "preflightErrors": [],
+    "schemaReady": true,
+    "startAllowed": true,
+    "allowedActions": [
+      "START",
+      "CANCEL"
+    ],
+    "progress": 0.0,
+    "totalRows": 10,
+    "processedRows": 0,
+    "partialFailure": false,
+    "partialFailureCount": 0,
+    "totalScore": null,
+    "verdict": null,
+    "decisionVersion": 0,
+    "runType": "INITIAL",
+    "parentRunId": null,
+    "rootRunId": null,
+    "failureCode": null,
+    "job": null,
+    "evaluatorPlan": null,
+    "timeline": [
+      {
+        "sequenceNumber": 1,
+        "previousStatus": null,
+        "newStatus": "UPLOADED",
+        "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+        "occurredAt": "2026-08-30T04:51:22.036752Z"
+      }
+    ],
+    "createdAt": "2026-08-30T04:51:22.036752Z",
+    "uploadedAt": "2026-08-30T04:51:22.036752Z",
+    "updatedAt": "2026-08-30T04:51:22.036752Z",
+    "completedAt": null,
+    "etag": "\"push-draft-0\"",
+    "statusUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134",
+    "startUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134/start",
+    "rowsUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134/rows",
+    "cancelUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134/cancel",
+    "retryUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134/retry",
+    "rescoreUrl": "/api/v1/push-evaluations/f0b976da-90a1-40e5-9a5e-22134e8e6134/rescore"
+  }
+}

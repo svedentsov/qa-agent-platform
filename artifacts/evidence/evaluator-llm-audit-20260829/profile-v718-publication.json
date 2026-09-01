@@ -1,0 +1,129 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v1",
+  "publishedAt": "2026-08-29T08:16:37.9214972+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 25,
+  "profileId": "a30e85e7-bf13-42c5-8508-baad4775c0cc",
+  "profileVersion": 26,
+  "defaultProfile": true,
+  "bindingCount": 94,
+  "formulaWeightCount": 92,
+  "changedVersions": [
+    {
+      "evaluatorCode": "TOV_ALCOHOL_REFERENCE",
+      "before": "a622ed35-78ef-4357-8928-8097a21b7c16",
+      "after": "e1176b4e-6827-42bc-9db5-90b849b1acdd"
+    },
+    {
+      "evaluatorCode": "TOV_COMPOUND_TITLE_PUNCTUATION",
+      "before": "5dadcee2-8c4c-4606-a32a-79b9242123b2",
+      "after": "d2a0fc4b-cfd1-4a92-82ce-07bb04fa24b2"
+    },
+    {
+      "evaluatorCode": "TOV_COUNTRY_CONTEXT",
+      "before": "0f379a57-7129-4f6e-a419-f8c0eb2594de",
+      "after": "ffe148cf-cf56-4872-b019-0ba95e517910"
+    },
+    {
+      "evaluatorCode": "TOV_CULTURAL_REFERENCE_CLARITY",
+      "before": "e9de7a51-2016-4e25-b459-b493c8f2d4c9",
+      "after": "b1fa1a72-cc88-4bb2-bf7a-1361bf9b82bd"
+    },
+    {
+      "evaluatorCode": "TOV_EMOJI_OMISSION_CONTEXT",
+      "before": "07bef421-2059-418e-898c-e2f17ffa0aab",
+      "after": "0a87b508-3f96-426d-ae6d-d5219b0eeb7c"
+    },
+    {
+      "evaluatorCode": "TOV_EMOJI_SEMANTIC_FIT",
+      "before": "3957c64e-7393-45bb-bbd8-552faf5f4624",
+      "after": "4273a241-5dbe-4094-b840-1954e029a583"
+    },
+    {
+      "evaluatorCode": "TOV_FIRST_PERSON_VOICE",
+      "before": "c5d1b861-9e9e-4694-b0f7-35be0370bf16",
+      "after": "27f854de-ff16-4455-8f59-beabc4bb5ca6"
+    },
+    {
+      "evaluatorCode": "TOV_HEALTH_PROMISE",
+      "before": "8cbb59b9-2a65-4b9d-978b-d59deea98f5f",
+      "after": "b84f615f-811e-4161-b722-e364dd7b36ba"
+    },
+    {
+      "evaluatorCode": "TOV_HUMOR_SAFETY",
+      "before": "bb455970-166c-44b8-9b07-c374236384bf",
+      "after": "74a4f48e-4a12-4a2a-ab06-b576b6a16cd7"
+    },
+    {
+      "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+      "before": "7e5fb8fb-a656-43c2-a67d-1d006d937168",
+      "after": "ccdd2be1-ae62-4c39-956b-94e54e917a6f"
+    },
+    {
+      "evaluatorCode": "TOV_INLINE_ASIDE",
+      "before": "4c9115d8-1097-4815-954c-fa763e1e8a6e",
+      "after": "f3d4cf45-2aa3-468f-adb3-aa50aae1091a"
+    },
+    {
+      "evaluatorCode": "TOV_INTIMATE_PRODUCT_ETHICS",
+      "before": "633c439f-98ce-4ee7-a914-1561985a44cf",
+      "after": "6db9ec92-e910-4184-9bcd-42d6d1f5db7d"
+    },
+    {
+      "evaluatorCode": "TOV_NO_DECEPTION",
+      "before": "f91ca86d-abbf-4caa-9727-b4fe82a3cf9a",
+      "after": "cf4a2052-7c16-40d5-b9d9-94676c62b2c7"
+    },
+    {
+      "evaluatorCode": "TOV_NUMBER_NOUN_AGREEMENT",
+      "before": "aa29a630-39ca-40fa-aa96-05269e00636a",
+      "after": "f7632e50-704e-4c6f-8ac7-b31c0087ad23"
+    },
+    {
+      "evaluatorCode": "TOV_POLITICAL_NEUTRALITY",
+      "before": "feae5051-a54b-4784-839c-919a360f232f",
+      "after": "310830b9-cd1d-43ff-aad7-808f69e91be9"
+    },
+    {
+      "evaluatorCode": "TOV_PRODUCT_NAME_WORD_ORDER",
+      "before": "fdd5adb7-3873-4135-b761-7760659ab21b",
+      "after": "34aeb8d5-f43d-4ea2-857b-4687f24dfbf6"
+    },
+    {
+      "evaluatorCode": "TOV_PROMO_FOMO",
+      "before": "b4a1a5df-d39c-4873-b331-ca92c1f4c712",
+      "after": "4fbef575-ed56-43ed-aab8-1de4e8d2e898"
+    },
+    {
+      "evaluatorCode": "TOV_PROMO_HYPE",
+      "before": "9ff0c28e-b888-4a74-9206-262226fb81bb",
+      "after": "24379cff-8c9b-4d39-bf6c-8d7e03309e8f"
+    },
+    {
+      "evaluatorCode": "TOV_PROMO_RHYME",
+      "before": "4e397ec8-5ee3-4066-88ab-b9ad51418c96",
+      "after": "70d15e8d-45d4-45fb-8560-c7407c774f76"
+    },
+    {
+      "evaluatorCode": "TOV_SARCASM_MOCKERY",
+      "before": "1ef6fd2e-a372-439d-96c2-2f689b437c87",
+      "after": "a930e9d9-4a21-41d9-ab99-21814d0fd22b"
+    },
+    {
+      "evaluatorCode": "TOV_SENSITIVE_BODY_ETHICS",
+      "before": "2ed2eb0b-5e11-4b98-83cd-a0aa5c9bc847",
+      "after": "ff64c11f-f514-4013-bff3-31ddea79f22c"
+    },
+    {
+      "evaluatorCode": "TOV_SIMPLE_LANGUAGE",
+      "before": "3a05e7c2-0b71-4238-bd11-1e865bc66ece",
+      "after": "5eb8df1e-4e4c-4408-ade8-020407c5de8f"
+    },
+    {
+      "evaluatorCode": "TOV_UNFAMILIAR_EXPLANATION",
+      "before": "9b9a48a5-6bfb-42a4-86fb-5090b5622d21",
+      "after": "089147ea-2279-4168-ba61-38d3ecd9e25d"
+    }
+  ]
+}

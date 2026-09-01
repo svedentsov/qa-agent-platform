@@ -1,0 +1,90 @@
+{
+  "evidenceVersion": "push-v27-historical-insight-corpus-v1",
+  "generatedAt": "2026-08-29T09:50:16.0910821+00:00",
+  "sourceRunId": "99300726-cba0-48ab-b25d-bee9a3bed8f3",
+  "sourceProfileVersion": 22,
+  "rowNumbers": [
+    2,
+    12,
+    15,
+    19,
+    33,
+    41,
+    43,
+    60,
+    62,
+    63,
+    83
+  ],
+  "rowCount": 11,
+  "outputCsv": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\evaluator-llm-audit-20260829\\e2e-v27-insight\\v27-historical-insight-regressions.csv",
+  "sha256": "77bd8d63b6b11eae2c3688e0c3424e89b351d2b480c0d1797339ecec7454c3c5",
+  "sourceRows": [
+    {
+      "rowNumber": 2,
+      "rowId": "cb0a6e7d-50e9-8628-a413-42050a8fe963",
+      "title": "Единый аккаунт 🗺️",
+      "insightTitle": "Регулярно бывает в двух городах: Москва и Санкт-Петербург"
+    },
+    {
+      "rowNumber": 12,
+      "rowId": "5b35ed87-b196-8e1e-9100-cfb1c74da7f0",
+      "title": "Забота о малыше 🍼",
+      "insightTitle": "В семье есть маленький ребёнок до 3 лет"
+    },
+    {
+      "rowNumber": 15,
+      "rowId": "4b64e638-d3d3-81bf-bb1c-028b8df38427",
+      "title": "Премиум за 15 минут",
+      "insightTitle": "Покупает премиальные продукты регулярно"
+    },
+    {
+      "rowNumber": 19,
+      "rowId": "4b9a37a9-1f4b-8227-8716-335822125203",
+      "title": "Завтрак за 15 минут 🥣",
+      "insightTitle": "Предпочитает полезные завтраки"
+    },
+    {
+      "rowNumber": 33,
+      "rowId": "40dc8eae-c136-8823-917a-b3f7dcacb901",
+      "title": "Товары для женщин 🌸",
+      "insightTitle": "Женский пол пользователя"
+    },
+    {
+      "rowNumber": 41,
+      "rowId": "eaa170bb-2aad-8802-9213-348a5e7d999b",
+      "title": "Лечебная вода 💧",
+      "insightTitle": "Предпочитает лечебно-столовую минеральную воду"
+    },
+    {
+      "rowNumber": 43,
+      "rowId": "ea363ef7-1980-8181-876e-3a1b188f66f7",
+      "title": "Доставка от 15 минут ⏱",
+      "insightTitle": "Живёт по одному адресу, без детей"
+    },
+    {
+      "rowNumber": 60,
+      "rowId": "dd424acc-49a2-8d83-9378-b124ab3e3b4d",
+      "title": "Премиум с доставкой ⚡",
+      "insightTitle": "Покупает премиальные продукты"
+    },
+    {
+      "rowNumber": 62,
+      "rowId": "272a9d30-fb44-8eb3-98f5-ecc59cf78959",
+      "title": "Всё для малыша 🍼",
+      "insightTitle": "Ребёнок от 6 месяцев"
+    },
+    {
+      "rowNumber": 63,
+      "rowId": "7f900736-c580-82f0-ae6c-b64d5484949c",
+      "title": "Ваш полезный выбор 🥗",
+      "insightTitle": "Предпочтение здорового питания"
+    },
+    {
+      "rowNumber": 83,
+      "rowId": "946f867d-f6e9-8503-a4d3-7baac2604a98",
+      "title": "Переезд в Москву 🏠",
+      "insightTitle": "Переезд из Реутова в Москву"
+    }
+  ]
+}

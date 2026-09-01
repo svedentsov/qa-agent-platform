@@ -1,0 +1,149 @@
+{
+  "evidenceVersion": "pcqg-e13-browser-upload-v1",
+  "uploadedAt": "2026-08-29T06:56:46.0011521+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "runId": "fde24539-c44b-4638-ba47-c17899303b33",
+  "sourceSha256": "fc2dfeed368b409f25fee15a2e564dde28904bc7ad9c6219f6a687f5ce7a43df",
+  "rows": 8,
+  "profileId": "06d71c69-92d3-44f7-a99a-b18b40a41322",
+  "profileVersion": 24,
+  "bindings": 94,
+  "upload": {
+    "runId": "fde24539-c44b-4638-ba47-c17899303b33",
+    "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+    "status": "UPLOADED",
+    "evaluationStarted": false,
+    "startedAt": null,
+    "sourceSha256": "fc2dfeed368b409f25fee15a2e564dde28904bc7ad9c6219f6a687f5ce7a43df",
+    "sourceFilename": "evaluator-boundary-evidence-v24.csv",
+    "sourceState": "AVAILABLE",
+    "retentionDeadline": "2026-08-30T06:56:45.945752Z",
+    "preflight": {
+      "status": "READY",
+      "encoding": "UTF-8",
+      "delimiter": ",",
+      "headers": [
+        "id",
+        "insight_title",
+        "insight_description",
+        "push_title",
+        "push_text"
+      ],
+      "totalRows": 8,
+      "previewRowLimit": 20,
+      "previewRows": [
+        {
+          "id": "v24-neutral-order",
+          "push_title": "Заказ готов",
+          "insight_description": "",
+          "push_text": "Заберите его в удобное время",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-concise-boundary",
+          "push_title": "Новая подборка недели",
+          "insight_description": "",
+          "push_text": "Можно, если захотите, посмотреть готовые блюда",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-word-case",
+          "push_title": "Кофейная пауза",
+          "insight_description": "",
+          "push_text": "Кофе к перерыву на кофе",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-word-cross-field",
+          "push_title": "Кофейный кофе",
+          "insight_description": "",
+          "push_text": "Кофе для любителей кофе",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-friendly-defect",
+          "push_title": "Вы опять всё забыли",
+          "insight_description": "",
+          "push_text": "Даже простую покупку пришлось напомнить",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-part-defect",
+          "push_title": "Полка для ванной",
+          "insight_description": "",
+          "push_text": "Пополняем её привычными средствами",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-information-delayed",
+          "push_title": "Новости недели",
+          "insight_description": "",
+          "push_text": "Мы долго рассказывали о внутренних обновлениях, а скидка 20% на кофе указана только в самом конце",
+          "insight_title": ""
+        },
+        {
+          "id": "v24-benefit-product-only",
+          "push_title": "Минеральная вода",
+          "insight_description": "",
+          "push_text": "Газированная вода в приложении",
+          "insight_title": ""
+        }
+      ],
+      "inputSchemaVersion": "push-candidate-row-v2",
+      "requiredHeaders": [
+        "push_title",
+        "push_text"
+      ],
+      "ignoredHeaders": [],
+      "proposedColumnMapping": {
+        "id": "id",
+        "insightTitle": "insight_title",
+        "insightDescription": "insight_description",
+        "pushTitle": "push_title",
+        "pushText": "push_text"
+      },
+      "errors": []
+    },
+    "preflightErrors": [],
+    "schemaReady": true,
+    "startAllowed": true,
+    "allowedActions": [
+      "START",
+      "CANCEL"
+    ],
+    "progress": 0.0,
+    "totalRows": 8,
+    "processedRows": 0,
+    "partialFailure": false,
+    "partialFailureCount": 0,
+    "totalScore": null,
+    "verdict": null,
+    "decisionVersion": 0,
+    "runType": "INITIAL",
+    "parentRunId": null,
+    "rootRunId": null,
+    "failureCode": null,
+    "job": null,
+    "evaluatorPlan": null,
+    "timeline": [
+      {
+        "sequenceNumber": 1,
+        "previousStatus": null,
+        "newStatus": "UPLOADED",
+        "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+        "occurredAt": "2026-08-29T06:56:45.945752Z"
+      }
+    ],
+    "createdAt": "2026-08-29T06:56:45.945752Z",
+    "uploadedAt": "2026-08-29T06:56:45.945752Z",
+    "updatedAt": "2026-08-29T06:56:45.945752Z",
+    "completedAt": null,
+    "etag": "\"push-draft-0\"",
+    "statusUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33",
+    "startUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33/start",
+    "rowsUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33/rows",
+    "cancelUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33/cancel",
+    "retryUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33/retry",
+    "rescoreUrl": "/api/v1/push-evaluations/fde24539-c44b-4638-ba47-c17899303b33/rescore"
+  }
+}

@@ -1,0 +1,15 @@
+Pager usage is off.
+BEGIN
+ attempt_number | attempts | exchanges | compiled_prefix_matches | direct_exact_matches | internal_code_systems | invalid_user_json | empty_requests | empty_responses | unavailable | score_not_last 
+----------------+----------+-----------+-------------------------+----------------------+-----------------------+-------------------+----------------+-----------------+-------------+----------------
+              1 |      460 |       460 |                     460 |                  460 |                     0 |                 0 |              0 |               0 |           0 |              0
+              2 |      174 |       174 |                     174 |                    0 |                     0 |                 0 |              0 |               0 |           0 |              0
+              3 |       13 |        13 |                      13 |                    0 |                     0 |                 0 |              0 |               0 |           0 |              0
+(3 rows)
+
+ attempts_without_binding | evaluator_heads_with_attempt | evaluator_heads_initial | initial_prefix_matches 
+--------------------------+------------------------------+-------------------------+------------------------
+                        0 |                           46 |                      46 |                    460
+(1 row)
+
+COMMIT

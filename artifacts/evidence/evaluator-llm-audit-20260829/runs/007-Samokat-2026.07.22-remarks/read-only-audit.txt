@@ -1,0 +1,282 @@
+Pager usage is off.
+BEGIN
+RUN
+                  id                  |              profile_id              | profile_version |  status   | progress | processed_rows | total_rows | partial_failure_count | total_score | exact_formula_score | display_score | verdict | failure_code |         completed_at          
+--------------------------------------+--------------------------------------+-----------------+-----------+----------+----------------+------------+-----------------------+-------------+---------------------+---------------+---------+--------------+-------------------------------
+ 88d2e71e-dc52-4e56-b219-a81283dfd340 | 86d008d6-ce43-4db0-8349-68a433bc96be |              22 | COMPLETED | 1.000000 |            167 |        167 |                     2 |      98.100 | 0.981305057299      | 98.1          | REVIEW  |              | 2026-08-28 23:08:09.934228+00
+(1 row)
+
+PROFILE_SNAPSHOT
+                  id                  | version |  status   | evaluator_bindings | formula_weights |                                                                              groups                                                                               
+--------------------------------------+---------+-----------+--------------------+-----------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 86d008d6-ce43-4db0-8349-68a433bc96be |      22 | PUBLISHED |                 94 |              92 | [{"label": "Общее качество", "order": 0, "weight": 50, "groupId": "QUALITY"}, {"label": "Русский язык", "order": 1, "weight": 50, "groupId": "RUSSIAN_LANGUAGE"}]
+(1 row)
+
+RESULT_CARDINALITY_AND_CONTRACT
+ rows | completed_rows | min_results_per_row | max_results_per_row | accepted_results | evaluator_codes | rows_not_94 | rows_with_duplicates | non_terminal_results | bad_execution_status | bad_numeric_scores | missing_reasons | reasons_without_cyrillic 
+------+----------------+---------------------+---------------------+------------------+-----------------+-------------+----------------------+----------------------+----------------------+--------------------+-----------------+--------------------------
+  167 |            167 |                  94 |                  94 |            15698 |              94 |           0 |                    0 |                    1 |                    1 |                  1 |               1 |                        1
+(1 row)
+
+RESULT_STATUS_COUNTS
+ applicability  | execution_status |  status   | result_count 
+----------------+------------------+-----------+--------------
+ APPLICABLE     | COMPLETED        | COMPLETED |        13860
+ APPLICABLE     | INVALID_RESPONSE | FAILED    |            1
+ NOT_APPLICABLE | NOT_CALLED       | SKIPPED   |         1837
+(3 rows)
+
+NOT_APPLICABLE_CODES
+           evaluator_code            | skipped_rows 
+-------------------------------------+--------------
+ INSIGHT_RUSSIAN_AGREEMENT           |          167
+ INSIGHT_RUSSIAN_COLLOCATION         |          167
+ INSIGHT_RUSSIAN_GOVERNMENT          |          167
+ INSIGHT_RUSSIAN_ORTHOGRAPHY         |          167
+ INSIGHT_RUSSIAN_SYNTAX              |          167
+ INSIGHT_TITLE_DESCRIPTION_ALIGNMENT |          167
+ TOV_INSIGHT_UTILIZATION             |          167
+ TOV_PERSONALIZATION_CONFIDENCE      |          167
+ TOV_PERSONALIZATION_GROUNDING       |          167
+ TOV_PRODUCT_SCENARIO_FIT            |          167
+ TOV_SENSITIVE_INFERENCE_DISCLOSURE  |          167
+(11 rows)
+
+ROW_VERDICTS
+ effective_verdict | rows 
+-------------------+------
+ PASS              |   25
+ REVIEW            |  140
+ WARN              |    2
+(3 rows)
+
+ row_number | quality_score | effective_verdict 
+------------+---------------+-------------------
+          1 |      95.25400 | REVIEW
+          2 |      95.24700 | REVIEW
+          3 |      95.14200 | REVIEW
+          4 |      98.95900 | PASS
+          5 |      94.69300 | REVIEW
+          6 |      98.94200 | REVIEW
+          7 |      89.07900 | REVIEW
+          8 |      99.01600 | REVIEW
+          9 |      94.13200 | REVIEW
+         10 |      99.01600 | REVIEW
+         11 |      99.17400 | REVIEW
+         12 |      98.52200 | REVIEW
+         13 |      95.79900 | REVIEW
+         14 |      99.01600 | REVIEW
+         15 |      98.91100 | REVIEW
+         16 |      98.78200 | PASS
+         17 |      99.54700 | REVIEW
+         18 |      99.68800 | PASS
+         19 |      95.25700 | REVIEW
+         20 |      99.55700 | PASS
+         21 |      95.86800 | REVIEW
+         22 |      99.43400 | REVIEW
+         23 |      99.12200 | REVIEW
+         24 |      99.21600 | REVIEW
+         25 |      99.97900 | PASS
+         26 |      98.63600 | REVIEW
+         27 |      99.36400 | REVIEW
+         28 |      99.44700 | REVIEW
+         29 |      99.77000 | PASS
+         30 |      95.85300 | REVIEW
+         31 |      99.71600 | REVIEW
+         32 |      94.48900 | REVIEW
+         33 |      98.78900 | REVIEW
+         34 |      99.58900 | PASS
+         35 |      98.77400 | REVIEW
+         36 |      99.30500 | REVIEW
+         37 |      99.85300 | PASS
+         38 |      98.13200 | REVIEW
+         39 |      94.27400 | REVIEW
+         40 |      94.53000 | REVIEW
+         41 |      99.24700 | REVIEW
+         42 |      95.62000 | REVIEW
+         43 |      95.47200 | REVIEW
+         44 |      95.95300 | REVIEW
+         45 |      95.27900 | REVIEW
+         46 |      94.80500 | REVIEW
+         47 |      99.54200 | REVIEW
+         48 |      98.17400 | REVIEW
+         49 |      99.51600 | REVIEW
+         50 |      96.04200 | REVIEW
+         51 |      99.17400 | REVIEW
+         52 |      99.54200 | REVIEW
+         53 |      94.85100 | REVIEW
+         54 |      98.62100 | REVIEW
+         55 |      99.24700 | REVIEW
+         56 |      99.39700 | REVIEW
+         57 |      99.27900 | REVIEW
+         58 |      98.54200 | REVIEW
+         59 |      95.97900 | REVIEW
+         60 |      99.56800 | REVIEW
+         61 |      99.27900 | REVIEW
+         62 |      95.03200 | REVIEW
+         63 |      99.54200 | REVIEW
+         64 |      99.22600 | REVIEW
+         65 |      99.17400 | REVIEW
+         66 |      95.04200 | REVIEW
+         67 |      99.50000 | REVIEW
+         68 |      99.42000 | REVIEW
+         69 |      98.90000 | REVIEW
+         70 |      99.02600 | PASS
+         71 |      98.72000 | REVIEW
+         72 |      99.11400 | REVIEW
+         73 |      99.56300 | PASS
+         74 |      99.56800 | REVIEW
+         75 |      95.14600 | REVIEW
+         76 |      98.75800 | REVIEW
+         77 |      95.23200 | REVIEW
+         78 |      99.47800 | REVIEW
+         79 |      99.18400 | REVIEW
+         80 |      99.45300 | PASS
+         81 |      99.71100 | PASS
+         82 |      94.93200 | REVIEW
+         83 |      98.96300 | REVIEW
+         84 |      94.94700 | REVIEW
+         85 |      98.78900 | REVIEW
+         86 |      99.18900 | PASS
+         87 |      99.27900 | REVIEW
+         88 |      99.04200 | REVIEW
+         89 |      99.49500 | REVIEW
+         90 |      99.48400 | REVIEW
+         91 |      99.85300 | PASS
+         92 |      99.48400 | REVIEW
+         93 |      95.25300 | REVIEW
+         94 |      98.86200 | REVIEW
+         95 |      94.50000 | REVIEW
+         96 |      99.94600 | PASS
+         97 |      94.69500 | REVIEW
+         98 |      95.34700 | REVIEW
+         99 |      90.52100 | REVIEW
+        100 |      89.61600 | REVIEW
+        101 |      99.17400 | REVIEW
+        102 |      95.81600 | REVIEW
+        103 |      99.54200 | REVIEW
+        104 |      99.09500 | REVIEW
+        105 |      95.45300 | REVIEW
+        106 |      98.50000 | REVIEW
+        107 |      98.53700 | REVIEW
+        108 |      99.51600 | REVIEW
+        109 |      95.18700 | REVIEW
+        110 |      98.79500 | REVIEW
+        111 |      99.38400 | REVIEW
+        112 |      99.53700 | PASS
+        113 |      97.83200 | REVIEW
+        114 |      99.08200 | REVIEW
+        115 |      99.54200 | REVIEW
+        116 |      97.79500 | REVIEW
+        117 |      98.70700 | REVIEW
+        118 |      99.78900 | REVIEW
+        119 |      98.84700 | REVIEW
+        120 |      99.33700 | REVIEW
+        121 |      98.07400 | REVIEW
+        122 |      99.46300 | REVIEW
+        123 |      96.37400 | REVIEW
+        124 |      99.17400 | REVIEW
+        125 |      99.54200 | REVIEW
+        126 |      99.54200 | REVIEW
+        127 |      98.69900 | REVIEW
+        128 |      98.37900 | REVIEW
+        129 |      99.07900 | PASS
+        130 |      98.43200 | REVIEW
+        131 |      99.38400 | REVIEW
+        132 |      99.67900 | REVIEW
+        133 |      99.74200 | REVIEW
+        134 |      99.11600 | REVIEW
+        135 |      99.86300 | PASS
+        136 |      99.91300 | WARN
+        137 |      99.58400 | PASS
+        138 |      99.91300 | WARN
+        139 |      96.47400 | REVIEW
+        140 |      99.86800 | PASS
+        141 |      99.54200 | REVIEW
+        142 |      98.82600 | REVIEW
+        143 |      99.38900 | REVIEW
+        144 |      99.80300 | PASS
+        145 |      99.86800 | PASS
+        146 |      99.39500 | PASS
+        147 |      99.69500 | REVIEW
+        148 |      98.51600 | REVIEW
+        149 |      98.35800 | REVIEW
+        150 |      99.53600 | REVIEW
+        151 |      95.88400 | REVIEW
+        152 |      99.03400 | REVIEW
+        153 |      99.54200 | REVIEW
+        154 |      99.27900 | REVIEW
+        155 |      99.27400 | REVIEW
+        156 |      99.56300 | REVIEW
+        157 |      98.93700 | REVIEW
+        158 |      94.95800 | REVIEW
+        159 |      99.16800 | REVIEW
+        160 |      99.86800 | PASS
+        161 |      99.05500 | REVIEW
+        162 |      99.01600 | REVIEW
+        163 |      98.60500 | REVIEW
+        164 |      99.43700 | REVIEW
+        165 |      99.19500 | PASS
+        166 |      98.47300 | REVIEW
+        167 |      93.83200 | REVIEW
+(167 rows)
+
+NUMERIC_SCORE_DISTRIBUTION
+ distinct_scores | min_score | max_score | non_quarter_results 
+-----------------+-----------+-----------+---------------------
+              37 |         0 |         1 |                 451
+(1 row)
+
+KEY_OWNER_RESULTS
+ row_number |        evaluator_code         | raw_score | evaluator_version |                                        reason                                        |                                              evidence                                              
+------------+-------------------------------+-----------+-------------------+--------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------
+          4 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы, разрыв отсутствует                                      | []
+          6 | TOV_PART_COHERENCE            |         1 | 34                | Тема и действие согласованы                                                          | []
+          7 | TOV_RUSSIAN_ORTHOGRAPHY       |      0.85 | 7                 | В слове „Самоката“ использована заглавная буква, нормативное написание — „самоката“. | [{"field": "description", "quote": "Постное мясо и протеин — в поиске Самоката", "occurrence": 1}]
+         12 | TOV_PART_COHERENCE            |         1 | 34                | Тема и заявленные признаки в заголовке и описании совместимы, разрыв не обнаружен.   | []
+         14 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Нейтральное предложение без предположения о проблеме                                 | []
+         15 | TOV_RUSSIAN_COLLOCATION       |         1 | 9                 | Нарушений лексической сочетаемости не обнаружено.                                    | []
+         18 | TOV_PART_COHERENCE            |         1 | 34                | Сценарий и действие согласованы                                                      | []
+         19 | TOV_PRAGMATIC_APPROPRIATENESS |         1 | 3                 | Никакого необоснованного предписания или тревожного крючка не обнаружено.            | []
+         20 | TOV_RUSSIAN_AGREEMENT         |         1 | 7                 | Нарушений согласования не обнаружено.                                                | []
+(9 rows)
+
+PROVIDER_AND_PROMPT_CONTRACT
+ exchanges | unavailable_exchanges | empty_requests | empty_responses | prompt_snapshot_mismatches | legacy_evidence_index_requests | removed_context_fields_in_requests | responses_without_score_last 
+-----------+-----------------------+----------------+-----------------+----------------------------+--------------------------------+------------------------------------+------------------------------
+      7842 |                     0 |              0 |               0 |                          0 |                              0 |                                  0 |                            0
+(1 row)
+
+RETRY_RECOVERY
+ batches | min_attempts | max_attempts | batches_without_single_completion | recovered_retry_batches 
+---------+--------------+--------------+-----------------------------------+-------------------------
+    7348 |            1 |            3 |                                 1 |                     494
+(1 row)
+
+      status       |   failure_reason_code   | attempts | input_tokens | output_tokens 
+-------------------+-------------------------+----------+--------------+---------------
+ COMPLETED         |                         |     7347 |      8414377 |        333685
+ INVALID_OUTPUT    | SCHEMA_OUTPUT_INVALID   |        1 |         1907 |            64
+ RETRYABLE_FAILURE | SCHEMA_OUTPUT_INVALID   |      494 |       368912 |         20261
+ RETRYABLE_FAILURE | UNKNOWN_RUNTIME_FAILURE |        2 |            0 |             0
+(4 rows)
+
+      output_schema_version      | stage_results | accepted_result_count 
+---------------------------------+---------------+-----------------------
+ configurable-evaluator-score-v2 |          7347 |                  7347
+(1 row)
+
+BUDGET_TELEMETRY
+ reservations | missing_telemetry | reserved_tokens | actual_input_tokens | actual_output_tokens 
+--------------+-------------------+-----------------+---------------------+----------------------
+         7844 |                 2 |        84337805 |             8785196 |               354010
+(1 row)
+
+RECOVERED_ZERO_TOKEN_PROVIDER_FAILURE
+ row_number |          semantic_batch_id           | attempt_number |      status       |   failure_reason_code   | input_tokens | output_tokens | latency_millis | retry_attempt | retry_status | retry_input_tokens | retry_output_tokens 
+------------+--------------------------------------+----------------+-------------------+-------------------------+--------------+---------------+----------------+---------------+--------------+--------------------+---------------------
+          3 | f56e1e73-97b4-853f-8d04-1abb94802c9e |              1 | RETRYABLE_FAILURE | UNKNOWN_RUNTIME_FAILURE |            0 |             0 |         121861 |             2 | COMPLETED    |               2001 |                  70
+          4 | c94a5093-6482-8be9-9695-4f95e18d7f54 |              1 | RETRYABLE_FAILURE | UNKNOWN_RUNTIME_FAILURE |            0 |             0 |          95774 |             2 | COMPLETED    |               1863 |                  50
+(2 rows)
+
+ROLLBACK

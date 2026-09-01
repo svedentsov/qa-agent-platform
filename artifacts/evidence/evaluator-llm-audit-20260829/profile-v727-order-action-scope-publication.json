@@ -1,0 +1,25 @@
+{
+  "evidenceVersion": "push-v727-order-action-scope-profile-publication-v1",
+  "publishedAt": "2026-08-29T16:07:58.5986431+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceProfileId": "5bfba202-d2d8-445e-84b1-ba4c1d47a644",
+  "sourceVersion": 30,
+  "profileId": "ced57225-9852-4078-8bbd-56666e6b0e30",
+  "profileVersion": 31,
+  "defaultProfile": true,
+  "reusedExistingPublication": false,
+  "defaultSelectionPerformed": true,
+  "bindingCount": 95,
+  "formulaWeightCount": 93,
+  "sourceFormDigest": "6a96caa6fa342f8b31fdbe45d350de1f7b8b8bb5b7ff88e3db547adc6706d021",
+  "targetFormDigest": "22e3a3c4d88ca02ab72d09cc0e069ca1013e99c19eeabc55377adc8caf79d784",
+  "changedVersionFields": [
+    {
+      "evaluatorCode": "TOV_PRODUCT_SCENARIO_FIT",
+      "location": "evaluatorBindings",
+      "before": "afa24ca9-7c1c-4eb6-b66a-63462cf86db2",
+      "after": "2e7fd50b-5751-4fac-a704-dcb8504a3c67"
+    }
+  ]
+}

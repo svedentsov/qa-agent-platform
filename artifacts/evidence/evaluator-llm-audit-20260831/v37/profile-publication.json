@@ -1,0 +1,275 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v2",
+  "publishedAt": "2026-08-31T10:53:45.4867536+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 36,
+  "reusedDraftId": null,
+  "profileId": "2e620b46-f8b1-4131-b61e-be1010f381d3",
+  "profileVersion": 37,
+  "defaultProfile": true,
+  "sourceDefaultBeforePublication": true,
+  "sourceDefaultAfterPublication": false,
+  "targetDefaultAfterPublication": true,
+  "targetConfigFingerprint": "68838aedab9de3834aef1a780edaa10fa4fa716b53c46a61b76cf3e06f0593de",
+  "validatedFormFingerprint": "fd7a35934e3d86c5a28444f719d4c3ce41b37743f5690aef5ce263fb4ca6cbfb",
+  "exactReferenceOwnerCount": 15,
+  "exactReferenceMappingCount": 20,
+  "exactReferenceEntryCount": 31,
+  "bindingCount": 95,
+  "formulaWeightCount": 93,
+  "archivedEvaluator": "TOV_HEALTH_FACT_GROUNDING",
+  "replacementEvaluators": [
+    "TOV_PRODUCT_PROPERTY_GROUNDING",
+    "TOV_HEALTH_CLAIM_GROUNDING"
+  ],
+  "changedVersions": [
+    {
+      "evaluatorCode": "TOV_FORMAT_FIT",
+      "before": "fbdff8ed-4fc7-4045-a047-0a10494fb61e",
+      "after": "7a1026b0-3ac5-460c-8763-429c8ddeea91",
+      "change": "UPDATED_VERSION"
+    }
+  ],
+  "referenceBindingAdjustments": [
+    {
+      "evaluatorCode": "TOV_BRAND_CANONICAL_FORM",
+      "referenceType": "BRAND_DICTIONARY",
+      "referenceVersionId": "23e77031-69d0-4896-bcbe-da7304d99d0b",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000301",
+        "e1300000-0000-4000-8000-000000000302"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_BRAND_CANONICAL_FORM",
+      "referenceType": "EXCEPTIONS",
+      "referenceVersionId": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000202"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_COURIER_LEGAL_NAMING",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000005",
+        "e1300000-0000-4000-8000-000000000006"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_COURIER_LEGAL_NAMING",
+      "referenceType": "EXCEPTIONS",
+      "referenceVersionId": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000203"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_DARKSTORE_TERMINOLOGY",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000007"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_EDITORIAL_LEXICON",
+      "referenceType": "EDITORIAL_LEXICON",
+      "referenceVersionId": "0a3b350f-c68b-46ab-b876-6c998387308e",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000108",
+        "e1300000-0000-4000-8000-000000000109",
+        "e1300000-0000-4000-8000-000000000110",
+        "e1300000-0000-4000-8000-000000000111",
+        "e1300000-0000-4000-8000-000000000112"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_HUMOR_SAFETY",
+      "referenceType": "EDITORIAL_LEXICON",
+      "referenceVersionId": "0a3b350f-c68b-46ab-b876-6c998387308e",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000101"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_HUMOR_SAFETY",
+      "referenceType": "EXCEPTIONS",
+      "referenceVersionId": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000201"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000001"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+      "referenceType": "EDITORIAL_LEXICON",
+      "referenceVersionId": "0a3b350f-c68b-46ab-b876-6c998387308e",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000102"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_INTIMATE_PRODUCT_ETHICS",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000010"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_LETTER_YO",
+      "referenceType": "EDITORIAL_LEXICON",
+      "referenceVersionId": "0a3b350f-c68b-46ab-b876-6c998387308e",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000103",
+        "e1300000-0000-4000-8000-000000000104",
+        "e1300000-0000-4000-8000-000000000105"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_LETTER_YO",
+      "referenceType": "EXCEPTIONS",
+      "referenceVersionId": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000204"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_MONEY_FORMAT",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000008"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_POLITICAL_NEUTRALITY",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000002"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_POSITIONING_CLAIM",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000003",
+        "e1300000-0000-4000-8000-000000000004"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_PRODUCT_NAME_WORD_ORDER",
+      "referenceType": "PRODUCT_CATALOG",
+      "referenceVersionId": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000401",
+        "e1300000-0000-4000-8000-000000000402"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_SARCASM_MOCKERY",
+      "referenceType": "EDITORIAL_LEXICON",
+      "referenceVersionId": "0a3b350f-c68b-46ab-b876-6c998387308e",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000106"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    },
+    {
+      "evaluatorCode": "TOV_SENSITIVE_BODY_ETHICS",
+      "referenceType": "LEGAL_REFERENCE",
+      "referenceVersionId": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+      "beforeReferenceEntryIds": [
+        ""
+      ],
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000009"
+      ],
+      "change": "RESTORED_REQUIRED_REFERENCE_ENTRIES"
+    }
+  ],
+  "formulaWeightAdjustments": []
+}

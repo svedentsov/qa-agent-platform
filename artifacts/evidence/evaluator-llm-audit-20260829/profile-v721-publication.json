@@ -1,0 +1,95 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v2",
+  "publishedAt": "2026-08-29T11:04:47.7724591+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 27,
+  "reusedDraftId": null,
+  "profileId": "f4ac41ed-1ece-476b-8388-eb2ac84d4ba3",
+  "profileVersion": 28,
+  "defaultProfile": true,
+  "bindingCount": 95,
+  "formulaWeightCount": 93,
+  "archivedEvaluator": "TOV_HEALTH_FACT_GROUNDING",
+  "replacementEvaluators": [
+    "TOV_PRODUCT_PROPERTY_GROUNDING",
+    "TOV_HEALTH_CLAIM_GROUNDING"
+  ],
+  "changedVersions": [
+    {
+      "evaluatorCode": "INSIGHT_RUSSIAN_AGREEMENT",
+      "before": "d7624588-2589-440b-9148-102fc8738943",
+      "after": "e9ff7a50-aaaf-42d5-a278-98dd4c721198",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "INSIGHT_RUSSIAN_COLLOCATION",
+      "before": "c3db8207-3175-432f-a212-829372173717",
+      "after": "480ef648-dc8c-42a4-9b0b-b9f884559218",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "INSIGHT_RUSSIAN_GOVERNMENT",
+      "before": "aa67b26d-db6c-4725-9097-64387e3df81a",
+      "after": "bb0e847c-0621-4020-aaa7-93d8b11faa98",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "TOV_HEALTH_FACT_GROUNDING",
+      "before": "ab660334-eba4-45ac-b47a-7fe7d4eb8aa7",
+      "after": null,
+      "change": "REMOVED_ARCHIVED_OWNER"
+    },
+    {
+      "evaluatorCode": "TOV_PRODUCT_PROPERTY_GROUNDING",
+      "before": null,
+      "after": "8b4d2706-bd99-497a-94a2-078f8125768d",
+      "change": "ADDED_SPLIT_OWNER"
+    },
+    {
+      "evaluatorCode": "TOV_HEALTH_CLAIM_GROUNDING",
+      "before": null,
+      "after": "618572e8-d2f2-435e-82a1-ebb210aadbdd",
+      "change": "ADDED_SPLIT_OWNER"
+    },
+    {
+      "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+      "before": "5c48cfde-64e1-40d8-b652-6e54ff8b93fc",
+      "after": "9189bda3-f327-4933-ad52-4791d89c8ebb",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "TOV_INSIGHT_UTILIZATION",
+      "before": "345b23ff-d3e1-4a14-979c-c4a1881d8f86",
+      "after": "aad71d71-71b9-4238-9b0d-c6c4ebdeb8a9",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "TOV_PERSONALIZATION_CONFIDENCE",
+      "before": "ca103e9e-1caa-43c1-9eb0-b1db8fca5ce4",
+      "after": "a48b7358-4a3a-4000-867c-43341d99d722",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "TOV_SENSITIVE_BODY_ETHICS",
+      "before": "a94e57a2-ebca-4362-be7b-0ee8c9478fab",
+      "after": "ea8a9c73-3a7f-4eef-9b5b-f9b22258801f",
+      "change": "UPDATED_VERSION"
+    },
+    {
+      "evaluatorCode": "TOV_SENSITIVE_INFERENCE_DISCLOSURE",
+      "before": "5ba53848-fc42-4d72-898b-2a91f5813fcb",
+      "after": "bf56b254-f8b6-4908-a973-9930cb4b098f",
+      "change": "UPDATED_VERSION"
+    }
+  ],
+  "formulaWeightAdjustments": [
+    {
+      "evaluatorCode": "INSIGHT_TITLE_DESCRIPTION_ALIGNMENT",
+      "groupId": "QUALITY",
+      "before": 2,
+      "after": 1,
+      "reason": "MINIMAL_INTEGER_REBALANCE_AFTER_HEALTH_SPLIT"
+    }
+  ]
+}
