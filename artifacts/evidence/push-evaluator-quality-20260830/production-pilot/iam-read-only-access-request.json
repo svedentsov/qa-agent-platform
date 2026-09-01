@@ -1,0 +1,1 @@
+{"roleIds":["00000000-0000-0000-0000-000000000002"],"directPermissions":["PUSH_QUALITY_ADJUDICATE","PUSH_QUALITY_PROFILE_READ"],"version":18,"reason":"Добавление минимального права PUSH_QUALITY_ADJUDICATE для production-pilot evaluator-quality","confirmed":true}

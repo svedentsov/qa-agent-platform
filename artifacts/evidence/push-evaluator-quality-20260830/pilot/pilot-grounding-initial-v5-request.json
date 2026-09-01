@@ -1,0 +1,14 @@
+{
+  "evaluatorCode": "TOV_PERSONALIZATION_GROUNDING",
+  "mode": "INITIAL_BASELINE",
+  "policyVersionId": "1ed4a2d9-3057-4388-9c6f-6bb684387f14",
+  "datasetId": "33438db3-7206-471f-9d3a-49811eb6f16a",
+  "datasetRevisionId": "6fc8568c-4a79-4601-beea-ea88ef06db04",
+  "profilePublicationId": "534dc221-75a3-4923-86ac-d7a446bc5e88",
+  "baselineVersionId": null,
+  "candidateVersionId": "58f723ff-9b92-474e-8d10-9beeda9f7ad3",
+  "designEffect": 1.0,
+  "expectedUsableFraction": 0.95,
+  "simulationReplications": 10000,
+  "deterministicSeed": 75203301
+}

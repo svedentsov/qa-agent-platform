@@ -1,0 +1,32 @@
+{
+  "evidenceVersion": "push-current-evaluator-profile-publication-v2",
+  "publishedAt": "2026-08-31T05:07:18.0267623+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "sourceVersion": 33,
+  "reusedDraftId": null,
+  "profileId": "d9d18db5-16b7-4728-afd1-eeb2f68e5a71",
+  "profileVersion": 34,
+  "defaultProfile": true,
+  "bindingCount": 95,
+  "formulaWeightCount": 93,
+  "archivedEvaluator": "TOV_HEALTH_FACT_GROUNDING",
+  "replacementEvaluators": [
+    "TOV_PRODUCT_PROPERTY_GROUNDING",
+    "TOV_HEALTH_CLAIM_GROUNDING"
+  ],
+  "changedVersions": [],
+  "referenceBindingAdjustments": [
+    {
+      "evaluatorCode": "TOV_SITUATIONAL_FACT_GROUNDING",
+      "referenceType": "PRODUCT_CATALOG",
+      "referenceVersionId": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66",
+      "referenceEntryIds": [
+        "e1300000-0000-4000-8000-000000000401",
+        "e1300000-0000-4000-8000-000000000402"
+      ],
+      "change": "ADDED_REQUIRED_REFERENCE_BINDING"
+    }
+  ],
+  "formulaWeightAdjustments": []
+}

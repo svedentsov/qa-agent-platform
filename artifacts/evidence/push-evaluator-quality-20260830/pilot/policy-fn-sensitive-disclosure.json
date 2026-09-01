@@ -1,0 +1,77 @@
+{
+  "taskType": "BINARY",
+  "riskMode": "FN_SENSITIVE",
+  "primaryMetric": "RECALL",
+  "guardMetrics": ["FALSE_NEGATIVE_RATE", "PRECISION"],
+  "requiredSources": ["GOLDEN", "PRODUCTION"],
+  "outcomeMapping": {
+    "PASS": "NEGATIVE",
+    "WARN": "POSITIVE",
+    "REVIEW": "POSITIVE",
+    "BLOCK": "POSITIVE",
+    "ABSTAIN": "ABSTAINED"
+  },
+  "thresholds": {
+    "RECALL": {
+      "metric": "RECALL",
+      "absoluteFloor": 0.80,
+      "regressionMargin": 0.05,
+      "improvementMargin": 0.05,
+      "equivalenceHalfWidth": 0.03,
+      "maximumCiHalfWidth": 0.05,
+      "minimumPositiveDenominator": 20,
+      "minimumNegativeDenominator": 10
+    },
+    "FALSE_NEGATIVE_RATE": {
+      "metric": "FALSE_NEGATIVE_RATE",
+      "absoluteFloor": 0.20,
+      "regressionMargin": 0.05,
+      "improvementMargin": 0.05,
+      "equivalenceHalfWidth": 0.03,
+      "maximumCiHalfWidth": 0.05,
+      "minimumPositiveDenominator": 20,
+      "minimumNegativeDenominator": 10
+    },
+    "PRECISION": {
+      "metric": "PRECISION",
+      "absoluteFloor": 0.65,
+      "regressionMargin": 0.05,
+      "improvementMargin": 0.05,
+      "equivalenceHalfWidth": 0.03,
+      "maximumCiHalfWidth": 0.05,
+      "minimumPositiveDenominator": 20,
+      "minimumNegativeDenominator": 10
+    }
+  },
+  "technicalPolicy": {
+    "coverageFloor": 0.95,
+    "decisionCoverageFloor": 0.95,
+    "abstainRateCeiling": 0.05,
+    "allowedCoverageDrop": 0.02,
+    "allowedDecisionCoverageDrop": 0.02,
+    "allowedAbstainRateIncrease": 0.02,
+    "unexpectedMissingCeiling": 0,
+    "unexpectedErrorCeiling": 0,
+    "hardSlos": {
+      "LATENCY_P95_MS": 120000.0,
+      "TOTAL_TOKENS": 16384.0,
+      "COST": 10.0
+    },
+    "costGateRequired": true
+  },
+  "statisticalPolicy": {
+    "alpha": 0.05,
+    "confidenceLevel": 0.95,
+    "power": 0.90,
+    "bootstrapReplications": 10000,
+    "deterministicSeed": 75203302,
+    "agreementAlphaLowerBound": 0.80,
+    "agreementMaximumCiHalfWidth": 0.05,
+    "minimumDetectableDeltas": {
+      "RECALL": 0.05,
+      "FALSE_NEGATIVE_RATE": 0.05,
+      "PRECISION": 0.05
+    }
+  },
+  "mandatorySliceFloors": []
+}

@@ -1,0 +1,38 @@
+{
+  "evidenceVersion": "push-evaluator-quality-production-pilot-frame-v1",
+  "generatedAt": "2026-08-31T19:17:28.1661466Z",
+  "sourceQueue": "C:/Users/Igor/IdeaProjects/qa-agent-platform/artifacts/evidence/excel-sequential-audits-20260828/global-sequential-queue.json",
+  "sourceQueueSha256": "e1cb4fbd39e43825bf4b27ed642d59c2f7ad0a58d2cd8527b2dd430015e4dce9",
+  "sourceAuditCount": 23,
+  "sourceRowCount": 2722,
+  "uniqueContentRowCount": 2134,
+  "exactDuplicateRowsRemoved": 588,
+  "blankOriginalIdCount": 123,
+  "deduplicationKey": [
+    "insight_title",
+    "insight_description",
+    "push_title",
+    "push_text"
+  ],
+  "ordering": "queue ordinal, then one-based source row number",
+  "frameFile": "production-pilot-frame-20260831.csv",
+  "frameSha256": "9aec02ce2c3d9b66f9d4dcfd8387fb312538e2af785a0b7777a895d76618ca27",
+  "lineageFile": "production-pilot-frame-20260831.lineage.csv",
+  "lineageSha256": "a9042f259f7112d8116e89ba258008e239f846d65c0469155a78d1d8903105fa",
+  "minimumRequiredRows": 1775,
+  "minimumReached": true,
+  "parserValidation": {
+    "validatedAt": "2026-08-31T22:53:28+03:00",
+    "parser": "ApacheCommonsPushCsvParser",
+    "preflightStatus": "READY",
+    "schemaVersion": "push-candidate-row-v2",
+    "parsedRows": 2134,
+    "uniqueIds": 2134,
+    "blankIds": 0,
+    "blankTitles": 0,
+    "blankTexts": 0,
+    "databaseWrites": 0
+  },
+  "uploadStatus": "NOT_UPLOADED",
+  "auditStatus": "NOT_CREATED"
+}
