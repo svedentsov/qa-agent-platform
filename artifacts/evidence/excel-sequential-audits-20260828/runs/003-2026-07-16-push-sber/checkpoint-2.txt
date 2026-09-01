@@ -1,0 +1,18 @@
+Run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+UI checkpoint: 2 completed rows, row 3 running
+
+Codex in-app browser evidence
+- Row 1 retained all original push/insight values and displayed score 99.41,
+  status "Завершено", checks 94/94, 64.56K tokens and 1 min 30 s.
+- Row 2 retained all original push/insight values and displayed score 99.11,
+  status "Завершено", checks 94/94, 65.33K tokens and 1 min 29 s.
+- Row 3 was actively updating at 39/94; subsequent rows remained visibly
+  unprocessed with their original values intact.
+
+Read-only reconciliation
+- Run status EVALUATING; worker job CLAIMED; checkpoint_row_number=2;
+  attempt_count=1; partial_failure_count=0; other active runs=0.
+- Row evaluations 1 and 2 were COMPLETED/COMPLETED with numeric scores
+  99.410 and 99.111, attempt_count=1 and no failure code.
+- Row 3 was EVALUATING/RUNNING. No pause, cancel, repeat, or technical retry
+  action was used.

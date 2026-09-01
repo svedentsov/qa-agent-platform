@@ -1,0 +1,42 @@
+Push-Sber-15.07 — stable checkpoint 10
+======================================
+
+Observed at: 2026-08-28T13:54:50+03:00
+
+Built-in Codex browser evidence
+-------------------------------
+
+- UI summary: `10 из 110 строк обработано`.
+- All ten visible rows on page 1 retain push and insight source values, numeric
+  row scores and `Завершено 94/94`.
+- The normal pause action remains available and was not used.
+
+Read-only result integrity
+--------------------------
+
+- envelopes: 940 = 10 × 94; distinct evaluator codes: 94;
+  min/max per row: 94/94.
+- duplicate slots: 0; non-terminal results: 0.
+- applicable numeric results: 930; missing/out-of-range numeric: 0.
+- reasons missing: 0; applicable reasons without Cyrillic: 0.
+- NOT_APPLICABLE: 10/940, all expected `TOV_PRODUCT_SCENARIO_FIT` results
+  without a matched published `PRODUCT_CATALOG` record.
+- all 60 insight-specific results (6 × 10) are APPLICABLE, COMPLETED and
+  numeric; missing insight scores: 0.
+
+Retries and exchanges
+---------------------
+
+- semantic batches/completed attempts: 540/540.
+- retryable attempts/batches: 29; recovered batches: 29/29.
+- budget/timeout/OOM cutoff attempts: 0.
+- exchanges: 569; unavailable=0; empty request/response=0.
+- removed context fields or legacy `evidenceIndex`: 0.
+- accepted responses with score before reason/evidence: 0.
+
+Runtime state
+-------------
+
+- run/job: EVALUATING / CLAIMED; checkpoint=10; attempt_count=1.
+- partial_failure_count=0; failure_code empty.
+- no following audit was started.

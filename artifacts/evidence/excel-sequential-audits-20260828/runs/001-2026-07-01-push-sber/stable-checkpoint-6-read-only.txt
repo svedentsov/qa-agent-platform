@@ -1,0 +1,59 @@
+Stable runtime checkpoint audit
+===============================
+
+Observed at:
+  application time: 2026-08-28T10:44+03:00
+  database time:    2026-08-28T07:44+00:00
+
+Scope:
+  run_id: d8a1c87e-1944-4d3c-a9f7-5d8c917c872c
+  parent: 40d8f614-92dc-432a-ac39-d19b71531e5b
+  root: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  profile: v21
+  evaluator bindings: 94
+  query mode: BEGIN READ ONLY / ROLLBACK
+
+Durable progress:
+  run status: EVALUATING
+  job status: CLAIMED
+  completed rows: 6
+  application attempt_count: 1
+  partial_failure_count: 0
+
+Result cardinality and contract:
+  accepted results: 564 = 6 * 94
+  distinct evaluator codes: 94
+  min/max results per completed row: 94 / 94
+  per row: 83 APPLICABLE numeric + 11 NOT_APPLICABLE SKIPPED
+  expected skipped: 66 = 6 * 11
+  duplicates: 0
+  non-terminal results: 0
+  bad execution statuses: 0
+  missing numeric scores: 0
+  missing reasons: 0
+  applicable reasons without Cyrillic: 0
+
+Semantic attempts:
+  COMPLETED: 297; input tokens 342,638; output tokens 13,433
+  RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID: 19; recovered by later attempts
+  RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE: 1; expected abandoned call
+    from the controlled server restart, zero tokens
+
+LLM exchanges:
+  exchanges: 316
+  unavailable: 0
+  empty requests: 0
+  empty responses: 0
+  legacy evidenceIndex requests: 0
+  removed campaign/locale/platform/provider context fields: 0
+
+Built-in browser evidence at the same checkpoint:
+  row 4: Завершено, 94/94, 98.85
+  row 5: Завершено, 94/94, 99.95
+  row 6: Завершено, 94/94, 98.25
+  row 7: Выполняется, 39/94
+  row 8: Ещё не обработано, 0/94
+  Pause button remains visible and was not clicked.
+
+No pause, cancellation, duplicate repeat, manual technical retry or API start
+was used. The next queued audit remains unstarted.

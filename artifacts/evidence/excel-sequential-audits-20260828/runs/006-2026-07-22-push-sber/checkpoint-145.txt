@@ -1,0 +1,30 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 145 of 174 source rows were visibly complete with 94/94 result slots.
+- On source-row table page 15, rows 141-145 were visibly complete.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 145
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- lease_expires_at: 2026-08-28 18:56:30.946985+00
+- db_now: 2026-08-28 18:54:49.949757+00
+- semantic attempts: 7 834 COMPLETED, 424 RETRYABLE_FAILURE,
+  3 INVALID_OUTPUT, 2 REJECTED_BY_VALIDATOR, 1 RUNNING
+- other active runs: 0
+
+Interpretation:
+- The three confirmed terminal INVALID_OUTPUT defects and the two recovered
+  validator retries are unchanged; no additional terminal semantic failure
+  appeared between checkpoints 140 and 145.
+- The UI-started job continues to advance with a live lease and no competing
+  active audit.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

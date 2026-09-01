@@ -1,0 +1,3599 @@
+{
+  "evidenceVersion": "remaining-workbooks-upload-v1",
+  "createdAt": "2026-08-28T05:31:24.6650343+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "manifestPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-workbooks.manifest.json",
+  "defaultProfile": {
+    "profileId": "fdb2129f-48b5-4440-a0c6-a7e71c591a74",
+    "profileVersion": 21,
+    "bindingCount": 94
+  },
+  "uploads": [
+    {
+      "ordinal": 1,
+      "sourceOrder": 6,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.22 Самокат - замечания.xlsx",
+      "sourceSha256": "717c2e6ccfc73e3b3d78a4ec0b60f0ceb1f9e27d1872bca60339f0ab50c26d9a",
+      "sheetIndex": 0,
+      "sheetName": "22.07",
+      "effectiveDate": "2026-07-22",
+      "auditName": "Samokat-2026.07.22-remarks-22.07.audit.csv",
+      "expectedRows": 167,
+      "sourceCsvSha256": "ab8de84eb1a8f8ebd6be3b8286b4c39d52c7a47d3983f5e36a5e502b89547ab9",
+      "uploadedAt": "2026-08-28T05:31:24.7452957+00:00",
+      "runId": "dbda8dcf-2928-4fe2-a42f-9b0e33a5affc",
+      "status": "UPLOADED",
+      "apiTotalRows": 167,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "dbda8dcf-2928-4fe2-a42f-9b0e33a5affc",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "ab8de84eb1a8f8ebd6be3b8286b4c39d52c7a47d3983f5e36a5e502b89547ab9",
+        "sourceFilename": "Samokat-2026.07.22-remarks-22.07.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:24.711325Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 167,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Любимый мармелад уже в каталоге. Привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Haribo на посту 🍬",
+              "id": "source-row:717c2e6ccfc7:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Любимые сладости в каталоге. Привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Kinder и Oreo тут",
+              "id": "source-row:717c2e6ccfc7:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Поиск найдёт любимые драже в Самокате",
+              "insight_description": "",
+              "push_title": "M&M's зовут 🍬",
+              "id": "source-row:717c2e6ccfc7:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Любимый продукт в каталоге Самоката. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Авокадо под рукой 🥑",
+              "id": "source-row:717c2e6ccfc7:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозные продукты для рациона. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Без лактозы 🥛",
+              "id": "source-row:717c2e6ccfc7:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Творог, курица и яичный белок — для вашего рациона",
+              "insight_description": "",
+              "push_title": "Белковый вечер 🍗",
+              "id": "source-row:717c2e6ccfc7:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Постное мясо и протеин — в поиске Самоката",
+              "insight_description": "",
+              "push_title": "Белковый ужин 🥩",
+              "id": "source-row:717c2e6ccfc7:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозное молоко и другие продукты для вас",
+              "insight_description": "",
+              "push_title": "Важное — рядом 🥛",
+              "id": "source-row:717c2e6ccfc7:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привычные средства гигиены — в вашем Самокате",
+              "insight_description": "",
+              "push_title": "Важные мелочи 🌸",
+              "id": "source-row:717c2e6ccfc7:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Бумажная продукция и средства гигиены — в каталоге",
+              "insight_description": "",
+              "push_title": "Важные мелочи 🧻",
+              "id": "source-row:717c2e6ccfc7:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Для тех, кто держит запас энергетиков дома",
+              "insight_description": "",
+              "push_title": "Ваш Adrenaline Rush ⚡",
+              "id": "source-row:717c2e6ccfc7:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Продукты под вашу планку качества в каталоге Самоката",
+              "insight_description": "",
+              "push_title": "Ваш уровень — всегда",
+              "id": "source-row:717c2e6ccfc7:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привычный бренд снова в наличии. Заказывайте как всегда",
+              "insight_description": "",
+              "push_title": "Ваша вода Псыж 💧",
+              "id": "source-row:717c2e6ccfc7:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие фрукты и овощи для вашего рациона",
+              "insight_description": "",
+              "push_title": "Ваша корзина здоровья 🍎",
+              "id": "source-row:717c2e6ccfc7:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Любимое мороженое — как всегда, в наличии",
+              "insight_description": "",
+              "push_title": "Ваше обычное 🍦",
+              "id": "source-row:717c2e6ccfc7:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовый ужин привезём от 15 минут. Работаем до 23:00",
+              "insight_description": "",
+              "push_title": "Вернулись с работы? 🏠",
+              "id": "source-row:717c2e6ccfc7:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда и продукты для ужина — до 23:00",
+              "insight_description": "",
+              "push_title": "Вечер без готовки 🌙",
+              "id": "source-row:717c2e6ccfc7:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда и полуфабрикаты. Привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Вечер без готовки 🍽️",
+              "id": "source-row:717c2e6ccfc7:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда на каждый день — привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Вечер без готовки 🍽",
+              "id": "source-row:717c2e6ccfc7:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём продукты, пока вы отдыхаете после работы 🌙",
+              "insight_description": "",
+              "push_title": "Вечер без магазина",
+              "id": "source-row:717c2e6ccfc7:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 167,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:24.711325Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:24.711325Z",
+        "uploadedAt": "2026-08-28T05:31:24.711325Z",
+        "updatedAt": "2026-08-28T05:31:24.711325Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc",
+        "startUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc/start",
+        "rowsUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc/rows",
+        "cancelUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc/cancel",
+        "retryUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/dbda8dcf-2928-4fe2-a42f-9b0e33a5affc/rescore"
+      }
+    },
+    {
+      "ordinal": 2,
+      "sourceOrder": 15,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат_22.07 (3).xlsx",
+      "sourceSha256": "97d8717c90022ef483e67b6a987a508b065ffda1f02c400a5db8f3c4878f2144",
+      "sheetIndex": 0,
+      "sheetName": "22.07",
+      "effectiveDate": "2026-07-22",
+      "auditName": "Samokat-22.07-copy-22.07.audit.csv",
+      "expectedRows": 167,
+      "sourceCsvSha256": "bffc07bddfdfee9d9e1867cb951014342f6ff8f7755317936247c05d2b4919d4",
+      "uploadedAt": "2026-08-28T05:31:24.8302007+00:00",
+      "runId": "62771a8d-24b1-4ca3-a3bb-454638afda31",
+      "status": "UPLOADED",
+      "apiTotalRows": 167,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "62771a8d-24b1-4ca3-a3bb-454638afda31",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "bffc07bddfdfee9d9e1867cb951014342f6ff8f7755317936247c05d2b4919d4",
+        "sourceFilename": "Samokat-22.07-copy-22.07.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:24.806822Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 167,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Белковый напиток для вашего режима — в каталоге",
+              "insight_description": "",
+              "push_title": "Время для Exponenta 💪",
+              "id": "source-row:97d8717c9002:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда доставим от 15 минут",
+              "insight_description": "",
+              "push_title": "Ужин без готовки 🍱",
+              "id": "source-row:97d8717c9002:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые салаты и снеки — без готовки. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Голод не ждёт 🥗",
+              "id": "source-row:97d8717c9002:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Заметили вашу любовь к мороженому 🍨",
+              "insight_description": "",
+              "push_title": "Время для сладкого 🍦",
+              "id": "source-row:97d8717c9002:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Протеиновые десерты без сахара — для вашего режима",
+              "insight_description": "",
+              "push_title": "Сладкое без вреда 🍫",
+              "id": "source-row:97d8717c9002:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Вы отдыхаете — мы привезём ужин. Работаем до 23:00",
+              "insight_description": "",
+              "push_title": "Вечерний план 🌙",
+              "id": "source-row:97d8717c9002:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Премиальные сыры и импортная гастрономия в каталоге",
+              "insight_description": "",
+              "push_title": "Сырный вечер 🧀",
+              "id": "source-row:97d8717c9002:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём корм для вашего питомца",
+              "insight_description": "",
+              "push_title": "Мяу-сигнал принят 🐈",
+              "id": "source-row:97d8717c9002:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозные продукты для рациона. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Без лактозы 🥛",
+              "id": "source-row:97d8717c9002:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Горячие блюда и салаты привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Ужин без плиты 🍽️",
+              "id": "source-row:97d8717c9002:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Чипсы и сладости из ваших прошлых заказов",
+              "insight_description": "",
+              "push_title": "Хрусть-хрусть 🍿",
+              "id": "source-row:97d8717c9002:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ищите в каталоге — привезём всё для вашего режима",
+              "insight_description": "",
+              "push_title": "Протеин и ЗОЖ 🥗",
+              "id": "source-row:97d8717c9002:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозное молоко и другие продукты для вас",
+              "insight_description": "",
+              "push_title": "Важное — рядом 🥛",
+              "id": "source-row:97d8717c9002:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Всё для ухода и красоты — в одном разделе",
+              "insight_description": "",
+              "push_title": "Вечерний ритуал 🧴",
+              "id": "source-row:97d8717c9002:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежая выпечка к вашему кофе",
+              "insight_description": "",
+              "push_title": "Утро с круассаном 🥐",
+              "id": "source-row:97d8717c9002:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Чипсы, мороженое и шоколад — доставим от 15 минут",
+              "insight_description": "",
+              "push_title": "Вечерний снек 🌙",
+              "id": "source-row:97d8717c9002:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда из каталога — просто разогрейте",
+              "insight_description": "",
+              "push_title": "Ужин без плиты 🍱",
+              "id": "source-row:97d8717c9002:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ritter Sport уже в каталоге. Привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Привычка — это сила 🍫",
+              "id": "source-row:97d8717c9002:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Йогурт, гранола и фрукты для вашего завтрака",
+              "insight_description": "",
+              "push_title": "Утро начинается так ☕",
+              "id": "source-row:97d8717c9002:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ужин без похода в магазин — привезём всё после работы",
+              "insight_description": "",
+              "push_title": "Вечер для отдыха 🌙",
+              "id": "source-row:97d8717c9002:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 167,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:24.806822Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:24.806822Z",
+        "uploadedAt": "2026-08-28T05:31:24.806822Z",
+        "updatedAt": "2026-08-28T05:31:24.806822Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31",
+        "startUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31/start",
+        "rowsUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31/rows",
+        "cancelUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31/cancel",
+        "retryUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/62771a8d-24b1-4ca3-a3bb-454638afda31/rescore"
+      }
+    },
+    {
+      "ordinal": 3,
+      "sourceOrder": 8,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.31 merge_push.xlsx",
+      "sourceSha256": "672b2702bd4506e5ff817a9eb5abf67388a2e7aee7f612ee9a8f9f9a076791ac",
+      "sheetIndex": 0,
+      "sheetName": "Все пуши",
+      "effectiveDate": "2026-07-31",
+      "auditName": "Merged-push-2026.07.31-vse-pushi.audit.csv",
+      "expectedRows": 593,
+      "sourceCsvSha256": "4a6d1a7f711421141b7eed465e3126ca6e98dc564162bc094da0768cfd0b05ab",
+      "uploadedAt": "2026-08-28T05:31:24.8933163+00:00",
+      "runId": "4de2964d-6f3d-4e79-b09e-e07f8f3f64cf",
+      "status": "UPLOADED",
+      "apiTotalRows": 593,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "4de2964d-6f3d-4e79-b09e-e07f8f3f64cf",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "4a6d1a7f711421141b7eed465e3126ca6e98dc564162bc094da0768cfd0b05ab",
+        "sourceFilename": "Merged-push-2026.07.31-vse-pushi.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:24.874634Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 593,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Белковый напиток для вашего режима — в каталоге",
+              "insight_description": "",
+              "push_title": "Время для Exponenta 💪",
+              "id": "source-row:672b2702bd45:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда доставим от 15 минут",
+              "insight_description": "",
+              "push_title": "Ужин без готовки 🍱",
+              "id": "source-row:672b2702bd45:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые салаты и снеки — без готовки. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Голод не ждёт 🥗",
+              "id": "source-row:672b2702bd45:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Заметили вашу любовь к мороженому 🍨",
+              "insight_description": "",
+              "push_title": "Время для сладкого 🍦",
+              "id": "source-row:672b2702bd45:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Протеиновые десерты без сахара — для вашего режима",
+              "insight_description": "",
+              "push_title": "Сладкое без вреда 🍫",
+              "id": "source-row:672b2702bd45:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Вы отдыхаете — мы привезём ужин. Работаем до 23:00",
+              "insight_description": "",
+              "push_title": "Вечерний план 🌙",
+              "id": "source-row:672b2702bd45:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Премиальные сыры и импортная гастрономия в каталоге",
+              "insight_description": "",
+              "push_title": "Сырный вечер 🧀",
+              "id": "source-row:672b2702bd45:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём корм для вашего питомца",
+              "insight_description": "",
+              "push_title": "Мяу-сигнал принят 🐈",
+              "id": "source-row:672b2702bd45:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозные продукты для рациона. Доставка от 15 минут",
+              "insight_description": "",
+              "push_title": "Без лактозы 🥛",
+              "id": "source-row:672b2702bd45:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Горячие блюда и салаты привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Ужин без плиты 🍽️",
+              "id": "source-row:672b2702bd45:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Чипсы и сладости из ваших прошлых заказов",
+              "insight_description": "",
+              "push_title": "Хрусть-хрусть 🍿",
+              "id": "source-row:672b2702bd45:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ищите в каталоге — привезём всё для вашего режима",
+              "insight_description": "",
+              "push_title": "Протеин и ЗОЖ 🥗",
+              "id": "source-row:672b2702bd45:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Безлактозное молоко и другие продукты для вас",
+              "insight_description": "",
+              "push_title": "Важное — рядом 🥛",
+              "id": "source-row:672b2702bd45:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Всё для ухода и красоты — в одном разделе",
+              "insight_description": "",
+              "push_title": "Вечерний ритуал 🧴",
+              "id": "source-row:672b2702bd45:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежая выпечка к вашему кофе",
+              "insight_description": "",
+              "push_title": "Утро с круассаном 🥐",
+              "id": "source-row:672b2702bd45:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Чипсы, мороженое и шоколад — доставим от 15 минут",
+              "insight_description": "",
+              "push_title": "Вечерний снек 🌙",
+              "id": "source-row:672b2702bd45:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые блюда из каталога — просто разогрейте",
+              "insight_description": "",
+              "push_title": "Ужин без плиты 🍱",
+              "id": "source-row:672b2702bd45:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ritter Sport уже в каталоге. Привезём от 15 минут",
+              "insight_description": "",
+              "push_title": "Привычка — это сила 🍫",
+              "id": "source-row:672b2702bd45:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Йогурт, гранола и фрукты для вашего завтрака",
+              "insight_description": "",
+              "push_title": "Утро начинается так ☕",
+              "id": "source-row:672b2702bd45:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Ужин без похода в магазин — привезём всё после работы",
+              "insight_description": "",
+              "push_title": "Вечер для отдыха 🌙",
+              "id": "source-row:672b2702bd45:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 593,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:24.874634Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:24.874634Z",
+        "uploadedAt": "2026-08-28T05:31:24.874634Z",
+        "updatedAt": "2026-08-28T05:31:24.874634Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf",
+        "startUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf/start",
+        "rowsUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf/rows",
+        "cancelUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf/cancel",
+        "retryUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/4de2964d-6f3d-4e79-b09e-e07f8f3f64cf/rescore"
+      }
+    },
+    {
+      "ordinal": 4,
+      "sourceOrder": 1,
+      "sourcePath": "C:/Users/Igor/Downloads/push/Push_Сбер_0809_all.xlsx",
+      "sourceSha256": "2c03482215a55057c541b47bf6b325e9b44f63f25aa69691c0d9eb802aeefb5d",
+      "sheetIndex": 0,
+      "sheetName": "06.08",
+      "effectiveDate": "2026-08-06",
+      "auditName": "Push-Sber-0809-all-06.08.audit.csv",
+      "expectedRows": 80,
+      "sourceCsvSha256": "19ef67f1aa7c0c9d651884163906181d7ba0f51807296bb62ff516d31c503951",
+      "uploadedAt": "2026-08-28T05:31:24.9490158+00:00",
+      "runId": "4833fa5a-9fe4-4469-99fb-92eac42819f5",
+      "status": "UPLOADED",
+      "apiTotalRows": 80,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "4833fa5a-9fe4-4469-99fb-92eac42819f5",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "19ef67f1aa7c0c9d651884163906181d7ba0f51807296bb62ff516d31c503951",
+        "sourceFilename": "Push-Sber-0809-all-06.08.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:24.931037Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 80,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Мороженое и шоколад из приложения привезём",
+              "insight_description": "",
+              "push_title": "Сладкая минутка 🍦",
+              "id": "source-row:2c03482215a5:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Протеиновые десерты без сахара — когда хочется сладкого",
+              "insight_description": "",
+              "push_title": "Сладкое без сахара 🍰",
+              "id": "source-row:2c03482215a5:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём творог без жира,напитки с высоким содержанием белка",
+              "insight_description": "",
+              "push_title": "Протеин на нуле 📉",
+              "id": "source-row:2c03482215a5:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "И вот уже пустая баночка! Привезём свежие салаты и закуски",
+              "insight_description": "",
+              "push_title": "Хумус и ещё ложечка 🥣",
+              "id": "source-row:2c03482215a5:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Повторим заказ со снеками и десертами",
+              "insight_description": "",
+              "push_title": "Сладкий вечер 🍫",
+              "id": "source-row:2c03482215a5:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём корм и вкусняшки для кошки",
+              "insight_description": "",
+              "push_title": "Мяу-сигнал принят 🐈",
+              "id": "source-row:2c03482215a5:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Молоко, сыр и йогурты уже ждут вас в приложении",
+              "insight_description": "",
+              "push_title": "Безлактозное молочное 🥛",
+              "id": "source-row:2c03482215a5:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Вкусные закончились? Повторите заказ в разделе «Заказывали»",
+              "insight_description": "",
+              "push_title": "Сырник и ещё один 🥞",
+              "id": "source-row:2c03482215a5:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём чипсы, крекеры или попкорн",
+              "insight_description": "",
+              "push_title": "Солёненького на ночь 🌙",
+              "id": "source-row:2c03482215a5:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём плитки с разными начинками",
+              "insight_description": "",
+              "push_title": "Шоколад Ritter Sport 🍫",
+              "id": "source-row:2c03482215a5:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Соберите корзину заново за пару кликов",
+              "insight_description": "",
+              "push_title": "Творог, кофе, бананы",
+              "id": "source-row:2c03482215a5:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Питьевой йогурт или десерт",
+              "insight_description": "",
+              "push_title": "Перекус нужен сейчас?",
+              "id": "source-row:2c03482215a5:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Загляните в раздел «Каталог» и выберите блюда на вечер",
+              "insight_description": "",
+              "push_title": "Планы на ужин ✨",
+              "id": "source-row:2c03482215a5:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "И сливки тоже есть",
+              "insight_description": "",
+              "push_title": "Молоко без лактозы 🥛",
+              "id": "source-row:2c03482215a5:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Загляните в раздел «Что нового»: там свежие блюда и выпечка",
+              "insight_description": "",
+              "push_title": "Готовить не хочется 🍽️",
+              "id": "source-row:2c03482215a5:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Не нужно идти в магазин. Привезём свежий из приложения",
+              "insight_description": "",
+              "push_title": "Хлеб кончается 🍞",
+              "id": "source-row:2c03482215a5:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Красная икра, деликатесы и всё для праздника",
+              "insight_description": "",
+              "push_title": "Накрыть на стол ✨",
+              "id": "source-row:2c03482215a5:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Шоколад, чипсы и конфеты привезём",
+              "insight_description": "",
+              "push_title": "Вечерний перекус 🍫",
+              "id": "source-row:2c03482215a5:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём спортпит и товары для тренировок",
+              "insight_description": "",
+              "push_title": "Протеин кончился? 🥤",
+              "id": "source-row:2c03482215a5:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Разогреть или заварить — и ужин готов. У нас много таких",
+              "insight_description": "",
+              "push_title": "Нет времени готовить 🍜",
+              "id": "source-row:2c03482215a5:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 80,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:24.931037Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:24.931037Z",
+        "uploadedAt": "2026-08-28T05:31:24.931037Z",
+        "updatedAt": "2026-08-28T05:31:24.931037Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5",
+        "startUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5/start",
+        "rowsUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5/rows",
+        "cancelUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5/cancel",
+        "retryUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/4833fa5a-9fe4-4469-99fb-92eac42819f5/rescore"
+      }
+    },
+    {
+      "ordinal": 5,
+      "sourceOrder": 9,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.07 Самокат.xlsx",
+      "sourceSha256": "9c29a7a824868a2f23fb0699b3a772b71513fc5af13e4e018d926d9e3c57fc07",
+      "sheetIndex": 0,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-08-07",
+      "auditName": "Samokat-2026.08.07-list1.audit.csv",
+      "expectedRows": 35,
+      "sourceCsvSha256": "e3f0446f091e03efe142db90bd0822927bccaf080aaea127f08dacb425e508f8",
+      "uploadedAt": "2026-08-28T05:31:25.0048370+00:00",
+      "runId": "8a425f15-0e22-448f-828a-ac85a06393fe",
+      "status": "UPLOADED",
+      "apiTotalRows": 35,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "8a425f15-0e22-448f-828a-ac85a06393fe",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "e3f0446f091e03efe142db90bd0822927bccaf080aaea127f08dacb425e508f8",
+        "sourceFilename": "Samokat-2026.08.07-list1.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:24.983967Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 35,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Привезём творог без жира,напитки с высоким содержанием белка",
+              "insight_description": "",
+              "push_title": "Протеин на нуле 📉",
+              "id": "source-row:9c29a7a82486:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Повторим заказ со снеками и десертами",
+              "insight_description": "",
+              "push_title": "Сладкий вечер 🍫",
+              "id": "source-row:9c29a7a82486:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём корм и вкусняшки для кошки",
+              "insight_description": "",
+              "push_title": "Мяу-сигнал принят 🐈",
+              "id": "source-row:9c29a7a82486:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Молоко, сыр и йогурты уже ждут вас в приложении",
+              "insight_description": "",
+              "push_title": "Безлактозное молочное 🥛",
+              "id": "source-row:9c29a7a82486:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём чипсы, крекеры или попкорн",
+              "insight_description": "",
+              "push_title": "Солёненького на ночь 🌙",
+              "id": "source-row:9c29a7a82486:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём плитки с разными начинками",
+              "insight_description": "",
+              "push_title": "Шоколад Ritter Sport 🍫",
+              "id": "source-row:9c29a7a82486:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Красная икра, деликатесы и всё для праздника",
+              "insight_description": "",
+              "push_title": "Накрыть на стол ✨",
+              "id": "source-row:9c29a7a82486:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие готовые блюда и полуфабрикаты уже в приложении",
+              "insight_description": "",
+              "push_title": "План на ужин готов 🍲",
+              "id": "source-row:9c29a7a82486:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Вернём дрип-пакеты из истории в корзину",
+              "insight_description": "",
+              "push_title": "Кофе кончается?",
+              "id": "source-row:9c29a7a82486:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие бананы и яблоки уже в приложении",
+              "insight_description": "",
+              "push_title": "Пополнить запасы 🍎",
+              "id": "source-row:9c29a7a82486:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Мраморная говядина и форель уже ждут вас",
+              "insight_description": "",
+              "push_title": "Время стейка",
+              "id": "source-row:9c29a7a82486:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём филе, стейки, креветки и мидии",
+              "insight_description": "",
+              "push_title": "Рыбный вечер? 🐟",
+              "id": "source-row:9c29a7a82486:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Паста, пельмени и лапша",
+              "insight_description": "",
+              "push_title": "Ужин без готовки 🍝",
+              "id": "source-row:9c29a7a82486:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём мороженое, сорбет или щербет",
+              "insight_description": "",
+              "push_title": "Хочется сладкого? 🍦",
+              "id": "source-row:9c29a7a82486:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Выбирайте супы, салаты, десерты и не только из подборки",
+              "insight_description": "",
+              "push_title": "Что взять на обед?",
+              "id": "source-row:9c29a7a82486:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Супы, паста и полуфабрикаты — только разогреть",
+              "insight_description": "",
+              "push_title": "Обед за пять минут 🍲",
+              "id": "source-row:9c29a7a82486:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Фруктовое и овощное — для лёгкого взрослого перекуса",
+              "insight_description": "",
+              "push_title": "Тайный фанат пюре?",
+              "id": "source-row:9c29a7a82486:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Новые сорта и деликатесы уже в приложении 🧀",
+              "insight_description": "",
+              "push_title": "Новый сыр для вас",
+              "id": "source-row:9c29a7a82486:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие торты и пирожные — загляните в новинки",
+              "insight_description": "",
+              "push_title": "Хочется нового 🍰",
+              "id": "source-row:9c29a7a82486:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Колбасы и сыры — идеальная закуска",
+              "insight_description": "",
+              "push_title": "Время перекусить 🧀",
+              "id": "source-row:9c29a7a82486:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 35,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:24.983967Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:24.983967Z",
+        "uploadedAt": "2026-08-28T05:31:24.983967Z",
+        "updatedAt": "2026-08-28T05:31:24.983967Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe",
+        "startUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe/start",
+        "rowsUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe/rows",
+        "cancelUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe/cancel",
+        "retryUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/8a425f15-0e22-448f-828a-ac85a06393fe/rescore"
+      }
+    },
+    {
+      "ordinal": 6,
+      "sourceOrder": 14,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат 07.08.xlsx",
+      "sourceSha256": "9ef853f136b040283cf14d3a08dc0184a7d7ce71726a56180d7cb4ce35988b8c",
+      "sheetIndex": 0,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-08-07",
+      "auditName": "Samokat-07.08-copy-list1.audit.csv",
+      "expectedRows": 35,
+      "sourceCsvSha256": "2990915e45c134e13fe2c495d9a5b775f70fb238ff3117ca31a527164131c372",
+      "uploadedAt": "2026-08-28T05:31:25.0695457+00:00",
+      "runId": "914fe7e3-1cf5-4769-a90d-66e9ff592fb0",
+      "status": "UPLOADED",
+      "apiTotalRows": 35,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "914fe7e3-1cf5-4769-a90d-66e9ff592fb0",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "2990915e45c134e13fe2c495d9a5b775f70fb238ff3117ca31a527164131c372",
+        "sourceFilename": "Samokat-07.08-copy-list1.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.050157Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 35,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Привезём творог без жира,напитки с высоким содержанием белка",
+              "insight_description": "",
+              "push_title": "Протеин на нуле 📉",
+              "id": "source-row:9ef853f136b0:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Повторим заказ со снеками и десертами",
+              "insight_description": "",
+              "push_title": "Сладкий вечер 🍫",
+              "id": "source-row:9ef853f136b0:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём корм и вкусняшки для кошки",
+              "insight_description": "",
+              "push_title": "Мяу-сигнал принят 🐈",
+              "id": "source-row:9ef853f136b0:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Молоко, сыр и йогурты уже ждут вас в приложении",
+              "insight_description": "",
+              "push_title": "Безлактозное молочное 🥛",
+              "id": "source-row:9ef853f136b0:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём чипсы, крекеры или попкорн",
+              "insight_description": "",
+              "push_title": "Солёненького на ночь 🌙",
+              "id": "source-row:9ef853f136b0:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём плитки с разными начинками",
+              "insight_description": "",
+              "push_title": "Шоколад Ritter Sport 🍫",
+              "id": "source-row:9ef853f136b0:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Красная икра, деликатесы и всё для праздника",
+              "insight_description": "",
+              "push_title": "Накрыть на стол ✨",
+              "id": "source-row:9ef853f136b0:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие готовые блюда и полуфабрикаты уже в приложении",
+              "insight_description": "",
+              "push_title": "План на ужин готов 🍲",
+              "id": "source-row:9ef853f136b0:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Вернём дрип-пакеты из истории в корзину",
+              "insight_description": "",
+              "push_title": "Кофе кончается?",
+              "id": "source-row:9ef853f136b0:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие бананы и яблоки уже в приложении",
+              "insight_description": "",
+              "push_title": "Пополнить запасы 🍎",
+              "id": "source-row:9ef853f136b0:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Мраморная говядина и форель уже ждут вас",
+              "insight_description": "",
+              "push_title": "Время стейка",
+              "id": "source-row:9ef853f136b0:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём филе, стейки, креветки и мидии",
+              "insight_description": "",
+              "push_title": "Рыбный вечер? 🐟",
+              "id": "source-row:9ef853f136b0:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Паста, пельмени и лапша",
+              "insight_description": "",
+              "push_title": "Ужин без готовки 🍝",
+              "id": "source-row:9ef853f136b0:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём мороженое, сорбет или щербет",
+              "insight_description": "",
+              "push_title": "Хочется сладкого? 🍦",
+              "id": "source-row:9ef853f136b0:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Выбирайте супы, салаты, десерты и не только из подборки",
+              "insight_description": "",
+              "push_title": "Что взять на обед?",
+              "id": "source-row:9ef853f136b0:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Супы, паста и полуфабрикаты — только разогреть",
+              "insight_description": "",
+              "push_title": "Обед за пять минут 🍲",
+              "id": "source-row:9ef853f136b0:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Фруктовое и овощное — для лёгкого взрослого перекуса",
+              "insight_description": "",
+              "push_title": "Тайный фанат пюре?",
+              "id": "source-row:9ef853f136b0:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Новые сорта и деликатесы уже в приложении 🧀",
+              "insight_description": "",
+              "push_title": "Новый сыр для вас",
+              "id": "source-row:9ef853f136b0:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Свежие торты и пирожные — загляните в новинки",
+              "insight_description": "",
+              "push_title": "Хочется нового 🍰",
+              "id": "source-row:9ef853f136b0:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Колбасы и сыры — идеальная закуска",
+              "insight_description": "",
+              "push_title": "Время перекусить 🧀",
+              "id": "source-row:9ef853f136b0:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 35,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.050157Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.050157Z",
+        "uploadedAt": "2026-08-28T05:31:25.050157Z",
+        "updatedAt": "2026-08-28T05:31:25.050157Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0",
+        "startUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0/start",
+        "rowsUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0/rows",
+        "cancelUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0/cancel",
+        "retryUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/914fe7e3-1cf5-4769-a90d-66e9ff592fb0/rescore"
+      }
+    },
+    {
+      "ordinal": 7,
+      "sourceOrder": 2,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.17 results_17_08.xlsx",
+      "sourceSha256": "8bda95f6722fa4d39b260d6b44b78f3835492c930990168805c7cf4621ccec7c",
+      "sheetIndex": 0,
+      "sheetName": "results_actual",
+      "effectiveDate": "2026-08-17",
+      "auditName": "Results-2026.08.17-results-actual.audit.csv",
+      "expectedRows": 78,
+      "sourceCsvSha256": "2f088ddcba5212ed86041f1d5cb0f290e64f3ccf8203e2ed12d47e437f5206b8",
+      "uploadedAt": "2026-08-28T05:31:25.1430438+00:00",
+      "runId": "8aa89544-e5da-4b1b-a5c1-0f339f43b561",
+      "status": "UPLOADED",
+      "apiTotalRows": 78,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "8aa89544-e5da-4b1b-a5c1-0f339f43b561",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "2f088ddcba5212ed86041f1d5cb0f290e64f3ccf8203e2ed12d47e437f5206b8",
+        "sourceFilename": "Results-2026.08.17-results-actual.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.126652Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 78,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Выраженная любовь к сладкому и мороженому",
+              "push_text": "Привезём сорбеты, щербеты и другие десерты",
+              "insight_description": "Пользователь покупает мороженое и шоколад с очень высокой частотой, часто добавляя по несколько видов в один заказ. Это наблюдается на протяжении всего периода анализа, что указывает на ежедневную или почти ежедневную потребность в сладком.",
+              "push_title": "🍦 Мороженое",
+              "id": "11491690"
+            },
+            {
+              "insight_title": "Контроль питания с протеиновыми перекусами",
+              "push_text": "Быстро найдутся десерты с протеином: включите фильтры",
+              "insight_description": "Пользователь регулярно приобретает низкоуглеводные и протеиновые десерты (брауни, пирожные) без сахара. Покупки совершаются стабильно в течение полугода, что говорит о сформированной привычке заменять обычные сладости на фитнес-аналоги.",
+              "push_title": "Сладкое без сахара 🍫",
+              "id": "11491690"
+            },
+            {
+              "insight_title": "Следит за фигурой и белковым питанием",
+              "push_text": "Обезжиренные напитки и творог уже в приложении",
+              "insight_description": "Пользователь регулярно покупает специализированные обезжиренные высокобелковые напитки (Exponenta) и творожные продукты, что указывает на диетическое питание или спортивные цели. Несмотря на большие разрывы в покупках некоторых вкусов, сам паттерн выбора функциональных продуктов (безлактозные, high-pro) встречается в 8 из 13 заказов на протяжении полугода.",
+              "push_title": "Для тренировки 🥛",
+              "id": "2115847"
+            },
+            {
+              "insight_title": "Любит готовые полезные перекусы",
+              "push_text": "Привезём хумус, салаты и супы — меньше готовки",
+              "insight_description": "Сформирована устойчивая привычка покупать готовые полезные закуски: хумус и легкие салаты покупаются регулярно с интервалом в 1-2 недели, часто отдельными небольшими заказами или как основа корзины.",
+              "push_title": "Перекус 🥗",
+              "id": "2115847"
+            },
+            {
+              "insight_title": "Периодические срывы на снеки и сладкое",
+              "push_text": "Хочется погрызть? Введите «снеки» в поиске",
+              "insight_description": "Несмотря на общую тенденцию к ЗОЖ, пользователь допускает импульсивные покупки снеков и десертов, чаще всего оформляя их отдельными вечерними заказами или добавляя к основному заказу в конце дня.",
+              "push_title": "🥜 Орехи и сухофрукты",
+              "id": "2115847"
+            },
+            {
+              "insight_title": "Питомец: кошка в доме",
+              "push_text": "Привезём корм и лакомства, пока кот не съел всё",
+              "insight_description": "Пользователь регулярно покупает корма для кошек (сухие и влажные паштеты разных брендов), что подтверждается заказами в марте и мае. Это указывает на наличие домашнего животного, за которым осуществляется постоянный уход.",
+              "push_title": "Кот требует добавки 🐱",
+              "id": "137154242"
+            },
+            {
+              "insight_title": "Специальная диета: непереносимость лактозы",
+              "push_text": "Привезём молоко и сыр без лактозы",
+              "insight_description": "Клиент систематически выбирает безлактозные версии молочных продуктов (молоко, творог, йогурт, сметана) на протяжении всего периода наблюдений. Товары встречаются в разных заказах с регулярностью, исключающей случайность, что говорит о медицинской необходимости или строгой диете.",
+              "push_title": "🥛 Безлактозное рядом",
+              "id": "137154242"
+            },
+            {
+              "insight_title": "Предпочтение готовых завтраков и полуфабрикатов",
+              "push_text": "Быстро повторите заказ сырников и оладий",
+              "insight_description": "Сформирована устойчивая привычка покупать готовые сырники и оладьи (бренды Самокат, Шоколадница, Котмаркот) вместо готовки с нуля. Эти товары являются самыми частыми позициями в чеках и покупаются регулярно раз в 1-2 недели.",
+              "push_title": "Знакомый завтрак 🥞",
+              "id": "137154242"
+            },
+            {
+              "insight_title": "Любитель снеков и минеральной воды",
+              "push_text": "Попкорн и солёные снеки — для фильма всё как в прошлый раз",
+              "insight_description": "Пользователь часто заказывает специфические снеки (чипсы со вкусом васаби, крендельки Saltletts) и минеральную воду 'Псыж'. Эти товары встречаются в большом количестве заказов как дополнения к основной корзине, указывая на вкусовые предпочтения.",
+              "push_title": "Хрустящий вечер 🍿",
+              "id": "137154242"
+            },
+            {
+              "insight_title": "Любит шоколад Ritter Sport",
+              "push_text": "Шоколад Ritter Sport разных вкусов 🍫",
+              "insight_description": "Пользователь отдает предпочтение шоколаду конкретного бренда Ritter Sport, покупая его в разных вкусах (молочный, с орехом, темный) в двух разных заказах с разрывом в несколько месяцев.",
+              "push_title": "Какой вкус сегодня?",
+              "id": "5114415"
+            },
+            {
+              "insight_title": "Снижение интереса к доставке продуктов",
+              "push_text": "Техника и товары для дома",
+              "insight_description": "Пользователь значительно реже оформляет заказы: ключевые товары привычной корзины (кола, молоко, сыры, колбасы) не покупаются уже 1,5–9 месяцев, что указывает на потерю интереса к сервису или смену канала покупок.",
+              "push_title": "Не только продукты 📱",
+              "id": "3720617"
+            },
+            {
+              "insight_title": "Предпочтение питьевых йогуртов и перекусов",
+              "push_text": "Привезём питьевые йогурты, пока вы не отошли от дел",
+              "insight_description": "Среди всех товаров только питьевой йогурт сохраняет статус регулярной покупки (в среднем раз в месяц), что может указывать на привычку употреблять его как основной перекус или часть рациона.",
+              "push_title": "Перекус на бегу 🥤",
+              "id": "3720617"
+            },
+            {
+              "insight_title": "Соблюдает безлактозную диету",
+              "push_text": "Безлактозное молоко и сливки уже в каталоге",
+              "insight_description": "Пользователь систематически покупает безлактозные молочные продукты (молоко, сливки) разных брендов на протяжении всего периода наблюдений, что свидетельствует о непереносимости лактозы или осознанном выборе такого питания.",
+              "push_title": "Лактоза не помеха 🥛",
+              "id": "294331"
+            },
+            {
+              "insight_title": "Предпочитает готовые блюда и выпечку",
+              "push_text": "Свежая выпечка и готовые блюда уже в продаже ✨",
+              "insight_description": "В корзине доминируют готовые решения (мясо по-французски, вареники, борщ) и мелкоштучная выпечка (круассаны), что указывает на занятость или нежелание готовить с нуля, при этом пользователь охотно пробует новинки готовой еды.",
+              "push_title": "Готовьте меньше",
+              "id": "294331"
+            },
+            {
+              "insight_title": "Сформирована привычка к свежей зелени и хлебу",
+              "push_text": "Зелень и хлеб из прошлого заказа вернутся в корзину",
+              "insight_description": "Пользователь регулярно, с устойчивой периодичностью, покупает салат рукколу и ржаной хлеб, что говорит о сформированном гастрономическом ритуале или предпочтении здоровых перекусов/гарниров.",
+              "push_title": "Хруст свежей корочки 🍞",
+              "id": "294331"
+            },
+            {
+              "insight_title": "Любитель красной икры и деликатесов к праздникам",
+              "push_text": "Красная икра для вашего застолья",
+              "insight_description": "В преддверии новогодних праздников и в конце года пользователь совершает крупные покупки красной икры и деликатесов, вероятно, для праздничного стола, тратя значительные суммы на эти позиции.",
+              "push_title": "Накрываем на стол",
+              "id": "294331"
+            },
+            {
+              "insight_title": "Любовь к сладкому и снекам",
+              "push_text": "Шоколад и чипсы для уютного вечера 🍫",
+              "insight_description": "Пользователь регулярно покупает шоколад, конфеты и чипсы, часто в вечернее время, что говорит о предпочтении быстрых перекусов и сладкого.",
+              "push_title": "Вечерний перекус",
+              "id": "677203658"
+            },
+            {
+              "insight_title": "Интерес к спортивному питанию и ЗОЖ",
+              "push_text": "Быстро привезём протеин и творог из прошлого заказа",
+              "insight_description": "Регулярные покупки протеиновых коктейлей, творожных зерен и низкокалорийных десертов указывают на контроль рациона и занятия спортом.",
+              "push_title": "Тренировка без пауз ⏱",
+              "id": "677203658"
+            },
+            {
+              "insight_title": "Предпочтение готовой еды",
+              "push_text": "Горячие сырники и пицца уже ждут вас 🍳",
+              "insight_description": "Частые покупки готовых блюд (сырники, блины, пицца, салаты) говорят о нежелании или отсутствии времени на готовку.",
+              "push_title": "Ужин без плиты",
+              "id": "677203658"
+            },
+            {
+              "insight_title": "Импульсивные вечерние покупки",
+              "push_text": "Повторите заказ сухариков и сладостей быстро и просто",
+              "insight_description": "Заметна тенденция к оформлению небольших заказов из 1-2 позиций со снеками и сладостями в вечернее время.",
+              "push_title": "Снеки от 15 минут 🍿",
+              "id": "677203658"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 78,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.126652Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.126652Z",
+        "uploadedAt": "2026-08-28T05:31:25.126652Z",
+        "updatedAt": "2026-08-28T05:31:25.126652Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561",
+        "startUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561/start",
+        "rowsUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561/rows",
+        "cancelUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561/cancel",
+        "retryUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/8aa89544-e5da-4b1b-a5c1-0f339f43b561/rescore"
+      }
+    },
+    {
+      "ordinal": 8,
+      "sourceOrder": 3,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.18 results_with_deeplink.xlsx",
+      "sourceSha256": "1ff733e6b5c72364f7559cf3a101cb6bf9af876e7ead717c3e6b79c9dea85ff2",
+      "sheetIndex": 0,
+      "sheetName": "results_concurrency",
+      "effectiveDate": "2026-08-18",
+      "auditName": "Results-2026.08.18-deeplink-results-concurrency.audit.csv",
+      "expectedRows": 79,
+      "sourceCsvSha256": "ab14db23533e599ef7ece0938f749d5816b404d39e8f62d2586e3957351e0082",
+      "uploadedAt": "2026-08-28T05:31:25.2065201+00:00",
+      "runId": "1ad46049-5432-45b1-a1dc-27b9f9f8e099",
+      "status": "UPLOADED",
+      "apiTotalRows": 79,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "1ad46049-5432-45b1-a1dc-27b9f9f8e099",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "ab14db23533e599ef7ece0938f749d5816b404d39e8f62d2586e3957351e0082",
+        "sourceFilename": "Results-2026.08.18-deeplink-results-concurrency.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.183987Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 79,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Любит шоколад Ritter Sport",
+              "push_text": "Плитки Ritter Sport уже в приложении 🍫",
+              "insight_description": "Пользователь отдает предпочтение шоколаду конкретного бренда Ritter Sport, покупая его в разных вкусах (молочный, с орехом, темный) в двух разных заказах с разрывом в несколько месяцев.",
+              "push_title": "Привезём шоколад",
+              "id": "5114415"
+            },
+            {
+              "insight_title": "Выраженная любовь к сладкому и мороженому",
+              "push_text": "Привезём мороженое и шоколад, пока желание не остыло",
+              "insight_description": "Пользователь покупает мороженое и шоколад с очень высокой частотой, часто добавляя по несколько видов в один заказ. Это наблюдается на протяжении всего периода анализа, что указывает на ежедневную или почти ежедневную потребность в сладком.",
+              "push_title": "Сладкого захотелось 🍦",
+              "id": "11491690"
+            },
+            {
+              "insight_title": "Контроль питания с протеиновыми перекусами",
+              "push_text": "Держим режим: наши десерты вкусные и без сладости",
+              "insight_description": "Пользователь регулярно приобретает низкоуглеводные и протеиновые десерты (брауни, пирожные) без сахара. Покупки совершаются стабильно в течение полугода, что говорит о сформированной привычке заменять обычные сладости на фитнес-аналоги.",
+              "push_title": "🍫 Протеин без сахара",
+              "id": "11491690"
+            },
+            {
+              "insight_title": "Питается преимущественно готовой едой из доставки",
+              "push_text": "Повторите привычный заказ",
+              "insight_description": "Пользователь систематически заменяет домашнюю готовку заказом готовых блюд, формируя основной рацион из доставки. Об этом свидетельствует высокая частота покупок конкретных позиций (блины, уха, бейглы) на протяжении многих месяцев с интервалом в несколько дней.",
+              "push_title": "Ужин без плиты 🍳",
+              "id": "51991621"
+            },
+            {
+              "insight_title": "Ведет активный образ жизни с дефицитом времени",
+              "push_text": "За пару секунд повторим заказ снеков и орехов",
+              "insight_description": "Пользователь предпочитает быстрые перекусы и готовые решения, часто выбирая белковые снеки и порционные блюда, что характерно для работающего человека с плотным графиком. Отсутствие крупных закупок продуктов для готовки и частые заказы в рабочее время (утро/день) подтверждают эту гипотезу.",
+              "push_title": "Нет времени выбирать? ⏱️",
+              "id": "51991621"
+            },
+            {
+              "insight_title": "Сформированная привычка покупать вареники",
+              "push_text": "Вареники сварятся за пять минут — курьер уже везёт",
+              "insight_description": "Пользователь регулярно заказывает вареники с картофелем и луком как основное блюдо, покупка повторяется стабильно раз в месяц. Это указывает на устоявшееся вкусовое предпочтение и использование сервиса для закрытия потребности в быстром ужине.",
+              "push_title": "Ужин на раз-два 🥟",
+              "id": "5782544"
+            },
+            {
+              "insight_title": "Активность в позднее вечернее время",
+              "push_text": "Ужин из блюд за пять минут готовки — доставка до 23:00",
+              "insight_description": "Все зафиксированные заказы оформляются строго после 22:30, что свидетельствует о позднем графике жизни пользователя или привычке заказывать еду на ужин перед сном. Паттерн подтверждается в обоих доступных заказах.",
+              "push_title": "Голодны перед сном? 🍜",
+              "id": "5782544"
+            },
+            {
+              "insight_title": "Любитель рыбы и морепродуктов",
+              "push_text": "Филе, стейки и морепродукты для быстрого ужина",
+              "insight_description": "Пользователь регулярно покупает качественные морепродукты: консервированный тунец, слабосоленую форель, икру и кальмары. Эти товары встречаются в заказах на протяжении полугода, часто в сочетании с готовыми блюдами или овощами.",
+              "push_title": "🦐 Рыба и дары моря",
+              "id": "950699"
+            },
+            {
+              "insight_title": "Предпочитает готовые блюда и полуфабрикаты",
+              "push_text": "Салаты, котлеты и супы привезём готовыми",
+              "insight_description": "Значительная часть заказов содержит готовые салаты, печеночный торт, рыбные котлеты или супы в пакетиках, что указывает на нежелание или отсутствие времени на готовку с нуля.",
+              "push_title": "Устали готовить? 🍲",
+              "id": "950699"
+            },
+            {
+              "insight_title": "Периодически покупает десерты и мороженое",
+              "push_text": "Пломбир, эскимо и фруктовый лёд уже в пути",
+              "insight_description": "Пользователь иногда заказывает мороженое (в том числе порционное) и сладости, но эти покупки носят эпизодический характер и не являются еженедельной привычкой.",
+              "push_title": "Хочется сладкого? 🍦",
+              "id": "950699"
+            },
+            {
+              "insight_title": "Сформированная привычка покупать шоколад Babyfox",
+              "push_text": "Ваш Babyfox уже есть в приложении",
+              "insight_description": "Пользователь регулярно покупает шоколад Babyfox молочный (45 г) на протяжении всего периода наблюдений (с июля 2025 по июнь 2026). Товар встречается в 13 разных заказах на 13 разных датах со средней периодичностью раз в 21 день, что подтверждает устойчивый паттерн потребления, а не разовую акцию.",
+              "push_title": "Время для сладкого 🍫",
+              "id": "1843716"
+            },
+            {
+              "insight_title": "Предпочтение здоровых перекусов и овощей",
+              "push_text": "Свежие овощи и снеки для вашего рациона",
+              "insight_description": "В корзине пользователя стабильно присутствуют свежие овощи (авокадо, томаты, огурцы, руколла) и полезные снеки (чипсы из печи), которые покупаются эпизодически, но регулярно на протяжении полугода. Это указывает на осознанное потребление и внимание к качеству продуктов, несмотря на любовь к сладкому.",
+              "push_title": "Хрустящий перекус 🥜",
+              "id": "1843716"
+            },
+            {
+              "insight_title": "Склонность к вечерним заказам продуктов",
+              "push_text": "Супы и горячее, если поздно вернулись",
+              "insight_description": "Большинство заказов (71 из 41 учтённого в агрегатах, плюс анализ сырых данных) оформляется в вечернее время (после 18:00) или поздно вечером (22:00–23:00). Это может свидетельствовать о рабочем графике с возвращением домой поздно или привычке планировать закупки на следующий день перед сном.",
+              "push_title": "Ужин до 23:00 🍲",
+              "id": "1843716"
+            },
+            {
+              "insight_title": "Снижение интереса к доставке продуктов",
+              "push_text": "Много новинок, которых вам не хватало",
+              "insight_description": "Пользователь значительно реже оформляет заказы: ключевые товары привычной корзины (кола, молоко, сыры, колбасы) не покупаются уже 1,5–9 месяцев, что указывает на потерю интереса к сервису или смену канала покупок.",
+              "push_title": "Свежие находки ✨",
+              "id": "3720617"
+            },
+            {
+              "insight_title": "Предпочтение питьевых йогуртов и перекусов",
+              "push_text": "Привезём питьевые йогурты и десерты",
+              "insight_description": "Среди всех товаров только питьевой йогурт сохраняет статус регулярной покупки (в среднем раз в месяц), что может указывать на привычку употреблять его как основной перекус или часть рациона.",
+              "push_title": "Время перекусить 🥛",
+              "id": "3720617"
+            },
+            {
+              "insight_title": "Вечерний паттерн оформления заказов",
+              "push_text": "Пельмени или вареники — для вашего вечера 🍳",
+              "insight_description": "Пользователь предпочитает делать заказы в вечернее время (139 из 40 заказов), вероятно, планируя покупки на следующий день или делая их по пути домой/перед сном.",
+              "push_title": "Ужин на раз-два",
+              "id": "3720617"
+            },
+            {
+              "insight_title": "Предпочитает готовые завтраки по утрам",
+              "push_text": "Привезём сырники и блинчики, чтобы кухня отдохнула",
+              "insight_description": "Пользователь регулярно заказывает готовые сырники, запеканки и блинчики преимущественно в утренние часы (с 07:00 до 11:00), что свидетельствует о сформированной привычке не готовить завтрак самостоятельно. Товары этой категории встречаются в большинстве заказов и повторяются с высокой частотой.",
+              "push_title": "Утро без плиты 🥞",
+              "id": "7656623"
+            },
+            {
+              "insight_title": "Высокая доля импульсивных мини-заказов",
+              "push_text": "Повтор в истории — пока греется чайник",
+              "insight_description": "Более половины заказов (53%) состоят всего из 1-2 позиций, часто это только готовые блюда или сладости, оформленные отдельно от основной продуктовой корзины. Это указывает на склонность к ситуативным покупкам «здесь и сейчас», когда пользователю нужно быстро перекусить или дополнить стол.",
+              "push_title": "🥔 Чипсы и сухарики",
+              "id": "7656623"
+            },
+            {
+              "insight_title": "Лоялен к линейке готовой еды «У Палыча»",
+              "push_text": "Котлеты по-киевски за пять минут",
+              "insight_description": "Среди множества брендов готовой еды пользователь стабильно выбирает продукцию бренда «У Палыча» (сырники, борщ, говядина, салаты), заказывая её в разные даты и в составе крупных заказов. Это говорит о осознанном предпочтении вкусовой профилировки именно этого производителя.",
+              "push_title": "Разогреть и съесть 🍲",
+              "id": "7656623"
+            },
+            {
+              "insight_title": "Интерес к свежим ягодам и фруктам",
+              "push_text": "Привезём сочные ягоды и фрукты",
+              "insight_description": "Пользователь периодически заказывает свежие ягоды (голубика, малина, клубника) и фрукты (персики, бананы), часто в больших или разнообразных корзинах, что указывает на интерес к витаминным продуктам и свежести.",
+              "push_title": "🍓 Сезонные новинки",
+              "id": "69463472"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 79,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.183987Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.183987Z",
+        "uploadedAt": "2026-08-28T05:31:25.183987Z",
+        "updatedAt": "2026-08-28T05:31:25.183987Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099",
+        "startUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099/start",
+        "rowsUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099/rows",
+        "cancelUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099/cancel",
+        "retryUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/1ad46049-5432-45b1-a1dc-27b9f9f8e099/rescore"
+      }
+    },
+    {
+      "ordinal": 9,
+      "sourceOrder": 4,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.19 results_100_new.xlsx",
+      "sourceSha256": "28bb4464d664ba6a893b7d3bb5e1bd24962c3db0ad707454d2c3ed61a9f06238",
+      "sheetIndex": 0,
+      "sheetName": "results_100_new",
+      "effectiveDate": "2026-08-19",
+      "auditName": "Results-2026.08.19-100-new-results-100-new.audit.csv",
+      "expectedRows": 282,
+      "sourceCsvSha256": "c786c1d911b03b093402dc1c73b24bdb1adfb1490b1a988af506612ea1c569be",
+      "uploadedAt": "2026-08-28T05:31:25.2715646+00:00",
+      "runId": "8a05feef-b3c5-4afb-936b-b137d711c556",
+      "status": "UPLOADED",
+      "apiTotalRows": 282,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "8a05feef-b3c5-4afb-936b-b137d711c556",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "c786c1d911b03b093402dc1c73b24bdb1adfb1490b1a988af506612ea1c569be",
+        "sourceFilename": "Results-2026.08.19-100-new-results-100-new.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.253845Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 282,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Регулярная покупка базовой молочной продукции",
+              "push_text": "Привезём молоко, творог, масло и сметану",
+              "insight_description": "Пользователь стабильно включает в корзину молоко, творог, сливочное масло и сметану, заказывая их в 4 из 5 зафиксированных заказов. Это указывает на использование данных товаров как основы ежедневного рациона или частого приготовления пищи дома.",
+              "push_title": "Для утренней каши 🥛",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Соблюдает безлактозную диету",
+              "push_text": "Напитки без лактозы и подсластители уже в приложении",
+              "insight_description": "Пользователь целенаправленно и регулярно покупает специализированные продукты без лактозы и заменители сахара, что указывает на непереносимость лактозы или осознанный отказ от молочного сахара. Маркер встречается в трёх разных заказах на протяжении нескольких месяцев (сентябрь, октябрь).",
+              "push_title": "Альтернативы молоку 🥛",
+              "id": "5302693"
+            },
+            {
+              "insight_title": "Придерживается высокобелковой диеты или занимается фитнесом",
+              "push_text": "Яичный белок, творог и индейка для ваших тренировок",
+              "insight_description": "Пользователь регулярно покупает специфические продукты для белкового питания: пастеризованный яичный белок (встречается в 7 разных заказах), различные виды творога и зерненого творога, а также постное мясо (филе индейки, куриные грудки). Такой набор товаров характерен для людей, следящих за_macros или занимающихся спортом.",
+              "push_title": "Белковая подпитка",
+              "id": "677591722"
+            },
+            {
+              "insight_title": "Предпочтение готовых блюд и полуфабрикатов",
+              "push_text": "Блюда, которые нужно просто разогреть",
+              "insight_description": "Пользователь регулярно формирует корзину из готовых к употреблению блюд (шницели, котлеты, салаты, вареники) и базовых гарниров, что указывает на нехватку времени на готовку или предпочтение формата «разогрел и съел». Товары встречаются в разных заказах на протяжении всего периода наблюдений (с августа по июль).",
+              "push_title": "Ужин без плиты 🍽️",
+              "id": "1159589576"
+            },
+            {
+              "insight_title": "Предпочитает готовую еду и перекусы",
+              "push_text": "Повод взять сочную шаурму и бургеры",
+              "insight_description": "Пользователь регулярно заказывает готовые блюда (онигири, тортильи, чиабатты, круассаны с начинкой) и снеки вместо готовки. Это подтверждается наличием таких товаров в большинстве заказов на протяжении полугода, часто в дневное время.",
+              "push_title": "Обед без плиты 🍔",
+              "id": "680265746"
+            },
+            {
+              "insight_title": "Высокая тяга к сладким снекам и десертам",
+              "push_text": "Круассаны, мороженое и мармелад уже ждут вас 🍩",
+              "insight_description": "Пользователь стабильно формирует корзину из сладостей и снеков: во всех 4 заказах присутствуют круассаны, мороженое, мармелад или чипсы, часто в сочетании с другими десертами. Это указывает на осознанное предпочтение «комфортной» еды и сладких перекусов, а не на случайные покупки.",
+              "push_title": "Сладкий перекус",
+              "id": "679630529"
+            },
+            {
+              "insight_title": "Предпочитает простые продукты и снеки",
+              "push_text": "Чипсы и сухарики уже ждут вас 🥔",
+              "insight_description": "В топе категорий и повторяющихся товаров доминируют базовые продукты (батон, вареная колбаса, молоко) и снеки (чипсы Lay's, кола, сухарики, мармелад). Это указывает на рацион без кулинарных изысков, с частым потреблением готовых к употреблению закусок и газировки.",
+              "push_title": "Хруст закуски",
+              "id": "670003292"
+            },
+            {
+              "insight_title": "Любовь к сладостям и десертам",
+              "push_text": "Привезём мороженое, конфеты и выпечку 🍬",
+              "insight_description": "Пользователь регулярно покупает широкий ассортимент сладкого: мороженое, глазированные сырки, конфеты, пряники и сладкую выпечку встречаются в 5 из 6 заказов. Часто берет сразу несколько видов десертов в одном заказе, что указывает на высокий спрос на эту категорию.",
+              "push_title": "Сладкий момент",
+              "id": "531786267"
+            },
+            {
+              "insight_title": "Покупки базовых продуктов к столу",
+              "push_text": "Добавьте в заказ молоко, хлеб и чай",
+              "insight_description": "Несмотря на обилие сладкого, пользователь регулярно дополняет заказ продуктами для полноценного питания: молоко, хлеб, винегрет, чай. Это свидетельствует о том, что доставка используется для формирования основного рациона, а не только для покупки лакомств.",
+              "push_title": "Не только сладкое 🍞",
+              "id": "531786267"
+            },
+            {
+              "insight_title": "Предпочитает энергетики и снеки",
+              "push_text": "Привезём солёные снеки, попкорн и энергетики",
+              "insight_description": "Пользователь регулярно покупает энергетические напитки разных брендов и неочищенные семечки, что указывает на предпочтение таких перекусов или необходимость поддержания тонуса. Товары встречаются в разных заказах с интервалом в несколько месяцев.",
+              "push_title": "Время перекусить",
+              "id": "999836205"
+            },
+            {
+              "insight_title": "Покупает базовые продукты для дома",
+              "push_text": "Привезём ваш привычный набор снова",
+              "insight_description": "В корзине устойчиво присутствуют молоко, яйца и хлеб, что характерно для формирования базового продуктового запаса. Эти товары повторяются в разных заказах, включая самый свежий.",
+              "push_title": "Молоко, яйца, хлеб 🥛",
+              "id": "999836205"
+            },
+            {
+              "insight_title": "Выраженный сладкоежка с любовью к мороженому",
+              "push_text": "Мороженое и глазированные сырки ждут вас 🍦",
+              "insight_description": "Пользователь регулярно и очень часто покупает порционное мороженое и глазированные творожные сырки, включая их почти в каждый заказ на протяжении полугода. Это сформированная привычка ежедневного или почти ежедневного потребления сладкого десерта.",
+              "push_title": "Сладкая пауза",
+              "id": "679180084"
+            },
+            {
+              "insight_title": "Предпочитает готовые решения и снеки",
+              "push_text": "Чипсы Dr. Diesel, газировка и малина в шоколаде 🥔",
+              "insight_description": "В корзине часто встречаются чипсы одного бренда (Dr. Diesel) и газированные напитки (кола, дюшес), а также замороженные десерты (малина в шоколаде). Это указывает на любовь к быстрым перекусам и готовым вкусным продуктам, не требующим готовки.",
+              "push_title": "Хруст к столу",
+              "id": "679180084"
+            },
+            {
+              "insight_title": "Выраженная любовь к сладостям и мороженому",
+              "push_text": "Мороженое, шоколад и пирожные уже в приложении",
+              "insight_description": "Пользователь регулярно покупает мороженое, шоколад и пирожные почти в каждом заказе на протяжении года, что указывает на сформированную привычку ежедневного или частого потребления десертов. Товары этих категорий встречаются в 10 из 13 заказов, часто в качестве основной части корзины.",
+              "push_title": "Сладкое к чаю 🍦",
+              "id": "690808848"
+            },
+            {
+              "insight_title": "Периодические импульсивные заказы снеков",
+              "push_text": "Свежие чипсы и сухарики уже ждут вас",
+              "insight_description": "Часть заказов состоит всего из 1-2 позиций категорий «снеки» или «сладости», что может указывать на спонтанные покупки для немедленного потребления, однако четкой привязки к ночному времени нет.",
+              "push_title": "Хруст новинок 🥔",
+              "id": "690808848"
+            },
+            {
+              "insight_title": "Придерживается здорового питания с упором на белок",
+              "push_text": "Творог, кефир и филе индейки уже ждут вас",
+              "insight_description": "Пользователь регулярно покупает кисломолочные продукты (творог, сметана, кефир, тан) и диетическое мясо (филе индейки, куриная грудка), что указывает на осознанный подход к рациону, возможно, с целью контроля веса или занятий спортом. Эти категории встречаются в подавляющем большинстве заказов на протяжении всего периода.",
+              "push_title": "Заряд силы 🥩",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Периодически позволяет себе снеки и безалкогольное пиво",
+              "push_text": "Чипсы, сухарики и безалкогольное пиво для отдыха",
+              "insight_description": "Несмотря на основу рациона из полезных продуктов, пользователь эпизодически заказывает чипсы, сухарики, семечки и безалкогольное пиво, часто в вечернее время или отдельными небольшими заказами. Это может свидетельствовать о снятии стресса или расслаблении после работы.",
+              "push_title": "Время выдохнуть",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Высокая тяга к сладким перекусам",
+              "push_text": "Вафли, печенье и чебупицца",
+              "insight_description": "Пользователь часто совершает небольшие импульсивные заказы, состоящие исключительно из сладостей и снеков. Половина всех заказов (6 из 12) содержат всего 1-2 позиции, такие как печенье, шоколад, вафельные трубочки или чебупицца, что указывает на спонтанное желание съесть что-то вкусное.",
+              "push_title": "Время для вкусного 🍪",
+              "id": "1470154163"
+            },
+            {
+              "insight_title": "Любовь к мороженому разных видов",
+              "push_text": "Эскимо, стаканчики и большие брикеты уже в продаже",
+              "insight_description": "Мороженое является самым частым товаром в корзине, встречаясь в 5 из 12 заказов на протяжении полугода. Пользователь покупает как порционное мороженое (эскимо, стаканчики), так и семейные брикеты, экспериментируя с разными вкусами и брендами.",
+              "push_title": "Лёд тронулся 🍦",
+              "id": "1470154163"
+            },
+            {
+              "insight_title": "Спортивный образ жизни и контроль белка",
+              "push_text": "Протеины, гейнеры и продукты с высоким содержанием белка",
+              "insight_description": "Пользователь целенаправленно покупает специализированные высокобелковые и обезжиренные молочные продукты, что характерно для людей, следящих за фигурой или занимающихся спортом. Товары с пометкой 'High protein' и бренды спортивного питания (Exponenta, Hyper) встречаются в заказах на протяжении полугода.",
+              "push_title": "Белок без перерыва",
+              "id": "867917673"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 282,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.253845Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.253845Z",
+        "uploadedAt": "2026-08-28T05:31:25.253845Z",
+        "updatedAt": "2026-08-28T05:31:25.253845Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556",
+        "startUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556/start",
+        "rowsUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556/rows",
+        "cancelUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556/cancel",
+        "retryUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/8a05feef-b3c5-4afb-936b-b137d711c556/rescore"
+      }
+    },
+    {
+      "ordinal": 10,
+      "sourceOrder": 5,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.20 results_qwen_3_8.xlsx",
+      "sourceSha256": "065a044477dc869bac434f0321ebe42a7e22131e6cba474fbb9b0fa08d101ff4",
+      "sheetIndex": 0,
+      "sheetName": "results_qwen_3_8",
+      "effectiveDate": "2026-08-20",
+      "auditName": "Results-2026.08.20-qwen-3-8-results-qwen-3-8.audit.csv",
+      "expectedRows": 100,
+      "sourceCsvSha256": "3156190a38a2a30b0494ddf78e2ad01fe70371991ea712febbf7eb05bc64b182",
+      "uploadedAt": "2026-08-28T05:31:25.3374445+00:00",
+      "runId": "50a5090e-c616-4bd9-b3c1-6c21266f49d9",
+      "status": "UPLOADED",
+      "apiTotalRows": 100,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "50a5090e-c616-4bd9-b3c1-6c21266f49d9",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "3156190a38a2a30b0494ddf78e2ad01fe70371991ea712febbf7eb05bc64b182",
+        "sourceFilename": "Results-2026.08.20-qwen-3-8-results-qwen-3-8.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.316992Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 100,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Сладости — стабильная часть каждого заказа",
+              "push_text": "Печенье, шоколадные пирожные и мороженое",
+              "insight_description": "В каждом из трёх заказов (дек 2025, май 2026, авг 2026) пользователь добавляет 2-4 позиции сладкого: печенье, шоколадные пирожные, мороженое, булочки. Это единственный товарный сегмент, повторяющийся во всех заказах за 8 месяцев, хотя сама по себе частота покупок низкая (раз в 2-3 месяца).",
+              "push_title": "Ваш набор для чая 🍪",
+              "id": "1026565202"
+            },
+            {
+              "insight_title": "Опора на замороженные закусочные полуфабрикаты",
+              "push_text": "Добавили чебупели, хотстеры и чебупиццу",
+              "insight_description": "В 5 из 6 заказов за июль пользователь берёт замороженные закусочные продукты, преимущественно линейки «Горячая штучка» (Чебупели, Хотстеры, Чебупицца) и «Вязанка» — быстрый готовый перекус на вечер/ночь. Маркер повторяется в разных заказах 07.07, 16.07, 29.07 и 30.07, поэтому альтернативное объяснение (разовость) маловероятно; это устойчивый способ быстро закрыть приём пищи. Ассортимент разный (пельмешки, хотстеры, наггетсы, чебупицца), что говорит о готовом экспериментировать с новыми вкусами в этой категории.",
+              "push_title": "Новое в морозилке",
+              "id": "1798071204"
+            },
+            {
+              "insight_title": "Ориентация на деликатесы и свежие продукты",
+              "push_text": "Свежая форель, стейки и авокадо",
+              "insight_description": "В заказах регулярно присутствуют дорогие свежие деликатесы: слабосолёная форель, гуляш из говядины, свиной стейк Мираторг, авокадо, голубика. Это не разовая покупка, а устойчивый выбор в двух разных заказах (май и июль), что указывает на интерес к качественным белковым и свежим продуктам выше среднего уровня. Альтернативное объяснение (разовый подарок) маловероятно из-за повторяемости в разные месяцы.",
+              "push_title": "Белок для настроения 🐟",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Интерес к сезонным ягодам и фруктам",
+              "push_text": "Свежая голубика, черешня, грейпфрут и авокадо",
+              "insight_description": "В двух разных заказах (05.05 и 19.07) покупаются сезонные ягоды и фрукты: голубика, черешня (две позиции), грейпфрут, авокадо. Покупки разовые в каждом конкретном товаре, но сам паттерн «свежие ягоды/фрукты» повторяется в разных заказах. Сейчас конец августа — сезон черешни закрыт, но ягоды и фрукты в целом остаются актуальными.",
+              "push_title": "Сезон ягод",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Системное потребление готовых блюд из доставки",
+              "push_text": "Привезём салаты, пасту и курицу",
+              "insight_description": "В каждом из 70 заказов присутствует минимум одно готовое блюдо или полуготовый продукт для быстрого ужина/обеда: котлеты Red Box, паста Шоколадница, салаты Самокат, блины, чебуреки, стритфуд (байтсы, стрипсы Rostic's). Пользователь делегирует доставку приготовление еды, предпочитая курицу и пасту как основу.",
+              "push_title": "Делегируйте ужин нам",
+              "id": "673388245"
+            },
+            {
+              "insight_title": "Постоянная тяга к сладкому и шоколаду",
+              "push_text": "Шоколад, торты, пирожные и мороженое уже в продаже",
+              "insight_description": "Шоколад Snaq Fabriq Milky появляется в ~20 заказах — это почти 28% всех заказов. Помимо него, регулярно заказываются разнообразные десерты: пирожные, торты, мороженое, вафли, печенье. Сладкое добавляется практически к каждому основному заказу как «награда» к еде.",
+              "push_title": "Сладкое к чаю 🍫",
+              "id": "673388245"
+            },
+            {
+              "insight_title": "Любит необычные вкусы и азиатские закуски",
+              "push_text": "Новые чипсы и азиатские закуски с необычными вкусами 🌶️",
+              "insight_description": "На протяжении всего периода (сент. 2025 — авг. 2026) пользователь систематически выбирает продукты с нетривиальными вкусами и экзотикой: чипсы с ямсом и нори, морская капуста васаби, вьетнамская лапша Cung Dinh, рисовая лапша Бун Хо, кимпаб, шаверма, чипсы Lay's с лобстером и чили-лайм, кремовые соды Lapochka с личи-гранатом и лайм-шалфеем, моти-мороженое, арбузный бабл-гам сыр. Это устойчивый паттерн выбора, а не разовый эксперимент, — вероятно, ему стоит предлагать новинки и незнакомые вкусы, а не базовые хиты.",
+              "push_title": "Что-нибудь новенькое",
+              "id": "2669152"
+            },
+            {
+              "insight_title": "Регулярно ест чипсы и снеки",
+              "push_text": "Привезём чипсы, сухарики и снеки",
+              "insight_description": "Чипсы и снеки — самые частые категории в корзине: 11 заказов с газировкой, 10 с чипсами, 6 с другими чипсами, 9 с закусками. Конкретно хлебные чипсы Самокат с чесноком куплены в 3 разных заказах (сент. 2025, окт. 2025, нояб. 2025), Lay's в 4-5 заказах, гренки — в 3 заказах. Это основной сценарий потребления: быстрый перекус, часто в составе мелких заказов на 1-2 позиции.",
+              "push_title": "Хрустим с вами 🍟",
+              "id": "2669152"
+            },
+            {
+              "insight_title": "Домохозяйка с кошкой и собакой",
+              "push_text": "Корма для кошки и собаки",
+              "insight_description": "В трёх заказах за ноябрь 2025 пользователь покупает корма сразу для двух видов животных: влажный паштет Felix для кошек (две разные упаковки) и влажный корм Purina One для маленьких собак. Повторяемость в 3 заказах за 13 дней — прямой маркер регулярного содержания и кошек, и собак одновременно.",
+              "push_title": "Два хвоста 🐾",
+              "id": "72166372"
+            },
+            {
+              "insight_title": "Ранний утренний ритм ежедневных покупок",
+              "push_text": "Оставим заказ у двери 🚪",
+              "insight_description": "В июле–августе 2026 большинство заказов оформляется в 05:58–07:40 UTC (13 из 15 заказов за этот период), причём интервал между заказами составляет 1–2 дня. Это устойчивый утренний паттерн, характерный для человека, который заказывает продукты сразу после пробуждения, до выхода из дома.",
+              "push_title": "Утро уже началось",
+              "id": "72166372"
+            },
+            {
+              "insight_title": "Основной сценарий — готовая еда на обед/ужин",
+              "push_text": "Привезём лапшу, блины и солянку, просто разогрейте",
+              "insight_description": "Все три заказа (апрель и август 2026) целиком состоят из готовых блюд и полуготовки: салаты Оливье, лапша соба с курицей, лазанья, рамен, сытные блины, солянка, пельмени. Человек системно выбирает готовую еду на 1-2 приёма пищи, а не продукты для самостоятельной готовки (единственный сырой товар — репчатый лук). Альтернативное объяснение маловероятно: ни один заказ не сводится к перекусу, в каждом есть полноценные горячие блюда. Это устойчивый паттерн по 3 разным датам, а не разовая покупка.",
+              "push_title": "Ужин без готовки",
+              "id": "550764208"
+            },
+            {
+              "insight_title": "Сытная еда дополняется снеками и напитками",
+              "push_text": "Снеки, напиток и леденцы к готовому блюду 🍿",
+              "insight_description": "К готовым блюдам пользователь добавляет солёные снеки и напитки в одном заказе: кукурузные снеки Cheetos, творог, питьевая вода, напиток Самокат с кокосовым желе и леденцы. Это единый сценарий «еда + закуска + питьё» в одной корзине, а не разрозненные сладости. Сигнал присутствует в одном заказе, поэтому уверенность средняя.",
+              "push_title": "Вечерний сет",
+              "id": "550764208"
+            },
+            {
+              "insight_title": "Владелец взрослой кошки",
+              "push_text": "Подобрали средства для ухода за шерстью",
+              "insight_description": "Пользователь стабильно закладывает влажные корма для взрослых кошек в разные заказы на протяжении всей истории (с апреля по август), причём из нескольких разных брендов (Crave, Bowl Wow, Actitail, Nature's Table, AlphaPet) и с разными вкусами. Дополнительно в корзине появляются товары, не связанные с питанием: пелёнки для животных (август) и щётка-скребок для удаления шерсти и катышков (май), что исключает объяснение кормов как разовой покупки или подарка.",
+              "push_title": "Шерсть везде",
+              "id": "542815833"
+            },
+            {
+              "insight_title": "Ориентация на фитнес и сбалансированное питание",
+              "push_text": "Батончики, творог и мюсли уже в продаже",
+              "insight_description": "В заказах регулярно (на протяжении апреля–августа) встречаются товары из нескольких подкатегорий здорового питания, что указывает на устойчивую привычку, а не разовый эксперимент: протеиновые снеки и десерты (батончики FitnesShock, печенье Snaq Fabriq, чипсы Bombbar, сыры Exponenta Fitness Cheese, пудинг Hyper High protein), безлактозный творог и безсахарные мюсли Bionova. Сигналы разнонаправлены по категориям, но все указывают на один сценарий — контроль рациона и белка.",
+              "push_title": "План на белок 🥛",
+              "id": "542815833"
+            },
+            {
+              "insight_title": "Любитель корейских салатов",
+              "push_text": "Салаты с грибами шиитаке и их чёрными собратьями",
+              "insight_description": "Корейские салаты бренда «Кореана» заказаны в двух разных заказах с разницей почти в 9 месяцев — в октябре 2025 (грибы шиитаке) и в июле 2026 (чёрные грибы). Это единственный товар, повторяющийся в истории, и он не объясняется разовой акцией или подарком, что указывает на устойчивый вкус к этнической/корейской кухне.",
+              "push_title": "Корейская классика 🥬",
+              "id": "1024533345"
+            },
+            {
+              "insight_title": "Обед навынос вместо готовки",
+              "push_text": "Котлеты с пюре, кесадилья или роллы",
+              "insight_description": "Все три заказа — исключительно готовые блюда навынос из сетевых кухонь (котлеты с пюре, кесадилья, роллы, блины, лапша удон, голубцы), без ингредиентов для самостоятельной готовки. Это согласованная картина во всех заказах, но интервалы между ними больше 8 месяцев, поэтому это скорее эпизодический формат питания, чем сформированная регулярная привычка.",
+              "push_title": "Обед без готовки",
+              "id": "1024533345"
+            },
+            {
+              "insight_title": "Повышенный интерес к сладкому и десертам",
+              "push_text": "Уже в приложении шоколад, конфеты и десерты",
+              "insight_description": "Сладости и десертные продукты присутствуют в 3 из 5 заказов: протеиновые конфеты с малиновой начинкой (июль), карамельные конфеты и пломбир (июнь), творожные десерты Даниссимо и Чудо Творожок (май). Это устойчивый поведенческий паттерн, а не разовая покупка. Конкретно протеиновая конфета — косвенный, единичный сигнал интереса к фитнес/белковым продуктам, поэтому он не поднимает уверенность и не делает его отдельным инсайтом.",
+              "push_title": "Сладкое настроение 🍫",
+              "id": "909611076"
+            },
+            {
+              "insight_title": "Предпочтение необычных и «экзотических» вкусов",
+              "push_text": "Йогурт с лимоном и десерт экзотик микс",
+              "insight_description": "В нескольких заказах фигурируют продукты с нестандартной подачей и вкусами: йогурт Epica Crispy с лимоном и белым шоколадом, быстрозамороженный драгонфрут на палочке (июнь), творожный десерт «экзотик микс» (май). Это указует на интерес к новому и необычному, а не к базовому ассортименту.",
+              "push_title": "Скучное в прошлом",
+              "id": "909611076"
+            },
+            {
+              "insight_title": "Домашняя готовка на одного-двух человек",
+              "push_text": "Батон, яйца и молоко для базового меню",
+              "insight_description": "Ядро корзины — базовые продукты для повседневных домашних завтраков и обедов: нарезной батон (13 заказов за 10 месяцев), варёная докторская колбаса (Вязанка/Бородина, 10 позиций), куриное филе (3 заказа), яйца, молоко, сахар, лук, картофель, капуста, морковь. Размер порций — 1 упаковка батона, 400 г колбасы, 834-900 г филе, 10 яиц — указывает на питание 1-2 человек. Покупки идут стабильно с сентября 2025 по август 2026 без длинных перерывов.",
+              "push_title": "Скидка 15% на завтрак",
+              "id": "670003292"
+            },
+            {
+              "insight_title": "Регулярное «довешивание» сладостей к заказу",
+              "push_text": "Посмотрите, что появилось",
+              "insight_description": "Сладости и снеки добавляются к основной продуктовой корзине почти каждый раз: шоколадные батончики Twix (5 заказов), M&M's (3 заказа), мармелад (5 заказов), Kinder (3 заказа), плюс чипсы Lay's (7 заказов) и сухарики/гренки (5 заказов). Это не разовые импульсивные заказы, а устойчивая привычка добавлять 1-2 сладкие позиции к основному заказу — чек в среднем не превышает 1000-1500 руб., что говорит о рациональном, но «сладком» потреблении.",
+              "push_title": "Сладкие новинки 🍫",
+              "id": "670003292"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 100,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.316992Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.316992Z",
+        "uploadedAt": "2026-08-28T05:31:25.316992Z",
+        "updatedAt": "2026-08-28T05:31:25.316992Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9",
+        "startUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9/start",
+        "rowsUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9/rows",
+        "cancelUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9/cancel",
+        "retryUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/50a5090e-c616-4bd9-b3c1-6c21266f49d9/rescore"
+      }
+    },
+    {
+      "ordinal": 11,
+      "sourceOrder": 7,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.21 results_qwen_3_8_new.xlsx",
+      "sourceSha256": "0f1e0de885c3089d322c9f967c8f3502290cd58d300d0b3dce6415c0a83ab58e",
+      "sheetIndex": 0,
+      "sheetName": "results_qwen",
+      "effectiveDate": "2026-08-21",
+      "auditName": "Results-2026.08.21-qwen-3-8-new-results-qwen.audit.csv",
+      "expectedRows": 358,
+      "sourceCsvSha256": "cbd488fc40db1dd95939ed941c898dedccbea71b18829beb07418c33e9333877",
+      "uploadedAt": "2026-08-28T05:31:25.4165793+00:00",
+      "runId": "38d2180d-060a-474f-9638-ad0c8d7c1923",
+      "status": "UPLOADED",
+      "apiTotalRows": 358,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "38d2180d-060a-474f-9638-ad0c8d7c1923",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "cbd488fc40db1dd95939ed941c898dedccbea71b18829beb07418c33e9333877",
+        "sourceFilename": "Results-2026.08.21-qwen-3-8-new-results-qwen.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.394569Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 358,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Эпизодические заказы готовой еды",
+              "push_text": "Привезём супы, салаты и закуски, их просто разогрейте",
+              "insight_description": "В двух из трёх заказов (апрель и август 2026) пользователь собирает корзину из готовых блюд: супы, салаты и горячие закуски на один приём пищи. Покупки редкие (один в апреле, два в августе с разницей в 4 дня), регулярной привычки не видно — это скорее ситуативный сценарий, когда человек решает не готовить.",
+              "push_title": "Сегодня не варим",
+              "id": "550764208"
+            },
+            {
+              "insight_title": "Свежие ягоды и фрукты",
+              "push_text": "Свежие фрукты и черника уже в приложении 🍓",
+              "insight_description": "В 2 из 3 заказов пользователь добавляет свежие ягоды и фрукты: в июльском — сразу два вида ягод, в майском — ягода и цитрусовый. Сигнал в одну сторону, но основан всего на двух заказах, поэтому устойчивой привычкой пока не является.",
+              "push_title": "Сезон ягод",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Качественные мясные и рыбные продукты",
+              "push_text": "Филе, стейки и креветки в корзине",
+              "insight_description": "В двух разных заказах (май и июль) пользователь берёт мясные и рыбные продукты повышенного качества: стейки, мелкокусковую говядину и слабосолёную рыбу. Направленность на домашнюю готовку из деликатесных белковых продуктов видна в двух заказах, но без частоты.",
+              "push_title": "Белок для ужина",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Быстрые замороженные полуфабрикаты на ужин",
+              "push_text": "Разогрейте наггетсы, котлеты и блинчики",
+              "insight_description": "В 4 из 6 заказов за 24 дня (с 7 по 30 июля) присутствует категория замороженных закусок — это единственный товарный сегмент, повторяющийся устойчиво почти в каждом заказе. Интервал между заказами с этой категорией — примерно раз в несколько дней, что указывает на регулярное использование как быстрого варианта готового блюда.",
+              "push_title": "Быстрый ужин 🍗",
+              "id": "1798071204"
+            },
+            {
+              "insight_title": "Нектар как привычное питьё к еде",
+              "push_text": "Снова привезём ваш привычный напиток",
+              "insight_description": "Один и тот же томатный нектар в формате более 0,5 л встречается в 2 разных заказах (7 и 16 июля) с интервалом около недели. Это единственный напиток-напиток, повторяющийся в разных датах, а не в одной покупке.",
+              "push_title": "Томатный нектар 🍅",
+              "id": "1798071204"
+            },
+            {
+              "insight_title": "Любитель азиатской кухни",
+              "push_text": "Закажите лапшу и другие блюда Восточной кухни",
+              "insight_description": "Корейские салаты — единственная товарная группа, повторяющаяся в двух разных заказах (31.10.2025 и 22.07.2026), а в заказе от 31.10.2026 добавляется и блюдо из категории азиатской лапши. Покупки редкие (3 заказа за ~9 месяцев), поэтому это устойчивое вкусовое предпочтение, а не сформированная регулярная привычка.",
+              "push_title": "Корейские салаты 🌶️",
+              "id": "1024533345"
+            },
+            {
+              "insight_title": "Заказывает готовую еду на обед",
+              "push_text": "Привезём салаты, супы и снеки для обеда",
+              "insight_description": "Все три заказа (31.10.2025, 14.07.2026, 22.07.2026) оформляются утром по местному времени и состоят из порционных готовых блюд и снеков на один приём пищи, без ингредиентов для готовки дома. Покупки эпизодические, периодичность не сформирована.",
+              "push_title": "Ланч из одной коробки",
+              "id": "1024533345"
+            },
+            {
+              "insight_title": "Регулярные творожные продукты и десерты",
+              "push_text": "Творожки, глазированные сырки и десерты 🥣",
+              "insight_description": "В 7-8 из 10 заказов за период с октября 2025 по июль 2026 присутствуют молочные творожные продукты: творожки, мягкий творог, глазированные сырки и десертные творожки. Часть позиций — обезжиренные и низкожирные, что указывает на внимание к жирности. Это основной устойчивый товарный сегмент корзины.",
+              "push_title": "Молочный десерт",
+              "id": "72965358"
+            },
+            {
+              "insight_title": "Солёные снеки и порционное мороженое",
+              "push_text": "Снеки и порционное мороженое к вечернему перекусу",
+              "insight_description": "В 4-5 разных заказах (январь, март, май, июль 2026) пользователь добавляет картофельные и кукурузные снеки, а также порционное мороженое. Мороженое покупается и в январе, и в июле, то есть вне летнего сезона, что говорит о стабильном, а не сезонном интересе к сладким порционным десертам.",
+              "push_title": "Пульт и плед 📺",
+              "id": "72965358"
+            },
+            {
+              "insight_title": "Зависимость от пельменной продукции как готового обеда",
+              "push_text": "Вареники — тоже вариант на готовый обед",
+              "insight_description": "Пельменная продукция (вареники и пельмени) присутствует в 3 из 5 заказов, оформленных в апреле и августе 2026 года. Покупки разовые по вердикту агрегата, интервал между ними — от 1 до 3 месяцев, что не образует устойчивой привычки, но указывает, что пользователь периодически выбирает пельменную продукцию как основной готовый приём пищи.",
+              "push_title": "Пельмени на ужин 🥟",
+              "id": "19705566"
+            },
+            {
+              "insight_title": "Стандартный базовый продуктовый заказ",
+              "push_text": "Привезём сливочное масло и молоко",
+              "insight_description": "В 4 из 5 заказов присутствуют базовые категории: яйца, сливочное масло, молочная продукция и/или сыры. Заказы небольшие по составу (3-10 позиций), что характерно для точечного докупания нужного, а не полного недельного запаса. Паттерн не регулярный (интервалы 1-3 месяца), но структура корзины стабильна.",
+              "push_title": "Яйца и сыр 🥚",
+              "id": "19705566"
+            },
+            {
+              "insight_title": "Порционное мороженое как летний перекус",
+              "push_text": "Порционное мороженое с пломбиром и фисташкой в приложении",
+              "insight_description": "Порционное мороженое — единственная категория, повторяющаяся в 4 разных заказах за короткий период (13–25 июля 2026, в среднем чуть чаще раза в 4 дня). Это устойчивый летний паттерн в свежих заказах, хотя по вердикту агрегатов товар помечен как эпизодический за всю историю.",
+              "push_title": "Летний перекус 🍦",
+              "id": "549018535"
+            },
+            {
+              "insight_title": "Заготовки для приготовления куриного ужина",
+              "push_text": "Привезём голень, филе грудки и овощи для готовки",
+              "insight_description": "В двух разных заказах июля 2026 пользователь берёт охлаждённую курятину — голень и мелкокусковое филе грудки, во втором заказе в связке с овощами. Сигнал повторяется в 2 заказах, но интервал и дальнейшая история не позволяют считать это сформированной привычкой.",
+              "push_title": "Куриный ужин 🍗",
+              "id": "549018535"
+            },
+            {
+              "insight_title": "Любитель сладкой выпечки и печений",
+              "push_text": "Вафли, печенье и другие десерты",
+              "insight_description": "Во всех трёх заказах за 8,5 месяцев присутствует хотя бы одна позиция из категории сладкой выпечки или печений: в каждом заказе это 2–4 позиции. Сладкое — единственная товарная группа, повторяющаяся во всех покупках, хотя конкретные позиции различаются и не являются регулярными.",
+              "push_title": "Сладкий повод",
+              "id": "1026565202"
+            },
+            {
+              "insight_title": "Повседневные молочные продукты в корзине",
+              "push_text": "Привезём творог, кефир и сливки 🥛",
+              "insight_description": "В каждом из трёх заказов есть хотя бы одна позиция из категории молочных продуктов: творог и кефир в мае, питьевой йогурт и сливки в августе, молочные коктейли и обычное молоко в мае. Покупки редкие (раз в 3–4 месяца), но молочная категория устойчиво присутствует в каждой корзине.",
+              "push_title": "Домашняя молочка",
+              "id": "1026565202"
+            },
+            {
+              "insight_title": "Осознанный лёгкий рацион",
+              "push_text": "Хлеб, хлебцы и микс зелени в продаже",
+              "insight_description": "Пользователь систематически берёт цельнозерновой хлеб, хлебцы и микс зелени — эти категории повторяются в 5 заказах на разных датах с сентября 2025 по август 2026. Это устойчивая привычка к лёгкому и цельнозерновому питанию, а не разовый эксперимент.",
+              "push_title": "Цельнозерновое меню 🌿",
+              "id": "688949702"
+            },
+            {
+              "insight_title": "Домашняя готовка с полуфабрикатами",
+              "push_text": "Салаты, котлеты и блины — всё почти готово",
+              "insight_description": "В 5 заказах с ноября 2025 по август 2026 пользователь комбинирует замороженные полуфабрикатные блюда, копчёности и сыры — признак регулярной готовки дома из готовых компонентов. Замороженные блины берутся дважды, а разные виды сыров и копчёностей встречаются в трёх заказах.",
+              "push_title": "Блинчики на плите 🥞",
+              "id": "688949702"
+            },
+            {
+              "insight_title": "Питьевая вода в каждом заказе",
+              "push_text": "Доставляем негазированную воду от 1,5 л",
+              "insight_description": "Негазированная питьевая вода присутствует во всех 5 заказах за последние 3,5 месяца: трижды — крупная бутылка от 3 л, дважды — формат 1,5–1,75 л. Это единственный товарный сегмент, повторяющийся во всех заказах, что указывает на устойчивую потребность в доставке воды в крупном формате.",
+              "push_title": "Вода снова на месте",
+              "id": "909611076"
+            },
+            {
+              "insight_title": "Молочные продукты как основа перекуса",
+              "push_text": "Привезём творог и йогурт к завтраку, если захочется 🥛",
+              "insight_description": "В трёх заказах из пяти (май, июнь 2026) пользователь добавляет позиции из молочных категорий — творог, творожки, йогурт, молоко, сливки — в комбинации с другими продуктами. Это указывает на использование молочных продуктов как быстрого сытного перекуса или компонента завтрака, хотя покупки распределены эпизодически, а не строго регулярно.",
+              "push_title": "Быстрый перекус",
+              "id": "909611076"
+            },
+            {
+              "insight_title": "Постоянный выбор газированных напитков большого объёма",
+              "push_text": "Собираем каталог газировки 1,5–2 л и без сахара",
+              "insight_description": "В 4 из 11 заказов за 11 месяцев пользователь добавляет сильногазированные напитки форматом 1,5–2 л, включая варианты без сахара. Это самая повторяющаяся товарная группа в истории, хотя заказы разрозненные.",
+              "push_title": "Где-то там шипит 🥤",
+              "id": "1188492590"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 358,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.394569Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.394569Z",
+        "uploadedAt": "2026-08-28T05:31:25.394569Z",
+        "updatedAt": "2026-08-28T05:31:25.394569Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923",
+        "startUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923/start",
+        "rowsUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923/rows",
+        "cancelUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923/cancel",
+        "retryUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/38d2180d-060a-474f-9638-ad0c8d7c1923/rescore"
+      }
+    },
+    {
+      "ordinal": 12,
+      "sourceOrder": 10,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.24 Push Сбер 15-31.07.xlsx",
+      "sourceSha256": "2419ff2508088eeefcc264a937bde1b928d879e0b0fb8074b7ddfdab519d8a76",
+      "sheetIndex": 0,
+      "sheetName": "24.08",
+      "effectiveDate": "2026-08-24",
+      "auditName": "Push-Sber-2026.08.24-24.08.audit.csv",
+      "expectedRows": 72,
+      "sourceCsvSha256": "62bae23787fff9027b755c0ccf6732ecd95a5f78fd538e647d8342797e6c22b8",
+      "uploadedAt": "2026-08-28T05:31:25.4893099+00:00",
+      "runId": "328c56ec-e901-44d1-b4b1-4241a05335a3",
+      "status": "UPLOADED",
+      "apiTotalRows": 72,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "328c56ec-e901-44d1-b4b1-4241a05335a3",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "62bae23787fff9027b755c0ccf6732ecd95a5f78fd538e647d8342797e6c22b8",
+        "sourceFilename": "Push-Sber-2026.08.24-24.08.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.465901Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 72,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Редкие заказы базовых продуктов",
+              "push_text": "Закажите минералку, молоко и сахар",
+              "insight_description": "За восемь месяцев 9 заказов с интервалом в 2-3 месяца, устойчивой регулярности нет. В большинстве заказов повторяются базовые категории: минеральная вода, цельное молоко и сахар — это ядро продуктовой корзины, хотя по отдельным позициям они помечены как эпизодические.",
+              "push_title": "Доброе утро ☀️",
+              "id": "1452429552"
+            },
+            {
+              "insight_title": "Повышенное внимание к свежим и качественным продуктам",
+              "push_text": "Привезём охлаждённое мясо и птицу",
+              "insight_description": "В 3 заказах за май–июль 2026 пользователь выбирает позиции из среднего и повышенного ценового сегмента: охлаждённое мясо и рыба, свежая ягода, свежий сыр, творог. Это единственное устойчивое наблюдение по всем трём заказам, хотя сами покупки редкие (интервалы 6 дней и 2 месяца).",
+              "push_title": "Для вечернего ужина",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Быстрые сытные перекусы и лёгкие ужины",
+              "push_text": "Привезём хлеб и плавленый сыр для ужина",
+              "insight_description": "В обоих заказах за 4 дня (13 и 17 июля 2026) пользователь берёт готовые к употреблению или быстроприготовимые блюда: в одном заказе — охлаждённую выпечку и замороженные снеки, в другом — плавленый сыр в нарезке и хлеб. Общая потребность — быстрый сытный приём пищи без готовки.",
+              "push_title": "Ленивый вечер 🛋",
+              "id": "912654212"
+            },
+            {
+              "insight_title": "Закуски на основе хлеба и сыра",
+              "push_text": "Хлеб, сыр и овощи для вашей быстрой закуски",
+              "insight_description": "В заказе 13 июля 2026 в одной корзине куплены хлеб (чиабатта) и плавленый сыр в нарезке — типичный набор для быстрого бутерброда. В заказе 17 июля рядом с готовой выпечкой также есть свежие огурцы и томаты, что указывает на устойчивый интерес к лёгким сырным/овощным закускам. Сигнал ограничен двумя заказами, поэтому уверенность средняя.",
+              "push_title": "Бутерброд мечты 🥪",
+              "id": "912654212"
+            },
+            {
+              "insight_title": "Базовые молочные продукты в каждом заказе",
+              "push_text": "Масло и молоко к завтраку",
+              "insight_description": "В 4 из 5 заказов пользователь заказывает сливочное масло, а в 3 из 5 — пастеризованное молоко, включая два разных вида масла и два разных вида молока. Это самый устойчивый товарный паттерн за период с декабря 2025 по август 2026, хотя сами заказы редкие.",
+              "push_title": "Утро на столе",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Один и тот же газированный напиток",
+              "push_text": "Привезём двухлитровую газировку",
+              "insight_description": "В 3 из 5 заказов (декабрь 2025, апрель 2026, август 2026) пользователь заказывает одну и ту же безалкогольную газированную сокосодержащую позицию объёмом 2 л, от 1 до 2 бутылок за раз. Это единственная повторяющаяся позиция в категории напитков; по агрегату она помечена как эпизодическая, а не регулярная.",
+              "push_title": "Время прохлады",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Редкие эпизодические заказы базовой корзины",
+              "push_text": "Собрать базовый набор: молоко, хлеб, яйца",
+              "insight_description": "За девять месяцев истории оформлено лишь 5 заказов (декабрь 2025, март 2026, два заказа 26 апреля 2026, август 2026), интервалы между ними — 2-4 месяца, поэтому устойчивой регулярности или привычки не прослеживается. Ни один из заказов не состоял из 1-2 позиций: это полноценные небольшие корзины из 3-6 продуктов.",
+              "push_title": "Всё нужное",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Любит азиатские и готовые блюда",
+              "push_text": "Лапша, вок и роллы для быстрого ужина",
+              "insight_description": "В трёх из пяти заказов в августе 2025 — апреле 2026 пользователь заказывает азиатские или готовые блюда для быстрого обеда/ужина, а не готовит всё с нуля. Сигнал устойчивый, хотя и с редкими интервалами, без признаков регулярной привычки.",
+              "push_title": "Найден и готов 🔍",
+              "id": "8100087"
+            },
+            {
+              "insight_title": "Готовит дома из свежих продуктов",
+              "push_text": "Мясо птицы и овощи для домашней готовки",
+              "insight_description": "В двух заказах (август и сентябрь 2025) покупатель собирает базовый набор для домашней готовки: свежее мясо птицы, овощи и продукты длительного хранения. Показывает самостоятельное приготовление еды, а не только заказ готовых блюд.",
+              "push_title": "Лёгкий ужин",
+              "id": "8100087"
+            },
+            {
+              "insight_title": "Зависимость от готовых и полуфабрикатов",
+              "push_text": "Привезём пельмени и вареники для готового ужина",
+              "insight_description": "В 3 из 5 заказов за апрель–август 2026 пользователь выбирает готовые и полуготовые блюда, прежде всего пельменную продукцию, как основу рациона. Это самый устойчивый товарный сегмент в истории, повторяющийся в разных датах.",
+              "push_title": "Ленивый вечер 🍜",
+              "id": "19705566"
+            },
+            {
+              "insight_title": "Базовые продукты для готовки дома",
+              "push_text": "Яйца и сливочное масло — базовые продукты на кухню",
+              "insight_description": "В 3 заказах за апрель–август 2026 пользователь покупает яйца первой категории, а в 3 заказах — сливочное масло, т.е. регулярно добавляет базовые ингредиенты для домашней готовки. Покупки разнесены примерно на месяц, но в целом редкие, поэтому устойчивую привычку считать нельзя.",
+              "push_title": "Ваша кулинарная база 🥘",
+              "id": "19705566"
+            },
+            {
+              "insight_title": "Сладкие десерты как регулярная часть заказов",
+              "push_text": "Привезём печенье, глазированные сырки и пудинги",
+              "insight_description": "В 4 из 7 заказов за ~10 месяцев (ноябрь 2025 – июль 2026) пользователь добавляет 1–2 позиции из категорий сладостей и десертных молочных продуктов, причём в разных заказах это разные виды (печенья, глазированные сырки, пудинги, творожные десерты). Это единственный товарный сегмент, который появляется в большинстве заказов, хотя покупки в целом редкие.",
+              "push_title": "Спокойный перерыв ☕",
+              "id": "2977084"
+            },
+            {
+              "insight_title": "Предпочтение нежирного мяса — индейка и курица",
+              "push_text": "Стейки и филе из индейки и курицы для простого ужина",
+              "insight_description": "В 3 разных заказах (февраль, март и июль 2026) пользователь выбирает белое мясо: стейк и сосиски из индейки, а также филе грудки цыплёнка. Покупки разовые по периодичности, но направленность на диетическое мясо устойчивая. В одном заказе также была свиная лопатка, так что мясные закуски в целом присутствуют.",
+              "push_title": "Лёгкая тарелка",
+              "id": "2977084"
+            },
+            {
+              "insight_title": "Редкие базовые продуктовые корзины",
+              "push_text": "Соберём корзину: багет, лук, картофель и молоко",
+              "insight_description": "Покупки редкие: 7 заказов за ~10 месяцев с интервалом от 3 недель до ~4 месяцев, и все они — полноценные корзины из 4–10 позиций (заказов из 1–2 позиций нет). В большинстве заказов повторяются базовые продукты — багеты, репчатый лук, картофель, молоко, — что говорит о самостоятельном сборе продуктовой корзины, хотя формально позиции по агрегатам классифицируются как разовые.",
+              "push_title": "Домашний уют 🏠",
+              "id": "2977084"
+            },
+            {
+              "insight_title": "Предпочтение нежирного птичьего мяса",
+              "push_text": "Нежирная птица и нарезка для простых блюд",
+              "insight_description": "Пользователь устойчиво выбирает нежирные виды мяса, прежде всего птицу, в разных заказах на протяжении примерно года. Птичье мясо встречается и в свежем виде, и в нарезке для готовых блюд, что указывает на устойчивое предпочтение лёгкого протеина, а не разовую покупку. Это повторяющийся паттерн, а не единичный выбор.",
+              "push_title": "Лёгкий выбор",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Лёгкие и обезжиренные молочные продукты",
+              "push_text": "Лёгкий творог, кефир и йогурты",
+              "insight_description": "В большинстве заказов пользователь берёт обезжиренные или низкожирные молочные продукты: тан с минимальной жирностью, кефир и йогурты с низкой жирностью, творог 5%. Такие позиции появляются в десятках заказов в разных датах, что показывает устойчивый выбор лёгкого молочного, а не точечную покупку. Это отдельная смысловая группа — повседневный лёгкий рацион.",
+              "push_title": "Лето на тарелке",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Регулярная покупка базовых продуктов для дома",
+              "push_text": "Привезём молоко, яйца и сыр для домашнего завтрака",
+              "insight_description": "Ядро каждой корзины составляют базовые продукты повседневного потребления: молоко, творог, сметана, сыр, хлеб, овощи и зелень, яйца. Эти категории повторяются из заказа в заказ на протяжении примерно года с частотой несколько раз в месяц, что говорит о том, что сервис доставки используется как основной канал пополнения домашней продуктовой корзины, а не для разовых или снековых покупок.",
+              "push_title": "Собрать на утро 🥛",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Домашняя кулинария и готовка с нуля",
+              "push_text": "Готовим вместе из простых продуктов",
+              "insight_description": "Состав заказов указывает на самостоятельную готовку: пользователь регулярно берёт сырые ингредиенты для блюд — овощи (лук, морковь, картофель, свёкла), муку, растительные и сливочные масла, а также замороженное тесто и пельмени как ускоритель готовки. Наличие муки, крахмала и слоёного теста в разных заказах подтверждает, что часть блюд готовится дома, а не покупается готовой.",
+              "push_title": "Кухня в паре",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Постоянная базовая корзина продуктов",
+              "push_text": "Негазированная в крупной упаковке — как обычно",
+              "insight_description": "В каждом из 19 заказов за 11 месяцев присутствует негазированная вода в крупной упаковке; пастеризованное молоко встречается в 13 заказах, творог в 11, яйца в 5. Покупки идут с регулярностью примерно раз в 1–2 недели с конца сентября 2025 по середину августа 2026, что говорит о сформированной привычке докупать базовые продукты в сервисе доставки.",
+              "push_title": "Вода снова кончилась",
+              "id": "670175245"
+            },
+            {
+              "insight_title": "Склонность к лёгкому рациону",
+              "push_text": "Творог, молоко, хлеб и индейка — без лишнего жира",
+              "insight_description": "Повторяются маркеры сниженного жирного рациона: обезжиренный творог и творог 5%, молоко 1%, мультизлаковый диетический хлеб, грудка индейки, растительное молоко, ягодный морс. Эти категории встречаются в разных заказах с апреля по август 2026, а не только в одном, поэтому альтернативное объяснение (разовая покупка) маловероятно.",
+              "push_title": "Баланс на тарелке",
+              "id": "670175245"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 72,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.465901Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.465901Z",
+        "uploadedAt": "2026-08-28T05:31:25.465901Z",
+        "updatedAt": "2026-08-28T05:31:25.465901Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3",
+        "startUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3/start",
+        "rowsUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3/rows",
+        "cancelUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3/cancel",
+        "retryUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/328c56ec-e901-44d1-b4b1-4241a05335a3/rescore"
+      }
+    },
+    {
+      "ordinal": 13,
+      "sourceOrder": 11,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.25 results_reasoning_on.xlsx",
+      "sourceSha256": "21832ffc651f42afff4d8f030822c5c4c75674741fd4b222e20cdb44bceff815",
+      "sheetIndex": 0,
+      "sheetName": "results_reasoning_on",
+      "effectiveDate": "2026-08-25",
+      "auditName": "Results-2026.08.25-reasoning-on-results-reasoning-on.audit.csv",
+      "expectedRows": 49,
+      "sourceCsvSha256": "93c1d374218297a4d2aff0a69dd2fb41419078ccfdaeb8c30557d211fe7158e4",
+      "uploadedAt": "2026-08-28T05:31:25.5591732+00:00",
+      "runId": "f02b0324-4955-4a45-8071-e267b34173b1",
+      "status": "UPLOADED",
+      "apiTotalRows": 49,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "f02b0324-4955-4a45-8071-e267b34173b1",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "93c1d374218297a4d2aff0a69dd2fb41419078ccfdaeb8c30557d211fe7158e4",
+        "sourceFilename": "Results-2026.08.25-reasoning-on-results-reasoning-on.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.538162Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 49,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Устойчиво выбирает газированную минеральную воду",
+              "push_text": "Освежаемся газированной минералкой",
+              "insight_description": "Газированная минеральная вода встречается в 5 заказах на 5 разных датах за период с марта по август 2026 года — это наиболее устойчивая товарная привязка в истории, повторяющаяся чаще остальных позиций.",
+              "push_title": "Прохладный глоток 🧊",
+              "id": "1452429552"
+            },
+            {
+              "insight_title": "Повторяются покупки продуктов для повседневного питания",
+              "push_text": "Пополняем её привычными продуктами",
+              "insight_description": "Пользователь регулярно берёт базовые продукты для дома: цельное молоко встречается в 4 заказах за 8 месяцев, сахар — в 3 заказах; интервалы между покупками составляют 1,5–3 месяца, поэтому это не сформированная привычка, а повторяющаяся потребность в базовых продуктах. Оба товара — одна широкая группа продуктов для повседневного питания.",
+              "push_title": "Домашняя полка",
+              "id": "1452429552"
+            },
+            {
+              "insight_title": "Часто выбирает молочные продукты",
+              "push_text": "Привезём молочные продукты и яйца",
+              "insight_description": "В 4 из 5 заказов за период с декабря 2025 по август 2026 присутствуют сливочное масло, пастеризованное молоко и традиционный творог, причём творог встречается в 3 заказах, а масло — в 4. Заказы редкие (с интервалом более 1,5 месяца, все позиции помечены «разово»), поэтому паттерн описывается как устойчивое предпочтение молочных категорий в составе каждой корзины, а не как сформированная регулярная привычка.",
+              "push_title": "Утро на столе",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Выбирает большие бутылки газировки",
+              "push_text": "Привезём большие бутылки газировки",
+              "insight_description": "Один и тот же крупный-format газированный напиток встречается в 3 разных заказах на 3 разных датах (март, апрель и август 2026), в том числе в двух заказах, оформленных в один день. Сигнал повторяющийся, но по вердикту агрегата товар классифицирован как «разово», поэтому вывод о предпочтении большого объёма напитков в формате от 0,8 л ставится со средней уверенностью.",
+              "push_title": "На весь день 🥤",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Регулярно заказывает воду и молоко",
+              "push_text": "Вода и молоко для вашего дня",
+              "insight_description": "В 15 из 19 заказов (почти все) присутствует вода 5 л, а молоко пастеризованное — в 16 из 19. В активный период (март–август 2026) заказы приходились с интервалом 1–2 недели, что указывает на регулярное пополнение базовых продуктовых запасов через сервис доставки.",
+              "push_title": "Глоток прохлады 💧",
+              "id": "670175245"
+            },
+            {
+              "insight_title": "Предпочитает азиатские блюда",
+              "push_text": "Готовые азиатские блюда: лапша, вок, роллы, суши",
+              "insight_description": "В двух заказах 2026 года (август и июль) пользователь заказывал готовые блюда азиатской кухни: рисовые блюда, ролловые наборы и горячее с рисом. Это единственная товарная группа, повторяющаяся в разных заказах за период, что указывает на устойчивое предпочтение азиатских блюд к обеду.",
+              "push_title": "Восточное настроение 🍜",
+              "id": "8100087"
+            },
+            {
+              "insight_title": "Часто выбирает творожные глазированные десерты",
+              "push_text": "Собрали творожные глазированные десерты для уютного вечера",
+              "insight_description": "За 10 месяцев (сентябрь 2025 — июль 2026) в 7 из 24 заказов пользователь заказывает творожные глазированные десерты, в том числе повторяя конкретные позиции в 4 заказах. Это самая устойчивая и частая категория в корзине, хотя в целом заказы редкие.",
+              "push_title": "Сладкий перекус",
+              "id": "670526051"
+            },
+            {
+              "insight_title": "Любит заказывать готовые блюда",
+              "push_text": "Привезём салаты, закуски и десерты",
+              "insight_description": "Пользователь регулярно заказывает готовые блюда с птицей: за 10 месяцев курица встречается в 7 заказах на разных датах, в том числе один конкретный горячий блюдо повторяется 4 раза. Это основной источник горячего питания в его заказах доставки.",
+              "push_title": "Готовая еда 🍽️",
+              "id": "670526051"
+            },
+            {
+              "insight_title": "Регулярно покупает молоко",
+              "push_text": "Оно ждёт в вашем заказе, просто добавьте в корзину",
+              "insight_description": "Молоко встречается в 6 заказах с ноября 2025 по июль 2026, включая ультрапастеризованное безлактозное; творожный сыр тоже повторяется в двух заказах. Это устойчивый элемент корзин, дополняющий горячую еду.",
+              "push_title": "Вспомнили про молоко",
+              "id": "670526051"
+            },
+            {
+              "insight_title": "Часто выбирает солёные снеки для перекуса",
+              "push_text": "Собрали солёные снеки для перекуса",
+              "insight_description": "Сольёные снеки присутствуют в 5 из 19 заказов за 11 месяцев — от октября 2025 до июня 2026, чаще в сочетании с мясными нарезками, сырами или сладкой выпечкой в одном заказе. Это указывает на устойчивый сценарий домашнего перекуса, а не на разовый импульс.",
+              "push_title": "Вечер на диване 🛋️",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Предпочитает халяльное мясо птицы",
+              "push_text": "Халяльное мясо птицы на вашем столе",
+              "insight_description": "Пользователь последовательно выбирает индейку в разных формах — нарезка-ветчина, гриль-филе, охлаждённый фарш — и при этом все мясные позиции с явной халяль-маркировкой. Заказы с такими товарами распределены с октября 2025 по ноябрь 2025, что говорит о стабильной предпочтительности нежирного мяса птицы с соответствующей сертификацией, а не о разовой покупке.",
+              "push_title": "Халяль для вас",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Любит сладкую выпечку на завтрак",
+              "push_text": "Сладкая выпечка, мягкая как утро",
+              "insight_description": "Сладкие круассаны разных вкусов появляются в 6 заказах за период с октября 2025 по август 2026, причём 4 из них — в утренние часы (05:00-09:00) в сочетании с молоком, сытной выпечкой или мясными нарезками. Это устойчивый элемент утреннего завтрака, а не случайный выбор десерта.",
+              "push_title": "Нежное начало дня",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Любит мороженое в тёплый сезон",
+              "push_text": "Мороженое, сорбеты и щербет на жаркий день",
+              "insight_description": "Сливочное мороженое порционной фасовки встречается в трёх разных заказах (апрель, июнь 2026) с интервалом около 2 месяцев, включая разные бренды и вкусы. Это повторяющаяся сезонная привычка к сладкому охлаждённому десерту, а не разовое приобретение.",
+              "push_title": "Время освежиться",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Часто покупает большие бутылки воды",
+              "push_text": "Большие бутылки воды, когда хочется попить",
+              "insight_description": "Крупные объёмы негазированной питьевой воды (5 л) приобретаются в 4 заказах с сентября 2025 по июнь 2026 от разных брендов, что указывает на потребность в большом запасе питьевой воды на дом, а не на точечный выбор конкретного производителя.",
+              "push_title": "Самая обычная жажда",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Эпизодически берёт молочные и творожные продукты",
+              "push_text": "Творог, молоко и йогурт к вашему завтраку",
+              "insight_description": "В 3 заказах за февраль—июль пользователь берёт пастеризованное молоко и/или сливки, а также творожные и сырковые позиции. Сигнал устойчивый по категории, но интервалы между заказами большие, так что привычка скорее эпизодическая.",
+              "push_title": "Утренний стол",
+              "id": "2977084"
+            },
+            {
+              "insight_title": "Предпочитает нежирные молочные продукты и птицу",
+              "push_text": "Нежирное молоко и птица к завтраку",
+              "insight_description": "Пользовательница системно выбирает продукты с пониженной жирностью: кисломолочные напитки обезжиренного типа в 5 заказах, нежирный творог в 13 заказах, филе птицы без кожи в 6 заказах. Альтернативное объяснение (просто дешёвые товары) маловероятно, так как берёт более дорогие нежирные позиции, а не самые бюджетные жирные аналоги.",
+              "push_title": "Утро без лишнего",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Регулярно покупает базовые молочные продукты",
+              "push_text": "Привезём молоко, яйца и сыр",
+              "insight_description": "За 12 месяцев (август 2025 — август 2026) оформлено 61 заказ, из которых базовые молочные продукты (молоко, творог, сметана) встречаются в 14, 13 и 20 заказах соответственно. Это устойчивый паттерн регулярного пополнения продуктовой корзины, а не разовые покупки.",
+              "push_title": "Всё к завтраку 🍳",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Любит готовить дома со свежими овощами",
+              "push_text": "Томаты, огурцы и зелень для ужина дома",
+              "insight_description": "Во многих заказах присутствует свежая зелень (миксы, зелёный лук, укроп), репчатый лук и сезонные овощи (капуста, морковь, свёкла, томаты, огурцы). Это указывает на готовку домашних блюд с использованием свежих овощей и зелени, а не только на готовую еду.",
+              "push_title": "Овощи на плиту 🥕",
+              "id": "72707446"
+            },
+            {
+              "insight_title": "Любит регулярно заказывать мороженое",
+              "push_text": "Собрали мороженое, сорбеты и замороженные десерты",
+              "insight_description": "Порционное мороженое присутствует практически в каждом заказе на протяжении всех 11 месяцев истории, с высокой долей строк в категории и несколькими повторяющимися позициями. Это самый устойчивый и частый сегмент, не объяснимый сезонностью или разовым желанием, а сформированной привычкой к сладкому перекусу.",
+              "push_title": "Ледяная радость ❄️",
+              "id": "3305742"
+            },
+            {
+              "insight_title": "Предпочитает безалкогольные тонизирующие напитки",
+              "push_text": "Привезём энергетики, тоник и лимонад без градусов",
+              "insight_description": "Безалкогольное пиво присутствует в 12 строк, а энергетические напитки — в 13 строк, разбросанных по всей истории с осени до лета. Это устойчивый выбор тонизирующих и безалкогольных напитков, который повторяется регулярно, а не эпизодически.",
+              "push_title": "Бодрость без спирта",
+              "id": "3305742"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 49,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.538162Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.538162Z",
+        "uploadedAt": "2026-08-28T05:31:25.538162Z",
+        "updatedAt": "2026-08-28T05:31:25.538162Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1",
+        "startUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1/start",
+        "rowsUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1/rows",
+        "cancelUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1/cancel",
+        "retryUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/f02b0324-4955-4a45-8071-e267b34173b1/rescore"
+      }
+    },
+    {
+      "ordinal": 14,
+      "sourceOrder": 12,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.26 results_26_08.xlsx",
+      "sourceSha256": "546bb2a9871759565adbd4838fe720234e1822ed4bb0e83cecd0ce6c1649e9ee",
+      "sheetIndex": 0,
+      "sheetName": "results_yulya_changes",
+      "effectiveDate": "2026-08-26",
+      "auditName": "Results-2026.08.26-results-yulya-changes.audit.csv",
+      "expectedRows": 67,
+      "sourceCsvSha256": "76f3bfc3c3c1c115869e6316f0da52285c1f7e8cba74b2bd3b0f36093a57563f",
+      "uploadedAt": "2026-08-28T05:31:25.6238431+00:00",
+      "runId": "70d597e0-eade-4bb6-9068-c6d16ea7a91a",
+      "status": "UPLOADED",
+      "apiTotalRows": 67,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "70d597e0-eade-4bb6-9068-c6d16ea7a91a",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "76f3bfc3c3c1c115869e6316f0da52285c1f7e8cba74b2bd3b0f36093a57563f",
+        "sourceFilename": "Results-2026.08.26-results-yulya-changes.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.605557Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 67,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "Покупает продукты для домашней готовки",
+              "push_text": "Овощи, мясо и крупы для домашней готовки",
+              "insight_description": "В 3 из 5 заказов (август–сентябрь 2025) пользователь закладывает основу для домашней еды: охлаждённая куриная грудка, варёная колбаса, картофель, кабачки, огурцы, горошек, яйца и вода. Мясо и птица как базовый белок присутствуют в каждом из этих заказов, что устойчиво отличает эти покупки от чисто готовой еды.",
+              "push_title": "Вечер на кухне",
+              "id": "8100087"
+            },
+            {
+              "insight_title": "Заказывает готовые блюда на вынос",
+              "push_text": "Доставим готовые блюда на ужин домой",
+              "insight_description": "Отдельные заказы (апрель 2026 и июль 2026) целиком собраны из готовой еды: наборы роллов, кимбап, онигири, пита с котлетой, блюда с птицей. Это другой сценарий — пользователь берёт уже приготовленные блюда, в том числе азиатской кухни, без базовых ингредиентов для готовки.",
+              "push_title": "Вечер без плиты",
+              "id": "8100087"
+            },
+            {
+              "insight_title": "Предпочитает здоровое питание",
+              "push_text": "Овощи и фрукты для лёгкого обеда",
+              "insight_description": "Пользователь систематически выбирает лёгкие и цельные продукты: творог, цельнозерновые хлебцы, свежие овощи и ягоды, авокадо, постное мясо и рыбу в каждом из 3 заказов за май-июль 2026. В истории нет фастфуда, снеков, сладкой выпечки или газировки, что указывает на устойчивый тренд к осознанному питанию.",
+              "push_title": "Лёгкий старт 🥗",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Заказывает свежие сезонные ягоды",
+              "push_text": "Собрали сезонные ягоды для домашнего десерта",
+              "insight_description": "В двух разных заказах (05.05 и 19.07) пользователь добавляет свежие сезонные ягоды — голубику и черешню в двух позициях. Это единственная товарная группа, повторяющаяся в нескольких заказах, и указывает на интерес к качественным фруктам как к регулярной позиции.",
+              "push_title": "Сладкий пир 🍓",
+              "id": "682959825"
+            },
+            {
+              "insight_title": "Часто выбирает лёгкую домашнюю еду",
+              "push_text": "Салаты и закуски для лёгкого домашнего ужина",
+              "insight_description": "В 13 из 19 заказов за период с сентября 2025 по август 2026 года пользователь берёт пастеризованное молоко с жирностью 1–2,5%, обезжиренный или 5%-й творог и/или кефир; в 3 заказах добавляет стейки из грудки индейки. Сочетание этих категорий повторяется на протяжении почти года и завершается двумя заказами в текущем месяце, что указывает на устойчивое предпочтение лёгкого и нежирного домашнего рациона.",
+              "push_title": "Вечер без готовки",
+              "id": "670175245"
+            },
+            {
+              "insight_title": "Часто покупает питьевую воду",
+              "push_text": "Питьевая вода, когда захочется 💧",
+              "insight_description": "Вода в большой бутылке присутствует в 15 из 19 заказов, включая самые свежие 8–12 августа 2026, то есть закупка продолжается в текущем месяце. Это единственный товар, повторяющийся чаще половины всех заказов, что указывает на устойчивую потребность в большом запасе питьевой воды, а не на разовые покупки.",
+              "push_title": "Жажда не застанет",
+              "id": "670175245"
+            },
+            {
+              "insight_title": "Часто добавляет сладкое к заказу",
+              "push_text": "Вафли и печенье к чаю или кофе ☕",
+              "insight_description": "В 9 из 19 заказов пользователь добавляет небольшой сладкий десерт, обычно в количестве 1–2 штук; такие позиции встречаются в большинстве покупок за май–август 2026 года. Это повторяющийся элемент корзины, а не разовая покупка, хотя и не присутствует в каждом заказе.",
+              "push_title": "Сладкий перерыв",
+              "id": "670175245"
+            },
+            {
+              "insight_title": "Часто выбирает молочные продукты",
+              "push_text": "Собрали молочные продукты и яйца",
+              "insight_description": "Пользователь систематически формирует корзину вокруг молочно-сливочных продуктов: сливочное масло встречается в 4 из 5 заказов за восемь месяцев, пастеризованное молоко и творог — по 3 из 5. Это самый устойчивый товарный ядро, не зависящий от конкретного бренда (Домик в деревне, Простоквашино, Экомилк).",
+              "push_title": "Утро без хлопот",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Часто выбирает сокосодержащие газированные напитки",
+              "push_text": "Собрали колу и лимонады с соком",
+              "insight_description": "Тот же безалкогольный сокосодержащий напиток повторяется в 3 из 5 заказов за восемь месяцев, включая самый свежий заказ от 12.08.2026, где взято 2 шт. Альтернативное объяснение (подарок, разовый эксперимент) маловероятно при трёх повторениях в разные даты.",
+              "push_title": "Освежающий глоток 🥤",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Редко добавляет снеки и сладкое",
+              "push_text": "Чипсы и сухарики к вечернему перекусу",
+              "insight_description": "Заказы оформляются в среднем раз в 1,5-4 месяца и не образуют регулярной привычки. При этом в заказах, где есть сладкое или снеки, они добавляются точечно (2 батончика, 1 упаковка чипсов), а не систематически.",
+              "push_title": "Солёный хруст",
+              "id": "535777267"
+            },
+            {
+              "insight_title": "Предпочитает нежирное мясо птицы",
+              "push_text": "Подобрали нежирное мясо птицы на домашний ужин",
+              "insight_description": "Пользователь предпочитает нежирное мясо птицы: индейка и курица — единственные виды мяса, которые встречаются в его заказах. Ветчина из индейки присутствует в 8 из 19 заказов за 10 месяцев, плюс отдельный фарш из индейки и охлаждённое куриное филе в разных датах.",
+              "push_title": "Лёгкий стол",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Любит заказывать выпечку",
+              "push_text": "Хрустящая выпечка к вашему чаю",
+              "insight_description": "Круассаны и сладкая выпечка — самая повторяемая категория в корзине: 10 из 19 заказов за 11 месяцев содержат хотя бы один круассан или позицию из выпечки. Покупки чередуются с сытными и сладкими вариантами, что указывает на устойчивый привычный сценарий.",
+              "push_title": "Утро с ароматом",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Часто покупает молоко к завтраку",
+              "push_text": "Доставим молоко к завтраку 🥛",
+              "insight_description": "В 10 из 19 заказов за 11 месяцев пользователь берёт пастеризованное молоко (930-950 мл), причём в большинстве случаев вместе с круассанами, ветчиной или творожком. Это явный маркер регулярного домашнего сценария, в котором молоко — базовый компонент.",
+              "push_title": "Утро без хлопот",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Любит заказывать мороженое с другими продуктами",
+              "push_text": "Собрали мороженое и десерты на вечер",
+              "insight_description": "В 5 заказах за 11 месяцев (окт 2025 – июнь 2026) пользователь добавляет порционное мороженое, в том числе набирая 4 позиции за один заказ. Мороженое чаще всего совмещается с другими категориями в одном заказе, а не покупается отдельно.",
+              "push_title": "Сладкий закат",
+              "id": "562374492"
+            },
+            {
+              "insight_title": "Любит заказывать сыры и колбасные закуски",
+              "push_text": "Собрали сыры к домашней вечеринке",
+              "insight_description": "Пользователь в каждом втором заказе за 10 месяцев (февраль 2025 – июль 2026) включает позиции из категорий сыры, колбасные изделия и деликатесные нарезки. Ассортимент широкий — от творожных и мягких сыров до копчёностей и слабосолёной рыбы, что указывает на устойчивое предпочтение разнообразных сырных и мясных закусок, а не на разовый эксперимент.",
+              "push_title": "Гости на пороге",
+              "id": "972802464"
+            },
+            {
+              "insight_title": "Часто выбирает солёные снеки",
+              "push_text": "Собрали солёные снеки и попкорн на вечерний перекус",
+              "insight_description": "Картофельные чипсы встречаются в 14 заказах за 10 месяцев, причём пользователь регулярно выбирает разные вкусы (сыр с трюфелем, кимчи, красная икра, утка и др.). Это наиболее частая категория после хлеба, что говорит о формированной привычке к солёным снекам в рамках основных заказов.",
+              "push_title": "Домашний сеанс 🍿",
+              "id": "972802464"
+            },
+            {
+              "insight_title": "Использует готовую домашнюю еду для быстрого ужина",
+              "push_text": "Готовые блюда для быстрого ужина",
+              "insight_description": "Пельмени и замороженные полуфабрикаты (чебупели, чебупицца, спринг-роллы) присутствуют в 6 заказах за 10 месяцев — примерно раз в 6-7 недель. Это указывает на периодическое использование готовой домашней еды как основы для быстрого ужина, хотя формально по агрегату паттерн классифицирован как эпизодический.",
+              "push_title": "Вечер без плиты",
+              "id": "972802464"
+            },
+            {
+              "insight_title": "Любит заказывать мороженое в жаркий сезон",
+              "push_text": "Освежитесь мороженым в жаркий день",
+              "insight_description": "Порционное мороженое встречается в 6 заказах за 10 месяцев (апрель, июнь, март). В заказах обычно 2-4 разных вида сразу, что характерно для сезонного (весна-лето) удовольствия. По агрегату классифицировано как эпизодическое, поэтому уверенность средняя.",
+              "push_title": "Ледяное спасение 🍦",
+              "id": "972802464"
+            },
+            {
+              "insight_title": "Предпочитает йогурты вместо сладкого",
+              "push_text": "Йогурты — лёгкая альтернатива сладкому",
+              "insight_description": "Питьевые йогурты (в основном линейка Epica с фруктовыми вкусами) и вязкие йогурты (греческий Простоквашино, манго/малина) встречаются в 4-5 заказах с февраля по май 2026. Это указывает на предпочтение лёгких молочных напитков как альтернативы сладкому, хотя по агрегату паттерн не выделен как регулярный.",
+              "push_title": "Утро без сахара",
+              "id": "972802464"
+            },
+            {
+              "insight_title": "Часто печёт дома",
+              "push_text": "Собрали муку для домашней выпечки",
+              "insight_description": "Сахар и мука пшеничная встречаются в разных заказах (2026-06-17, 2026-07-27, 2026-08-02), а в заказе 2 (2026-08-15) добавлены яйца. Сочетание этих базовых продуктов в 3-4 заказах за месяц указывает на потребность в домашней выпечке или готовке с нуля.",
+              "push_title": "Своими руками",
+              "id": "1452429552"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 67,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.605557Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.605557Z",
+        "uploadedAt": "2026-08-28T05:31:25.605557Z",
+        "updatedAt": "2026-08-28T05:31:25.605557Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a",
+        "startUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a/start",
+        "rowsUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a/rows",
+        "cancelUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a/cancel",
+        "retryUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/70d597e0-eade-4bb6-9068-c6d16ea7a91a/rescore"
+      }
+    },
+    {
+      "ordinal": 15,
+      "sourceOrder": 13,
+      "sourcePath": "C:/Users/Igor/Downloads/push_Самокат_0825 (3).xlsx",
+      "sourceSha256": "cd11895c44ed0e79382e313a8ff1d956b98c0440a172a3994572894d9766d7a2",
+      "sheetIndex": 0,
+      "sheetName": "results",
+      "effectiveDate": "",
+      "auditName": "Samokat-2026.08.25-feedback-results.audit.csv",
+      "expectedRows": 20,
+      "sourceCsvSha256": "26f1098d1418eb883d816f8ed9fcbf08c3d3e61ce69011412a283bea8c6ee1ee",
+      "uploadedAt": "2026-08-28T05:31:25.7004173+00:00",
+      "runId": "29b75909-edc9-42a3-92be-eaa092e0c684",
+      "status": "UPLOADED",
+      "apiTotalRows": 20,
+      "preflightStatus": "READY",
+      "upload": {
+        "runId": "29b75909-edc9-42a3-92be-eaa092e0c684",
+        "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+        "status": "UPLOADED",
+        "evaluationStarted": false,
+        "startedAt": null,
+        "sourceSha256": "26f1098d1418eb883d816f8ed9fcbf08c3d3e61ce69011412a283bea8c6ee1ee",
+        "sourceFilename": "Samokat-2026.08.25-feedback-results.audit.csv",
+        "sourceState": "AVAILABLE",
+        "retentionDeadline": "2026-08-29T05:31:25.66903Z",
+        "preflight": {
+          "status": "READY",
+          "encoding": "UTF-8",
+          "delimiter": ",",
+          "headers": [
+            "id",
+            "insight_title",
+            "insight_description",
+            "push_title",
+            "push_text"
+          ],
+          "totalRows": 20,
+          "previewRowLimit": 20,
+          "previewRows": [
+            {
+              "insight_title": "",
+              "push_text": "Освежаемся газированной минералкой",
+              "insight_description": "",
+              "push_title": "Прохладный глоток 🧊",
+              "id": "source-row:cd11895c44ed:1:2"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Пополняем её привычными продуктами",
+              "insight_description": "",
+              "push_title": "Домашняя полка",
+              "id": "source-row:cd11895c44ed:1:3"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Готовые азиатские блюда: лапша, вок, роллы, суши",
+              "insight_description": "",
+              "push_title": "Восточное настроение 🍜",
+              "id": "source-row:cd11895c44ed:1:4"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём салаты, закуски и десерты",
+              "insight_description": "",
+              "push_title": "Готовая еда 🍽️",
+              "id": "source-row:cd11895c44ed:1:5"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Мороженое на жаркий день",
+              "insight_description": "",
+              "push_title": "Время освежиться",
+              "id": "source-row:cd11895c44ed:1:6"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём молоко, яйца и сыр",
+              "insight_description": "",
+              "push_title": "Всё к завтраку 🍳",
+              "id": "source-row:cd11895c44ed:1:7"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Томаты, огурцы и зелень для ужина дома",
+              "insight_description": "",
+              "push_title": "Овощи на плиту 🥕",
+              "id": "source-row:cd11895c44ed:1:8"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Собрали мороженое и замороженные десерты",
+              "insight_description": "",
+              "push_title": "Ледяная радость ❄️",
+              "id": "source-row:cd11895c44ed:1:9"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Собрали закуски и снеки",
+              "insight_description": "",
+              "push_title": "Ещё и похрустеть 🥨",
+              "id": "source-row:cd11895c44ed:1:10"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Напитки и снеки без добавленного сахара",
+              "insight_description": "",
+              "push_title": "Сладость без лишнего",
+              "id": "source-row:cd11895c44ed:1:11"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Сладкие пирожные к чаю",
+              "insight_description": "",
+              "push_title": "Чайная пауза",
+              "id": "source-row:cd11895c44ed:1:12"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём солёные снеки и попкорн",
+              "insight_description": "",
+              "push_title": "Смотрим кино 🍿",
+              "id": "source-row:cd11895c44ed:1:13"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Торты и пирожные к чаю",
+              "insight_description": "",
+              "push_title": "Сладкий перерыв 🍰",
+              "id": "source-row:cd11895c44ed:1:14"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём продукты для ужина",
+              "insight_description": "",
+              "push_title": "Пора готовить 🍽️",
+              "id": "source-row:cd11895c44ed:1:15"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Сыр и колбаса для сочного бутерброда",
+              "insight_description": "",
+              "push_title": "Идеальный перекус",
+              "id": "source-row:cd11895c44ed:1:16"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Собрали чипсы и сухарики",
+              "insight_description": "",
+              "push_title": "Диванный вечер",
+              "id": "source-row:cd11895c44ed:1:17"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Собрали торты и пирожные 🎂",
+              "insight_description": "",
+              "push_title": "Сладкий повод",
+              "id": "source-row:cd11895c44ed:1:18"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Привезём готовые салаты, закуски и десерты",
+              "insight_description": "",
+              "push_title": "Стол накрыт",
+              "id": "source-row:cd11895c44ed:1:19"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Энергетические напитки в приложении",
+              "insight_description": "",
+              "push_title": "Батарейка садится",
+              "id": "source-row:cd11895c44ed:1:20"
+            },
+            {
+              "insight_title": "",
+              "push_text": "Растворимый кофе для вашего привычного утра",
+              "insight_description": "",
+              "push_title": "Бодрое начало",
+              "id": "source-row:cd11895c44ed:1:21"
+            }
+          ],
+          "inputSchemaVersion": "push-candidate-row-v2",
+          "requiredHeaders": [
+            "push_title",
+            "push_text"
+          ],
+          "ignoredHeaders": [],
+          "proposedColumnMapping": {
+            "id": "id",
+            "insightTitle": "insight_title",
+            "insightDescription": "insight_description",
+            "pushTitle": "push_title",
+            "pushText": "push_text"
+          },
+          "errors": []
+        },
+        "preflightErrors": [],
+        "schemaReady": true,
+        "startAllowed": true,
+        "allowedActions": [
+          "START",
+          "CANCEL"
+        ],
+        "progress": 0.0,
+        "totalRows": 20,
+        "processedRows": 0,
+        "partialFailure": false,
+        "partialFailureCount": 0,
+        "totalScore": null,
+        "verdict": null,
+        "decisionVersion": 0,
+        "runType": "INITIAL",
+        "parentRunId": null,
+        "rootRunId": null,
+        "failureCode": null,
+        "job": null,
+        "evaluatorPlan": null,
+        "timeline": [
+          {
+            "sequenceNumber": 1,
+            "previousStatus": null,
+            "newStatus": "UPLOADED",
+            "reasonCode": "UPLOAD_PREFLIGHT_COMPLETED",
+            "occurredAt": "2026-08-28T05:31:25.66903Z"
+          }
+        ],
+        "createdAt": "2026-08-28T05:31:25.66903Z",
+        "uploadedAt": "2026-08-28T05:31:25.66903Z",
+        "updatedAt": "2026-08-28T05:31:25.66903Z",
+        "completedAt": null,
+        "etag": "\"push-draft-0\"",
+        "statusUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684",
+        "startUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684/start",
+        "rowsUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684/rows",
+        "cancelUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684/cancel",
+        "retryUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684/retry",
+        "rescoreUrl": "/api/v1/push-evaluations/29b75909-edc9-42a3-92be-eaa092e0c684/rescore"
+      }
+    }
+  ],
+  "completedAt": "2026-08-28T05:31:25.7120788+00:00"
+}

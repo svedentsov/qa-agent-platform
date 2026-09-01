@@ -1,0 +1,36 @@
+Push-Sber-15.07 — fifth automatic restart recovery at row 77
+=============================================================
+
+Observed at: 2026-08-28T15:45:39+03:00
+
+An external `rag-app` restart occurred while row 77 was evaluating. This task
+performed no restart, pause, cancel, repeat or manual retry. After health and
+lease expiry, the same job was automatically claimed by owner
+`push-quality-dccf7b21-e279-4a18-915e-d1c0678a3dfd`, retaining attempt_count=1
+and partial failures `0`.
+
+Built-in browser evidence
+-------------------------
+
+- A fresh built-in-browser tab opened the same run after health.
+- The normal audit page showed `77 из 110 строк обработано`; no replacement or
+  repeat run was created.
+
+Read-only recovery proof
+------------------------
+
+- Interrupted batch `1d4d3765-6d34-88a8-920e-9fbab5f2da92` belongs to row 77
+  and evaluator `TOV_PROMO_RHYME`.
+- Attempt 1 was terminalized as retryable `UNKNOWN_RUNTIME_FAILURE`; automatic
+  attempt 2 completed successfully.
+- Attempt 2 persisted a 6 438-char request and 140-char response, SHA-256
+  `7ec90682a825b1c67991b3bcec165eae49a97a24cafc78d8ceb65fa74cc32279` and
+  `0a480ccbde707e632493409026338023719d8b76e121448102f3206fff4bbb6d`.
+- Final envelope is APPLICABLE / COMPLETED, evaluator v37, rawScore=1, with a
+  non-empty Russian explanation.
+
+Conclusion
+----------
+
+The fifth external restart was transparently recovered on the same audit with
+no result loss or manual retry.

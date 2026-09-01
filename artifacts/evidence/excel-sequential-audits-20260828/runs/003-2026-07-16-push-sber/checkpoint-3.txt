@@ -1,0 +1,19 @@
+Run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+UI checkpoint: 3 completed rows, row 4 running
+
+Codex in-app browser evidence
+- Rows 1-3 retained their original push and insight fields and each displayed
+  status "Завершено", checks 94/94 and numeric scores 99.41, 99.11, 97.00.
+- Row 4 was actively updating at 39/94; row 5 and later remained visibly
+  unprocessed with their original source values intact.
+- The page still exposed only the running controls "Поставить на паузу" and
+  "Отменить аудит"; neither was invoked.
+
+Read-only reconciliation
+- Run EVALUATING; job CLAIMED; checkpoint_row_number=3; attempt_count=1;
+  partial_failure_count=0; run/job failure codes empty.
+- Rows 1-3 are COMPLETED/COMPLETED with exact stored scores 99.410, 99.111,
+  97.005. Row 4 is EVALUATING/RUNNING.
+- Semantic attempts at the observation point: 219 completed, 10 retryable,
+  0 rejected, 230 total.
+- Stored LLM exchanges: 244; empty prompt/response: 0; unavailable: 0.

@@ -1,0 +1,66 @@
+Stable runtime checkpoint audit
+===============================
+
+Observed at:
+  application time: 2026-08-28T11:18:55+03:00
+  database time:    2026-08-28T08:18:54.882911+00:00
+  transaction:      BEGIN READ ONLY / ROLLBACK
+
+Run:
+  requested/root run_id: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  active linked run_id:   d8a1c87e-1944-4d3c-a9f7-5d8c917c872c
+  status: EVALUATING
+  job status: CLAIMED
+  checkpoint_row_number: 30
+  attempt_count: 1
+  partial_failure_count: 0
+  profile: v21
+  evaluator bindings: 94
+
+Result cardinality and contract for immutable rows 1-30:
+  completed rows: 30
+  accepted results: 2,820 = 30 * 94
+  distinct evaluator codes: 94
+  min/max results per completed row: 94 / 94
+  duplicates: 0
+  non-terminal results: 0
+  bad execution statuses: 0
+  missing numeric scores: 0
+  missing reasons: 0
+  applicable reasons without Cyrillic: 0
+  expected NOT_APPLICABLE/SKIPPED checks: 330 = 30 * 11
+
+Row scores 21-30:
+  21: 91.322 / REVIEW
+  22: 95.591 / REVIEW
+  23: 98.486 / REVIEW
+  24: 97.474 / REVIEW
+  25: 94.389 / REVIEW
+  26: 99.979 / PASS
+  27: 99.358 / REVIEW
+  28: 93.368 / REVIEW
+  29: 98.291 / PASS
+  30: 94.184 / REVIEW
+
+Semantic attempts bounded to rows 1-30:
+  COMPLETED: 1,320; input tokens 1,520,014; output tokens 61,517
+  RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID: 78; input tokens 59,853;
+    output tokens 3,534; all terminal rows recovered
+  RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE: 3; zero tokens; all recovered
+
+LLM exchange contract bounded to rows 1-30:
+  exchanges: 1,399
+  unavailable: 0
+  empty requests: 0
+  empty responses: 0
+  legacy evidenceIndex: 0
+  removed campaign/locale/platform/provider fields: 0
+  completed responses whose score is not the final result field: 0
+
+Built-in browser evidence:
+  the third table page shows rows 21-30 as `Завершено`, each with `94/94`;
+  displayed scores round to 91.32, 95.59, 98.49, 97.47, 94.39, 99.98,
+  99.36, 93.37, 98.29 and 94.18 respectively.
+  Pause and cancel were visible and not clicked.
+
+The next queued audit remains unstarted.

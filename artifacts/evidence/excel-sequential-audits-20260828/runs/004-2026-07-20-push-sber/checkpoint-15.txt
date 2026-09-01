@@ -1,0 +1,12 @@
+Run ID: c51dace2-cc5c-42f0-8c8d-a6cdbdd0793c
+UI checkpoint: 15 completed rows, row 16 running
+
+- Codex in-app browser page 2 showed five completed rows (11-15) with original
+  fields, numeric scores, status "Завершено" and 94/94; row 16 was actively
+  updating at 39/94, rows 17-20 unprocessed and visible.
+- Read-only SQL: run EVALUATING, job CLAIMED, checkpoint_row_number=15,
+  attempt_count=1, partial_failure_count=0, empty job failure code.
+- Exactly 15 row evaluations completed; score range 94.604-99.980; failures=0.
+- Semantic attempts: 867 total, 824 completed, 41 retryable, 0 rejected,
+  runtime interruptions=0.
+- Stored LLM exchanges: 866; incomplete=0; unavailable=0.

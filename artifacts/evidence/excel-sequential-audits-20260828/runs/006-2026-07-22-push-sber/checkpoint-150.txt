@@ -1,0 +1,48 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- Browser authentication expired after row 149. The authorized account was
+  used to sign in again; the UI returned to the same run and no new run or
+  technical retry was created.
+- Source-table pagination reset to page 1 and was restored to page 15 using
+  only the ordinary next-page UI control.
+- 150 of 174 source rows were visibly complete with 94/94 result slots.
+- Source-row table page 15 contained ten terminal rows.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 150
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- lease_expires_at: 2026-08-28 19:06:31.226081+00
+- db_now: 2026-08-28 19:04:58.055187+00
+- semantic attempts: 8 108 COMPLETED, 443 RETRYABLE_FAILURE,
+  3 INVALID_OUTPUT, 4 REJECTED_BY_VALIDATOR, 1 RUNNING
+- other active runs: 0
+
+New terminal defect at source row 147:
+- evaluator: INSIGHT_RUSSIAN_AGREEMENT
+- semantic batch: 477c5580-defc-8e9c-9872-ad3a185e6552
+- attempt 1 ended RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID after a
+  false-positive grammatical claim for the valid phrase
+  "детские пюре и творожки".
+- attempts 2 and 3 were REJECTED_BY_VALIDATOR after inventing the source
+  literals "детских пюре и творожки" and "детских пюре".
+- no stage result was persisted; the row evaluation is COMPLETED/PARTIAL with
+  failure_code EVALUATOR_EXECUTION_INCOMPLETE, but the UI row still reports
+  94/94 and run partial_failure_count remains 0.
+- detailed evidence:
+  defect-row147-insight-russian-agreement-invalid-output.txt
+
+Interpretation:
+- The active job recovered from browser-session expiry without a worker retry:
+  job attempt_count remains 1 and the lease is live.
+- There are now four confirmed terminal evaluator defects in this run: rows
+  39, 52, 96 and 147.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

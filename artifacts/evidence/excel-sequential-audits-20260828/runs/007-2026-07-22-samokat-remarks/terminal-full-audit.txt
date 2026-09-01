@@ -1,0 +1,73 @@
+Ordinal 7 terminal full audit
+Captured at: 2026-08-28T23:12:56.1145860+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+Audit: Samokat-2026.07.22-remarks-22.07.audit.csv
+
+Terminal UI proof
+- The in-app browser rendered `167 из 167`, terminal status «Завершён», the
+  normal «Повторить аудит» action, and exact displayed score `98,1305`.
+- UI coverage was 167/167 and completed rows rendered with `94/94`.
+- The run summary rendered `Ошибок этапов: 2`.
+- Semantic clustering metrics were visibly unavailable with diagnostic code
+  `SEMANTIC_CLUSTERING_FAILED`.
+
+Read-only completeness proof
+- All 167 row evaluations are terminal and cover source row numbers 1–167.
+- They contain exactly 15,698 evaluator envelopes: 94 distinct evaluator
+  codes and exactly 94 slots per row.
+- 13,860 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  Russian reasons.
+- 1,837 `NOT_APPLICABLE/SKIPPED` envelopes are exactly eleven insight-only
+  checks per each of 167 rows. Each skipped evaluator has count 167:
+  `INSIGHT_RUSSIAN_AGREEMENT`, `INSIGHT_RUSSIAN_COLLOCATION`,
+  `INSIGHT_RUSSIAN_GOVERNMENT`, `INSIGHT_RUSSIAN_ORTHOGRAPHY`,
+  `INSIGHT_RUSSIAN_SYNTAX`, `INSIGHT_TITLE_DESCRIPTION_ALIGNMENT`,
+  `TOV_INSIGHT_UTILIZATION`, `TOV_PERSONALIZATION_CONFIDENCE`,
+  `TOV_PERSONALIZATION_GROUNDING`, `TOV_PRODUCT_SCENARIO_FIT`, and
+  `TOV_SENSITIVE_INFERENCE_DISCLOSURE`.
+- One expected applicable result is missing: row 166,
+  `TOV_SEMANTIC_REDUNDANCY`, terminal `FAILED/INVALID_RESPONSE`, documented
+  separately. There is no other unexpected envelope state.
+- Numeric results contain 37 distinct scores; 571 are intermediate values
+  strictly between 0 and 100.
+
+LLM and retry proof
+- Exactly 7,348 semantic batches were created: 44 per row.
+- 7,347 batches have successful stage results and exchanges. Every successful
+  exchange has non-empty persisted actual request/response bodies and Russian
+  response text.
+- 494 schema-invalid retryable attempts and two transient runtime attempts
+  recovered. One additional third schema-invalid attempt ended as terminal
+  `INVALID_OUTPUT` for the row-166 defect.
+- Schema retry distribution: `TOV_WORD_REPETITION` 143,
+  `TOV_SEMANTIC_REDUNDANCY` 136, `TOV_CONCISE_STYLE` 135,
+  `TOV_FRIENDLY_TONE` 57, `TOV_PART_INDEPENDENCE` 14,
+  `TOV_INFORMATION_ORDER` 4, `TOV_USER_BENEFIT` 2, plus one each for
+  `TOV_AUDIENCE_ASSUMPTION_GROUNDING`, `TOV_FORMAT_FIT`, and
+  `TOV_RUSSIAN_AGREEMENT`.
+- Runtime retries: one each for `TOV_MESSAGE_SPECIFICITY` and
+  `TOV_SEMANTIC_REDUNDANCY`.
+
+Budget and runtime proof
+- 7,844 reservations; 7,842 have telemetry. The two without telemetry are
+  the two transient runtime attempts; all attempts that reached the provider
+  have an exchange.
+- Reserved tokens 84,337,805; actual input/output tokens
+  8,785,196 / 354,010.
+- Budget-related failure codes: 0; no budget cutoff occurred.
+- Run status is `COMPLETED`, processed rows 167/167, persisted rounded score
+  98.100, verdict `REVIEW`, profile
+  `86d008d6-ce43-4db0-8349-68a433bc96be` v22.
+- Job status is `COMPLETED`, checkpoint 167, attempt_count=1, lease released;
+  no other audit is active.
+- The same job automatically recovered after the earlier rag-app restart;
+  no manual technical retry was used.
+
+Terminal verdict
+- Row/evaluator cardinality and the budget path are complete, but the audit
+  is not clean: one applicable numeric result is lost and semantic clustering
+  failed. Persisted `partial_failure_count` and UI stage-error count are both
+  2. The sheet is marked for repair and sequential retest.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.
+

@@ -1,0 +1,43 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Source row: 147
+Evaluator: INSIGHT_RUSSIAN_AGREEMENT
+Semantic batch: 477c5580-defc-8e9c-9872-ad3a185e6552
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+Source evidence visible in the UI:
+- insight title: Покупает детское питание для себя как перекус
+- insight description contains the exact grammatical phrase
+  "детские пюре и творожки".
+- The row is terminal in the UI with 94/94 slots, but the row evaluation is
+  marked PARTIAL in storage.
+
+Actual LLM attempts:
+1. RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID
+   - score: 0.55
+   - exact evidence quote: "детские пюре и творожки"
+   - Russian reason incorrectly claims that the plural adjective
+     "детские" should be changed to singular "детское" before "пюре".
+2. REJECTED_BY_VALIDATOR / INVENTED_EVIDENCE_OR_LITERAL
+   - score: 0.60
+   - invented evidence quote: "детских пюре и творожки"
+3. REJECTED_BY_VALIDATOR / INVENTED_EVIDENCE_OR_LITERAL
+   - score: 0.55
+   - invented evidence quote: "детских пюре"
+
+Persistence evidence:
+- semantic stage results for this batch: 0
+- row evaluation status: COMPLETED
+- row evaluation semantic_state: PARTIAL
+- row evaluation failure_code: EVALUATOR_EXECUTION_INCOMPLETE
+- run partial_failure_count at checkpoint 150: 0
+
+Defect classification:
+- INSIGHT_RUSSIAN_AGREEMENT produced a false-positive grammatical claim for
+  a valid source phrase.
+- Repair attempts invented source literals and never produced a valid result.
+- The applicable evaluator result is lost while the row still reports 94/94
+  and the run-level partial-failure counter remains zero.
+- This sheet requires a sequential retest after evaluator/repair and
+  run-accounting fixes.

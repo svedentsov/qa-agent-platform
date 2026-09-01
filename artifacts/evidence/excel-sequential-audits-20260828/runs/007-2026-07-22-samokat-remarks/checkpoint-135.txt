@@ -1,0 +1,48 @@
+Ordinal 7 checkpoint — 135/167
+Captured at: 2026-08-28T22:33:26.9401013+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress rendered as 135 of 167 rows, with no displayed stage
+  errors.
+- Completed rows rendered with `94/94`.
+- Active action remained «Поставить на паузу» and repeat was unavailable.
+
+Read-only completeness proof
+- Source rows 1–135 contain exactly 12,690 evaluator envelopes: 94 unique
+  codes and exactly 94 slots per row.
+- 11,205 `APPLICABLE/COMPLETED` envelopes all have numeric scores and
+  non-empty Russian reasons.
+- 1,485 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven
+  insight-dependent checks per row without insight data.
+- No unexpected envelope status, row failure, missing applicable score, or
+  missing Russian reason exists.
+- Applicable results contain 37 distinct scores; 481 are intermediate rather
+  than endpoint 0/100.
+
+LLM and retry proof
+- Exactly 5,940 semantic batches and successful stage results belong to the
+  one hundred thirty-five completed rows: 44 per row.
+- All 5,940 successful attempts have persisted non-empty actual request and
+  response bodies with Russian response text.
+- 389 schema-invalid and two transient runtime retryable attempts all
+  recovered.
+- Schema retry distribution: `TOV_WORD_REPETITION` 112,
+  `TOV_SEMANTIC_REDUNDANCY` 107, `TOV_CONCISE_STYLE` 106,
+  `TOV_FRIENDLY_TONE` 46, `TOV_PART_INDEPENDENCE` 9,
+  `TOV_INFORMATION_ORDER` 4, `TOV_USER_BENEFIT` 2, plus one each for
+  `TOV_AUDIENCE_ASSUMPTION_GROUNDING`, `TOV_FORMAT_FIT`, and
+  `TOV_RUSSIAN_AGREEMENT`.
+- Runtime retries: one each for `TOV_MESSAGE_SPECIFICITY` and
+  `TOV_SEMANTIC_REDUNDANCY`.
+
+Budget and runtime state
+- 6,331 reservations; 6,329 have telemetry. The two pending records align
+  with the two earlier transient runtime attempts in the selected rows.
+- Reserved tokens 68,070,038; actual input/output tokens
+  7,085,425 / 285,502.
+- Budget-related failure codes: 0.
+- Job remained `CLAIMED` at durable checkpoint 135, attempt_count=1, with a
+  live lease and exactly one active audit.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.

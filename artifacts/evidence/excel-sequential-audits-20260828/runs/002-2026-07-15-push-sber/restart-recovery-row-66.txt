@@ -1,0 +1,40 @@
+Push-Sber-15.07 — third automatic restart recovery at row 66
+=============================================================
+
+Observed at: 2026-08-28T15:23:43+03:00
+
+An external `rag-app` restart occurred while row 66 was evaluating. This task
+did not restart, pause, cancel or retry the audit. After health returned and the
+previous lease expired, the same job was automatically claimed by owner
+`push-quality-0f261fc7-b9bf-47b0-951a-d21f7d4fb4e2` with attempt_count still 1.
+
+Built-in browser evidence
+-------------------------
+
+- The restart expired the browser session and redirected to the normal login
+  page with the original audit in `returnTo`.
+- Re-authentication used the user-authorized E2E account through the UI.
+- The redirected page opened the same run and showed `66 из 110 строк
+  обработано`, proving forward progress without a repeat run.
+
+Read-only recovery proof
+------------------------
+
+- Interrupted batch `217875c5-5092-8b7e-9b3f-73fe4931be04` belongs to row 66
+  and evaluator `TOV_COUNTRY_CONTEXT`.
+- Attempt 1 was correctly terminalized as retryable
+  `UNKNOWN_RUNTIME_FAILURE`; automatic attempt 2 completed successfully.
+- Attempt 2 persisted a non-empty 6 545-char request and 144-char response;
+  SHA-256: request
+  `fa614503d3398b397a3a5b60605ba1506ccf3d204e47f8ee7dd5edd71b99bc06`,
+  response `0728320e5919b01b27cb21622216de49cd67c04c14d16674d0949b49f541f42c`.
+- Final envelope is APPLICABLE / COMPLETED, evaluator v37, rawScore=1, with
+  Russian explanation `В тексте отсутствуют упоминания стран, поэтому критерий
+  «Контекст страны» полностью соблюдён.`
+- Run remained EVALUATING, partial failures `0`.
+
+Conclusion
+----------
+
+The audit self-recovered for a third external restart, including transparent
+UI session restoration, with no result loss or manual technical retry.

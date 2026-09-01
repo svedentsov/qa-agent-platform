@@ -1,0 +1,45 @@
+Push-Sber-15.07 — stable checkpoint 30
+======================================
+
+Observed at: 2026-08-28T14:28:15+03:00
+
+Built-in Codex browser evidence
+-------------------------------
+
+- UI summary reached `30 из 110 строк обработано` while the same audit remained
+  the only active run.
+- The built-in browser page 3 showed rows 21–30 with their original push and
+  insight fields, numeric row scores and `Завершено 94/94` for every row.
+- The normal pause action remained available and was not used.
+
+Read-only result integrity
+--------------------------
+
+- envelopes: 2 820 = 30 × 94; distinct evaluator codes: 94;
+  min/max per row: 94/94.
+- duplicate slots: 0; non-terminal applicable results: 0.
+- applicable numeric results: 2 790; missing/out-of-range numeric: 0.
+- reasons missing: 0; applicable reasons without Cyrillic: 0.
+- NOT_APPLICABLE: 30/2 820, all expected `TOV_PRODUCT_SCENARIO_FIT`
+  results without a matched published `PRODUCT_CATALOG` record.
+- all 180 insight-specific results (6 × 30) are APPLICABLE, COMPLETED and
+  numeric; missing insight scores: 0.
+
+Retries and exchanges
+---------------------
+
+- semantic batches/completed attempts: 1 620/1 620.
+- retryable attempts/batches: 92; recovered batches: 92/92.
+- validator-rejected attempts/batches: 3; recovered batches: 3/3.
+- budget/timeout/OOM cutoff exchanges: 0.
+- exchanges: 1 715; unavailable=0; empty request/response=0.
+- removed context fields or legacy `evidenceIndex`: 0.
+- accepted responses with score before reason/evidence: 0.
+
+Runtime state
+-------------
+
+- run/job: EVALUATING / CLAIMED; checkpoint had advanced to 31 while the
+  immutable 1–30 slice was being audited; attempt_count=1.
+- `rag-app` was healthy; partial_failure_count=0; failure_code empty.
+- exactly one active audit; no following audit was started.

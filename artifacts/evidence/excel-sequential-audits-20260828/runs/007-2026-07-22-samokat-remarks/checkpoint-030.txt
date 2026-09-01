@@ -1,0 +1,46 @@
+Ordinal 7 checkpoint — 30/167
+Captured at: 2026-08-28T20:37:43.4661924+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress: 30 of 167 rows, 18%, 0 stage errors.
+- Completed rows rendered with `94/94`.
+- Active action remained «Поставить на паузу» and repeat was unavailable.
+- UI briefly lagged durable checkpoint 30 at 29, then converged normally
+  without an audit command.
+
+Read-only completeness proof
+- Thirty completed rows contain exactly 2,820 evaluator envelopes: 94 unique
+  codes and exactly 94 slots per row.
+- 2,490 `APPLICABLE/COMPLETED` envelopes all have numeric scores and non-empty
+  Russian reasons.
+- 330 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven
+  insight-dependent checks per row without insight data.
+- No unexpected envelope status, partial row, missing applicable score/reason,
+  or row failure exists.
+- Applicable results contain 27 distinct numeric scores; 104 are intermediate
+  rather than endpoint 0/100.
+
+LLM and retry proof
+- Exactly 1,320 semantic batches and successful stage results belong to the
+  completed rows: 44 per row.
+- All 1,320 successful attempts have persisted non-empty actual request and
+  response bodies with Russian response text.
+- 86 schema-invalid and two transient runtime retryable attempts all recovered.
+- Schema-retry distribution: `TOV_CONCISE_STYLE` 24,
+  `TOV_SEMANTIC_REDUNDANCY` 24, `TOV_WORD_REPETITION` 23,
+  `TOV_FRIENDLY_TONE` 14, `TOV_RUSSIAN_AGREEMENT` 1.
+- Runtime retries: one each for `TOV_MESSAGE_SPECIFICITY` and
+  `TOV_SEMANTIC_REDUNDANCY`.
+
+Budget and runtime state
+- 1,444 reservations; 1,442 already have telemetry. The two missing telemetry
+  records are the two earlier transient runtime attempts; the current attempt
+  already recorded telemetry at capture time.
+- Reserved tokens 15,526,521; actual input/output tokens
+  1,616,125 / 64,429.
+- Budget-related failure codes: 0.
+- Job `CLAIMED`, checkpoint 30, attempt_count=1, live lease; exactly one audit
+  active.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.

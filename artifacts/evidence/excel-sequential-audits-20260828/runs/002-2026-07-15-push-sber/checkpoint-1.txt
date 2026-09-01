@@ -1,0 +1,51 @@
+Push-Sber-15.07 — stable checkpoint 1
+=====================================
+
+Observed at: 2026-08-28T13:42:20+03:00
+
+Built-in Codex browser evidence
+-------------------------------
+
+- UI summary: `1 из 110 строк обработано`.
+- The first row is complete `94/94`; the next row was not started in parallel.
+- The normal action `Поставить на паузу` is visible and was not clicked.
+- Exactly one audit is active.
+
+Read-only integrity for row 1
+-----------------------------
+
+- envelopes/distinct codes: 94/94.
+- applicable results: 93; all 93 are terminal numeric in range 0…1.
+- missing reasons: 0; applicable reasons without Cyrillic text: 0.
+- one NOT_APPLICABLE result: `TOV_PRODUCT_SCENARIO_FIT`, with envelope
+  `SKIPPED / NOT_CALLED / NOT_APPLICABLE` and safe summary
+  `EVALUATOR_NOT_APPLICABLE`. This is expected because evaluator v6 requires a
+  matched published `PRODUCT_CATALOG` record and declares
+  `missingContextOutcome=NOT_APPLICABLE`.
+- row state/score: COMPLETED / 98.479.
+
+Insight-field proof
+-------------------
+
+- All six insight-specific checks are APPLICABLE, COMPLETED and numeric:
+  `INSIGHT_RUSSIAN_AGREEMENT`, `INSIGHT_RUSSIAN_COLLOCATION`,
+  `INSIGHT_RUSSIAN_GOVERNMENT`, `INSIGHT_RUSSIAN_ORTHOGRAPHY`,
+  `INSIGHT_RUSSIAN_SYNTAX`, `INSIGHT_TITLE_DESCRIPTION_ALIGNMENT`.
+- The actual `INSIGHT_RUSSIAN_ORTHOGRAPHY` request passes only the two intended
+  source fields:
+
+  `{"insight_description":"Пользователь регулярно покупает протеиновые коктейли Exponenta High-Pro (обезжиренные, с разными вкусами) в 9 из 13 заказов за 8 месяцев, а также выбирает низкожирные кисломолочные продукты, хлебцы и мясо индейки. Это указывает на осознанное отношение к рациону, возможно связанное с фитнесом или контролем веса.","insight_title":"Ведёт здоровый образ жизни, следит за питанием"}`
+
+- Exact accepted response:
+
+  `{"results":[{"reason":"Орфографических ошибок в полях инсайта не обнаружено.","evidence":[],"score":1}]}`
+
+Retries and exchanges for row 1
+-------------------------------
+
+- semantic batches/completed attempts: 54/54.
+- retryable attempts: 4; all batches have a completed result.
+- exchanges: 58; unavailable=0; empty request/response=0.
+- removed context fields and legacy `evidenceIndex` in requests: 0.
+
+The audit remains active; no following queue item was started.

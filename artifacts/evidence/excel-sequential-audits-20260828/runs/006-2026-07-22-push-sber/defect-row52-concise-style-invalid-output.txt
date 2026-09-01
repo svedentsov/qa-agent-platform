@@ -1,0 +1,58 @@
+Confirmed defect observed during sequential audit item 6
+========================================================
+
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Source row: 52
+Row ID: 6eeff294-d22a-8f32-a728-4fcbc4902c1b
+Evaluator: TOV_CONCISE_STYLE
+Semantic batch: 4988b4ae-e5bd-8bda-b6c7-ff999556e116
+Prompt version: evaluator-set:0397dcefc0467b6a91deea1b2d8f87085285dc06153d136a34d6c8c92c825be0
+
+Observed persistence and UI state
+---------------------------------
+
+- Attempt 1: RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID. The score was 1.0
+  and evidence was empty, but the reason was in English.
+- Attempt 2: RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID. The reason was
+  Russian and the score was 0.95, but evidence remained empty.
+- Attempt 3: INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID with the same Russian
+  response as attempt 2; no subsequent attempt exists.
+- The completed row evaluation stores failure_code
+  EVALUATOR_EXECUTION_INCOMPLETE while the run remains EVALUATING with
+  partial_failure_count=0.
+- The in-app browser row-analysis UI shows evaluator "Лаконичность" with
+  status "Ошибка" and score "Не рассчитано". The same UI exposes the actual
+  request and response bodies.
+
+Actual prompt contract
+----------------------
+
+The prompt explicitly requires a continuous 0..1 score, Russian reason,
+score as the final field, evidence=[] only when score=1, and exact redundant
+phrases in evidence for score<1.
+
+Actual model responses
+----------------------
+
+Attempt 1:
+
+{"results":[{"reason":"No unnecessary words or phrases; both title and description are concise and directly convey the message.","evidence":[],"score":1.0}]}
+
+Attempts 2 and 3:
+
+{"results":[{"reason":"Заголовок и описание короткие, без вводных слов и лишних уточнений; смысл сразу ясен.","evidence":[],"score":0.95}]}
+
+Interpretation and required follow-up
+-------------------------------------
+
+- The first retry is correctly caused by the non-Russian explanation.
+- The retry repair changes the score from 1.0 to 0.95 while keeping empty
+  evidence, which violates the prompt's own score/evidence invariant.
+- The repair path therefore does not reliably preserve a semantically valid
+  score while correcting only the rejected field.
+- Do not interrupt or manually retry the active audit.
+- At terminal reconciliation, count this FAILED / INVALID_RESPONSE result
+  even though run.partial_failure_count is still zero.
+- Diagnose and harden the repair prompt/output contract so the retry fixes
+  only the rejected language/evidence invariant, then include the 22.07 sheet
+  in the mandatory corrective retest.

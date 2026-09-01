@@ -1,0 +1,55 @@
+Corrective retest v22 — stable checkpoint 30
+=============================================
+
+Observed at: 2026-08-28T13:00:39+03:00
+
+Scope
+-----
+
+- run_id: 14193f67-1cf2-4d13-b89f-60250eae86b6
+- profile: 86d008d6-ce43-4db0-8349-68a433bc96be v22
+- evaluator bindings: 94
+- query slice: rows 1–30, BEGIN READ ONLY / ROLLBACK
+
+Built-in Codex browser evidence
+-------------------------------
+
+- UI summary: `30 из 52 строк обработано`.
+- Rows 21–30 were inspected on page 3 and every row is visible as
+  `Завершено 94/94`.
+- Row 27, interrupted by the external restart, is complete `94/94` with score
+  99.36; its longer displayed duration (3 min 10 s) preserves the restart cost
+  rather than hiding it.
+- Row 30 contains `СберПрайм` and is complete `94/94` with score 98.68.
+- No pause, cancel, repeat or manual retry was used.
+
+Read-only result integrity
+--------------------------
+
+- envelopes: 2,820 = 30 × 94.
+- distinct evaluator codes: 94; min/max per row: 94/94.
+- duplicate slots: 0; non-terminal envelopes: 0.
+- missing/non-completed/out-of-range numeric results: 0.
+- missing or non-Russian applicable reasons: 0.
+- expected NOT_APPLICABLE/SKIPPED: 330 = 30 × 11.
+
+Retries, restart and exchanges
+------------------------------
+
+- retryable attempts: 79; recovered to terminal numeric result for the same
+  row/evaluator: 79; unrecovered: 0.
+- runtime interruptions: 1 — the already documented external restart.
+- budget/timeout/OOM cutoffs: 0.
+- LLM exchanges: 1,398; unavailable=0; empty request/response=0.
+- legacy `evidenceIndex`: 0; removed context fields: 0;
+  accepted responses with `score` not last: 0.
+
+Targeted government regression
+------------------------------
+
+- `TOV_RUSSIAN_GOVERNMENT`: 30 results, all v9, all terminal numeric.
+- invalid or missing results: 0.
+- Row 30 (`СберПрайм`) result: rawScore=1, Russian reason
+  `Нарушений падежного управления не обнаружено.`
+
+The former failing row 36 remains the next mandatory targeted checkpoint.

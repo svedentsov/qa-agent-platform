@@ -1,0 +1,22 @@
+Queue ordinal: 3
+Audit: Push-Sber-16.07.audit.csv
+Reason: the previously prepared draft was soft-deleted by external cleanup while
+ordinal 2 was running.
+
+Read-only database evidence for previous run
+- Previous run ID: 08636d13-5100-48c9-bc5f-5a9746a25043
+- status=CANCELLED, preflight_status=READY, total_rows=14, processed_rows=0
+- source_sha256=2fcf35ca3523c1270e49fae65133bf8a78f9e08d6ea1df5ede406cde019953b8
+- deleted_at=2026-08-28 11:04:57.693915+00
+- draft_expires_at=2026-08-28 11:04:57.693915+00
+
+Authenticated multipart API recovery (no start endpoint invoked)
+- New run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+- Upload status: UPLOADED
+- Preflight status: READY
+- Rows: 14
+- Source SHA-256: 2fcf35ca3523c1270e49fae65133bf8a78f9e08d6ea1df5ede406cde019953b8
+- Uploaded at: 2026-08-28T13:46:33.7726970+00:00
+
+The recovered draft remains unstarted. Its normal UI page must be inspected and
+the audit must be started only with the ordinary UI action.

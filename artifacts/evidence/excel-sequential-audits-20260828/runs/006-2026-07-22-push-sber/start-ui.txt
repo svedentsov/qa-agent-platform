@@ -1,0 +1,23 @@
+Sequential audit item: 6 / 23
+Audit: Push-Sber-22.07.audit.csv
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Project ID: 92a32e7d-7dee-4da3-8607-db7f4279a28a
+Source CSV SHA-256: 3659b135f88596151dc1b26ba63ccfe1e251a5fc08724e4c63afdeb9212ead50
+
+UI start evidence:
+- The recovered draft was inspected in the Codex in-app browser.
+- UI showed Push-Sber-22.07.audit.csv, 174 rows, UTF-8, comma delimiter and
+  source SHA prefix 3659b135f885… .
+- Exactly one ordinary "Запустить аудит" button was present and clicked once.
+- After the click, the start button disappeared, the pause control appeared,
+  row 1 became visibly active at 39/94 and the pinned plan showed profile
+  version 22 with 94 checks.
+
+Read-only SQL confirmation:
+- status EVALUATING; job CLAIMED at checkpoint 0; job attempt_count 1.
+- total_rows=174, processed_rows=0, partial_failure_count=0.
+- profile 86d008d6-ce43-4db0-8349-68a433bc96be v22; 94 bindings.
+- started_at=2026-08-28 15:24:59.359709+00.
+- run/job failure codes empty; other active runs=0.
+
+No pause, cancel, repeat, technical retry or API start endpoint was used.

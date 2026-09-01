@@ -1,0 +1,26 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 10 of 174 source rows were visibly complete with 94/94 checks.
+- The source-row table was moved to its second page with the ordinary UI
+  pagination control.
+- Source row 11 was visibly active at 39/94.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 10
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- semantic attempts: 566 COMPLETED, 23 RETRYABLE_FAILURE, 1 RUNNING
+- other active runs: 0
+
+Interpretation:
+- The same UI-started run reached 10 rows without a job retry or partial
+  failure and retained a live renewed lease.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

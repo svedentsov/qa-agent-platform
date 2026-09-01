@@ -1,0 +1,47 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 80 of 174 source rows were visibly complete with 94/94 result slots.
+- The source-row table was moved from page 8 to page 9 using its ordinary
+  next-page UI control; source row 81 was visibly active at 39/94.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 80
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- lease_expires_at: 2026-08-28 17:22:00.683066+00
+- db_now: 2026-08-28 17:20:02.571087+00
+- semantic attempts: 4 359 COMPLETED, 243 RETRYABLE_FAILURE,
+  2 INVALID_OUTPUT, 1 REJECTED_BY_VALIDATOR, 1 RUNNING
+- other active runs: 0
+
+Recovered validator rejection:
+- Row 79 / INSIGHT_RUSSIAN_ORTHOGRAPHY attempt 1 was rejected with
+  INVENTED_EVIDENCE_OR_LITERAL because its quote was not the exact source
+  substring ("гastroнomicком").
+- Attempt 2 used the exact source quote "гастрonomicком", completed, and
+  produced a persisted stage result with score 0.65 and a Russian reason.
+- This is a successfully recovered validator rejection, not a terminal
+  evaluator loss.
+
+Important defect note:
+- The two INVALID_OUTPUT attempts remain the confirmed row 39 /
+  TOV_SEMANTIC_REDUNDANCY and row 52 / TOV_CONCISE_STYLE defects.
+- No additional terminal semantic failure appeared between checkpoints 75
+  and 80.
+
+Interpretation:
+- The UI-started job continues to advance with a live lease and no competing
+  active audit.
+- The validator correctly rejected an invented literal and the retry recovered
+  it without manual intervention.
+- This checkpoint is not classified clean because of the earlier terminal
+  defects; the 22.07 sheet remains a required corrective retest target.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

@@ -1,0 +1,12 @@
+Queue ordinal: 5
+Audit: Push-Sber-21.07.audit.csv
+Reason: the prepared draft was soft-deleted before its sequential UI start.
+
+- Previous run ec864d58-9cef-4c21-9a16-3a42b15ba4c2 was CANCELLED / READY,
+  total_rows=20, processed_rows=0, with deleted_at=draft_expires_at
+  2026-08-28 11:04:57.694639+00.
+- Source SHA-256: b10e19e24ce128427e3425c87558ea3af0d569d9f1e1a1a8472f43d8e71d361d.
+- Authenticated multipart API re-upload (without calling start) created
+  b99158fa-57c1-4d0d-9141-2e578ae9fccc at
+  2026-08-28T14:46:14.9664711+00:00.
+- New draft: UPLOADED / READY, 20 rows, exact SHA match.

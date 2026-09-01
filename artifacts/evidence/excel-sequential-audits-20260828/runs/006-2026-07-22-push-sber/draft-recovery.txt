@@ -1,0 +1,18 @@
+Queue ordinal: 6
+Audit: Push-Sber-22.07.audit.csv
+Reason: the prepared draft was soft-deleted before its sequential UI start.
+
+- The Codex in-app browser returned "Запрошенный ресурс не найден" for the
+  previous run 0b63d53c-445f-466c-882b-ae09dbacb7bd.
+- Read-only SQL proved the previous run was CANCELLED / READY with
+  source_state=DELETED, total_rows=174, processed_rows=0, no job, no source
+  rows, and deleted_at=draft_expires_at
+  2026-08-28 11:04:57.694072+00.
+- Source SHA-256:
+  3659b135f88596151dc1b26ba63ccfe1e251a5fc08724e4c63afdeb9212ead50.
+- The exact saved UTF-8 CSV was re-uploaded through authenticated multipart
+  API without calling any start endpoint.
+- New run: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3; UPLOADED / READY;
+  total_rows=174; exact SHA match.
+- The API pre-check confirmed the current default profile
+  86d008d6-ce43-4db0-8349-68a433bc96be v22 with 94 bindings.

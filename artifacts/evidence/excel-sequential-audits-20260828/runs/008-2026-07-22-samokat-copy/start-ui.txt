@@ -1,0 +1,27 @@
+Sequential UI start evidence — ordinal 8
+Captured at: 2026-08-28T23:21:20.6038248Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+
+Normal in-app browser action
+- Opened the exact recovered draft in Codex in-app browser.
+- UI showed 167 source rows, UTF-8, comma delimiter, matching SHA prefix,
+  preflight-ready preview, and the ordinary «Запустить аудит» button.
+- The ordinary «Запустить аудит» button was clicked exactly once.
+- No API start endpoint, repeat, pause, cancel, or parallel start was used.
+
+Immediate UI proof
+- The action changed to «Поставить на паузу» and rows entered
+  «Выполняется» / `0/94` states.
+- The first visible row advanced to `39/94` while the aggregate still showed
+  0/167 completed rows.
+- The pinned plan rail showed profile «Версия 22» and 94 checks.
+- The browser remained on this exact run URL.
+
+Immediate read-only SQL proof
+- run status=EVALUATING, preflight=READY, total_rows=167,
+  processed_rows=0, partial_failure_count=0.
+- pinned profile=86d008d6-ce43-4db0-8349-68a433bc96be, version=22.
+- started_at=2026-08-28 23:20:35.723666+00.
+- job status=CLAIMED, checkpoint_row_number=0, attempt_count=1, live lease,
+  empty failure code.
+- exactly one non-terminal audit existed in the database.

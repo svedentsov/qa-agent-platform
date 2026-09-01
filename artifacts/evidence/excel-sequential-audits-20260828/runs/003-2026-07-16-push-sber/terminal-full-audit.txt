@@ -1,0 +1,88 @@
+Sequential audit item: 3 / 23
+Audit: Push-Sber-16.07.audit.csv
+Run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+Project ID: 92a32e7d-7dee-4da3-8607-db7f4279a28a
+Source CSV SHA-256: 2fcf35ca3523c1270e49fae65133bf8a78f9e08d6ea1df5ede406cde019953b8
+Profile: 86d008d6-ce43-4db0-8349-68a433bc96be, version 22, 94 bindings
+
+TERMINAL UI EVIDENCE
+- The normal run page reached the terminal state and exposed only the action
+  "Повторить аудит"; it was not clicked. Pause, cancel and technical retry were
+  never invoked.
+- Source table page 1 showed rows 1-10 with original push/insight values,
+  numeric scores, status "Завершено" and checks 94/94.
+- Normal table pagination opened rows 11-14. All four original records remained
+  visible and each displayed a numeric score, "Завершено" and 94/94.
+- System verdict REVIEW; final verdict REVIEW; exact UI quality score
+  98,5651 / 100.
+- Rows: 14 total; 6 passed; 0 warnings; 8 require review; 0 blocked.
+- Coverage 100%; rows with score 14; calculation state "Завершён".
+- Exact duplicates 0%; near duplicates 92,86%; effective variants 4,5378;
+  largest-cluster share 28,57%.
+- Formula contributions: general quality 98,4 / 100, weight 50%, contribution
+  49,21; Russian language 98,7 / 100, weight 50%, contribution 49,36.
+- UI LLM telemetry: 803 attempts, 895.6K input tokens, 35.09K output tokens.
+- UI pinned plan: profile version 22 and 94 checks.
+
+RUN, JOB AND ROW INTEGRITY
+- Run COMPLETED, progress 1.0, processed_rows=14, total_rows=14,
+  partial_failure_count=0, failure_code empty, verdict REVIEW.
+- Exact formula score 0.985651785714; rounded database/UI display score 98.6;
+  completed_at=2026-08-28 14:07:56.657852+00.
+- Worker job COMPLETED at checkpoint 14, attempt_count=1, no failure or lease;
+  other active runs=0.
+- Exactly 14 source rows, 14 distinct row numbers, contiguous 1-14; missing row
+  evaluations=0, non-completed semantic rows=0, invalid/missing row scores=0,
+  missing content hashes=0.
+
+RESULT ENVELOPE INTEGRITY
+- 1 316 accepted envelopes = 14 rows * 94 configured checks.
+- 94 distinct evaluator codes; every row has exactly 94 distinct terminal
+  results; duplicate slots=0.
+- 1 302 results are APPLICABLE / COMPLETED / COMPLETED with valid numeric scores
+  in [0,1], configured score-scale metadata, non-empty Russian reasons and the
+  current result schema.
+- 14 results are deterministic NOT_APPLICABLE / NOT_CALLED / SKIPPED, all for
+  TOV_PRODUCT_SCENARIO_FIT v6. Their envelope explicitly records
+  applicable=false, decisionAuthority=NOT_APPLICABLE and
+  safeSummaryCode=EVALUATOR_NOT_APPLICABLE; no model score is fabricated.
+- Non-terminal results=0; invalid execution statuses=0; invalid numeric scores=0;
+  missing applicable reasons=0; applicable reasons without Cyrillic=0; missing
+  result schema=0.
+- Numeric applicable results use 20 distinct values across [0,1], including
+  non-quarter intermediate scores (36 results), so the graded score contract is
+  actively exercised rather than collapsing to binary endpoints.
+- Six insight evaluator codes produced 84 / 84 applicable, completed, numeric
+  results (6 * 14); non-Russian insight reasons=0.
+
+ACTUAL LLM EXCHANGE AND PROMPT CONTRACT
+- 756 semantic batches = 14 rows * 54 LLM evaluator codes.
+- Every LLM code has exactly 14 batches and exactly 14 completed attempts;
+  bad per-code coverage=0.
+- 803 attempts/exchanges total: 756 completed attempts plus 47 retryable
+  SCHEMA_OUTPUT_INVALID attempts; all 47 retry batches recovered and every batch
+  has exactly one completion. Rejected attempts=0; unrecovered batches=0.
+- 756 final completed exchanges cover all 756 batches and all 54 LLM codes.
+  Empty final requests=0, empty final responses=0, unavailable final exchanges=0.
+  Final request size range 1 254-7 436 characters; response range 72-638.
+- Across all 803 stored exchanges: unavailable=0, empty requests=0, empty
+  responses=0, compiled-prompt snapshot mismatches=0, legacy evidenceIndex=0,
+  removed campaign/platform/provider/locale fields=0, responses with score not
+  last=0.
+- Completed final-exchange manifest SHA-256:
+  bbeaa38ac3c6715e92c81e427d6fed08fdb3a71139a98df5eacf9ed84b59031f
+
+BUDGET AND FAILURE TELEMETRY
+- 803 budget reservations; missing telemetry=0.
+- Reserved tokens 8 643 406; actual input 895 591; actual output 35 087.
+- Zero-token provider failures=0; runtime interruptions=0; partial failures=0;
+  no terminal failure code and no budget-cutoff marker.
+- Output schema configurable-evaluator-score-v2 stored 756 stage results and
+  756 accepted result candidates.
+
+CONCLUSION
+Terminal audit item 3 is fully reconciled and clean: 14/14 rows, 94/94 terminal
+results per row, all 1 316 envelopes accounted for, all 756 final LLM exchanges
+present with factual prompts/responses, numeric results and Russian applicable
+explanations, every retry recovered, and no partial failure, result loss,
+parallel run or budget cutoff.

@@ -1,0 +1,73 @@
+Confirmed recurring defect observed during sequential audit item 8
+=================================================================
+
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+Source row: 50
+Row ID: cb3c672e-a3fa-87d1-aad2-bbce3b359771
+Row evaluation ID: be4ecfe3-02ec-8f8c-a458-e47e5ef28859
+Evaluator: TOV_CONCISE_STYLE
+Semantic batch: 80d337b5-e506-85fd-8168-d29b4feabe40
+Prompt version: evaluator-set:0397dcefc0467b6a91deea1b2d8f87085285dc06153d136a34d6c8c92c825be0
+
+Source content sent to the model
+--------------------------------
+
+title: Ужин без плиты 🍽️
+description: Готовые блюда на 1–2 порции. Привезём от 15 минут
+
+Observed persistence
+--------------------
+
+- Attempt 1: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`.
+  The score was 1.0 and evidence was empty, but the reason was in English.
+- Attempt 2: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`.
+  The reason was Russian and the score was 0.95, but evidence remained empty.
+- Attempt 3: terminal `INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID`.
+  The Russian reason again asserted full compliance while score remained 0.95
+  and evidence remained empty. No subsequent attempt exists.
+- The completed row envelope stores `FAILED / INVALID_RESPONSE` and
+  `EVALUATOR_OUTPUT_INVALID` without score or reason.
+- The run continues with job attempt_count=1; no manual retry was used.
+
+Actual model responses
+----------------------
+
+Attempt 1:
+
+{"results":[{"reason":"No unnecessary words or phrases; both title and description are concise and directly convey the message.","evidence":[],"score":1.0}]}
+
+Attempt 2:
+
+{"results":[{"reason":"Заголовок и описание короткие, без вводных слов и лишних уточнений; смысл сразу ясен.","evidence":[],"score":0.95}]}
+
+Attempt 3:
+
+{"results":[{"reason":"Заголовок короткий, описание содержит только необходимые сведения без вводных слов, уточнений и громоздких оборотов. Критерий лаконичности соблюдён полностью.","evidence":[],"score":0.95}]}
+
+Prompt/output contract conflict
+-------------------------------
+
+The prompt explicitly requires a Russian reason, evidence=[] only when
+score=1, and at least one exact source quote when score<1. Attempts 2 and 3
+claim full compliance but lower the score to 0.95 without evidence. The repair
+path changes a semantically valid score while trying to correct the rejected
+language field and then repeats its own score/evidence violation.
+
+Recurring systemic signature
+----------------------------
+
+This is the same evaluator, prompt version, response pattern and terminal
+failure already observed in sequential item 6, row 52, documented at:
+`runs/006-2026-07-22-push-sber/defect-row52-concise-style-invalid-output.txt`.
+The recurrence across two independent sheets confirms a systemic repair-path
+defect rather than an isolated model fluctuation.
+
+Required follow-up
+------------------
+
+- Do not interrupt or manually retry the active audit.
+- Harden the repair prompt/output contract so a language-only repair preserves
+  a valid score/evidence pair, or forces score=1 when the reason asserts full
+  compliance and no exact negative evidence exists.
+- Include both affected 22.07 sheets in the mandatory sequential corrective
+  retest after the fix.

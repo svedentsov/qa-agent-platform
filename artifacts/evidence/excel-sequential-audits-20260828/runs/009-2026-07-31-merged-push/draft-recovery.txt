@@ -1,0 +1,39 @@
+Audit ordinal: 9
+Audit name: Merged-push-2026.07.31-vse-pushi.audit.csv
+Recorded at UTC: 2026-08-29T02:35:11.1659303+00:00
+
+Previous queued draft
+---------------------
+Run id: 9142cad1-6b7c-488b-aac3-c837d70478eb
+Database status: CANCELLED
+Preflight status: READY
+Source rows: 593
+Processed rows: 0
+Profile version id: NULL
+Deleted at: 2026-08-28 11:04:53.392512+00
+
+Recovery
+--------
+The exact prepared CSV was read from:
+artifacts/evidence/excel-sequential-audits-20260828/remaining-csv/Merged-push-2026.07.31-vse-pushi.audit.csv
+
+Expected and verified SHA-256:
+4a6d1a7f711421141b7eed465e3126ca6e98dc564162bc094da0768cfd0b05ab
+
+The file was uploaded through the authenticated multipart upload API only.
+No audit start endpoint was called.
+
+Recovered draft
+---------------
+Run id: 085da4bf-a799-41db-97ab-c7f3f691656c
+Database status: UPLOADED
+Preflight status: READY
+Source rows: 593
+Processed rows: 0
+Profile version id: NULL
+Deleted at: NULL
+
+At recovery time there were no active audits. The current default profile was
+86d008d6-ce43-4db0-8349-68a433bc96be version 22 with 94 bindings. The normal
+Codex in-app browser UI remains the only authorized mechanism for starting
+this audit.

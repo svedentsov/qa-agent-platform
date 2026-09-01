@@ -1,0 +1,56 @@
+Corrective retest v22 — stable checkpoint 6
+============================================
+
+Observed at: 2026-08-28T12:29:19+03:00
+
+Scope
+-----
+
+- run_id: 14193f67-1cf2-4d13-b89f-60250eae86b6
+- source lineage root: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+- profile: 86d008d6-ce43-4db0-8349-68a433bc96be v22
+- evaluator bindings: 94
+- TOV_RUSSIAN_GOVERNMENT: v9
+- query mode: BEGIN READ ONLY / ROLLBACK
+
+Built-in Codex browser evidence
+-------------------------------
+
+- Rows 1–6 are visible as `Завершено`, each with `94/94` checks.
+- UI scores: 98.88, 98.14, 90.90, 98.85, 99.95, 98.25.
+- Row 7 is visible as `Выполняется`, `39/94`.
+- Row 8 is visible as `Ещё не обработано`, `0/94`.
+- Original title and description remain visible for completed, running and not-yet-processed rows.
+- Pause and cancel actions were not used; no API start/retry was used.
+
+Read-only database evidence
+---------------------------
+
+- run: EVALUATING; total_rows=52; profile_version=22; partial_failure_count=0.
+- durable job: CLAIMED; checkpoint_row_number=6; attempt_count=1; failure_code is null.
+- completed rows: 6.
+- accepted result envelopes: 564 = 6 × 94.
+- distinct evaluator codes: 94.
+- min/max result envelopes per completed row: 94/94.
+- bad rows, duplicate/missing evaluator slots: 0.
+- non-terminal envelopes among completed rows: 0.
+- applicable results missing numeric score: 0.
+- applicable results missing reason: 0.
+- expected NOT_APPLICABLE/SKIPPED: 66 = 6 × 11.
+- applicable COMPLETED numeric results: 498 = 6 × 83.
+- semantic attempts: 287 COMPLETED; 16 retryable SCHEMA_OUTPUT_INVALID; 1 RUNNING.
+- LLM exchanges: 303; unavailable=0; empty requests=0; empty responses=0.
+
+Targeted regression evidence
+----------------------------
+
+For rows 1–6 `TOV_RUSSIAN_GOVERNMENT` is bound to v9 and every result is:
+
+- status=COMPLETED;
+- executionStatus=COMPLETED;
+- rawScore=1;
+- Russian explanation: `Нарушений падежного управления не обнаружено.`
+
+The earlier hidden missing-numeric-result failure has not reproduced through this
+checkpoint. Final acceptance still requires terminal 52/52 evidence and a targeted
+check of the former failing row 36.

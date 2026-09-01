@@ -1,0 +1,76 @@
+Ordinal 8 terminal full audit
+Captured at: 2026-08-29T02:27:56.9551925Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+Audit: Samokat-22.07-copy-22.07.audit.csv
+
+Terminal UI proof
+- The in-app browser rendered `167 из 167`, terminal status «Завершён», and
+  the normal «Повторить аудит» action; pause and cancel were absent.
+- The results dashboard rendered exact score `98,2164`; the right summary
+  rendered `98,2 из 100` and calculation state «Завершён».
+- UI coverage was 167/167 and completed rows rendered with `94/94`.
+- The run summary rendered `Ошибок этапов: 3`.
+- Semantic clustering metrics were visibly unavailable with diagnostic code
+  `SEMANTIC_CLUSTERING_FAILED` and coverage `0/167/167`.
+
+Read-only completeness proof
+- All 167 source rows have a terminal row evaluation and cover row numbers
+  1–167.
+- They contain exactly 15,698 evaluator envelopes: 94 distinct evaluator
+  codes and exactly 94 slots per row.
+- 13,859 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  Russian reasons.
+- 1,837 `NOT_APPLICABLE/SKIPPED` envelopes are exactly eleven insight-only
+  checks per each of 167 rows. Each skipped evaluator has count 167:
+  `INSIGHT_RUSSIAN_AGREEMENT`, `INSIGHT_RUSSIAN_COLLOCATION`,
+  `INSIGHT_RUSSIAN_GOVERNMENT`, `INSIGHT_RUSSIAN_ORTHOGRAPHY`,
+  `INSIGHT_RUSSIAN_SYNTAX`, `INSIGHT_TITLE_DESCRIPTION_ALIGNMENT`,
+  `TOV_INSIGHT_UTILIZATION`, `TOV_PERSONALIZATION_CONFIDENCE`,
+  `TOV_PERSONALIZATION_GROUNDING`, `TOV_PRODUCT_SCENARIO_FIT`, and
+  `TOV_SENSITIVE_INFERENCE_DISCLOSURE`.
+- Exactly two expected applicable results are lost: row 50
+  `TOV_CONCISE_STYLE` and row 109 `TOV_SEMANTIC_REDUNDANCY`; both are terminal
+  `FAILED/EVALUATOR_OUTPUT_INVALID` and documented separately. There is no
+  other unexpected envelope state.
+- Numeric results contain 39 distinct scores; 560 are intermediate values
+  strictly between 0 and 100.
+
+LLM and retry proof
+- Exactly 7,348 semantic batches were created: 44 per row.
+- 7,346 batches have successful stage results and exchanges. Every successful
+  exchange has non-empty persisted actual request/response bodies and Russian
+  response text; none has an unavailable reason.
+- 493 schema-invalid retryable attempts recovered. Two additional validator
+  rejections for invented evidence recovered on later attempts.
+- Two third schema-invalid attempts ended as terminal `INVALID_OUTPUT`, exactly
+  matching the row-50 and row-109 defects.
+
+Budget and runtime proof
+- 7,843 reservations, all 7,843 with telemetry; reserved 84,327,353 tokens,
+  actual input/output tokens 8,790,661 / 353,071.
+- Attempt statuses consist only of 7,346 completed, 493 retryable schema
+  failures, two recovered validator rejections, and the two documented final
+  invalid outputs. No budget-related failure or cutoff occurred.
+- Run status is `COMPLETED`, processed rows 167/167, persisted rounded score
+  98.200, verdict `REVIEW`, profile
+  `86d008d6-ce43-4db0-8349-68a433bc96be` v22.
+- Job status is `COMPLETED`, checkpoint 167, attempt_count=1, failure code
+  empty; no other audit is active.
+
+Semantic clustering defect
+- The clustering receipt is `PARTIAL`: all 167 rows were embedded but zero
+  rows were persisted as cluster memberships.
+- PostgreSQL rejected the second cluster row with an already used members
+  fingerprint because insertion handles conflict only on the primary id.
+- Exact duplicate analysis independently found one group containing two rows.
+- Full evidence is in
+  `defect-semantic-clustering-duplicate-members.txt`.
+
+Terminal verdict
+- Row/evaluator cardinality, successful LLM exchanges, and budget telemetry are
+  complete, but the audit is not clean: two applicable numeric results are
+  lost and semantic clustering failed. Persisted `partial_failure_count` and
+  UI stage-error count are both 3. The sheet is marked for repair and
+  sequential retest.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.

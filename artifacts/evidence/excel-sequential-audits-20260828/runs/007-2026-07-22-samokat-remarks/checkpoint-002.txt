@@ -1,0 +1,23 @@
+Ordinal 7 checkpoint — 2/167
+Captured after UI session restoration on 2026-08-28
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- The browser authentication session expired, but normal re-login with the
+  authorized account returned directly to the same run URL.
+- The normal UI still showed «Поставить на паузу», not a start/repeat action.
+- Aggregate UI progress: 2 of 167 rows, 1%, 0 stage errors.
+- Visible row states included terminal `94/94`, current `39/94`, and pending
+  `0/94`, demonstrating continued processing of the same run.
+
+Read-only SQL
+- run status=EVALUATING, total_rows=167, partial_failure_count=0,
+  profile_version=22, empty failure code.
+- job status=CLAIMED, checkpoint_row_number=2, attempt_count=1, live lease,
+  empty failure code.
+- exactly one non-terminal audit existed.
+- `push_evaluation_runs.processed_rows` still showed 0 at this instant while
+  both the UI aggregate and durable job checkpoint showed 2; this is recorded
+  as a transient projection lag, not treated as terminal proof.
+
+No pause, cancel, repeat, manual technical retry, or second audit was used.

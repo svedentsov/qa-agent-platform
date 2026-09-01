@@ -1,0 +1,65 @@
+Canonical recovery run checkpoint audit
+=======================================
+
+Observed at:
+  application time: 2026-08-28T10:12:55+03:00
+  database time:    2026-08-28T07:12:59+00:00
+
+Run:
+  run_id: 40d8f614-92dc-432a-ac39-d19b71531e5b
+  status: EVALUATING
+  total_rows: 52
+  durable job status: CLAIMED
+  checkpoint_row_number: 4
+  application attempt_count: 1
+  partial_failure_count: 0
+  profile: fdb2129f-48b5-4440-a0c6-a7e71c591a74 v21
+  evaluator bindings: 94
+
+Terminal result cardinality for persisted checkpoint rows:
+  completed rows: 4
+  accepted results: 376 = 4 * 94
+  distinct evaluator codes: 94
+  min/max results per completed row: 94 / 94
+  rows with duplicates: 0
+  rows with non-terminal results: 0
+  bad execution statuses: 0
+  bad numeric scores: 0
+  missing reasons: 0
+  applicable reasons without Cyrillic: 0
+
+Applicability:
+  APPLICABLE / COMPLETED / COMPLETED: 332
+  NOT_APPLICABLE / NOT_CALLED / SKIPPED: 44 = 4 * 11
+  The 11 skipped codes are exactly the expected insight-only evaluators for
+  rows without insight_title and insight_description.
+
+Row scores and verdicts:
+  1: 98.88200 / PASS
+  2: 98.14200 / PASS
+  3: 90.89700 / REVIEW
+  4: 98.85300 / REVIEW
+
+Provider and prompt contract:
+  LLM exchanges: 202
+  unavailable exchanges: 0
+  empty requests: 0
+  empty responses: 0
+  immutable prompt snapshot mismatches: 0
+  legacy evidenceIndex requests: 0
+  removed campaign/locale/platform/provider context fields: 0
+  responses without score in the final position: 0
+
+Retry and restart recovery:
+  semantic batches observed: 191
+  completed stage attempts: 190
+  recovered schema-invalid retries: 12
+  recovered restart interruption: 1 UNKNOWN_RUNTIME_FAILURE with zero tokens;
+    the next attempt completed with 1,820 input and 30 output tokens
+  current running attempt: 1 (belongs to the next in-progress row)
+  budget reservations: 204
+  telemetry not yet recorded: 2 (the recovered interrupted attempt and the
+    current running attempt; neither is a terminal result loss)
+
+The audit remained active throughout this read-only transaction. No pause,
+cancel, technical retry or API start was issued for the canonical run.

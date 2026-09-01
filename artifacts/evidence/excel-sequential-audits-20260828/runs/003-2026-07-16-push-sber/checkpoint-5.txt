@@ -1,0 +1,17 @@
+Run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+UI checkpoint: 5 completed rows, row 6 running
+
+Codex in-app browser evidence
+- Rows 1-5 retained original push/insight values, numeric scores and displayed
+  "Завершено" with 94/94 checks.
+- Their visible scores were 99.41, 99.11, 97.00, 97.25 and 97.22.
+- Row 6 was actively updating at 39/94; later displayed rows remained
+  unprocessed with source content visible.
+
+Read-only reconciliation
+- Run EVALUATING; job CLAIMED; checkpoint_row_number=5; attempt_count=1;
+  partial_failure_count=0; job failure code empty.
+- Exactly 5 row evaluations are COMPLETED/COMPLETED; no row failure code.
+- Stored completed-score range: 97.005 to 99.410.
+- Semantic attempts at the checkpoint: 303 total, 287 completed, 15 retryable,
+  0 rejected. Stored LLM exchanges: 302; incomplete=0; unavailable=0.

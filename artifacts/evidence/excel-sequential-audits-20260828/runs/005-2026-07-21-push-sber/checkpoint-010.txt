@@ -1,0 +1,22 @@
+Audit ordinal: 5
+Run ID: b99158fa-57c1-4d0d-9141-2e578ae9fccc
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 10 of 20 source rows were visibly complete with 94/94 checks.
+- The source-row table was moved to its second page using the ordinary UI pagination control.
+- Source row 11 then became visibly active.
+- The terminal control "Повторить аудит" was still absent.
+
+Read-only SQL evidence at the midpoint:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 10
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+
+Interpretation:
+- The same UI-started run reached its exact midpoint without a retry or partial failure.
+- No pause, cancel, repeat, manual retry, or next audit was triggered.

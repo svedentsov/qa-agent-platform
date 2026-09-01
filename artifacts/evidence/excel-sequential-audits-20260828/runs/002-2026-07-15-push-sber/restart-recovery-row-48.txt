@@ -1,0 +1,32 @@
+Push-Sber-15.07 — automatic restart recovery at row 48
+=======================================================
+
+Observed at: 2026-08-28T14:57:05+03:00
+
+The `rag-app` container had restarted externally and was healthy with a new
+uptime of seven minutes. No pause, cancel, repeat or manual technical retry was
+performed in this task.
+
+Read-only recovery proof
+------------------------
+
+- The same run `99300726-cba0-48ab-b25d-bee9a3bed8f3` remained EVALUATING.
+- The job retained `attempt_count=1`, automatically acquired a new lease owner
+  and progressed past row 48 to checkpoint 51 with partial failures `0`.
+- Interrupted batch `8ee3d12f-7dbe-8f36-93a8-67b5240f9e52` belongs to row 48
+  and item `insight_russian_agreement`.
+- Attempt 1 was correctly terminalized as retryable
+  `UNKNOWN_RUNTIME_FAILURE` after the external restart.
+- Attempt 2 started automatically, completed successfully and persisted a
+  non-empty request (5 764 chars) and response (104 chars):
+  request SHA-256 `6dd015fd20fee80e8a8eb196a441a3d4217620486d984b4eb003a6e5f7003db7`,
+  response SHA-256 `ce5efa45753c758356f0a7e30884b2507190081fbae1950342985f96f2be4d00`.
+- The final row envelope is APPLICABLE / COMPLETED, evaluator v8, rawScore=1,
+  with Russian explanation: `Нарушений согласования в полях инсайта не
+  обнаружено.`
+
+Conclusion
+----------
+
+The active audit self-recovered after the server restart without changing run
+identity, losing results or requiring a user/technical retry.

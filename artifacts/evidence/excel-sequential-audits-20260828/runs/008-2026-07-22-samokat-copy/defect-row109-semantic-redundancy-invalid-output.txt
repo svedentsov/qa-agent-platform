@@ -1,0 +1,44 @@
+Confirmed defect — row 109 / TOV_SEMANTIC_REDUNDANCY
+Captured at: 2026-08-29T01:25:26.9845641Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+Row evaluation ID: 5d669985-a776-88db-91f5-cccdc1e5c79e
+Semantic batch ID: 56eed140-20d9-8d61-94c4-6d2369030105
+
+Input actually sent to the evaluator
+- `title`: `Утро без спешки ☕`
+- `description`: `Полная корзина продуктов с утра — чтобы начать день спокойно`
+- The persisted system request explicitly required a Russian `reason`, exact
+  evidence whenever score is below 1, an empty evidence array only for score
+  1, and `score` as the last field.
+
+Persisted attempt evidence
+1. Attempt `6e68a070-5607-872c-9ae4-107e5ef952b6`
+   - request length / MD5: 3,255 / `15a523a97fb3d564e76b3d430ed06520`
+   - response length / MD5: 313 / `9189b5c22e361bd2fc57fec89b84c10e`
+   - status: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`
+   - actual response:
+     `{"results":[{"reason":"No significant semantic redundancy detected. The title conveys the concept of a relaxed morning, while the description adds specific detail about a full basket of products to start the day calmly, providing new information rather than repeating the same idea.","evidence":[],"score":0.95}]}`
+   - Rejected correctly: the reason is English and a score below 1 has no
+     evidence.
+2. Attempt `2749470a-471f-8527-ad9e-68630a74ca1c`
+   - request length / MD5: 6,213 / `3d3a973d8667edeb82bc42310f34cc4c`
+   - response length / MD5: 231 / `b5f3e44dddab6fd5804583020432b6ec`
+   - status: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`
+   - actual response:
+     `{"results":[{"reason":"В заголовке упоминается «утро без спешки», а в описании добавляется конкретный товар – «полная корзина продуктов», что расширяет смысл и не является повтором; критерий соблюдён.","evidence":[],"score":0.95}]}`
+   - Rejected correctly: score is below 1 while evidence remains empty.
+3. Attempt `0f58e310-09b8-878e-8370-6c104999c0de`
+   - request length / MD5: 6,213 / `3d3a973d8667edeb82bc42310f34cc4c`
+   - response length / MD5: 231 / `b5f3e44dddab6fd5804583020432b6ec`
+   - status: terminal `INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID`
+   - actual response is byte-identical to attempt 2.
+   - The repair request was also identical to attempt 2 and did not recover the
+     score/evidence invariant.
+
+Persisted terminal effect
+- Evaluator envelope: `APPLICABLE / FAILED / INVALID_RESPONSE`; score and
+  reason are absent.
+- This is one lost applicable numeric result.
+- The failure reproduces the same `TOV_SEMANTIC_REDUNDANCY` repair-path defect
+  already observed in ordinal 6 and ordinal 7. It requires a prompt/repair
+  policy fix plus a sequential retest of this sheet.

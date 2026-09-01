@@ -1,0 +1,27 @@
+Sequential audit item: 3 / 23
+Audit: Push-Sber-16.07.audit.csv
+Run ID: f5f0084b-0c0e-4225-b9b7-ffacc2543c4d
+Project ID: 92a32e7d-7dee-4da3-8607-db7f4279a28a
+Source CSV SHA-256: 2fcf35ca3523c1270e49fae65133bf8a78f9e08d6ea1df5ede406cde019953b8
+
+Honest UI start evidence
+- The recovered draft page was opened in the Codex in-app browser.
+- UI showed "Файл загружен — оценка ещё не запущена" and exactly one ordinary
+  "Запустить аудит" button.
+- Pre-start UI showed 14 rows, UTF-8, comma separator, matching SHA prefix,
+  original push and insight fields, and selected default profile v22.
+- The normal UI button was clicked exactly once. No API start, pause, cancel,
+  repeat or technical retry action was used.
+- Immediate post-click UI changed to the running controls "Поставить на паузу"
+  and "Отменить аудит". Row 1 became "Оценивается" and the table displayed
+  0 / 94 while the first check batch was starting; all other source values
+  remained visible.
+
+Read-only start reconciliation
+- status=EVALUATING, total_rows=14, processed_rows=0,
+  partial_failure_count=0.
+- profile_id=86d008d6-ce43-4db0-8349-68a433bc96be, profile_version=22.
+- The immutable input snapshot contains exactly 94 pinned bindings.
+- Worker job status=CLAIMED, checkpoint=0, attempt_count=1.
+- started_at=2026-08-28 13:47:33.662418+00.
+- Other active runs: 0.

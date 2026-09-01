@@ -1,0 +1,47 @@
+Ordinal 7 checkpoint — 45/167
+Captured at: 2026-08-28T20:55:36.8062162+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress: 45 of 167 rows, 27%, 0 stage errors.
+- Completed rows rendered with `94/94`.
+- Active action remained «Поставить на паузу» and repeat was unavailable.
+- UI briefly lagged durable checkpoint 45 at 44, then converged normally
+  without an audit command.
+
+Read-only completeness proof
+- Forty-five completed rows contain exactly 4,230 evaluator envelopes: 94
+  unique codes and exactly 94 slots per row.
+- 3,735 `APPLICABLE/COMPLETED` envelopes all have numeric scores and non-empty
+  Russian reasons.
+- 495 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven
+  insight-dependent checks per row without insight data.
+- No unexpected envelope status, partial row, missing applicable score/reason,
+  or row failure exists.
+- Applicable results contain 28 distinct scores; 162 are intermediate rather
+  than endpoint 0/100.
+
+LLM and retry proof
+- Exactly 1,980 semantic batches and successful stage results belong to the
+  completed rows: 44 per row.
+- All 1,980 successful attempts have persisted non-empty actual request and
+  response bodies with Russian response text.
+- 130 schema-invalid and two transient runtime retryable attempts all recovered.
+- Schema retry distribution: `TOV_WORD_REPETITION` 38,
+  `TOV_CONCISE_STYLE` 36, `TOV_SEMANTIC_REDUNDANCY` 36,
+  `TOV_FRIENDLY_TONE` 20, plus one each for `TOV_FORMAT_FIT`,
+  `TOV_INFORMATION_ORDER`, `TOV_PART_INDEPENDENCE`, and
+  `TOV_RUSSIAN_AGREEMENT`.
+- Runtime retries: one each for `TOV_MESSAGE_SPECIFICITY` and
+  `TOV_SEMANTIC_REDUNDANCY`.
+
+Budget and runtime state
+- 2,155 reservations; 2,152 already have telemetry. The three pending records
+  align with two earlier runtime attempts plus the current running attempt.
+- Reserved tokens 23,171,697; actual input/output tokens
+  2,420,294 / 97,458.
+- Budget-related failure codes: 0.
+- Job `CLAIMED`, checkpoint 45, attempt_count=1, live lease; exactly one audit
+  active.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.

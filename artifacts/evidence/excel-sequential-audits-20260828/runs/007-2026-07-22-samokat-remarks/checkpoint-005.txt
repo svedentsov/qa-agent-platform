@@ -1,0 +1,36 @@
+Ordinal 7 checkpoint — 5/167
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress: 5 of 167 rows, 3%, 0 stage errors.
+- Visible table states contained completed `94/94`, current `39/94`, and
+  pending `0/94` rows.
+- «Поставить на паузу» remained visible; repeat was not available.
+- A second normal re-login after short UI session expiry returned to the exact
+  same run URL. No audit action was invoked during re-login.
+
+Read-only result completeness for rows 1–5
+- 5 completed row evaluations with 94 evaluator envelopes each: 470 total,
+  94 distinct evaluator codes and minimum 94 per row.
+- 415 `APPLICABLE/COMPLETED` envelopes, all with numeric scores and non-empty
+  Russian explanations.
+- 55 `NOT_APPLICABLE/SKIPPED` envelopes, exactly 11 per row because this sheet
+  provides no insight fields for insight-only checks. Scores and reasons are
+  intentionally absent for these skipped slots.
+- Numeric values use the pinned 0–100 score scale, stay within that scale, and
+  already contain 17 distinct values rather than only endpoints.
+
+Actual LLM execution for rows 1–5
+- Exactly 44 semantic batches and 44 successful stage results per row.
+- Successful attempts per row: 44; retryable attempts were 3, 3, 5, 2, and 1.
+- Across all 220 successful attempts: every attempt has a persisted exchange,
+  non-empty actual request and response, and Cyrillic text in the response.
+- Request lengths: 1,242–6,384 characters; response lengths: 68–473.
+- Retryable failures: 12 `SCHEMA_OUTPUT_INVALID` and 2
+  `UNKNOWN_RUNTIME_FAILURE`; every affected batch still produced its successful
+  result. No manual retry was used.
+
+Runtime state
+- Job remained `CLAIMED`, attempt_count=1, live lease, empty failure code.
+- The run remained the only non-terminal audit. No pause, cancel, repeat, or
+  parallel start occurred.

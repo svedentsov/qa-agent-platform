@@ -1,0 +1,6153 @@
+{
+  "generatedAt": "2026-08-28T05:25:41.100Z",
+  "sourceCount": 15,
+  "sheetCount": 19,
+  "preparedSheetCount": 15,
+  "unmappableSheetCount": 4,
+  "preparedRowCount": 2182,
+  "entries": [
+    {
+      "sourceOrder": 6,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.22 Самокат - замечания.xlsx",
+      "sourceSha256": "717c2e6ccfc73e3b3d78a4ec0b60f0ceb1f9e27d1872bca60339f0ab50c26d9a",
+      "sheetIndex": 0,
+      "sheetName": "22.07",
+      "effectiveDate": "2026-07-22",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 167,
+      "acceptedRows": 167,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Samokat-2026.07.22-remarks-22.07.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Samokat-2026.07.22-remarks-22.07.audit.csv",
+      "csvByteLength": 25271,
+      "csvSha256": "ab8de84eb1a8f8ebd6be3b8286b4c39d52c7a47d3983f5e36a5e502b89547ab9"
+    },
+    {
+      "sourceOrder": 6,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.22 Самокат - замечания.xlsx",
+      "sourceSha256": "717c2e6ccfc73e3b3d78a4ec0b60f0ceb1f9e27d1872bca60339f0ab50c26d9a",
+      "sheetIndex": 1,
+      "sheetName": "Лист2",
+      "effectiveDate": "2026-07-22",
+      "status": "UNMAPPABLE_MISSING_PUSH_PAIR",
+      "headerPreview": [
+        "Белковый напиток для вашего режима — в каталоге"
+      ]
+    },
+    {
+      "sourceOrder": 6,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.22 Самокат - замечания.xlsx",
+      "sourceSha256": "717c2e6ccfc73e3b3d78a4ec0b60f0ceb1f9e27d1872bca60339f0ab50c26d9a",
+      "sheetIndex": 2,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-07-22",
+      "status": "UNMAPPABLE_MISSING_PUSH_PAIR",
+      "headerPreview": [
+        "Время для Exponenta 💪"
+      ]
+    },
+    {
+      "sourceOrder": 15,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат_22.07 (3).xlsx",
+      "sourceSha256": "97d8717c90022ef483e67b6a987a508b065ffda1f02c400a5db8f3c4878f2144",
+      "sheetIndex": 0,
+      "sheetName": "22.07",
+      "effectiveDate": "2026-07-22",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 167,
+      "acceptedRows": 167,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Samokat-22.07-copy-22.07.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Samokat-22.07-copy-22.07.audit.csv",
+      "csvByteLength": 25271,
+      "csvSha256": "bffc07bddfdfee9d9e1867cb951014342f6ff8f7755317936247c05d2b4919d4"
+    },
+    {
+      "sourceOrder": 15,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат_22.07 (3).xlsx",
+      "sourceSha256": "97d8717c90022ef483e67b6a987a508b065ffda1f02c400a5db8f3c4878f2144",
+      "sheetIndex": 1,
+      "sheetName": "Лист2",
+      "effectiveDate": "2026-07-22",
+      "status": "UNMAPPABLE_MISSING_PUSH_PAIR",
+      "headerPreview": [
+        "Белковый напиток для вашего режима — в каталоге"
+      ]
+    },
+    {
+      "sourceOrder": 15,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат_22.07 (3).xlsx",
+      "sourceSha256": "97d8717c90022ef483e67b6a987a508b065ffda1f02c400a5db8f3c4878f2144",
+      "sheetIndex": 2,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-07-22",
+      "status": "UNMAPPABLE_MISSING_PUSH_PAIR",
+      "headerPreview": [
+        "Время для Exponenta 💪"
+      ]
+    },
+    {
+      "sourceOrder": 8,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.07.31 merge_push.xlsx",
+      "sourceSha256": "672b2702bd4506e5ff817a9eb5abf67388a2e7aee7f612ee9a8f9f9a076791ac",
+      "sheetIndex": 0,
+      "sheetName": "Все пуши",
+      "effectiveDate": "2026-07-31",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 1447,
+      "acceptedRows": 593,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1016,
+        1017,
+        1018,
+        1020,
+        1021,
+        1022,
+        1023,
+        1024,
+        1025,
+        1026,
+        1027,
+        1028,
+        1029,
+        1030,
+        1031,
+        1032,
+        1033,
+        1034,
+        1035,
+        1036,
+        1037,
+        1038,
+        1039,
+        1040,
+        1041,
+        1042,
+        1043,
+        1044,
+        1045,
+        1046,
+        1047,
+        1048,
+        1049,
+        1050,
+        1051,
+        1052,
+        1053,
+        1054,
+        1055,
+        1056,
+        1057,
+        1058,
+        1059,
+        1060,
+        1061,
+        1062,
+        1063,
+        1064,
+        1065,
+        1066,
+        1067,
+        1068,
+        1069,
+        1070,
+        1071,
+        1072,
+        1073,
+        1074,
+        1075,
+        1076,
+        1078,
+        1079,
+        1080,
+        1081,
+        1082,
+        1084,
+        1085,
+        1086,
+        1087,
+        1088,
+        1089,
+        1090,
+        1091,
+        1092,
+        1093,
+        1094,
+        1095,
+        1096,
+        1097,
+        1098,
+        1099,
+        1100,
+        1101,
+        1102,
+        1103,
+        1104,
+        1105,
+        1106,
+        1107,
+        1108,
+        1109,
+        1110,
+        1111,
+        1112,
+        1113,
+        1114,
+        1115,
+        1116,
+        1117,
+        1118,
+        1119,
+        1120,
+        1121,
+        1122,
+        1123,
+        1124,
+        1125,
+        1126,
+        1127,
+        1128,
+        1129,
+        1130,
+        1131,
+        1132,
+        1133,
+        1134,
+        1135,
+        1136,
+        1137,
+        1138,
+        1139,
+        1140,
+        1141,
+        1142,
+        1143,
+        1144,
+        1145,
+        1146,
+        1147,
+        1148,
+        1149,
+        1150,
+        1151,
+        1152,
+        1153,
+        1154,
+        1155,
+        1156,
+        1157,
+        1158,
+        1159,
+        1160,
+        1161,
+        1162,
+        1163,
+        1164,
+        1165,
+        1166,
+        1167,
+        1168,
+        1169,
+        1170,
+        1171,
+        1172,
+        1173,
+        1174,
+        1175,
+        1176,
+        1177,
+        1178,
+        1179,
+        1180,
+        1181,
+        1182,
+        1183,
+        1184,
+        1185,
+        1186,
+        1187,
+        1188,
+        1189,
+        1190,
+        1191,
+        1192,
+        1193,
+        1194,
+        1195,
+        1196,
+        1197,
+        1199,
+        1200,
+        1201,
+        1202,
+        1203,
+        1204,
+        1205,
+        1206,
+        1207,
+        1208,
+        1209,
+        1210,
+        1211,
+        1212,
+        1213,
+        1214,
+        1215,
+        1216,
+        1217,
+        1218,
+        1220,
+        1223,
+        1224,
+        1225,
+        1226,
+        1228,
+        1229,
+        1230,
+        1232,
+        1234,
+        1236,
+        1237,
+        1238,
+        1239,
+        1244,
+        1245,
+        1246,
+        1247,
+        1248,
+        1250,
+        1251,
+        1252,
+        1254,
+        1255,
+        1256,
+        1258,
+        1259,
+        1260,
+        1261,
+        1262,
+        1263,
+        1264,
+        1265,
+        1266,
+        1267,
+        1268,
+        1271,
+        1272,
+        1273,
+        1274,
+        1275,
+        1276,
+        1277,
+        1278,
+        1279,
+        1280,
+        1281,
+        1282,
+        1283,
+        1284,
+        1286,
+        1287,
+        1288,
+        1290,
+        1291,
+        1292,
+        1294,
+        1296,
+        1297,
+        1298,
+        1299,
+        1300,
+        1302,
+        1303,
+        1304,
+        1305,
+        1306,
+        1307,
+        1308,
+        1309,
+        1310,
+        1311,
+        1312,
+        1313,
+        1314,
+        1315,
+        1316,
+        1317,
+        1318,
+        1319,
+        1320,
+        1322,
+        1323,
+        1324,
+        1325,
+        1326,
+        1327,
+        1328,
+        1329,
+        1330,
+        1332,
+        1333,
+        1334,
+        1335,
+        1336,
+        1337,
+        1338,
+        1339,
+        1340,
+        1341,
+        1342,
+        1343,
+        1344,
+        1345,
+        1346,
+        1347,
+        1349,
+        1350,
+        1351,
+        1352,
+        1353,
+        1354,
+        1355,
+        1356,
+        1357,
+        1358,
+        1359,
+        1360,
+        1361,
+        1362,
+        1363,
+        1364,
+        1365,
+        1366,
+        1367,
+        1368,
+        1369,
+        1370,
+        1371,
+        1372,
+        1373,
+        1374,
+        1375,
+        1376,
+        1377,
+        1378,
+        1379,
+        1380,
+        1381,
+        1382,
+        1383,
+        1384,
+        1385,
+        1386,
+        1387,
+        1388,
+        1391,
+        1393,
+        1394,
+        1395,
+        1396,
+        1397,
+        1398,
+        1399,
+        1400,
+        1401,
+        1402,
+        1404,
+        1405,
+        1406,
+        1407,
+        1408,
+        1409,
+        1410,
+        1411,
+        1413,
+        1414,
+        1415,
+        1416,
+        1417,
+        1418,
+        1419,
+        1420,
+        1421,
+        1422,
+        1423,
+        1424,
+        1425,
+        1426,
+        1427,
+        1428,
+        1429,
+        1431,
+        1432,
+        1433,
+        1434,
+        1435,
+        1436,
+        1437,
+        1438,
+        1439,
+        1440,
+        1441,
+        1442,
+        1443,
+        1448
+      ],
+      "exclusions": [
+        {
+          "excelRow": 185,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 186,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 187,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 188,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 189,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 190,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 191,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 192,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 193,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 194,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 195,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 196,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 197,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 198,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 199,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 200,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 201,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 202,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 203,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 204,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 205,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 206,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 207,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 208,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 209,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 210,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 211,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 212,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 213,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 214,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 215,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 216,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 217,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 218,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 219,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 220,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 221,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 222,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 223,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 224,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 225,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 226,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 227,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 228,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 229,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 230,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 231,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 232,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 233,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 234,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 235,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 236,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 237,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 238,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 239,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 240,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 241,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 242,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 243,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 244,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 245,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 246,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 247,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 248,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 249,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 250,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 251,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 252,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 253,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 254,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 255,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 256,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 257,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 258,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 259,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 260,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 261,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 262,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 263,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 264,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 265,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 266,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 267,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 268,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 269,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 270,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 271,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 272,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 273,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 274,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 275,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 276,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 277,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 278,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 279,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 280,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 281,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 282,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 283,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 284,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 285,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 286,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 287,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 288,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 289,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 290,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 291,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 292,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 293,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 294,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 295,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 296,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 297,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 298,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 299,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 300,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 301,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 302,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 303,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 304,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 305,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 306,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 307,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 308,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 309,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 310,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 311,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 312,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 313,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 314,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 315,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 316,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 317,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 318,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 319,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 320,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 321,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 322,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 323,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 324,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 325,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 326,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 327,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 328,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 329,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 330,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 331,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 332,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 333,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 334,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 335,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 336,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 337,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 338,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 339,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 340,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 341,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 342,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 343,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 344,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 345,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 346,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 347,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 348,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 349,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 350,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 351,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 352,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 353,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 354,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 355,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 356,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 357,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 358,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 359,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 360,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 361,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 362,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 363,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 364,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 365,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 366,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 367,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 368,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 369,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 370,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 371,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 372,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 373,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 374,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 375,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 376,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 377,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 378,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 379,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 380,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 381,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 382,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 383,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 384,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 385,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 386,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 387,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 388,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 389,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 390,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 391,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 392,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 393,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 394,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 395,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 396,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 397,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 398,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 399,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 400,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 401,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 402,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 403,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 404,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 405,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 406,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 407,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 408,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 409,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 410,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 411,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 412,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 413,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 414,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 415,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 416,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 417,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 418,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 419,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 420,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 421,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 422,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 423,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 424,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 425,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 426,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 427,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 428,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 429,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 430,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 431,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 432,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 433,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 434,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 435,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 436,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 437,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 438,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 439,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 440,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 441,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 442,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 443,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 444,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 445,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 446,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 447,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 448,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 449,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 450,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 451,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 452,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 453,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 454,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 455,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 456,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 457,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 458,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 459,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 460,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 461,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 462,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 463,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 464,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 465,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 466,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 467,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 468,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 469,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 470,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 471,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 472,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 473,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 474,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 475,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 476,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 477,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 478,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 479,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 480,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 481,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 482,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 483,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 484,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 485,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 486,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 487,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 488,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 489,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 490,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 491,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 492,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 493,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 494,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 495,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 496,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 497,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 498,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 499,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 500,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 501,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 502,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 503,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 504,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 505,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 506,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 507,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 508,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 509,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 510,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 511,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 512,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 513,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 514,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 515,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 516,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 517,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 518,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 519,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 520,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 521,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 522,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 523,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 524,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 525,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 526,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 527,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 528,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 529,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 530,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 531,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 532,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 533,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 534,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 535,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 536,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 537,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 538,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 539,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 540,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 541,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 542,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 543,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 544,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 545,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 546,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 547,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 548,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 549,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 550,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 551,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 552,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 553,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 554,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 555,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 556,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 557,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 558,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 559,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 560,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 561,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 562,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 563,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 564,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 565,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 566,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 567,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 568,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 569,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 570,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 571,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 572,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 573,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 574,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 575,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 576,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 577,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 578,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 579,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 580,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 581,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 582,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 583,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 584,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 585,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 586,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 587,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 588,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 589,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 590,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 591,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 592,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 593,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 594,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 595,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 596,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 597,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 598,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 599,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 600,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 601,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 602,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 603,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 604,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 605,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 606,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 607,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 608,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 609,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 610,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 611,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 612,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 613,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 614,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 615,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 616,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 617,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 618,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 619,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 620,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 621,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 622,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 623,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 624,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 625,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 626,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 627,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 628,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 629,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 630,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 631,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 632,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 633,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 634,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 635,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 636,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 637,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 638,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 639,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 640,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 641,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 642,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 643,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 644,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 645,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 646,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 647,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 648,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 649,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 650,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 651,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 652,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 653,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 654,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 655,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 656,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 657,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 658,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 659,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 660,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 661,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 662,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 663,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 664,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 665,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 666,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 667,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 668,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 669,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 670,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 671,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 672,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 673,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 674,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 675,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 676,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 677,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 678,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 679,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 680,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 681,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 682,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 683,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 684,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 685,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 686,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 687,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 688,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 689,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 690,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 691,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 692,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 693,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 694,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 695,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 696,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 697,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 698,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 699,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 700,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 701,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 702,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 703,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 704,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 705,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 706,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 707,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 708,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 709,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 710,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 711,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 712,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 713,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 714,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 715,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 716,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 717,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 718,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 719,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 720,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 721,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 722,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 723,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 724,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 725,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 726,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 727,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 728,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 729,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 730,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 731,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 732,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 733,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 734,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 735,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 736,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 737,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 738,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 739,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 740,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 741,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 742,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 743,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 744,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 745,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 746,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 747,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 748,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 749,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 750,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 751,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 752,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 753,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 754,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 755,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 756,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 757,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 758,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 759,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 760,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 761,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 762,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 763,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 764,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 765,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 766,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 767,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 768,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 769,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 770,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 771,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 772,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 773,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 774,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 775,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 776,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 777,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 778,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 779,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 780,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 781,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 782,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 783,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 784,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 785,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 786,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 787,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 788,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 789,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 790,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 791,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 792,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 793,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 794,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 795,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 796,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 797,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 798,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 799,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 800,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 801,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 802,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 803,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 804,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 805,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 806,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 807,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 808,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 809,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 810,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 811,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 812,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 813,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 814,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 815,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 816,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 817,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 818,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 819,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 820,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 821,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 822,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 823,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 824,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 825,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 826,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 827,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 828,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 829,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 830,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 831,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 832,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 833,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 834,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 835,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 836,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 837,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 838,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 839,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 840,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 841,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 842,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 843,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 844,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 845,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 846,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 847,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 848,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 849,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 850,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 851,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 852,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 853,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 854,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 855,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 856,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 857,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 858,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 859,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 860,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 861,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 862,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 863,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 864,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 865,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 866,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 867,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 868,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 869,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 870,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 871,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 872,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 873,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 874,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 875,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 876,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 877,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 878,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 879,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 880,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 881,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 882,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 883,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 884,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 885,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 886,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 887,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 888,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 889,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 890,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 891,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 892,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 893,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 894,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 895,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 896,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 897,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 898,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 899,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 900,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 901,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 902,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 903,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 904,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 905,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 906,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 907,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 908,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 909,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 910,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 911,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 912,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 913,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 914,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 915,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 916,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 917,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 918,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 919,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 920,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 921,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 922,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 923,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 924,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 925,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 926,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 927,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 928,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 929,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 930,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 931,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 932,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 933,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 934,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 935,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 936,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 937,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 938,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 939,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 940,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 941,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 942,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 943,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 944,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 945,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 946,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 947,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 948,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 949,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 950,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 951,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 952,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 953,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 954,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 955,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 956,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 957,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 958,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 959,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 960,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 961,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 962,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 963,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 964,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 965,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 966,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 967,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 968,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 969,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 970,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 971,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 972,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 973,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 974,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 975,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 976,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 977,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 978,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 979,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 980,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 981,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 982,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 983,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 984,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 985,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 986,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 987,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 988,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 989,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 990,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 991,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 992,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 993,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 994,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 995,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 996,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 997,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 998,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 999,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1015,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1019,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1077,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1083,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1198,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1219,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1221,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1222,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1227,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1231,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1233,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1235,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1240,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1241,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1242,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1243,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1249,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1253,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1257,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1269,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1270,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1285,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1289,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1293,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1295,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1301,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1321,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1331,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1348,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1389,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1390,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1392,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1403,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1412,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1430,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1444,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1445,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1446,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 1447,
+          "reason": "EMPTY_PUSH_PAIR"
+        }
+      ],
+      "duplicateCount": 0,
+      "auditName": "Merged-push-2026.07.31-vse-pushi.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Merged-push-2026.07.31-vse-pushi.audit.csv",
+      "csvByteLength": 94044,
+      "csvSha256": "4a6d1a7f711421141b7eed465e3126ca6e98dc564162bc094da0768cfd0b05ab"
+    },
+    {
+      "sourceOrder": 1,
+      "sourcePath": "C:/Users/Igor/Downloads/push/Push_Сбер_0809_all.xlsx",
+      "sourceSha256": "2c03482215a55057c541b47bf6b325e9b44f63f25aa69691c0d9eb802aeefb5d",
+      "sheetIndex": 0,
+      "sheetName": "06.08",
+      "effectiveDate": "2026-08-06",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 80,
+      "acceptedRows": 80,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Push-Sber-0809-all-06.08.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Push-Sber-0809-all-06.08.audit.csv",
+      "csvByteLength": 11927,
+      "csvSha256": "19ef67f1aa7c0c9d651884163906181d7ba0f51807296bb62ff516d31c503951"
+    },
+    {
+      "sourceOrder": 9,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.07 Самокат.xlsx",
+      "sourceSha256": "9c29a7a824868a2f23fb0699b3a772b71513fc5af13e4e018d926d9e3c57fc07",
+      "sheetIndex": 0,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-08-07",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 35,
+      "acceptedRows": 35,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Samokat-2026.08.07-list1.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Samokat-2026.08.07-list1.audit.csv",
+      "csvByteLength": 5088,
+      "csvSha256": "e3f0446f091e03efe142db90bd0822927bccaf080aaea127f08dacb425e508f8"
+    },
+    {
+      "sourceOrder": 14,
+      "sourcePath": "C:/Users/Igor/Downloads/Самокат 07.08.xlsx",
+      "sourceSha256": "9ef853f136b040283cf14d3a08dc0184a7d7ce71726a56180d7cb4ce35988b8c",
+      "sheetIndex": 0,
+      "sheetName": "Лист1",
+      "effectiveDate": "2026-08-07",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 35,
+      "acceptedRows": 35,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Samokat-07.08-copy-list1.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Samokat-07.08-copy-list1.audit.csv",
+      "csvByteLength": 5088,
+      "csvSha256": "2990915e45c134e13fe2c495d9a5b775f70fb238ff3117ca31a527164131c372"
+    },
+    {
+      "sourceOrder": 2,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.17 results_17_08.xlsx",
+      "sourceSha256": "8bda95f6722fa4d39b260d6b44b78f3835492c930990168805c7cf4621ccec7c",
+      "sheetIndex": 0,
+      "sheetName": "results_actual",
+      "effectiveDate": "2026-08-17",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 80,
+      "acceptedRows": 78,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ],
+      "exclusions": [
+        {
+          "excelRow": 14,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 71,
+          "reason": "EMPTY_PUSH_PAIR"
+        }
+      ],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.17-results-actual.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.17-results-actual.audit.csv",
+      "csvByteLength": 47577,
+      "csvSha256": "2f088ddcba5212ed86041f1d5cb0f290e64f3ccf8203e2ed12d47e437f5206b8"
+    },
+    {
+      "sourceOrder": 3,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.18 results_with_deeplink.xlsx",
+      "sourceSha256": "1ff733e6b5c72364f7559cf3a101cb6bf9af876e7ead717c3e6b79c9dea85ff2",
+      "sheetIndex": 0,
+      "sheetName": "results_concurrency",
+      "effectiveDate": "2026-08-18",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 80,
+      "acceptedRows": 79,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
+      ],
+      "exclusions": [
+        {
+          "excelRow": 81,
+          "reason": "EMPTY_PUSH_PAIR"
+        }
+      ],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.18-deeplink-results-concurrency.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.18-deeplink-results-concurrency.audit.csv",
+      "csvByteLength": 48114,
+      "csvSha256": "ab14db23533e599ef7ece0938f749d5816b404d39e8f62d2586e3957351e0082"
+    },
+    {
+      "sourceOrder": 4,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.19 results_100_new.xlsx",
+      "sourceSha256": "28bb4464d664ba6a893b7d3bb5e1bd24962c3db0ad707454d2c3ed61a9f06238",
+      "sheetIndex": 0,
+      "sheetName": "results_100_new",
+      "effectiveDate": "2026-08-19",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 282,
+      "acceptedRows": 282,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.19-100-new-results-100-new.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.19-100-new-results-100-new.audit.csv",
+      "csvByteLength": 176515,
+      "csvSha256": "c786c1d911b03b093402dc1c73b24bdb1adfb1490b1a988af506612ea1c569be"
+    },
+    {
+      "sourceOrder": 5,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.20 results_qwen_3_8.xlsx",
+      "sourceSha256": "065a044477dc869bac434f0321ebe42a7e22131e6cba474fbb9b0fa08d101ff4",
+      "sheetIndex": 0,
+      "sheetName": "results_qwen_3_8",
+      "effectiveDate": "2026-08-20",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 100,
+      "acceptedRows": 100,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.20-qwen-3-8-results-qwen-3-8.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.20-qwen-3-8-results-qwen-3-8.audit.csv",
+      "csvByteLength": 77015,
+      "csvSha256": "3156190a38a2a30b0494ddf78e2ad01fe70371991ea712febbf7eb05bc64b182"
+    },
+    {
+      "sourceOrder": 7,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.21 results_qwen_3_8_new.xlsx",
+      "sourceSha256": "0f1e0de885c3089d322c9f967c8f3502290cd58d300d0b3dce6415c0a83ab58e",
+      "sheetIndex": 0,
+      "sheetName": "results_qwen",
+      "effectiveDate": "2026-08-21",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 358,
+      "acceptedRows": 358,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        329,
+        330,
+        331,
+        332,
+        333,
+        334,
+        335,
+        336,
+        337,
+        338,
+        339,
+        340,
+        341,
+        342,
+        343,
+        344,
+        345,
+        346,
+        347,
+        348,
+        349,
+        350,
+        351,
+        352,
+        353,
+        354,
+        355,
+        356,
+        357,
+        358,
+        359
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.21-qwen-3-8-new-results-qwen.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.21-qwen-3-8-new-results-qwen.audit.csv",
+      "csvByteLength": 248720,
+      "csvSha256": "cbd488fc40db1dd95939ed941c898dedccbea71b18829beb07418c33e9333877"
+    },
+    {
+      "sourceOrder": 10,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.24 Push Сбер 15-31.07.xlsx",
+      "sourceSha256": "2419ff2508088eeefcc264a937bde1b928d879e0b0fb8074b7ddfdab519d8a76",
+      "sheetIndex": 0,
+      "sheetName": "24.08",
+      "effectiveDate": "2026-08-24",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 73,
+      "acceptedRows": 72,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        73,
+        74
+      ],
+      "exclusions": [
+        {
+          "excelRow": 72,
+          "reason": "EMPTY_PUSH_PAIR"
+        }
+      ],
+      "duplicateCount": 0,
+      "auditName": "Push-Sber-2026.08.24-24.08.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Push-Sber-2026.08.24-24.08.audit.csv",
+      "csvByteLength": 47964,
+      "csvSha256": "62bae23787fff9027b755c0ccf6732ecd95a5f78fd538e647d8342797e6c22b8"
+    },
+    {
+      "sourceOrder": 11,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.25 results_reasoning_on.xlsx",
+      "sourceSha256": "21832ffc651f42afff4d8f030822c5c4c75674741fd4b222e20cdb44bceff815",
+      "sheetIndex": 0,
+      "sheetName": "results_reasoning_on",
+      "effectiveDate": "2026-08-25",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 63,
+      "acceptedRows": 49,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        22,
+        23,
+        24,
+        25,
+        28,
+        29,
+        30,
+        31,
+        32,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        44,
+        46,
+        49,
+        50,
+        51,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        61,
+        62,
+        63,
+        64
+      ],
+      "exclusions": [
+        {
+          "excelRow": 6,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 9,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 18,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 20,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 21,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 26,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 27,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 33,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 43,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 45,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 47,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 48,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 52,
+          "reason": "EMPTY_PUSH_PAIR"
+        },
+        {
+          "excelRow": 60,
+          "reason": "EMPTY_PUSH_PAIR"
+        }
+      ],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.25-reasoning-on-results-reasoning-on.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.25-reasoning-on-results-reasoning-on.audit.csv",
+      "csvByteLength": 32501,
+      "csvSha256": "93c1d374218297a4d2aff0a69dd2fb41419078ccfdaeb8c30557d211fe7158e4"
+    },
+    {
+      "sourceOrder": 12,
+      "sourcePath": "C:/Users/Igor/Downloads/push/2026.08.26 results_26_08.xlsx",
+      "sourceSha256": "546bb2a9871759565adbd4838fe720234e1822ed4bb0e83cecd0ce6c1649e9ee",
+      "sheetIndex": 0,
+      "sheetName": "results_yulya_changes",
+      "effectiveDate": "2026-08-26",
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": 0,
+        "insight_title": 1,
+        "insight_description": 2,
+        "push_title": 3,
+        "push_text": 4
+      },
+      "syntheticSourceRowId": false,
+      "sourceDataRows": 67,
+      "acceptedRows": 67,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Results-2026.08.26-results-yulya-changes.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Results-2026.08.26-results-yulya-changes.audit.csv",
+      "csvByteLength": 44810,
+      "csvSha256": "76f3bfc3c3c1c115869e6316f0da52285c1f7e8cba74b2bd3b0f36093a57563f"
+    },
+    {
+      "sourceOrder": 13,
+      "sourcePath": "C:/Users/Igor/Downloads/push_Самокат_0825 (3).xlsx",
+      "sourceSha256": "cd11895c44ed0e79382e313a8ff1d956b98c0440a172a3994572894d9766d7a2",
+      "sheetIndex": 0,
+      "sheetName": "results",
+      "effectiveDate": null,
+      "status": "PREPARED",
+      "headerExcelRow": 1,
+      "mapping": {
+        "id": null,
+        "insight_title": null,
+        "insight_description": null,
+        "push_title": 0,
+        "push_text": 1
+      },
+      "syntheticSourceRowId": true,
+      "sourceDataRows": 20,
+      "acceptedRows": 20,
+      "acceptedSourceRows": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "exclusions": [],
+      "duplicateCount": 0,
+      "auditName": "Samokat-2026.08.25-feedback-results.audit.csv",
+      "csvPath": "C:\\Users\\Igor\\IdeaProjects\\qa-agent-platform\\artifacts\\evidence\\excel-sequential-audits-20260828\\remaining-csv\\Samokat-2026.08.25-feedback-results.audit.csv",
+      "csvByteLength": 2581,
+      "csvSha256": "26f1098d1418eb883d816f8ed9fcbf08c3d3e61ce69011412a283bea8c6ee1ee"
+    }
+  ]
+}

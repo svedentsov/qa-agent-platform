@@ -1,0 +1,41 @@
+Ordinal 9 checkpoint — 80/593
+Captured at: 2026-08-29T04:06:56.4713819Z
+Run ID: 085da4bf-a799-41db-97ab-c7f3f691656c
+
+In-app browser
+- The UI showed exactly `80 of 593` processed on this exact run URL.
+- Completed visible rows showed `94/94`.
+- «Поставить на паузу» and «Отменить аудит» remained available; repeat was
+  not available.
+- No pause, cancel, repeat, manual retry, or parallel audit start occurred.
+
+Read-only result completeness for rows 1–80
+- Eighty completed row evaluations contain exactly 7,520 evaluator envelopes:
+  94 distinct evaluator codes and minimum/maximum 94 per row.
+- 6,639 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  explanations containing Cyrillic text.
+- 880 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven insight-only
+  checks per row.
+- The only failed applicable envelope remains row 50,
+  `TOV_CONCISE_STYLE`, `FAILED / INVALID_RESPONSE`; no new failed slot appeared.
+- Numeric scores stay within 0–100, contain 30 distinct values, and include
+  262 intermediate results strictly between 0 and 100.
+
+Actual LLM execution for rows 1–80
+- Exactly 3,520 distinct semantic batches were required; 3,519 have successful
+  stage results and persisted exchanges. The known row-50 batch exhausted
+  repair attempts.
+- All 3,519 successful exchanges have non-empty actual requests and responses
+  and Cyrillic response text.
+- Two hundred thirty-seven retryable `SCHEMA_OUTPUT_INVALID` attempts and
+  three `INVENTED_EVIDENCE_OR_LITERAL` validator rejections recovered on later
+  attempts. One additional schema-invalid attempt is the known terminal defect.
+
+Budget and runtime state
+- 3,760 reservations, all 3,760 with telemetry; reserved 40,426,895 tokens,
+  actual input 4,211,078 and output 169,228 tokens.
+- Run status EVALUATING; run-level partial_failure_count is still 0 while the
+  run continues.
+- During reconciliation the job advanced to checkpoint row 81; status remained
+  CLAIMED, attempt_count=1, failure code empty, and exactly one non-terminal
+  audit exists.

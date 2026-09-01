@@ -1,0 +1,38 @@
+Ordinal 9 checkpoint — 15/593
+Captured at: 2026-08-29T02:55:32.6358478Z
+Run ID: 085da4bf-a799-41db-97ab-c7f3f691656c
+
+In-app browser
+- The UI showed exactly `15 of 593` processed on this run URL.
+- Completed visible rows showed `94/94`.
+- «Поставить на паузу» and «Отменить аудит» remained available; repeat was
+  not available.
+- No pause, cancel, repeat, manual retry, or parallel audit start occurred.
+
+Read-only result completeness for rows 1–15
+- Fifteen completed row evaluations contain exactly 1,410 evaluator
+  envelopes: 94 distinct evaluator codes and minimum/maximum 94 per row.
+- All 1,245 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  explanations containing Cyrillic text.
+- 165 `NOT_APPLICABLE/SKIPPED` envelopes are exactly eleven insight-only
+  checks per row (each of the eleven codes occurs exactly fifteen times).
+- There is no failed applicable envelope.
+- Numeric scores stay within 0–100, contain 18 distinct values, and include 50
+  intermediate results strictly between 0 and 100.
+
+Actual LLM execution for rows 1–15
+- Exactly 660 distinct semantic batches were required and all 660 have
+  successful stage results and persisted exchanges.
+- All 660 successful exchanges have non-empty actual requests and responses
+  and Cyrillic response text.
+- Forty retryable `SCHEMA_OUTPUT_INVALID` attempts and one
+  `INVENTED_EVIDENCE_OR_LITERAL` validator rejection recovered on later
+  attempts; there is no terminal invalid output.
+
+Budget and runtime state
+- 701 reservations, all 701 with telemetry; reserved 7,537,539 tokens, actual
+  input 783,239 and output 31,755 tokens.
+- Run status remained EVALUATING; run-level partial_failure_count remained 0.
+- During reconciliation the job advanced to checkpoint row 16; status remained
+  CLAIMED, attempt_count=1, failure code empty, and exactly one non-terminal
+  audit existed.

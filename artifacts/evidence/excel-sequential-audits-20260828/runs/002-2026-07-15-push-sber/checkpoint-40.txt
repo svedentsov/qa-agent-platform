@@ -1,0 +1,45 @@
+Push-Sber-15.07 — stable checkpoint 40
+======================================
+
+Observed at: 2026-08-28T14:38:42+03:00
+
+Built-in Codex browser evidence
+-------------------------------
+
+- UI summary reached `40 из 110 строк обработано`.
+- Page 4 showed rows 31–40 with their original push and insight fields,
+  numeric row scores and `Завершено 94/94` for every row.
+- The audit remained running through the normal UI; pause/cancel/repeat were
+  not used.
+
+Read-only result integrity
+--------------------------
+
+- envelopes: 3 760 = 40 × 94; distinct evaluator codes: 94;
+  min/max per row: 94/94.
+- duplicate slots: 0; non-terminal applicable results: 0.
+- applicable numeric results: 3 720; missing/out-of-range numeric: 0.
+- reasons missing: 0; applicable reasons without Cyrillic: 0.
+- NOT_APPLICABLE: 40/3 760, all expected `TOV_PRODUCT_SCENARIO_FIT`
+  results without a matched published `PRODUCT_CATALOG` record.
+- all 240 insight-specific results (6 × 40) are APPLICABLE, COMPLETED and
+  numeric.
+
+Retries and exchanges
+---------------------
+
+- semantic batches/completed attempts: 2 160/2 160.
+- retryable attempts: 123 across 122 batches; all 122/122 recovered.
+- validator-rejected attempts/batches: 3/3; all 3/3 recovered.
+- budget/timeout/OOM cutoff exchanges: 0.
+- exchanges: 2 286; unavailable=0; empty request/response=0.
+- removed context fields or legacy `evidenceIndex`: 0.
+- accepted responses with score before reason/evidence: 0.
+
+Runtime state
+-------------
+
+- run/job: EVALUATING / CLAIMED; checkpoint advanced to 41 while the
+  immutable 1–40 slice was audited; attempt_count=1.
+- partial_failure_count=0; failure_code empty; exactly one active audit.
+- no following audit was started.

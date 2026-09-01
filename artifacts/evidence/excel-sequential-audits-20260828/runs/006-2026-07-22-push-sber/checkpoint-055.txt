@@ -1,0 +1,41 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 55 of 174 source rows were visibly complete with 94/94 result slots.
+- On source-row table page 6, source row 56 was visibly active at 39/94.
+- A separate read-only in-app-browser view of row 52 showed
+  TOV_CONCISE_STYLE as "Ошибка" / "Не рассчитано" and exposed the actual
+  schema-invalid response.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 55
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- lease_expires_at: 2026-08-28 16:45:30.996311+00
+- db_now: 2026-08-28 16:43:34.71868+00
+- semantic attempts: 2 999 COMPLETED, 167 RETRYABLE_FAILURE,
+  2 INVALID_OUTPUT, 1 RUNNING
+- other active runs: 0
+
+Important defect note:
+- INVALID_OUTPUT #1 remains row 39 / TOV_SEMANTIC_REDUNDANCY.
+- INVALID_OUTPUT #2 is row 52 / TOV_CONCISE_STYLE. Its retry repair changed
+  a semantically correct 1.0 score with an English reason into a Russian 0.95
+  score without the evidence required for every score below 1.
+- Detailed row-52 evidence is in
+  defect-row52-concise-style-invalid-output.txt.
+
+Interpretation:
+- The UI-started job continues to advance with a live lease and no competing
+  active audit.
+- This checkpoint is not classified clean; the 22.07 sheet remains a required
+  corrective retest target after the validator/output-contract defects are
+  fixed.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

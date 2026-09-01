@@ -1,0 +1,44 @@
+Corrective retest v22 — automatic restart recovery
+===================================================
+
+Observed: 2026-08-28 around 09:54–09:55 UTC
+
+Scope
+-----
+
+- run_id: 14193f67-1cf2-4d13-b89f-60250eae86b6
+- profile: v22 / 94 bindings
+- checkpoint immediately before restart: 26/52
+- restart source: external parallel task; this goal did not restart or recreate
+  `rag-app` and did not use pause, cancel or manual technical retry.
+
+Observed sequence
+-----------------
+
+1. Built-in Codex browser navigation returned `net::ERR_EMPTY_RESPONSE`.
+2. `rag-app` was independently observed as `health: starting`, then became
+   `healthy` after about one minute without intervention from this goal.
+3. Durable state during startup remained:
+   - run status `EVALUATING`;
+   - job status `CLAIMED`;
+   - checkpoint `26`;
+   - application `attempt_count=1`;
+   - partial failures `0`.
+4. Old lease owner:
+   `push-quality-f8785656-c688-4032-be01-2e60cb366edf`, expiring at
+   `2026-08-28T09:54:51.089057Z`.
+5. After lease expiry the same job was automatically reclaimed by
+   `push-quality-d2670789-7cf8-4693-821d-37802c02ae52`; checkpoint and
+   `attempt_count=1` were preserved.
+6. The interrupted in-flight attempt was terminalized as one
+   `RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE` with `0/0` tokens.
+7. A new RUNNING attempt appeared under the replacement lease.
+8. The built-in browser reopened the same run and then showed progress advancing
+   from `26 из 52 строк обработано` to `27 из 52 строк обработано`.
+
+Verdict
+-------
+
+The active audit self-recovers after a server restart: no duplicate run, manual
+retry, checkpoint loss, increased application attempt count or partial failure
+was produced. Terminal result integrity remains to be verified at 52/52.

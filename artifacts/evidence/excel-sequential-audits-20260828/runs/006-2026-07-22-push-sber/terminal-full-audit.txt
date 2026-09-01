@@ -1,0 +1,136 @@
+Sequential audit item: 6 / 23
+Audit: Push-Sber-22.07.audit.csv
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Project ID: 92a32e7d-7dee-4da3-8607-db7f4279a28a
+Source CSV SHA-256: 3659b135f88596151dc1b26ba63ccfe1e251a5fc08724e4c63afdeb9212ead50
+Profile: 86d008d6-ce43-4db0-8349-68a433bc96be, version 22, 94 bindings
+
+TERMINAL UI EVIDENCE
+- The normal Codex in-app-browser page reached terminal state and exposed
+  "Повторить аудит"; it was not clicked. Pause, cancel and technical retry
+  were never invoked.
+- Source-table page 18 was opened by its ordinary UI page control. Its four
+  final source rows retained the original push/insight fields, numeric row
+  score, "Завершено" and 94/94 result slots.
+- Exact UI quality metric: 97,7429 / 100; the summary rail displays 97,7.
+- Coverage displays 100%; rows with score: 174; calculation state:
+  "Завершён".
+- Rows by verdict: 26 passed; 0 warnings; 148 require review; 0 blocked.
+- Exact duplicates: 0%; near duplicates: 93,68%; effective variants:
+  46,6053; outlier rows: 0.
+- Formula contributions: general quality 98,2 / 100, weight 50%,
+  contribution 49,12; Russian language 97,2 / 100, weight 50%,
+  contribution 48,62.
+- UI LLM telemetry: 9 913 attempts, 10.95M input tokens and 444.3K output
+  tokens.
+- UI pinned plan: profile version 22 and 94 checks.
+
+RUN, JOB AND ROW INTEGRITY
+- Run COMPLETED, progress 1.0, processed_rows=174, total_rows=174,
+  partial_failure_count=4, empty failure code and verdict REVIEW.
+- Exact formula score 0.977428586845; persisted display/total score 97.7;
+  formula coverage 0.999597701149. The UI rounds this coverage to 100%.
+- Started at 2026-08-28 15:24:59.359709+00 and completed at
+  2026-08-28 19:44:54.41391+00.
+- Worker job COMPLETED at checkpoint 174, attempt_count=1, empty failure code
+  and cleared lease; other active runs=0.
+- 174 source rows, 174 distinct contiguous row numbers 1-174; missing latest
+  evaluations, bad content hashes and missing row scores: 0.
+- 170 row evaluations are COMPLETED/COMPLETED. Four are
+  COMPLETED/PARTIAL with EVALUATOR_EXECUTION_INCOMPLETE, exactly matching the
+  four terminal invalid evaluator results below.
+
+RESULT ENVELOPE INTEGRITY
+- 16 356 envelopes = 174 rows * 94 configured checks; 94 distinct codes;
+  every row has exactly 94 distinct terminal result slots; duplicates=0.
+- 16 182 results are APPLICABLE: 16 178 are COMPLETED with valid numeric
+  raw scores in [0,1], current score scales/result schema, and non-empty
+  Russian reasons; four are FAILED / INVALID_RESPONSE with null score.
+- The four failed applicable slots are:
+  row 39 TOV_SEMANTIC_REDUNDANCY, row 52 TOV_CONCISE_STYLE, row 96
+  TOV_SEMANTIC_REDUNDANCY and row 147 INSIGHT_RUSSIAN_AGREEMENT.
+- 174 deterministic NOT_APPLICABLE / SKIPPED / NOT_CALLED results are all
+  TOV_PRODUCT_SCENARIO_FIT; no model score was fabricated.
+- Non-terminal envelopes, bad completed numeric scores, missing completed
+  reasons, non-Russian completed reasons, invalid result schemas and
+  completed results without the current score scale: 0.
+- Accepted scores use 46 distinct values across [0,1], including 617
+  non-quarter intermediate results, so graded scoring is extensively
+  exercised.
+- Six insight codes produced 1 044 terminal slots: 1 043 applicable numeric
+  results plus the row 147 invalid response; non-Russian accepted insight
+  explanations=0.
+
+CONFIRMED TERMINAL EVALUATOR DEFECTS
+- Row 39 / TOV_SEMANTIC_REDUNDANCY: all repair attempts remained schema
+  invalid and no stage result was persisted. Detailed evidence:
+  defect-row39-semantic-redundancy-invalid-output.txt.
+- Row 52 / TOV_CONCISE_STYLE: repair changed the score but again violated the
+  score/evidence invariant; no stage result was persisted. Detailed evidence:
+  defect-row52-concise-style-invalid-output.txt.
+- Row 96 / TOV_SEMANTIC_REDUNDANCY: the same repair failure recurred; no stage
+  result was persisted. Detailed evidence:
+  defect-row96-semantic-redundancy-invalid-output.txt.
+- Row 147 / INSIGHT_RUSSIAN_AGREEMENT: a valid source phrase was falsely
+  marked as an agreement error and subsequent repairs invented source
+  literals; no stage result was persisted. Detailed evidence:
+  defect-row147-insight-russian-agreement-invalid-output.txt.
+- During execution run.partial_failure_count remained zero, but terminal
+  aggregation correctly set it to four. The defects are therefore result
+  quality/completeness failures, not a terminal run-accounting omission.
+
+ACTUAL LLM EXCHANGES, PROMPTS AND RETRIES
+- 9 396 semantic batches = 174 rows * 54 LLM evaluator codes; every code has
+  exactly 174 source batches.
+- 9 913 attempts: 9 392 COMPLETED, 513 RETRYABLE_FAILURE, 3 INVALID_OUTPUT
+  and 5 REJECTED_BY_VALIDATOR.
+- 512 distinct batches had at least one non-completed attempt; 508 recovered
+  automatically and four are the confirmed terminal defects. Final completed
+  coverage is 173/174 for INSIGHT_RUSSIAN_AGREEMENT and TOV_CONCISE_STYLE,
+  172/174 for TOV_SEMANTIC_REDUNDANCY, and 174/174 for the other 51 codes.
+- 9 392 stage results use configurable-evaluator-score-v2 and each contains
+  exactly one accepted candidate.
+- 9 909 exchanges are stored. Four UNKNOWN_RUNTIME_FAILURE attempts have no
+  provider exchange; all four batches later completed. Every one of the
+  9 396 semantic batches has at least one non-empty stored prompt/response.
+- All 9 392 completed attempts have a non-empty exchange; missing completed
+  exchanges=0, unavailable=0. Request length 1 236-7 413 characters;
+  response length 67-644.
+- Across stored requests/responses: empty requests/responses=0, legacy
+  evidenceIndex=0, removed campaign/locale/platform/provider context fields=0
+  and completed responses with score before reason/evidence=0.
+- Completed final-exchange manifest SHA-256:
+  6ab0a807b0c89248d7d97b767c6648bcdfec5849e05f47bdaac8eb415ad803f1.
+
+RECOVERED VALIDATOR AND RUNTIME RETRIES
+- Row 79 INSIGHT_RUSSIAN_ORTHOGRAPHY and row 130
+  INSIGHT_RUSSIAN_AGREEMENT recovered from validator rejection on attempt 2
+  with exact source literals and persisted stage results.
+- Row 172 INSIGHT_RUSSIAN_ORTHOGRAPHY attempt 1 invented "аллоэ" and was
+  rejected; attempt 2 returned score 1 with a Russian reason and persisted
+  one stage result.
+- Four UNKNOWN_RUNTIME_FAILURE events occurred at row/evaluator pairs
+  88/TOV_HEALTH_PROMISE, 150/INSIGHT_RUSSIAN_GOVERNMENT,
+  158/TOV_HEALTH_FACT_GROUNDING and 171/TOV_MESSAGE_SPECIFICITY. Every same
+  semantic batch automatically recovered. The worker job itself stayed at
+  attempt_count=1 and no manual retry was invoked.
+
+BUDGET AND FAILURE TELEMETRY
+- 9 913 budget reservations; reserved 106 654 063 tokens; actual input
+  10 950 438 and output 444 275 tokens.
+- Four reservations lack provider telemetry because the corresponding
+  UNKNOWN_RUNTIME_FAILURE happened before any provider exchange. All four
+  batches recovered and their final results/exchanges are present.
+- Zero budget failure codes, zero budget-cutoff markers, zero unavailable
+  exchanges and zero lost results outside the four explicitly invalid
+  evaluator outputs.
+- Terminal partial_failure_count=4 exactly matches those four failed
+  applicable envelopes; there is no hidden or unexplained partial failure.
+
+CONCLUSION
+Item 6 is terminally reconciled but not clean: all 174 rows and all 16 356
+terminal result slots are present, all retries/runtime interruptions are
+accounted for, and there is no budget cutoff or parallel run. Four applicable
+checks have terminal INVALID_RESPONSE without numeric results. The item is
+classified TERMINAL_VERIFIED_WITH_DEFECTS and must be sequentially retested
+after evaluator/repair fixes.

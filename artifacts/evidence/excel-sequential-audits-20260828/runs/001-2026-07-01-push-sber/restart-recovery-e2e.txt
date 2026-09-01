@@ -1,0 +1,187 @@
+Push Quality active-audit restart recovery E2E
+================================================
+
+Original failed run:
+  run_id: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  terminal status: FAILED
+  processed rows: 38 / 52
+  failure: DETERMINISTIC_EVALUATION_FAILED after worker attempt_count reached 5
+
+Recovery implementation:
+  expired CLAIMED lease reclaim preserves application attempt_count
+  QUEUED and RETRY_WAIT claims still increment application attempt_count
+
+UI-created recovery run:
+  run_id: 39d0492a-3326-463d-9a41-a1627290fd53
+  source: Push-Sber-01.07.audit.csv
+  rows: 52
+  evaluator bindings: 94
+  start mechanism: built-in Codex browser, button "Повторить весь аудит",
+                   confirmation "Повторить аудит"
+
+Pre-restart observation:
+  UI row 1: Выполняется, 39/94
+  run status: EVALUATING
+  job status: CLAIMED
+  checkpoint_row_number: 0
+  attempt_count: 1
+  lease_owner: push-quality-37378799-5d60-4d45-b965-88d0b50ccfba
+  lease_token: 90932eb2-d47e-4834-9b8e-811c416805b2
+  restart requested at: 2026-08-28T06:35:39.5852902Z
+
+Post-restart recovery:
+  old interrupted stage attempt:
+    635ee56f-7a64-85ca-bf4b-f72a99b5d7d6
+    CONFIGURABLE_EVALUATOR_EXECUTE
+    RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE
+    started_at:   2026-08-28 06:35:40.020409+00
+    completed_at: 2026-08-28 06:37:27.253539+00
+
+  reclaimed job:
+    run status: EVALUATING
+    job status: CLAIMED
+    checkpoint_row_number: 0 -> 1 -> 2
+    attempt_count: 1 (unchanged)
+    lease_owner: push-quality-e12e9404-2202-4aee-ae80-fc093b43219f
+    lease_token: 250b6f2d-3b0c-4f16-8fea-1a2616083539
+
+Post-restart UI observation after re-authentication:
+  same run_id: 39d0492a-3326-463d-9a41-a1627290fd53
+  row 1: Завершено, 94/94, score 98.88
+  row 2: continued processing; later DB checkpoint reached 2
+  no pause, cancel, technical retry, API start, or new upload was used
+
+Conclusion:
+  The active audit survives a real rag-app restart, automatically reclaims the
+  durable job, terminalizes the abandoned semantic attempt, preserves the
+  application retry budget and resumes from the persisted checkpoint.
+
+Coherent-runtime repeat (2026-08-28)
+------------------------------------
+
+Parallel-build defect isolated:
+  A shared build/libs/app.jar was overwritten by a parallel Gradle build.
+  The resulting artifact contained Flyway V687 publishing EMOJI_PLACEMENT but
+  an older packaged DeterministicEvaluatorAlgorithm enum. Recovery runs
+  39d0492a-3326-463d-9a41-a1627290fd53 and
+  ab9f9033-b6af-4c1f-8ece-194e37384801 preserved their diagnostic state and
+  terminated with DETERMINISTIC_EVALUATION_FAILED.
+
+Verified deployment:
+  Java classes and boot JAR were rebuilt sequentially.
+  EMOJI_PLACEMENT was verified in the class extracted from BOOT-INF/classes.
+  rag-app was force-recreated so the file bind mount was renewed.
+  host/container JAR SHA-256:
+    70125438f3f6252a7ce6aef08380d2152daf9cadc91d0b956347733b7f367ec9
+
+Canonical UI-created run:
+  run_id: 40d8f614-92dc-432a-ac39-d19b71531e5b
+  parent: ab9f9033-b6af-4c1f-8ece-194e37384801
+  root: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  rows: 52
+  evaluator bindings: 94
+
+Before controlled restart:
+  job status: CLAIMED
+  checkpoint_row_number: 1
+  attempt_count: 1
+  completed semantic attempts: 75
+
+After controlled restart:
+  job status: CLAIMED
+  checkpoint_row_number: 1 (preserved; subsequently increased)
+  attempt_count: 1 (unchanged)
+  completed semantic attempts: 84 and growing
+  UI after re-authentication:
+    row 1: Завершено, 94/94, score 98.88
+    row 2: Выполняется, 40/94
+
+Duplicate cleanup:
+  A second click against the not-yet-refreshed terminal screen created queued
+  duplicate 9648d318-b935-41a2-bfd8-81ec3f016231. It was cancelled through the
+  built-in UI to restore the requested single-run sequence. The canonical run
+  was not paused or cancelled.
+
+Stable-artifact recovery repeat (2026-08-28)
+--------------------------------------------
+
+Deployment isolation:
+  docker-compose.local-backend.yml now mounts the verified live artifact from
+  .local-runtime/rag-app/app.jar instead of mutable build/libs/app.jar.
+  scripts/Deploy-LocalRagApp.ps1 builds in a unique directory, validates that
+  V687 and EMOJI_PLACEMENT runtime support coexist, serializes publication,
+  recreates only rag-app, waits for healthy and compares host/live SHA-256.
+  verified host/container SHA-256:
+    8eebce3c299be9c225ad912dd834bea99c185af2968a70df87d7c54d6adab316
+
+UI-created lineage continuation:
+  run_id: d8a1c87e-1944-4d3c-a9f7-5d8c917c872c
+  parent: 40d8f614-92dc-432a-ac39-d19b71531e5b
+  root: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  run_type: FULL_RESCORE
+  rows: 52
+  profile: v21
+  evaluator bindings: 94
+  start mechanism: built-in Codex browser, one confirmed Repeat audit action
+
+Before controlled docker restart rag-app:
+  restart requested at: 2026-08-28T07:39:07.031805138Z
+  job status: CLAIMED
+  checkpoint_row_number: 2
+  attempt_count: 1
+  lease_token: aad19919-793f-4c40-a9bc-200f20ec80c2
+  lease_expires_at: 2026-08-28 07:40:45.293442+00
+  live JAR SHA-256: 8eebce3c299be9c225ad912dd834bea99c185af2968a70df87d7c54d6adab316
+
+Automatic post-restart reclaim:
+  rag-app health: healthy
+  live JAR SHA-256 unchanged
+  old lease remained authoritative until its TTL (no double processing)
+  reclaimed at: 2026-08-28 07:40:45.713731+00
+  job status: CLAIMED
+  checkpoint_row_number: 2 (preserved)
+  attempt_count: 1 (unchanged)
+  new lease_token: fc5e6ea2-10b1-495a-84d7-fc1b689c2c98
+  new lease_expires_at: 2026-08-28 07:42:45.713728+00
+
+Post-restart built-in browser observation after required re-authentication:
+  same run_id: d8a1c87e-1944-4d3c-a9f7-5d8c917c872c
+  row 1: Завершено, 94/94, score 98.88
+  row 2: Завершено, 94/94, score 98.14
+  row 3: Выполняется, 39/94
+  row 4: Ещё не обработано, 0/94
+  active Pause button remains visible; it was not clicked
+  no cancel, technical retry, API start, duplicate repeat or new upload was used
+
+Conclusion:
+  The active audit survives a real server restart on the isolated live JAR,
+  preserves its checkpoint and application retry budget, and resumes through
+  the ordinary expired-lease reclaim path without operator intervention.
+  Subsequent read-only verification at 2026-08-28 07:43:27+00 confirmed
+  checkpoint_row_number 4, attempt_count 1 and partial_failure_count 0. The UI
+  showed rows 1-4 terminal at 94/94 and row 5 actively processing at 39/94.
+
+Provider-timeout lease recovery (row 12)
+----------------------------------------
+
+Observed without a server restart or operator action:
+  row: 12
+  abandoned stage attempt: 1e92b49d-3cf8-813a-b7c6-00bc75bc1428
+  started_at: 2026-08-28 07:51:52.554818+00
+  completed_at: 2026-08-28 07:53:47.248026+00
+  terminal status: RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE
+  input/output tokens: 0 / 0
+
+The job lease expired while the provider call was unresponsive. The ordinary
+expired-lease path reclaimed it with lease token
+5309afcc-5111-437f-ada9-158fb6f86268 and preserved application
+attempt_count=1. Processing resumed from checkpoint 11; schema-invalid outputs
+were retried normally. At 2026-08-28 07:54:56+00 checkpoint reached 12.
+
+Built-in browser confirmation:
+  row 12: Завершено, 94/94, score 97.26
+  row 13: Выполняется, 39/94
+  no pause, cancel, duplicate repeat, manual retry or API start was used
+
+This proves the same durable recovery path handles both server restarts and an
+individual provider call that outlives the worker lease.

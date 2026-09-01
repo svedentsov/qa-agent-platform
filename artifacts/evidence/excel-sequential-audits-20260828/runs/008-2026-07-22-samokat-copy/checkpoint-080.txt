@@ -1,0 +1,44 @@
+Ordinal 8 checkpoint — 80/167
+Captured at: 2026-08-29T00:49:43.9910107Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+
+In-app browser
+- Aggregate progress: 80 of 167 rows.
+- Completed visible rows showed `94/94`.
+- «Поставить на паузу» remained visible; repeat was not available.
+- The browser remained on this exact run URL.
+
+Read-only result completeness for rows 1–80
+- 80 completed row evaluations with exactly 94 evaluator envelopes each:
+  7,520 total, 94 distinct evaluator codes, minimum/maximum 94 per row.
+- 6,639 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  explanations containing Cyrillic text.
+- The only failed applicable envelope remains row 50 `TOV_CONCISE_STYLE`,
+  already documented in `defect-row50-concise-style-invalid-output.txt`.
+  Rows 76–80 introduced no additional lost result.
+- 880 `NOT_APPLICABLE/SKIPPED` envelopes: exactly 11 insight-only checks per
+  row; their scores and reasons are intentionally absent.
+- Valid scores stay within 0–100, contain 33 distinct values, and include 264
+  intermediate results strictly between 0 and 100.
+
+Actual LLM execution for rows 1–80
+- Exactly 3,520 semantic batches were required; 3,519 have successful stage
+  results and the already-known row-50 batch exhausted repairs.
+- All 3,519 successful attempts have persisted exchanges with non-empty actual
+  requests and responses and Cyrillic response text.
+- 236 retryable `SCHEMA_OUTPUT_INVALID` attempts were recorded. All except the
+  known row-50 batch recovered.
+- Two `REJECTED_BY_VALIDATOR / INVENTED_EVIDENCE_OR_LITERAL` attempts remain
+  correctly recovered by later successful attempts.
+- One final `INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID` remains for row 50.
+  No manual retry was used.
+
+Budget and runtime state
+- 3,758 reservations, all 3,758 with telemetry; reserved 40,405,463 tokens,
+  actual input 4,204,892 and output 168,669 tokens.
+- Run status EVALUATING; run-level partial_failure_count remains 0 while the
+  known row-level failed envelope is persisted.
+- Job status CLAIMED, checkpoint_row_number=80, attempt_count=1, and failure
+  code was empty.
+- Exactly one non-terminal audit existed. No pause, cancel, repeat, or parallel
+  start occurred.

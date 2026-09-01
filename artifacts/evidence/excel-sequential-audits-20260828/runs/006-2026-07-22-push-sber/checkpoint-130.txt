@@ -1,0 +1,42 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 130 of 174 source rows were visibly complete with 94/94 result slots.
+- The source-row table advanced through the ordinary UI pagination control to
+  page 14; source row 131 was visibly active at 39/94.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 130
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- lease_expires_at: 2026-08-28 18:35:31.101916+00
+- db_now: 2026-08-28 18:33:48.326371+00
+- semantic attempts: 7 050 COMPLETED, 387 RETRYABLE_FAILURE,
+  3 INVALID_OUTPUT, 2 REJECTED_BY_VALIDATOR, 1 RUNNING
+- other active runs: 0
+
+Recovered validator retry at source row 130:
+- evaluator: INSIGHT_RUSSIAN_AGREEMENT
+- semantic batch: 6b9c53ea-5279-8745-bd2f-b9e58b799870
+- attempt 1: REJECTED_BY_VALIDATOR / INVENTED_EVIDENCE_OR_LITERAL;
+  the response quoted an inexact phrase from insight_description.
+- attempt 2: COMPLETED; the response used exact source literals
+  "протеиновый" and "обезжиренный", returned score 0.55 and a Russian reason.
+- one stage result with result_count 1 was persisted for this batch.
+
+Interpretation:
+- The second validator rejection recovered automatically and did not lose the
+  evaluator result.
+- The three INVALID_OUTPUT attempts remain the confirmed row 39, row 52 and
+  row 96 terminal defects; no new terminal semantic failure appeared between
+  checkpoints 125 and 130.
+- The UI-started job continues to advance with a live lease and no competing
+  active audit.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

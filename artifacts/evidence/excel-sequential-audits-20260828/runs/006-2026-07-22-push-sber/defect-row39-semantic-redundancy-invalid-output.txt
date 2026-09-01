@@ -1,0 +1,41 @@
+Confirmed defect observed during sequential audit item 6
+========================================================
+
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Source row: 39
+Evaluator: TOV_SEMANTIC_REDUNDANCY
+Semantic batch: cefa364f-b8de-8cd4-b85b-ece48ef1cd53
+Prompt version: global-evaluator-version:ed194cd4-ee1b-481e-a4ef-561b33514847:2
+
+Observed persistence state
+--------------------------
+
+- Attempt 1: RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID.
+- Attempt 2: RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID.
+- Attempt 3: INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID; no subsequent attempt.
+- No push_semantic_stage_results row exists for this semantic batch.
+- The row nevertheless advanced and stored this evaluator result:
+  status=FAILED, executionStatus=INVALID_RESPONSE, applicability=APPLICABLE,
+  rawScore=null, reason=null, safeSummaryCode=EVALUATOR_OUTPUT_INVALID.
+- At the same time the run remained EVALUATING with partial_failure_count=0
+  and the worker advanced beyond row 39. Therefore the run-level partial
+  failure counter does not expose this failed applicable check.
+
+Actual model responses
+----------------------
+
+Attempt 1 returned an English reason, one evidence item and score 0.32.
+Attempts 2 and 3 returned the same Russian response with empty evidence and
+score 0.95:
+
+{"results":[{"reason":"В заголовке упоминается «для будущих мам», а в описании уточняется, что в каталоге есть товары для беременных и детей, добавляя новую информацию о детях, поэтому смысловой повтор отсутствует.","evidence":[],"score":0.95}]}
+
+Required follow-up
+------------------
+
+- Do not interrupt or manually retry the active sequential audit.
+- At terminal reconciliation, count all FAILED / INVALID_RESPONSE applicable
+  results even when run.partial_failure_count remains zero.
+- Diagnose the output-contract/validator mismatch for apparently well-formed
+  Russian score responses, fix it, and include this 22.07 sheet in the
+  mandatory sequential retest set.

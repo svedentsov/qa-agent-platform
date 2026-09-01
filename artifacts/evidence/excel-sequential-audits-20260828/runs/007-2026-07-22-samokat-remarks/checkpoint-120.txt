@@ -1,0 +1,49 @@
+Ordinal 7 checkpoint — 120/167
+Captured at: 2026-08-28T22:18:44.8352636+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress rendered as 120 of 167 rows, with no displayed stage
+  errors.
+- Completed rows rendered with `94/94`.
+- Active action remained «Поставить на паузу» and repeat was unavailable.
+
+Read-only completeness proof
+- Source rows 1–120 contain exactly 11,280 evaluator envelopes: 94 unique
+  codes and exactly 94 slots per row.
+- 9,960 `APPLICABLE/COMPLETED` envelopes all have numeric scores and non-empty
+  Russian reasons.
+- 1,320 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven
+  insight-dependent checks per row without insight data.
+- No unexpected envelope status, row failure, missing applicable score, or
+  missing Russian reason exists.
+- Applicable results contain 34 distinct scores; 428 are intermediate rather
+  than endpoint 0/100.
+
+LLM and retry proof
+- Exactly 5,280 semantic batches and successful stage results belong to the
+  one hundred twenty completed rows: 44 per row.
+- All 5,280 successful attempts have persisted non-empty actual request and
+  response bodies with Russian response text.
+- 352 schema-invalid and two transient runtime retryable attempts all
+  recovered.
+- Schema retry distribution: `TOV_WORD_REPETITION` 102,
+  `TOV_CONCISE_STYLE` 97, `TOV_SEMANTIC_REDUNDANCY` 96,
+  `TOV_FRIENDLY_TONE` 41, `TOV_PART_INDEPENDENCE` 9,
+  `TOV_INFORMATION_ORDER` 4, plus one each for `TOV_FORMAT_FIT`,
+  `TOV_RUSSIAN_AGREEMENT`, and `TOV_USER_BENEFIT`.
+- Runtime retries: one each for `TOV_MESSAGE_SPECIFICITY` and
+  `TOV_SEMANTIC_REDUNDANCY`.
+
+Budget and runtime state
+- 5,634 reservations; 5,632 have telemetry. The two pending records align
+  with the two earlier transient runtime attempts in the selected rows.
+- Reserved tokens 60,576,682; actual input/output tokens
+  6,312,441 / 253,796.
+- Budget-related failure codes: 0.
+- During the read-only audit the worker advanced to durable checkpoint 122;
+  the checkpoint proof remains deliberately bounded to rows 1–120. The job
+  remained `CLAIMED`, attempt_count=1, with a live lease and exactly one
+  active audit.
+
+No pause, cancel, repeat, API start, manual retry, or parallel audit was used.

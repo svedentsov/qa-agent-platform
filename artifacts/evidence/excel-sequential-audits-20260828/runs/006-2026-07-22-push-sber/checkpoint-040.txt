@@ -1,0 +1,34 @@
+Audit ordinal: 6
+Run ID: 5a4a4873-78e2-4bf2-bbed-ea6e46b534a3
+Observed by: Codex in-app browser + read-only SQL
+Date: 2026-08-28
+
+UI evidence:
+- 40 of 174 source rows were visibly complete with 94/94 result slots.
+- The source-row table was moved to page 5 using its ordinary next-page UI
+  control; source row 41 was visibly active at 39/94.
+- The terminal control "Повторить аудит" was absent.
+
+Read-only SQL evidence:
+- run status: EVALUATING
+- job status: CLAIMED
+- job checkpoint_row_number: 40
+- job attempt_count: 1
+- partial_failure_count: 0
+- job failure_code: empty
+- semantic attempts: 2 177 COMPLETED, 122 RETRYABLE_FAILURE,
+  1 INVALID_OUTPUT, 1 RUNNING
+- other active runs: 0
+
+Important defect note:
+- The single INVALID_OUTPUT belongs to row 39 / TOV_SEMANTIC_REDUNDANCY and
+  persisted a FAILED / INVALID_RESPONSE applicable result without score or
+  reason while run.partial_failure_count remained zero.
+- Detailed evidence is in
+  defect-row39-semantic-redundancy-invalid-output.txt.
+
+Interpretation:
+- The UI-started job continues to advance and must not be interrupted.
+- This checkpoint is not classified clean; the 22.07 sheet is now a required
+  corrective retest target after the validator/output-contract defect is fixed.
+- No pause, cancel, repeat, manual retry or next audit was triggered.

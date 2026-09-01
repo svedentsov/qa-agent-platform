@@ -1,0 +1,45 @@
+Confirmed defect — semantic clustering persistence conflict
+Captured at: 2026-08-29T02:27:56.9551925Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+
+Persisted clustering receipt
+- status: `PARTIAL`
+- profile: `push-semantic-clustering-v1`
+- total / eligible / embedded rows: 167 / 167 / 167
+- clustered rows, clusters, memberships: 0 / 0 / 0
+- failure code and reason count: `SEMANTIC_CLUSTERING_FAILED` / 1
+
+Authoritative PostgreSQL error at 2026-08-29T02:26:19.368Z
+- `duplicate key value violates unique constraint
+  "uq_push_evaluation_clusters_members"`
+- Conflicting key:
+  `(project_id, run_id, config_fingerprint, members_fingerprint) =
+  (92a32e7d-7dee-4da3-8607-db7f4279a28a,
+  49825bc3-ad93-433e-b4a6-2c79f09e8aee,
+  21306d60a279aedd12fb52ca6567933e4f7d851178ca8b88b90e6c923574b4e4,
+  851128c450f5e3efcacccefd43bf7489c4347cb77d75702b69f3fda265498fc3)`
+
+Implementation evidence
+- `PostgresPushSemanticClusteringRepository.insertCluster` inserts each
+  analyzer cluster with `ON CONFLICT (id) DO NOTHING`.
+- The database also enforces uniqueness by project, run, config fingerprint,
+  and members fingerprint. A second analyzer cluster with the same member set
+  but a different id is therefore not handled by the insert and aborts the
+  persistence transaction.
+- The same members fingerprint and failure mode were already reproduced by
+  ordinal 7, confirming a systemic defect rather than isolated data loss.
+
+Visible and persisted impact
+- The terminal UI marks semantic clustering metrics unavailable with
+  `SEMANTIC_CLUSTERING_FAILED` and coverage `0/167/167`.
+- The exact-duplicate analyzer still found one exact duplicate group covering
+  two rows, but semantic cluster metrics and memberships were lost.
+- This clustering failure is the third persisted partial failure, in addition
+  to the two failed evaluator slots on rows 50 and 109.
+
+Required repair
+- De-duplicate analyzer clusters by members fingerprint before persistence or
+  handle the complete unique key safely while preserving correct membership
+  projection.
+- Retest this sheet sequentially after repair and require a completed
+  clustering receipt with all 167 memberships.

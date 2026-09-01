@@ -1,0 +1,87 @@
+Sequential audit item: 2 / 23
+Audit: Push-Sber-15.07.audit.csv
+Run ID: 99300726-cba0-48ab-b25d-bee9a3bed8f3
+Project ID: 92a32e7d-7dee-4da3-8607-db7f4279a28a
+Source CSV SHA-256: 83d7217563bd2f750a5185198f02fef8d1e305e4a3a0717ddf8736a6864cf393
+Profile: 86d008d6-ce43-4db0-8349-68a433bc96be, version 22, 94 bindings
+
+TERMINAL UI EVIDENCE
+- The normal run page reached the terminal state and exposed the single action
+  "Повторить аудит". No pause, cancel, repeat, or technical-retry action was used.
+- Progress: 110 / 110 source rows; every displayed terminal row reported
+  "Завершено" and 94 / 94 checks.
+- The final UI page (rows 101-110) was inspected separately: all ten original
+  title/description/insight fields remained visible and all ten rows had numeric
+  row scores plus 94 / 94 terminal checks.
+- System verdict: REVIEW; final verdict: REVIEW.
+- Exact UI quality score: 97,7433 / 100.
+- Rows: 110 total; 43 passed; 0 warnings; 67 require review; 0 blocked.
+- Coverage: 100%; rows with score: 110; calculation state: "Завершён".
+- Exact duplicates: 0%; near duplicates: 100%; effective variants: 23,1275.
+- Formula contributions: general quality 98,1 / 100 (weight 50%);
+  Russian language 97,4 / 100 (weight 50%).
+- UI LLM telemetry: 6 292 attempts, 7,012M input tokens, 281,0K output tokens.
+
+READ-ONLY RUN/JOB RECONCILIATION
+- Run status COMPLETED, progress 1.0, total_rows=110, processed_rows=110,
+  partial_failure_count=0, failure_code empty, verdict REVIEW.
+- Database rounded total_score=97.700; the UI retained the exact calculated
+  value 97,7433.
+- Started at 2026-08-28 10:38:10.817838+00 and completed at
+  2026-08-28 13:31:00.714074+00.
+- The source hash and pinned profile/version match the queue manifest.
+- Worker job status COMPLETED, checkpoint=110, attempt_count=1, no remaining
+  lease or failure. Active runs after completion: 0.
+
+RESULT ENVELOPE INTEGRITY
+- 10 340 envelopes = 110 rows * 94 configured checks.
+- 94 distinct evaluator codes; 110 rows with results.
+- Per-row envelope count min/max: 94 / 94; per-row distinct-code count: 94 / 94.
+- Duplicate row/evaluator slots: 0.
+- Applicable results: 10 230; NOT_APPLICABLE results: 110.
+- Applicable non-terminal results: 0; invalid NOT_APPLICABLE status: 0;
+  invalid/missing numeric applicable scores: 0; missing reason: 0;
+  non-Russian reason: 0; invalid result schema version: 0.
+- Every applicable score respected its configured score scale. The 110
+  NOT_APPLICABLE envelopes also retained their scale property.
+
+EXPLAINED SKIPS AND INSIGHT COVERAGE
+- Every one of the 110 NOT_APPLICABLE results belongs to
+  TOV_PRODUCT_SCENARIO_FIT v6. The published PRODUCT_CATALOG did not match
+  these source rows, so the deterministic applicability gate correctly stored
+  NOT_APPLICABLE / NOT_CALLED instead of fabricating a model score.
+- Six insight evaluator codes produced 660 / 660 applicable, completed,
+  numeric results (6 * 110); all explanations were Russian.
+
+ACTUAL LLM EXCHANGE AUDIT
+- 5 940 semantic batches = 110 rows * 54 LLM evaluator codes.
+- 6 292 attempts: 5 940 completed, 346 retryable failures and 6 validator
+  rejections. All 343 affected retry batches and all 6 rejected batches were
+  recovered; unrecovered batches: 0.
+- Completed attempts without an exchange: 0. Stored exchanges: 6 287;
+  unavailable exchanges: 0; empty prompt/response exchanges: 0.
+- All 54 LLM evaluator codes have exactly 110 completed exchanges and exactly
+  110 source batches. Every final exchange contains the factual full prompt,
+  response, numeric result and Russian explanation.
+- No removed/legacy context fields were found; no prompt/response budget-cutoff
+  markers were found; no response placed score before reason/evidence.
+- Completed-exchange manifest SHA-256:
+  6d5dcaf78685150b5adae659ace74d3cca6021504397e86fe2943bd682182e5b
+
+AUTOMATIC RESTART RECOVERY
+- Five external service restarts interrupted rows 48, 53, 66, 75 and 77.
+- In every case the same run and same worker job recovered automatically after
+  health/lease recovery with job attempt_count still 1. No manual technical
+  retry was invoked.
+- Each interrupted semantic batch recorded UNKNOWN_RUNTIME_FAILURE and then a
+  successful automatic attempt with non-empty exchange, numeric score and
+  Russian explanation. See restart-recovery-row-48.txt,
+  restart-recovery-row-53.txt, restart-recovery-row-66.txt,
+  restart-recovery-row-75.txt and restart-recovery-row-77.txt.
+
+CONCLUSION
+Terminal audit item 2 is fully reconciled and clean: 110 / 110 rows, 94 / 94
+terminal results per row, all 10 340 envelopes accounted for, zero partial
+failures, zero missing applicable scores, zero lost final LLM exchanges and no
+budget cutoff. The restart-recovery requirement was demonstrated five times on
+the original run without manual intervention.

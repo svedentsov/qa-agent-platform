@@ -1,0 +1,45 @@
+Ordinal 8 checkpoint — 45/167
+Captured at: 2026-08-29T00:11:15.7013165Z
+Run ID: 49825bc3-ad93-433e-b4a6-2c79f09e8aee
+
+In-app browser
+- Aggregate progress: 45 of 167 rows.
+- Completed visible rows showed `94/94`.
+- «Поставить на паузу» remained visible; repeat was not available.
+- The browser remained on this exact run URL.
+
+Read-only result completeness for rows 1–45
+- 45 completed row evaluations with exactly 94 evaluator envelopes each:
+  4,230 total, 94 distinct evaluator codes, minimum/maximum 94 per row.
+- 3,735 `APPLICABLE/COMPLETED` envelopes; all have numeric scores and
+  non-empty explanations containing Cyrillic text.
+- 495 `NOT_APPLICABLE/SKIPPED` envelopes: exactly 11 insight-only checks per
+  row; their scores and reasons are intentionally absent.
+- No applicable envelope is missing a completed numeric result.
+- Scores stay within 0–100, contain 28 distinct values, and include 151
+  intermediate results strictly between 0 and 100.
+
+Actual LLM execution for rows 1–45
+- Exactly 1,980 semantic batches and 1,980 successful stage results: 44 per
+  row.
+- Every successful attempt has a persisted exchange with non-empty actual
+  request and response and Cyrillic response text.
+- Request lengths: 1,239–6,375 characters; response lengths: 67–655.
+- 135 retryable `SCHEMA_OUTPUT_INVALID` attempts occurred; every affected
+  batch recovered.
+- One additional validator rejection was correctly recovered. For row 43,
+  batch `38b0e6b5-c844-8439-80f5-6a76892b44f0`, attempt 1 was
+  `REJECTED_BY_VALIDATOR / INVENTED_EVIDENCE_OR_LITERAL`: the model put its
+  explanatory sentence into `evidence.quote` instead of quoting the source
+  title. Attempt 2 completed with score 1, Russian reason and empty evidence;
+  the batch has its successful persisted result. This is a protected retry,
+  not a lost terminal result. No manual retry was used.
+
+Budget and runtime state
+- 2,116 reservations, all 2,116 with telemetry; reserved 22,750,709 tokens,
+  actual input 2,365,742 and output 95,325 tokens.
+- Run status EVALUATING, partial_failure_count=0.
+- Job status CLAIMED, checkpoint_row_number=45, attempt_count=1, live lease and
+  empty failure code.
+- Exactly one non-terminal audit existed. No pause, cancel, repeat, or parallel
+  start occurred.

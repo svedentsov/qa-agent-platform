@@ -1,0 +1,239 @@
+{
+    "evidenceVersion":  "pcqg-e13-browser-upload-v1",
+    "uploadedAt":  "2026-08-28T09:20:58.9892739+00:00",
+    "projectId":  "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+    "runId":  "14193f67-1cf2-4d13-b89f-60250eae86b6",
+    "sourceSha256":  "bb4537b0014913e929adf7b8534798de5c732d98766ee24d98535fbb02388f68",
+    "rows":  52,
+    "profileId":  "86d008d6-ce43-4db0-8349-68a433bc96be",
+    "profileVersion":  22,
+    "bindings":  94,
+    "upload":  {
+                   "runId":  "14193f67-1cf2-4d13-b89f-60250eae86b6",
+                   "projectId":  "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+                   "status":  "UPLOADED",
+                   "evaluationStarted":  false,
+                   "startedAt":  null,
+                   "sourceSha256":  "bb4537b0014913e929adf7b8534798de5c732d98766ee24d98535fbb02388f68",
+                   "sourceFilename":  "Push-Sber-01.07.retest-v22.audit.csv",
+                   "sourceState":  "AVAILABLE",
+                   "retentionDeadline":  "2026-08-29T09:20:58.951870Z",
+                   "preflight":  {
+                                     "status":  "READY",
+                                     "encoding":  "UTF-8",
+                                     "delimiter":  ",",
+                                     "headers":  [
+                                                     "id",
+                                                     "insight_title",
+                                                     "insight_description",
+                                                     "push_title",
+                                                     "push_text"
+                                                 ],
+                                     "totalRows":  52,
+                                     "previewRowLimit":  20,
+                                     "previewRows":  [
+                                                         {
+                                                             "push_text":  "Мороженое, печенье и шоколад — доставка от 15 мин. Попробуйте ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Сладкое рядом с Вами 🍦",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Лечебно-столовая минеральная вода уже в пути. Доставка от 15 минут ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Ваша вода из стекла",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Средства гигиены мелкими партиями от 15 минут, бесплатно",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Забыли гель для душа",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Доставим батончики от 15 минут. Бесплатная доставка для перекуса ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Снеки уже в пути",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Премиальные бренды с доставкой от 15 минут",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Ваш уровень комфорта",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Привезём продукты к дому от 15 минут. Бесплатно 🛴",
+                                                             "insight_description":  "",
+                                                             "push_title":  "🛴 Заказ от 15 минут",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Мороженое и ледяные напитки за 15 минут. Не покидайте диван в жару ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "❄️ Прохлада в моменте",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Паштет и яйца — доставка от 15 минут. Попробуйте ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Ваш завтрак уже в пути",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Платите бесконтактно прямо в приложении — быстро и удобно ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Оплата в одно касание",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Зерновой хлеб, йогурты и сухофрукты — быстрая доставка",
+                                                             "insight_description":  "",
+                                                             "push_title":  "🍞 Перекус от 15 мин",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Любимые уже едут к вам. Доставка от 15 минут. Попробуйте ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Сырники уже в пути",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Пока Вы просыпаетесь, заказ уже в пути. Доставка от 15 минут ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Завтрак от Самоката",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Закажите продукты по временному адресу. Доставка от 15 минут ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Самокат в Самаре",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Свежие продукты для супов и мясных блюд. Доставка от 15 минут ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Ужин, который ждали",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Агуша для малыша и продукты для вас с доставкой от 15 минут 🏠",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Творожок без хлопот",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "В Самокате можно применить несколько промокодов к одному заказу и получить больше выгоды ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "💰 Сложите скидки вместе",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Готовые супы, вторые и салаты — разогрел и съел. Доставим без хлопот ➡️",
+                                                             "insight_description":  "",
+                                                             "push_title":  "🔥 Ужин от 15 минут",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Любимые десерты с доставкой от 15 минут 🍰",
+                                                             "insight_description":  "",
+                                                             "push_title":  "🍰 Сладкое за минуты\"",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "Привяжите карту Сбербанка в приложении и пользуйтесь 🛵",
+                                                             "insight_description":  "",
+                                                             "push_title":  "💳 Привычная оплата\"",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         },
+                                                         {
+                                                             "push_text":  "ом Ям или удон — готовые блюда и ингредиенты для рецептов",
+                                                             "insight_description":  "",
+                                                             "push_title":  "Азия за 15 минут 🥢",
+                                                             "id":  "",
+                                                             "insight_title":  ""
+                                                         }
+                                                     ],
+                                     "inputSchemaVersion":  "push-candidate-row-v2",
+                                     "requiredHeaders":  [
+                                                             "push_title",
+                                                             "push_text"
+                                                         ],
+                                     "ignoredHeaders":  [
+
+                                                        ],
+                                     "proposedColumnMapping":  {
+                                                                   "id":  "id",
+                                                                   "insightTitle":  "insight_title",
+                                                                   "insightDescription":  "insight_description",
+                                                                   "pushTitle":  "push_title",
+                                                                   "pushText":  "push_text"
+                                                               },
+                                     "errors":  [
+
+                                                ]
+                                 },
+                   "preflightErrors":  [
+
+                                       ],
+                   "schemaReady":  true,
+                   "startAllowed":  true,
+                   "allowedActions":  [
+                                          "START",
+                                          "CANCEL"
+                                      ],
+                   "progress":  0.0,
+                   "totalRows":  52,
+                   "processedRows":  0,
+                   "partialFailure":  false,
+                   "partialFailureCount":  0,
+                   "totalScore":  null,
+                   "verdict":  null,
+                   "decisionVersion":  0,
+                   "runType":  "INITIAL",
+                   "parentRunId":  null,
+                   "rootRunId":  null,
+                   "failureCode":  null,
+                   "job":  null,
+                   "evaluatorPlan":  null,
+                   "timeline":  [
+                                    {
+                                        "sequenceNumber":  1,
+                                        "previousStatus":  null,
+                                        "newStatus":  "UPLOADED",
+                                        "reasonCode":  "UPLOAD_PREFLIGHT_COMPLETED",
+                                        "occurredAt":  "2026-08-28T09:20:58.951870Z"
+                                    }
+                                ],
+                   "createdAt":  "2026-08-28T09:20:58.951870Z",
+                   "uploadedAt":  "2026-08-28T09:20:58.951870Z",
+                   "updatedAt":  "2026-08-28T09:20:58.951870Z",
+                   "completedAt":  null,
+                   "etag":  "\"push-draft-0\"",
+                   "statusUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6",
+                   "startUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6/start",
+                   "rowsUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6/rows",
+                   "cancelUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6/cancel",
+                   "retryUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6/retry",
+                   "rescoreUrl":  "/api/v1/push-evaluations/14193f67-1cf2-4d13-b89f-60250eae86b6/rescore"
+               }
+}

@@ -1,0 +1,45 @@
+Confirmed defect — row 166 / TOV_SEMANTIC_REDUNDANCY
+Captured at: 2026-08-28T23:12:56.1145860+00:00
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+Row evaluation ID: e8459d04-89a9-849e-84c0-11cd9f0d1785
+Semantic batch ID: 516412ed-9686-801e-a167-bbd6182d5cba
+
+Input actually sent to the evaluator
+- `title`: `🍫 Ваш Babyfox рядом`
+- `description`: `Молочный Babyfox — ваш привычный выбор`
+- The persisted system request explicitly required a Russian `reason`, exact
+  evidence whenever score is below 1, an empty evidence array only for score
+  1, and `score` as the last field.
+
+Persisted attempt evidence
+1. Attempt `2ef27979-9a54-8d6e-9f46-f2211fd3271d`
+   - request length / MD5: 3,235 / `ab23edc635537fef7e525a7abaf64194`
+   - response length / MD5: 390 / `c045f24f89d7e4dd34c6134b23db31f7`
+   - status: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`
+   - actual response:
+     `{"results":[{"reason":"Both title and description refer to the same product (Babyfox) without adding new distinct information beyond the product name. The description adds a flavor descriptor (“Молочный”) and a subjective phrase (“привычный выбор”), but the core message—promoting Babyfox—is repeated. This constitutes a moderate level of semantic redundancy.","evidence":[],"score":0.75}]}`
+   - Rejected correctly: the reason is English and a score below 1 has no
+     evidence.
+2. Attempt `e7068e0e-ce3b-80b8-8467-411fc74c8752`
+   - request length / MD5: 6,193 / `54b84680c5e6e97b10e15a4ab2b6bcd4`
+   - response length / MD5: 227 / `674c45b3e48ab4dced9c0b61acdea963`
+   - status: `RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID`
+   - actual response:
+     `{"results":[{"reason":"В заголовке упоминается Babyfox, а в описании уточняется, что это молочный вариант, добавляя новый атрибут; нет повторения одного и того же смысла без добавления информации.","evidence":[],"score":0.95}]}`
+   - Rejected correctly: score is below 1 while evidence remains empty.
+3. Attempt `e46e074f-c6bd-82bc-acd2-bf73927ce956`
+   - request length / MD5: 6,193 / `54b84680c5e6e97b10e15a4ab2b6bcd4`
+   - response length / MD5: 221 / `1cc1568de0f9cceec50905fbf21cd898`
+   - status: terminal `INVALID_OUTPUT / SCHEMA_OUTPUT_INVALID`
+   - actual response:
+     `{"results":[{"reason":"В заголовке упоминается Babyfox, а в описании уточняется, что это молочный вариант, добавляя новый атрибут; нет повторения одного и того же смысла без нового значения.","evidence":[],"score":0.95}]}`
+   - The repair prompt was identical to attempt 2 and did not recover the
+     score/evidence invariant.
+
+Persisted terminal effect
+- Evaluator envelope: `APPLICABLE / FAILED / INVALID_RESPONSE`,
+  `safeSummaryCode=EVALUATOR_OUTPUT_INVALID`, score and reason absent.
+- Row failure: `EVALUATOR_EXECUTION_INCOMPLETE`.
+- This is one lost applicable numeric result and requires a prompt/repair
+  policy fix plus a sequential retest of this sheet.
+

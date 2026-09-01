@@ -1,0 +1,94 @@
+Corrective retest v22 — terminal full audit
+============================================
+
+Observed at: 2026-08-28T13:34:41+03:00
+
+Identity
+--------
+
+- run_id: 14193f67-1cf2-4d13-b89f-60250eae86b6
+- file: Push-Sber-01.07.retest-v22.audit.csv
+- source SHA-256: bb4537b0014913e929adf7b8534798de5c732d98766ee24d98535fbb02388f68
+- profile: 86d008d6-ce43-4db0-8349-68a433bc96be v22
+- evaluator bindings/results per row: 94
+
+Built-in Codex browser evidence
+-------------------------------
+
+- The audit reached its terminal page through the normal UI. `Поставить на
+  паузу` and `Отменить аудит` disappeared and were replaced by `Повторить
+  аудит`; repeat was not clicked.
+- The summary displayed the exact formula score `96,9503`, coverage
+  `52/52/52`, `100%` and calculation state `Завершён`.
+- Page 6 of `Строки файла` was opened. Rows 51 and 52 were both visible as
+  `Завершено 94/94`, with their original title/description and numeric scores.
+- The evaluator summary table displayed 100% coverage for inspected checks and
+  the all-results table remained populated.
+- Several external `rag-app` restarts occurred during this audit. Each time the
+  UI temporarily showed a network error, then the same run id resumed from the
+  persisted checkpoint after automatic lease reclaim. No pause, cancel, repeat,
+  manual technical retry or parallel audit was used.
+- One UI authentication session expired; re-login returned to this same run
+  with increased progress and did not affect server-side execution.
+
+Terminal state
+--------------
+
+- run status/job status: COMPLETED / COMPLETED.
+- checkpoint: 52; total rows: 52; row evaluations COMPLETED: 52/52.
+- partial_failure_count: 0; run/job failure_code: empty.
+- persisted display score: 97.000 (rounded); exact formula score:
+  0.969502408907 = 96.9502408907%, matching UI `96,9503` after presentation
+  rounding.
+- formula state: COMPLETE; coverage=1; scored rows=52; incomplete rows=0;
+  unavailable rows=0; failed weight=0.
+- verdict: REVIEW.
+
+Result-envelope integrity
+-------------------------
+
+- envelopes: 4,888 = 52 × 94.
+- distinct evaluator codes: 94; min/max per row: 94/94.
+- duplicate row/evaluator slots: 0; non-terminal envelopes: 0.
+- applicable numeric results: 4,316 = 52 × 83.
+- expected NOT_APPLICABLE/SKIPPED results: 572 = 52 × 11.
+- out-of-range or missing applicable numeric results: 0.
+- missing applicable reasons: 0; applicable reasons without Cyrillic text: 0.
+- exact status distribution:
+  - COMPLETED / COMPLETED / APPLICABLE: 4,316;
+  - SKIPPED / NOT_CALLED / NOT_APPLICABLE: 572.
+
+Retries, restart recovery and LLM exchanges
+-------------------------------------------
+
+- semantic batches: 2,288.
+- stage attempts: 2,421 = 2,288 completed + 133 retryable failures.
+- retryable batches: 133; recovered by a COMPLETED attempt: 133/133.
+- `UNKNOWN_RUNTIME_FAILURE` interruptions caused by restarts: 4; all recovered.
+- other terminal attempt statuses: 0.
+- budget, timeout and OOM cutoff attempts: 0.
+- LLM exchanges: 2,417; unavailable=0; empty request/response=0.
+- total request/response characters: 8,159,187 / 364,444.
+- deterministic manifest SHA-256 over ordered attempt id and request/response
+  hashes: e78b0b81d723f8832c71db78565ef42c6c5733c03b97ac2b7ce3b79003b9e2ec.
+- requests containing removed context fields or legacy `evidenceIndex`: 0.
+- accepted responses with `score` before `reason`/`evidence`: 0.
+
+Targeted regression proof
+-------------------------
+
+- `TOV_RUSSIAN_GOVERNMENT`: 52/52 results, all evaluator v9, all numeric and
+  terminal; score range 0.55–1.
+- Former failing row 36: row state COMPLETED, row score 90.532,
+  `TOV_RUSSIAN_GOVERNMENT` v9 status COMPLETED, rawScore=1, reason
+  `Нарушений падежного управления не обнаружено.`
+- Its exact UI request/response, hashes, tokens and accepted result are recorded
+  in `retest-v22-row36-government-v9.txt`.
+
+Conclusion
+----------
+
+The v22 corrective audit is clean. It proves 52/52 rows, exactly 94 terminal
+results per row, all expected numeric and skipped results, full recoverability
+through repeated server restarts, no partial failures, no lost decisions and no
+budget cutoff. The next queue item may now be started through the normal UI.

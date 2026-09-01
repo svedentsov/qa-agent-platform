@@ -1,0 +1,40 @@
+Ordinal 7 checkpoint — 15/167
+Run ID: 88d2e71e-dc52-4e56-b219-a81283dfd340
+
+In-app browser
+- Aggregate progress: 15 of 167 rows, 9%, 0 stage errors.
+- The current page showed completed rows with `94/94`.
+- «Поставить на паузу» remained visible and repeat remained unavailable.
+- The UI initially lagged the durable job by one row (14 vs checkpoint 15),
+  then refreshed normally to 15 without any manual audit action.
+
+Read-only completeness proof
+- Fifteen completed row evaluations contain exactly 1,410 evaluator
+  envelopes: 94 unique codes and exactly 94 slots per row.
+- 1,245 `APPLICABLE/COMPLETED` envelopes all have numeric scores and non-empty
+  Russian reasons.
+- 165 `NOT_APPLICABLE/SKIPPED` envelopes are exactly eleven expected
+  insight-dependent checks per row without insight fields.
+- No unexpected status, partial row, missing applicable score, missing Russian
+  reason, or row failure exists among the completed rows.
+
+LLM execution proof
+- Exactly 660 semantic batches and 660 successful stage results belong to the
+  fifteen completed rows: 44 per row.
+- Every successful attempt has a persisted non-empty actual request and
+  response; every successful response contains Russian text.
+- 41 schema-invalid and two transient runtime retryable attempts affected these
+  batches, and every batch still produced its successful stage result.
+- Schema-invalid retry distribution: `TOV_CONCISE_STYLE` 12,
+  `TOV_WORD_REPETITION` 12, `TOV_SEMANTIC_REDUNDANCY` 11, and
+  `TOV_FRIENDLY_TONE` 9. Runtime retries affected
+  `TOV_MESSAGE_SPECIFICITY` and `TOV_SEMANTIC_REDUNDANCY` once each.
+- The concentration around `TOV_CONCISE_STYLE` and
+  `TOV_SEMANTIC_REDUNDANCY` is retained as a watch item because those same two
+  evaluators lost terminal outputs in ordinal 6, although all occurrences in
+  these first fifteen rows recovered.
+- Job remained `CLAIMED`, checkpoint 15, attempt_count=1 with a live lease;
+  exactly one audit remained active.
+
+No pause, cancel, repeat, API start, manual technical retry, or parallel audit
+was used.

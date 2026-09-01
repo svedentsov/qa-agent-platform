@@ -1,0 +1,44 @@
+Ordinal 9 checkpoint — 85/593
+Captured at: 2026-08-29T04:11:51.0013860Z
+Run ID: 085da4bf-a799-41db-97ab-c7f3f691656c
+
+In-app browser
+- The previous browser session expired and redirected to `/login`; the
+  user-authorized account was used to sign in again.
+- The application returned to this exact run without any restart or manual
+  retry and showed progress advancing from 80 to 82 while the UI session was
+  unavailable, proving server-side continuity.
+- The UI then showed exactly `85 of 593` processed on this exact run URL.
+- Completed visible rows showed `94/94`; pause/cancel remained available and
+  repeat remained unavailable.
+- No pause, cancel, repeat, manual retry, or parallel audit start occurred.
+
+Read-only result completeness for rows 1–85
+- Eighty-five completed row evaluations contain exactly 7,990 evaluator
+  envelopes: 94 distinct evaluator codes and minimum/maximum 94 per row.
+- 7,054 `APPLICABLE/COMPLETED` envelopes have numeric scores and non-empty
+  explanations containing Cyrillic text.
+- 935 `NOT_APPLICABLE/SKIPPED` envelopes are the expected eleven insight-only
+  checks per row.
+- The only failed applicable envelope remains row 50,
+  `TOV_CONCISE_STYLE`, `FAILED / INVALID_RESPONSE`; no new failed slot appeared.
+- Numeric scores stay within 0–100, contain 30 distinct values, and include
+  275 intermediate results strictly between 0 and 100.
+
+Actual LLM execution for rows 1–85
+- Exactly 3,740 distinct semantic batches were required; 3,739 have successful
+  stage results and persisted exchanges. The known row-50 batch exhausted
+  repair attempts.
+- All 3,739 successful exchanges have non-empty actual requests and responses
+  and Cyrillic response text.
+- Two hundred fifty-three retryable `SCHEMA_OUTPUT_INVALID` attempts and three
+  `INVENTED_EVIDENCE_OR_LITERAL` validator rejections recovered on later
+  attempts. One additional schema-invalid attempt is the known terminal defect.
+
+Budget and runtime state
+- 3,996 reservations, all 3,996 with telemetry; reserved 42,963,785 tokens,
+  actual input 4,473,967 and output 179,522 tokens.
+- Run status EVALUATING; run-level partial_failure_count is still 0 while the
+  run continues.
+- Job status CLAIMED, checkpoint row 85, attempt_count=1, failure code empty,
+  and exactly one non-terminal audit exists.

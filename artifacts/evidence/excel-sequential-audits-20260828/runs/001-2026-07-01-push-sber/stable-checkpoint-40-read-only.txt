@@ -1,0 +1,85 @@
+Stable runtime checkpoint audit
+===============================
+
+Observed at:
+  application time: 2026-08-28T11:30:47+03:00
+  database time:    2026-08-28T08:30:47.285537+00:00
+  transaction:      BEGIN READ ONLY / ROLLBACK
+
+Run:
+  requested/root run_id: 7d718ecb-d30f-4fee-86c5-f7bf15096430
+  active linked run_id:   d8a1c87e-1944-4d3c-a9f7-5d8c917c872c
+  status: EVALUATING
+  job status: CLAIMED
+  checkpoint advanced 40 -> 41 during evidence collection
+  attempt_count: 1
+  partial_failure_count: 0
+  profile: v21
+  evaluator bindings: 94
+
+Result cardinality for rows 1-40:
+  completed rows: 40
+  persisted evaluator envelopes: 3,760 = 40 * 94
+  distinct evaluator codes: 94
+  min/max envelopes per row: 94 / 94
+  duplicates: 0
+  expected NOT_APPLICABLE/SKIPPED checks: 440 = 40 * 11
+
+Contract anomaly:
+  terminal numeric results: 3,759 / 3,760
+  non-terminal result: 1
+  bad execution status: 1
+  missing numeric score: 1
+  missing reason: 1
+  affected row: 36 / 9a254a33-1898-8040-b2f2-66b832c00d90
+  affected evaluator: TOV_RUSSIAN_GOVERNMENT
+  persisted state: FAILED / APPLICABLE / INVALID_RESPONSE /
+    EVALUATOR_OUTPUT_INVALID
+  stage attempt: 8bb36186-b8e1-8625-99d4-b3962c963b04
+  stage outcome: REJECTED_BY_VALIDATOR / SECURITY_VIOLATION
+
+Actual model output defect:
+  The prompt explicitly says that `от N минут` belongs to another rule and must
+  return score=1 for this evaluator. The model nevertheless returned score 0.55
+  for `от 15 мин`, also attempted to inflect the brand `СберПрайм`, and supplied
+  evidence occurrence=2 for `Для СберПрайм`, although the phrase occurs once.
+  The grounding validator correctly rejected the nonexistent occurrence, but the
+  orchestration did not retry or synthesize a numeric fallback, leaving the
+  evaluator result without a decision.
+
+Row scores 31-40:
+  31: 97.993 / REVIEW
+  32: 99.420 / REVIEW
+  33: 96.837 / REVIEW
+  34: 96.853 / REVIEW
+  35: 97.641 / PASS
+  36: 88.657 / REVIEW (contains the missing evaluator decision above)
+  37: 98.999 / PASS
+  38: 98.872 / REVIEW
+  39: 95.784 / REVIEW
+  40: 97.549 / REVIEW
+
+Semantic attempts bounded to rows 1-40:
+  COMPLETED: 1,759; input tokens 2,023,037; output tokens 81,808
+  REJECTED_BY_VALIDATOR / SECURITY_VIOLATION: 1; zero tokens persisted
+  RETRYABLE_FAILURE / SCHEMA_OUTPUT_INVALID: 104; input tokens 79,572;
+    output tokens 4,707; all other terminal rows recovered
+  RETRYABLE_FAILURE / UNKNOWN_RUNTIME_FAILURE: 3; zero tokens; all recovered
+
+LLM exchange contract bounded to rows 1-40:
+  exchanges: 1,865
+  unavailable: 0
+  empty requests: 0
+  empty responses: 0
+  legacy evidenceIndex: 0
+  removed campaign/locale/platform/provider fields: 0
+  completed responses whose score is not the final result field: 0
+
+Built-in browser evidence:
+  the fourth source-row page shows rows 31-40 as `Завершено`, each with `94/94`.
+  The evaluator-centric UI for row 36 explicitly shows `Ошибка`, `N/A`, and the
+  full request/response quoted above for `TOV_RUSSIAN_GOVERNMENT`.
+  This proves that the row-level `94/94` counter is a count of envelopes, not a
+  guarantee that all evaluator decisions are numeric and terminal.
+
+The current audit was not paused or cancelled. The next audit remains unstarted.
