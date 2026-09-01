@@ -1,0 +1,66 @@
+{
+  "fixtureVersion": "russian-language-owner-calibration-v2",
+  "purpose": "Повторная воспроизводимая owner-isolation калибровка после разделения языкового монолита",
+  "cases": [
+    {
+      "id": "CLEAN_BASELINE",
+      "title": "Свежие томаты",
+      "description": "Добавьте овощи в корзину.",
+      "ownerCode": null
+    },
+    {
+      "id": "ORTHOGRAPHY_SINGLE",
+      "title": "Свежие таматы",
+      "description": "Добавьте овощи в корзину.",
+      "ownerCode": "TOV_RUSSIAN_ORTHOGRAPHY"
+    },
+    {
+      "id": "AGREEMENT_SINGLE",
+      "title": "Свежая овощи",
+      "description": "Добавьте их в корзину.",
+      "ownerCode": "TOV_RUSSIAN_AGREEMENT"
+    },
+    {
+      "id": "GOVERNMENT_SINGLE",
+      "title": "Выбор для пикник",
+      "description": "Добавьте продукты в корзину.",
+      "ownerCode": "TOV_RUSSIAN_GOVERNMENT"
+    },
+    {
+      "id": "SYNTAX_SINGLE",
+      "title": "Вкусный ужин",
+      "description": "Чтобы вкусный ужин.",
+      "ownerCode": "TOV_RUSSIAN_SYNTAX"
+    },
+    {
+      "id": "COLLOCATION_SINGLE",
+      "title": "Шумный вкус",
+      "description": "Попробуйте новые снеки.",
+      "ownerCode": "TOV_RUSSIAN_COLLOCATION"
+    },
+    {
+      "id": "VALID_GENITIVE_BOUNDARY",
+      "title": "Всё для пикника",
+      "description": "Собрали продукты для отдыха.",
+      "ownerCode": null
+    },
+    {
+      "id": "METAPHOR_BOUNDARY",
+      "title": "Лето в каждой ложке",
+      "description": "Попробуйте ягодный десерт.",
+      "ownerCode": null
+    },
+    {
+      "id": "ADVERTISING_ELLIPSIS_BOUNDARY",
+      "title": "Для уютного вечера",
+      "description": "Пицца и напитки со скидкой.",
+      "ownerCode": null
+    },
+    {
+      "id": "FACTUAL_DURATION_BOUNDARY",
+      "title": "Доставка от 25 минут",
+      "description": "Точное время увидите в приложении.",
+      "ownerCode": null
+    }
+  ]
+}

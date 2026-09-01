@@ -1,0 +1,33 @@
+{
+  "evidenceVersion": "samokat-coherence-pragmatic-profile-publication-v1",
+  "publishedAt": "2026-08-28T04:14:06.7673188+00:00",
+  "projectId": "92a32e7d-7dee-4da3-8607-db7f4279a28a",
+  "profileFamilyId": "482d83a2-e34d-4198-abd0-77c37581a41c",
+  "profileId": "fdb2129f-48b5-4440-a0c6-a7e71c591a74",
+  "profileVersion": 21,
+  "bindingCount": 94,
+  "formulaWeightCount": 92,
+  "groupWeights": [
+    {
+      "groupId": "QUALITY",
+      "weight": 50
+    },
+    {
+      "groupId": "RUSSIAN_LANGUAGE",
+      "weight": 50
+    }
+  ],
+  "changedEvaluatorVersions": [
+    {
+      "evaluatorCode": "TOV_PART_COHERENCE",
+      "before": "043d4795-e52b-42a9-aef2-6f295137f046",
+      "after": "e00027c8-e0fc-48f0-bb3a-a61d8c53892c"
+    },
+    {
+      "evaluatorCode": "TOV_PRAGMATIC_APPROPRIATENESS",
+      "before": "5a020f3f-2514-4ed7-b2df-1e9ecb2eb445",
+      "after": "823ff28d-4e30-433e-b47c-9199e7d530c9"
+    }
+  ],
+  "defaultProfile": true
+}

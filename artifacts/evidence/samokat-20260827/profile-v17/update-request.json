@@ -1,0 +1,1282 @@
+{
+  "form": {
+    "name": "Рекомендуемый профиль push-проверки",
+    "preset": "RECOMMENDED",
+    "allowances": {
+      "emojiAllowed": true,
+      "discountsAllowed": true,
+      "freeDeliveryAllowed": true,
+      "limitedUrgencyAllowed": false
+    },
+    "description": "Актуальный профиль всех push- и insight-проверок с раздельной оценкой русского языка и двумя advisory-проверками вне формулы.",
+    "scoreFormula": {
+      "groups": [
+        {
+          "groupId": "QUALITY",
+          "label": "Общее качество",
+          "weight": 99,
+          "order": 0
+        },
+        {
+          "groupId": "RUSSIAN_LANGUAGE",
+          "label": "Русский язык",
+          "weight": 1,
+          "order": 1
+        }
+      ],
+      "reducer": "WEIGHTED_MEAN",
+      "displayBands": [
+        {
+          "label": "Низкое качество",
+          "bandCode": "LOW",
+          "colorToken": "danger",
+          "lowerInclusive": 0,
+          "upperExclusive": 0.5
+        },
+        {
+          "label": "Требует внимания",
+          "bandCode": "MEDIUM",
+          "colorToken": "warning",
+          "lowerInclusive": 0.5,
+          "upperExclusive": 0.8
+        },
+        {
+          "label": "Высокое качество",
+          "bandCode": "HIGH",
+          "colorToken": "success",
+          "lowerInclusive": 0.8,
+          "upperExclusive": 1
+        }
+      ],
+      "schemaVersion": "push-profile-score-formula-v2",
+      "roundingPolicy": {
+        "mode": "HALF_UP",
+        "displayScale": 1
+      },
+      "minimumCoverage": 0.9,
+      "evaluatorWeights": [
+        {
+          "evaluatorCode": "INSIGHT_RUSSIAN_AGREEMENT",
+          "evaluatorVersionId": "3f12c1e1-ae76-4664-8f37-5529b78d837e",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "INSIGHT_RUSSIAN_COLLOCATION",
+          "evaluatorVersionId": "0350c4c6-9589-496a-a179-5e18746e367d",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "INSIGHT_RUSSIAN_GOVERNMENT",
+          "evaluatorVersionId": "7d02dbdb-d17e-4833-b150-73d4df8f6dce",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "INSIGHT_RUSSIAN_ORTHOGRAPHY",
+          "evaluatorVersionId": "49240921-3484-44a6-8520-f5152ed1c8ba",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "INSIGHT_RUSSIAN_SYNTAX",
+          "evaluatorVersionId": "40f8d80b-1b8b-4530-83b0-c8bd6f5cbac5",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "INSIGHT_TITLE_DESCRIPTION_ALIGNMENT",
+          "evaluatorVersionId": "61559056-4abe-49a1-9de1-66af8296cee3",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_AGE_RATING",
+          "evaluatorVersionId": "4102b7c5-3e6f-450b-a95e-99956a03b94e",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_ALCOHOL_REFERENCE",
+          "evaluatorVersionId": "a622ed35-78ef-4357-8928-8097a21b7c16",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_AUDIENCE_ASSUMPTION_GROUNDING",
+          "evaluatorVersionId": "5af16bcd-550e-4bdc-81a7-dfab02411172",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_BRAND_CANONICAL_FORM",
+          "evaluatorVersionId": "50f59c9c-691e-45c5-85b7-1fdeb8e7069e",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_BRAND_CAPS",
+          "evaluatorVersionId": "dcf08dac-a48d-414d-8612-90d37a039d3d",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_BRAND_QUOTES",
+          "evaluatorVersionId": "c0b76779-92e2-4084-8de7-dcdc16c43521",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_COMPOUND_TITLE_PUNCTUATION",
+          "evaluatorVersionId": "5dadcee2-8c4c-4606-a32a-79b9242123b2",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_CONCISE_STYLE",
+          "evaluatorVersionId": "1aa1e673-9645-4873-90ed-a8e58cd0f545",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_COUNTRY_CONTEXT",
+          "evaluatorVersionId": "0f379a57-7129-4f6e-a419-f8c0eb2594de",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_COURIER_LEGAL_NAMING",
+          "evaluatorVersionId": "6cf9ba97-620b-4746-9440-9e9f373d4413",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_CTA_WITH_DISCOUNT",
+          "evaluatorVersionId": "f82df143-0777-480e-8573-c48483e79f6e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_CULTURAL_REFERENCE_CLARITY",
+          "evaluatorVersionId": "e9de7a51-2016-4e25-b459-b493c8f2d4c9",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_DARKSTORE_TERMINOLOGY",
+          "evaluatorVersionId": "d59309bc-fa20-406a-8235-fae5308fbbef",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_DASH_HYPHEN",
+          "evaluatorVersionId": "319e0e18-deb1-4e10-9002-f23b358581e7",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_DISCOUNT_NUMBER",
+          "evaluatorVersionId": "7029cd88-27a0-4a6b-b14a-aabe93aedd12",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_DISCOUNT_PLACEMENT",
+          "evaluatorVersionId": "80cbe492-0097-45f6-9174-97446eb0d792",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_DISPUTED_WORD",
+          "evaluatorVersionId": "c2210689-04ae-410d-8d7a-0c5214d9cc0e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EDITORIAL_LEXICON",
+          "evaluatorVersionId": "615f6252-3528-43e9-9459-0786fa02fd2f",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_COUNT",
+          "evaluatorVersionId": "694cb3f4-3fea-45ec-9d35-78d7461f4805",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_DEVICE_COMPATIBILITY",
+          "evaluatorVersionId": "d2aef9ef-2d65-4e1c-b110-71b4ad90d569",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_OMISSION_CONTEXT",
+          "evaluatorVersionId": "07bef421-2059-418e-898c-e2f17ffa0aab",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_PLACEMENT",
+          "evaluatorVersionId": "feb11fef-8333-49e4-a902-45451182e99f",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_PROHIBITED_CLASS",
+          "evaluatorVersionId": "37aa3d44-71b1-47bb-b328-1ae32f3f6948",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_SEMANTIC_FIT",
+          "evaluatorVersionId": "3957c64e-7393-45bb-bbd8-552faf5f4624",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_SPACING",
+          "evaluatorVersionId": "6f49a4fc-3de0-47ef-8b58-875e198d6062",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EMOJI_WORD_REPLACEMENT",
+          "evaluatorVersionId": "5fbaf574-f889-4bb9-8ef4-4f9f3ab2e8e0",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_EXCLAMATION",
+          "evaluatorVersionId": "f9724a4b-b4d7-49d3-8542-7357a94c9b77",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_FIRST_PERSON_VOICE",
+          "evaluatorVersionId": "c5d1b861-9e9e-4694-b0f7-35be0370bf16",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_FLAG_EMOJI",
+          "evaluatorVersionId": "f463fde4-2792-4eb4-8057-31f8992bc146",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_FORMAT_FIT",
+          "evaluatorVersionId": "64627731-6f3a-45db-afbe-3cc8e69ffc53",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_FRIENDLY_TONE",
+          "evaluatorVersionId": "79243e71-a409-489b-aa8d-b17481896692",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_HEALTH_FACT_GROUNDING",
+          "evaluatorVersionId": "b45a80bb-0453-4d80-a3f2-ff95110385cb",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_HEALTH_PROMISE",
+          "evaluatorVersionId": "8cbb59b9-2a65-4b9d-978b-d59deea98f5f",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_HOLIDAY_REFERENCE",
+          "evaluatorVersionId": "252b4e03-b865-43f2-8ffa-e7f0a8e33195",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_HUMOR_SAFETY",
+          "evaluatorVersionId": "bb455970-166c-44b8-9b07-c374236384bf",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+          "evaluatorVersionId": "7e5fb8fb-a656-43c2-a67d-1d006d937168",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_INFORMATION_ORDER",
+          "evaluatorVersionId": "9323eb26-c7d4-4050-80ea-2d15fe6693af",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_INLINE_ASIDE",
+          "evaluatorVersionId": "4c9115d8-1097-4815-954c-fa763e1e8a6e",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_INTIMATE_PRODUCT_ETHICS",
+          "evaluatorVersionId": "633c439f-98ce-4ee7-a914-1561985a44cf",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_KEYCAP_DIGIT",
+          "evaluatorVersionId": "25953e1f-51f2-4cc8-af8a-52fb35c897b2",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_LETTER_YO",
+          "evaluatorVersionId": "af4029c7-12c5-45b5-ba8f-6c22b4bf034f",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_MESSAGE_SPECIFICITY",
+          "evaluatorVersionId": "db478d15-b2ca-4ed5-b513-d960c251a8a9",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_METAPHOR_NATURALNESS",
+          "evaluatorVersionId": "c65017ec-621f-43e3-9035-bd256a2c4105",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_MONEY_FORMAT",
+          "evaluatorVersionId": "eaa1d80f-600e-40ec-8e90-3df4dfa7c8dc",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_NO_DECEPTION",
+          "evaluatorVersionId": "f91ca86d-abbf-4caa-9727-b4fe82a3cf9a",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_NUMBER_BELOW_TEN",
+          "evaluatorVersionId": "5774d46d-0cc3-4d45-8942-5dd9f69b4d06",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_NUMBER_NOUN_AGREEMENT",
+          "evaluatorVersionId": "aa29a630-39ca-40fa-aa96-05269e00636a",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_NUMBER_TEN_PLUS",
+          "evaluatorVersionId": "e3267593-07bd-485e-8e59-ff474eaf0683",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_ORDINAL_NUMBER_FORMAT",
+          "evaluatorVersionId": "31f83795-d121-4943-904a-107d9eafd801",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_OWN_BRAND_NAMING",
+          "evaluatorVersionId": "8054aebd-cf9b-4293-8925-aef7a811040e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PAIN_WORD_POSITION",
+          "evaluatorVersionId": "f1107a13-f0a3-42e8-a770-d809d21df65e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PART_COHERENCE",
+          "evaluatorVersionId": "043d4795-e52b-42a9-aef2-6f295137f046",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PART_INDEPENDENCE",
+          "evaluatorVersionId": "6ecd3397-d6de-4601-abbd-ce9493a9595b",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PERSONALIZATION_CONFIDENCE",
+          "evaluatorVersionId": "8dd68cee-3cb1-4ed4-9520-f862c6472550",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PERSONALIZATION_GROUNDING",
+          "evaluatorVersionId": "68eb77f5-a788-4165-9035-0dfa707832f6",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_POLITE_YOU",
+          "evaluatorVersionId": "4d6ac7bb-13a3-4fac-9659-b79ebf4f9bfa",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_POLITICAL_NEUTRALITY",
+          "evaluatorVersionId": "feae5051-a54b-4784-839c-919a360f232f",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_POSITIONING_CLAIM",
+          "evaluatorVersionId": "d169dc2b-4bac-4d8d-bcb0-e1c09fae0786",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PRAGMATIC_APPROPRIATENESS",
+          "evaluatorVersionId": "b050bc11-5983-4a9b-b435-0bb9a1a373a7",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PRODUCT_NAME_WORD_ORDER",
+          "evaluatorVersionId": "fdd5adb7-3873-4135-b761-7760659ab21b",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PROMO_CLICHE",
+          "evaluatorVersionId": "bebcc61a-5e97-469d-bd00-4134751bc77a",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PROMO_FOMO",
+          "evaluatorVersionId": "b4a1a5df-d39c-4873-b331-ca92c1f4c712",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_PROMO_HYPE",
+          "evaluatorVersionId": "9ff0c28e-b888-4a74-9206-262226fb81bb",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PROMO_RHYME",
+          "evaluatorVersionId": "4e397ec8-5ee3-4066-88ab-b9ad51418c96",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PROMO_SUPERLATIVE",
+          "evaluatorVersionId": "05f89461-3400-4302-968e-5b53731ab525",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_PUNCTUATION_SPACING",
+          "evaluatorVersionId": "3b0ea05c-a547-45f8-b8e5-ad25dc36d140",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_RAW_EXTERNAL_LINK",
+          "evaluatorVersionId": "ba426fd7-91bc-455a-b74c-9447023bed72",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_RELATIVE_LENGTH",
+          "evaluatorVersionId": "9d6ac0b6-4c00-4552-837c-d155e69cbe5e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_RUSSIAN_AGREEMENT",
+          "evaluatorVersionId": "284e4306-1fbd-4499-9fda-be097bd5f6e5",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "TOV_RUSSIAN_COLLOCATION",
+          "evaluatorVersionId": "31e41d52-a787-4bb8-88e3-d37976f62d9c",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "TOV_RUSSIAN_GOVERNMENT",
+          "evaluatorVersionId": "8b38d023-6b0d-4a1a-9420-c690e3a25319",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "TOV_RUSSIAN_ORTHOGRAPHY",
+          "evaluatorVersionId": "587d8a7e-0a8b-48d9-b5ed-47f9ddad94ad",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "TOV_RUSSIAN_SYNTAX",
+          "evaluatorVersionId": "251d94b1-56d0-4487-9d10-5f9b9b765ea0",
+          "groupId": "RUSSIAN_LANGUAGE",
+          "weight": 10
+        },
+        {
+          "evaluatorCode": "TOV_SARCASM_MOCKERY",
+          "evaluatorVersionId": "1ef6fd2e-a372-439d-96c2-2f689b437c87",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SEMANTIC_REDUNDANCY",
+          "evaluatorVersionId": "ed194cd4-ee1b-481e-a4ef-561b33514847",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SENSITIVE_BODY_ETHICS",
+          "evaluatorVersionId": "2ed2eb0b-5e11-4b98-83cd-a0aa5c9bc847",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SENSITIVE_INFERENCE_DISCLOSURE",
+          "evaluatorVersionId": "9aed528d-cc51-4cf5-8357-dd77c5f3f96e",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SIMPLE_LANGUAGE",
+          "evaluatorVersionId": "3a05e7c2-0b71-4238-bd11-1e865bc66ece",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SITUATIONAL_FACT_GROUNDING",
+          "evaluatorVersionId": "33b3be7a-af4a-4d87-a54f-fb96a141e688",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SUBTITLE_LENGTH_EXTENDED",
+          "evaluatorVersionId": "c65dae04-e78b-40b7-946c-88a1870c3adc",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_SUBTITLE_LENGTH_STANDARD",
+          "evaluatorVersionId": "09dae081-25dc-423e-9c3d-d60b85d3ed43",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_TITLE_LENGTH",
+          "evaluatorVersionId": "15d9bde7-25b6-4084-bc7d-4f1f6b76e1ec",
+          "groupId": "QUALITY",
+          "weight": 2
+        },
+        {
+          "evaluatorCode": "TOV_TYPOGRAPHIC_QUOTES",
+          "evaluatorVersionId": "044f3385-b9e5-412e-b598-75ed195a58e3",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_UNFAMILIAR_EXPLANATION",
+          "evaluatorVersionId": "9b9a48a5-6bfb-42a4-86fb-5090b5622d21",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_USER_BENEFIT",
+          "evaluatorVersionId": "5ad94f00-635f-4792-bd18-b2aa6cf97d39",
+          "groupId": "QUALITY",
+          "weight": 1
+        },
+        {
+          "evaluatorCode": "TOV_WORD_REPETITION",
+          "evaluatorVersionId": "3c67a4a9-1f22-4ca2-b301-5874a709a83e",
+          "groupId": "QUALITY",
+          "weight": 1
+        }
+      ],
+      "missingResultPolicy": "EXCLUDE_WITH_COVERAGE"
+    },
+    "schemaVersion": "push-evaluation-profile-v1",
+    "evaluatorBindings": [
+      {
+        "evaluatorCode": "INSIGHT_RUSSIAN_AGREEMENT",
+        "evaluatorVersionId": "3f12c1e1-ae76-4664-8f37-5529b78d837e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "INSIGHT_RUSSIAN_COLLOCATION",
+        "evaluatorVersionId": "0350c4c6-9589-496a-a179-5e18746e367d",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "INSIGHT_RUSSIAN_GOVERNMENT",
+        "evaluatorVersionId": "7d02dbdb-d17e-4833-b150-73d4df8f6dce",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "INSIGHT_RUSSIAN_ORTHOGRAPHY",
+        "evaluatorVersionId": "49240921-3484-44a6-8520-f5152ed1c8ba",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "INSIGHT_RUSSIAN_SYNTAX",
+        "evaluatorVersionId": "40f8d80b-1b8b-4530-83b0-c8bd6f5cbac5",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "INSIGHT_TITLE_DESCRIPTION_ALIGNMENT",
+        "evaluatorVersionId": "61559056-4abe-49a1-9de1-66af8296cee3",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_AGE_RATING",
+        "evaluatorVersionId": "4102b7c5-3e6f-450b-a95e-99956a03b94e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_ALCOHOL_REFERENCE",
+        "evaluatorVersionId": "a622ed35-78ef-4357-8928-8097a21b7c16",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_AUDIENCE_ASSUMPTION_GROUNDING",
+        "evaluatorVersionId": "5af16bcd-550e-4bdc-81a7-dfab02411172",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_BRAND_CANONICAL_FORM",
+        "evaluatorVersionId": "50f59c9c-691e-45c5-85b7-1fdeb8e7069e",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "BRAND_DICTIONARY": "23e77031-69d0-4896-bcbe-da7304d99d0b"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_BRAND_CAPS",
+        "evaluatorVersionId": "dcf08dac-a48d-414d-8612-90d37a039d3d",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "BRAND_DICTIONARY": "23e77031-69d0-4896-bcbe-da7304d99d0b"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_BRAND_QUOTES",
+        "evaluatorVersionId": "c0b76779-92e2-4084-8de7-dcdc16c43521",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "BRAND_DICTIONARY": "23e77031-69d0-4896-bcbe-da7304d99d0b"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_COMPOUND_TITLE_PUNCTUATION",
+        "evaluatorVersionId": "5dadcee2-8c4c-4606-a32a-79b9242123b2",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_CONCISE_STYLE",
+        "evaluatorVersionId": "1aa1e673-9645-4873-90ed-a8e58cd0f545",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_COUNTRY_CONTEXT",
+        "evaluatorVersionId": "0f379a57-7129-4f6e-a419-f8c0eb2594de",
+        "referenceBindings": {
+          "COUNTRY_POLICY": "cacb9d95-1d95-4805-9aa6-49db0fb8850c"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_COURIER_LEGAL_NAMING",
+        "evaluatorVersionId": "6cf9ba97-620b-4746-9440-9e9f373d4413",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_CTA_WITH_DISCOUNT",
+        "evaluatorVersionId": "f82df143-0777-480e-8573-c48483e79f6e",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_CULTURAL_REFERENCE_CLARITY",
+        "evaluatorVersionId": "e9de7a51-2016-4e25-b459-b493c8f2d4c9",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_DARKSTORE_TERMINOLOGY",
+        "evaluatorVersionId": "d59309bc-fa20-406a-8235-fae5308fbbef",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_DASH_HYPHEN",
+        "evaluatorVersionId": "319e0e18-deb1-4e10-9002-f23b358581e7",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_DISCOUNT_NUMBER",
+        "evaluatorVersionId": "7029cd88-27a0-4a6b-b14a-aabe93aedd12",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_DISCOUNT_PLACEMENT",
+        "evaluatorVersionId": "80cbe492-0097-45f6-9174-97446eb0d792",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_DISPUTED_WORD",
+        "evaluatorVersionId": "c2210689-04ae-410d-8d7a-0c5214d9cc0e",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EDITORIAL_LEXICON",
+        "evaluatorVersionId": "615f6252-3528-43e9-9459-0786fa02fd2f",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e",
+          "WORD_REPLACEMENTS": "f85d84a4-b32d-4171-af5c-9424b28b9b6f"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_COUNT",
+        "evaluatorVersionId": "694cb3f4-3fea-45ec-9d35-78d7461f4805",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_DEVICE_COMPATIBILITY",
+        "evaluatorVersionId": "d2aef9ef-2d65-4e1c-b110-71b4ad90d569",
+        "referenceBindings": {
+          "EMOJI_ALLOWLIST": "98f2d098-8276-4181-a1e3-614ddd5d0d89",
+          "EMOJI_COMPATIBILITY_POLICY": "5f19590b-ed03-480e-96d4-47ced5768385"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_OMISSION_CONTEXT",
+        "evaluatorVersionId": "07bef421-2059-418e-898c-e2f17ffa0aab",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EMOJI_COMPATIBILITY_POLICY": "5f19590b-ed03-480e-96d4-47ced5768385"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_PLACEMENT",
+        "evaluatorVersionId": "feb11fef-8333-49e4-a902-45451182e99f",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_PROHIBITED_CLASS",
+        "evaluatorVersionId": "37aa3d44-71b1-47bb-b328-1ae32f3f6948",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EMOJI_ALLOWLIST": "98f2d098-8276-4181-a1e3-614ddd5d0d89"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_SEMANTIC_FIT",
+        "evaluatorVersionId": "3957c64e-7393-45bb-bbd8-552faf5f4624",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_SPACING",
+        "evaluatorVersionId": "6f49a4fc-3de0-47ef-8b58-875e198d6062",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EMOJI_WORD_REPLACEMENT",
+        "evaluatorVersionId": "5fbaf574-f889-4bb9-8ef4-4f9f3ab2e8e0",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_EXCLAMATION",
+        "evaluatorVersionId": "f9724a4b-b4d7-49d3-8542-7357a94c9b77",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_FIRST_PERSON_VOICE",
+        "evaluatorVersionId": "c5d1b861-9e9e-4694-b0f7-35be0370bf16",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_FLAG_EMOJI",
+        "evaluatorVersionId": "f463fde4-2792-4eb4-8057-31f8992bc146",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_FORMAT_FIT",
+        "evaluatorVersionId": "64627731-6f3a-45db-afbe-3cc8e69ffc53",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_FRIENDLY_TONE",
+        "evaluatorVersionId": "79243e71-a409-489b-aa8d-b17481896692",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_HEALTH_FACT_GROUNDING",
+        "evaluatorVersionId": "b45a80bb-0453-4d80-a3f2-ff95110385cb",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_HEALTH_PROMISE",
+        "evaluatorVersionId": "8cbb59b9-2a65-4b9d-978b-d59deea98f5f",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_HOLIDAY_REFERENCE",
+        "evaluatorVersionId": "252b4e03-b865-43f2-8ffa-e7f0a8e33195",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "HOLIDAY_POLICY": "ff847211-dbbd-4a40-be9f-d2f71ac4faab"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_HUMOR_SAFETY",
+        "evaluatorVersionId": "bb455970-166c-44b8-9b07-c374236384bf",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_INCLUSIVE_LANGUAGE",
+        "evaluatorVersionId": "7e5fb8fb-a656-43c2-a67d-1d006d937168",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_INFORMATION_ORDER",
+        "evaluatorVersionId": "9323eb26-c7d4-4050-80ea-2d15fe6693af",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_INLINE_ASIDE",
+        "evaluatorVersionId": "4c9115d8-1097-4815-954c-fa763e1e8a6e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_INSIGHT_UTILIZATION",
+        "evaluatorVersionId": "86b465c8-b273-4f10-88e6-f8f94747821f",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_INTIMATE_PRODUCT_ETHICS",
+        "evaluatorVersionId": "633c439f-98ce-4ee7-a914-1561985a44cf",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_KEYCAP_DIGIT",
+        "evaluatorVersionId": "25953e1f-51f2-4cc8-af8a-52fb35c897b2",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_LETTER_YO",
+        "evaluatorVersionId": "af4029c7-12c5-45b5-ba8f-6c22b4bf034f",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_MESSAGE_SPECIFICITY",
+        "evaluatorVersionId": "db478d15-b2ca-4ed5-b513-d960c251a8a9",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_METAPHOR_NATURALNESS",
+        "evaluatorVersionId": "c65017ec-621f-43e3-9035-bd256a2c4105",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_MONEY_FORMAT",
+        "evaluatorVersionId": "eaa1d80f-600e-40ec-8e90-3df4dfa7c8dc",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_NO_DECEPTION",
+        "evaluatorVersionId": "f91ca86d-abbf-4caa-9727-b4fe82a3cf9a",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_NUMBER_BELOW_TEN",
+        "evaluatorVersionId": "5774d46d-0cc3-4d45-8942-5dd9f69b4d06",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_NUMBER_NOUN_AGREEMENT",
+        "evaluatorVersionId": "aa29a630-39ca-40fa-aa96-05269e00636a",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_NUMBER_TEN_PLUS",
+        "evaluatorVersionId": "e3267593-07bd-485e-8e59-ff474eaf0683",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_ORDINAL_NUMBER_FORMAT",
+        "evaluatorVersionId": "31f83795-d121-4943-904a-107d9eafd801",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_OWN_BRAND_NAMING",
+        "evaluatorVersionId": "8054aebd-cf9b-4293-8925-aef7a811040e",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "BRAND_DICTIONARY": "23e77031-69d0-4896-bcbe-da7304d99d0b"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PAIN_WORD_POSITION",
+        "evaluatorVersionId": "f1107a13-f0a3-42e8-a770-d809d21df65e",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "PAIN_WORD_LIST": "59212ce4-fa39-4385-b1b5-1b423e352022"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PART_COHERENCE",
+        "evaluatorVersionId": "043d4795-e52b-42a9-aef2-6f295137f046",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PART_INDEPENDENCE",
+        "evaluatorVersionId": "6ecd3397-d6de-4601-abbd-ce9493a9595b",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PERSONALIZATION_CONFIDENCE",
+        "evaluatorVersionId": "8dd68cee-3cb1-4ed4-9520-f862c6472550",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PERSONALIZATION_GROUNDING",
+        "evaluatorVersionId": "68eb77f5-a788-4165-9035-0dfa707832f6",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_POLITE_YOU",
+        "evaluatorVersionId": "4d6ac7bb-13a3-4fac-9659-b79ebf4f9bfa",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_POLITICAL_NEUTRALITY",
+        "evaluatorVersionId": "feae5051-a54b-4784-839c-919a360f232f",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_POSITIONING_CLAIM",
+        "evaluatorVersionId": "d169dc2b-4bac-4d8d-bcb0-e1c09fae0786",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PRAGMATIC_APPROPRIATENESS",
+        "evaluatorVersionId": "b050bc11-5983-4a9b-b435-0bb9a1a373a7",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PRODUCT_NAME_WORD_ORDER",
+        "evaluatorVersionId": "fdd5adb7-3873-4135-b761-7760659ab21b",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PRODUCT_SCENARIO_FIT",
+        "evaluatorVersionId": "7cd66ab1-3f44-4929-9507-24b7da4e8217",
+        "referenceBindings": {
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PROMO_CLICHE",
+        "evaluatorVersionId": "bebcc61a-5e97-469d-bd00-4134751bc77a",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PROMO_FOMO",
+        "evaluatorVersionId": "b4a1a5df-d39c-4873-b331-ca92c1f4c712",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PROMO_HYPE",
+        "evaluatorVersionId": "9ff0c28e-b888-4a74-9206-262226fb81bb",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PROMO_RHYME",
+        "evaluatorVersionId": "4e397ec8-5ee3-4066-88ab-b9ad51418c96",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PROMO_SUPERLATIVE",
+        "evaluatorVersionId": "05f89461-3400-4302-968e-5b53731ab525",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4",
+          "PRODUCT_CATALOG": "b5a06181-6e2f-48df-b6c4-fdd9fb233e66"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_PUNCTUATION_SPACING",
+        "evaluatorVersionId": "3b0ea05c-a547-45f8-b8e5-ad25dc36d140",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RAW_EXTERNAL_LINK",
+        "evaluatorVersionId": "ba426fd7-91bc-455a-b74c-9447023bed72",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RELATIVE_LENGTH",
+        "evaluatorVersionId": "9d6ac0b6-4c00-4552-837c-d155e69cbe5e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RUSSIAN_AGREEMENT",
+        "evaluatorVersionId": "284e4306-1fbd-4499-9fda-be097bd5f6e5",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RUSSIAN_COLLOCATION",
+        "evaluatorVersionId": "31e41d52-a787-4bb8-88e3-d37976f62d9c",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RUSSIAN_GOVERNMENT",
+        "evaluatorVersionId": "8b38d023-6b0d-4a1a-9420-c690e3a25319",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RUSSIAN_ORTHOGRAPHY",
+        "evaluatorVersionId": "587d8a7e-0a8b-48d9-b5ed-47f9ddad94ad",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_RUSSIAN_SYNTAX",
+        "evaluatorVersionId": "251d94b1-56d0-4487-9d10-5f9b9b765ea0",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SARCASM_MOCKERY",
+        "evaluatorVersionId": "1ef6fd2e-a372-439d-96c2-2f689b437c87",
+        "referenceBindings": {
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SEMANTIC_REDUNDANCY",
+        "evaluatorVersionId": "ed194cd4-ee1b-481e-a4ef-561b33514847",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SENSITIVE_BODY_ETHICS",
+        "evaluatorVersionId": "2ed2eb0b-5e11-4b98-83cd-a0aa5c9bc847",
+        "referenceBindings": {
+          "LEGAL_REFERENCE": "c0676ed7-ac82-4a5b-b3fa-9f23ac5c0ad4"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SENSITIVE_INFERENCE_DISCLOSURE",
+        "evaluatorVersionId": "9aed528d-cc51-4cf5-8357-dd77c5f3f96e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SIMPLE_LANGUAGE",
+        "evaluatorVersionId": "3a05e7c2-0b71-4238-bd11-1e865bc66ece",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SITUATIONAL_FACT_GROUNDING",
+        "evaluatorVersionId": "33b3be7a-af4a-4d87-a54f-fb96a141e688",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SUBTITLE_LENGTH_EXTENDED",
+        "evaluatorVersionId": "c65dae04-e78b-40b7-946c-88a1870c3adc",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_SUBTITLE_LENGTH_STANDARD",
+        "evaluatorVersionId": "09dae081-25dc-423e-9c3d-d60b85d3ed43",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_TITLE_LENGTH",
+        "evaluatorVersionId": "15d9bde7-25b6-4084-bc7d-4f1f6b76e1ec",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_TYPOGRAPHIC_QUOTES",
+        "evaluatorVersionId": "044f3385-b9e5-412e-b598-75ed195a58e3",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_UNFAMILIAR_EXPLANATION",
+        "evaluatorVersionId": "9b9a48a5-6bfb-42a4-86fb-5090b5622d21",
+        "referenceBindings": {
+          "EXCEPTIONS": "eb98c4d5-4315-40e6-a171-466ff0a70fc3",
+          "EDITORIAL_LEXICON": "0a3b350f-c68b-46ab-b876-6c998387308e"
+        },
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_USER_BENEFIT",
+        "evaluatorVersionId": "5ad94f00-635f-4792-bd18-b2aa6cf97d39",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      },
+      {
+        "evaluatorCode": "TOV_WORD_REPETITION",
+        "evaluatorVersionId": "3c67a4a9-1f22-4ca2-b301-5874a709a83e",
+        "referenceBindings": {},
+        "referenceEntryBindings": {}
+      }
+    ]
+  }
+}
