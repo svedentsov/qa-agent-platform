@@ -38,7 +38,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@lexical/clipboard": "^0.21.0",
-    "@lexical/code": "^0.21.0",
+    "@lexical/code": "^0.49.0",
     "@lexical/html": "^0.21.0",
     "@lexical/link": "^0.21.0",
     "@lexical/list": "^0.21.0",
