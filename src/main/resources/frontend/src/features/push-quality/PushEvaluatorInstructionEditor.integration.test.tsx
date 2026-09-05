@@ -1,8 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  getNearestEditorFromDOMNode,
+} from 'lexical';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PushEvaluatorInstructionEditor } from './PushEvaluatorInstructionEditor';
+import { LIVE_TERMINAL_TABLE_INSTRUCTION } from './PushEvaluatorInstructionEditor.livePrompt.fixture';
 
 const mocks = vi.hoisted(() => ({
   dictionaries: vi.fn().mockResolvedValue([]),
@@ -14,6 +21,223 @@ vi.mock('./pushProfileApi', async (importOriginal) => ({
 }));
 
 describe('PushEvaluatorInstructionEditor with KnowledgeEditor', () => {
+  it('preserves the local Lexical draft across temporary save locks and rejected retries', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const baseline = 'Исходная инструкция';
+    const localMarker = 'Несохранённая правка после конфликта версий';
+    const onChange = vi.fn();
+    const ControlledEditor = ({ readOnly }: { readOnly: boolean }) => {
+      const [draft, setDraft] = React.useState(baseline);
+      return (
+        <PushEvaluatorInstructionEditor
+          value={draft}
+          readOnly={readOnly}
+          onChange={next => {
+            setDraft(next);
+            onChange(next);
+          }}
+        />
+      );
+    };
+    const { container, rerender } = render(<ControlledEditor readOnly={false} />);
+    const visualEditor = container.querySelector('[contenteditable="true"]');
+    expect(visualEditor?.textContent).toBe(baseline);
+    const editor = getNearestEditorFromDOMNode(visualEditor);
+    expect(editor).toBeTruthy();
+
+    // Finish Lexical's tagged bootstrap before applying an independent local edit.
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      editor!.update(() => {
+        $getRoot().append($createParagraphNode().append($createTextNode(localMarker)));
+      }, { discrete: true });
+    });
+    const localDraft = `${baseline}\n\n${localMarker}`;
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(localDraft));
+    onChange.mockClear();
+
+    // A rejected save and its retry each lock the editor, without accepting a new version.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      rerender(<ControlledEditor readOnly />);
+      expect(container.querySelector('[contenteditable="true"]')).toBeNull();
+      expect(screen.getByText(localMarker)).toBeTruthy();
+
+      rerender(<ControlledEditor readOnly={false} />);
+      await waitFor(() => expect(
+        container.querySelector('[contenteditable="true"]')?.textContent,
+      ).toBe(`${baseline}${localMarker}`));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Показать raw Markdown' }));
+    const rawRegion = screen.getByRole('region', { name: 'Исходный Markdown' });
+    expect((within(rawRegion).getByRole('textbox') as HTMLTextAreaElement).value)
+      .toBe(localDraft);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('renders authored Markdown as a semantic document and preserves its source', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const instruction = [
+      '## Инструкция',
+      '',
+      'Проверьте корректное употребление буквы «ё».',
+      '',
+      '### Расчёт',
+      '',
+      '- Найдите позиции, где нормативно требуется «ё».',
+      '- Верните точные доказательства.',
+      '',
+      '| Условие | Результат |',
+      '| --- | --- |',
+      '| Нарушений нет | `score=1` |',
+    ].join('\n');
+
+    render(
+      <PushEvaluatorInstructionEditor
+        value={instruction}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Инструкция' }))
+      .toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Расчёт' }))
+      .toBeTruthy();
+    expect(screen.getByRole('list').textContent).toContain(
+      'Найдите позиции, где нормативно требуется «ё».',
+    );
+    expect(within(screen.getByRole('table')).getByRole('columnheader', {
+      name: 'Условие',
+    })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Показать raw Markdown' }));
+    const rawRegion = screen.getByRole('region', { name: 'Исходный Markdown' });
+    expect((within(rawRegion).getByRole('textbox') as HTMLTextAreaElement).value)
+      .toBe(instruction);
+  });
+
+  it('keeps an editable paragraph after a terminal authored table', async () => {
+    const instruction = [
+      '## Примеры',
+      '',
+      '| Тип | Вход | Результат |',
+      '| --- | --- | --- |',
+      '| GOOD | Корректный текст | `score=1` |',
+    ].join('\n');
+    const onChange = vi.fn();
+    const { container } = render(
+      <PushEvaluatorInstructionEditor
+        value={instruction}
+        onChange={onChange}
+      />,
+    );
+
+    await waitFor(() => {
+      const visualEditor = container.querySelector<HTMLElement>(
+        '[contenteditable="true"]',
+      );
+      const trailingBlock = visualEditor?.lastElementChild;
+
+      expect(trailingBlock?.tagName).toBe('P');
+      expect(trailingBlock?.previousElementSibling?.tagName).toBe('TABLE');
+      expect(trailingBlock?.closest('[contenteditable="true"]')).toBe(visualEditor);
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not report an asynchronously loaded terminal table as a user edit', async () => {
+    const instruction = [
+      '## Примеры',
+      '',
+      '| Тип | Вход | Результат |',
+      '| --- | --- | --- |',
+      '| GOOD | Корректный текст | `score=1` |',
+    ].join('\n');
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <PushEvaluatorInstructionEditor value="" onChange={onChange} />,
+    );
+
+    rerender(
+      <PushEvaluatorInstructionEditor
+        value={instruction}
+        onChange={onChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not report a terminal table with line breaks and inline code as a user edit', async () => {
+    const instruction = [
+      '## Примеры',
+      '',
+      '| Тип | Вход | Ожидаемый score | Обоснование | Evidence |',
+      '|---|---|---:|---|---|',
+      '| `BOUNDARY` | `title`: «Самокат в Самаре»<br>`description`: «Доставка от 15 минут» | 1 | Заголовок обозначает место, описание раскрывает доставку. | — |',
+    ].join('\n');
+    const onChange = vi.fn();
+    render(
+      <PushEvaluatorInstructionEditor
+        value={instruction}
+        onChange={onChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not report the current production terminal-table instruction as a user edit', async () => {
+    const onChange = vi.fn();
+    render(
+      <PushEvaluatorInstructionEditor
+        value={LIVE_TERMINAL_TABLE_INSTRUCTION}
+        onChange={onChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not report an asynchronously loaded production instruction as a user edit', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <PushEvaluatorInstructionEditor value="" onChange={onChange} />,
+    );
+
+    rerender(
+      <PushEvaluatorInstructionEditor
+        value={LIVE_TERMINAL_TABLE_INSTRUCTION}
+        onChange={onChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 250));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('keeps external navigation focus when another evaluator instruction loads', async () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
       configurable: true,
@@ -152,6 +376,29 @@ describe('PushEvaluatorInstructionEditor with KnowledgeEditor', () => {
     const rawRegion = screen.getByRole('region', { name: 'Исходный Markdown' });
     expect((within(rawRegion).getByRole('textbox') as HTMLTextAreaElement).value)
       .toBe('## Справочники\n\nДо {{reference:EDITORIAL_LEXICON}} После');
+  });
+
+  it('renders an editable paragraph after a terminal dictionary attachment', async () => {
+    mocks.dictionaries.mockResolvedValueOnce([]);
+    const { container } = render(
+      <PushEvaluatorInstructionEditor
+        value={'Текст до справочника\n\n{{reference:EDITORIAL_LEXICON}}'}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const attachment = await screen.findByRole('region', {
+      name: 'Справочник «EDITORIAL_LEXICON», только чтение',
+    });
+    await waitFor(() => {
+      const marker = attachment.parentElement;
+      const trailingBlock = marker?.nextElementSibling;
+
+      expect(trailingBlock?.tagName).toBe('P');
+      expect(trailingBlock?.closest('[contenteditable="true"]')).toBe(
+        container.querySelector('[contenteditable="true"]'),
+      );
+    });
   });
 
   it('inserts a marker at the raw Markdown caret and restores that selection', async () => {

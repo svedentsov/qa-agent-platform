@@ -13,6 +13,8 @@ import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelecti
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.apache.commons.csv.CSVFormat;
@@ -58,7 +60,8 @@ public final class PushExportCsvWriter {
         "initial_row_evaluation_id",
         "evaluation_profile_version",
         "model_capability_profile_version",
-        "model_fingerprint"
+        "model_fingerprint",
+        "decision_policy_outcome"
     };
     private static final String[] CORRECTED_HEADER = {
         "id",
@@ -310,8 +313,25 @@ public final class PushExportCsvWriter {
             row.rowEvaluationId().toString(),
             Integer.toString(row.profileVersion()),
             safe(row.modelCapabilityProfileVersion()),
-            safe(row.modelFingerprint())
+            safe(row.modelFingerprint()),
+            safe(decisionPolicyOutcome(row.decisionPolicyOutcome()))
         ));
+    }
+
+    private static String decisionPolicyOutcome(
+        RowDecisionProvenance outcome
+    ) {
+        if (outcome == null) {
+            return "";
+        }
+        try {
+            return JSON.writeValueAsString(outcome);
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Decision policy outcome cannot be exported",
+                error
+            );
+        }
     }
 
     private void printCorrected(

@@ -10,6 +10,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -247,97 +248,10 @@ public final class PushEvaluationQueryContracts {
         JobDiagnostic job,
         List<StateTransition> timeline,
         Instant observedAt,
-        EvaluatorPlanLineage evaluatorPlan
+        EvaluatorPlanLineage evaluatorPlan,
+        String auditName,
+        String auditDescription
     ) {
-
-        /**
-         * Compatibility constructor for status projections created before the
-         * optional evaluator evaluator-plan lineage was added.
-         */
-        public StatusProjection(
-            UUID runId,
-            UUID projectId,
-            String sourceSha256,
-            String sourceFilename,
-            SourceState sourceState,
-            Instant retentionDeadline,
-            Preflight preflight,
-            RunStatus status,
-            double progress,
-            int totalRows,
-            int processedRows,
-            int partialFailureCount,
-            Double totalScore,
-            Verdict verdict,
-            long decisionVersion,
-            RunType runType,
-            UUID parentRunId,
-            UUID rootRunId,
-            long version,
-            Instant createdAt,
-            Instant uploadedAt,
-            Instant startedAt,
-            Instant updatedAt,
-            Instant completedAt,
-            String failureCode,
-            JobDiagnostic job,
-            List<StateTransition> timeline,
-            Instant observedAt
-        ) {
-            this(
-                runId, projectId, sourceSha256, sourceFilename,
-                sourceState, retentionDeadline, preflight, status,
-                progress, totalRows, processedRows, partialFailureCount,
-                totalScore, verdict, decisionVersion, runType,
-                parentRunId, rootRunId, version, createdAt, uploadedAt,
-                startedAt, updatedAt, completedAt, failureCode, job,
-                timeline, observedAt, null
-            );
-        }
-
-        /**
-         * Compatibility constructor for projections created before optional
-         * upload filename support. Historical status values retain their
-         * original semantics and simply expose no filename.
-         */
-        public StatusProjection(
-            UUID runId,
-            UUID projectId,
-            String sourceSha256,
-            SourceState sourceState,
-            Instant retentionDeadline,
-            Preflight preflight,
-            RunStatus status,
-            double progress,
-            int totalRows,
-            int processedRows,
-            int partialFailureCount,
-            Double totalScore,
-            Verdict verdict,
-            long decisionVersion,
-            RunType runType,
-            UUID parentRunId,
-            UUID rootRunId,
-            long version,
-            Instant createdAt,
-            Instant uploadedAt,
-            Instant startedAt,
-            Instant updatedAt,
-            Instant completedAt,
-            String failureCode,
-            JobDiagnostic job,
-            List<StateTransition> timeline,
-            Instant observedAt
-        ) {
-            this(
-                runId, projectId, sourceSha256, null, sourceState,
-                retentionDeadline, preflight, status, progress, totalRows,
-                processedRows, partialFailureCount, totalScore, verdict,
-                decisionVersion, runType, parentRunId, rootRunId, version,
-                createdAt, uploadedAt, startedAt, updatedAt, completedAt,
-                failureCode, job, timeline, observedAt, null
-            );
-        }
 
         public StatusProjection {
             runId = Objects.requireNonNull(runId, "runId");
@@ -370,6 +284,16 @@ public final class PushEvaluationQueryContracts {
             uploadedAt = Objects.requireNonNull(uploadedAt, "uploadedAt");
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
             failureCode = normalized(failureCode, "failureCode", 80);
+            auditName = requiredNormalized(
+                auditName,
+                "auditName",
+                160
+            );
+            auditDescription = normalized(
+                auditDescription,
+                "auditDescription",
+                1000
+            );
             timeline = List.copyOf(timeline == null ? List.of() : timeline);
             requireOrderedTimeline(timeline);
             observedAt = Objects.requireNonNull(observedAt, "observedAt");
@@ -449,7 +373,9 @@ public final class PushEvaluationQueryContracts {
         Instant createdAt,
         Instant startedAt,
         Instant updatedAt,
-        Instant completedAt
+        Instant completedAt,
+        String auditName,
+        String auditDescription
     ) {
 
         public RunHistoryItem {
@@ -575,6 +501,16 @@ public final class PushEvaluationQueryContracts {
             runType = Objects.requireNonNull(runType, "runType");
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
+            auditName = requiredNormalized(
+                auditName,
+                "auditName",
+                160
+            );
+            auditDescription = normalized(
+                auditDescription,
+                "auditDescription",
+                1000
+            );
         }
 
         public long totalTokens() {
@@ -837,8 +773,30 @@ public final class PushEvaluationQueryContracts {
         int size,
         long totalItems,
         long totalPages,
+        Map<String, Long> effectiveVerdictCounts,
+        Map<String, Long> severityCounts,
         List<RowItem> items
     ) {
+
+        public RowsPage(
+            UUID runId,
+            int page,
+            int size,
+            long totalItems,
+            long totalPages,
+            List<RowItem> items
+        ) {
+            this(
+                runId,
+                page,
+                size,
+                totalItems,
+                totalPages,
+                Map.of(),
+                Map.of(),
+                items
+            );
+        }
 
         public RowsPage {
             runId = Objects.requireNonNull(runId, "runId");
@@ -859,12 +817,36 @@ public final class PushEvaluationQueryContracts {
             if (totalPages != expectedPages) {
                 throw new IllegalArgumentException("totalPages does not match totalItems");
             }
+            effectiveVerdictCounts = immutableCounts(
+                effectiveVerdictCounts,
+                "effectiveVerdictCounts"
+            );
+            severityCounts = immutableCounts(
+                severityCounts,
+                "severityCounts"
+            );
             items = List.copyOf(items == null ? List.of() : items);
             if (items.size() > size || items.size() > totalItems) {
                 throw new IllegalArgumentException("invalid page item count");
             }
             requireStableRowOrder(items);
         }
+    }
+
+    private static Map<String, Long> immutableCounts(
+        Map<String, Long> source,
+        String field
+    ) {
+        Map<String, Long> counts = Map.copyOf(
+            source == null ? Map.of() : source
+        );
+        if (counts.entrySet().stream().anyMatch(entry ->
+            entry.getKey().isBlank() || entry.getValue() < 0)) {
+            throw new IllegalArgumentException(
+                field + " must contain non-negative named counts"
+            );
+        }
+        return counts;
     }
 
     private static void requireOrderedTimeline(List<StateTransition> timeline) {
@@ -931,6 +913,18 @@ public final class PushEvaluationQueryContracts {
         if (normalized.length() > maximumLength
             || normalized.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(name + " is invalid");
+        }
+        return normalized;
+    }
+
+    private static String requiredNormalized(
+        String value,
+        String name,
+        int maximumLength
+    ) {
+        String normalized = normalized(value, name, maximumLength);
+        if (normalized == null) {
+            throw new IllegalArgumentException(name + " is required");
         }
         return normalized;
     }

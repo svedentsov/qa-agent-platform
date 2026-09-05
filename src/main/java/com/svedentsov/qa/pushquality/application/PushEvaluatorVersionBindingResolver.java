@@ -91,7 +91,7 @@ public final class PushEvaluatorVersionBindingResolver {
                 "PUSH_EVALUATOR_DEFINITION_NOT_ACTIVE"
             ));
         }
-        PushGlobalEvaluatorBindingConfiguration.bind(
+        PushGlobalEvaluatorBindingConfiguration.bindPublishable(
             version,
             selection.referenceBindings()
         );

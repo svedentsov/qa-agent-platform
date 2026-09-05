@@ -12,6 +12,10 @@ import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary
 import com.svedentsov.qa.pushquality.application.port.audit.PushExportAuditPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .BatchDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
@@ -94,6 +98,8 @@ public class PostgresPushExportRepository implements ExportRepository {
                        ON definition.evaluator_code =
                           evaluator_result.value ->> 'evaluatorCode'
                ) AS evaluator_results,
+               r.display_metrics_json -> 'decisionPolicyOutcome'
+                   AS decision_policy_outcome,
                COALESCE((
                    SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
                      FROM (
@@ -276,35 +282,64 @@ public class PostgresPushExportRepository implements ExportRepository {
                        run.effective_source_state AS source_state,
                        run.column_mapping_json, run.decision_version,
                        run.total_rows, run.profile_version,
-                       run.config_fingerprint
+                       run.config_fingerprint,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,definition,schemaVersion}'
+                           AS decision_policy_version,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,policyDigest}'
+                           AS decision_policy_digest,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,snapshotVersion}'
+                           AS decision_policy_snapshot_version,
+                       (
+                           SELECT event.metadata_json ->
+                                      'decisionPolicyOutcome'
+                             FROM push_evaluation_state_events event
+                            WHERE event.project_id = run.project_id
+                              AND event.run_id = run.id
+                              AND event.reason_code = 'BATCH_AGGREGATED'
+                            ORDER BY event.sequence_number DESC
+                            LIMIT 1
+                       ) AS batch_decision_policy_outcome
                   FROM push_quality_product_runs_v1 run
                  WHERE run.id = :runId
                    AND run.status = 'COMPLETED'
                    AND run.completed_at IS NOT NULL
                 """)
             .bind("runId", runId)
-            .map((row, metadata) -> new ExportRunContext(
-                row.get("project_id", UUID.class),
-                row.get("id", UUID.class),
-                row.get("source_sha256", String.class),
-                row.get("source_state", String.class),
-                inputSchema(row.get("column_mapping_json")),
-                longNumber(row.get("decision_version")),
-                number(row.get("total_rows")),
-                number(row.get("profile_version")),
-                row.get("config_fingerprint", String.class)
-            ))
+            .map((row, metadata) -> exportRunContext(row, true))
             .one();
     }
 
     @Override
     public Mono<ExportRunContext> findReportableRun(UUID runId) {
         return database.sql("""
-                SELECT run.project_id, run.id, run.source_sha256,
+                SELECT run.project_id, run.id, run.status AS run_status,
+                       run.source_sha256,
                        run.effective_source_state AS source_state,
                        run.column_mapping_json, run.decision_version,
                        run.total_rows, run.profile_version,
-                       run.config_fingerprint
+                       run.config_fingerprint,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,definition,schemaVersion}'
+                           AS decision_policy_version,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,policyDigest}'
+                           AS decision_policy_digest,
+                       run.input_snapshot_json #>>
+                           '{profileRuntime,scorePolicy,decisionPolicy,snapshotVersion}'
+                           AS decision_policy_snapshot_version,
+                       (
+                           SELECT event.metadata_json ->
+                                      'decisionPolicyOutcome'
+                             FROM push_evaluation_state_events event
+                            WHERE event.project_id = run.project_id
+                              AND event.run_id = run.id
+                              AND event.reason_code = 'BATCH_AGGREGATED'
+                            ORDER BY event.sequence_number DESC
+                            LIMIT 1
+                       ) AS batch_decision_policy_outcome
                   FROM push_quality_product_runs_v1 run
                   LEFT JOIN push_evaluation_jobs job
                     ON job.project_id = run.project_id
@@ -319,16 +354,9 @@ public class PostgresPushExportRepository implements ExportRepository {
                    )
                 """)
             .bind("runId", runId)
-            .map((row, metadata) -> new ExportRunContext(
-                row.get("project_id", UUID.class),
-                row.get("id", UUID.class),
-                row.get("source_sha256", String.class),
-                row.get("source_state", String.class),
-                inputSchema(row.get("column_mapping_json")),
-                longNumber(row.get("decision_version")),
-                number(row.get("total_rows")),
-                number(row.get("profile_version")),
-                row.get("config_fingerprint", String.class)
+            .map((row, metadata) -> exportRunContext(
+                row,
+                "COMPLETED".equals(row.get("run_status", String.class))
             ))
             .one();
     }
@@ -493,7 +521,7 @@ public class PostgresPushExportRepository implements ExportRepository {
                        e.profile_version, e.rule_version,
                        e.model_capability_profile_version,
                        e.model_fingerprint,
-                       c.content_hash, c.encrypted_artifact_locator,
+                       c.content_hash, c.artifact_locator,
                        requested.logical_order,
                        COALESCE((
                            SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
@@ -541,7 +569,7 @@ public class PostgresPushExportRepository implements ExportRepository {
                 artifactId(
                     context,
                     row.get(
-                        "encrypted_artifact_locator",
+                        "artifact_locator",
                         String.class
                     )
                 ),
@@ -581,14 +609,6 @@ public class PostgresPushExportRepository implements ExportRepository {
                         new ExportSourceUnavailableException()
                     ));
             });
-    }
-
-    @Override
-    public Mono<ExportJob> createOrReplay(
-        ExportJob draft,
-        List<CorrectedSelection> selections
-    ) {
-        return createOrReplay(draft, selections, 0L);
     }
 
     @Override
@@ -1272,8 +1292,121 @@ public class PostgresPushExportRepository implements ExportRepository {
                 String.class
             ),
             row.get("model_fingerprint", String.class),
-            nullableJsonString(row.get("evaluator_results"))
+            nullableJsonString(row.get("evaluator_results")),
+            decisionPolicyOutcome(row.get("decision_policy_outcome"))
         );
+    }
+
+    private RowDecisionProvenance decisionPolicyOutcome(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            JsonNode node = jsonNode(raw);
+            if (node == null || node.isNull()) {
+                return null;
+            }
+            if (!node.isObject()) {
+                throw new IllegalStateException(
+                    "Stored export decision policy outcome is not an object"
+                );
+            }
+            return objectMapper.treeToValue(
+                node,
+                RowDecisionProvenance.class
+            );
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Stored export decision policy outcome is invalid",
+                error
+            );
+        }
+    }
+
+    private ExportRunContext exportRunContext(Row row, boolean requireBatch) {
+        String decisionPolicyVersion = row.get(
+            "decision_policy_version",
+            String.class
+        );
+        String decisionPolicyDigest = row.get(
+            "decision_policy_digest",
+            String.class
+        );
+        String decisionPolicySnapshotVersion = row.get(
+            "decision_policy_snapshot_version",
+            String.class
+        );
+        BatchDecisionProvenance batchOutcome =
+            batchDecisionPolicyOutcome(
+                row.get("batch_decision_policy_outcome")
+            );
+        if (decisionPolicyVersion == null) {
+            if (decisionPolicyDigest != null
+                || decisionPolicySnapshotVersion != null
+                || batchOutcome != null) {
+                throw new IllegalStateException(
+                    "Stored export decision policy lineage is incomplete"
+                );
+            }
+        } else if (decisionPolicyDigest == null
+            || decisionPolicySnapshotVersion == null
+            || (requireBatch && batchOutcome == null)
+            || (batchOutcome != null
+                && (!batchOutcome.policyDigest().equals(
+                    decisionPolicyDigest
+                )
+                || !batchOutcome.policySnapshotVersion().equals(
+                    decisionPolicySnapshotVersion
+                )))) {
+            throw new IllegalStateException(
+                "Stored export decision policy lineage is inconsistent"
+            );
+        }
+        return new ExportRunContext(
+            row.get("project_id", UUID.class),
+            row.get("id", UUID.class),
+            row.get("source_sha256", String.class),
+            row.get("source_state", String.class),
+            inputSchema(row.get("column_mapping_json")),
+            longNumber(row.get("decision_version")),
+            number(row.get("total_rows")),
+            number(row.get("profile_version")),
+            row.get("config_fingerprint", String.class),
+            decisionPolicyVersion,
+            decisionPolicyDigest,
+            batchOutcome,
+            decisionPolicySnapshotVersion
+        );
+    }
+
+    private BatchDecisionProvenance batchDecisionPolicyOutcome(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            JsonNode node = jsonNode(raw);
+            if (node == null || node.isNull()) {
+                return null;
+            }
+            if (!node.isObject()) {
+                throw new IllegalStateException(
+                    "Stored batch decision policy outcome is not an object"
+                );
+            }
+            return objectMapper.treeToValue(
+                node,
+                BatchDecisionProvenance.class
+            );
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Stored batch decision policy outcome is invalid",
+                error
+            );
+        }
     }
 
     private EvaluatorExportRow mapEvaluatorExportRow(Row row) {

@@ -25,27 +25,63 @@
     --interactive-cursor: default;
     --menu-item-icon-size: var(--button-icon-size);
     --density-gap: 8px;
+    --form-field-stack-gap: var(--density-gap);
     --app-page-vertical-gap: var(--density-gap);
     --page-side-padding: 8px;
+    /* Page shells own their spacing; do not add a trailing strip below the
+       content by default. Individual layouts can opt in through this token. */
+    --push-quality-section-bottom-inset: 0px;
+    /* Shared right-rail geometry. rem keeps the layout aligned with the UI scale. */
+    --push-quality-resizable-rail-default-width: 16.25rem;
+    --push-quality-resizable-rail-min-width: 16.25rem;
+    --push-quality-resizable-rail-max-width: 32.5rem;
+    --push-quality-resizable-main-min-width: 32.5rem;
+    --push-quality-resizable-rail-handle-width: 0.625rem;
+    --push-quality-resizable-rail-keyboard-step: 1.5rem;
     --data-table-toolbar-table-gap: 8px;
     --data-table-block-gap: var(--data-table-toolbar-table-gap);
+    --data-table-pagination-inline-inset: 8px;
+    --data-table-pagination-summary-inline-inset: 0px;
+    --data-table-pagination-compact-height: 32px;
+    --data-table-pagination-compact-inline-padding: 8px;
+    --data-table-pagination-compact-gap: 8px;
+    --data-table-pagination-compact-control-size: 24px;
+    --data-table-pagination-compact-font-size: var(--data-table-header-font-size);
     --control-inset-shadow:
         inset 0 3px 6px hsl(var(--foreground) / 0.22),
         inset 0 -1px 0 hsl(var(--background) / 0.55);
+    --data-table-filter-underlay-shadow:
+        0 1px 2px hsl(var(--muted-foreground) / 0.12),
+        0 4px 24px hsl(var(--muted-foreground) / 0.08);
     --data-table-frame-left-shadow:
         inset 6px 0 9px -7px rgb(15 23 42 / 0.32);
     --data-table-frame-right-shadow:
         inset -6px 0 9px -7px rgb(15 23 42 / 0.32);
+    --data-table-frame-left-outset-shadow:
+        -6px 0 9px -7px rgb(15 23 42 / 0.32);
+    --data-table-frame-right-outset-shadow:
+        6px 0 9px -7px rgb(15 23 42 / 0.32);
+    --data-table-vertical-scroll-max-height: 364px;
     --data-table-cell-font-family: var(--font-family-sans);
     --data-table-cell-font-size: var(--font-size-sm);
     --data-table-cell-font-weight: var(--font-weight-normal);
     --data-table-cell-line-height: 1.25;
+    --data-table-cell-content-justify-content: flex-start;
+    --data-table-cell-content-text-align: left;
+    --data-table-header-font-size: var(--data-table-cell-font-size);
+    --data-table-header-font-weight: var(--data-table-cell-font-weight);
+    --data-table-header-line-height: var(--data-table-cell-line-height);
+    --table-section-title-font-size: 20px;
+    --table-section-title-font-weight: var(--font-weight-medium);
+    --table-section-title-line-height: 1.3;
+    --table-section-title-letter-spacing: -0.01em;
     /* Semantic badges and links may opt into their own status/interactive colors. */
     --data-table-cell-color: hsl(var(--muted-foreground));
     --search-height: var(--button-height);
     --table-row-height: 32px;
-    --control-height-md: 40px;
-    --control-height-lg: 50px;
+    --control-height-sm: 28px;
+    --control-height-md: 32px;
+    --control-height-lg: 40px;
     --control-touch-size: 44px;
     --focus-ring-width: 2px;
     --focus-ring-offset: 2px;
@@ -156,6 +192,10 @@ html.sidebar-initial-collapsed *::after {
         inset 6px 0 10px -7px rgb(0 0 0 / 0.62);
     --data-table-frame-right-shadow:
         inset -6px 0 10px -7px rgb(0 0 0 / 0.62);
+    --data-table-frame-left-outset-shadow:
+        -6px 0 10px -7px rgb(0 0 0 / 0.62);
+    --data-table-frame-right-outset-shadow:
+        6px 0 10px -7px rgb(0 0 0 / 0.62);
     --page-background-color: hsl(var(--background));
 
     --background: 220 22% 11%;
@@ -288,9 +328,9 @@ body.qa-body-scroll-locked {
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
-    height: 48px;
-    min-height: 48px;
-    flex: 0 0 48px;
+    height: var(--section-navigation-row-height, 48px);
+    min-height: var(--section-navigation-row-height, 48px);
+    flex: 0 0 var(--section-navigation-row-height, 48px);
     align-items: stretch;
     gap: var(--density-gap, 8px);
     margin: 0;
@@ -360,6 +400,12 @@ button,
     box-sizing: border-box;
 }
 
+/* Form fields are flat across the platform. Local modules may still own
+ * borders, backgrounds and focus outlines, but not field elevation. */
+:where(input, textarea, select) {
+    box-shadow: none !important;
+}
+
 /* Platform cursor contract: clickable controls keep the system arrow instead
  * of switching to the browser's hand cursor. Descendants inherit the same
  * cursor so icons and labels do not reintroduce a local pointer style. */
@@ -414,9 +460,9 @@ button,
     cursor: var(--interactive-cursor) !important;
 }
 
-#app-root button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
-#root-layout button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
-body button[class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
+#app-root button:not([role="tab"]):not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
+#root-layout button:not([role="tab"]):not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
+body button[class]:not([role="tab"]):not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
 body [role="button"][class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]) {
     height: var(--button-height) !important;
     min-height: var(--button-height) !important;
@@ -481,27 +527,34 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
 
 /* Shared table-section chrome. Feature pages can opt in with the data
    attributes below while keeping their content-specific styles local. */
-[data-table-section="true"].table-section-shell {
+body [data-table-section="true"].table-section-shell {
     gap: var(--data-table-toolbar-table-gap, 8px);
 }
 
 /* The section grid already owns the 8px distance between a table toolbar and
    its table. Remove the frame's standalone page margin so the two gaps never
    add up when a table is composed inside a shared section on any page. */
-[data-table-section="true"].table-section-shell .data-table-frame {
+body [data-table-section="true"].table-section-shell .data-table-frame {
     margin-block: 0;
 }
 
 [data-table-section-heading="true"].table-section-heading {
     display: flex;
+    min-height: 32px;
     align-items: flex-end;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--table-section-heading-row-gap, 8px) 4px;
 }
 
-[data-table-section-heading="true"].table-section-heading > :where(h2, h3) {
+[data-table-section-heading="true"].table-section-heading > :where(h2, h3),
+[data-table-section-title="true"] {
     margin: 0;
+    color: hsl(var(--foreground));
+    font-size: var(--table-section-title-font-size, var(--font-size-base));
+    font-weight: var(--table-section-title-font-weight, var(--font-weight-semibold));
+    line-height: var(--table-section-title-line-height, var(--line-height-snug));
+    letter-spacing: var(--table-section-title-letter-spacing, normal);
 }
 
 [data-table-section-heading="true"] .table-section-heading-pagination,
@@ -579,6 +632,148 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
     vertical-align: baseline;
 }
 
+/* Footer controls are anchored to the shared table frame. Keep both inline
+   edges on the same global inset so the paginator never grows into the
+   layout gutter, regardless of the feature that renders it. */
+body [data-table-pagination="true"][data-table-pagination-placement="footer"] {
+    margin-inline-start: var(--data-table-pagination-inline-inset, 8px);
+    margin-inline-end: var(--data-table-pagination-inline-inset, 8px);
+    justify-content: space-between;
+}
+
+body [data-table-pagination="true"][data-table-pagination-placement="footer"]
+    [data-table-pagination-summary="true"] {
+    padding-inline-start: var(--data-table-pagination-summary-inline-inset, 0px);
+    color: hsl(var(--muted-foreground));
+    font: inherit;
+}
+
+body [data-table-pagination="true"][data-table-pagination-placement="footer"]
+    [data-table-pagination-summary="true"] > :is(button, span) {
+    color: hsl(var(--muted-foreground));
+    font: inherit;
+}
+
+body [data-table-pagination="true"][data-table-pagination-placement="footer"]
+    [data-table-pagination-summary="true"] > :is(button, span)
+    [data-table-range="true"] {
+    color: inherit;
+}
+
+/* Compact footer variant: keep the full table status in one 32px surface.
+   The data attributes make the treatment reusable for any DataTable without
+   coupling a feature page to the pagination molecule's generated class names. */
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"] {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--data-table-pagination-compact-height, 32px);
+    min-height: var(--data-table-pagination-compact-height, 32px);
+    margin: 0;
+    padding-inline: var(--data-table-pagination-compact-inline-padding, 8px);
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--data-table-pagination-compact-gap, 8px);
+    overflow: hidden;
+    border: 0;
+    border-top: 1px solid hsl(var(--border-subtle));
+    border-radius: 0;
+    background-color: hsl(var(--card));
+    color: hsl(var(--muted-foreground));
+    font-family: var(--data-table-cell-font-family);
+    font-size: var(--data-table-cell-font-size);
+    font-weight: var(--data-table-cell-font-weight);
+    line-height: var(--data-table-cell-line-height);
+}
+
+/* The footer is a flat part of the table surface. Horizontal-overflow depth
+   belongs to the scroll viewport above it, never to the shared footer slot. */
+body [data-table-footer="true"] {
+    box-shadow: none;
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-summary="true"] {
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    padding-inline-start: 0;
+    overflow: hidden;
+    color: inherit;
+    font: inherit;
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-summary="true"] > :is(button, span) {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: inherit;
+    font: inherit;
+    line-height: var(--data-table-cell-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-controls="true"] {
+    width: auto;
+    min-width: 0;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--data-table-pagination-compact-gap, 8px);
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-page-number="true"] {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--data-table-cell-line-height);
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-navigation="true"] {
+    gap: 2px;
+}
+
+:is(#app-root, #root-layout, body) [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-navigation="true"] button[type="button"] {
+        width: var(--data-table-pagination-compact-control-size, 24px);
+        min-width: var(--data-table-pagination-compact-control-size, 24px);
+        height: var(--data-table-pagination-compact-control-size, 24px) !important;
+        min-height: var(--data-table-pagination-compact-control-size, 24px) !important;
+        max-height: var(--data-table-pagination-compact-control-size, 24px) !important;
+        padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+}
+
+body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+    [data-table-pagination-navigation="true"] button:hover:not(:disabled) {
+    border: 0;
+    background: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+@media (max-width: 768px) {
+    body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"] {
+        padding-inline: 4px;
+        gap: 4px;
+    }
+
+    body [data-table-pagination="true"][data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]
+        [data-table-pagination-controls="true"] {
+        gap: 4px;
+    }
+}
+
 .data-table-toolbar {
     display: flex;
     align-items: center;
@@ -595,6 +790,281 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
     align-items: center;
     gap: var(--density-gap);
     flex-wrap: wrap;
+}
+
+/* Shared horizontal rail. ToggleGroupNav is keyed by data attributes here so
+   every table filter rail gets the same continuation depth, wheel/drag
+   surface and scrollbar treatment, regardless of the owning feature. */
+body [data-toggle-group-nav="true"] {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+body [data-toggle-group-nav="true"]::before,
+body [data-toggle-group-nav="true"]::after {
+    position: absolute;
+    z-index: 6;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+    transition: opacity 150ms ease;
+}
+
+body [data-toggle-group-nav="true"]::before {
+    left: 0;
+    box-shadow: var(--data-table-frame-left-shadow);
+}
+
+body [data-toggle-group-nav="true"]::after {
+    right: 0;
+    box-shadow: var(--data-table-frame-right-shadow);
+}
+
+body [data-toggle-group-nav="true"][data-overflow-start="true"]::before,
+body [data-toggle-group-nav="true"][data-overflow-end="true"]::after {
+    opacity: 1;
+}
+
+body [data-toggle-group-nav-scroller="true"] {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    cursor: var(--interactive-cursor, default);
+    overscroll-behavior-inline: contain;
+    scroll-behavior: smooth;
+    scroll-padding-inline: 32px;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y;
+}
+
+body [data-toggle-group-nav-scroller="true"][data-dragging="true"],
+body [data-toggle-group-nav-scroller="true"][data-dragging="true"] * {
+    cursor: var(--interactive-cursor, default);
+    user-select: none;
+}
+
+body [data-toggle-group-nav-scroller="true"]::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+body [data-toggle-group-nav-content="true"] {
+    position: relative;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 100%;
+}
+
+/* Shared table-toolbar geometry. The primary group is the clipping viewport
+   and trailing actions keep their intrinsic width, so long filter labels stay
+   readable while the search control yields space first. */
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"] {
+    box-sizing: border-box;
+    /* Full-bleed is the safe default for nested table compositions. A page
+       workspace can opt into the shared inline gutter through the token. */
+    width: calc(
+        100% - var(--data-table-toolbar-inline-gutter, 0px)
+        - var(--data-table-toolbar-inline-gutter, 0px)
+    );
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+    flex-flow: row nowrap;
+    gap: var(--data-table-toolbar-table-gap, var(--density-gap));
+    margin-inline: var(--data-table-toolbar-inline-gutter, 0px);
+    margin-block: 0;
+    overflow: hidden;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"] {
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: var(--data-table-toolbar-table-gap, var(--density-gap));
+    overflow: hidden;
+}
+
+/* Filters occupy a dedicated intrinsic-width rail between search and sorting.
+   The rail itself stays shrinkable, while each filter keeps its label intact
+   and the shared ToggleGroupNav supplies the continuation shadow and scroll. */
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"]
+    > [data-table-toolbar-filter-region="true"] {
+    box-sizing: border-box;
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"]
+    > [data-table-toolbar-filter-region="true"]
+    > [data-toggle-group-nav="true"] {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+    height: 40px;
+    min-height: 40px;
+}
+
+/* Filter controls keep their 32px hit area while the rail reserves 4px above
+   and below for active-count badges positioned over each control corner. */
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"]
+    > [data-table-toolbar-filter-region="true"]
+    > [data-toggle-group-nav="true"]
+    > [data-toggle-group-nav-scroller="true"] {
+    display: flex;
+    height: 40px;
+    min-height: 40px;
+    align-items: center;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"]
+    > [data-table-toolbar-filter-region="true"]
+    > [data-toggle-group-nav="true"]
+    > [data-toggle-group-nav-scroller="true"]
+    > [data-toggle-group-nav-content="true"] {
+    display: flex;
+    width: 100%;
+    min-width: 100%;
+    align-items: center;
+    gap: var(--data-table-toolbar-table-gap, var(--density-gap));
+    padding-inline-end: 4px;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-filter-region="true"]
+    > [data-toggle-group-nav="true"]
+    > [data-toggle-group-nav-scroller="true"]
+    > [data-toggle-group-nav-content="true"]
+    > *:not([data-table-status-filter="true"]) {
+    flex: 0 0 auto;
+    max-width: none;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-filter-region="true"]
+    [data-table-filter-control="true"] {
+    flex: 0 0 auto;
+    max-width: none;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-filter-region="true"]
+    [data-table-status-filter="true"] {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-primary-controls="true"]
+    > [data-table-filter-control="true"] {
+    flex: 0 0 auto;
+    max-width: none;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-filter-trigger="true"] {
+    flex: 0 0 auto;
+    max-width: none;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-filter-trigger="true"] > span {
+    overflow: visible;
+    text-overflow: clip;
+}
+
+body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+    [data-table-toolbar-actions="true"] {
+    min-width: 0;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: var(--data-table-toolbar-table-gap, var(--density-gap));
+    overflow: hidden;
+}
+
+/* Shared active-filter underlay. The indicator stays below the tab content,
+   while its soft depth keeps the selected segment legible against the frame. */
+body [data-table-status-filter="true"]
+    [data-toggle-group-nav-scroller="true"]
+    > div > [aria-hidden="true"] {
+    position: absolute;
+    box-sizing: border-box;
+    top: 2px;
+    bottom: 2px;
+    z-index: 1;
+    height: auto;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 6px;
+    background: hsl(var(--background));
+    box-shadow: var(--data-table-filter-underlay-shadow);
+    pointer-events: none;
+}
+
+/* Dropdown filters use the same depth treatment as the active status-tab
+   underlay. Open controls receive it too, so the layer stays visible while
+   their menu is attached to the trigger. */
+body [data-table-filter-trigger="true"]:is(
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+) {
+    position: relative;
+    z-index: 1;
+    background: hsl(var(--background));
+    box-shadow: var(--data-table-filter-underlay-shadow);
+}
+
+@media (max-width: 768px) {
+    body [data-table-toolbar="true"][data-table-toolbar-layout="table"] {
+        align-items: stretch;
+        flex-flow: column nowrap;
+        overflow: visible;
+    }
+
+    body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+        [data-table-toolbar-primary-controls="true"],
+    body [data-table-toolbar="true"][data-table-toolbar-layout="table"]
+        [data-table-toolbar-actions="true"] {
+        width: 100%;
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body [data-toggle-group-nav="true"]::before,
+    body [data-toggle-group-nav="true"]::after {
+        transition: none !important;
+    }
+
+    body [data-toggle-group-nav-scroller="true"] {
+        scroll-behavior: auto;
+    }
+
+    body [data-table-status-filter="true"]
+        [data-toggle-group-nav-scroller="true"]
+        > div > [aria-hidden="true"] {
+        transition: none;
+    }
 }
 
 /* Shared press behavior for canonical table controls. Components opt in
@@ -908,7 +1378,6 @@ body [data-table-pagination-navigation='true'] button:not(:disabled):not([aria-d
 
 #root-layout {
     box-sizing: border-box;
-    border: 1px solid hsl(var(--border-subtle));
 }
 
 html[data-color-mode="light"] {

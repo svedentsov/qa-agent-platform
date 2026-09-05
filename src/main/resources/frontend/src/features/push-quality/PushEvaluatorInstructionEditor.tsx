@@ -112,12 +112,19 @@ export const PushEvaluatorInstructionEditor: React.FC<
   >([]);
   const [dictionaryPreviewError, setDictionaryPreviewError] = useState('');
   const lastExternalValue = useRef(value);
+  const pendingLocalValues = useRef(new Set<string>());
   const projectId = typeof window === 'undefined'
     ? ''
     : new URLSearchParams(window.location.search).get('projectId') ?? '';
 
   useEffect(() => {
+    if (pendingLocalValues.current.has(value)) {
+      pendingLocalValues.current.clear();
+      lastExternalValue.current = value;
+      return;
+    }
     if (value === lastExternalValue.current) return;
+    pendingLocalValues.current.clear();
     lastExternalValue.current = value;
     if (value === markdown) return;
     setMarkdown(value);
@@ -176,10 +183,11 @@ export const PushEvaluatorInstructionEditor: React.FC<
     [referencePreviews],
   );
 
-  const updateMarkdown = (next: string) => {
-    setMarkdown(next);
+  const updateMarkdown = useCallback((next: string) => {
+    pendingLocalValues.current.add(next);
+    setMarkdown(current => current === next ? current : next);
     onChange(next);
-  };
+  }, [onChange]);
 
   const handleEditorReady = useCallback((editor: LexicalEditor | null) => {
     removeSelectionListenerRef.current?.();
@@ -191,9 +199,9 @@ export const PushEvaluatorInstructionEditor: React.FC<
     const captureSelection = (editorState = editor.getEditorState()) => {
       editorState.read(() => {
         const selection = $getSelection();
-        if ($isRangeSelection(selection)) {
-          visualSelectionRef.current = selection.clone();
-        }
+        visualSelectionRef.current = $isRangeSelection(selection)
+          ? selection.clone()
+          : null;
       });
     };
     captureSelection();
@@ -239,6 +247,22 @@ export const PushEvaluatorInstructionEditor: React.FC<
       );
       visualSelectionRef.current = selection;
     }, { discrete: true });
+  }, []);
+
+  const releaseVisualSelection = useCallback((
+    event: React.FocusEvent<HTMLElement>,
+  ) => {
+    const nextTarget = event.relatedTarget;
+    if (
+      !(nextTarget instanceof HTMLElement)
+      || event.currentTarget.contains(nextTarget)
+      || !nextTarget.matches('input, textarea, select, [contenteditable="true"]')
+    ) return;
+
+    visualSelectionRef.current = null;
+    lexicalEditorRef.current?.update(() => {
+      $setSelection(null);
+    }, { discrete: true, tag: 'skip-scroll-into-view' });
   }, []);
 
   const restoreVisualFocusAndScroll = useCallback((
@@ -356,6 +380,7 @@ export const PushEvaluatorInstructionEditor: React.FC<
       className={styles.root}
       aria-labelledby="push-evaluator-instruction-heading"
       data-push-evaluator-instruction-editor="true"
+      onBlurCapture={releaseVisualSelection}
     >
       <div className={styles.heading}>
         <PushText
@@ -385,7 +410,9 @@ export const PushEvaluatorInstructionEditor: React.FC<
         previewByType={referencePreviewByType}
       >
         <KnowledgeEditor
-          key={editorRevision}
+          // KnowledgeEditor swaps its composer for a viewer while read-only.
+          // Remount with the current Markdown when a save unlocks local editing.
+          key={`${editorRevision}:${readOnly ? 'read' : 'edit'}`}
           initialContent={markdown}
           autoFocus={false}
           onChange={updateMarkdown}
@@ -426,6 +453,8 @@ export const PushEvaluatorInstructionEditor: React.FC<
               />
             </div>
           )}
+          tableClassName="data-table-document"
+          enableTableCellResizing={false}
           heightMode="content"
           stickyToolbar
         />

@@ -100,6 +100,10 @@ describe('EditorToolbar block style menu', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Панель форматирования' });
     expect(toolbar.getAttribute('data-sticky')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'По левому краю' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'По центру' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'По правому краю' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'По ширине' })).toBeNull();
 
     const trigger = screen.getByRole('button', { name: 'Выбрать тип блока' });
     fireEvent.mouseDown(trigger);

@@ -1,6 +1,9 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
@@ -30,7 +33,8 @@ public final class PushRowDetailContracts {
         BATCH_CHILD,
         FULL_RESCORE,
         SAME_CONTENT,
-        EDITED_CONTENT
+        EDITED_CONTENT,
+        EVALUATOR_RERUN
     }
 
     public enum SemanticCachePolicy {
@@ -474,6 +478,8 @@ public final class PushRowDetailContracts {
         DetailReviewState reviewState,
         ContentProjection content,
         Map<String, Object> displayMetrics,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        RowDecisionProvenance decisionPolicyOutcome,
         JsonNode dimensions,
         List<FindingDetail> findings,
         CorpusDetail corpus,

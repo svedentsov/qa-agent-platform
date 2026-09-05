@@ -637,6 +637,103 @@
     background: hsl(var(--background));
 }
 
+/* Semantic document-table adapter for the platform DataTable visual contract.
+ * It keeps native table editing intact while sharing the frame, density,
+ * typography and row-state tokens used by operational data grids. */
+.markdown-surface .data-table-document.data-table-document {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 0 var(--data-table-block-gap, 8px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: auto !important;
+    background:
+        linear-gradient(to right, hsl(var(--card)) 35%, hsl(var(--card) / 0)) left center,
+        linear-gradient(to left, hsl(var(--card)) 35%, hsl(var(--card) / 0)) right center,
+        radial-gradient(farthest-side at 0 50%, hsl(var(--foreground) / 0.18), transparent) left center,
+        radial-gradient(farthest-side at 100% 50%, hsl(var(--foreground) / 0.18), transparent) right center;
+    background-color: hsl(var(--card));
+    background-repeat: no-repeat;
+    background-attachment: local, local, scroll, scroll;
+    background-size: 28px 100%, 28px 100%, 12px 100%, 12px 100%;
+    color: var(--data-table-cell-color);
+    font-family: var(--data-table-cell-font-family);
+    font-size: var(--data-table-cell-font-size);
+    font-weight: var(--data-table-cell-font-weight);
+    font-variant: normal;
+    line-height: var(--data-table-cell-line-height);
+}
+
+.markdown-surface .data-table-document.data-table-document col {
+    width: auto !important;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-cell {
+    min-width: 0 !important;
+    height: var(--table-row-height);
+    padding: 0 4px;
+    border: 0;
+    border-bottom: 1px solid hsl(var(--border-subtle));
+    background: transparent;
+    color: inherit;
+    vertical-align: middle;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-cell-header {
+    height: var(--table-row-height);
+    padding-block: 0;
+    background: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem;
+    font-weight: 600 !important;
+    line-height: 1.25;
+    text-align: start;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-row {
+    height: var(--table-row-height);
+    background: transparent;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-cell > .editor-paragraph {
+    margin: 0;
+    min-height: 0;
+    line-height: inherit;
+    white-space: nowrap;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-cell > .editor-paragraph + .editor-paragraph {
+    margin-block-start: 2px;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-row:has(
+    .editor-table-cell > .editor-paragraph + .editor-paragraph
+) > .editor-table-cell {
+    height: auto;
+    padding-block: 2px;
+    vertical-align: top;
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-row:hover > .editor-table-cell {
+    background: hsl(var(--accent) / 0.5);
+}
+
+.markdown-surface .data-table-document.data-table-document .editor-table-row:last-child > .editor-table-cell {
+    border-bottom: 0;
+}
+
 .markdown-surface img,
 .markdown-surface .editor-image {
     box-sizing: content-box;
@@ -929,7 +1026,8 @@
 
 .typeahead-popover {
     position: relative;
-    z-index: 9999;
+    /* Slash commands are portaled to body and must sit above the shared detail drawer. */
+    z-index: 10600;
     min-width: 160px;
     max-width: 280px;
     padding: 0.25rem 0;

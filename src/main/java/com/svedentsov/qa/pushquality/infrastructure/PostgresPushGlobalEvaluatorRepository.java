@@ -3,8 +3,10 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.ArchiveGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
@@ -88,14 +90,29 @@ public class PostgresPushGlobalEvaluatorRepository
     @Override
     public Flux<StoredGlobalEvaluatorDefinition> listDefinitions() {
         return database.sql("""
-                SELECT evaluator_code, family_code, label, description,
-                       lifecycle_state, definition_revision,
-                       current_version_id, production_version_id,
-                       created_by, created_at, updated_by, updated_at
-                  FROM push_evaluator_template_definitions
-                 ORDER BY lower(label), evaluator_code
+                SELECT definition.evaluator_code,
+                       definition.family_code,
+                       definition.label,
+                       definition.description,
+                       definition.lifecycle_state,
+                       definition.definition_revision,
+                       definition.current_version_id,
+                       definition.production_version_id,
+                       definition.created_by,
+                       definition.created_at,
+                       definition.updated_by,
+                       definition.updated_at,
+                       current_version.runtime_configuration_json
+                           ->> 'mechanism' AS execution_mechanism
+                  FROM push_evaluator_template_definitions definition
+                  LEFT JOIN push_evaluator_template_versions current_version
+                    ON current_version.id = definition.current_version_id
+                   AND current_version.evaluator_code =
+                       definition.evaluator_code
+                 ORDER BY lower(definition.label),
+                          definition.evaluator_code
                 """)
-            .map((row, metadata) -> definition(row))
+            .map((row, metadata) -> definitionWithMechanism(row))
             .all();
     }
 
@@ -104,15 +121,29 @@ public class PostgresPushGlobalEvaluatorRepository
         String evaluatorCode
     ) {
         return database.sql("""
-                SELECT evaluator_code, family_code, label, description,
-                       lifecycle_state, definition_revision,
-                       current_version_id, production_version_id,
-                       created_by, created_at, updated_by, updated_at
-                  FROM push_evaluator_template_definitions
-                 WHERE evaluator_code = :evaluatorCode
+                SELECT definition.evaluator_code,
+                       definition.family_code,
+                       definition.label,
+                       definition.description,
+                       definition.lifecycle_state,
+                       definition.definition_revision,
+                       definition.current_version_id,
+                       definition.production_version_id,
+                       definition.created_by,
+                       definition.created_at,
+                       definition.updated_by,
+                       definition.updated_at,
+                       current_version.runtime_configuration_json
+                           ->> 'mechanism' AS execution_mechanism
+                  FROM push_evaluator_template_definitions definition
+                  LEFT JOIN push_evaluator_template_versions current_version
+                    ON current_version.id = definition.current_version_id
+                   AND current_version.evaluator_code =
+                       definition.evaluator_code
+                 WHERE definition.evaluator_code = :evaluatorCode
                 """)
             .bind("evaluatorCode", evaluatorCode)
-            .map((row, metadata) -> definition(row))
+            .map((row, metadata) -> definitionWithMechanism(row))
             .one();
     }
 
@@ -123,9 +154,13 @@ public class PostgresPushGlobalEvaluatorRepository
               AND (
                     version.content_json ->> 'contentVersion' NOT IN (
                         'push-evaluator-template-content-v3',
-                        'push-evaluator-template-content-v4'
+                        'push-evaluator-template-content-v4',
+                        'push-evaluator-template-content-v5'
                     )
                     OR (
+                        version.content_json ->> 'contentVersion'
+                            <> 'push-evaluator-template-content-v5'
+                        AND
                         jsonb_path_exists(
                             version.content_json,
                             '$.examples[*] ? (@.kind == "GOOD")'
@@ -222,6 +257,82 @@ public class PostgresPushGlobalEvaluatorRepository
                                     ELSE false
                                 END
                             )
+                        )
+                    )
+                    OR (
+                        version.content_json ->> 'contentVersion' =
+                            'push-evaluator-template-content-v5'
+                        AND jsonb_typeof(version.content_json -> 'examples')
+                            = 'array'
+                        AND jsonb_array_length(
+                            version.content_json -> 'examples'
+                        ) = 0
+                        AND version.content_json #>> '{rendererConfiguration,configurationVersion}'
+                            = 'push-evaluator-template-renderer-configuration-v3'
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,anchorTemplate}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,noContextRequired}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,notApplicable}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,review}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,reviewFactCheck}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND coalesce(length(version.content_json #>>
+                            '{rendererConfiguration,missingContextDecisions,deferred}'), 0)
+                            BETWEEN 1 AND 1000
+                        AND version.content_json #>> '{sourceTrace,traceVersion}'
+                            = 'push-evaluator-source-trace-v1'
+                        AND jsonb_typeof(version.content_json #>
+                            '{sourceTrace,sourceClauseIds}') = 'array'
+                        AND jsonb_array_length(version.content_json #>
+                            '{sourceTrace,sourceClauseIds}') BETWEEN 1 AND 32
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM jsonb_array_elements_text(
+                                  version.content_json #>
+                                  '{sourceTrace,sourceClauseIds}'
+                              ) AS clause(value)
+                             WHERE clause.value !~ (
+                                 '^(?:(?:PUSH|BRAND|CORPUS|REMARKS|'
+                                 || 'SAMOKAT_[0-9]{8})-[0-9]{3}|SAMOKAT-'
+                                 || '[0-9]{8}-[A-Z][A-Z0-9-]{2,80}|E13-D'
+                                 || '[0-9]{2})$'
+                             )
+                        )
+                        AND (
+                            SELECT count(*) = count(DISTINCT clause.value)
+                              FROM jsonb_array_elements_text(
+                                  version.content_json #>
+                                  '{sourceTrace,sourceClauseIds}'
+                              ) AS clause(value)
+                        )
+                        AND jsonb_typeof(version.content_json #>
+                            '{sourceTrace,sourceDigests}') = 'array'
+                        AND jsonb_array_length(version.content_json #>
+                            '{sourceTrace,sourceDigests}') BETWEEN 1 AND 3
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM jsonb_array_elements_text(
+                                  version.content_json #>
+                                  '{sourceTrace,sourceDigests}'
+                              ) AS source_digest(value)
+                             WHERE source_digest.value !~ '^[0-9a-f]{64}$'
+                        )
+                        AND (
+                            SELECT count(*) = count(
+                                DISTINCT source_digest.value
+                            )
+                              FROM jsonb_array_elements_text(
+                                  version.content_json #>
+                                  '{sourceTrace,sourceDigests}'
+                              ) AS source_digest(value)
                         )
                     )
                   )
@@ -345,6 +456,31 @@ public class PostgresPushGlobalEvaluatorRepository
                 definition.lifecycleState() == LifecycleState.ACTIVE
                     ? Mono.just(definition)
                     : updateActivation(command)));
+        return transactions.transactional(operation);
+    }
+
+    @Override
+    public Mono<StoredGlobalEvaluatorDefinition> archive(
+        ArchiveGlobalEvaluatorDefinitionCommand command
+    ) {
+        Mono<StoredGlobalEvaluatorDefinition> operation = advisoryLock(
+            "archive:" + command.evaluatorCode()
+        ).then(lockDefinition(command.evaluatorCode())
+            .switchIfEmpty(notFound())
+            .flatMap(definition -> {
+                if (definition.definitionRevision()
+                    != command.expectedDefinitionRevision()) {
+                    return precondition(
+                        "PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT"
+                    );
+                }
+                if (definition.lifecycleState() != LifecycleState.ACTIVE) {
+                    return conflict(
+                        "PUSH_GLOBAL_EVALUATOR_NOT_ARCHIVABLE"
+                    );
+                }
+                return updateArchive(command);
+            }));
         return transactions.transactional(operation);
     }
 
@@ -802,6 +938,35 @@ public class PostgresPushGlobalEvaluatorRepository
             ));
     }
 
+    private Mono<StoredGlobalEvaluatorDefinition> updateArchive(
+        ArchiveGlobalEvaluatorDefinitionCommand command
+    ) {
+        return database.sql("""
+                UPDATE push_evaluator_template_definitions
+                   SET lifecycle_state = 'ARCHIVED',
+                       definition_revision = definition_revision + 1,
+                       updated_by = :actorId,
+                       updated_at = :occurredAt
+                 WHERE evaluator_code = :evaluatorCode
+                   AND lifecycle_state = 'ACTIVE'
+                   AND definition_revision = :expectedRevision
+                RETURNING evaluator_code, family_code, label,
+                          description, lifecycle_state,
+                          definition_revision, current_version_id,
+                          production_version_id, created_by,
+                          created_at, updated_by, updated_at
+                """)
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", at(command.occurredAt()))
+            .bind("evaluatorCode", command.evaluatorCode())
+            .bind("expectedRevision", command.expectedDefinitionRevision())
+            .map((row, metadata) -> definition(row))
+            .one()
+            .switchIfEmpty(precondition(
+                "PUSH_GLOBAL_EVALUATOR_ARCHIVE_CONFLICT"
+            ));
+    }
+
     private Flux<StoredGlobalEvaluatorVersion> versionQuery(
         String predicate,
         String evaluatorCode,
@@ -836,6 +1001,28 @@ public class PostgresPushGlobalEvaluatorRepository
             instant(row, "created_at"),
             text(row, "updated_by"),
             instant(row, "updated_at")
+        );
+    }
+
+    private StoredGlobalEvaluatorDefinition definitionWithMechanism(Row row) {
+        return new StoredGlobalEvaluatorDefinition(
+            text(row, "evaluator_code"),
+            text(row, "family_code"),
+            text(row, "label"),
+            text(row, "description"),
+            enumeration(row, "lifecycle_state", LifecycleState.class),
+            requiredLong(row, "definition_revision"),
+            optionalUuid(row, "current_version_id"),
+            optionalUuid(row, "production_version_id"),
+            text(row, "created_by"),
+            instant(row, "created_at"),
+            text(row, "updated_by"),
+            instant(row, "updated_at"),
+            optionalEnumeration(
+                row,
+                "execution_mechanism",
+                ExecutionMechanism.class
+            )
         );
     }
 
@@ -1002,6 +1189,17 @@ public class PostgresPushGlobalEvaluatorRepository
         Class<T> type
     ) {
         return Enum.valueOf(type, text(row, column));
+    }
+
+    private static <T extends Enum<T>> T optionalEnumeration(
+        Row row,
+        String column,
+        Class<T> type
+    ) {
+        String value = row.get(column, String.class);
+        return value == null || value.isBlank()
+            ? null
+            : Enum.valueOf(type, value);
     }
 
     private static <T> Mono<T> conflict(String reason) {

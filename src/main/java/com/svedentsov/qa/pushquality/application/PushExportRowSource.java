@@ -1,12 +1,18 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
+    .Verdict;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts
+    .ExportRunContext;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
@@ -109,6 +115,7 @@ final class PushExportRowSource {
             List<ExportRow> copy = List.copyOf(rows);
             int previous = afterRowNumber;
             for (ExportRow row : copy) {
+                requireDecisionPolicyLineage(snapshot.context(), row);
                 if (row.rowNumber() <= previous) {
                     throw new IllegalStateException(
                         "Export repository returned an unstable row page"
@@ -118,6 +125,50 @@ final class PushExportRowSource {
             }
             return new Page(copy, previous);
         });
+    }
+
+    static void requireDecisionPolicyLineage(
+        ExportRunContext context,
+        ExportRow row
+    ) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(row, "row");
+        var outcome = row.decisionPolicyOutcome();
+        if (context.decisionPolicyVersion() == null) {
+            if (outcome != null) {
+                throw invalidPolicyLineage(row);
+            }
+            return;
+        }
+        boolean scoreLineageConsistent = outcome != null
+            && (outcome.observedScore() == null
+                ? outcome.scoreBandVerdict() == null
+                    && outcome.incompleteActionApplied()
+                    && outcome.policyVerdict() == Verdict.REVIEW
+                : outcome.observedScore()
+                    .multiply(BigDecimal.valueOf(100))
+                    .setScale(3, RoundingMode.HALF_UP)
+                    .compareTo(row.qualityScore()) == 0);
+        if (outcome == null
+            || !outcome.policyDigest().equals(
+                context.decisionPolicyDigest()
+            )
+            || !outcome.policySnapshotVersion().equals(
+                context.decisionPolicySnapshotVersion()
+            )
+            || !outcome.finalVerdict().name().equals(row.systemVerdict())
+            || !scoreLineageConsistent) {
+            throw invalidPolicyLineage(row);
+        }
+    }
+
+    private static IllegalStateException invalidPolicyLineage(
+        ExportRow row
+    ) {
+        return new IllegalStateException(
+            "Export row decision policy lineage is inconsistent: "
+                + row.rowId()
+        );
     }
 
     private record Page(List<ExportRow> rows, int afterRowNumber) {

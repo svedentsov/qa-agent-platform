@@ -6,7 +6,6 @@ export type PushProfileFormV1 = {
   name: string;
   description: string;
   preset: "RECOMMENDED" | "PROMO" | "SERVICE" | "WINBACK";
-  allowances: PushProfileAllowances;
   evaluatorBindings: Array<{
   evaluatorCode: string;
   evaluatorVersionId: string;
@@ -104,7 +103,7 @@ export type PushRunStatusV1 = "UPLOADED" | "VALIDATING" | "EVALUATING" | "AGGREG
 
 export type PushEvaluationHistoryItemV1 = {
   runId: string;
-  sourceSha256: string;
+  sourceSha256: string | null;
   sourceFilename?: string | null;
   sourceState: string;
   status: PushRunStatusV1;
@@ -141,6 +140,8 @@ export type PushEvaluationHistoryItemV1 = {
   completedAt: string | null;
   statusUrl: string;
   resultUrl: string;
+  auditName: string;
+  auditDescription: string | null;
 };
 
 export type PushEvaluationHistoryResponseV1 = {
@@ -196,6 +197,8 @@ export type PushEvaluationResponseV1 = {
   evaluatorPlan: PushEvaluatorPlanLineageV1 | null;
   etag: string;
   statusUrl: string;
+  auditName: string;
+  auditDescription: string | null;
   [key: string]: unknown;
 };
 
@@ -253,10 +256,17 @@ export type PushEvaluationRowsResponseV1 = {
 };
   snapshotTokenHashReference: string | null;
   isCurrent: boolean | null;
+  effectiveVerdictCounts: {
+  [key: string]: number;
+};
+  severityCounts: {
+  [key: string]: number;
+};
   items: Array<PushEvaluationRowV1>;
 };
 
 export type PushRowDetailV1 = {
+  decisionPolicyOutcome?: PushRowDecisionPolicyOutcomeV1;
   [key: string]: unknown;
 };
 
@@ -308,6 +318,10 @@ export type PushScoreExplanationV1 = {
   semanticUsage: PushScoreSemanticUsageV1;
   llmTraceAccess: boolean;
   numericScore: PushNumericScoreBreakdownV1 | null;
+  decisionPolicyVersion?: string;
+  decisionPolicyDigest?: string;
+  decisionPolicyOutcomeSummary?: PushDecisionPolicyOutcomeSummaryV1;
+  batchDecisionPolicyOutcome?: PushBatchDecisionPolicyOutcomeV1;
 };
 
 export type PushSemanticTaskTypeV1 = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE" | "FINDING_VERIFY";
@@ -668,6 +682,16 @@ export type PushEvaluatorUsageRowV1 = {
   defaultProfile: boolean;
   resolutionMode: "EXPLICIT" | "INHERITED_FROM_GROUP";
   href: string;
+  declaredEvaluatorVersionId: string | null;
+  evaluatorVersionId: string | null;
+  evaluatorVersion: number | null;
+  bindingMode: "PINNED" | "UNRESOLVED";
+  resolutionSource: "DRAFT_EXACT_VERSION" | "PUBLICATION_SNAPSHOT" | "EVALUATOR_PUBLICATION" | "UNAVAILABLE";
+  resolutionReasonCode: string;
+  draftRevision: number | null;
+  profileFingerprint: string | null;
+  definitionDigest: string | null;
+  promptDigest: string | null;
 };
 
 export type PushEvaluatorUsageV1 = {
@@ -724,7 +748,7 @@ export type PushEvaluatorExecutionSummaryV1 = {
   runStatus: "VALIDATING" | "EVALUATING" | "AGGREGATING" | "COMPLETED" | "FAILED" | "CANCELLED";
   sourceState: "AVAILABLE" | "EXPIRED" | "DELETED";
   outcomeState: "NO_VIOLATIONS" | "VIOLATIONS_FOUND" | "SCORED" | "INCOMPLETE" | "FAILED" | "CANCELLED";
-  runVerdict?: "PASS" | "REVIEW" | "BLOCK" | null;
+  runVerdict?: "PASS" | "WARN" | "REVIEW" | "BLOCK" | null;
   totalRows: number;
   processedRows: number;
   findingCount: number;
@@ -789,13 +813,6 @@ export type PushProfileCapabilities = {
   profileSchemaVersion: "push-evaluation-profile-v1";
   readOnly: false;
   operations: Array<PushProfileOperationCapability>;
-};
-
-export type PushProfileAllowances = {
-  emojiAllowed: boolean;
-  discountsAllowed: boolean;
-  freeDeliveryAllowed: boolean;
-  limitedUrgencyAllowed: boolean;
 };
 
 export type PushProfilePromptLintIssue = {
@@ -1000,7 +1017,7 @@ export type PushEvaluatorLlmExchangeV1 = {
 };
 
 export type PushGlobalEvaluatorEvidenceV1 = {
-  field: "title" | "description";
+  field: "title" | "description" | "insight_title" | "insight_description";
   exactExcerpt: string;
 };
 
@@ -1016,6 +1033,7 @@ export type PushGlobalEvaluatorExampleV1 = {
   expectedEvidence: Array<PushGlobalEvaluatorEvidenceV1>;
   expectedScore: number | null;
   expectedReason: string | null;
+  exactDecisionBoundary?: boolean;
 };
 
 export type PushEvaluatorSourceTraceV1 = {
@@ -1028,7 +1046,7 @@ export type PushEvaluatorSourceTraceV1 = {
 };
 
 export type PushGlobalEvaluatorContentV1 = {
-  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2" | "push-evaluator-template-content-v3" | "push-evaluator-template-content-v4";
+  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2" | "push-evaluator-template-content-v3" | "push-evaluator-template-content-v4" | "push-evaluator-template-content-v5";
   objective: string;
   applicability: Array<string>;
   violationCriteria: Array<string>;
@@ -1049,6 +1067,7 @@ export type PushGlobalEvaluatorDefinitionSummaryV1 = {
   familyCode: string;
   label: string;
   description: string;
+  executionMechanism: "LLM" | "DETERMINISTIC" | null;
   lifecycleState: PushGlobalEvaluatorLifecycleStateV1;
   definitionRevision: number;
   currentVersionId: string | null;
@@ -1184,7 +1203,7 @@ export type PushNumericScoreGroupBreakdownV1 = {
 
 export type PushNumericScoreBreakdownV1 = {
   breakdownVersion: "push-numeric-score-breakdown-v1";
-  formulaSchemaVersion: "push-profile-score-formula-v2";
+  formulaSchemaVersion: "push-profile-score-formula-v2" | "push-profile-score-formula-v3";
   formulaSnapshotVersion: "push-profile-score-formula-snapshot-v1";
   engineVersion: "push-weighted-group-score-v1";
   formulaDigest: string;
@@ -1282,14 +1301,17 @@ export type PushEvaluatorResultSummaryItemV1 = {
   inputTokens: number;
   outputTokens: number;
   processingDurationMillis: number;
+  blockedRows: number | null;
   usageAvailable: boolean;
   status: "COMPLETED" | "PARTIAL" | "NOT_CALCULATED";
+  latestRerun?: PushEvaluatorRerunSummaryProjectionV1 | null;
 };
 
 export type PushEvaluatorResultsSummaryV1 = {
   runId: string;
   totalRows: number;
   totalEvaluators: number;
+  blockedRowsCompleteness: PushEvaluatorBlockedRowsCompletenessV1;
   items: Array<PushEvaluatorResultSummaryItemV1>;
 };
 
@@ -1337,11 +1359,959 @@ export type PushEvaluatorUsageAttributionSummaryV1 = {
   lineage: Array<PushEvaluatorUsageAttributionLineageV1>;
 };
 
+export type PushDecisionPolicyFloorEvaluationV1 = {
+  scope: "EVALUATOR" | "GROUP";
+  target: string;
+  evaluatorVersionId: string | null;
+  minimumScore: number;
+  operator: PushScoreThresholdOperatorV1;
+  observedScore: number | null;
+  action: "REVIEW";
+  state: "SATISFIED" | "BREACHED" | "NOT_APPLICABLE" | "UNAVAILABLE";
+  advisory: boolean;
+  hardGate: boolean;
+};
+
+export type PushRowDecisionPolicyOutcomeV1 = {
+  policySnapshotVersion: "push-score-decision-policy-snapshot-v1";
+  policyDigest: string;
+  observedScore: number | null;
+  scoreBandVerdict: "REVIEW" | "WARN" | "PASS" | null;
+  policyVerdict: "REVIEW" | "WARN" | "PASS" | "BLOCK";
+  incompleteActionApplied: boolean;
+  floorEvaluations: Array<PushDecisionPolicyFloorEvaluationV1>;
+  firedFloors: Array<PushDecisionPolicyFloorEvaluationV1>;
+  decisionSources: Array<"SCORE_BAND" | "INCOMPLETE_RESULT" | "EVALUATOR_FLOOR" | "GROUP_FLOOR" | "FLOOR_OBSERVATION_UNAVAILABLE" | "SEMANTIC_INCOMPLETE" | "SEMANTIC_REVIEW_REQUIRED" | "FINDING_REQUIRES_HUMAN_REVIEW" | "FINDING_SEVERITY_HIGH" | "FINDING_SEVERITY_MEDIUM" | "FINDING_SEVERITY_LOW" | "PROFILE_HARD_GATE" | "DETERMINISTIC_CRITICAL_HARD_GATE" | "SCORE_ZONE_RULE" | "GROUP_ZONE_RULE" | "EVALUATOR_ZONE_RULE">;
+  zoneEvaluations?: Array<PushDecisionPolicyZoneEvaluationV1>;
+  finalVerdict: "PASS" | "WARN" | "REVIEW" | "BLOCK";
+  semanticIncomplete: boolean;
+  semanticReviewRequired: boolean;
+  findingRequiresHumanReview: boolean;
+  maximumFindingSeverity: "INFO" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | null;
+  deterministicCriticalHardGateCount: number;
+};
+
+export type PushDecisionPolicyFloorBreakdownV1 = {
+  scope: "EVALUATOR" | "GROUP";
+  target: string;
+  evaluatorVersionId: string | null;
+  minimumScore: number;
+  operator: PushScoreThresholdOperatorV1;
+  action: "REVIEW";
+  state: "BREACHED" | "UNAVAILABLE";
+  advisory: boolean;
+  hardGate: boolean;
+  rowCount: number;
+  minimumObservedScore: number | null;
+  maximumObservedScore: number | null;
+};
+
+export type PushDecisionPolicyOutcomeSummaryV1 = {
+  persistedRowOutcomeCount: number;
+  firedFloorOccurrenceCount: number;
+  decisionSourceCounts: {
+  [key: string]: number;
+};
+  firedFloors: Array<PushDecisionPolicyFloorBreakdownV1>;
+};
+
+export type PushBatchDecisionPolicyOutcomeV1 = {
+  policySnapshotVersion: "push-score-decision-policy-snapshot-v1";
+  policyDigest: string;
+  observedScore: number | null;
+  minimumScore: number;
+  inheritedWorstRowVerdict: "PASS" | "WARN" | "REVIEW" | "BLOCK";
+  partialFailureActionApplied: boolean;
+  incompleteAuditActionApplied: boolean;
+  belowMinimumActionApplied: boolean;
+  policyVerdict: "PASS" | "WARN" | "REVIEW" | "BLOCK";
+  decisionSources: Array<"WORST_ROW_VERDICT" | "PARTIAL_FAILURE" | "INCOMPLETE_AUDIT" | "BELOW_MINIMUM_SCORE">;
+};
+
+export type PushEvaluatorReviewerSentimentV1 = "LIKE" | "DISLIKE";
+
+export type PushEvaluatorReviewFeedbackLinkV1 = {
+  evaluatorCode: string;
+  evaluatorVersionId: string | null;
+};
+
+export type PushEvaluatorReviewFeedbackV1 = {
+  id: string;
+  projectId: string;
+  sentiment: PushEvaluatorReviewerSentimentV1;
+  pushTitle: string;
+  pushDescription: string;
+  reviewerComment: string | null;
+  proposedTitle: string | null;
+  proposedDescription: string | null;
+  reviewerId: string;
+  reviewerName: string;
+  sourceName: string | null;
+  sourceObservedOn: string | null;
+  sourceRowNumber: number | null;
+  sourceSha256: string | null;
+  sourceOriginalScore: number | null;
+  supersedesFeedbackId: string | null;
+  evaluatorLinks: Array<PushEvaluatorReviewFeedbackLinkV1>;
+  createdAt: string;
+};
+
+export type PushEvaluatorReviewFeedbackPageV1 = {
+  items: Array<PushEvaluatorReviewFeedbackV1>;
+  nextCursor: string | null;
+};
+
+export type CreatePushEvaluatorReviewFeedbackRequestV1 = {
+  sentiment: PushEvaluatorReviewerSentimentV1;
+  pushTitle: string;
+  pushDescription: string;
+  reviewerComment?: string | null;
+  proposedTitle?: string | null;
+  proposedDescription?: string | null;
+  observedEvaluatorVersionId?: string | null;
+  additionalEvaluatorCodes?: Array<string> | null;
+  sourceName?: string | null;
+  sourceObservedOn?: string | null;
+  sourceRowNumber?: number | null;
+  sourceSha256?: string | null;
+  sourceOriginalScore?: number | null;
+};
+
+export type PushEvaluatorExecutionResultsSummaryV1 = {
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  runId: string;
+  profileId: string;
+  profileName: string;
+  profileVersion: number;
+  familyCode: string;
+  mechanisms: Array<string>;
+  runStatus: "VALIDATING" | "EVALUATING" | "AGGREGATING" | "COMPLETED" | "FAILED" | "CANCELLED";
+  sourceState: "AVAILABLE" | "EXPIRED" | "DELETED";
+  outcomeState: "NO_VIOLATIONS" | "VIOLATIONS_FOUND" | "SCORED" | "INCOMPLETE" | "FAILED" | "CANCELLED";
+  runVerdict: "PASS" | "WARN" | "REVIEW" | "BLOCK" | null;
+  totalRows: number;
+  processedRows: number;
+  findingCount: number;
+  startedAt: string;
+  completedAt: string | null;
+  runHref: string;
+  resultSchemaVersion: "push-evaluator-result-envelope-v1" | "push-evaluator-result-envelope-v2" | null;
+  averageScore: number | null;
+  scoreCoverage: number | null;
+};
+
+export type PushEvaluatorExecutionResultEnvelopeV1 = {
+  evaluatorCode?: string | null;
+  evaluatorName?: string | null;
+  evaluatorDescription?: string | null;
+  evaluatorVersionId?: string | null;
+  definitionDigest?: string | null;
+  familyCode?: string | null;
+  taskType?: string | null;
+  status?: string | null;
+  resultSchemaVersion?: string | null;
+  outcomeCode?: string | null;
+  safeSummaryCode?: string | null;
+  decisionAuthority?: string | null;
+  reason?: string | null;
+  scoreScaleVersion?: string | null;
+  applicability?: string | null;
+  executionStatus?: string | null;
+  scoreGroupId?: string | null;
+  evaluatorVersion?: number | null;
+  score?: number | null;
+  scoreContribution?: number | null;
+  penaltyContribution?: number | null;
+  rawScore?: number | null;
+  configuredFormulaWeight?: number | null;
+  effectiveFormulaWeight?: number | null;
+  weightedFormulaContribution?: number | null;
+  applicable?: boolean | null;
+  evidence?: Array<{
+  field?: string | null;
+  quote?: string | null;
+  occurrence?: number | null;
+}> | null;
+};
+
+export type PushEvaluatorExecutionResultFindingV1 = {
+  findingId: string;
+  severity: string;
+  verificationStatus: string;
+};
+
+export type PushEvaluatorExecutionResultRowV1 = {
+  rowId: string;
+  rowNumber: number;
+  sourceState: "AVAILABLE" | "EXPIRED" | "DELETED";
+  result: PushEvaluatorExecutionResultEnvelopeV1;
+  findings: Array<PushEvaluatorExecutionResultFindingV1>;
+};
+
+export type PushEvaluatorExecutionAttemptMemberV1 = {
+  evaluatorVersionId: string;
+};
+
+export type PushEvaluatorExecutionAttemptLineageV1 = {
+  attemptId: string;
+  status: string;
+  taskType: string;
+  startedAt: string;
+  completedAt: string | null;
+  members: Array<PushEvaluatorExecutionAttemptMemberV1>;
+  rowResultLineageStatus: "UNAVAILABLE" | "SUBJECTS_RECORDED" | "RESULTS_RECORDED";
+  unavailableReason: "ROW_RESULT_MEMBERS_NOT_PERSISTED" | "RESULT_PENDING" | "RESULT_NOT_PRODUCED" | null;
+  subjects: Array<PushEvaluatorExecutionAttemptSubjectV1>;
+  stageResultId: string | null;
+};
+
+export type PushEvaluatorExecutionResultsV1 = {
+  contractVersion: "push-evaluator-execution-history-v1";
+  execution: PushEvaluatorExecutionResultsSummaryV1;
+  rows: Array<PushEvaluatorExecutionResultRowV1>;
+  attemptLineage: Array<PushEvaluatorExecutionAttemptLineageV1>;
+};
+
+export type PushEvaluatorExecutionContextV1 = {
+  source: "EVALUATOR_PUBLICATION" | "PROFILE_SNAPSHOT";
+  profileId: string;
+  profileFamilyId: string;
+  profileVersion: number;
+  profileFingerprint: string;
+  publicationId: string | null;
+  snapshotId: string | null;
+  publicationVersion: string | null;
+  executionPlanDigest: string | null;
+  frozenBindingDigest: string | null;
+  unavailableReason: string | null;
+};
+
+export type PushEvaluatorSavedExecutionConfigurationV1 = {
+  contentDigest: string;
+  promptDigest: string;
+  configuredModelBinding: PushEvaluatorPromptModelBindingV1;
+  modelConfiguration: PushEvaluatorPromptModelConfigurationV1;
+  runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
+};
+
+export type PushEvaluatorResolvedInferenceOptionsV1 = {
+  temperature: number;
+  seed: number;
+  numContextTokens: number;
+  topP: number;
+  topK: number;
+  minP: number;
+  repeatPenalty: number;
+  reasoningLevel: "LOW" | "MEDIUM" | "HIGH";
+};
+
+export type PushEvaluatorResolvedInferenceV1 = {
+  manifestVersion: string;
+  runtimePolicyVersion: string;
+  taskType: PushSemanticTaskTypeV1;
+  provider: "OLLAMA";
+  modelName: string;
+  modelSource: "PINNED_RUNTIME_POLICY" | "PROJECT_DEFAULT" | "EVALUATOR_OVERRIDE";
+  projectDefaultModelRevision: string | null;
+  projectDefaultModelRevisionStatus: string;
+  maxOutputTokens: number;
+  options: PushEvaluatorResolvedInferenceOptionsV1;
+  providerTimeoutPolicyMillis: number;
+  structuredOutputMode: "JSON_SCHEMA";
+  toolsEnabled: false;
+  streamEnabled: false;
+  runtimeObservation?: PushEvaluatorRuntimeObservationV1;
+  manifestDigest: string;
+};
+
+export type PushEvaluatorCurrentTransportV1 = {
+  configurationVersion: string;
+  responseTimeoutMillis: number;
+  connectTimeoutMillis: number;
+  maxResponseBytes: number;
+};
+
+export type PushEvaluatorModelObservationV1 = {
+  state: "AVAILABLE" | "INCOMPATIBLE" | "UNAVAILABLE" | "NOT_USED";
+  capabilityProfileVersion: string | null;
+  runtimeFingerprint: string | null;
+  reasonCodes: Array<string>;
+};
+
+export type PushEvaluatorReferenceDependencyV1 = {
+  type: "COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST";
+  versionId: string;
+  selectedEntryIds: Array<string>;
+  state: "AVAILABLE" | "UNAVAILABLE";
+  contentDigest: string | null;
+  sourceEntryCount: number | null;
+  selectedEntryCount: number | null;
+  reasonCode: string;
+};
+
+export type PushEvaluatorExecutionContractV1 = {
+  contractVersion: "push-evaluator-execution-contract-v1";
+  kind: "CURRENT_DEPENDENCY_PREVIEW";
+  status: "RESOLVED" | "PARTIAL";
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  context: PushEvaluatorExecutionContextV1;
+  saved: PushEvaluatorSavedExecutionConfigurationV1;
+  effectiveRuntimeConfiguration: PushEvaluatorRuntimeConfigurationV1 | null;
+  resolvedInference: PushEvaluatorResolvedInferenceV1 | null;
+  currentTransport: PushEvaluatorCurrentTransportV1 | null;
+  modelObservation: PushEvaluatorModelObservationV1;
+  references: Array<PushEvaluatorReferenceDependencyV1>;
+  runtimeContracts: {
+  [key: string]: string;
+};
+  dependenciesFingerprintVersion: "push-evaluator-configuration-dependencies-v1";
+  dependenciesFingerprint: string | null;
+  blockers: Array<string>;
+  observedAt: string;
+  providerCallMade: false;
+  readinessEvidenceCreated: false;
+};
+
+export type PushEvaluatorMappingPreviewRequestV1 = {
+  profileId: string;
+  profileVersion: number;
+  datasetId: string;
+  datasetRevisionId: string;
+  itemIds: Array<string>;
+};
+
+export type PushEvaluatorMappingPreviewContextV1 = {
+  profileId: string;
+  profileFamilyId: string;
+  profileVersion: number;
+  profileFingerprint: string;
+  publicationId: string;
+  executionPlanDigest: string;
+  evaluatorDefinitionDigest: string;
+};
+
+export type PushEvaluatorMappingDatasetV1 = {
+  datasetId: string;
+  revisionId: string;
+  revisionNumber: number;
+  purpose: "REGRESSION" | "CALIBRATION";
+};
+
+export type PushEvaluatorMappingReferenceV1 = {
+  type: "COUNTRY_POLICY" | "HOLIDAY_POLICY" | "LEGAL_REFERENCE" | "EMOJI_COMPATIBILITY_POLICY" | "PRODUCT_CATALOG" | "EDITORIAL_LEXICON" | "PAIN_WORD_LIST" | "BRAND_DICTIONARY" | "WORD_REPLACEMENTS" | "EXCEPTIONS" | "EMOJI_ALLOWLIST";
+  versionId: string;
+  selectedEntryIds: Array<string>;
+  state: "AVAILABLE" | "UNAVAILABLE" | "NOT_EVALUATED";
+  contentDigest: string | null;
+  sourceEntryCount: number | null;
+  selectedEntryCount: number | null;
+};
+
+export type PushEvaluatorInputMappingV1 = {
+  name: string;
+  source: "TITLE" | "DESCRIPTION" | "INSIGHT_TITLE" | "INSIGHT_DESCRIPTION" | "CAMPAIGN_CONTEXT" | "PROJECT_REFERENCE";
+  required: boolean;
+  sourceState: "MISSING" | "NULL" | "EMPTY" | "VALUE" | "UNAVAILABLE" | "UNKNOWN";
+  sourceStateReason: string;
+  resolutionState: "RESOLVED" | "OMITTED_OPTIONAL" | "BLOCKED_REQUIRED" | "INVALID_INPUT" | "UNAVAILABLE_SOURCE";
+  reason: string;
+  valueVisibility: "AVAILABLE" | "TRUNCATED" | "OMITTED" | "UNAVAILABLE" | "REFERENCE_METADATA_ONLY";
+  valuePreview: string | null;
+  reference: PushEvaluatorMappingReferenceV1 | null;
+};
+
+export type PushEvaluatorMappingConditionV1 = {
+  inputName: string;
+  operator: "PRESENT" | "EQUALS" | "ONE_OF" | "MATCHED";
+  matched: boolean | null;
+};
+
+export type PushEvaluatorMappingPreviewRowV1 = {
+  itemId: string;
+  ordinal: number | null;
+  itemRevision: number | null;
+  sourceState: "READY" | "INVALID_SOURCE" | "UNAVAILABLE";
+  sourceReasonCode: string | null;
+  inputInvocationState: "CALLABLE" | "BLOCKED_REQUIRED" | "NOT_APPLICABLE" | "NO_EVIDENCE_WINDOWS" | "INVALID_INPUT" | "UNAVAILABLE_SOURCE" | "NOT_EVALUATED";
+  applicability: "APPLICABLE" | "NOT_APPLICABLE" | null;
+  inputs: Array<PushEvaluatorInputMappingV1>;
+  conditions: Array<PushEvaluatorMappingConditionV1>;
+};
+
+export type PushEvaluatorMappingPreviewV1 = {
+  schemaVersion: "push-evaluator-input-mapping-preview-v1";
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  context: PushEvaluatorMappingPreviewContextV1;
+  dataset: PushEvaluatorMappingDatasetV1;
+  inputResolutionVersion: string;
+  sourceMaterializationVersion: string;
+  maxValueCodePoints: 2048;
+  rows: Array<PushEvaluatorMappingPreviewRowV1>;
+  observedAt: string;
+  providerCallMade: false;
+  readinessEvidenceCreated: false;
+};
+
+export type PushEvaluatorMappingSourceItemV1 = {
+  itemId: string;
+  ordinal: number;
+  itemRevision: number;
+};
+
+export type PushEvaluatorMappingSourceItemsV1 = {
+  projectId: string;
+  dataset: PushEvaluatorMappingDatasetV1;
+  afterOrdinal: number;
+  limit: number;
+  nextAfterOrdinal: number | null;
+  items: Array<PushEvaluatorMappingSourceItemV1>;
+};
+
+export type PushEvaluatorDiagnosticLaunchRequestV1 = {
+  datasetId: string;
+  datasetRevisionId: string;
+  itemIds: Array<string>;
+  referenceVersions?: {
+  COUNTRY_POLICY?: string;
+  HOLIDAY_POLICY?: string;
+  LEGAL_REFERENCE?: string;
+  EMOJI_COMPATIBILITY_POLICY?: string;
+  PRODUCT_CATALOG?: string;
+  EDITORIAL_LEXICON?: string;
+  PAIN_WORD_LIST?: string;
+  BRAND_DICTIONARY?: string;
+  WORD_REPLACEMENTS?: string;
+  EXCEPTIONS?: string;
+  EMOJI_ALLOWLIST?: string;
+} | null;
+  referenceEntries?: {
+  COUNTRY_POLICY?: Array<string>;
+  HOLIDAY_POLICY?: Array<string>;
+  LEGAL_REFERENCE?: Array<string>;
+  EMOJI_COMPATIBILITY_POLICY?: Array<string>;
+  PRODUCT_CATALOG?: Array<string>;
+  EDITORIAL_LEXICON?: Array<string>;
+  PAIN_WORD_LIST?: Array<string>;
+  BRAND_DICTIONARY?: Array<string>;
+  WORD_REPLACEMENTS?: Array<string>;
+  EXCEPTIONS?: Array<string>;
+  EMOJI_ALLOWLIST?: Array<string>;
+} | null;
+};
+
+export type PushEvaluatorDiagnosticEmptyRequestV1 = Record<string, never>;
+
+export type PushEvaluatorDiagnosticStatusV1 = "PREPARING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED" | "CANCEL_REQUESTED" | "CANCELLED";
+
+export type PushEvaluatorDiagnosticItemStatusV1 = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+
+export type PushEvaluatorDiagnosticSelectionModeV1 = "SELECTED" | "FAILED_ONLY";
+
+export type PushEvaluatorDiagnosticProgressV1 = {
+  total: number;
+  queued: number;
+  running: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+};
+
+export type PushEvaluatorDiagnosticItemV1 = {
+  executionItemId: string;
+  itemId: string;
+  rowEvaluationId: string;
+  executionOrdinal: number;
+  frozenOrdinal: number;
+  frozenItemRevision: number;
+  status: PushEvaluatorDiagnosticItemStatusV1;
+  stateRevision: number;
+  failureCode: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+};
+
+export type PushEvaluatorDiagnosticResultItemV1 = {
+  executionItemId: string;
+  itemId: string;
+  sourceState: "AVAILABLE" | "EXPIRED" | "DELETED" | "UNKNOWN";
+  availability: "SAVED" | "NOT_PRODUCED" | "UNAVAILABLE";
+  result: PushEvaluatorExecutionResultEnvelopeV1 | null;
+};
+
+export type PushEvaluatorDiagnosticResultsV1 = {
+  schemaVersion: "push-evaluator-test-results-v1";
+  run: PushEvaluatorDiagnosticTestRunV1;
+  items: Array<PushEvaluatorDiagnosticResultItemV1>;
+};
+
+export type PushEvaluatorDiagnosticTestRunV1 = {
+  schemaVersion: "push-evaluator-test-run-v1";
+  id: string;
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  definitionDigest: string;
+  dependencyFingerprint: string;
+  datasetId: string;
+  datasetRevisionId: string;
+  datasetPurpose: "REGRESSION" | "CALIBRATION";
+  executionScope: "EVALUATOR_VERSION";
+  executionKind: "EVALUATOR_TEST";
+  evidenceRole: "DIAGNOSTIC";
+  selectionMode: PushEvaluatorDiagnosticSelectionModeV1;
+  parentRunId: string | null;
+  attempt: number;
+  status: PushEvaluatorDiagnosticStatusV1;
+  revision: number;
+  progress: PushEvaluatorDiagnosticProgressV1;
+  items: Array<PushEvaluatorDiagnosticItemV1>;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+};
+
+export type PushProjectSemanticBudgetLimitsV1 = {
+  monthlyCallLimit: number;
+  monthlyTokenLimit: number;
+  diagnosticCallLimit: number;
+  diagnosticTokenLimit: number;
+};
+
+export type PushProjectSemanticBudgetUpdateV1 = {
+  expectedRevision: number;
+  monthlyCallLimit: number;
+  monthlyTokenLimit: number;
+  diagnosticCallLimit: number;
+  diagnosticTokenLimit: number;
+};
+
+export type PushProjectSemanticBudgetPolicyV1 = {
+  revision: number;
+  limits: PushProjectSemanticBudgetLimitsV1;
+  createdAt: string;
+};
+
+export type PushProjectSemanticBudgetCountersV1 = {
+  reservedCalls: number;
+  pendingTelemetryCalls: number;
+  actualInputTokens: number;
+  actualOutputTokens: number;
+  heldTokens: number;
+  chargedTokens: number;
+};
+
+export type PushProjectSemanticSpendV1 = {
+  scope: "TOTAL" | "PRODUCTION" | "DATASET_TEST" | "DIAGNOSTIC";
+  currency: string | null;
+  physicalAttempts: number;
+  unpricedAttempts: number;
+  knownCostSubtotal: number;
+  confirmedCost: number | null;
+};
+
+export type PushProjectSemanticBudgetV1 = {
+  schemaVersion: "push-project-semantic-budget-v1";
+  projectId: string;
+  periodStart: string;
+  periodEnd: string;
+  observedAt: string;
+  policy: PushProjectSemanticBudgetPolicyV1 | null;
+  total: PushProjectSemanticBudgetCountersV1;
+  diagnostic: PushProjectSemanticBudgetCountersV1;
+  spend: Array<PushProjectSemanticSpendV1>;
+};
+
+export type PushEvaluatorDiagnosticHistorySummaryV1 = {
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  runId: string;
+  datasetId: string;
+  datasetRevisionId: string;
+  datasetPurpose: "REGRESSION" | "CALIBRATION";
+  status: PushEvaluatorDiagnosticStatusV1;
+  sourceState: "AVAILABLE" | "EXPIRED" | "DELETED" | "UNKNOWN";
+  parentRunId: string | null;
+  attempt: number;
+  totalRows: number;
+  queuedRows: number;
+  runningRows: number;
+  completedRows: number;
+  failedRows: number;
+  cancelledRows: number;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+};
+
+export type PushEvaluatorHistoryEntryV1 = {
+  entryType: "PROFILE" | "EVALUATOR_TEST";
+  occurredAt: string;
+  runId: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  status: "VALIDATING" | "EVALUATING" | "AGGREGATING" | "PREPARING" | "RUNNING" | "CANCEL_REQUESTED" | "COMPLETED" | "PARTIAL" | "FAILED" | "CANCELLED";
+  profileExecution: PushEvaluatorExecutionSummaryV1 | null;
+  diagnosticRun: PushEvaluatorDiagnosticHistorySummaryV1 | null;
+};
+
+export type PushEvaluatorHistoryPageV1 = {
+  schemaVersion: "push-evaluator-history-v1";
+  projectId: string;
+  evaluatorCode: string;
+  items: Array<PushEvaluatorHistoryEntryV1>;
+  nextCursor: string | null;
+  limit: number;
+};
+
+export type PushEvaluatorExecutionAttemptSubjectV1 = {
+  rowEvaluationId: string;
+  rowId: string;
+  rowNumber: number;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  itemRef: string;
+  sourceState: "AVAILABLE" | "EXPIRED" | "DELETED";
+};
+
+export type PushEvaluatorAttemptResultEvidenceV1 = {
+  field: "title" | "description" | "insight_title" | "insight_description";
+  quote: string;
+  occurrence: number | null;
+  startCodePoint: number | null;
+  endCodePoint: number | null;
+};
+
+export type PushEvaluatorAttemptResultValuesV1 = {
+  outputSchemaVersion: "configurable-evaluator-score-v2" | "configurable-evaluator-v1";
+  rawScore: number | null;
+  reason: string | null;
+  outcome: "COMPLIANT" | "MINOR_DEVIATION" | "MAJOR_DEVIATION" | "VIOLATION" | "REVIEW" | "ABSTAIN" | null;
+  reasonCode: "RULE_COMPLIANT" | "MINOR_DEVIATION_OBSERVED" | "MAJOR_DEVIATION_OBSERVED" | "RULE_VIOLATION_OBSERVED" | "MANUAL_REVIEW_REQUIRED" | null;
+  rationaleCode: "DIRECT_RULE_EVIDENCE" | "CROSS_FIELD_RULE_EVIDENCE" | "REFERENCE_BOUND_RULE_EVIDENCE" | "CONTEXT_BOUND_RULE_EVIDENCE" | null;
+  abstainReason: "INSUFFICIENT_CONTEXT" | "AMBIGUOUS_INPUT" | "OUT_OF_DOMAIN" | null;
+  evidence: Array<PushEvaluatorAttemptResultEvidenceV1>;
+};
+
+export type PushEvaluatorAttemptResultV1 = {
+  contractVersion: "push-evaluator-execution-history-v1";
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  runId: string;
+  attemptId: string;
+  attemptStatus: string;
+  subject: PushEvaluatorExecutionAttemptSubjectV1;
+  stageResultId: string | null;
+  resultStatus: "AVAILABLE" | "UNAVAILABLE" | "PENDING" | "NOT_PRODUCED";
+  unavailableReason: "RESULT_VALUES_NOT_PERSISTED" | "RESULT_PENDING" | "RESULT_NOT_PRODUCED" | null;
+  values: PushEvaluatorAttemptResultValuesV1 | null;
+};
+
+export type PushEvaluatorDiagnosticAttemptsV1 = {
+  schemaVersion: "push-evaluator-test-attempts-v1";
+  run: PushEvaluatorDiagnosticTestRunV1;
+  attempts: Array<PushEvaluatorExecutionAttemptLineageV1>;
+};
+
+export type PushEvaluatorAttemptExchangeSelectionV1 = {
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  runId: string;
+  attemptId: string;
+  memberId: string;
+  rowEvaluationId: string;
+  rowId: string;
+  rowNumber: number;
+};
+
+export type PushEvaluatorAttemptExchangePartV1 = {
+  state: "SAVED" | "PENDING" | "UNAVAILABLE" | "EXPIRED" | "DELETED";
+  text: string | null;
+  unavailableReason: string | null;
+};
+
+export type PushEvaluatorAttemptExchangeMetadataV1 = {
+  providerName: string | null;
+  modelName: string;
+  promptVersion: string;
+  inferenceManifest: PushEvaluatorResolvedInferenceV1 | null;
+  transportSnapshot?: PushEvaluatorTransportSnapshotV1 | null;
+};
+
+export type PushEvaluatorAttemptExchangeUsageV1 = {
+  scope: "PHYSICAL_EXCHANGE";
+  tokenUsageConfirmed: boolean;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  inputProcessingNanos: number | null;
+  outputProcessingNanos: number | null;
+  providerTotalDurationNanos: number | null;
+  providerLoadDurationNanos: number | null;
+  cost?: PushEvaluatorAttemptExchangeCostV1;
+};
+
+export type PushEvaluatorAttemptExchangeV1 = {
+  contractVersion: "push-evaluator-attempt-exchange-v1";
+  source: "PROFILE" | "EVALUATOR_TEST";
+  selection: PushEvaluatorAttemptExchangeSelectionV1;
+  physicalExchangeId: string;
+  taskType: PushSemanticTaskTypeV1;
+  attemptStatus: string;
+  startedAt: string;
+  completedAt: string | null;
+  subjectCount: number;
+  expiresAt: string;
+  request: PushEvaluatorAttemptExchangePartV1;
+  response: PushEvaluatorAttemptExchangePartV1;
+  metadata: PushEvaluatorAttemptExchangeMetadataV1 | null;
+  usage: PushEvaluatorAttemptExchangeUsageV1 | null;
+};
+
+export type PushEvaluatorTransportSnapshotV1 = {
+  snapshotVersion: "push-semantic-transport-snapshot-v1";
+  configurationVersion: string;
+  responseTimeoutNanos: number;
+  connectTimeoutMillis: number;
+  maxResponseBytes: number;
+  snapshotDigest: string;
+};
+
+export type PushEvaluatorAttemptExchangeCostV1 = {
+  status: "EXACT" | "NOT_CONFIGURED" | "UNAVAILABLE";
+  currency: string | null;
+  physicalCost: number | null;
+  selectedEvaluatorCost: number | null;
+  allocationMethod: string | null;
+  allocationFraction: number | null;
+  evaluatorCount: number | null;
+};
+
+export type PushEvaluatorMetadataChangeV1 = {
+  definitionRevision: number;
+  previousLabel: string;
+  previousDescription: string;
+  label: string;
+  description: string;
+  changedBy: string;
+  changedAt: string;
+};
+
+export type PushEvaluatorMetadataHistoryV1 = {
+  contractVersion: "push-evaluator-metadata-history-v1";
+  projectId: string;
+  evaluatorCode: string;
+  definitionCreatedAt: string;
+  recordingStartedAt: string;
+  items: Array<PushEvaluatorMetadataChangeV1>;
+  nextBeforeRevision: number | null;
+};
+
+export type PushEvaluatorForecastV1 = {
+  schemaVersion: "push-evaluator-forecast-v1";
+  selection: {
+  projectId: string;
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  profileDraftId: string;
+  profileFamilyId: string;
+  draftRevision: number;
+  configurationFingerprint: string;
+  promptDigest: string;
+  runtimePolicyVersion: string;
+  references: Array<{
+  type: string;
+  versionId: string;
+  entryIds: Array<string>;
+}>;
+};
+  from: string;
+  to: string;
+  observedAt: string;
+  expiresAt: string;
+  populationFingerprint: string;
+  coverage: {
+  totalRows: number;
+  scannedRows: number;
+  applicableRows: number;
+  ineligibleRows: number;
+  unknownRows: number;
+  unscannedRows: number;
+  sampleLimited: boolean;
+  minimumPercent: number | null;
+  maximumPercent: number | null;
+  state: "NO_DATA" | "PARTIAL" | "ZERO_COVERAGE" | "READY";
+};
+  calls: {
+  mechanism: "LLM" | "DETERMINISTIC";
+  logicalInvocations: number;
+  physicalCallsUpperBound: number;
+  basis: "SCANNED_APPLICABLE_ROWS_INDEPENDENT_CALL_UPPER_BOUND";
+  includesRetries: false;
+  includesCacheReuse: false;
+};
+  tokens: {
+  estimatedInputTokens: number | null;
+  minimumOutputTokens: number | null;
+  maximumOutputTokens: number | null;
+  estimatedRows: number;
+  unavailableRows: number;
+  method: "O200K_ENVELOPE_PLUS_256_OUTPUT_0_TO_CONFIGURED_MAX" | "NO_MODEL_CALL";
+};
+  cost: {
+  state: "NO_MODEL_CALL" | "NO_APPLICABLE_ROWS_IN_SAMPLE" | "PRICE_UNAVAILABLE" | "TOKENS_UNAVAILABLE" | "ESTIMATED";
+  currency: string | null;
+  estimatedMinimum: number | null;
+  estimatedMaximum: number | null;
+  rateCardVersionId: string | null;
+  rateEffectiveFrom: string | null;
+  rateEffectiveUntil: string | null;
+  provider: string | null;
+  model: string | null;
+  basis: "SCANNED_APPLICABLE_ROWS_ONLY";
+};
+  reasons: Array<{
+  code: string;
+  rows: number;
+}>;
+  assumptions: Array<string>;
+  modelInvoked: false;
+  budgetReserved: false;
+  releaseEvidenceCreated: false;
+};
+
+export type PushEvaluatorRuntimeObservationV1 = {
+  observationVersion: "ollama-runtime-observation-v1";
+  runtimeVersion: string;
+  modelName: string;
+  reportedManifestDigest: string;
+  modelFamily: string;
+  parameterSize: string;
+  quantization: string;
+  nativeContextTokens: number;
+  capabilities: Array<string>;
+  fingerprint: string;
+};
+
+export type PushRescoreEvaluationRequestV1 = {
+  evaluationProfileId: string;
+  evaluationProfileVersion: number;
+};
+
+export type PushScoreThresholdOperatorV1 = "EQUAL" | "GREATER_THAN" | "GREATER_THAN_OR_EQUAL" | "LESS_THAN" | "LESS_THAN_OR_EQUAL";
+
+export type PushScoreZoneScopeV1 = "ROW" | "GROUP" | "EVALUATOR";
+
+export type PushScoreQualityZoneV1 = "LOW" | "MEDIUM" | "HIGH";
+
+export type PushScoreZoneActionV1 = "WARN" | "REVIEW" | "BLOCK";
+
+export type PushDecisionPolicyZoneEvaluationV1 = {
+  scope: PushScoreZoneScopeV1;
+  target: string;
+  zone: PushScoreQualityZoneV1;
+  observedScore: number;
+  action: PushScoreZoneActionV1;
+};
+
+export type PushProfileAuditItemV1 = {
+  runId: string;
+  sourceFilename: string | null;
+  profileId: string;
+  profileVersion: number;
+  createdAt: string;
+};
+
+export type PushProfileAuditPageV1 = {
+  projectId: string;
+  profileFamilyId: string;
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  items: Array<PushProfileAuditItemV1>;
+};
+
+export type PushEvaluatorBlockedRowsCompletenessV1 = "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
+
+export type UpdatePushEvaluationMetadataRequest = {
+  auditName: string;
+  auditDescription?: string | null;
+};
+
+export type PushEvaluatorRerunStatusV1 = "QUEUED" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
+
+export type PushEvaluatorRerunSummaryProjectionV1 = {
+  operationId: string;
+  status: PushEvaluatorRerunStatusV1;
+  targetCount: number;
+  completedCount: number;
+  failedCount: number;
+  completedAt: string | null;
+};
+
+export type PushEvaluatorRerunRowProjectionV1 = {
+  operationId: string;
+  status: PushEvaluatorRerunStatusV1;
+  targetCount: number;
+  completedCount: number;
+  failedCount: number;
+  completedAt: string | null;
+  result: PushEvaluatorExecutionResultEnvelopeV1 | null;
+};
+
+export type PushEvaluatorRerunAuditTargetV1 = {
+  kind: "AUDIT";
+};
+
+export type PushEvaluatorRerunRequestV1 = {
+  evaluatorCode: string;
+  target: PushEvaluatorRerunAuditTargetV1;
+};
+
+export type PushEvaluatorRerunOperationV1 = {
+  operationId: string;
+  sourceRunId: string;
+  evaluatorCode: string;
+  target: PushEvaluatorRerunAuditTargetV1;
+  status: PushEvaluatorRerunStatusV1;
+  targetCount: number;
+  completedCount: number;
+  failedCount: number;
+  completedAt: string | null;
+  pinnedEvaluatorVersionId: string;
+  statusUrl: string;
+};
+
+export type UpdatePushEvaluationMetadataRequestV1 = {
+  auditName: string;
+  auditDescription?: string | null;
+};
+
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "cancelPushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/cancel",
     "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "cancelPushEvaluatorDiagnosticTestRun": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/cancel",
+    "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
   "cancelPushRowEvaluationV1": {
@@ -1365,6 +2335,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "createPushCorrectedExportV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/exports",
+    "requestMediaType": "application/json",
+    "responseMediaType": "application/json"
+  },
+  "createPushEvaluatorRerunV1": {
+    "method": "POST",
+    "path": "/api/v1/push-evaluations/{runId}/evaluator-reruns",
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
@@ -1434,9 +2410,33 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
+  "getPushEvaluatorAttemptExchange": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions/{runId}/attempts/{attemptId}/members/{memberId}/exchange",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorAttemptResult": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions/{runId}/attempts/{attemptId}/members/{memberId}/result",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
   "getPushEvaluatorCapabilities": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluator-capabilities",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorDefinition": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/definition",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorDefinitionVersion": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/definition/versions/{versionId}",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1446,9 +2446,45 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
+  "getPushEvaluatorExecutionContract": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/execution-contract",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorExecutionResults": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions/{runId}/results",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorForecast": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/forecast",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorMetadataHistory": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/metadata-history",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorRerunV1": {
+    "method": "GET",
+    "path": "/api/v1/push-evaluations/{runId}/evaluator-reruns/{operationId}",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
   "getPushEvaluatorResultsSummaryV1": {
     "method": "GET",
     "path": "/api/v1/push-evaluations/{runId}/evaluator-results/summary",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "getPushEvaluatorTestAttemptExchange": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/attempts/{attemptId}/members/{memberId}/exchange",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1494,6 +2530,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
+  "launchPushEvaluatorDiagnosticTestRun": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs",
+    "requestMediaType": "application/json",
+    "responseMediaType": "application/json"
+  },
   "listPushEvaluationHistoryV1": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluations",
@@ -1506,9 +2548,27 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
+  "listPushEvaluatorDefinitions": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluator-definitions",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
   "listPushEvaluatorExecutions": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/executions",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "listPushEvaluatorHistory": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/history",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "listPushEvaluatorMappingSourceItems": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/revisions/{revisionId}/input-items",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
@@ -1530,10 +2590,52 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },
+  "previewPushEvaluatorInputMapping": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/input-mapping-preview",
+    "requestMediaType": "application/json",
+    "responseMediaType": "application/json"
+  },
+  "readPushEvaluatorDiagnosticAttemptResult": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/attempts/{attemptId}/members/{memberId}/result",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "readPushEvaluatorDiagnosticAttempts": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/attempts",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "readPushEvaluatorDiagnosticResults": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/results",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "readPushEvaluatorDiagnosticTestRun": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "readPushProjectSemanticBudget": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/semantic-budget",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "replacePushEvaluationSourceV1": {
+    "method": "PUT",
+    "path": "/api/v1/push-evaluations/{runId}/source",
+    "requestMediaType": "application/octet-stream",
+    "responseMediaType": "application/json"
+  },
   "rescorePushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/rescore",
-    "requestMediaType": null,
+    "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
   "resumePushEvaluationV1": {
@@ -1546,6 +2648,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/retry",
     "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "retryPushEvaluatorDiagnosticTestRun": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/test-runs/{runId}/retry",
+    "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
   "retryPushRowEvaluationV1": {
@@ -1563,6 +2671,18 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "startPushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/start",
+    "requestMediaType": "application/json",
+    "responseMediaType": "application/json"
+  },
+  "updatePushEvaluationMetadataV1": {
+    "method": "PATCH",
+    "path": "/api/v1/push-evaluations/{runId}/metadata",
+    "requestMediaType": "application/json",
+    "responseMediaType": "application/json"
+  },
+  "updatePushProjectSemanticBudget": {
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/push-quality/semantic-budget",
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },

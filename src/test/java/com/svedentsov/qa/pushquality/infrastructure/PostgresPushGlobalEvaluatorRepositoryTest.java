@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
         .ActivateGlobalEvaluatorDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
+        .ArchiveGlobalEvaluatorDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
         .AppendGlobalEvaluatorVersionCommand;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort
         .CreateGlobalEvaluatorDefinitionCommand;
@@ -49,6 +51,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain
@@ -119,6 +122,10 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
             apply(
                     connection,
                     "V766__Allow_global_evaluator_metadata_editing.sql"
+            );
+            apply(
+                    connection,
+                    "V918__Allow_global_evaluator_archive.sql"
             );
             // This focused repository fixture intentionally stops at V596,
             // while the current runtime contract no longer contains the
@@ -211,6 +218,65 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
                    AND grantee = 'qa_runtime'
                    AND privilege_type = 'DELETE'
                 """)).isZero();
+    }
+
+    @Test
+    void archivesAnActiveDefinitionWithoutChangingImmutableVersions()
+            throws Exception {
+        String code = "TOV_ALCOHOL_REFERENCE";
+        var before = repository.findDefinition(code).block();
+        assertThat(before).isNotNull();
+        assertThat(before.lifecycleState()).isEqualTo(LifecycleState.ACTIVE);
+        int historySize = repository.findHistory(code).collectList().block()
+                .size();
+        try {
+            var archived = repository.archive(
+                    new ArchiveGlobalEvaluatorDefinitionCommand(
+                            code,
+                            before.definitionRevision(),
+                            "admin",
+                            before.updatedAt().plusSeconds(1)
+                    )
+            ).block();
+            assertThat(archived.lifecycleState())
+                    .isEqualTo(LifecycleState.ARCHIVED);
+            assertThat(archived.definitionRevision())
+                    .isEqualTo(before.definitionRevision() + 1);
+            assertThat(archived.productionVersionId())
+                    .isEqualTo(before.productionVersionId());
+            assertThat(repository.findHistory(code).collectList().block())
+                    .hasSize(historySize);
+            assertThatThrownBy(() -> repository.archive(
+                    new ArchiveGlobalEvaluatorDefinitionCommand(
+                            code,
+                            before.definitionRevision(),
+                            "admin",
+                            before.updatedAt().plusSeconds(2)
+                    )
+            ).block()).isInstanceOf(PushQualityFailure.class)
+                    .hasMessage("PUSH_GLOBAL_EVALUATOR_REVISION_CONFLICT");
+        } finally {
+            try (Connection connection = jdbc();
+                 Statement statement = connection.createStatement()) {
+                statement.execute("""
+                        ALTER TABLE push_evaluator_template_definitions
+                            DISABLE TRIGGER
+                            trg_push_evaluator_template_definitions_guarded
+                        """);
+                statement.execute("""
+                        UPDATE push_evaluator_template_definitions
+                           SET lifecycle_state = 'ACTIVE',
+                               definition_revision = definition_revision + 1
+                         WHERE evaluator_code = 'TOV_ALCOHOL_REFERENCE'
+                           AND lifecycle_state = 'ARCHIVED'
+                        """);
+                statement.execute("""
+                        ALTER TABLE push_evaluator_template_definitions
+                            ENABLE TRIGGER
+                            trg_push_evaluator_template_definitions_guarded
+                        """);
+            }
+        }
     }
 
     @Test
@@ -320,6 +386,10 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
             assertThat(value.currentVersionId()).isNotNull();
             assertThat(value.productionVersionId())
                     .isEqualTo(value.currentVersionId());
+            assertThat(value.executionMechanism())
+                    .isEqualTo(com.svedentsov.qa.pushquality.domain
+                            .PushEvaluatorPromptContracts.ExecutionMechanism
+                            .LLM);
         });
         assertThat(queryInt("""
                 SELECT count(DISTINCT prompt_digest)
@@ -505,9 +575,12 @@ class PostgresPushGlobalEvaluatorRepositoryTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                Set.of(),
                 MissingContextOutcome.NO_CONTEXT_REQUIRED,
                 List.of(),
-                rendererConfiguration()
+                rendererConfiguration(),
+                null,
+                null
         );
     }
 

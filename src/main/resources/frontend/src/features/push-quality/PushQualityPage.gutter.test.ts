@@ -49,20 +49,27 @@ describe('Push Quality page gutter contract', () => {
     const dictionaries = readStyles('PushDictionariesWorkspace.module.css');
     const profiles = readStyles('PushProfileWorkspace.module.css');
     const overview = readStyles('PushOperationsOverview.module.css');
+    const overviewInner = rule(overview, 'inner');
     const headerUtilities = readComponentStyles(
       'AppHeaderUtilities.module.css',
+    );
+    const sectionNavigation = readComponentStyles(
+      'toggle-group/styles/SectionNavigation.module.css',
     );
 
     expect(shell.match(/--push-quality-page-gutter:\s*8px/g)).toHaveLength(2);
     expect(shell).not.toContain('--push-quality-page-gutter: 16px');
-    expect(rule(shell, 'sectionNavigationActions'))
-      .toContain('margin-right: var(--push-quality-page-gutter)');
+    expect(rule(sectionNavigation, 'sectionNavigationActions'))
+      .toContain('var(--push-quality-page-gutter, 8px)');
+    expect(shell).not.toContain('.sectionNavigationActions');
     expect(shell).toContain('padding-inline: var(--push-quality-page-gutter)');
     expect(shell).not.toContain('margin-right: 16px');
     expect(rule(page, 'uploadAction')).toContain('justify-content: flex-end');
     expect(rule(headerUtilities, 'root')).toContain('right: 8px');
     expect(rule(page, 'body')).toContain('var(--page-side-padding)');
     expect(rule(page, 'referenceBody')).toContain('var(--page-side-padding)');
+    expect(rule(page, 'historyWorkspace \\.historyToolbar'))
+      .toContain('--data-table-toolbar-inline-gutter: var(--page-side-padding)');
     expect(rule(page, 'historyWorkspace \\.historyToolbar'))
       .toContain('margin-inline: var(--page-side-padding)');
     expect(rule(page, 'historyTableFrame\\.historyTableFrame'))
@@ -72,10 +79,31 @@ describe('Push Quality page gutter contract', () => {
     expect(rule(evaluators, 'globalCatalogTable\\.globalCatalogTable'))
       .toContain('var(--page-side-padding)');
     expect(rule(datasets, 'workspace')).toContain('var(--page-side-padding)');
-    expect(dictionaries)
-      .toContain('margin: 8px var(--page-side-padding) 0;');
+    expect(rule(dictionaries, 'dictionaryTable\\.dictionaryTable'))
+      .toContain('margin-inline: var(--page-side-padding);');
     expect(rule(profiles, 'workspace')).toContain('var(--page-side-padding)');
-    expect(rule(overview, 'inner')).toContain('var(--page-side-padding)');
+    expect(overviewInner).toContain('width: 100%;');
+    expect(overviewInner).not.toContain('1520px');
+    expect(overviewInner).toContain('margin: 0;');
+    expect(overviewInner).toContain('var(--page-side-padding)');
+  });
+
+  it('keeps the shared section bottom inset opt-in', () => {
+    const globalStyles = readGlobalStyles();
+    const shell = readStyles('PushQualitySectionShell.module.css');
+    const datasets = readStyles('PushDatasetsPage.module.css');
+
+    expect(globalStyles).toContain('--push-quality-section-bottom-inset: 0px;');
+    expect(rule(shell, 'sectionBody')).toContain('box-sizing: border-box;');
+    expect(rule(shell, 'sectionBody')).toContain(
+      'padding-block-end: var(--push-quality-section-bottom-inset, 0px);',
+    );
+    expect(rule(datasets, 'catalogMain')).toContain('padding-block: 8px 0;');
+    expect(rule(datasets, 'catalogMain')).toContain('flex: 1 1 auto;');
+    expect(datasets).toContain(
+      '- var(--push-quality-section-bottom-inset, 0px)',
+    );
+    expect(datasets).not.toContain('.catalogPagination');
   });
 
   it('uses the global peek drawer geometry and header inset', () => {
@@ -89,8 +117,11 @@ describe('Push Quality page gutter contract', () => {
     );
 
     expect(drawer).toContain('max-height: 100dvh');
-    expect(drawer).toContain('border: 1px solid hsl(var(--border-subtle))');
-    expect(header).toContain('padding-inline: 16px 8px');
+    expect(drawer).toContain('border-block: 0;');
+    expect(drawer).toContain('border-inline: 0;');
+    expect(header).toContain(
+      'padding-inline: var(--details-drawer-peek-header-padding-inline, 16px 8px)',
+    );
     expect(readStyles('PushEvaluatorDetailsDrawer.module.css'))
       .not.toContain('.drawer {');
   });

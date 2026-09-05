@@ -11,13 +11,19 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Bounded retry classifier: initial plus two fresh immutable attempts.
+ * Bounded retry classifier. Stochastic output-contract failures get one
+ * fresh immutable retry with an explicit format contract. A grounding-only
+ * evidence failure retains its separate bounded repair policy because its
+ * rejected output is never projected; ownership and security violations
+ * remain fail-fast.
  */
 @Component
 public final class PushSemanticRetryPolicy {
 
-    public static final String VERSION = "semantic-retry-v8";
+    public static final String VERSION = "semantic-retry-v14";
     public static final int MAX_ATTEMPTS = 3;
+    static final int MAX_OUTPUT_CONTRACT_ATTEMPTS = 2;
+    static final int MAX_GROUNDING_REPAIR_ATTEMPTS = 3;
     private static final Duration BASE_BACKOFF =
         Duration.ofMillis(250);
     private static final Duration MAX_JITTER =
@@ -39,8 +45,8 @@ public final class PushSemanticRetryPolicy {
             reason,
             failedAttempt.attemptNumber()
         );
-        boolean retry = retryable(reason)
-            && failedAttempt.attemptNumber() < MAX_ATTEMPTS;
+        boolean retry = mayRetry(reason)
+            && failedAttempt.attemptNumber() < maxAttempts(reason);
         boolean split = retry
             && !microBatchAlreadySplit
             && (reason == FailureReason.OUT_OF_MEMORY
@@ -90,6 +96,10 @@ public final class PushSemanticRetryPolicy {
         FailureReason reason,
         int attemptNumber
     ) {
+        if (reason == FailureReason.INVENTED_EVIDENCE_OR_LITERAL
+            && attemptNumber < MAX_GROUNDING_REPAIR_ATTEMPTS) {
+            return AttemptStatus.RETRYABLE_FAILURE;
+        }
         if (validatorViolation(reason)) {
             return AttemptStatus.REJECTED_BY_VALIDATOR;
         }
@@ -97,18 +107,21 @@ public final class PushSemanticRetryPolicy {
             return AttemptStatus.ABSTAINED;
         }
         if ((reason == FailureReason.SCHEMA_OUTPUT_INVALID
-            || reason == FailureReason.MISSING_RESULT
-            || reason == FailureReason.TRUNCATED_OUTPUT)
+            || reason == FailureReason.MISSING_RESULT)
+            && attemptNumber >= MAX_OUTPUT_CONTRACT_ATTEMPTS) {
+            return AttemptStatus.INVALID_OUTPUT;
+        }
+        if (reason == FailureReason.TRUNCATED_OUTPUT
             && attemptNumber >= MAX_ATTEMPTS) {
             return AttemptStatus.INVALID_OUTPUT;
         }
-        if (retryable(reason)) {
+        if (mayRetry(reason)) {
             return AttemptStatus.RETRYABLE_FAILURE;
         }
         return AttemptStatus.FAILED;
     }
 
-    private static boolean retryable(FailureReason reason) {
+    static boolean mayRetry(FailureReason reason) {
         return switch (reason) {
             case TRANSPORT_UNAVAILABLE,
                  TIMEOUT,
@@ -117,19 +130,58 @@ public final class PushSemanticRetryPolicy {
                  TRUNCATED_OUTPUT,
                  SCHEMA_OUTPUT_INVALID,
                  MISSING_RESULT,
-                 REFERENCE_OWNERSHIP_VIOLATION,
-                 INVENTED_EVIDENCE_OR_LITERAL,
-                 UNKNOWN_RUNTIME_FAILURE -> true;
+                 INVENTED_EVIDENCE_OR_LITERAL -> true;
             case MODEL_ABSTAINED,
+                 REFERENCE_OWNERSHIP_VIOLATION,
                  SECURITY_VIOLATION,
                  CROSS_TASK_SCHEMA,
+                 PROJECT_CALL_BUDGET_EXHAUSTED,
+                 PROJECT_TOKEN_BUDGET_EXHAUSTED,
                  BUDGET_EXHAUSTED,
                  WALL_TIME_EXHAUSTED,
                  CIRCUIT_OPEN,
                  CAPABILITY_MISMATCH,
                  RETRY_DEFERRED,
-                 CANCELLED -> false;
+                 CANCELLED,
+                 UNKNOWN_RUNTIME_FAILURE -> false;
         };
+    }
+
+    /**
+     * Decides whether a persisted attempt may resume with its next immutable
+     * attempt after replay. An interrupted upstream call has an unknown effect,
+     * including historical RETRYABLE_FAILURE/UNKNOWN markers. Never redispatch
+     * that outcome. The policy version also fingerprints the explicit output
+     * contract and bounded retry count; recovery itself never redispatches an
+     * attempt whose provider effect is unknown.
+     */
+    static boolean mayResumeDurableAttempt(
+        PushSemanticStageAttempt attempt
+    ) {
+        Objects.requireNonNull(attempt, "attempt");
+        if (attempt.status() == AttemptStatus.QUEUED) {
+            return true;
+        }
+        if (attempt.status() != AttemptStatus.RETRYABLE_FAILURE
+            || attempt.failureReason() == null) {
+            return false;
+        }
+        FailureReason reason = attempt.failureReason();
+        if (reason == FailureReason.UNKNOWN_RUNTIME_FAILURE) {
+            return false;
+        }
+        return mayRetry(reason)
+            && attempt.attemptNumber() < maxAttempts(reason);
+    }
+
+    private static int maxAttempts(FailureReason reason) {
+        if (reason == FailureReason.INVENTED_EVIDENCE_OR_LITERAL) {
+            return MAX_GROUNDING_REPAIR_ATTEMPTS;
+        }
+        return reason == FailureReason.SCHEMA_OUTPUT_INVALID
+            || reason == FailureReason.MISSING_RESULT
+            ? MAX_OUTPUT_CONTRACT_ATTEMPTS
+            : MAX_ATTEMPTS;
     }
 
     private static boolean validatorViolation(FailureReason reason) {

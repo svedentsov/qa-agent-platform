@@ -175,15 +175,18 @@ class PushSemanticCacheContractsTest {
 
     @Test
     void canonicalFingerprintHasAFrozenCompatibilityVector() {
+        // v4 deliberately invalidates v3 keys: resolved inference identity and
+        // explicitly named policy timeout are now mandatory manifest components.
+        assertThat(PushSemanticCacheContracts.FINGERPRINT_VERSION)
+                .isEqualTo("push-semantic-evaluation-fingerprint-v4");
         assertThat(fingerprint(
                 PROJECT_ID,
                 CONTENT_HASH,
                 SemanticTaskType.CLAIM_EXTRACT,
                 components()
         ).digest()).isEqualTo(
-                "489f3d05328f16b7ef44033acf34c35"
-                        + "344636a80818fe064742cbae171165679"
-        );
+                "1fc373289cf39ff01ef726d23519589fd8989d0d7c46f4be5fd60b91a6514f90"
+        ).isNotEqualTo("489f3d05328f16b7ef44033acf34c35344636a80818fe064742cbae171165679");
     }
 
     @Test
@@ -197,6 +200,12 @@ class PushSemanticCacheContractsTest {
         EnumMap<FingerprintComponent, String> unicodeCode =
                 new EnumMap<>(components());
         unicodeCode.put(FingerprintComponent.MODEL_PROVIDER, "paß");
+        EnumMap<FingerprintComponent, String> versionBomb =
+                new EnumMap<>(components());
+        versionBomb.put(
+                FingerprintComponent.OUTPUT_VALIDATOR_VERSION,
+                "v".repeat(257)
+        );
 
         assertThatThrownBy(() -> fingerprint(
                 PROJECT_ID,
@@ -209,6 +218,12 @@ class PushSemanticCacheContractsTest {
                 CONTENT_HASH,
                 SemanticTaskType.CLAIM_EXTRACT,
                 unicodeCode
+        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> fingerprint(
+                PROJECT_ID,
+                CONTENT_HASH,
+                SemanticTaskType.CLAIM_EXTRACT,
+                versionBomb
         )).isInstanceOf(IllegalArgumentException.class);
     }
 

@@ -68,6 +68,26 @@ class PushEvaluatorReasonLanguagePolicyTest {
     }
 
     @Test
+    void preservesRussianCasesWhenTranslatingTechnicalFieldNames() {
+        assertThat(PushEvaluatorReasonLanguagePolicy.normalize(
+            "В title и description встречаются только безалкогольные "
+                + "напитки. Цитата взята из description"
+        )).isEqualTo(
+            "В заголовке и описании встречаются только безалкогольные "
+                + "напитки. Цитата взята из описания."
+        );
+    }
+
+    @Test
+    void inflectsScoreAfterAPrepositionAndCapitalizesANewSentence() {
+        assertThat(PushEvaluatorReasonLanguagePolicy.normalize(
+            "Сообщение соответствует границе со score 0. Score=1."
+        )).isEqualTo(
+            "Сообщение соответствует границе с оценкой 0. Оценка=1."
+        );
+    }
+
+    @Test
     void requiresRussianToDominateInsteadOfAcceptingTwoCyrillicWords() {
         assertThat(PushEvaluatorReasonLanguagePolicy.isRussian(
             "The remaining sentence is grammatically complete, поэтому оценка is one."
@@ -125,6 +145,18 @@ class PushEvaluatorReasonLanguagePolicyTest {
         assertThat(PushEvaluatorReasonLanguagePolicy.normalize(
             "Результат подтверждён наблюдаемым фрагментом»"
         )).isEqualTo("Результат подтверждён наблюдаемым фрагментом».");
+    }
+
+    @Test
+    void canonicalizesLowercaseRussianSentenceStartWithoutChangingMeaning() {
+        String normalized = PushEvaluatorReasonLanguagePolicy.normalize(
+            "нет повторов значимых слов"
+        );
+
+        assertThat(normalized).isEqualTo("Нет повторов значимых слов.");
+        assertThat(PushEvaluatorReasonLanguagePolicy.hasSentenceForm(
+            normalized
+        )).isTrue();
     }
 
     @Test

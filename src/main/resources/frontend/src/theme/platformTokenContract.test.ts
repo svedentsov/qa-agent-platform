@@ -51,6 +51,7 @@ const structuralTokens = [
   '--font-weight-semibold',
   '--line-height-snug',
   '--line-height-normal',
+  '--form-field-stack-gap',
   '--focus-ring-width',
   '--focus-ring-offset',
 ] as const;
@@ -126,10 +127,10 @@ describe('platform semantic token contract', () => {
 });
 
 describe('application frame contract', () => {
-  it('frames the viewport shell with the shared one-pixel subtle border', () => {
+  it('keeps the viewport shell borderless', () => {
     const rootLayoutRule = indexCss.match(/^#root-layout\s*\{([^}]*)\}/m)?.[1] ?? '';
 
     expect(rootLayoutRule).toMatch(/box-sizing:\s*border-box/);
-    expect(rootLayoutRule).toMatch(/border:\s*1px\s+solid\s+hsl\(var\(--border-subtle\)\)/);
+    expect(rootLayoutRule).not.toMatch(/\bborder(?:-[a-z-]+)?:/);
   });
 });

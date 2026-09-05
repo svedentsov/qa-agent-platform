@@ -83,6 +83,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .InputVariable;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
@@ -192,7 +194,9 @@ class PushSemanticValidatorsAndReducerTest {
                                 content,
                                 List.of(allowed)
                         )
-                )
+                ),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         );
         ConfigurableEvaluatorResult violation = new ConfigurableEvaluatorResult(
                 "tov-rule-simple",
@@ -283,7 +287,9 @@ class PushSemanticValidatorsAndReducerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -361,7 +367,9 @@ class PushSemanticValidatorsAndReducerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -423,7 +431,9 @@ class PushSemanticValidatorsAndReducerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -473,6 +483,317 @@ class PushSemanticValidatorsAndReducerTest {
     }
 
     @Test
+    void preservesGroundedInsightGovernmentWithFullSentenceCorrectedForm() {
+        SemanticContentItem content = new SemanticContentItem(
+                "row-insight-government-corrected-form",
+                hash(254),
+                "Ужин без плиты",
+                "Готовые блюда на один-два приёма пищи.",
+                List.of(),
+                List.of(),
+                null,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда."
+        );
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+                "INSIGHT_RUSSIAN_GOVERNMENT",
+                STYLE_GUIDE
+        );
+        ConfigurableEvaluatorTaskInput input = numericInput(
+                content,
+                code,
+                "insight-government-corrected-form",
+                true,
+                insightInputs()
+        );
+        String reason = "В предложении «Пользователь интересуется на "
+                + "готовые блюда» глагол «интересуется» требует творительный "
+                + "падеж, а предлог «на» здесь не нужен. Правильная форма: "
+                + "«Пользователь интересуется готовыми блюдами».";
+        ConfigurableEvaluatorScoreOutput output = numericOutput(
+                input,
+                code,
+                new BigDecimal("0.60"),
+                reason,
+                List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.INSIGHT_DESCRIPTION,
+                        "интересуется на готовые блюда",
+                        1
+                ))
+        );
+
+        var grounded = evidenceValidator.validate(outputValidator.validate(
+                access(input, 254),
+                input,
+                output
+        ));
+        ConfigurableEvaluatorScoreResult result =
+                ((ConfigurableEvaluatorScoreOutput)
+                        grounded.validated().output()).results().getFirst();
+
+        assertThat(result.score()).isEqualByComparingTo("0.60");
+        assertThat(result.reason()).isEqualTo(reason);
+        assertThat(result.evidence()).containsExactly(
+                new EvaluatorScoreEvidence(
+                        SemanticContentField.INSIGHT_DESCRIPTION,
+                        "интересуется на готовые блюда",
+                        1
+                )
+        );
+    }
+
+    @Test
+    void rejectsCrossFieldGovernmentCorrectionThatChangesOutsideEvidence() {
+        SemanticContentItem content = new SemanticContentItem(
+                "row-insight-government-outside-rewrite",
+                hash(255),
+                "Ужин без плиты",
+                "Готовые блюда на один-два приёма пищи.",
+                List.of(),
+                List.of(),
+                null,
+                "Пользователь интересуется готовыми блюдами завтра",
+                "Пользователь интересуется на готовые блюда сегодня."
+        );
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+                "INSIGHT_RUSSIAN_GOVERNMENT",
+                STYLE_GUIDE
+        );
+        ConfigurableEvaluatorTaskInput input = numericInput(
+                content,
+                code,
+                "insight-government-outside-rewrite",
+                true,
+                insightInputs()
+        );
+        ConfigurableEvaluatorScoreOutput output = numericOutput(
+                input,
+                code,
+                new BigDecimal("0.60"),
+                "В предложении «Пользователь интересуется на готовые блюда "
+                        + "сегодня» есть ошибка. Правильная форма: "
+                        + "«Пользователь интересуется готовыми блюдами "
+                        + "завтра».",
+                List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.INSIGHT_DESCRIPTION,
+                        "интересуется на готовые блюда",
+                        1
+                ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+                access(input, 255),
+                input,
+                output
+        )).isInstanceOfSatisfying(
+                PushSemanticOutputValidator.ReferenceRejectedException.class,
+                rejected -> assertThat(rejected.diagnosticCode()).isEqualTo(
+                        "CONFIGURABLE_EVALUATOR_LANGUAGE_SOURCE_FRAGMENT_MISMATCH"
+                )
+        );
+    }
+
+    @Test
+    void rejectsGovernmentCorrectionCopiedFromAnotherSameFieldOccurrence() {
+        String original = "Пользователь интересуется на готовые блюда сегодня";
+        String replacement =
+                "Пользователь интересуется готовыми блюдами завтра";
+
+        assertInsightGovernmentCorrectionRejected(
+                257,
+                "Пользователь выбирает готовый ужин",
+                original + ". " + replacement + ".",
+                "В предложении «" + original + "» есть ошибка. "
+                        + "Правильная форма: «" + replacement + "».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsArbitraryRewriteInsideGovernmentEvidence() {
+        assertInsightGovernmentCorrectionRejected(
+                258,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда сегодня.",
+                "В предложении «Пользователь интересуется на готовые блюда "
+                        + "сегодня» есть ошибка. Правильная форма: "
+                        + "«Пользователь интересуется секретными лекарствами "
+                        + "сегодня».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsArbitraryGovernmentRewriteWithOnlySharedSuffix() {
+        assertInsightGovernmentCorrectionRejected(
+                259,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда сегодня.",
+                "В предложении «Пользователь интересуется на готовые блюда "
+                        + "сегодня» есть ошибка. Правильная форма: "
+                        + "«Пользователь покупает секретные блюда сегодня».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsDifferentLemmasThatOnlyShareAWordPrefix() {
+        assertInsightGovernmentCorrectionRejected(
+                260,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь "
+                        + "интересуется готовка блюдце».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsCaseAndPunctuationRewriteInsideGovernmentEvidence() {
+        assertInsightGovernmentCorrectionRejected(
+                261,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь Интересуется на готовые блюда.",
+                "В предложении «Пользователь Интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь "
+                        + "интересуется: готовыми, блюдами!».",
+                "Интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsUnreviewedGovernmentEndingCombination() {
+        assertInsightGovernmentCorrectionRejected(
+                262,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь "
+                        + "интересуется готового блюдом».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsUnreviewedGovernmentPrepositionRewrite() {
+        assertInsightGovernmentCorrectionRejected(
+                263,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь без "
+                        + "интересуется готовыми блюдами через».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsGovernmentCorrectionCueThatDoesNotStartItsClause() {
+        assertInsightGovernmentCorrectionRejected(
+                264,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Вряд ли правильная форма: "
+                        + "«Пользователь интересуется готовыми блюдами».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsAnAdditionalUnreviewedGovernmentCorrectionPair() {
+        assertInsightGovernmentCorrectionRejected(
+                265,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь "
+                        + "интересуется готовыми блюдами». Также замените "
+                        + "«Пользователь» на «Клиент».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void rejectsAnAdditionalBareArrowGovernmentCorrectionPair() {
+        assertInsightGovernmentCorrectionRejected(
+                266,
+                "Пользователь выбирает готовый ужин",
+                "Пользователь интересуется на готовые блюда.",
+                "В предложении «Пользователь интересуется на готовые блюда» "
+                        + "есть ошибка. Правильная форма: «Пользователь "
+                        + "интересуется готовыми блюдами». Также: "
+                        + "«Пользователь» → «Клиент».",
+                "интересуется на готовые блюда",
+                1
+        );
+    }
+
+    @Test
+    void preservesGovernmentCorrectionBoundToSecondEvidenceOccurrence() {
+        String sentence = "Пользователь интересуется на готовые блюда";
+        SemanticContentItem content = new SemanticContentItem(
+                "row-insight-government-second-occurrence",
+                hash(256),
+                "Ужин без плиты",
+                "Готовые блюда на один-два приёма пищи.",
+                List.of(),
+                List.of(),
+                null,
+                "Пользователь выбирает готовый ужин",
+                sentence + ". " + sentence + "."
+        );
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+                "INSIGHT_RUSSIAN_GOVERNMENT",
+                STYLE_GUIDE
+        );
+        ConfigurableEvaluatorTaskInput input = numericInput(
+                content,
+                code,
+                "insight-government-second-occurrence",
+                true,
+                insightInputs()
+        );
+        String reason = "В предложении «" + sentence + "» глагол "
+                + "«интересуется» требует творительный падеж. Правильная "
+                + "форма: «Пользователь интересуется готовыми блюдами».";
+        ConfigurableEvaluatorScoreOutput output = numericOutput(
+                input,
+                code,
+                new BigDecimal("0.60"),
+                reason,
+                List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.INSIGHT_DESCRIPTION,
+                        "интересуется на готовые блюда",
+                        2
+                ))
+        );
+
+        var grounded = evidenceValidator.validate(outputValidator.validate(
+                access(input, 256),
+                input,
+                output
+        ));
+        ConfigurableEvaluatorScoreResult result =
+                ((ConfigurableEvaluatorScoreOutput)
+                        grounded.validated().output()).results().getFirst();
+
+        assertThat(result.score()).isEqualByComparingTo("0.60");
+        assertThat(result.reason()).isEqualTo(reason);
+        assertThat(result.evidence().getFirst().occurrence()).isEqualTo(2);
+    }
+
+    @Test
     void projectsLowercasingTheCorrectInitialLetterOfAField() {
         SemanticContentItem content = new SemanticContentItem(
                 "row-language-initial-case",
@@ -486,7 +807,9 @@ class PushSemanticValidatorsAndReducerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -549,7 +872,9 @@ class PushSemanticValidatorsAndReducerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -1597,6 +1922,60 @@ class PushSemanticValidatorsAndReducerTest {
         );
     }
 
+    private void assertInsightGovernmentCorrectionRejected(
+            int sequence,
+            String insightTitle,
+            String insightDescription,
+            String reason,
+            String evidenceQuote,
+            int evidenceOccurrence
+    ) {
+        SemanticContentItem content = new SemanticContentItem(
+                "row-insight-government-rejected-" + sequence,
+                hash(sequence),
+                "Ужин без плиты",
+                "Готовые блюда на один-два приёма пищи.",
+                List.of(),
+                List.of(),
+                null,
+                insightTitle,
+                insightDescription
+        );
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+                "INSIGHT_RUSSIAN_GOVERNMENT",
+                STYLE_GUIDE
+        );
+        ConfigurableEvaluatorTaskInput input = numericInput(
+                content,
+                code,
+                "insight-government-rejected-" + sequence,
+                true,
+                insightInputs()
+        );
+        ConfigurableEvaluatorScoreOutput output = numericOutput(
+                input,
+                code,
+                new BigDecimal("0.60"),
+                reason,
+                List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.INSIGHT_DESCRIPTION,
+                        evidenceQuote,
+                        evidenceOccurrence
+                ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+                access(input, sequence),
+                input,
+                output
+        )).isInstanceOfSatisfying(
+                PushSemanticOutputValidator.ReferenceRejectedException.class,
+                rejected -> assertThat(rejected.diagnosticCode()).isEqualTo(
+                        "CONFIGURABLE_EVALUATOR_LANGUAGE_SOURCE_FRAGMENT_MISMATCH"
+                )
+        );
+    }
+
     private static ConfigurableEvaluatorTaskInput numericInput(
             SemanticContentItem content,
             EvaluatorRuleCode code,
@@ -1655,7 +2034,9 @@ class PushSemanticValidatorsAndReducerTest {
                         evidenceRequired,
                         scale
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         return new ConfigurableEvaluatorTaskInput(
                 STYLE_GUIDE,
@@ -1777,7 +2158,11 @@ class PushSemanticValidatorsAndReducerTest {
                         "gpt-oss-20b-local-v1",
                         "2".repeat(64),
                         PushSemanticBatchSanitizer.VERSION,
-                        "content-only-v1"
+                        "content-only-v1",
+                        PushSemanticResolvedInferenceManifest.resolve(
+                                input.taskType(),
+                                ModelConfiguration.DEFAULT
+                        )
                 );
         return new PushSemanticBatchAccess(
                 PROJECT_ID,

@@ -1,53 +1,65 @@
 import {
   PushButton,
-  PushFeedbackBanner,
   PushPageState,
-  PushText,
 } from './PushQualityPlatformUi';
-import { DetailsDrawer } from '../../components';
 import {
-  ArrowDown,
-  ArrowUp,
+  DetailsDrawer,
+  DetailsDrawerPeekHeader,
+  Tabs,
+} from '../../components';
+import {
+  ExternalLink,
   Maximize2,
   Minimize2,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { useUserStore } from '../../state/useUserStore';
+import { can } from '../iam/permissions/permissionSelectors';
+import {
+  TableItemNavigation,
+  type TableItemNavigationAction,
+} from '../../components/table';
 import type {
   PushGlobalEvaluatorDefinitionSummaryV1,
   PushGlobalEvaluatorVersionSummaryV1,
 } from './pushGlobalEvaluatorApi';
 import { PushGlobalEvaluatorEditor } from './PushGlobalEvaluatorCatalogPage';
+import { PushEvaluatorReviewComments } from './PushEvaluatorReviewComments';
 import {
   pushEvaluatorLifecycleLabel,
-  pushMachineValueLabel,
 } from './pushQualityLabels';
+import { PushQualityNavigationLink } from './PushQualityNavigationLink';
+import { buildPushEvaluatorDetailHref } from './pushEvaluatorRoutes';
 import styles from './PushEvaluatorDetailsDrawer.module.css';
-
-type NavigationAction = {
-  disabled?: boolean;
-  onClick: () => void;
-};
 
 export type PushEvaluatorDetailsDrawerProps = {
   open: boolean;
-  evaluator: PushGlobalEvaluatorDefinitionSummaryV1 | null;
+  projectId: string;
+  evaluator: Pick<
+    PushGlobalEvaluatorDefinitionSummaryV1,
+    'evaluatorCode' | 'label' | 'lifecycleState' | 'currentVersionId'
+  > | null;
   evaluatorCode: string;
   evaluatorVersionId?: string;
   canManageGlobalCatalog: boolean;
   loading?: boolean;
-  previous?: NavigationAction;
-  next?: NavigationAction;
+  previous?: TableItemNavigationAction;
+  next?: TableItemNavigationAction;
   restoreFocusTarget?: () => HTMLElement | null;
   onClose: () => boolean | void | Promise<boolean | void>;
+  pageHref?: string;
+  onOpenPage?: (href: string) => void;
   onEvaluatorVersionChange?: (versionId: string) => void;
   onEvaluatorChanged?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  profileBindingContent?: React.ReactNode;
 };
 
 export const PushEvaluatorDetailsDrawer: React.FC<
   PushEvaluatorDetailsDrawerProps
 > = ({
   open,
+  projectId,
   evaluator,
   evaluatorCode,
   evaluatorVersionId = '',
@@ -57,16 +69,28 @@ export const PushEvaluatorDetailsDrawer: React.FC<
   next,
   restoreFocusTarget,
   onClose,
+  pageHref,
+  onOpenPage,
   onEvaluatorVersionChange,
   onEvaluatorChanged,
   onDirtyChange,
+  profileBindingContent,
 }) => {
+  const user = useUserStore(state => state.user);
   const [expanded, setExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState('instruction');
   const [selectedVersion, setSelectedVersion] = useState<
     PushGlobalEvaluatorVersionSummaryV1 | null
   >(null);
   const contentRef = useRef<HTMLElement>(null);
   const title = evaluator?.label || evaluatorCode || 'Описание проверки';
+  const detailHref = pageHref ?? buildPushEvaluatorDetailHref({
+    projectId,
+    evaluatorCode,
+    evaluatorVersionId: selectedVersion?.versionId || evaluatorVersionId
+      || evaluator?.currentVersionId || '',
+    tab: 'definition',
+  });
 
   useEffect(() => {
     if (!open) setExpanded(false);
@@ -74,6 +98,7 @@ export const PushEvaluatorDetailsDrawer: React.FC<
 
   useEffect(() => {
     setSelectedVersion(null);
+    setActiveTab('instruction');
   }, [evaluatorCode]);
 
   useEffect(() => {
@@ -94,32 +119,25 @@ export const PushEvaluatorDetailsDrawer: React.FC<
       open={open}
       onOpenChange={nextOpen => { if (!nextOpen) void close(); }}
       title={(
-        <div className={styles.drawerTitle}>
-          <PushText
-            className={styles.peekTitle}
-            title={title}
-            weight="semibold"
-          >
-            {title}
-          </PushText>
-          {evaluator && (
-            <dl
-              className={styles.headerParameters}
-              aria-label="Параметры проверки"
-            >
-              <dt>Код</dt>
-              <dd>{evaluator.evaluatorCode}</dd>
-              <dt>Состояние</dt>
-              <dd>{pushEvaluatorLifecycleLabel(evaluator.lifecycleState)}</dd>
-              {selectedVersion && (
-                <>
-                  <dt>Версия</dt>
-                  <dd>v{selectedVersion.version}</dd>
-                </>
-              )}
-            </dl>
-          )}
-        </div>
+        <DetailsDrawerPeekHeader
+          title={title}
+          metadata={evaluator ? {
+            ariaLabel: 'Параметры проверки',
+            items: [
+              { id: 'code', label: 'Код', value: evaluator.evaluatorCode },
+              {
+                id: 'lifecycle',
+                label: 'Состояние',
+                value: pushEvaluatorLifecycleLabel(evaluator.lifecycleState),
+              },
+              ...(selectedVersion ? [{
+                id: 'version',
+                label: 'Версия',
+                value: `v${selectedVersion.version}`,
+              }] : []),
+            ],
+          } : undefined}
+        />
       )}
       ariaLabel={title}
       size="large"
@@ -128,29 +146,23 @@ export const PushEvaluatorDetailsDrawer: React.FC<
       suppressRestoreFocusRingOnEscape
       variant="peek"
       expanded={expanded}
-      drawerClassName={styles.drawerShell}
       headerActions={(
         <>
-          {previous && (
-            <PushButton
-              appearance="subtle"
-              icon={<ArrowUp />}
-              aria-label="Предыдущая проверка (K)"
-              title="Предыдущая проверка (K)"
-              disabled={previous.disabled}
-              onClick={previous.onClick}
-            />
+          {evaluator && (
+            <PushQualityNavigationLink
+              className={styles.pageLink}
+              href={detailHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Открыть страницу проверки"
+              title="Открыть страницу проверки"
+              onNavigate={onOpenPage ? () => onOpenPage(detailHref) : undefined}
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              <span className={styles.pageLinkLabel}>Открыть страницу</span>
+            </PushQualityNavigationLink>
           )}
-          {next && (
-            <PushButton
-              appearance="subtle"
-              icon={<ArrowDown />}
-              aria-label="Следующая проверка (J)"
-              title="Следующая проверка (J)"
-              disabled={next.disabled}
-              onClick={next.onClick}
-            />
-          )}
+          <TableItemNavigation previous={previous} next={next} />
           <PushButton
             appearance="subtle"
             icon={expanded
@@ -175,39 +187,50 @@ export const PushEvaluatorDetailsDrawer: React.FC<
         {loading && !evaluator && (
           <PushPageState kind="loading" title="Загружаем проверку…" />
         )}
-        {evaluator && canManageGlobalCatalog && (
-          <PushGlobalEvaluatorEditor
-            evaluatorCode={evaluator.evaluatorCode}
-            evaluatorVersionId={evaluatorVersionId}
-            onEvaluatorVersionChange={onEvaluatorVersionChange}
-            onSelectedVersionSummaryChange={setSelectedVersion}
-            onEvaluatorChanged={onEvaluatorChanged}
-            onDirtyChange={onDirtyChange}
+        {evaluator && (
+          <Tabs
+            id="push-evaluator-detail-sections"
+            className={styles.tabs}
+            ariaLabel="Разделы проверки"
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              {
+                id: 'instruction',
+                label: 'Инструкция',
+                panel: (
+                  <PushGlobalEvaluatorEditor
+                    evaluatorCode={evaluator.evaluatorCode}
+                    evaluatorVersionId={evaluatorVersionId}
+                    surface="drawer"
+                    readOnly={!canManageGlobalCatalog}
+                    readProjectId={projectId}
+                    onEvaluatorVersionChange={onEvaluatorVersionChange}
+                    onSelectedVersionSummaryChange={setSelectedVersion}
+                    onEvaluatorChanged={onEvaluatorChanged}
+                    onDirtyChange={onDirtyChange}
+                  />
+                ),
+              },
+              {
+                id: 'comments',
+                label: 'Комментарии',
+                panel: (
+                  <PushEvaluatorReviewComments
+                    projectId={projectId}
+                    evaluatorCode={evaluator.evaluatorCode}
+                    observedEvaluatorVersionId={
+                      selectedVersion?.versionId || evaluatorVersionId
+                    }
+                    canCreate={can(user, 'PUSH_QUALITY_ANNOTATE')}
+                    active={activeTab === 'comments'}
+                  />
+                ),
+              },
+            ]}
           />
         )}
-        {evaluator && !canManageGlobalCatalog && (
-          <section className={styles.readOnly}>
-            <h2>{evaluator.label}</h2>
-            <code>{evaluator.evaluatorCode}</code>
-            <p>{evaluator.description}</p>
-            <dl>
-              <div>
-                <dt>Группа</dt>
-                <dd>{pushMachineValueLabel(evaluator.familyCode)}</dd>
-              </div>
-              <div>
-                <dt>Состояние</dt>
-                <dd>{pushEvaluatorLifecycleLabel(evaluator.lifecycleState)}</dd>
-              </div>
-              <div><dt>Ревизия</dt><dd>{evaluator.definitionRevision}</dd></div>
-            </dl>
-            <PushFeedbackBanner intent="info" title="Только просмотр">
-              Редактирование глобального каталога доступно только
-              администратору. В профиле проекта можно выбрать точную версию,
-              группу оценки, вес, формулу и справочники.
-            </PushFeedbackBanner>
-          </section>
-        )}
+        {profileBindingContent}
         {!loading && evaluatorCode && !evaluator && (
           <PushPageState
             kind="error"

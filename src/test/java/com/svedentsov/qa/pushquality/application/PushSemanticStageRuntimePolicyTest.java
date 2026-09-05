@@ -23,7 +23,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -76,72 +78,174 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
-    void retriesCorrectableRuntimeSchemaAndValidatorFailuresTwice() {
+    void outputContractFailuresRetryTwiceAndGroundingOnce() {
         PushSemanticRetryPolicy policy = new PushSemanticRetryPolicy();
         PushSemanticStageAttempt initial = attempt(1).start(NOW);
 
-        var firstSchema = policy.decide(
-                initial,
-                FailureReason.SCHEMA_OUTPUT_INVALID,
-                false
-        );
-        var secondSchema = policy.decide(
-                attempt(2).start(NOW),
-                FailureReason.SCHEMA_OUTPUT_INVALID,
-                false
-        );
-        var thirdSchema = policy.decide(
-                attempt(3).start(NOW),
-                FailureReason.SCHEMA_OUTPUT_INVALID,
-                false
-        );
-        var inventedEvidence = policy.decide(
-                initial,
-                FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
-                false
-        );
-        var referenceOwnership = policy.decide(
-                initial,
-                FailureReason.REFERENCE_OWNERSHIP_VIOLATION,
-                false
-        );
-        var repeatedInventedEvidence = policy.decide(
-                attempt(2).start(NOW),
-                FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
-                false
-        );
-        var exhaustedInventedEvidence = policy.decide(
-                attempt(3).start(NOW),
-                FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
-                false
-        );
+        for (FailureReason reason : List.of(
+            FailureReason.SCHEMA_OUTPUT_INVALID,
+            FailureReason.MISSING_RESULT
+        )) {
+            var first = policy.decide(initial, reason, false);
+            assertThat(first.retry()).as(reason.name()).isTrue();
+            assertThat(first.nextAttemptNumber())
+                .as(reason.name())
+                .isEqualTo(2);
+            assertThat(first.failedAttemptStatus())
+                .as(reason.name())
+                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
 
-        assertThat(firstSchema.retry()).isTrue();
-        assertThat(firstSchema.nextAttemptNumber()).isEqualTo(2);
-        assertThat(firstSchema.backoff()).isBetween(
+            var second = policy.decide(
+                attempt(
+                    PushSemanticRetryPolicy
+                        .MAX_OUTPUT_CONTRACT_ATTEMPTS
+                ).start(NOW),
+                reason,
+                false
+            );
+            assertThat(second.retry()).as(reason.name()).isFalse();
+            assertThat(second.nextAttemptNumber())
+                .as(reason.name())
+                .isNull();
+            assertThat(second.failedAttemptStatus())
+                .as(reason.name())
+                .isEqualTo(AttemptStatus.INVALID_OUTPUT);
+        }
+        var groundingFirst = policy.decide(
+            initial,
+            FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
+            false
+        );
+        assertThat(groundingFirst.retry()).isTrue();
+        assertThat(groundingFirst.nextAttemptNumber()).isEqualTo(2);
+        assertThat(groundingFirst.failedAttemptStatus())
+            .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+
+        var groundingSecond = policy.decide(
+            attempt(2).start(NOW),
+            FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
+            false
+        );
+        assertThat(groundingSecond.retry()).isTrue();
+        assertThat(groundingSecond.nextAttemptNumber()).isEqualTo(3);
+        assertThat(groundingSecond.failedAttemptStatus())
+            .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+
+        var groundingThird = policy.decide(
+            attempt(PushSemanticRetryPolicy.MAX_GROUNDING_REPAIR_ATTEMPTS)
+                .start(NOW),
+            FailureReason.INVENTED_EVIDENCE_OR_LITERAL,
+            false
+        );
+        assertThat(groundingThird.retry()).isFalse();
+        assertThat(groundingThird.nextAttemptNumber()).isNull();
+        assertThat(groundingThird.failedAttemptStatus())
+            .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
+
+        var ownership = policy.decide(
+            initial,
+            FailureReason.REFERENCE_OWNERSHIP_VIOLATION,
+            false
+        );
+        assertThat(ownership.retry()).isFalse();
+        assertThat(ownership.nextAttemptNumber()).isNull();
+        assertThat(ownership.failedAttemptStatus())
+            .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
+
+        var transport = policy.decide(
+            initial,
+            FailureReason.TRANSPORT_UNAVAILABLE,
+            false
+        );
+        assertThat(transport.retry()).isTrue();
+        assertThat(transport.nextAttemptNumber()).isEqualTo(2);
+        assertThat(transport.backoff()).isBetween(
                 Duration.ofMillis(250),
                 Duration.ofMillis(350)
         );
-        assertThat(secondSchema.retry()).isTrue();
-        assertThat(secondSchema.nextAttemptNumber()).isEqualTo(3);
-        assertThat(secondSchema.failedAttemptStatus())
-                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
-        assertThat(thirdSchema.retry()).isFalse();
-        assertThat(thirdSchema.failedAttemptStatus())
-                .isEqualTo(AttemptStatus.INVALID_OUTPUT);
-        assertThat(inventedEvidence.retry()).isTrue();
-        assertThat(inventedEvidence.nextAttemptNumber()).isEqualTo(2);
-        assertThat(inventedEvidence.failedAttemptStatus())
-                .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
-        assertThat(referenceOwnership.retry()).isTrue();
-        assertThat(referenceOwnership.nextAttemptNumber()).isEqualTo(2);
-        assertThat(repeatedInventedEvidence.retry()).isTrue();
-        assertThat(repeatedInventedEvidence.nextAttemptNumber()).isEqualTo(3);
-        assertThat(repeatedInventedEvidence.failedAttemptStatus())
-                .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
-        assertThat(exhaustedInventedEvidence.retry()).isFalse();
-        assertThat(exhaustedInventedEvidence.failedAttemptStatus())
-                .isEqualTo(AttemptStatus.REJECTED_BY_VALIDATOR);
+        for (FailureReason reason : List.of(
+            FailureReason.TIMEOUT,
+            FailureReason.TRUNCATED_OUTPUT
+        )) {
+            assertThat(policy.decide(initial, reason, false).retry())
+                .as(reason.name())
+                .isTrue();
+        }
+
+        Set<FailureReason> retryableFailures = EnumSet.of(
+            FailureReason.TRANSPORT_UNAVAILABLE,
+            FailureReason.TIMEOUT,
+            FailureReason.OUT_OF_MEMORY,
+            FailureReason.CONTEXT_OVERFLOW,
+            FailureReason.TRUNCATED_OUTPUT,
+            FailureReason.SCHEMA_OUTPUT_INVALID,
+            FailureReason.MISSING_RESULT,
+            FailureReason.INVENTED_EVIDENCE_OR_LITERAL
+        );
+        for (FailureReason reason : FailureReason.values()) {
+            assertThat(PushSemanticRetryPolicy.mayRetry(reason))
+                .as(reason.name())
+                .isEqualTo(retryableFailures.contains(reason));
+        }
+        var unknown = policy.decide(
+            initial,
+            FailureReason.UNKNOWN_RUNTIME_FAILURE,
+            false
+        );
+        assertThat(unknown.retry()).isFalse();
+        assertThat(unknown.nextAttemptNumber()).isNull();
+        assertThat(unknown.failedAttemptStatus())
+            .isEqualTo(AttemptStatus.FAILED);
+
+        PushSemanticStageAttempt interrupted = initial.complete(
+            AttemptStatus.RETRYABLE_FAILURE,
+            null,
+            FailureReason.UNKNOWN_RUNTIME_FAILURE,
+            0,
+            0,
+            NOW.plusMillis(50)
+        );
+        PushSemanticStageAttempt ordinaryUnknown = initial.complete(
+            AttemptStatus.FAILED,
+            null,
+            FailureReason.UNKNOWN_RUNTIME_FAILURE,
+            0,
+            0,
+            NOW.plusMillis(50)
+        );
+        assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(
+            interrupted
+        )).isFalse();
+        assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(
+            ordinaryUnknown
+        )).isFalse();
+
+        PushSemanticStageAttempt retryableSchema = initial.complete(
+            AttemptStatus.RETRYABLE_FAILURE,
+            null,
+            FailureReason.SCHEMA_OUTPUT_INVALID,
+            10,
+            4,
+            NOW.plusMillis(50)
+        );
+        PushSemanticStageAttempt exhaustedSchema = attempt(
+            PushSemanticRetryPolicy.MAX_OUTPUT_CONTRACT_ATTEMPTS
+        )
+            .start(NOW)
+            .complete(
+                AttemptStatus.RETRYABLE_FAILURE,
+                null,
+                FailureReason.SCHEMA_OUTPUT_INVALID,
+                10,
+                4,
+                NOW.plusMillis(50)
+            );
+        assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(
+            retryableSchema
+        )).isTrue();
+        assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(
+            exhaustedSchema
+        )).isFalse();
     }
 
     @Test
@@ -370,8 +474,7 @@ class PushSemanticStageRuntimePolicyTest {
                         budgets,
                         new PushSemanticRetryPolicy(),
                         breaker,
-                        com.svedentsov.qa.pushquality.infrastructure
-                                .PushQualityOperationalMetrics.noop()
+                        PushQualityPortTestDoubles.metrics()
                 );
         CircuitKey key = new CircuitKey(hash(7), hash(8));
         PushSemanticStageAttempt queued = attempt(1);
@@ -487,11 +590,50 @@ class PushSemanticStageRuntimePolicyTest {
 
         assertThat(recovered).isNotNull();
         assertThat(recovered.status())
-                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+                .isEqualTo(AttemptStatus.FAILED);
         assertThat(recovered.failureReason())
                 .isEqualTo(FailureReason.UNKNOWN_RUNTIME_FAILURE);
         assertThat(recovered.completedAt()).isEqualTo(NOW.plusMillis(60));
         assertThat(port.value.get()).isEqualTo(recovered);
+        assertThat(coordinator.recoverInterrupted(recovered, 99, 88, NOW.plusSeconds(1)).block())
+            .isEqualTo(recovered);
+        assertThat(coordinator.recoverInterrupted(running, NOW.plusSeconds(2)).block()).isEqualTo(recovered);
+        assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(recovered)).isFalse();
+    }
+
+    @Test
+    void safetyCorrectionRejectsEveryLegacyUnknownAttemptUnderCurrentPolicy() {
+        assertThat(PushSemanticRetryPolicy.VERSION).isEqualTo("semantic-retry-v14");
+        for (int number = 1; number <= PushSemanticRetryPolicy.MAX_ATTEMPTS; number++) {
+            for (var status : List.of(AttemptStatus.FAILED, AttemptStatus.RETRYABLE_FAILURE)) {
+                var previous = attempt(number).start(NOW).complete(status, null, FailureReason.UNKNOWN_RUNTIME_FAILURE,
+                    12, 7, NOW.plusMillis(50));
+                assertThat(PushSemanticRetryPolicy.mayResumeDurableAttempt(previous)).isFalse();
+                InMemoryAttemptPort port = new InMemoryAttemptPort();
+                port.value.set(previous);
+                assertThat(coordinator(port, new PushSemanticCircuitBreaker())
+                    .recoverInterrupted(previous, 0, 0, NOW.plusSeconds(1)).block()).isEqualTo(previous);
+                assertThat(port.value.get().inputTokens()).isEqualTo(12);
+                assertThat(port.value.get().outputTokens()).isEqualTo(7);
+            }
+        }
+    }
+
+    @Test
+    void interruptedRecoveryDoesNotReclassifyKnownTerminalOutcomesOrLoseUsage() {
+        var running = attempt(1).start(NOW);
+        var outcomes = List.of(
+            running.complete(AttemptStatus.COMPLETED, hash(9), null, 12, 7, NOW.plusMillis(10)),
+            running.complete(AttemptStatus.ABSTAINED, hash(9), FailureReason.MODEL_ABSTAINED, 12, 7, NOW.plusMillis(10)),
+            running.complete(AttemptStatus.RETRYABLE_FAILURE, null, FailureReason.TIMEOUT, 12, 7, NOW.plusMillis(10)),
+            running.complete(AttemptStatus.REJECTED_BY_VALIDATOR, null, FailureReason.SECURITY_VIOLATION, 12, 7, NOW.plusMillis(10)));
+        for (var stored : outcomes) {
+            InMemoryAttemptPort port = new InMemoryAttemptPort();
+            port.value.set(stored);
+            assertThat(coordinator(port, new PushSemanticCircuitBreaker())
+                .recoverInterrupted(running, 0, 0, NOW.plusSeconds(1)).block()).isEqualTo(stored);
+            assertThat(port.value.get()).isEqualTo(stored);
+        }
     }
 
     @Test
@@ -521,6 +663,75 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
+    void completedRecoveryReplaysExactOutcomeWithoutChangingTimestampOrUsage() {
+        var port = new InMemoryAttemptPort();
+        var coordinator = coordinator(port, new PushSemanticCircuitBreaker());
+        var running = attempt(1).start(NOW.plusMillis(10));
+        port.value.set(running);
+        var completed = coordinator.recoverCompleted(running, hash(9), 12, 7, NOW.plusMillis(60)).block();
+
+        assertThat(coordinator.recoverCompleted(running, hash(9), 12, 7, NOW.plusSeconds(2)).block())
+            .isEqualTo(completed);
+        assertThat(coordinator.recoverCompleted(completed, hash(9), 12, 7, NOW.plusSeconds(3)).block())
+            .isEqualTo(completed);
+        assertThat(port.value.get()).isEqualTo(completed);
+    }
+
+    @Test
+    void completedRecoveryRejectsConflictingOutputUsageAndKnownTerminalOutcomes() {
+        var port = new InMemoryAttemptPort();
+        var coordinator = coordinator(port, new PushSemanticCircuitBreaker());
+        var running = attempt(1).start(NOW.plusMillis(10));
+        var completed = running.complete(AttemptStatus.COMPLETED, hash(9), null, 12, 7, NOW.plusMillis(60));
+        port.value.set(completed);
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(8), 12, 7, NOW.plusSeconds(2)).block())
+            .hasMessageContaining("outcome mismatch");
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), 13, 7, NOW.plusSeconds(2)).block())
+            .hasMessageContaining("outcome mismatch");
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), 12, 8, NOW.plusSeconds(2)).block())
+            .hasMessageContaining("outcome mismatch");
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), NOW.plusSeconds(2)).block())
+            .hasMessageContaining("outcome mismatch");
+        assertThat(port.value.get()).isEqualTo(completed);
+        var failed = running.complete(AttemptStatus.FAILED, null, FailureReason.UNKNOWN_RUNTIME_FAILURE,
+            12, 7, NOW.plusMillis(60));
+        port.value.set(failed);
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), 12, 7, NOW.plusSeconds(2)).block())
+            .hasMessageContaining("outcome mismatch");
+        assertThat(port.value.get()).isEqualTo(failed);
+    }
+
+    @Test
+    void completedRecoveryRejectsMissingOrMismatchedImmutableIdentity() {
+        var port = new InMemoryAttemptPort();
+        var coordinator = coordinator(port, new PushSemanticCircuitBreaker());
+        var running = attempt(1).start(NOW.plusMillis(10));
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), NOW.plusSeconds(2)).block())
+            .hasMessageContaining("identity mismatch");
+        var other = new PushSemanticStageAttempt(running.attemptId(), running.semanticBatchId(),
+            running.semanticExecutionId(), running.rowEvaluationId(), running.taskType(), running.candidateRef(),
+            running.evaluatorVersionId(), running.attemptNumber(), running.status(), hash(99),
+            running.promptVersion(), running.rubricVersion(), running.outputSchemaVersion(), running.inputFingerprint(),
+            running.outputFingerprint(), running.failureReason(), running.inputTokens(), running.outputTokens(),
+            running.latencyMillis(), running.startedAt(), running.completedAt());
+        port.value.set(other);
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), NOW.plusSeconds(2)).block())
+            .hasMessageContaining("identity mismatch");
+        assertThat(port.value.get()).isEqualTo(other);
+    }
+
+    @Test
+    void completedRecoveryPropagatesWriteFailureWithoutInventingCompletion() {
+        var port = new InMemoryAttemptPort(false, true);
+        var coordinator = coordinator(port, new PushSemanticCircuitBreaker());
+        var running = attempt(1).start(NOW.plusMillis(10));
+        port.value.set(running);
+        assertThatThrownBy(() -> coordinator.recoverCompleted(running, hash(9), NOW.plusSeconds(2)).block())
+            .hasMessageContaining("terminal write failed");
+        assertThat(port.value.get()).isEqualTo(running);
+    }
+
+    @Test
     void coordinatorTerminalizesRejectedDurableReservation() {
         InMemoryAttemptPort port = new InMemoryAttemptPort();
         PushSemanticStageRuntimeCoordinator coordinator =
@@ -532,8 +743,7 @@ class PushSemanticStageRuntimePolicyTest {
                         ),
                         new PushSemanticRetryPolicy(),
                         new PushSemanticCircuitBreaker(),
-                        com.svedentsov.qa.pushquality.infrastructure
-                                .PushQualityOperationalMetrics.noop()
+                        PushQualityPortTestDoubles.metrics()
                 );
         PushSemanticStageAttempt queued = attempt(1);
 
@@ -574,6 +784,124 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
+    void coordinatorPersistsTypedProjectBudgetRejection() {
+        for (var rejection : List.of(
+                SemanticBudgetLedgerPort.BudgetRejection.PROJECT_CALL_BUDGET_EXHAUSTED,
+                SemanticBudgetLedgerPort.BudgetRejection.PROJECT_TOKEN_BUDGET_EXHAUSTED
+        )) {
+            InMemoryAttemptPort port = new InMemoryAttemptPort();
+            PushSemanticStageRuntimeCoordinator coordinator =
+                    new PushSemanticStageRuntimeCoordinator(
+                            port,
+                            rejectingBudget(rejection),
+                            new PushSemanticRetryPolicy(),
+                            new PushSemanticCircuitBreaker(),
+                            PushQualityPortTestDoubles.metrics()
+                    );
+            PushSemanticStageAttempt queued = attempt(1);
+            var decision = coordinator.queueAndStart(
+                    queued,
+                    reservation(queued),
+                    new CircuitKey(hash(7), hash(8)),
+                    NOW.plusMillis(10)
+            ).block();
+
+            assertThat(decision).isNotNull();
+            assertThat(decision.disposition()).isEqualTo(
+                    PushSemanticStageRuntimeCoordinator.StartDisposition.UNAVAILABLE
+            );
+            assertThat(decision.terminalOrReplay().failureReason().name())
+                    .isEqualTo(rejection.name());
+            assertThat(port.value.get().failureReason().name())
+                    .isEqualTo(rejection.name());
+        }
+    }
+
+    @Test
+    void startAdmissionUsesTheSameCallThenTokenOrderAsTheLedger() {
+        var limits = new PushProjectSemanticBudgetPort.Limits(10, 100, 0, 0);
+        var policy = new PushProjectSemanticBudgetPort.Policy(1, limits, NOW);
+        var callExhausted = new PushProjectSemanticBudgetPort.Snapshot(
+                PushProjectSemanticBudgetPort.Snapshot.VERSION,
+                UUID.randomUUID(),
+                NOW,
+                NOW.plusSeconds(60),
+                NOW,
+                policy,
+                new PushProjectSemanticBudgetPort.Counters(10, 0, 0, 0, 0, 0),
+                new PushProjectSemanticBudgetPort.Counters(0, 0, 0, 0, 0, 0),
+                List.of()
+        );
+        assertThat(callExhausted.startAdmission().rejection())
+                .isEqualTo(PushProjectSemanticBudgetPort.StartRejection.PROJECT_CALL_BUDGET_EXHAUSTED);
+
+        var tokenExhausted = new PushProjectSemanticBudgetPort.Snapshot(
+                PushProjectSemanticBudgetPort.Snapshot.VERSION,
+                UUID.randomUUID(),
+                NOW,
+                NOW.plusSeconds(60),
+                NOW,
+                policy,
+                new PushProjectSemanticBudgetPort.Counters(1, 0, 0, 0, 0, 100),
+                new PushProjectSemanticBudgetPort.Counters(0, 0, 0, 0, 0, 0),
+                List.of()
+        );
+        assertThat(tokenExhausted.startAdmission().rejection())
+                .isEqualTo(PushProjectSemanticBudgetPort.StartRejection.PROJECT_TOKEN_BUDGET_EXHAUSTED);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void coordinatorTerminalizesReservationErrorBeforePropagatingItWithoutUsageOrPermit(boolean synchronous) {
+        var port = new InMemoryAttemptPort();
+        var breaker = new PushSemanticCircuitBreaker();
+        var budgets = org.mockito.Mockito.mock(SemanticBudgetLedgerPort.class);
+        var failure = new IllegalStateException("semantic budget profile schema is unsupported");
+        var queued = attempt(1);
+        var command = reservation(queued);
+        if (synchronous) {
+            org.mockito.Mockito.when(budgets.reserve(command)).thenThrow(failure);
+        } else {
+            org.mockito.Mockito.when(budgets.reserve(command)).thenReturn(Mono.error(failure));
+        }
+        var coordinator = new PushSemanticStageRuntimeCoordinator(port, budgets,
+            new PushSemanticRetryPolicy(), breaker, PushQualityPortTestDoubles.metrics());
+
+        assertThatThrownBy(() -> coordinator.queueAndStart(queued, command,
+            new CircuitKey(hash(7), hash(8)), NOW.plusMillis(10)).block()).isSameAs(failure);
+
+        assertThat(port.value.get().status()).isEqualTo(AttemptStatus.FAILED);
+        assertThat(port.value.get().failureReason()).isEqualTo(FailureReason.UNKNOWN_RUNTIME_FAILURE);
+        assertThat(port.value.get().inputTokens()).isZero();
+        assertThat(port.value.get().outputTokens()).isZero();
+        assertThat(port.value.get().outputFingerprint()).isNull();
+        assertThat(breaker.activePermitCount()).isZero();
+        org.mockito.Mockito.verify(budgets).reserve(command);
+        org.mockito.Mockito.verifyNoMoreInteractions(budgets);
+    }
+
+    @Test
+    void reservationErrorDoesNotPretendTerminalPersistenceSucceeded() {
+        var port = new InMemoryAttemptPort(false, true);
+        var breaker = new PushSemanticCircuitBreaker();
+        var budgets = org.mockito.Mockito.mock(SemanticBudgetLedgerPort.class);
+        var queued = attempt(1);
+        var command = reservation(queued);
+        org.mockito.Mockito.when(budgets.reserve(command))
+            .thenReturn(Mono.error(new IllegalStateException("budget admission failed")));
+        var coordinator = new PushSemanticStageRuntimeCoordinator(port, budgets,
+            new PushSemanticRetryPolicy(), breaker, PushQualityPortTestDoubles.metrics());
+
+        assertThatThrownBy(() -> coordinator.queueAndStart(queued, command,
+            new CircuitKey(hash(7), hash(8)), NOW.plusMillis(10)).block())
+            .hasMessageContaining("terminal write failed");
+        assertThat(port.value.get().status()).isEqualTo(AttemptStatus.RUNNING);
+        assertThat(breaker.activePermitCount()).isZero();
+        org.mockito.Mockito.verify(budgets).reserve(command);
+        org.mockito.Mockito.verifyNoMoreInteractions(budgets);
+    }
+
+    @Test
     void coordinatorDoesNotAcquirePermitWhenMarkRunningFails() {
         InMemoryAttemptPort port = new InMemoryAttemptPort(true, false);
         PushSemanticCircuitBreaker breaker =
@@ -593,6 +921,24 @@ class PushSemanticStageRuntimePolicyTest {
 
         assertThat(breaker.activePermitCount()).isZero();
         assertThat(port.value.get().status()).isEqualTo(AttemptStatus.QUEUED);
+    }
+
+    @Test
+    void cancelledDiagnosticTerminalizesQueueWithoutPermitOrBudgetExhaustionMetric() {
+        var port = new InMemoryAttemptPort();
+        var breaker = new PushSemanticCircuitBreaker();
+        var metrics = org.mockito.Mockito.mock(PushQualityMetricsPort.class);
+        var coordinator = new PushSemanticStageRuntimeCoordinator(port,
+            rejectingBudget(SemanticBudgetLedgerPort.BudgetRejection.EXECUTION_CANCELLED),
+            new PushSemanticRetryPolicy(), breaker, metrics);
+        var queued = attempt(1);
+        var decision = coordinator.queueAndStart(queued,reservation(queued),new CircuitKey(hash(7),hash(8)),NOW.plusMillis(10)).block();
+        assertThat(decision.disposition()).isEqualTo(PushSemanticStageRuntimeCoordinator.StartDisposition.UNAVAILABLE);
+        assertThat(decision.terminalOrReplay().status()).isEqualTo(AttemptStatus.FAILED);
+        assertThat(decision.terminalOrReplay().failureReason()).isEqualTo(FailureReason.CANCELLED);
+        assertThat(port.value.get()).isEqualTo(decision.terminalOrReplay());
+        assertThat(breaker.activePermitCount()).isZero();
+        org.mockito.Mockito.verifyNoInteractions(metrics);
     }
 
     @Test
@@ -641,8 +987,7 @@ class PushSemanticStageRuntimePolicyTest {
                 acceptingBudget(),
                 new PushSemanticRetryPolicy(),
                 breaker,
-                com.svedentsov.qa.pushquality.infrastructure
-                        .PushQualityOperationalMetrics.noop()
+                PushQualityPortTestDoubles.metrics()
         );
     }
 
@@ -714,7 +1059,8 @@ class PushSemanticStageRuntimePolicyTest {
                 "gpt-oss-20b-local-v1",
                 hash(4),
                 PushSemanticBatchSanitizer.VERSION,
-                "content-only-v1"
+                "content-only-v1",
+                null
         );
     }
 

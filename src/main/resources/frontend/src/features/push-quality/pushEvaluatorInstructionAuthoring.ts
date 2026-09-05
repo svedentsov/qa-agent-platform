@@ -1,4 +1,7 @@
-import type { PushGlobalEvaluatorContentV1 } from './pushGlobalEvaluatorApi';
+import type {
+  PushGlobalEvaluatorContentV1,
+  PushGlobalEvaluatorExampleV1,
+} from './pushGlobalEvaluatorApi';
 
 export type PushEvaluatorProjectReferenceType = NonNullable<
   PushGlobalEvaluatorContentV1['requiredReferenceTypes']
@@ -281,6 +284,280 @@ export const insertEvaluatorReference = (
   };
 };
 
+type NumericExampleKind = Extract<
+  PushGlobalEvaluatorExampleV1['kind'],
+  'GOOD' | 'BAD' | 'BOUNDARY'
+>;
+
+type ParsedExampleReason = {
+  kind: NumericExampleKind;
+  title: string;
+  description: string;
+  expectedScore: number;
+  expectedReason: string;
+};
+
+const EXAMPLE_TABLE_HEADERS: ReadonlyArray<readonly string[]> = [
+  [
+    'Тип',
+    'Входные данные',
+    'Ожидаемая оценка',
+    'Обоснование',
+    'Подтверждающие фрагменты',
+  ],
+  ['Тип', 'Вход', 'Ожидаемый score', 'Обоснование', 'Evidence'],
+];
+
+const EXAMPLE_SECTION_NAMES = new Set([
+  'Примеры инструкции',
+  'Примеры',
+]);
+
+const EXAMPLE_KIND_BY_LABEL: Readonly<Record<string, NumericExampleKind>> = {
+  GOOD: 'GOOD',
+  BAD: 'BAD',
+  BOUNDARY: 'BOUNDARY',
+  Корректный: 'GOOD',
+  'С нарушением': 'BAD',
+  Пограничный: 'BOUNDARY',
+};
+
+const EXAMPLE_TABLE_AMBIGUITY_ERROR = 'Нельзя однозначно выбрать раздел с таблицей примеров инструкции.';
+const EXAMPLE_TABLE_MATCH_ERROR = 'Строку таблицы примеров нельзя однозначно сопоставить со структурированным примером.';
+
+const headingParts = (line: string): { level: number; name: string } | null => {
+  const match = line.match(/^(#{1,6})[ \t]+(.+?)\s*$/u);
+  if (!match) return null;
+  return {
+    level: match[1].length,
+    name: match[2].replace(/\s+#+\s*$/u, '').trim(),
+  };
+};
+
+const unwrapInlineCode = (value: string): string => {
+  const trimmed = value.trim();
+  const match = trimmed.match(/^`([^`]+)`$/u);
+  return match ? match[1].trim() : trimmed;
+};
+
+/**
+ * Splits one Markdown table row without treating pipes inside inline code or
+ * escaped pipes as column boundaries. The table editor emits the same form
+ * through its Lexical Markdown transformer.
+ */
+const splitMarkdownTableRow = (line: string): string[] | null => {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return null;
+
+  const body = trimmed.slice(1, -1);
+  const cells: string[] = [];
+  let current = '';
+  let codeRunLength = 0;
+
+  for (let index = 0; index < body.length; index += 1) {
+    const character = body[index];
+
+    if (character === '`') {
+      let runLength = 1;
+      while (body[index + runLength] === '`') runLength += 1;
+      if (codeRunLength === 0) {
+        codeRunLength = runLength;
+      } else if (codeRunLength === runLength) {
+        codeRunLength = 0;
+      }
+      current += body.slice(index, index + runLength);
+      index += runLength - 1;
+      continue;
+    }
+
+    if (character === '\\' && codeRunLength === 0) {
+      const next = body[index + 1];
+      if (next === '|' || next === '\\' || next === '`') {
+        current += next;
+        index += 1;
+        continue;
+      }
+    }
+
+    if (character === '|' && codeRunLength === 0) {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+
+    current += character;
+  }
+
+  if (codeRunLength !== 0) return null;
+  cells.push(current.trim());
+  return cells;
+};
+
+const isExampleTableHeader = (cells: readonly string[]): boolean => {
+  const normalized = cells.map(unwrapInlineCode);
+  return EXAMPLE_TABLE_HEADERS.some(expected => (
+    expected.length === normalized.length
+      && expected.every((value, index) => value === normalized[index])
+  ));
+};
+
+const isTableDivider = (cells: readonly string[]): boolean => (
+  cells.length === 5
+    && cells.every(cell => /^:?-{3,}:?$/u.test(cell.trim()))
+);
+
+// Only Markdown cell padding is removed. Quotes are data and stay exact.
+const canonicalTableValue = (value: string): string => value.trim();
+
+const parseExampleInput = (
+  value: string,
+): { title: string; description: string } | null => {
+  const fields = value
+    .replace(/\r\n?/gu, '\n')
+    .split(/<br\s*\/?>|\n|\\n/giu)
+    .map(field => field.trim())
+    .filter(Boolean);
+  if (fields.length !== 2) return null;
+
+  const parsed = new Map<string, string>();
+  for (const field of fields) {
+    const match = field.match(
+      /^(?:`(title|description)`|(title|description))\s*:\s*(.*)$/iu,
+    );
+    if (!match) return null;
+    const name = (match[1] ?? match[2]).toLowerCase();
+    if (parsed.has(name)) return null;
+    const fieldValue = canonicalTableValue(match[3]);
+    if (!fieldValue) return null;
+    parsed.set(name, fieldValue);
+  }
+
+  const title = parsed.get('title');
+  const description = parsed.get('description');
+  return title !== undefined && description !== undefined
+    ? { title, description }
+    : null;
+};
+
+const parseExampleTableRow = (
+  cells: readonly string[],
+): ParsedExampleReason | null => {
+  if (cells.length !== 5) return null;
+  const kind = EXAMPLE_KIND_BY_LABEL[unwrapInlineCode(cells[0])];
+  if (!kind) return null;
+  const input = parseExampleInput(cells[1]);
+  if (!input) return null;
+
+  const expectedScore = Number(cells[2].trim());
+  if (!Number.isFinite(expectedScore) || expectedScore < 0 || expectedScore > 1) {
+    return null;
+  }
+
+  const expectedReason = cells[3].trim();
+  if (!expectedReason || expectedReason === '—' || expectedReason === '-') {
+    return null;
+  }
+
+  return {
+    ...input,
+    kind,
+    expectedScore,
+    expectedReason,
+  };
+};
+
+const exampleSection = (
+  markdown: string,
+): { lines: string[]; ambiguous: boolean } | null => {
+  const lines = markdown.replace(/\r\n?/gu, '\n').split('\n');
+  const starts = lines.flatMap((line, index) => {
+    const heading = headingParts(line);
+    return heading && EXAMPLE_SECTION_NAMES.has(heading.name)
+      ? [{ index, ...heading }]
+      : [];
+  });
+  if (starts.length === 0) return null;
+  if (starts.length > 1) return { lines: [], ambiguous: true };
+
+  const start = starts[0];
+  const end = lines.findIndex((line, index) => {
+    if (index <= start.index) return false;
+    const heading = headingParts(line);
+    return heading !== null && heading.level <= start.level;
+  });
+  return {
+    lines: lines.slice(start.index + 1, end < 0 ? lines.length : end),
+    ambiguous: false,
+  };
+};
+
+const parseExampleReasonTable = (
+  markdown: string,
+): ParsedExampleReason[] | null => {
+  const section = exampleSection(markdown);
+  if (!section) return null;
+  if (section.ambiguous) throw new Error(EXAMPLE_TABLE_AMBIGUITY_ERROR);
+
+  const candidates: ParsedExampleReason[][] = [];
+  for (let index = 0; index < section.lines.length; index += 1) {
+    const header = splitMarkdownTableRow(section.lines[index]);
+    if (!header || !isExampleTableHeader(header)) continue;
+
+    const divider = splitMarkdownTableRow(section.lines[index + 1] ?? '');
+    if (!divider || !isTableDivider(divider)) continue;
+
+    const rows: ParsedExampleReason[] = [];
+    let rowIndex = index + 2;
+    for (; rowIndex < section.lines.length; rowIndex += 1) {
+      const row = splitMarkdownTableRow(section.lines[rowIndex]);
+      if (!row) break;
+      const parsed = parseExampleTableRow(row);
+      if (parsed) rows.push(parsed);
+    }
+    candidates.push(rows);
+    index = rowIndex - 1;
+  }
+
+  return candidates.flat();
+};
+
+export const syncEvaluatorExampleReasonsFromInstruction = (
+  examples: readonly PushGlobalEvaluatorExampleV1[],
+  markdown: string,
+): PushGlobalEvaluatorExampleV1[] => {
+  if (!examples.some(example => (
+    (example.kind === 'GOOD' || example.kind === 'BAD' || example.kind === 'BOUNDARY')
+      && example.expectedScore !== null
+  ))) return [...examples];
+
+  const rows = parseExampleReasonTable(markdown);
+  if (!rows || rows.length === 0) return [...examples];
+
+  const matched = new Map<number, string>();
+  for (const row of rows) {
+    const matches = examples.flatMap((example, index) => (
+      example.kind === row.kind
+        && example.title === row.title
+        && example.description === row.description
+        && example.expectedScore === row.expectedScore
+        ? [index]
+        : []
+    ));
+    if (matches.length === 0) continue;
+    if (matches.length !== 1 || matched.has(matches[0])) {
+      throw new Error(EXAMPLE_TABLE_MATCH_ERROR);
+    }
+    matched.set(matches[0], row.expectedReason);
+  }
+
+  return examples.map((example, index) => {
+    const expectedReason = matched.get(index);
+    return expectedReason === undefined
+      ? example
+      : { ...example, expectedReason };
+  });
+};
+
 /**
  * Converts the legacy prompt renderer's visual bullets and example continuations
  * into regular Markdown without changing any decision-bearing wording.
@@ -306,12 +583,18 @@ export const normalizeEvaluatorInstructionMarkdown = (
 
 export const instructionFromEvaluatorContent = (
   content: PushGlobalEvaluatorContentV1,
-  compiledPrompt: string,
 ): string => {
   const configuration = content.rendererConfiguration;
   if (configuration?.promptTemplate.trim()
     === SIMPLE_EVALUATOR_PROMPT_TEMPLATE) {
     return configuration.additionalInstructions ?? content.objective;
   }
-  return compiledPrompt || content.objective;
+  if (configuration?.additionalInstructions?.trim()) {
+    return configuration.additionalInstructions;
+  }
+  if (configuration?.promptTemplate.trim()
+    && !configuration.promptTemplate.includes('{{')) {
+    return configuration.promptTemplate;
+  }
+  return content.objective;
 };

@@ -6,6 +6,8 @@ import com.svedentsov.qa.pushquality.application
     .PushEvaluatorPromptLineageCompiler.ResolvedEvaluatorMaterial;
 import com.svedentsov.qa.pushquality.application
     .PushEvaluatorPromptLineageCompiler.SharedPromptMaterial;
+import com.svedentsov.qa.pushquality.application
+    .PushSemanticResolvedInferenceManifest.Manifest;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
     .Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -63,14 +65,11 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
         @Value("${app.pushquality.shared-configurable-evaluator-calls.enabled:false}")
         boolean enabled
     ) {
-        this.promptLineage = enabled
-            ? Objects.requireNonNull(promptLineage, "promptLineage")
-            : promptLineage;
+        this.promptLineage = Objects.requireNonNull(
+            promptLineage,
+            "promptLineage"
+        );
         this.enabled = enabled;
-    }
-
-    static PushConfigurableEvaluatorSharedCallPlanner disabled() {
-        return new PushConfigurableEvaluatorSharedCallPlanner(null, false);
     }
 
     public Mono<SharedCallPlan> plan(
@@ -84,9 +83,22 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
         List<ConfigurableEvaluatorTaskInput> calls = List.copyOf(
             Objects.requireNonNull(independentCalls, "independentCalls")
         );
-        SharedCallPlan independent = SharedCallPlan.independent(calls);
-        if (!enabled || calls.size() < 2) {
-            return Mono.just(independent);
+        if (calls.isEmpty()) {
+            return Mono.just(new SharedCallPlan(
+                List.of(),
+                List.of(),
+                Map.of()
+            ));
+        }
+        PushEvaluatorExecutionMaterial savedVersion = evaluation.savedVersionMaterial();
+        if (savedVersion != null) {
+            // A standalone debug command never falls back to generic model
+            // defaults or a made-up publication when its exact material fails.
+            return promptLineage.resolveMaterials(evaluation.projectId(), savedVersion, calls)
+                .map(materials -> resolvedIndependent(
+                    materials,
+                    frozenInference(evaluation, materials)
+                ));
         }
         Publication publication = evaluation.evaluatorPublication();
         if (publication == null
@@ -94,36 +106,136 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
             || !publication.executionPlanDigest().equals(
                 evaluation.executionPlan().digest()
             )) {
-            return Mono.just(independent);
+            return Mono.error(new IllegalArgumentException(
+                "Exact evaluator publication material is unavailable"
+            ));
         }
         return promptLineage.resolveEvaluatorMaterials(
                 evaluation.projectId(),
                 publication,
                 calls
             )
-            .map(this::groupCompatible)
-            // Absence or ambiguity is safe only before a shared batch exists.
-            .onErrorReturn(independent);
+            .map(resolved -> {
+                Map<String, Manifest> frozen = java.util.Optional.ofNullable(
+                    evaluation.frozenInferenceManifests()
+                ).orElse(Map.of());
+                return enabled && calls.size() >= 2
+                    ? groupCompatible(resolved, frozen)
+                    : resolvedIndependent(resolved, frozen);
+            });
+    }
+
+    private static SharedCallPlan resolvedIndependent(
+        List<ResolvedEvaluatorMaterial> materials,
+        Map<String, Manifest> frozenInference
+    ) {
+        List<ConfigurableEvaluatorTaskInput> calls = materials.stream()
+            .map(ResolvedEvaluatorMaterial::input).toList();
+        Map<String, Manifest> inference = validateFrozenInference(
+            materials,
+            frozenInference
+        );
+        return new SharedCallPlan(calls, calls, inference);
+    }
+
+    private static Map<String, Manifest> validateFrozenInference(
+        List<ResolvedEvaluatorMaterial> materials,
+        Map<String, Manifest> frozenInference
+    ) {
+        Map<String, Manifest> frozen = Map.copyOf(frozenInference);
+        if (!frozen.keySet().containsAll(materials.stream()
+            .map(material -> material.input().evaluatorVersion())
+            .collect(java.util.stream.Collectors.toSet()))) {
+            throw new IllegalArgumentException(
+                "Frozen evaluator inference does not cover exact material"
+            );
+        }
+        Map<String, Manifest> inference = new LinkedHashMap<>();
+        for (ResolvedEvaluatorMaterial material : materials) {
+            Manifest manifest = frozen.get(
+                material.input().evaluatorVersion()
+            );
+            int expectedOutput = PushSemanticTaskRuntimePolicy.outputTokens(
+                material.input().taskType(),
+                material.instruction().modelConfiguration()
+            );
+            if (manifest == null
+                || manifest.taskType() != material.input().taskType()
+                || manifest.maxOutputTokens() != expectedOutput) {
+                throw new IllegalArgumentException(
+                    "Frozen evaluator inference changed execution limits"
+                );
+            }
+            inference.put(material.input().evaluatorVersion(), manifest);
+        }
+        // The command already verifies full publication coverage. Applicability
+        // may remove calls for this row, but must never re-resolve their settings.
+        return Map.copyOf(inference);
+    }
+
+    private static Map<String, Manifest> frozenInference(
+        EvaluationCommand evaluation,
+        List<ResolvedEvaluatorMaterial> materials
+    ) {
+        var versions = evaluation.taskVersions().get(
+            com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+                .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        Manifest frozen = versions == null
+            ? null : versions.resolvedInferenceManifest();
+        if (frozen == null) {
+            throw new IllegalArgumentException(
+                "Frozen evaluator inference is unavailable for saved version"
+            );
+        }
+        if (materials.size() != 1
+            || frozen.taskType() != com.svedentsov.qa.pushquality.domain
+                .PushSemanticRubricContracts.SemanticTaskType
+                .CONFIGURABLE_EVALUATOR_EXECUTE) {
+            throw new IllegalArgumentException(
+                "One frozen evaluator inference requires one saved version"
+            );
+        }
+        ResolvedEvaluatorMaterial material = materials.getFirst();
+        int expectedOutput = PushSemanticTaskRuntimePolicy.outputTokens(
+            material.input().taskType(),
+            material.instruction().modelConfiguration()
+        );
+        if (frozen.maxOutputTokens() != expectedOutput) {
+            throw new IllegalArgumentException(
+                "Frozen evaluator inference output limit changed"
+            );
+        }
+        return Map.of(material.input().evaluatorVersion(), frozen);
     }
 
     private SharedCallPlan groupCompatible(
-        List<ResolvedEvaluatorMaterial> resolved
+        List<ResolvedEvaluatorMaterial> resolved,
+        Map<String, Manifest> frozenInference
     ) {
         List<ResolvedEvaluatorMaterial> materials = List.copyOf(resolved)
             .stream()
             .sorted(Comparator.comparing(value -> value.input().items()
-                .getFirst().ruleCode().name()))
+            .getFirst().ruleCode().name()))
             .toList();
+        Map<String, Manifest> exactInference = validateFrozenInference(
+            materials,
+            frozenInference
+        );
         Map<CompatibilityKey, List<ResolvedEvaluatorMaterial>> groups =
             new LinkedHashMap<>();
         for (ResolvedEvaluatorMaterial material : materials) {
             groups.computeIfAbsent(
-                CompatibilityKey.from(material),
+                CompatibilityKey.from(
+                    material,
+                    exactInference.get(material.input().evaluatorVersion())
+                ),
                 ignored -> new ArrayList<>()
             ).add(material);
         }
 
         List<ConfigurableEvaluatorTaskInput> planned = new ArrayList<>();
+        Map<String, Manifest> inference = new LinkedHashMap<>();
         for (List<ResolvedEvaluatorMaterial> group : groups.values()) {
             for (int start = 0; start < group.size();
                  start += MAX_EVALUATORS_PER_SHARED_CALL) {
@@ -134,16 +246,26 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
                 List<ResolvedEvaluatorMaterial> chunk = List.copyOf(
                     group.subList(start, end)
                 );
-                planned.add(chunk.size() == 1
+                ConfigurableEvaluatorTaskInput call = chunk.size() == 1
                     ? chunk.getFirst().input()
-                    : sharedInput(chunk));
+                    : sharedInput(chunk);
+                planned.add(call);
+                // Compatibility includes the exact model configuration. One
+                // physical shared request has one limit, not N member limits.
+                inference.put(
+                    call.evaluatorVersion(),
+                    exactInference.get(
+                        chunk.getFirst().input().evaluatorVersion()
+                    )
+                );
             }
         }
         return new SharedCallPlan(
             planned,
             materials.stream()
                 .map(ResolvedEvaluatorMaterial::input)
-                .toList()
+                .toList(),
+            inference
         );
     }
 
@@ -174,11 +296,13 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
         EvaluatorRuleGroup evaluatorGroup,
         boolean numericOutput,
         String promptSelectionDigest,
-        List<EvaluatorReferenceMaterial> referenceSelection
+        List<EvaluatorReferenceMaterial> referenceSelection,
+        Manifest inference
     ) {
 
         private static CompatibilityKey from(
-            ResolvedEvaluatorMaterial material
+            ResolvedEvaluatorMaterial material,
+            Manifest inference
         ) {
             ConfigurableEvaluatorTaskInput input = material.input();
             return new CompatibilityKey(
@@ -189,7 +313,8 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
                 input.evaluatorGroup(),
                 input.runtimeConfiguration().output().numeric(),
                 input.promptSelectionDigest(),
-                input.items().getFirst().referenceMaterials()
+                input.items().getFirst().referenceMaterials(),
+                Objects.requireNonNull(inference, "inference")
             );
         }
 
@@ -203,7 +328,8 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
      */
     public record SharedCallPlan(
         List<ConfigurableEvaluatorTaskInput> calls,
-        List<ConfigurableEvaluatorTaskInput> sourceCalls
+        List<ConfigurableEvaluatorTaskInput> sourceCalls,
+        Map<String, Manifest> resolvedInference
     ) {
 
         public SharedCallPlan {
@@ -212,6 +338,20 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
                 sourceCalls,
                 "sourceCalls"
             ));
+            resolvedInference = Map.copyOf(Objects.requireNonNull(
+                resolvedInference, "resolvedInference"
+            ));
+            if (!resolvedInference.keySet().equals(calls.stream()
+                    .map(ConfigurableEvaluatorTaskInput::evaluatorVersion)
+                    .collect(java.util.stream.Collectors.toSet()))
+                || resolvedInference.values().stream().anyMatch(value ->
+                        value.taskType() != com.svedentsov.qa.pushquality.domain
+                            .PushSemanticRubricContracts.SemanticTaskType
+                            .CONFIGURABLE_EVALUATOR_EXECUTE)) {
+                throw new IllegalArgumentException(
+                    "Resolved inference must cover the exact planned calls"
+                );
+            }
             Map<EvaluatorRuleCode, ConfigurableEvaluatorTaskInput> sources =
                 sourceMap(sourceCalls);
             Set<EvaluatorRuleCode> plannedRules = new LinkedHashSet<>();
@@ -239,12 +379,6 @@ public final class PushConfigurableEvaluatorSharedCallPlanner {
                     "Shared evaluator plan does not cover every source"
                 );
             }
-        }
-
-        static SharedCallPlan independent(
-            List<ConfigurableEvaluatorTaskInput> calls
-        ) {
-            return new SharedCallPlan(calls, calls);
         }
 
         public ConfigurableEvaluatorTaskInput sourceCall(

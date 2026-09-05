@@ -4,13 +4,17 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.Evaluat
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.ExpectedReference;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.ExampleKind;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorExample;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
@@ -33,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -113,6 +118,67 @@ class PushSemanticNumericOutputValidationTest {
             failure -> assertThat(failure.violation()).isEqualTo(
                 PushEvidenceGroundingValidator.GroundingViolation
                     .QUOTE_OCCURRENCE_MISSING
+            )
+        );
+    }
+
+    @Test
+    void appliesExactBoundaryAfterTheProviderDecision() {
+        ConfigurableEvaluatorTaskInput base = input(true);
+        ConfigurableEvaluatorItem source = base.items().getFirst();
+        GlobalEvaluatorExample boundary = new GlobalEvaluatorExample(
+            ExampleKind.BOUNDARY,
+            source.content().title(),
+            source.content().description(),
+            Map.of(),
+            null,
+            List.of(),
+            List.of(new com.svedentsov.qa.pushquality.domain
+                .PushGlobalEvaluatorContracts.GlobalEvaluatorEvidence(
+                    SemanticContentField.TITLE,
+                    "Bad title Bad"
+                )),
+            new BigDecimal("0.5"),
+            "Точная граница является примером для модели.",
+            true
+        );
+        ConfigurableEvaluatorTaskInput input =
+            new ConfigurableEvaluatorTaskInput(
+                base.evaluatorGroup(),
+                base.evaluatorVersion(),
+                List.of(new ConfigurableEvaluatorItem(
+                    source.itemRef(),
+                    source.contentHash(),
+                    source.ruleCode(),
+                    source.content(),
+                    source.evidenceWindows(),
+                    source.referenceMaterials(),
+                    List.of(boundary)
+                )),
+                base.promptSelectionDigest(),
+                base.runtimeConfiguration()
+            );
+        ConfigurableEvaluatorScoreOutput providerOutput =
+            numericOutput(BigDecimal.ONE, null);
+
+        var validated = outputValidator.validate(
+            access(input),
+            input,
+            providerOutput
+        );
+
+        ConfigurableEvaluatorScoreResult result =
+            ((ConfigurableEvaluatorScoreOutput) validated.output())
+                .results().getFirst();
+        assertThat(result.score()).isEqualByComparingTo("0.5");
+        assertThat(result.reason()).isEqualTo(
+            "Точная граница является примером для модели."
+        );
+        assertThat(result.evidence()).containsExactly(
+            new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "Bad title Bad",
+                1
             )
         );
     }
@@ -204,7 +270,7 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
-    void preservesImpossibleOccurrenceUntilGroundingRejectsIt() {
+    void repairsImpossibleOccurrenceWhenExactQuoteIsUnique() {
         ConfigurableEvaluatorTaskInput input = continuousInput(
             "Единственный фрагмент",
             "Описание без повторов"
@@ -231,15 +297,13 @@ class PushSemanticNumericOutputValidationTest {
         var validated = outputValidator.validate(access(input), input, output);
         assertThat(((ConfigurableEvaluatorScoreOutput) validated.output())
             .results().getFirst().evidence().getFirst().occurrence())
-            .isEqualTo(2);
-        assertThatThrownBy(() -> groundingValidator.validate(validated))
-            .isInstanceOfSatisfying(
-                PushEvidenceGroundingValidator.GroundingRejectedException.class,
-                failure -> assertThat(failure.violation()).isEqualTo(
-                    PushEvidenceGroundingValidator.GroundingViolation
-                        .QUOTE_OCCURRENCE_MISSING
-                )
-            );
+            .isEqualTo(1);
+
+        var grounded = groundingValidator.validate(validated);
+
+        assertThat(((ConfigurableEvaluatorScoreOutput) grounded.output())
+            .results().getFirst().evidence().getFirst().occurrence())
+            .isEqualTo(1);
     }
 
     @Test
@@ -346,7 +410,7 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
-    void rejectsObservedProductScenarioFullScoreWithoutAnExactCatalogMatch() {
+    void acceptsObservedProductScenarioFullScoreWithoutAnExactCatalogMatch() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -364,18 +428,13 @@ class PushSemanticNumericOutputValidationTest {
             List.of()
         );
 
-        assertThatThrownBy(() -> outputValidator.validate(
+        assertThat(outputValidator.validate(
             access(input), input, output
-        )).isInstanceOfSatisfying(
-            PushSemanticOutputValidator.ReferenceRejectedException.class,
-            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
-                PushProductScenarioOutputInvariant.DIAGNOSTIC
-            )
-        );
+        ).output()).isSameAs(output);
     }
 
     @Test
-    void rejectsCanonicalNoScenarioReasonWhenSourceHasAStrongScenarioCue() {
+    void acceptsFullScoreWhenCatalogCannotDisproveAStrongScenarioCue() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -389,22 +448,17 @@ class PushSemanticNumericOutputValidationTest {
             input,
             scenarioCode,
             BigDecimal.ONE,
-            "Сценариев использования продукта в сообщении нет.",
+            "Точной записи каталога нет, противоречие не доказано.",
             List.of()
         );
 
-        assertThatThrownBy(() -> outputValidator.validate(
+        assertThat(outputValidator.validate(
             access(input), input, output
-        )).isInstanceOfSatisfying(
-            PushSemanticOutputValidator.ReferenceRejectedException.class,
-            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
-                PushProductScenarioOutputInvariant.DIAGNOSTIC
-            )
-        );
+        ).output()).isSameAs(output);
     }
 
     @Test
-    void rejectsCanonicalNoScenarioReasonForReadyToServeOrConsumeCues() {
+    void acceptsFullScoreForReadyToServeOrConsumeWithoutCatalogMatch() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -422,23 +476,18 @@ class PushSemanticNumericOutputValidationTest {
                 input,
                 scenarioCode,
                 BigDecimal.ONE,
-                "Сценариев использования продукта в сообщении нет.",
+                "Точной записи каталога нет, противоречие не доказано.",
                 List.of()
             );
 
-            assertThatThrownBy(() -> outputValidator.validate(
+            assertThat(outputValidator.validate(
                 access(input), input, output
-            )).as(description).isInstanceOfSatisfying(
-                PushSemanticOutputValidator.ReferenceRejectedException.class,
-                failure -> assertThat(failure.diagnosticCode()).isEqualTo(
-                    PushProductScenarioOutputInvariant.DIAGNOSTIC
-                )
-            );
+            ).output()).as(description).isSameAs(output);
         }
     }
 
     @Test
-    void acceptsHalfScoreForObservedScenarioWithoutAnExactCatalogMatch() {
+    void rejectsHalfScoreCausedOnlyByMissingExactCatalogMatch() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -460,9 +509,14 @@ class PushSemanticNumericOutputValidationTest {
             ))
         );
 
-        assertThat(outputValidator.validate(
+        assertThatThrownBy(() -> outputValidator.validate(
             access(input), input, output
-        ).output()).isSameAs(output);
+        )).isInstanceOfSatisfying(
+            PushSemanticOutputValidator.ReferenceRejectedException.class,
+            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                PushProductScenarioOutputInvariant.DIAGNOSTIC
+            )
+        );
     }
 
     @Test
@@ -515,7 +569,7 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
-    void stillTreatsAProductForASnackAsAProductScenarioCue() {
+    void acceptsProductForASnackWhenCatalogCannotDisproveIt() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -529,18 +583,13 @@ class PushSemanticNumericOutputValidationTest {
             input,
             scenarioCode,
             BigDecimal.ONE,
-            "Сценариев использования продукта в сообщении нет.",
+            "Точной записи каталога нет, противоречие не доказано.",
             List.of()
         );
 
-        assertThatThrownBy(() -> outputValidator.validate(
+        assertThat(outputValidator.validate(
             access(input), input, output
-        )).isInstanceOfSatisfying(
-            PushSemanticOutputValidator.ReferenceRejectedException.class,
-            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
-                PushProductScenarioOutputInvariant.DIAGNOSTIC
-            )
-        );
+        ).output()).isSameAs(output);
     }
 
     @Test
@@ -613,6 +662,71 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
+    void projectsDisputedWordToFullScoreWhenPinnedTermIsAbsent() {
+        EvaluatorRuleCode disputedCode = EvaluatorRuleCode.of(
+            "TOV_DISPUTED_WORD",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = disputedWordInput(
+            "Обычный продукт",
+            "Описание продукта без словарного термина",
+            disputedCode,
+            "рамэн"
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            disputedCode,
+            BigDecimal.ZERO,
+            "Модель ошибочно нашла посторонний спорный термин в сообщении.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "продукта",
+                1
+            ))
+        );
+
+        var projected = (ConfigurableEvaluatorScoreOutput) outputValidator
+            .validate(access(input), input, output).output();
+
+        assertThat(projected).isNotSameAs(output);
+        assertThat(projected.results().getFirst().score())
+            .isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(projected.results().getFirst().evidence()).isEmpty();
+        assertThat(projected.results().getFirst().reason())
+            .isEqualTo("Спорные термины из опубликованного словаря "
+                + "в сообщении не обнаружены.");
+    }
+
+    @Test
+    void preservesDisputedWordDecisionWhenPinnedTermIsPresent() {
+        EvaluatorRuleCode disputedCode = EvaluatorRuleCode.of(
+            "TOV_DISPUTED_WORD",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = disputedWordInput(
+            "Попробуйте рамэн",
+            "Новинка уже доступна",
+            disputedCode,
+            "рамэн"
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            disputedCode,
+            BigDecimal.ZERO,
+            "Словарный термин использован без обязательного пояснения блюда.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "рамэн",
+                1
+            ))
+        );
+
+        assertThat(outputValidator.validate(
+            access(input), input, output
+        ).output()).isSameAs(output);
+    }
+
+    @Test
     void rejectsZeroScoreWithoutAnExactCatalogMatch() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
@@ -646,7 +760,7 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
-    void rejectsNonHalfPartialScoreWithoutAnExactCatalogMatch() {
+    void rejectsPartialScoreWithoutAnExactCatalogMatch() {
         EvaluatorRuleCode scenarioCode = EvaluatorRuleCode.of(
             "TOV_PRODUCT_SCENARIO_FIT",
             FAMILY
@@ -766,6 +880,154 @@ class PushSemanticNumericOutputValidationTest {
             List.of(new EvaluatorScoreEvidence(
                 SemanticContentField.TITLE,
                 "Ваш любимый чай",
+                1
+            ))
+        );
+
+        assertThat(outputValidator.validate(
+            access(input), input, output
+        ).output()).isSameAs(output);
+    }
+
+    @Test
+    void rejectsSingleObservationReasonWhenInsightContainsRepeatedSignals() {
+        EvaluatorRuleCode personalizationCode = EvaluatorRuleCode.of(
+            "TOV_PERSONALIZATION_CONFIDENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInsightInput(
+            "Только вам 🍦",
+            "Порционное мороженое — чтобы не делиться ни с кем",
+            "Любит заказывать порционное мороженое",
+            "Порционное мороженое встречается в 7 из 18 заказов.",
+            personalizationCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            personalizationCode,
+            BigDecimal.ZERO,
+            "Личное утверждение основано лишь на одном наблюдении пользователя.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "чтобы не делиться ни с кем",
+                1
+            ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+            access(input), input, output
+        )).isInstanceOfSatisfying(
+            PushSemanticOutputValidator.ReferenceRejectedException.class,
+            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                "PERSONALIZATION_SIGNAL_COUNT_MISMATCH"
+            )
+        );
+    }
+
+    @Test
+    void rejectsSingleObservationReasonAtAnyScoreForExplicitSignalCount() {
+        EvaluatorRuleCode personalizationCode = EvaluatorRuleCode.of(
+            "TOV_PERSONALIZATION_CONFIDENCE",
+            FAMILY
+        );
+        for (var fixture : List.of(
+            new PersonalizationFixture(
+                "2 просмотра товара подтверждены.",
+                BigDecimal.ZERO
+            ),
+            new PersonalizationFixture(
+                "Сигнал встречается в 7 из 18 заказов.",
+                BigDecimal.ONE
+            )
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInsightInput(
+                "Только вам",
+                "Повторите подходящий заказ",
+                "Выбирает этот товар",
+                fixture.insightDescription(),
+                personalizationCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                personalizationCode,
+                fixture.score(),
+                "Личное утверждение основано лишь на одном наблюдении пользователя.",
+                fixture.score().compareTo(BigDecimal.ONE) == 0
+                    ? List.of()
+                    : List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "Повторите подходящий заказ",
+                        1
+                    ))
+            );
+
+            assertThatThrownBy(() -> outputValidator.validate(
+                access(input), input, output
+            )).as(fixture.insightDescription()).isInstanceOfSatisfying(
+                PushSemanticOutputValidator.ReferenceRejectedException.class,
+                failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                    "PERSONALIZATION_SIGNAL_COUNT_MISMATCH"
+                )
+            );
+        }
+    }
+
+    @Test
+    void doesNotInferMultipleSignalsFromUnrelatedPluralOrOneObservation() {
+        EvaluatorRuleCode personalizationCode = EvaluatorRuleCode.of(
+            "TOV_PERSONALIZATION_CONFIDENCE",
+            FAMILY
+        );
+        for (String insightDescription : List.of(
+            "В одном заказе пользователь выбрал несколько вкусов.",
+            "Ровно одно наблюдение связано с одним заказом."
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInsightInput(
+                "Только вам",
+                "Повторите подходящий заказ",
+                "Выбирает этот товар",
+                insightDescription,
+                personalizationCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                personalizationCode,
+                BigDecimal.ZERO,
+                "Личное утверждение основано лишь на одном наблюдении пользователя.",
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "Повторите подходящий заказ",
+                    1
+                ))
+            );
+
+            assertThat(outputValidator.validate(
+                access(input), input, output
+            ).output()).as(insightDescription).isSameAs(output);
+        }
+    }
+
+    @Test
+    void acceptsTruthfulLowConfidenceReasonForRepeatedSignals() {
+        EvaluatorRuleCode personalizationCode = EvaluatorRuleCode.of(
+            "TOV_PERSONALIZATION_CONFIDENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInsightInput(
+            "Только вам",
+            "Повторите подходящий заказ",
+            "Выбирает этот товар",
+            "Товар встречается в 3 заказах за месяц.",
+            personalizationCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            personalizationCode,
+            BigDecimal.ZERO,
+            "Сигналов несколько, но их сила недостаточна для уверенного утверждения.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "Повторите подходящий заказ",
                 1
             ))
         );
@@ -1081,6 +1343,480 @@ class PushSemanticNumericOutputValidationTest {
     }
 
     @Test
+    void acceptsGroundedGovernmentCorrectionObservedInV63Control() {
+        EvaluatorRuleCode governmentCode = EvaluatorRuleCode.of(
+            "TOV_RUSSIAN_GOVERNMENT",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Оплата заказа",
+            "Оплатите за заказ в приложении.",
+            governmentCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            governmentCode,
+            new BigDecimal("0.6"),
+            "Глагол «оплатите» требует прямого дополнения, а не предлога "
+                + "«за»; необходимо «оплатите заказ».",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "Оплатите за заказ",
+                1
+            ))
+        );
+
+        try {
+            assertThat(outputValidator.validate(
+                access(input), input, output
+            ).output()).isSameAs(output);
+        } catch (PushSemanticOutputValidator.ReferenceRejectedException failure) {
+            throw new AssertionError(
+                "Unexpected semantic diagnostic: " + failure.diagnosticCode(),
+                failure
+            );
+        }
+    }
+
+    @Test
+    void rejectsPartCoherenceScoreThatDiffersFromNamedCoefficientAverage() {
+        EvaluatorRuleCode coherenceCode = EvaluatorRuleCode.of(
+            "TOV_PART_COHERENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Пельмени на ужин ❄️",
+            "Привезём к вечеру — варить семь минут",
+            coherenceCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            coherenceCode,
+            BigDecimal.ZERO,
+            "M=0, N=1, R=0. Между заголовком и описанием якобы нет связи.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "варить семь минут",
+                1
+            ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+            access(input), input, output
+        )).isInstanceOfSatisfying(
+            PushSemanticOutputValidator.ReferenceRejectedException.class,
+            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                "CONFIGURABLE_EVALUATOR_REASON_SCORE_MISMATCH"
+            )
+        );
+    }
+
+    @Test
+    void acceptsCanonicalPartCoherenceCoefficientAverages() {
+        EvaluatorRuleCode coherenceCode = EvaluatorRuleCode.of(
+            "TOV_PART_COHERENCE",
+            FAMILY
+        );
+        for (var fixture : List.of(
+            new FormulaFixture("M=0, N=1, R=0", new BigDecimal("0.3333")),
+            new FormulaFixture("M=1, N=1, R=0", new BigDecimal("0.6667")),
+            new FormulaFixture("M=1, N=1, R=1", BigDecimal.ONE),
+            new FormulaFixture("М=1, Н=1, Р=1", BigDecimal.ONE)
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInput(
+                "Пельмени на ужин",
+                "Привезём к вечеру — варить семь минут",
+                coherenceCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                coherenceCode,
+                fixture.score(),
+                fixture.formula()
+                    + ". Коэффициенты описывают наблюдаемую связь частей сообщения.",
+                fixture.score().compareTo(BigDecimal.ONE) == 0
+                    ? List.of()
+                    : List.of(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "варить семь минут",
+                        1
+                    ))
+            );
+
+            assertThat(outputValidator.validate(
+                access(input), input, output
+            ).output()).as(fixture.formula()).isSameAs(output);
+        }
+    }
+
+    @Test
+    void rejectsAmbiguousOutOfRangeOrOverprecisePartCoefficients() {
+        EvaluatorRuleCode coherenceCode = EvaluatorRuleCode.of(
+            "TOV_PART_COHERENCE",
+            FAMILY
+        );
+        for (var fixture : List.of(
+            new InvalidFormulaFixture(
+                "M=0, M=1, N=1, R=0",
+                PushPartCoherenceOutputInvariant.COEFFICIENTS_AMBIGUOUS
+            ),
+            new InvalidFormulaFixture(
+                "M=1.1, N=1, R=0",
+                PushPartCoherenceOutputInvariant.COEFFICIENT_OUT_OF_RANGE
+            ),
+            new InvalidFormulaFixture(
+                "M=0.33333, N=1, R=0",
+                PushPartCoherenceOutputInvariant
+                    .COEFFICIENT_PRECISION_INVALID
+            )
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInput(
+                "Пельмени на ужин",
+                "Привезём к вечеру — варить семь минут",
+                coherenceCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                coherenceCode,
+                BigDecimal.ZERO,
+                fixture.formula()
+                    + ". Коэффициенты описывают наблюдаемую связь частей сообщения.",
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "варить семь минут",
+                    1
+                ))
+            );
+
+            assertThatThrownBy(() -> outputValidator.validate(
+                access(input), input, output
+            )).as(fixture.formula()).isInstanceOfSatisfying(
+                PushSemanticOutputValidator.ReferenceRejectedException.class,
+                failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                    fixture.diagnostic()
+                )
+            );
+        }
+    }
+
+    @Test
+    void rejectsIncompletePartCoherenceCoefficients() {
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+            "TOV_PART_COHERENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Пельмени на ужин",
+            "Привезём к вечеру — варить семь минут",
+            code
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            code,
+            BigDecimal.ZERO,
+            "M=0 и N=1 описывают только две наблюдаемые части сообщения.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "варить семь минут",
+                1
+            ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+            access(input), input, output
+        )).isInstanceOfSatisfying(
+            PushSemanticOutputValidator.ReferenceRejectedException.class,
+            failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                PushPartCoherenceOutputInvariant.COEFFICIENTS_MISSING
+            )
+        );
+    }
+
+    @Test
+    void leavesOtherRulesOutsidePartCoherenceCoefficientInvariant() {
+        EvaluatorRuleCode code = EvaluatorRuleCode.of(
+            "TOV_USER_BENEFIT",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Пельмени на ужин",
+            "Привезём к вечеру — варить семь минут",
+            code
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            code,
+            BigDecimal.ZERO,
+            "M=0 и N=1 описывают только две наблюдаемые части сообщения.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "варить семь минут",
+                1
+            ))
+        );
+
+        assertThat(outputValidator.validate(
+            access(input), input, output
+        ).output()).isSameAs(output);
+    }
+
+    @Test
+    void rejectsSpecificityClosedTableContradictionsFromAuditedRows() {
+        EvaluatorRuleCode specificityCode = EvaluatorRuleCode.of(
+            "TOV_MESSAGE_SPECIFICITY",
+            FAMILY
+        );
+        for (SpecificityFixture fixture : specificityFixtures()) {
+            ConfigurableEvaluatorTaskInput input = continuousInput(
+                fixture.title(),
+                fixture.description(),
+                specificityCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                specificityCode,
+                new BigDecimal("0.68"),
+                "Названы только предмет и категория, а все признаки отсутствуют.",
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    fixture.title(),
+                    1
+                ))
+            );
+
+            assertThatThrownBy(() -> outputValidator.validate(
+                access(input), input, output
+            )).as("row %s", fixture.row()).isInstanceOfSatisfying(
+                PushSemanticOutputValidator.ReferenceRejectedException.class,
+                failure -> assertThat(failure.diagnosticCode()).isEqualTo(
+                    PushMessageSpecificityDecisionTableInvariant.DIAGNOSTIC
+                )
+            );
+        }
+    }
+
+    @Test
+    void acceptsSpecificityTableFloorAndDoesNotTreatForYouAsScenario() {
+        EvaluatorRuleCode specificityCode = EvaluatorRuleCode.of(
+            "TOV_MESSAGE_SPECIFICITY",
+            FAMILY
+        );
+        for (var fixture : List.of(
+            new SpecificityScoreFixture(
+                "Овощи для ужина",
+                "Подборка может относиться к разным вариантам блюда",
+                new BigDecimal("0.75")
+            ),
+            new SpecificityScoreFixture(
+                "Подборка для вас",
+                "Всё интересное собрано в одном месте",
+                new BigDecimal("0.5")
+            )
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInput(
+                fixture.title(),
+                fixture.description(),
+                specificityCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                specificityCode,
+                fixture.score(),
+                "Сообщение содержит ограниченную конкретику и заметную неоднозначность предмета.",
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    fixture.title(),
+                    1
+                ))
+            );
+
+            assertThat(outputValidator.validate(
+                access(input), input, output
+            ).output()).as(fixture.title()).isSameAs(output);
+        }
+    }
+
+    @Test
+    void acceptsSpecificityReasonThatAcknowledgesProductAndScenarioButLacksAction() {
+        EvaluatorRuleCode specificityCode = EvaluatorRuleCode.of(
+            "TOV_MESSAGE_SPECIFICITY",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Сладкое к чаю",
+            "Готовые торты и пирожные к чаю 🍰",
+            specificityCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            specificityCode,
+            new BigDecimal("0.68"),
+            "В сообщении указаны конкретные товары – готовые торты и "
+                + "пирожные, но отсутствует действие, выбор, состояние заказа "
+                + "или персональный сигнал, поэтому оценка находится в "
+                + "диапазоне слабого конкретного предложения.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "Готовые торты и пирожные к чаю 🍰",
+                1
+            ))
+        );
+
+        assertThat(outputValidator.validate(
+            access(input), input, output
+        ).output()).isSameAs(output);
+    }
+
+    @Test
+    void keepsSpecificityGuardNarrowToClearThemeCueAndContradictoryReason() {
+        EvaluatorRuleCode specificityCode = EvaluatorRuleCode.of(
+            "TOV_MESSAGE_SPECIFICITY",
+            FAMILY
+        );
+        for (SpecificityReasonFixture fixture : List.of(
+            new SpecificityReasonFixture(
+                "Напоминание",
+                "Не забудьте заглянуть уже в приложение",
+                "Все признаки отсутствуют: предмет или категория не названы."
+            ),
+            new SpecificityReasonFixture(
+                "Фрукты",
+                "Яблоки, груши и бананы",
+                "Названы только предмет и категория, а все признаки отсутствуют."
+            ),
+            new SpecificityReasonFixture(
+                "Фрукты к выходным",
+                "Яблоки и груши для семейного меню",
+                "Сценарий выходных назван, но состав предложения остаётся широким."
+            )
+        )) {
+            ConfigurableEvaluatorTaskInput input = continuousInput(
+                fixture.title(),
+                fixture.description(),
+                specificityCode
+            );
+            ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                input,
+                specificityCode,
+                new BigDecimal("0.68"),
+                fixture.reason(),
+                List.of(new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    fixture.title(),
+                    1
+                ))
+            );
+
+            assertThat(outputValidator.validate(
+                access(input),
+                input,
+                output
+            ).output()).as(fixture.toString()).isSameAs(output);
+        }
+    }
+
+    @Test
+    void leavesSpecificityCuesOutsideOtherEvaluatorRules() {
+        EvaluatorRuleCode benefitCode = EvaluatorRuleCode.of(
+            "TOV_USER_BENEFIT",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Хрустящие овощи",
+            "Для повседневного меню",
+            benefitCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            benefitCode,
+            BigDecimal.ZERO,
+            "Сообщение не называет прямой полезный результат для пользователя.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "Хрустящие овощи",
+                1
+            ))
+        );
+
+        assertThat(outputValidator.validate(
+            access(input), input, output
+        ).output()).isSameAs(output);
+    }
+
+    @Test
+    void acceptsGroundedPartIndependenceAverageObservedInSeptemberAudit() {
+        EvaluatorRuleCode independenceCode = EvaluatorRuleCode.of(
+            "TOV_PART_INDEPENDENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Может, вот это?",
+            "Посмотрите ассортимент и выберите подходящее",
+            independenceCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            independenceCode,
+            new BigDecimal("0.75"),
+            "«Может, вот это?» содержит неопределённый указатель «это», "
+                + "что делает смысл неполным без контекста, поэтому оценка "
+                + "0.5. «Посмотрите ассортимент и выберите подходящее» "
+                + "полностью самодостаточное и понятное, оценка 1. "
+                + "Итоговое среднее 0.75.",
+            List.of(
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    "Может, вот это?",
+                    1
+                ),
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "Посмотрите ассортимент и выберите подходящее",
+                    1
+                )
+            )
+        );
+
+        var grounded = groundingValidator.validate(
+            outputValidator.validate(access(input), input, output)
+        );
+
+        assertThat(grounded.validated().output()).isSameAs(output);
+    }
+
+    @Test
+    void rejectsPartIndependenceScoreThatDiffersFromItsFinalAverage() {
+        EvaluatorRuleCode independenceCode = EvaluatorRuleCode.of(
+            "TOV_PART_INDEPENDENCE",
+            FAMILY
+        );
+        ConfigurableEvaluatorTaskInput input = continuousInput(
+            "Может, вот это?",
+            "Посмотрите ассортимент и выберите подходящее",
+            independenceCode
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+            input,
+            independenceCode,
+            new BigDecimal("0.8"),
+            "Заголовок оценён на 0.5, описание оценено на 1. "
+                + "Итоговая оценка — среднее 0.75.",
+            List.of(new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "Может, вот это?",
+                1
+            ))
+        );
+
+        assertThatThrownBy(() -> outputValidator.validate(
+            access(input),
+            input,
+            output
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("exact task/reference");
+    }
+
+    @Test
     void acceptsFormatFitResponseObservedAfterPromptFix() {
         EvaluatorRuleCode formatFitCode = EvaluatorRuleCode.of(
             "TOV_FORMAT_FIT",
@@ -1367,7 +2103,11 @@ class PushSemanticNumericOutputValidationTest {
             "gpt-oss-20b-local-v1",
             "2".repeat(64),
             PushSemanticBatchSanitizer.VERSION,
-            "content-only-v1"
+            "content-only-v1",
+            PushSemanticResolvedInferenceManifest.resolve(
+                input.taskType(),
+                ModelConfiguration.DEFAULT
+            )
         );
         return new PushSemanticBatchAccess(
             PROJECT_ID,
@@ -1436,6 +2176,53 @@ class PushSemanticNumericOutputValidationTest {
         return productScenarioInput(title, description, ruleCode, 0);
     }
 
+    private static ConfigurableEvaluatorTaskInput disputedWordInput(
+        String title,
+        String description,
+        EvaluatorRuleCode ruleCode,
+        String selectedTerm
+    ) {
+        ConfigurableEvaluatorTaskInput base = continuousInput(
+            title,
+            description,
+            ruleCode
+        );
+        ConfigurableEvaluatorItem item = base.items().getFirst();
+        return new ConfigurableEvaluatorTaskInput(
+            base.evaluatorGroup(),
+            base.evaluatorVersion(),
+            List.of(new ConfigurableEvaluatorItem(
+                item.itemRef(),
+                item.contentHash(),
+                item.ruleCode(),
+                item.content(),
+                item.evidenceWindows(),
+            List.of(new EvaluatorReferenceMaterial(
+                    ReferenceType.EDITORIAL_LEXICON,
+                    null,
+                    null,
+                    EvaluatorReferenceSource.PROJECT,
+                    "8032a965-8f95-434f-9bf7-571e6faba76c",
+                    "d".repeat(64),
+                    EvaluatorReferenceContentState.AVAILABLE,
+                    1,
+                    1,
+                    false,
+                    List.of(new DictionaryEntry(
+                        UUID.fromString(
+                            "02092600-0000-4000-8000-000000000001"
+                        ),
+                        selectedTerm,
+                        "родовое пояснение",
+                        null
+                    ))
+                ))
+            )),
+            base.promptSelectionDigest(),
+            base.runtimeConfiguration()
+        );
+    }
+
     private static ConfigurableEvaluatorTaskInput productScenarioInput(
         String title,
         String description,
@@ -1457,8 +2244,10 @@ class PushSemanticNumericOutputValidationTest {
                 item.ruleCode(),
                 item.content(),
                 item.evidenceWindows(),
-                List.of(new EvaluatorReferenceMaterial(
+            List.of(new EvaluatorReferenceMaterial(
                     ReferenceType.PRODUCT_CATALOG,
+                    null,
+                    null,
                     EvaluatorReferenceSource.PROJECT,
                     "b5a06181-6e2f-48df-b6c4-fdd9fb233e66",
                     "c".repeat(64),
@@ -1506,7 +2295,9 @@ class PushSemanticNumericOutputValidationTest {
                 true,
                 scale
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
         return new ConfigurableEvaluatorTaskInput(
             FAMILY,
@@ -1528,6 +2319,136 @@ class PushSemanticNumericOutputValidationTest {
         );
     }
 
+    private static ConfigurableEvaluatorTaskInput continuousInsightInput(
+        String title,
+        String description,
+        String insightTitle,
+        String insightDescription,
+        EvaluatorRuleCode ruleCode
+    ) {
+        ConfigurableEvaluatorTaskInput base = continuousInput(
+            title,
+            description,
+            ruleCode
+        );
+        ConfigurableEvaluatorItem item = base.items().getFirst();
+        SemanticContentItem content = new SemanticContentItem(
+            item.content().itemRef(),
+            item.content().contentHash(),
+            item.content().title(),
+            item.content().description(),
+            item.content().deterministicSignals(),
+            item.content().referenceEvidence(),
+            item.content().campaignContext(),
+            insightTitle,
+            insightDescription
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            base.evaluatorGroup(),
+            base.evaluatorVersion(),
+            List.of(new ConfigurableEvaluatorItem(
+                item.itemRef(),
+                item.contentHash(),
+                item.ruleCode(),
+                content,
+                item.evidenceWindows(),
+                item.referenceMaterials()
+            )),
+            base.promptSelectionDigest(),
+            base.runtimeConfiguration()
+        );
+    }
+
+    private static List<SpecificityFixture> specificityFixtures() {
+        return List.of(
+            new SpecificityFixture(
+                10,
+                "Хрустящие овощи 🥒",
+                "Для повседневного меню"
+            ),
+            new SpecificityFixture(
+                11,
+                "Мясо или птица 🍖",
+                "Что чаще выбираете"
+            ),
+            new SpecificityFixture(
+                12,
+                "Слаааадко 🍬",
+                "К чаю — торты и пирожные"
+            ),
+            new SpecificityFixture(
+                20,
+                "Время десерта",
+                "Мороженое или сорбет к заказу 🍦"
+            ),
+            new SpecificityFixture(
+                21,
+                "Шоколадный перерыв 🍫",
+                "Конфеты и батончики для сладкого перекуса"
+            ),
+            new SpecificityFixture(
+                23,
+                "Срочный глоток 💧",
+                "Вода или снеки — даже если одна позиция"
+            ),
+            new SpecificityFixture(
+                24,
+                "Птица на ужин",
+                "Филе, котлеты и наггетсы из индейки 🍗"
+            ),
+            new SpecificityFixture(
+                29,
+                "Сладкий перерыв 🍰",
+                "Торты, пирожные и круассаны к чаю"
+            ),
+            new SpecificityFixture(
+                35,
+                "Снова к столу",
+                "Продукты и напитки"
+            ),
+            new SpecificityFixture(
+                37,
+                "Только вам 🍦",
+                "Порционное мороженое — чтобы не делиться ни с кем"
+            ),
+            new SpecificityFixture(
+                40,
+                "Продукты и хозтовары 🧹",
+                "Не забудьте про тряпки и губки"
+            ),
+            new SpecificityFixture(
+                41,
+                "Всё для ужина 🍝",
+                "Наборы ингредиентов — всё по рецепту"
+            ),
+            new SpecificityFixture(
+                45,
+                "Ужин на плите 🥘",
+                "Базовые продукты для готовки дома"
+            ),
+            new SpecificityFixture(
+                49,
+                "Блюда после работы",
+                "То, что чаще выбираете 🍲"
+            ),
+            new SpecificityFixture(
+                51,
+                "Вечер под кино 🎬",
+                "Чипсы и газировка к заказу"
+            ),
+            new SpecificityFixture(
+                56,
+                "Снеки с пузырьками",
+                "Чипсы и газировка для дневного перекуса 🥤"
+            ),
+            new SpecificityFixture(
+                63,
+                "Аромат без спешки ☕",
+                "Кофе в зёрнах для идеального утра дома"
+            )
+        );
+    }
+
     private static RuntimeConfiguration runtime(boolean evidenceRequired) {
         List<BigDecimal> values = List.of(
             BigDecimal.ZERO,
@@ -1535,8 +2456,9 @@ class PushSemanticNumericOutputValidationTest {
             BigDecimal.ONE
         );
         ScoreScale scale = new ScoreScale(
-            ScoreScale.VERSION,
+            ScoreScale.LEGACY_VERSION,
             ScoreDirection.HIGHER_IS_BETTER,
+            null,
             values,
             List.of(
                 new ScoreAnchor(values.get(0), "Low", "Criterion is not met"),
@@ -1554,7 +2476,9 @@ class PushSemanticNumericOutputValidationTest {
                 evidenceRequired,
                 scale
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
     }
 
@@ -1597,5 +2521,41 @@ class PushSemanticNumericOutputValidationTest {
                 evidence
             ))
         );
+    }
+
+    private record PersonalizationFixture(
+        String insightDescription,
+        BigDecimal score
+    ) {
+    }
+
+    private record SpecificityReasonFixture(
+        String title,
+        String description,
+        String reason
+    ) {
+    }
+
+    private record FormulaFixture(String formula, BigDecimal score) {
+    }
+
+    private record InvalidFormulaFixture(
+        String formula,
+        String diagnostic
+    ) {
+    }
+
+    private record SpecificityFixture(
+        int row,
+        String title,
+        String description
+    ) {
+    }
+
+    private record SpecificityScoreFixture(
+        String title,
+        String description,
+        BigDecimal score
+    ) {
     }
 }

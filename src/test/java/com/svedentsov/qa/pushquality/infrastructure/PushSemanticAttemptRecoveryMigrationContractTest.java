@@ -20,6 +20,18 @@ class PushSemanticAttemptRecoveryMigrationContractTest {
             "src/main/resources/db/migration/"
                     + "V591__Terminalize_cancelled_push_semantic_work.sql"
     );
+    private static final Path RUNTIME_COORDINATOR = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                    + "PushSemanticStageRuntimeCoordinator.java"
+    );
+    private static final Path RETRY_POLICY = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                    + "PushSemanticRetryPolicy.java"
+    );
+    private static final Path ATTEMPT_EXECUTOR = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                    + "PushSemanticStageAttemptExecutor.java"
+    );
 
     @Test
     void terminalizesOnlyInterruptedAttemptsOwnedByTerminalRuns()
@@ -56,5 +68,26 @@ class PushSemanticAttemptRecoveryMigrationContractTest {
                 .doesNotContain("DELETE FROM push_semantic_stage_attempts")
                 .doesNotContain("DELETE FROM push_row_evaluations")
                 .doesNotContain("TRUNCATE");
+    }
+
+    @Test
+    void runtimeSafetyCorrectionRejectsHistoricalUnknownUnderCurrentPolicy()
+            throws IOException {
+        String coordinator = Files.readString(RUNTIME_COORDINATOR);
+        String policy = Files.readString(RETRY_POLICY);
+        String executor = Files.readString(ATTEMPT_EXECUTOR);
+
+        assertThat(coordinator)
+                .contains("AttemptStatus.FAILED, null, FailureReason.UNKNOWN_RUNTIME_FAILURE")
+                .contains("FailureReason.UNKNOWN_RUNTIME_FAILURE")
+                .contains("OperationStatus.FAILURE");
+        assertThat(policy)
+                .contains("UNKNOWN_RUNTIME_FAILURE -> false")
+                .contains("mayResumeDurableAttempt")
+                .contains("== FailureReason.UNKNOWN_RUNTIME_FAILURE")
+                .contains("VERSION = \"semantic-retry-v14\"");
+        assertThat(executor)
+                .contains("mayResumeDurableAttempt(")
+                .contains("freshRetryCall(call, nextAttempt)");
     }
 }

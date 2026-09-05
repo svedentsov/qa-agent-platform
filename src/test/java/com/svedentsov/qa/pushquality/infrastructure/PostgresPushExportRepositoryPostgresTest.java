@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportSourceUnavailableException;
+import com.svedentsov.qa.pushquality.application.PushExportReportService;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
@@ -10,6 +11,7 @@ import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelecti
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
@@ -44,6 +46,7 @@ import java.util.stream.Collectors;
 
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.sha256;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,6 +64,9 @@ class PostgresPushExportRepositoryPostgresTest {
     );
     private static final UUID PROFILE_ID = UUID.fromString(
             "51000000-0000-0000-0000-000000000002"
+    );
+    private static final UUID POLICY_EVALUATOR_VERSION_ID = UUID.fromString(
+            "51000000-0000-0000-0000-000000000003"
     );
     private static final Instant ACTIVE_RUN_BASE =
             Instant.now().minus(Duration.ofDays(1));
@@ -80,6 +86,8 @@ class PostgresPushExportRepositoryPostgresTest {
                    e.model_capability_profile_version, e.model_fingerprint,
                    r.display_metrics_json -> 'evaluatorResults'
                        AS evaluator_results,
+                   r.display_metrics_json -> 'decisionPolicyOutcome'
+                       AS decision_policy_outcome,
                    COALESCE((
                        SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
                          FROM (
@@ -144,6 +152,10 @@ class PostgresPushExportRepositoryPostgresTest {
                 )
                 .locations("classpath:db/migration")
                 .baselineVersion("466")
+                // This fixture contains only the Push Quality schema. The later J7
+                // release-contract migrations are covered by AgentRuntimeMigrationGate
+                // against a complete empty database.
+                .target("872")
                 .load();
         flyway.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
@@ -216,6 +228,24 @@ class PostgresPushExportRepositoryPostgresTest {
         assertThat(context.runId()).isEqualTo(seed.runId());
         assertThat(context.decisionVersion()).isEqualTo(1);
         assertThat(context.totalRows()).isEqualTo(1);
+        assertThat(context.decisionPolicyVersion())
+                .isEqualTo("push-score-decision-policy-v1");
+        assertThat(context.decisionPolicyDigest())
+                .isEqualTo("d".repeat(64));
+        assertThat(context.decisionPolicySnapshotVersion())
+                .isEqualTo("push-score-decision-policy-snapshot-v1");
+        assertThat(context.batchDecisionPolicyOutcome())
+                .isNotNull()
+                .satisfies(outcome -> {
+                    assertThat(outcome.policySnapshotVersion())
+                            .isEqualTo(
+                                    "push-score-decision-policy-snapshot-v1"
+                            );
+                    assertThat(outcome.policyVerdict()).hasToString("PASS");
+                    assertThat(outcome.decisionSources())
+                            .extracting(Enum::name)
+                            .containsExactly("WORST_ROW_VERDICT");
+                });
         var exportRows = repository.loadRowPage(
                 PROJECT_ID,
                 seed.runId(),
@@ -230,6 +260,21 @@ class PostgresPushExportRepositoryPostgresTest {
                                 .PushExportContracts.ExportRow::rowId
                 )
                 .isEqualTo(seed.rowId());
+        assertThat(exportRows.getFirst().decisionPolicyOutcome()).isNotNull();
+        assertThat(exportRows.getFirst().decisionPolicyOutcome().policyDigest())
+                .isEqualTo("d".repeat(64));
+        assertThat(exportRows.getFirst().decisionPolicyOutcome().firedFloors())
+                .singleElement()
+                .satisfies(floor -> {
+                    assertThat(floor.target()).isEqualTo("CHECK_POLICY");
+                    assertThat(floor.evaluatorVersionId())
+                            .isEqualTo(POLICY_EVALUATOR_VERSION_ID);
+                    assertThat(floor.minimumScore())
+                            .isEqualByComparingTo("0.75");
+                    assertThat(floor.observedScore())
+                            .isEqualByComparingTo("0.70");
+                    assertThat(floor.state().name()).isEqualTo("BREACHED");
+                });
         assertThat(repository.loadRowPage(
                 PROJECT_ID,
                 seed.runId(),
@@ -497,6 +542,131 @@ class PostgresPushExportRepositoryPostgresTest {
     }
 
     @Test
+    void completedPolicyExportFailsClosedOnMissingOrMismatchedBatchLineage()
+            throws SQLException {
+        Seed missing = seedCompletedRun(ACTIVE_RUN_BASE.plusSeconds(30));
+        Seed mismatched = seedCompletedRun(ACTIVE_RUN_BASE.plusSeconds(60));
+        executeWithTriggerDisabled(
+                "push_evaluation_state_events",
+                """
+                DELETE FROM push_evaluation_state_events
+                 WHERE run_id = '%s'
+                   AND reason_code = 'BATCH_AGGREGATED'
+                """.formatted(missing.runId())
+        );
+        executeWithTriggerDisabled(
+                "push_evaluation_state_events",
+                """
+                UPDATE push_evaluation_state_events
+                   SET metadata_json = jsonb_set(
+                       metadata_json,
+                       '{decisionPolicyOutcome,policyDigest}',
+                       to_jsonb(repeat('e', 64))
+                   )
+                 WHERE run_id = '%s'
+                   AND reason_code = 'BATCH_AGGREGATED'
+                """.formatted(mismatched.runId())
+        );
+
+        assertThatThrownBy(() -> repository.findCompletedRun(
+                missing.runId()
+        ).block())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("decision policy lineage");
+        assertThatThrownBy(() -> repository.findCompletedRun(
+                mismatched.runId()
+        ).block())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("decision policy lineage");
+    }
+
+    @Test
+    void rowPagingRejectsInvalidPolicyLineageAndAcceptsLegacyAndHumanOverride()
+            throws SQLException {
+        PushExportReportService reports = new PushExportReportService(
+                repository
+        );
+        Seed humanOverride = seedCompletedRun(
+                ACTIVE_RUN_BASE.plusSeconds(90)
+        );
+        assertThatCode(() -> fingerprint(reports, humanOverride))
+                .doesNotThrowAnyException();
+
+        assertRejectedRowMutation(
+                reports,
+                "display_metrics_json - 'decisionPolicyOutcome'",
+                120
+        );
+        assertRejectedRowMutation(
+                reports,
+                "jsonb_build_object("
+                        + "'decisionPolicyOutcome', 'malformed')",
+                150
+        );
+        assertRejectedRowMutation(
+                reports,
+                "jsonb_set(display_metrics_json, "
+                        + "'{decisionPolicyOutcome,policyDigest}', "
+                        + "to_jsonb(repeat('e', 64)))",
+                180
+        );
+        assertRejectedRowMutation(
+                reports,
+                "jsonb_set(display_metrics_json, "
+                        + "'{decisionPolicyOutcome,policySnapshotVersion}', "
+                        + "to_jsonb("
+                        + "'push-score-decision-policy-snapshot-v2'::text))",
+                210
+        );
+
+        Seed verdict = seedCompletedRun(ACTIVE_RUN_BASE.plusSeconds(240));
+        execute("""
+            UPDATE push_evaluation_rows
+               SET system_verdict = 'PASS'
+             WHERE run_id = '%s'
+            """.formatted(verdict.runId()));
+        assertThatThrownBy(() -> fingerprint(reports, verdict))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("decision policy lineage");
+
+        Seed score = seedCompletedRun(ACTIVE_RUN_BASE.plusSeconds(270));
+        execute("""
+            UPDATE push_evaluation_rows
+               SET quality_score = 92
+             WHERE run_id = '%s'
+            """.formatted(score.runId()));
+        assertThatThrownBy(() -> fingerprint(reports, score))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("decision policy lineage");
+
+        Seed legacy = seedCompletedRun(ACTIVE_RUN_BASE.plusSeconds(300));
+        executeWithTriggerDisabled(
+                "push_evaluation_runs",
+                """
+            UPDATE push_evaluation_runs
+               SET input_snapshot_json = '{}'::jsonb
+             WHERE id = '%s'
+            """.formatted(legacy.runId())
+        );
+        executeWithTriggerDisabled(
+                "push_evaluation_state_events",
+                """
+            DELETE FROM push_evaluation_state_events
+             WHERE run_id = '%s'
+               AND reason_code = 'BATCH_AGGREGATED'
+            """.formatted(legacy.runId())
+        );
+        execute("""
+            UPDATE push_evaluation_rows
+               SET display_metrics_json =
+                   display_metrics_json - 'decisionPolicyOutcome'
+             WHERE run_id = '%s'
+            """.formatted(legacy.runId()));
+        assertThatCode(() -> fingerprint(reports, legacy))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void evaluatorResultsAreEnrichedWithGlobalCheckMetadata()
             throws Exception {
         Seed seed = seedCompletedRun(
@@ -550,7 +720,7 @@ class PostgresPushExportRepositoryPostgresTest {
         ).block();
         assertThat(source).isNotNull();
         PushEvaluationFilter passing = new PushEvaluationFilter(
-                List.of("PASS"),
+                List.of("REVIEW"),
                 List.of("PASS"),
                 List.of(),
                 List.of(),
@@ -578,15 +748,26 @@ class PostgresPushExportRepositoryPostgresTest {
                 true
         );
 
-        var metricRows = metricRepository.findRows(selection, 0, 20).block();
+        var metricRows = metricRepository.findRows(selection, null, 0, 20).block();
         var rows = repository.loadRowPage(selection, 0, 250).block();
 
         assertThat(metricRows).isNotNull();
         assertThat(metricRows.items()).hasSize(1);
         assertThat(metricRows.items().getFirst().rowId()).isEqualTo(seed.rowId());
+        assertThat(metricRows.effectiveVerdictCounts())
+                .containsEntry("PASS", 1L)
+                .containsEntry("REVIEW", 0L)
+                .containsEntry("WARN", 0L)
+                .containsEntry("BLOCK", 0L);
+        assertThat(metricRows.severityCounts())
+                .containsEntry("INFO", 0L)
+                .containsEntry("LOW", 1L)
+                .containsEntry("MEDIUM", 0L)
+                .containsEntry("HIGH", 0L)
+                .containsEntry("CRITICAL", 0L);
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst().rowId()).isEqualTo(seed.rowId());
-        assertThat(rows.getFirst().systemVerdict()).isEqualTo("PASS");
+        assertThat(rows.getFirst().systemVerdict()).isEqualTo("REVIEW");
         assertThat(rows.getFirst().effectiveVerdict()).isEqualTo("PASS");
 
         PushEvaluationFilter blocked = new PushEvaluationFilter(
@@ -696,7 +877,8 @@ class PostgresPushExportRepositoryPostgresTest {
                 PROJECT_ID,
                 null,
                 createdAt.minusSeconds(1),
-                createdAt.plus(Duration.ofDays(1))
+                createdAt.plus(Duration.ofDays(1)),
+                null
         ).block()).extracting(value -> value.runId())
                 .contains(seed.runId());
         assertThat(metricRepository.loadTrendSources(
@@ -753,7 +935,8 @@ class PostgresPushExportRepositoryPostgresTest {
                 PROJECT_ID,
                 null,
                 createdAt.minusSeconds(1),
-                createdAt.plus(Duration.ofDays(1))
+                createdAt.plus(Duration.ofDays(1)),
+                null
         ).block()).extracting(value -> value.runId())
                 .doesNotContain(seed.runId());
         assertThat(repository.findCompletedRun(
@@ -801,7 +984,8 @@ class PostgresPushExportRepositoryPostgresTest {
         try {
             assertThatThrownBy(() -> repository.createOrReplay(
                             rolledBackDraft,
-                            selections
+                            selections,
+                            0L
                     ).block())
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("audit outbox unavailable");
@@ -821,7 +1005,7 @@ class PostgresPushExportRepositoryPostgresTest {
                 "f".repeat(64),
                 requestedAt.plusSeconds(1)
         );
-        repository.createOrReplay(completionDraft, selections).block();
+        repository.createOrReplay(completionDraft, selections, 0L).block();
         ClaimedExport claimed = repository.claimNext(
                 "audit-rollback-worker",
                 requestedAt.plusSeconds(2),
@@ -888,7 +1072,8 @@ class PostgresPushExportRepositoryPostgresTest {
                         "3".repeat(64),
                         Instant.parse("2099-01-01T00:00:00Z")
                 ),
-                validated
+                validated,
+                0L
         ).block();
         assertThat(created).isNotNull();
         ClaimedExport claimed = repository.claimNext(
@@ -928,7 +1113,8 @@ class PostgresPushExportRepositoryPostgresTest {
                                 "6".repeat(64),
                                 Instant.parse("1900-01-01T00:00:00Z")
                         ),
-                        validated
+                        validated,
+                        0L
                 ).block())
                 .isInstanceOf(ExportSourceUnavailableException.class);
 
@@ -989,6 +1175,73 @@ class PostgresPushExportRepositoryPostgresTest {
         );
     }
 
+    private static String fingerprint(
+            PushExportReportService reports,
+            Seed seed
+    ) {
+        ExportRunContext context = repository.findCompletedRun(
+                seed.runId()
+        ).block();
+        ExportSnapshot snapshot = new ExportSnapshot(
+                context,
+                List.of(),
+                PushReportFingerprint.selectionFingerprint(
+                        PROJECT_ID,
+                        seed.runId(),
+                        List.of()
+                )
+        );
+        return reports.fingerprint(
+                ExportType.ANNOTATED_CSV,
+                snapshot
+        ).block();
+    }
+
+    private static void assertRejectedRowMutation(
+            PushExportReportService reports,
+            String expression,
+            int offsetSeconds
+    ) throws SQLException {
+        Seed seed = seedCompletedRun(
+                ACTIVE_RUN_BASE.plusSeconds(offsetSeconds)
+        );
+        execute("""
+            UPDATE push_evaluation_rows
+               SET display_metrics_json = %s
+             WHERE run_id = '%s'
+            """.formatted(expression, seed.runId()));
+        assertThatThrownBy(() -> fingerprint(reports, seed))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private static void execute(String sql) throws SQLException {
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    private static void executeWithTriggerDisabled(
+            String table,
+            String sql
+    ) throws SQLException {
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            try {
+                statement.execute("ALTER TABLE " + table
+                        + " DISABLE TRIGGER USER");
+                statement.execute(sql);
+                statement.execute("ALTER TABLE " + table
+                        + " ENABLE TRIGGER USER");
+                connection.commit();
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
     private static Seed seedCompletedRun(Instant createdAt) throws SQLException {
         UUID runId = UUID.randomUUID();
         UUID originRowId = UUID.randomUUID();
@@ -1016,7 +1269,7 @@ class PostgresPushExportRepositoryPostgresTest {
                         partial_failure_count, total_score, verdict,
                         decision_version, created_at, uploaded_at, started_at,
                         updated_at, completed_at, run_type, input_snapshot_hash,
-                        config_fingerprint, version
+                        input_snapshot_json, config_fingerprint, version
                     ) VALUES (
                         '%s', '%s', 'owner-1',
                         'pushquality://projects/%s/runs/%s/source',
@@ -1037,7 +1290,21 @@ class PostgresPushExportRepositoryPostgresTest {
                         }',
                         '%s', 1, 'COMPLETED', 1, 1, 1, 0, 91, 'PASS', 1,
                         '%s', '%s', '%s', '%s', '%s', 'INITIAL',
-                        repeat('5', 64), repeat('6', 64), 1
+                        repeat('5', 64),
+                        '{
+                          "profileRuntime":{
+                            "scorePolicy":{
+                              "decisionPolicy":{
+                                "snapshotVersion":"push-score-decision-policy-snapshot-v1",
+                                "policyDigest":"%s",
+                                "definition":{
+                                  "schemaVersion":"push-score-decision-policy-v1"
+                                }
+                              }
+                            }
+                          }
+                        }',
+                        repeat('6', 64), 1
                     )
                     """.formatted(
                     runId,
@@ -1052,12 +1319,46 @@ class PostgresPushExportRepositoryPostgresTest {
                     uploadedAt,
                     startedAt,
                     completedAt,
+                    completedAt,
+                    "d".repeat(64)
+            ));
+            statement.executeUpdate("""
+                    INSERT INTO push_evaluation_state_events (
+                        id, project_id, run_id, sequence_number,
+                        previous_status, new_status, reason_code,
+                        actor_id, occurred_at, metadata_json
+                    ) VALUES (
+                        '%s', '%s', '%s', 1,
+                        'AGGREGATING', 'COMPLETED', 'BATCH_AGGREGATED',
+                        'worker-1', '%s',
+                        jsonb_build_object(
+                            'decisionPolicyOutcome', jsonb_build_object(
+                                'policySnapshotVersion',
+                                    'push-score-decision-policy-snapshot-v1',
+                                'policyDigest', repeat('d', 64),
+                                'observedScore', 0.91,
+                                'minimumScore', 0,
+                                'inheritedWorstRowVerdict', 'PASS',
+                                'partialFailureActionApplied', false,
+                                'incompleteAuditActionApplied', false,
+                                'belowMinimumActionApplied', false,
+                                'policyVerdict', 'PASS',
+                                'decisionSources', jsonb_build_array(
+                                    'WORST_ROW_VERDICT'
+                                )
+                            )
+                        )
+                    )
+                    """.formatted(
+                    UUID.randomUUID(),
+                    PROJECT_ID,
+                    runId,
                     completedAt
             ));
             statement.executeUpdate("""
                     INSERT INTO push_content_revisions (
                         id, project_id, origin_row_id, content_hash,
-                        encrypted_artifact_locator, content_visibility,
+                        artifact_locator, content_visibility,
                         created_by, created_at, retention_deadline
                     ) VALUES (
                         '%s', '%s', '%s', repeat('7', 64),
@@ -1078,7 +1379,7 @@ class PostgresPushExportRepositoryPostgresTest {
                     INSERT INTO push_content_revisions (
                         id, project_id, origin_row_id,
                         parent_content_revision_id, content_hash,
-                        encrypted_artifact_locator, content_visibility,
+                        artifact_locator, content_visibility,
                         created_by, created_at, retention_deadline
                     ) VALUES (
                         '%s', '%s', '%s', '%s', repeat('8', 64),
@@ -1104,7 +1405,7 @@ class PostgresPushExportRepositoryPostgresTest {
                         requires_human_review, created_at, updated_at
                     ) VALUES (
                         '%s', '%s', '%s', 1, '%s', repeat('9', 64),
-                        repeat('7', 64), 'PASS', 'PASS', 91, 'LOW', false,
+                        repeat('7', 64), 'REVIEW', 'PASS', 91, 'LOW', true,
                         '%s', '%s'
                     )
                     """.formatted(
@@ -1114,6 +1415,52 @@ class PostgresPushExportRepositoryPostgresTest {
                     originRowId,
                     startedAt,
                     completedAt
+            ));
+            statement.executeUpdate("""
+                    UPDATE push_evaluation_rows
+                       SET display_metrics_json = jsonb_build_object(
+                           'decisionPolicyOutcome', jsonb_build_object(
+                               'policySnapshotVersion',
+                                   'push-score-decision-policy-snapshot-v1',
+                               'policyDigest', repeat('d', 64),
+                               'observedScore', 0.91,
+                               'scoreBandVerdict', 'PASS',
+                               'policyVerdict', 'REVIEW',
+                               'incompleteActionApplied', false,
+                               'floorEvaluations', jsonb_build_array(
+                                   jsonb_build_object(
+                                       'scope', 'EVALUATOR',
+                                       'target', 'CHECK_POLICY',
+                                       'evaluatorVersionId', '%s'::uuid,
+                                       'minimumScore', 0.75,
+                                       'observedScore', 0.70,
+                                       'action', 'REVIEW',
+                                       'state', 'BREACHED',
+                                       'advisory', false
+                                   )
+                               ),
+                               'firedFloors', jsonb_build_array(
+                                   jsonb_build_object(
+                                       'scope', 'EVALUATOR',
+                                       'target', 'CHECK_POLICY',
+                                       'evaluatorVersionId', '%s'::uuid,
+                                       'minimumScore', 0.75,
+                                       'observedScore', 0.70,
+                                       'action', 'REVIEW',
+                                       'state', 'BREACHED',
+                                       'advisory', false
+                                   )
+                               ),
+                               'decisionSources', jsonb_build_array(
+                                   'SCORE_BAND', 'EVALUATOR_FLOOR'
+                               )
+                           )
+                       )
+                     WHERE id = '%s'
+                    """.formatted(
+                    POLICY_EVALUATOR_VERSION_ID,
+                    POLICY_EVALUATOR_VERSION_ID,
+                    rowId
             ));
             statement.executeUpdate(rowEvaluationInsert(
                     initialEvaluationId,

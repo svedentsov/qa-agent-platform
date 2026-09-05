@@ -135,7 +135,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
 
         ConfigurableEvaluatorScoreOutput canonical =
@@ -194,7 +196,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         output
                 );
@@ -212,6 +216,95 @@ class PushSemanticEvidenceCanonicalizerTest {
                                 1
                         )
                 );
+    }
+
+    @Test
+    void repairsImpossibleOccurrenceForUniqueExactQuotesInEachField() {
+        SemanticContentItem content = item(
+                "content-unique-occurrences",
+                "Ваша вода из стекла",
+                "Лечебно-столовая минеральная вода уже в пути"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                WORD_REPETITION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.TITLE,
+                                        "вода",
+                                        2
+                                ),
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "вода",
+                                        2
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.TITLE,
+                                "вода",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "вода",
+                                1
+                        )
+                );
+    }
+
+    @Test
+    void preservesOutOfRangeOccurrenceWhenExactQuoteIsAmbiguous() {
+        SemanticContentItem content = item(
+                "content-ambiguous-occurrences",
+                "вода и снова вода",
+                "Закажите напитки"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                WORD_REPETITION_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence ambiguous = new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "вода",
+                3
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
+                        ),
+                        scoreOutput(item, List.of(ambiguous))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(ambiguous);
     }
 
     @Test
@@ -241,7 +334,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                 ExecutionMechanism.LLM,
                 RuntimeConfiguration.DEFAULT_LLM.inputs(),
                 RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
 
         ConfigurableEvaluatorScoreOutput canonical =
@@ -289,7 +384,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(reordered))
                 );
@@ -318,7 +415,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -357,7 +456,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -397,7 +498,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -441,7 +544,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -471,7 +576,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -515,7 +622,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -544,7 +653,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -583,7 +694,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -627,7 +740,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -661,7 +776,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -690,7 +807,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 NUMBERS_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -741,7 +860,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 NUMBERS_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -797,7 +918,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 NUMBERS_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -831,7 +954,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 NUMBERS_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -865,7 +990,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(shortened))
                 );
@@ -875,7 +1002,7 @@ class PushSemanticEvidenceCanonicalizerTest {
     }
 
     @Test
-    void preservesImpossibleNumericQuoteOccurrenceForFailClosedGrounding() {
+    void repairsImpossibleNumericQuoteOccurrenceWhenQuoteIsUnique() {
         SemanticContentItem content = item(
                 "content-occurrence",
                 "Кофе недели",
@@ -894,7 +1021,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -909,7 +1038,7 @@ class PushSemanticEvidenceCanonicalizerTest {
                 .containsExactly(new EvaluatorScoreEvidence(
                         SemanticContentField.DESCRIPTION,
                         "Доставка от 20 минут.",
-                        2
+                        1
                 ));
     }
 
@@ -938,7 +1067,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(ambiguous))
                 );
@@ -967,7 +1098,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -1011,7 +1144,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(inflected))
                 );
@@ -1040,7 +1175,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -1084,7 +1221,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(drift))
                 );
@@ -1113,7 +1252,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(
                                 new EvaluatorScoreEvidence(
@@ -1157,7 +1298,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "evaluator-version:test:score-v2",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         scoreOutput(item, List.of(evidence))
                 );
@@ -1292,7 +1435,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "tov-policy-ru-RU-rollout-v1",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         output
                 );
@@ -1348,7 +1493,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 STYLE_GROUP,
                                 "tov-policy-ru-RU-rollout-v1",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         output
                 );
@@ -1404,7 +1551,9 @@ class PushSemanticEvidenceCanonicalizerTest {
                         new ConfigurableEvaluatorTaskInput(
                                 INDEPENDENCE_GROUP,
                                 "tov-policy-ru-RU-rollout-v1",
-                                List.of(item)
+                                List.of(item),
+                                null,
+                                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                         ),
                         output
                 );

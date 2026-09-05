@@ -70,6 +70,30 @@ public final class PushEvaluatorProjectReferenceResolver {
                 binding.executionConfiguration(),
                 requested
             ));
+        return resolveRequests(project, exactContent, requested);
+    }
+
+    /** Authorized callers may resolve one exact binding without reading peers' dictionaries. */
+    public Mono<ResolvedReferences> resolve(
+        UUID projectId, Publication publication, String evaluatorCode, SemanticContentItem content
+    ) {
+        UUID project = Objects.requireNonNull(projectId, "projectId");
+        Publication exact = Objects.requireNonNull(publication, "publication");
+        if (!project.equals(exact.projectId())) {
+            return Mono.error(new IllegalArgumentException("Evaluator publication belongs to another project"));
+        }
+        var binding = exact.bindings().stream()
+            .filter(value -> value.evaluatorCode().equals(evaluatorCode)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Evaluator is not part of publication"));
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested = new LinkedHashMap<>();
+        collectRequests(binding.executionConfiguration(), requested);
+        return resolveRequests(project, Objects.requireNonNull(content, "content"), requested);
+    }
+
+    private Mono<ResolvedReferences> resolveRequests(
+        UUID project, SemanticContentItem exactContent,
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested
+    ) {
         String searchable = normalized(
             exactContent.title() + '\n' + exactContent.description()
         );
@@ -119,6 +143,101 @@ public final class PushEvaluatorProjectReferenceResolver {
                     applicabilityMatches
                 );
             });
+    }
+
+    /** Exact diagnostic/runtime material; no profile identity is manufactured. */
+    public Mono<ResolvedReferences> resolveMaterial(
+        UUID projectId, PushEvaluatorExecutionMaterial material, SemanticContentItem content
+    ) {
+        return Mono.defer(() -> resolveRequests(Objects.requireNonNull(projectId),
+            Objects.requireNonNull(content), materialRequests(projectId, material)));
+    }
+
+    public Mono<List<ReferenceDependency>> resolveMaterialManifest(
+        UUID projectId, PushEvaluatorExecutionMaterial material
+    ) {
+        return Mono.defer(() -> resolveManifestRequests(Objects.requireNonNull(projectId),
+            materialRequests(projectId, material)));
+    }
+
+    private static Map<ReferenceKey, Set<ReferenceMatchProjection>> materialRequests(
+        UUID projectId, PushEvaluatorExecutionMaterial material
+    ) {
+        var required = Objects.requireNonNull(material, "material");
+        if (!Objects.requireNonNull(projectId, "projectId").equals(required.projectId())) {
+            throw new IllegalArgumentException("Evaluator material belongs to another project");
+        }
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested = new LinkedHashMap<>();
+        required.bindings().forEach(binding -> collectRequests(binding.executionConfiguration(), requested));
+        return requested;
+    }
+
+    /**
+     * Source-free dependency projection. Uses the same exact-version, selected-entry
+     * and applicability-projection validation as dispatch, but never computes a
+     * match for an invented source row and never exposes dictionary contents.
+     */
+    public Mono<List<ReferenceDependency>> resolveManifest(
+        UUID projectId,
+        Publication publication,
+        String evaluatorCode
+    ) {
+        UUID project = Objects.requireNonNull(projectId, "projectId");
+        Publication exact = Objects.requireNonNull(publication, "publication");
+        if (!project.equals(exact.projectId())) {
+            return Mono.error(new IllegalArgumentException("Evaluator publication belongs to another project"));
+        }
+        var binding = exact.bindings().stream()
+            .filter(value -> value.evaluatorCode().equals(evaluatorCode)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Evaluator is not part of publication"));
+        Map<ReferenceKey, Set<ReferenceMatchProjection>> requested = new LinkedHashMap<>();
+        collectRequests(binding.executionConfiguration(), requested);
+        return resolveManifestRequests(project, requested);
+    }
+
+    private Mono<List<ReferenceDependency>> resolveManifestRequests(
+        UUID project, Map<ReferenceKey, Set<ReferenceMatchProjection>> requested
+    ) {
+        return Flux.fromIterable(requested.entrySet())
+            .concatMap(request -> dictionaries.findPublished(project, request.getKey().type(), request.getKey().versionId())
+                .map(version -> {
+                    var resolved = material(project, request.getKey(), version, null, request.getValue()).material();
+                    return resolved.contentState() == EvaluatorReferenceContentState.AVAILABLE
+                        ? new ReferenceDependency(request.getKey(), resolved.contentState(), resolved.referenceDigest(),
+                            resolved.sourceEntryCount(), resolved.entries().size(), "AVAILABLE")
+                        : ReferenceDependency.unavailable(request.getKey(), "REFERENCE_SELECTION_UNAVAILABLE");
+                })
+                .switchIfEmpty(Mono.just(ReferenceDependency.unavailable(request.getKey(), "REFERENCE_VERSION_UNAVAILABLE")))
+                .onErrorReturn(ReferenceDependency.unavailable(request.getKey(), "REFERENCE_READ_UNAVAILABLE")))
+            .collectList();
+    }
+
+    public record ReferenceDependency(
+        ReferenceKey reference,
+        EvaluatorReferenceContentState state,
+        String contentDigest,
+        Integer sourceEntryCount,
+        Integer selectedEntryCount,
+        String reasonCode
+    ) {
+        public ReferenceDependency {
+            Objects.requireNonNull(reference, "reference");
+            Objects.requireNonNull(state, "state");
+            Objects.requireNonNull(reasonCode, "reasonCode");
+            if (state == EvaluatorReferenceContentState.AVAILABLE) {
+                if (contentDigest == null || !contentDigest.matches("[a-f0-9]{64}")
+                    || sourceEntryCount == null || selectedEntryCount == null
+                    || selectedEntryCount < 0 || sourceEntryCount < selectedEntryCount) {
+                    throw new IllegalArgumentException("Available reference dependency must be complete");
+                }
+            } else if (contentDigest != null || sourceEntryCount != null || selectedEntryCount != null) {
+                throw new IllegalArgumentException("Unavailable reference dependency cannot invent content identity");
+            }
+        }
+
+        static ReferenceDependency unavailable(ReferenceKey key, String reason) {
+            return new ReferenceDependency(key, EvaluatorReferenceContentState.UNAVAILABLE, null, null, null, reason);
+        }
     }
 
     private static void collectRequests(
@@ -200,10 +319,15 @@ public final class PushEvaluatorProjectReferenceResolver {
         if (!publishedEntryIds.containsAll(key.entryIds())) {
             return unavailableResolution(key, projections);
         }
-        // The instruction marker denotes the complete immutable dictionary.
-        // Legacy entry bindings remain lineage/integrity pins, but must not
-        // silently hide the other records from the model-facing Markdown.
+        // An empty entry selection denotes the complete immutable dictionary.
+        // A non-empty selection is an explicit reviewed prompt slice: exposing
+        // unrelated rows lets one evaluator apply another evaluator's rule.
+        // Applicability projections remain evaluator-owned and are evaluated
+        // independently below, as required by the prompt contract.
+        Set<UUID> selectedEntryIds = Set.copyOf(key.entryIds());
         List<DictionaryEntry> promptSelection = version.entries().stream()
+            .filter(entry -> selectedEntryIds.isEmpty()
+                || selectedEntryIds.contains(entry.entryId()))
             .sorted(entryOrder)
             .toList();
         Map<ReferenceMatchProjection, Boolean> applicabilityMatches =
@@ -222,13 +346,11 @@ public final class PushEvaluatorProjectReferenceResolver {
                 && eligibleEntries.size() != eligibleTerms.size()) {
                 return unavailableResolution(key, projections);
             }
-            boolean present = eligibleEntries.stream().anyMatch(entry ->
-                matches(
-                    searchable,
-                    entry,
-                    projection.fields()
-                ));
-            applicabilityMatches.put(projection, present);
+            if (searchable != null) {
+                boolean present = eligibleEntries.stream().anyMatch(entry ->
+                    matches(searchable, entry, projection.fields()));
+                applicabilityMatches.put(projection, present);
+            }
         }
         return new ResolvedMaterial(
             new EvaluatorReferenceMaterial(

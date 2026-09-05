@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaDefinitionFactory;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.MAX_REFERENCE_ENTRY_SELECTION;
 
@@ -158,14 +161,6 @@ public final class PushProfileCatalogContracts {
         IN
     }
 
-    public record ConfigurableContentAllowances(
-        boolean emojiAllowed,
-        boolean discountsAllowed,
-        boolean freeDeliveryAllowed,
-        boolean limitedUrgencyAllowed
-    ) implements StrictJsonInput {
-    }
-
     /**
      * Exact evaluator version selected by a profile. The evaluator owns its
      * prompt, inputs, result contract and failure policy; the profile only pins
@@ -175,7 +170,9 @@ public final class PushProfileCatalogContracts {
         String evaluatorCode,
         UUID evaluatorVersionId,
         Map<ReferenceType, UUID> referenceBindings,
-        Map<ReferenceType, List<UUID>> referenceEntryBindings
+        Map<ReferenceType, List<UUID>> referenceEntryBindings,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Boolean enabled
     ) implements StrictJsonInput {
 
         public EvaluatorSelection {
@@ -221,7 +218,7 @@ public final class PushProfileCatalogContracts {
             String evaluatorCode,
             UUID evaluatorVersionId
         ) {
-            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of());
+            this(evaluatorCode, evaluatorVersionId, Map.of(), Map.of(), true);
         }
 
         public EvaluatorSelection(
@@ -233,7 +230,8 @@ public final class PushProfileCatalogContracts {
                 evaluatorCode,
                 evaluatorVersionId,
                 referenceBindings,
-                Map.of()
+                Map.of(),
+                true
             );
         }
     }
@@ -384,10 +382,11 @@ public final class PushProfileCatalogContracts {
         String name,
         String description,
         ConfigurablePresetCode preset,
-        ConfigurableContentAllowances allowances,
         List<EvaluatorSelection> evaluatorBindings,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        PushNumericScoringContracts.ScoreFormulaDefinition scoreFormula
+        PushScoreFormulaContracts.ScoreFormulaDefinition scoreFormula,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushScoreDecisionPolicyContracts.ScoreDecisionPolicy decisionPolicy
     ) implements StrictJsonInput {
 
         public ConfigurableProfileForm(
@@ -395,7 +394,6 @@ public final class PushProfileCatalogContracts {
             String name,
             String description,
             ConfigurablePresetCode preset,
-            ConfigurableContentAllowances allowances,
             List<EvaluatorSelection> evaluatorBindings
         ) {
             this(
@@ -403,8 +401,27 @@ public final class PushProfileCatalogContracts {
                 name,
                 description,
                 preset,
-                allowances,
                 evaluatorBindings,
+                null,
+                null
+            );
+        }
+
+        public ConfigurableProfileForm(
+            String schemaVersion,
+            String name,
+            String description,
+            ConfigurablePresetCode preset,
+            List<EvaluatorSelection> evaluatorBindings,
+            PushScoreFormulaContracts.ScoreFormulaDefinition scoreFormula
+        ) {
+            this(
+                schemaVersion,
+                name,
+                description,
+                preset,
+                evaluatorBindings,
+                scoreFormula,
                 null
             );
         }
@@ -415,7 +432,8 @@ public final class PushProfileCatalogContracts {
                 "schemaVersion",
                 80
             );
-            if (!PROFILE_SCHEMA_VERSION.equals(schemaVersion)) {
+            if (PushEvaluationProfileSchemaCatalog.find(schemaVersion)
+                .isEmpty()) {
                 throw new IllegalArgumentException(
                     "ConfigurableProfileForm requires the exact schema"
                 );
@@ -423,7 +441,6 @@ public final class PushProfileCatalogContracts {
             name = required(name, "name", 160);
             description = optional(description, "description", 1_000);
             preset = Objects.requireNonNull(preset, "preset");
-            allowances = Objects.requireNonNull(allowances, "allowances");
             evaluatorBindings = immutableOptional(
                 evaluatorBindings,
                 "evaluatorBindings"
@@ -434,6 +451,23 @@ public final class PushProfileCatalogContracts {
                     .toList(),
                 "evaluator codes"
             );
+            boolean currentSchema = PROFILE_SCHEMA_VERSION.equals(
+                schemaVersion
+            );
+            if (evaluatorBindings.stream().anyMatch(binding ->
+                currentSchema != (binding.enabled() != null))) {
+                throw new IllegalArgumentException(
+                    "evaluator enabled status does not match profile schema"
+                );
+            }
+            if (scoreFormula != null && currentSchema
+                != PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION.equals(
+                scoreFormula.schemaVersion()
+            )) {
+                throw new IllegalArgumentException(
+                    "score formula schema does not match profile schema"
+                );
+            }
             if (scoreFormula != null) {
                 List<EvaluatorSelection> exactBindings = evaluatorBindings;
                 Set<String> selectedCodes = exactBindings.stream()
@@ -441,7 +475,7 @@ public final class PushProfileCatalogContracts {
                     .collect(java.util.stream.Collectors.toUnmodifiableSet());
                 Set<String> formulaCodes = scoreFormula.evaluatorWeights()
                     .stream()
-                    .map(PushNumericScoringContracts.EvaluatorWeight
+                    .map(PushScoreFormulaContracts.EvaluatorWeight
                         ::evaluatorCode)
                     .collect(java.util.stream.Collectors.toUnmodifiableSet());
                 boolean exactVersions = scoreFormula.evaluatorWeights()
@@ -451,7 +485,9 @@ public final class PushProfileCatalogContracts {
                             weight.evaluatorCode()
                         ) && selection.evaluatorVersionId().equals(
                             weight.evaluatorVersionId()
-                        )
+                        ) && (!currentSchema || Objects.equals(
+                            selection.enabled(), weight.enabled()
+                        ))
                     ));
                 if (!selectedCodes.containsAll(formulaCodes)
                     || !exactVersions) {
@@ -460,6 +496,77 @@ public final class PushProfileCatalogContracts {
                     );
                 }
             }
+            if (decisionPolicy != null) {
+                if (scoreFormula == null) {
+                    throw new IllegalArgumentException(
+                        "decision policy requires a numeric score formula"
+                    );
+                }
+                decisionPolicy.validateAgainst(
+                    scoreFormula,
+                    evaluatorBindings.stream()
+                        .map(EvaluatorSelection::evaluatorCode)
+                        .collect(java.util.stream.Collectors
+                            .toUnmodifiableSet())
+                );
+            }
+        }
+
+        /** Exact executable subset, including the containing group's switch. */
+        public List<EvaluatorSelection> enabledEvaluatorBindings() {
+            if (scoreFormula == null) {
+                return evaluatorBindings.stream()
+                    .filter(binding -> !PROFILE_SCHEMA_VERSION.equals(
+                        schemaVersion
+                    ) || Boolean.TRUE.equals(binding.enabled()))
+                    .toList();
+            }
+            Map<String, String> groupByEvaluator = scoreFormula
+                .evaluatorWeights().stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    PushScoreFormulaContracts.EvaluatorWeight
+                        ::evaluatorCode,
+                    weight -> weight.groupId() == null
+                        ? "" : weight.groupId()
+                ));
+            Set<String> disabledGroups = scoreFormula.groups().stream()
+                .filter(group -> !scoreFormula.isEnabled(group))
+                .map(PushScoreFormulaContracts.ScoreGroup::groupId)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            return evaluatorBindings.stream()
+                .filter(binding -> !PROFILE_SCHEMA_VERSION.equals(
+                    schemaVersion
+                ) || Boolean.TRUE.equals(binding.enabled()))
+                .filter(binding -> !disabledGroups.contains(
+                    groupByEvaluator.getOrDefault(
+                        binding.evaluatorCode(), ""
+                    )
+                ))
+                .toList();
+        }
+
+        /** Seeds an editable v2 draft from an immutable published v1 form. */
+        public ConfigurableProfileForm forNewDraft() {
+            if (PROFILE_SCHEMA_VERSION.equals(schemaVersion)) {
+                return this;
+            }
+            return new ConfigurableProfileForm(
+                PROFILE_SCHEMA_VERSION,
+                name,
+                description,
+                preset,
+                evaluatorBindings.stream().map(binding ->
+                    new EvaluatorSelection(
+                        binding.evaluatorCode(),
+                        binding.evaluatorVersionId(),
+                        binding.referenceBindings(),
+                        binding.referenceEntryBindings(),
+                        true
+                    )
+                ).toList(),
+                PushScoreFormulaDefinitionFactory.forNewDraft(scoreFormula),
+                decisionPolicy
+            );
         }
     }
 
@@ -667,12 +774,6 @@ public final class PushProfileCatalogContracts {
             "Рекомендуемый профиль push-проверки",
             "Общий профиль для последовательного запуска выбранных проверок.",
             ConfigurablePresetCode.RECOMMENDED,
-            new ConfigurableContentAllowances(
-                true,
-                true,
-                true,
-                false
-            ),
             List.of()
         );
     }

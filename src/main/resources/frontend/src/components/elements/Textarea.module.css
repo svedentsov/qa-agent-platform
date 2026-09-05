@@ -8,7 +8,7 @@
   padding: 0.625rem 0.875rem;
   border: 1px solid hsl(var(--input));
   border-radius: var(--radius);
-  background: hsl(var(--background));
+  background: transparent;
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   font-family: inherit;
@@ -16,16 +16,20 @@
   overflow-wrap: anywhere;
   resize: vertical;
   min-height: 80px;
-  transition: border-color 160ms ease-out, background-color 160ms ease-out;
+  transition: border-color 150ms ease;
+}
+
+.textarea:hover:not(:focus):not(:disabled) {
+  border-color: hsl(var(--ring));
 }
 
 .textarea:focus {
-  border-color: hsl(var(--primary));
+  border-color: hsl(var(--ring));
 }
 
 .textarea:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: none;
 }
 
 .textarea:disabled {
@@ -60,6 +64,37 @@
   min-height: 100px;
 }
 
+/* A one-row textarea starts at the shared control height, then grows with its
+ * content. This keeps short values aligned with inputs without clipping long
+ * descriptions or forcing a second scrollbar. */
+.textareaSmall[rows='1'] {
+  field-sizing: content;
+  height: auto;
+  min-height: var(--control-height-sm);
+  padding-block: 5px;
+  line-height: 16px;
+  overflow-y: hidden;
+}
+
+.textareaMedium[rows='1'] {
+  field-sizing: content;
+  height: auto;
+  min-height: var(--control-height-md);
+  padding-inline: 0.5rem;
+  padding-block: 6px;
+  line-height: 18px;
+  overflow-y: hidden;
+}
+
+.textareaLarge[rows='1'] {
+  field-sizing: content;
+  height: auto;
+  min-height: var(--control-height-lg);
+  padding-block: 8px;
+  line-height: 22px;
+  overflow-y: hidden;
+}
+
 /* States */
 .textareaError,
 .textarea[aria-invalid='true'] {
@@ -69,11 +104,6 @@
 .textareaError:focus,
 .textarea[aria-invalid='true']:focus {
   border-color: hsl(var(--destructive));
-}
-
-.textareaError:focus-visible,
-.textarea[aria-invalid='true']:focus-visible {
-  outline-color: hsl(var(--destructive));
 }
 
 .textareaAutoResize {
@@ -92,6 +122,7 @@
   .textarea:focus-visible,
   .textareaError:focus-visible,
   .textarea[aria-invalid='true']:focus-visible {
-    outline-color: Highlight;
+    outline: 1px solid Highlight;
+    outline-offset: 2px;
   }
 }

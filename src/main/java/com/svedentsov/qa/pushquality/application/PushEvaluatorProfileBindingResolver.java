@@ -178,7 +178,7 @@ public final class PushEvaluatorProfileBindingResolver {
                     return missingDefinition();
                 }
                 RuntimeConfiguration runtime =
-                    PushGlobalEvaluatorBindingConfiguration.bind(
+                    PushGlobalEvaluatorBindingConfiguration.bindPublishable(
                         version,
                         requested.referenceBindings(),
                         requested.referenceEntryBindings()

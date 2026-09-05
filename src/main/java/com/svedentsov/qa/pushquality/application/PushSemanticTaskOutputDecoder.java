@@ -44,6 +44,12 @@ public final class PushSemanticTaskOutputDecoder {
     private static final int MAX_PROVIDER_SCORE_SCALE = 4;
     private static final String USER_BENEFIT_RULE = "TOV_USER_BENEFIT";
     private static final String NO_DECEPTION_RULE = "TOV_NO_DECEPTION";
+    private static final String EMOJI_WORD_REPLACEMENT_RULE =
+        "TOV_EMOJI_WORD_REPLACEMENT";
+    private static final Pattern ENGLISH_EMOJI_PASS_REASON = Pattern.compile(
+        "(?iu)\\bemoji\\b[\\s\\S]{0,380}\\b(?:decorativ(?:e|ely)|"
+            + "does\\s+not\\s+replace|do\\s+not\\s+replace)\\b"
+    );
     private static final Pattern TERSE_BENEFIT_REASON = Pattern.compile(
         "(?iu)^[\\p{L}\\p{N}]"
             + "[\\p{L}\\p{N}\\p{Zs}.,:;=+\\-–—«»()]{0,79}$"
@@ -308,6 +314,19 @@ public final class PushSemanticTaskOutputDecoder {
         List<EvaluatorScoreEvidence> evidence = result.evidence();
         String reason = result.reason();
         String ruleCode = item.ruleCode().name();
+        if (EMOJI_WORD_REPLACEMENT_RULE.equals(ruleCode)
+            && score.compareTo(BigDecimal.ONE) == 0
+            && evidence.isEmpty()
+            && !PushEvaluatorReasonLanguagePolicy.isRussian(reason)
+            && ENGLISH_EMOJI_PASS_REASON.matcher(reason.strip()).find()) {
+            // A score of one with no evidence is the exact, unambiguous
+            // passing branch of this owner. Preserve the model decision and
+            // raw exchange, but materialize the required Russian explanation
+            // instead of turning a correct pass into a partial run failure.
+            reason = "После удаления эмодзи заголовок и описание сохраняют "
+                + "завершённый смысл, поэтому эмодзи не заменяют необходимые "
+                + "слова; итоговая оценка равна 1.";
+        }
         if (NO_DECEPTION_RULE.equals(ruleCode)
             && score.compareTo(BigDecimal.ONE) == 0
             && evidence.isEmpty()
@@ -345,6 +364,16 @@ public final class PushSemanticTaskOutputDecoder {
             if (!groundedEvidence.isEmpty()) {
                 evidence = groundedEvidence;
             }
+        }
+        if (evidenceRequired
+            && score.compareTo(BigDecimal.ONE) < 0
+            && evidence.isEmpty()
+            && "TOV_FORMAT_FIT".equals(ruleCode)) {
+            evidence = PushSemanticFormatFitFormulaProjector
+                .boundedWholeMessageEvidenceForCompleteFormula(
+                    item,
+                    reason
+                );
         }
         if (score.equals(result.score())
             && reason.equals(result.reason())

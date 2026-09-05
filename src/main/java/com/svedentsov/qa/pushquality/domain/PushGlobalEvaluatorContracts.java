@@ -1,7 +1,9 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.MissingContextOutcome;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
@@ -37,6 +39,14 @@ public final class PushGlobalEvaluatorContracts {
         "push-evaluator-template-content-v3";
     public static final String TRACED_NUMERIC_CONTENT_VERSION =
         "push-evaluator-template-content-v4";
+    /**
+     * Numeric evaluator content for an advisory owner that has not yet
+     * received calibration examples.  The rubric and score scale remain
+     * executable; calibration examples are added only by a later, reviewed
+     * version and are never required to make the evaluator reference-gated.
+     */
+    public static final String UNCALIBRATED_NUMERIC_CONTENT_VERSION =
+        "push-evaluator-template-content-v5";
     public static final String SOURCE_TRACE_VERSION =
         "push-evaluator-source-trace-v1";
     public static final String RENDERER_CONFIGURATION_VERSION = "push-evaluator-template-renderer-configuration-v1";
@@ -102,7 +112,9 @@ public final class PushGlobalEvaluatorContracts {
         List<EvaluatorReasonCode> expectedReasonCodes,
         List<GlobalEvaluatorEvidence> expectedEvidence,
         BigDecimal expectedScore,
-        String expectedReason
+        String expectedReason,
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean exactDecisionBoundary
     ) {
         public GlobalEvaluatorExample {
             kind = Objects.requireNonNull(kind, "kind");
@@ -154,6 +166,36 @@ public final class PushGlobalEvaluatorContracts {
                     "expectedOutcome"
                 );
             }
+            if (exactDecisionBoundary && !numeric) {
+                throw new IllegalArgumentException(
+                    "An exact decision boundary must be numeric"
+                );
+            }
+        }
+
+        public GlobalEvaluatorExample(
+            ExampleKind kind,
+            String title,
+            String description,
+            Map<String, String> context,
+            EvaluatorOutcome expectedOutcome,
+            List<EvaluatorReasonCode> expectedReasonCodes,
+            List<GlobalEvaluatorEvidence> expectedEvidence,
+            BigDecimal expectedScore,
+            String expectedReason
+        ) {
+            this(
+                kind,
+                title,
+                description,
+                context,
+                expectedOutcome,
+                expectedReasonCodes,
+                expectedEvidence,
+                expectedScore,
+                expectedReason,
+                false
+            );
         }
 
         public GlobalEvaluatorExample(
@@ -174,7 +216,8 @@ public final class PushGlobalEvaluatorContracts {
                 expectedReasonCodes,
                 expectedEvidence,
                 null,
-                null
+                null,
+                false
             );
         }
     }
@@ -607,9 +650,11 @@ public final class PushGlobalEvaluatorContracts {
     ) {
         public GlobalEvaluatorContent {
             boolean legacy = LEGACY_CONTENT_VERSION.equals(contentVersion);
+            boolean uncalibratedNumeric =
+                UNCALIBRATED_NUMERIC_CONTENT_VERSION.equals(contentVersion);
             boolean traced = TRACED_NUMERIC_CONTENT_VERSION.equals(
                 contentVersion
-            );
+            ) || uncalibratedNumeric;
             boolean numeric = NUMERIC_CONTENT_VERSION.equals(contentVersion)
                 || traced;
             if (!legacy && !numeric && !CONTENT_VERSION.equals(contentVersion)) {
@@ -656,7 +701,7 @@ public final class PushGlobalEvaluatorContracts {
                 missingContextOutcome,
                 "missingContextOutcome"
             );
-            examples = immutable(examples, "examples", 8, true);
+            examples = immutable(examples, "examples", 16, true);
             if (legacy && rendererConfiguration != null) {
                 throw new IllegalArgumentException(
                     "Legacy evaluator content cannot declare "
@@ -674,21 +719,26 @@ public final class PushGlobalEvaluatorContracts {
                     numericRubric,
                     "numericRubric"
                 );
-                if (!(NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
-                    rendererConfiguration.configurationVersion()
-                ) || rendererConfiguration.composedNumeric())
-                    || examples.size() < 3
-                    || examples.stream().anyMatch(example ->
-                    example.expectedScore() == null)
-                    || !examples.stream().map(GlobalEvaluatorExample::kind)
+                boolean calibrationExamplesValid = examples.size() >= 3
+                    && examples.stream().noneMatch(example ->
+                        example.expectedScore() == null
+                    )
+                    && examples.stream().map(GlobalEvaluatorExample::kind)
                     .collect(java.util.stream.Collectors.toSet())
                     .containsAll(Set.of(
                         ExampleKind.GOOD,
                         ExampleKind.BAD,
                         ExampleKind.BOUNDARY
-                    ))) {
+                    ));
+                boolean examplesOmittedForUncalibratedAdvisory =
+                    uncalibratedNumeric && examples.isEmpty();
+                if (!(NUMERIC_RENDERER_CONFIGURATION_VERSION.equals(
+                    rendererConfiguration.configurationVersion()
+                ) || rendererConfiguration.composedNumeric())
+                    || !calibrationExamplesValid
+                        && !examplesOmittedForUncalibratedAdvisory) {
                     throw new IllegalArgumentException(
-                        "Numeric evaluator requires numeric renderer and good, bad and boundary examples"
+                        "Numeric evaluator requires numeric renderer and good, bad and boundary examples unless it is an uncalibrated advisory version"
                     );
                 }
             } else if (numericRubric != null) {
@@ -708,146 +758,20 @@ public final class PushGlobalEvaluatorContracts {
             }
         }
 
-        public GlobalEvaluatorContent(
-            String contentVersion,
-            String objective,
-            List<String> applicability,
-            List<String> violationCriteria,
-            List<String> compliantCriteria,
-            List<String> exclusions,
-            List<String> exceptions,
-            List<String> requiredContext,
-            Set<ReferenceType> requiredReferenceTypes,
-            MissingContextOutcome missingContextOutcome,
-            List<GlobalEvaluatorExample> examples,
-            RendererConfiguration rendererConfiguration,
-            NumericRubric numericRubric
-        ) {
-            this(
-                contentVersion,
-                objective,
-                applicability,
-                violationCriteria,
-                compliantCriteria,
-                exclusions,
-                exceptions,
-                requiredContext,
-                requiredReferenceTypes,
-                missingContextOutcome,
-                examples,
-                rendererConfiguration,
-                numericRubric,
-                null
-            );
-        }
-
-        public GlobalEvaluatorContent(
-            String contentVersion,
-            String objective,
-            List<String> applicability,
-            List<String> violationCriteria,
-            List<String> compliantCriteria,
-            List<String> exclusions,
-            List<String> exceptions,
-            List<String> requiredContext,
-            Set<ReferenceType> requiredReferenceTypes,
-            MissingContextOutcome missingContextOutcome,
-            List<GlobalEvaluatorExample> examples,
-            RendererConfiguration rendererConfiguration
-        ) {
-            this(
-                contentVersion,
-                objective,
-                applicability,
-                violationCriteria,
-                compliantCriteria,
-                exclusions,
-                exceptions,
-                requiredContext,
-                requiredReferenceTypes,
-                missingContextOutcome,
-                examples,
-                rendererConfiguration,
-                null,
-                null
-            );
-        }
-
-        public GlobalEvaluatorContent(
-            String contentVersion,
-            String objective,
-            List<String> applicability,
-            List<String> violationCriteria,
-            List<String> compliantCriteria,
-            List<String> exclusions,
-            List<String> exceptions,
-            List<String> requiredContext,
-            MissingContextOutcome missingContextOutcome,
-            List<GlobalEvaluatorExample> examples,
-            RendererConfiguration rendererConfiguration,
-            NumericRubric numericRubric
-        ) {
-            this(
-                contentVersion,
-                objective,
-                applicability,
-                violationCriteria,
-                compliantCriteria,
-                exclusions,
-                exceptions,
-                requiredContext,
-                Set.of(),
-                missingContextOutcome,
-                examples,
-                rendererConfiguration,
-                numericRubric,
-                null
-            );
-        }
-
-        public GlobalEvaluatorContent(
-            String contentVersion,
-            String objective,
-            List<String> applicability,
-            List<String> violationCriteria,
-            List<String> compliantCriteria,
-            List<String> exclusions,
-            List<String> exceptions,
-            List<String> requiredContext,
-            MissingContextOutcome missingContextOutcome,
-            List<GlobalEvaluatorExample> examples,
-            RendererConfiguration rendererConfiguration
-        ) {
-            this(
-                contentVersion,
-                objective,
-                applicability,
-                violationCriteria,
-                compliantCriteria,
-                exclusions,
-                exceptions,
-                requiredContext,
-                Set.of(),
-                missingContextOutcome,
-                examples,
-                rendererConfiguration,
-                null,
-                null
-            );
-        }
-
         @JsonIgnore
         public boolean renderable() {
             return (CONTENT_VERSION.equals(contentVersion)
                 || NUMERIC_CONTENT_VERSION.equals(contentVersion)
-                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion))
+                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion)
+                || UNCALIBRATED_NUMERIC_CONTENT_VERSION.equals(contentVersion))
                 && rendererConfiguration != null;
         }
 
         @JsonIgnore
         public boolean numeric() {
             return NUMERIC_CONTENT_VERSION.equals(contentVersion)
-                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion);
+                || TRACED_NUMERIC_CONTENT_VERSION.equals(contentVersion)
+                || UNCALIBRATED_NUMERIC_CONTENT_VERSION.equals(contentVersion);
         }
     }
 
@@ -882,6 +806,7 @@ public final class PushGlobalEvaluatorContracts {
         String familyCode,
         String label,
         String description,
+        ExecutionMechanism executionMechanism,
         LifecycleState lifecycleState,
         long definitionRevision,
         UUID currentVersionId,

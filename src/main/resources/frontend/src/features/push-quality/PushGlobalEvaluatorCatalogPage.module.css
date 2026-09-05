@@ -5,13 +5,20 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--form-field-stack-gap);
 }
 
-.feedbackContent {
+.feedbackContent,
+.recoveryContent {
   display: grid;
   min-width: 0;
   gap: 12px;
+}
+
+.recoveryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .editor {
@@ -40,6 +47,47 @@
   box-shadow: none;
 }
 
+.pageEditor {
+  padding: 24px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.pageActions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px;
+  border-top: 1px solid hsl(var(--border-subtle));
+  background: hsl(var(--background));
+}
+
+.savedConfiguration {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--border-subtle));
+  padding-top: 16px;
+}
+
+.savedConfiguration summary { cursor: pointer; font-weight: 600; }
+.savedConfiguration p { max-width: 75ch; }
+.savedConfiguration pre {
+  max-height: 420px;
+  padding: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  background: hsl(var(--muted));
+}
+
+@media (max-width: 760px) {
+  .pageEditor { padding: 16px; }
+}
+
 .editorHeader {
   flex: 0 0 auto;
   align-items: flex-start;
@@ -53,62 +101,7 @@
   width: 100%;
   min-width: 0;
   flex: 1 1 auto;
-  gap: 8px;
-}
-
-.definitionField {
-  gap: 6px;
-}
-
-.definitionField > label {
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.6;
-}
-
-.definitionField > input,
-.definitionField > textarea {
-  border-radius: var(--radius);
-  background: transparent;
-  font-size: 0.875rem;
-  line-height: normal;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.definitionField > input {
-  height: 2.25rem;
-  padding-block: 0;
-  padding-inline: 8px;
-}
-
-.definitionField > textarea {
-  field-sizing: content;
-  min-height: 2.25rem;
-  padding-block: 0.5rem;
-  padding-inline: 8px;
-  overflow-y: hidden;
-}
-
-.definitionField > input:read-only:not(:disabled),
-.definitionField > textarea:read-only:not(:disabled) {
-  background: transparent;
-}
-
-.definitionField > input:hover:not(:focus),
-.definitionField > textarea:hover:not(:focus) {
-  border-color: hsl(var(--ring));
-}
-
-.definitionField > input:focus,
-.definitionField > textarea:focus {
-  border-color: hsl(var(--ring));
-  outline: none;
-}
-
-.definitionField > input:focus-visible,
-.definitionField > textarea:focus-visible {
-  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+  gap: var(--form-field-stack-gap);
 }
 
 .versionSelector {
@@ -117,7 +110,7 @@
   min-width: 0;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--form-field-stack-gap);
 }
 
 .formSection {

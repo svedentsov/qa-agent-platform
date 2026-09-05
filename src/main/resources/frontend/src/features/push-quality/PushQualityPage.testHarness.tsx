@@ -3,7 +3,7 @@ import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
-import { RouterProvider } from '../../hooks/useRouter';
+import { RouterProvider, useRouter } from '../../hooks/useRouter';
 import { createQueryClient } from '../../queryClient';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import * as testCaseApi from '../tms/api/testCaseApi';
@@ -17,6 +17,7 @@ import {
   READY_V2_PREFLIGHT,
 } from './pushQualityV2.testFixtures';
 import { PushQualityPage } from './PushQualityPage';
+import { matchPushQualityRunRoute } from './pushQualityRunRoute';
 import type {
   PushEvaluationHistoryItem,
   PushEvaluationResponse,
@@ -78,11 +79,14 @@ vi.mock('./api', () => ({
   listPushEvaluationHistoryAcrossProjects: vi.fn(),
   listPushEvaluationProjects: vi.fn(),
   listPushEvaluationProfiles: vi.fn(),
+  listPushEvaluationRescoreProfiles: vi.fn(),
   pausePushEvaluation: vi.fn(),
   rescorePushEvaluation: vi.fn(),
   resumePushEvaluation: vi.fn(),
   retryPushEvaluation: vi.fn(),
   startPushEvaluation: vi.fn(),
+  replacePushEvaluationSource: vi.fn(),
+  updatePushEvaluationMetadata: vi.fn(),
   uploadPushEvaluationCsv: vi.fn(),
 }));
 vi.mock('./pushEvaluatorApi', async (importOriginal) => ({
@@ -119,6 +123,8 @@ const draft: PushEvaluationResponse = {
   evaluationStarted: false,
   startedAt: null,
   sourceSha256: 'a'.repeat(64),
+  auditName: 'pushes.csv',
+  auditDescription: null,
   sourceState: 'AVAILABLE',
   retentionDeadline: '2026-08-04T00:00:00Z',
   preflight: READY_V2_PREFLIGHT,
@@ -159,6 +165,20 @@ const started: PushEvaluationResponse = {
   evaluationStarted: true,
   startedAt: '2026-07-28T00:01:00Z',
   allowedActions: ['CANCEL'],
+  evaluatorPlan: {
+    profileId: '30000000-0000-0000-0000-000000000001',
+    profileFamilyId: '30000000-0000-0000-0000-000000000011',
+    profileVersion: 1,
+    publicationVersion: 'publication-1',
+    executionPlanDigest: 'd'.repeat(64),
+    bindings: [{
+      evaluatorCode: 'TOV_TITLE_LENGTH',
+      evaluatorVersionId: '30000000-0000-0000-0000-000000000021',
+      evaluatorVersion: 1,
+      familyCode: 'TONE_OF_VOICE',
+      taskType: 'DETERMINISTIC',
+    }],
+  },
 };
 
 const mappingRequiredDraft: PushEvaluationResponse = {
@@ -338,6 +358,8 @@ const historyItem: PushEvaluationHistoryItem = {
   runId: '20000000-0000-0000-0000-000000000099',
   sourceSha256: 'f'.repeat(64),
   sourceFilename: 'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+  auditName: 'Проверка push-контента',
+  auditDescription: null,
   sourceState: 'AVAILABLE',
   status: 'COMPLETED',
   progress: 1,
@@ -387,7 +409,7 @@ const renderPage = (
   const page = (runId?: string) => (
     <RouterProvider>
       <QueryClientProvider client={client}>
-        <PushQualityPage initialRunId={runId} />
+        <RouteAwarePushQualityPage requestedRunId={runId} />
       </QueryClientProvider>
     </RouterProvider>
   );
@@ -398,10 +420,17 @@ const renderPage = (
   });
 };
 
+const RouteAwarePushQualityPage = ({
+  requestedRunId,
+}: { requestedRunId?: string }) => {
+  const { pathname } = useRouter();
+  const routeRunId = matchPushQualityRunRoute(pathname)?.runId;
+  return <PushQualityPage initialRunId={requestedRunId ?? routeRunId} />;
+};
+
 const openRunTab = async (
   name:
-    | 'Итоги'
-    | 'Настройка'
+    | 'Обзор'
     | 'Расчёт оценки'
     | 'Строки файла'
     | 'Сравнение',
@@ -410,8 +439,15 @@ const openRunTab = async (
 };
 
 const waitForUploadReady = async () => {
+  const newAuditButton = screen.queryByRole('button', {
+    name: 'Новый аудит',
+  }) as HTMLButtonElement | null;
+  if (newAuditButton) {
+    await waitFor(() => expect(newAuditButton.disabled).toBe(false));
+    fireEvent.click(newAuditButton);
+  }
   const uploadButton = await screen.findByRole('button', {
-    name: 'Загрузить файл',
+    name: 'Выбрать CSV или XLSX',
   });
   await waitFor(() => expect(
     (uploadButton as HTMLButtonElement).disabled,
@@ -453,6 +489,7 @@ beforeEach(() => {
     runId: completed.runId,
     totalRows: completed.totalRows,
     totalEvaluators: 0,
+    blockedRowsCompleteness: 'UNAVAILABLE',
     items: [],
   });
   vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
@@ -530,7 +567,50 @@ beforeEach(() => {
     aiMode: 'ADVISORY',
     apiVersion: 'v1',
   }]);
-  vi.mocked(pushApi.uploadPushEvaluationCsv).mockResolvedValue(draft);
+  vi.mocked(pushApi.listPushEvaluationRescoreProfiles).mockResolvedValue([
+    {
+      id: '30000000-0000-0000-0000-000000000001',
+      profileFamilyId: '30000000-0000-0000-0000-000000000011',
+      name: 'Default mobile quality',
+      version: 1,
+      defaultProfile: true,
+      aiMode: 'ADVISORY',
+      apiVersion: 'v1',
+    },
+    {
+      id: '30000000-0000-0000-0000-000000000002',
+      profileFamilyId: '30000000-0000-0000-0000-000000000012',
+      name: 'Strict mobile quality',
+      version: 4,
+      defaultProfile: false,
+      aiMode: 'DECISION',
+      apiVersion: 'v1',
+    },
+  ]);
+  vi.mocked(pushApi.uploadPushEvaluationCsv).mockImplementation(
+    async (_projectId, file) => ({
+      ...draft,
+      sourceFilename: file.name,
+      auditName: file.name,
+    }),
+  );
+  vi.mocked(pushApi.replacePushEvaluationSource).mockImplementation(
+    async (runId, file) => ({
+      ...draft,
+      runId,
+      sourceFilename: file.name,
+      etag: '"push-draft-replaced"',
+    }),
+  );
+  vi.mocked(pushApi.updatePushEvaluationMetadata).mockImplementation(
+    async (runId, metadata) => ({
+      ...draft,
+      runId,
+      auditName: metadata.auditName,
+      auditDescription: metadata.auditDescription ?? null,
+      etag: '"push-draft-metadata"',
+    }),
+  );
   vi.mocked(pushApi.downloadPushSourceCsv).mockResolvedValue({
     blob: new Blob(['user_id,title,description\nu-1,Hello,World\n'], {
       type: 'text/csv',
@@ -605,6 +685,8 @@ beforeEach(() => {
     appliedFilters: {},
     snapshotTokenHashReference: null,
     isCurrent: true,
+    effectiveVerdictCounts: {},
+    severityCounts: {},
     items: [],
   });
   vi.mocked(pushApi.getPushDashboard).mockResolvedValue({

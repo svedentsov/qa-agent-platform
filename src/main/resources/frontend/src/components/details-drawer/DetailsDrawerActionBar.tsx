@@ -1,4 +1,6 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import { useContext, type HTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { DetailsDrawerActionBarPortalContext } from './DetailsDrawerActionBarPortalContext';
 import styles from './DetailsDrawer.module.css';
 
 export type DetailsDrawerActionAlignment = 'start' | 'end' | 'space-between';
@@ -21,16 +23,23 @@ export const DetailsDrawerActionBar = ({
   edgeToEdge = true,
   className = '',
   ...props
-}: DetailsDrawerActionBarProps) => (
-  <footer
-    {...props}
-    className={`${styles.actionBar} ${className}`.trim()}
-    data-align={align}
-    data-sticky={sticky}
-    data-edge-to-edge={edgeToEdge}
-    data-details-drawer-action-bar="true"
-  >
-    {children}
-  </footer>
-);
+}: DetailsDrawerActionBarProps) => {
+  const portalTarget = useContext(DetailsDrawerActionBarPortalContext);
+  const portaled = Boolean(portalTarget);
+  const actionBar = (
+    <footer
+      {...props}
+      className={`${styles.actionBar} ${className}`.trim()}
+      data-align={align}
+      data-sticky={portaled ? undefined : sticky}
+      data-edge-to-edge={portaled ? undefined : edgeToEdge}
+      data-portaled={portaled || undefined}
+      data-details-drawer-action-bar="true"
+    >
+      {children}
+    </footer>
+  );
 
+  if (portalTarget === null) return null;
+  return portalTarget ? createPortal(actionBar, portalTarget) : actionBar;
+};

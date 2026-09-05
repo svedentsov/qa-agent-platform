@@ -29,7 +29,6 @@ import {
     CAN_REDO_COMMAND,
     COMMAND_PRIORITY_LOW,
     $createParagraphNode,
-    FORMAT_ELEMENT_COMMAND,
     $setSelection,
     type RangeSelection,
 } from 'lexical';
@@ -55,7 +54,6 @@ import {
     LIST_COMMANDS,
     SPECIAL_BLOCK_COMMANDS,
     HISTORY_COMMANDS,
-    ALIGNMENT_COMMANDS,
     type FormatCommand,
     type EditorConfig,
 } from './constants';
@@ -590,11 +588,6 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
         }
     }, [editor]);
 
-    // Выравнивание
-    const setAlignment = useCallback((alignment: 'left' | 'center' | 'right' | 'justify') => {
-        editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, alignment);
-    }, [editor]);
-
     // Undo/Redo
     const handleUndo = useCallback(() => {
         editor.dispatchCommand(UNDO_COMMAND, undefined);
@@ -700,30 +693,6 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
             <ToolbarButton
                 onClick={insertHorizontalRule}
                 command={SPECIAL_BLOCK_COMMANDS.divider}
-            />
-
-            <ToolbarSeparator />
-
-            {/* Выравнивание */}
-            <ToolbarButton
-                onClick={() => setAlignment('left')}
-                disabled={!hasSelection}
-                command={ALIGNMENT_COMMANDS.left}
-            />
-            <ToolbarButton
-                onClick={() => setAlignment('center')}
-                disabled={!hasSelection}
-                command={ALIGNMENT_COMMANDS.center}
-            />
-            <ToolbarButton
-                onClick={() => setAlignment('right')}
-                disabled={!hasSelection}
-                command={ALIGNMENT_COMMANDS.right}
-            />
-            <ToolbarButton
-                onClick={() => setAlignment('justify')}
-                disabled={!hasSelection}
-                command={ALIGNMENT_COMMANDS.justify}
             />
 
             <ToolbarSeparator />

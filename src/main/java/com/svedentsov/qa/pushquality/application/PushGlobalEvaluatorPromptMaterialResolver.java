@@ -5,10 +5,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBi
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBindingMode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorExample;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -71,6 +73,9 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
                     modelBinding,
                     version.modelConfiguration(),
                     version.runtimeConfiguration(),
+                    version.content().examples().stream()
+                        .filter(GlobalEvaluatorExample::exactDecisionBoundary)
+                        .toList(),
                     new ProfileTaskInstruction(
                         CONFIGURABLE_EVALUATOR_EXECUTE,
                         "global-evaluator-version:" + version.versionId()
@@ -93,6 +98,7 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
         ModelBinding modelBinding,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration,
+        List<GlobalEvaluatorExample> exactDecisionBoundaries,
         ProfileTaskInstruction instruction
     ) {
         public ResolvedEvaluatorPrompt {
@@ -105,7 +111,34 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
             Objects.requireNonNull(modelBinding, "modelBinding");
             Objects.requireNonNull(modelConfiguration, "modelConfiguration");
             Objects.requireNonNull(runtimeConfiguration, "runtimeConfiguration");
+            exactDecisionBoundaries = List.copyOf(Objects.requireNonNull(
+                exactDecisionBoundaries,
+                "exactDecisionBoundaries"
+            ));
             Objects.requireNonNull(instruction, "instruction");
+        }
+
+        public ResolvedEvaluatorPrompt(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String promptDigest,
+            ModelBinding modelBinding,
+            ModelConfiguration modelConfiguration,
+            RuntimeConfiguration runtimeConfiguration,
+            ProfileTaskInstruction instruction
+        ) {
+            this(
+                evaluatorCode,
+                evaluatorVersionId,
+                evaluatorVersion,
+                promptDigest,
+                modelBinding,
+                modelConfiguration,
+                runtimeConfiguration,
+                List.of(),
+                instruction
+            );
         }
 
         public ResolvedEvaluatorPrompt(
@@ -125,6 +158,7 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
                 modelBinding,
                 modelConfiguration,
                 RuntimeConfiguration.DEFAULT_LLM,
+                List.of(),
                 instruction
             );
         }
@@ -147,6 +181,7 @@ public final class PushGlobalEvaluatorPromptMaterialResolver {
                     ? ModelConfiguration.DEFAULT
                     : instruction.modelConfiguration(),
                 RuntimeConfiguration.DEFAULT_LLM,
+                List.of(),
                 instruction
             );
         }

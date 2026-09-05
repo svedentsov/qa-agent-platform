@@ -1,17 +1,24 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.SourceAccess;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort;
+import com.svedentsov.qa.pushquality.application.PushProjectSemanticBudgetPort;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.port.audit.PushRunAuditPort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort.ReplaceDraftSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -21,6 +28,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import org.springframework.web.server.ResponseStatusException;
+import com.svedentsov.qa.shared.exception.NotFoundException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -37,6 +45,9 @@ import static com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.R
 public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPort {
 
     private static final Duration ABANDONED_DRAFT_TTL = Duration.ofHours(24);
+    private static final String AUDIT_API_VERSION = "V1";
+    private static final String LEGACY_PROFILE_SCHEMA_VERSION =
+        "push-evaluation-profile-v1";
 
     private static final String RUN_COLUMNS = """
         id, project_id, owner_id, source_artifact_uri, source_sha256,
@@ -53,7 +64,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
     private final ObjectMapper objectMapper;
     private final PushRunAuditPort audit;
     private final PushQualityAuditReceiptBoundary auditReceipts;
-    private final PushQualityOperationalMetrics metrics;
+    private final PushQualityMetricsPort metrics;
+    private final PushProjectSemanticBudgetPort projectBudgets;
+    private final PushDatasetRunDatabaseArtifacts sourceArtifacts;
 
     @Autowired
     public PostgresPushEvaluationRunRepository(
@@ -62,7 +75,8 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         ObjectMapper objectMapper,
         PushQualityAuditPort audit,
         PushQualityAuditReceiptBoundary auditReceipts,
-        PushQualityOperationalMetrics metrics
+        PushQualityMetricsPort metrics,
+        PushProjectSemanticBudgetPort projectBudgets
     ) {
         this.databaseClient = databaseClient;
         this.transactions = TransactionalOperator.create(transactionManager);
@@ -70,53 +84,29 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         this.audit = audit;
         this.auditReceipts = auditReceipts;
         this.metrics = metrics;
+        this.projectBudgets = Objects.requireNonNull(projectBudgets);
+        this.sourceArtifacts = new PushDatasetRunDatabaseArtifacts(databaseClient);
     }
 
-    public PostgresPushEvaluationRunRepository(
-        DatabaseClient databaseClient,
-        ReactiveTransactionManager transactionManager,
-        ObjectMapper objectMapper,
-        PushQualityAuditPort audit,
-        PushQualityAuditReceiptBoundary auditReceipts
-    ) {
-        this(
-            databaseClient,
-            transactionManager,
-            objectMapper,
-            audit,
-            auditReceipts,
-            PushQualityOperationalMetrics.noop()
-        );
+    @Override
+    public Mono<Boolean> matchesPreparedStart(StartCommit commit) {
+        return databaseClient.sql("""
+            SELECT EXISTS(SELECT 1 FROM push_evaluation_runs
+                WHERE id=:run AND project_id=:project AND owner_id=:owner AND started_at IS NOT NULL
+                  AND profile_id=:profile AND profile_version=:version
+                  AND idempotency_key_hash=:key AND config_fingerprint=:configuration
+                  AND input_snapshot_hash=:inputHash AND input_snapshot_json=CAST(:snapshot AS jsonb)
+                  AND semantic_approval_id=:approval) AS matches
+            """).bind("run", commit.runId()).bind("project", commit.projectId()).bind("owner", commit.ownerId())
+            .bind("profile", commit.profileId()).bind("version", commit.profileVersion())
+            .bind("key", commit.idempotencyKeyHash()).bind("configuration", commit.configFingerprint())
+            .bind("inputHash", commit.inputSnapshotHash()).bind("snapshot", json(commit.inputSnapshot()))
+            .bind("approval", commit.semanticApprovalId()).map((row, ignored) -> row.get("matches", Boolean.class)).one();
     }
 
     @Override
     public Mono<Run> insertDraft(Run draft, long sourceBytes) {
-        return insertDraft(draft, sourceBytes, "V1");
-    }
-
-    @Override
-    public Mono<Run> insertDraft(
-        Run draft,
-        long sourceBytes,
-        String auditApiVersion
-    ) {
-        if (!"V1".equals(auditApiVersion)) {
-            return Mono.error(new IllegalArgumentException(
-                "Push audit API version must be V1"
-            ));
-        }
-        String preflightJson = json(draft.preflight().withoutPreview());
-        if (draft.sourceFilename() != null && !draft.sourceFilename().isBlank()) {
-            try {
-                var node = objectMapper.readTree(preflightJson);
-                ((com.fasterxml.jackson.databind.node.ObjectNode) node).put(
-                    "sourceFilename", draft.sourceFilename());
-                preflightJson = objectMapper.writeValueAsString(node);
-            } catch (Exception exception) {
-                return Mono.error(new IllegalStateException(
-                    "Could not persist Push Quality source filename", exception));
-            }
-        }
+        String preflightJson = preflightJson(draft.preflight(), draft.sourceFilename());
         final String persistedPreflightJson = preflightJson;
         Mono<Run> work = databaseNow().flatMap(uploadedAt ->
             databaseClient.sql("""
@@ -127,7 +117,8 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                         metadata_expires_at, retention_deadline, preflight_status,
                         preflight_summary_json, status, progress, total_rows, processed_rows,
                         decision_version, created_at, uploaded_at, updated_at,
-                        run_type, version, audit_api_version
+                        run_type, version, audit_api_version, audit_name,
+                        audit_description
                     ) VALUES (
                         :id, :projectId, :ownerId, :sourceArtifactUri, :sourceSha256,
                         'AVAILABLE', 'push-retention-v1',
@@ -135,7 +126,8 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                         :retentionDeadline, :preflightStatus,
                         CAST(:preflightJson AS jsonb), 'UPLOADED', 0, :totalRows, 0,
                         0, :uploadedAt, :uploadedAt, :uploadedAt,
-                        'INITIAL', 0, :auditApiVersion
+                        'INITIAL', 0, :auditApiVersion, :auditName,
+                        :auditDescription
                     )
                     """)
                 .bind("id", draft.id())
@@ -150,7 +142,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 .bind("preflightJson", persistedPreflightJson)
                 .bind("totalRows", draft.totalRows())
                 .bind("uploadedAt", offset(uploadedAt))
-                .bind("auditApiVersion", auditApiVersion)
+                .bind("auditApiVersion", AUDIT_API_VERSION)
+                .bind("auditName", auditNameFromFilename(draft.sourceFilename()))
+                .bindNull("auditDescription", String.class)
                 .fetch()
                 .rowsUpdated()
                 .flatMap(updated -> updated == 1
@@ -194,6 +188,85 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
     }
 
     @Override
+    public Mono<Run> replaceDraftSource(ReplaceDraftSource replacement) {
+        Objects.requireNonNull(replacement, "replacement");
+        byte[] sourceBytes = replacement.sourceBytes();
+        if (sourceBytes.length > PushQualityStorageProperties.MAX_UPLOAD_BYTES
+            || !PushDatasetRunDatabaseArtifacts.hash(sourceBytes)
+                .equals(replacement.sourceSha256())) {
+            return Mono.error(new IllegalArgumentException(
+                "Replacement source identity is invalid"
+            ));
+        }
+        String persistedPreflightJson = preflightJson(
+            replacement.preflight(),
+            replacement.sourceFilename()
+        );
+        return Mono.defer(() -> {
+            Mono<Run> work = lockForDraftSourceReplacement(replacement.runId())
+                .switchIfEmpty(Mono.error(new NotFoundException(
+                    "Evaluation run not found"
+                )))
+                .flatMap(locked -> databaseNow().flatMap(now -> {
+                    Run current = locked.run();
+                    if (!current.projectId().equals(replacement.projectId())
+                        || !current.ownerId().equals(replacement.ownerId())) {
+                        return Mono.error(new NotFoundException(
+                            "Evaluation run not found"
+                        ));
+                    }
+                    if (current.status() != RunStatus.UPLOADED
+                        || current.evaluationStarted()) {
+                        return Mono.error(new PushQualityFailure(
+                            PushQualityFailure.FailureKind.CONFLICT,
+                            "EVALUATION_ALREADY_STARTED"
+                        ));
+                    }
+                    if (current.version() != replacement.expectedVersion()) {
+                        return Mono.error(new PushQualityFailure(
+                            PushQualityFailure.FailureKind.PRECONDITION_FAILED,
+                            "DRAFT_VERSION_MISMATCH"
+                        ));
+                    }
+                    if (!"AVAILABLE".equals(locked.sourceState())
+                        || current.sourceArtifactUri() == null
+                        || current.sourceArtifactUri().isBlank()
+                        || locked.draftExpiresAt() == null) {
+                        return Mono.error(new PushQualityFailure(
+                            PushQualityFailure.FailureKind.GONE,
+                            "SOURCE_UNAVAILABLE"
+                        ));
+                    }
+                    if (!now.isBefore(locked.draftExpiresAt())) {
+                        return Mono.error(draftExpired());
+                    }
+                    return sourceArtifacts.replaceSourceInCurrentTransaction(
+                            replacement.projectId(),
+                            replacement.runId(),
+                            current.sourceSha256(),
+                            sourceBytes
+                        )
+                        .flatMap(stored -> updateDraftSourceSnapshot(
+                            replacement,
+                            persistedPreflightJson,
+                            now
+                        ).flatMap(updated -> updated == 1
+                            ? insertDraftSourceReplacedEvent(
+                                replacement,
+                                current.sourceSha256(),
+                                now
+                            )
+                            : Mono.error(new PushQualityFailure(
+                                PushQualityFailure.FailureKind.PRECONDITION_FAILED,
+                                "DRAFT_VERSION_MISMATCH"
+                            ))))
+                        .then(findById(replacement.runId()));
+                }));
+            return transactions.transactional(work);
+        });
+    }
+
+    @Override
     public Mono<Run> findById(UUID runId) {
         if (runId == null) {
             return Mono.empty();
@@ -203,6 +276,42 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 + " WHERE id = :id")
             .bind("id", runId)
             .map((row, metadata) -> mapRun(row))
+            .one();
+    }
+
+    @Override
+    public Mono<Map<String, Object>> findInputSnapshot(UUID runId) {
+        if (runId == null) {
+            return Mono.empty();
+        }
+        return databaseClient.sql("""
+                SELECT input_snapshot_json
+                  FROM push_evaluation_runs
+                 WHERE id = :runId
+                """)
+            .bind("runId", runId)
+            .map((row, metadata) -> {
+                Object rawSnapshot = row.get("input_snapshot_json");
+                if (rawSnapshot == null) {
+                    throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "RESCORE_SNAPSHOT_UNAVAILABLE"
+                    );
+                }
+                try {
+                    return objectMapper.readValue(
+                        jsonString(rawSnapshot),
+                        new TypeReference<Map<String, Object>>() {
+                        }
+                    );
+                } catch (Exception error) {
+                    throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "RESCORE_SNAPSHOT_UNAVAILABLE",
+                        error
+                    );
+                }
+            })
             .one();
     }
 
@@ -278,12 +387,20 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                    AND binding.project_id = profile.project_id
                  WHERE profile.id = :profileId
                    AND profile.project_id = :projectId
+                   AND binding.profile_schema_version IN (
+                       'push-evaluation-profile-v1',
+                       :profileSchemaVersion
+                   )
                    AND binding.availability_status IN (
                        'PUBLISHED', 'RETIRED'
                    )
                 """)
             .bind("profileId", profileId)
             .bind("projectId", projectId)
+            .bind(
+                "profileSchemaVersion",
+                PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+            )
             .map((row, metadata) -> {
                 String schema = row.get(
                     "profile_schema_version",
@@ -335,12 +452,20 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                    AND binding.project_id = profile.project_id
                  WHERE profile.project_id = :projectId
                    AND binding.availability_status = 'PUBLISHED'
+                   AND binding.profile_schema_version IN (
+                       'push-evaluation-profile-v1',
+                       :profileSchemaVersion
+                   )
                  ORDER BY is_default DESC,
                           lower(profile.name),
                           profile.version DESC,
                           profile.id
                 """)
             .bind("projectId", projectId)
+            .bind(
+                "profileSchemaVersion",
+                PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+            )
             .map((row, metadata) -> new EvaluationProfileOption(
                 row.get("id", UUID.class),
                 row.get("profile_family_id", UUID.class),
@@ -403,41 +528,42 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                         current.preflight(),
                         commit
                     );
-                    return lockStartProfileAuthority(commit)
-                        .flatMap(profileAuthority ->
-                            insertApproval(commit, admissionTime)
-                                .then(updateStarted(
-                                    commit,
-                                    resolvedPreflight,
-                                    admissionTime
-                                ))
-                                .flatMap(updated -> updated == 1
-                                    ? appendStartedState(commit, admissionTime)
-                                    // The run row is still locked and its status/version/source
-                                    // predicates were validated above. The DB-time predicate is
-                                    // the only condition that can legitimately expire here.
-                                    : Mono.error(draftExpired()))
-                                .then(enqueueJob(commit, admissionTime))
-                                .then(auditReceipts.registerInCurrentTransaction(
-                                    PushQualityAuditReceiptBoundary.Event
-                                        .EVALUATION_STARTED,
-                                    commit.runId(),
-                                    admissionTime
-                                ))
-                                .then(audit.evaluationStarted(
-                                    new PushQualityAuditPort.EvaluationStarted(
-                                        commit.projectId(),
-                                        commit.runId(),
-                                        admissionTime,
-                                        current.runType(),
-                                        commit.profileVersion(),
-                                        commit.configFingerprint(),
-                                        commit.inputSnapshotHash(),
-                                        commit.semanticApprovalId()
-                                    )
-                                ))
-                                .then(findById(commit.runId()))
-                                .doOnNext(ignored -> transitioned.set(true)));
+                    return projectBudgetAdmission(current, commit)
+                        .then(Mono.defer(() -> lockStartProfileAuthority(commit)
+                                .flatMap(profileAuthority ->
+                                    insertApproval(commit, admissionTime)
+                                        .then(updateStarted(
+                                            commit,
+                                            resolvedPreflight,
+                                            admissionTime
+                                        ))
+                                        .flatMap(updated -> updated == 1
+                                            ? appendStartedState(commit, admissionTime)
+                                            // The run row is still locked and its status/version/source
+                                            // predicates were validated above. The DB-time predicate is
+                                            // the only condition that can legitimately expire here.
+                                            : Mono.error(draftExpired()))
+                                        .then(enqueueJob(commit, admissionTime))
+                                        .then(auditReceipts.registerInCurrentTransaction(
+                                            PushQualityAuditReceiptBoundary.Event
+                                                .EVALUATION_STARTED,
+                                            commit.runId(),
+                                            admissionTime
+                                        ))
+                                        .then(audit.evaluationStarted(
+                                            new PushQualityAuditPort.EvaluationStarted(
+                                                commit.projectId(),
+                                                commit.runId(),
+                                                admissionTime,
+                                                current.runType(),
+                                                commit.profileVersion(),
+                                                commit.configFingerprint(),
+                                                commit.inputSnapshotHash(),
+                                                commit.semanticApprovalId()
+                                            )
+                                        ))
+                                        .then(findById(commit.runId()))
+                                        .doOnNext(ignored -> transitioned.set(true)))));
                 }));
             return transactions.transactional(work)
                 .doOnSuccess(run -> {
@@ -448,21 +574,68 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         });
     }
 
+    private static PushQualityFailure projectBudgetFailure(
+        PushProjectSemanticBudgetPort.StartRejection rejection
+    ) {
+        return new PushQualityFailure(
+            PushQualityFailure.FailureKind.CONFLICT,
+            rejection.name()
+        );
+    }
+
+    private Mono<Void> projectBudgetAdmission(
+        Run current,
+        StartCommit commit
+    ) {
+        if (!requiresProjectBudgetAdmission(commit)) {
+            return Mono.empty();
+        }
+        return projectBudgets.readForAdmission(current.projectId())
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                PushQualityFailure.FailureKind.SERVICE_UNAVAILABLE,
+                "PROJECT_BUDGET_UNAVAILABLE"
+            )))
+            .flatMap(snapshot -> {
+                PushProjectSemanticBudgetPort.StartAdmission admission =
+                    snapshot.startAdmission();
+                if (admission.admitted()) {
+                    return Mono.<Void>empty();
+                }
+                return Mono.<Void>error(
+                    projectBudgetFailure(admission.rejection())
+                );
+            });
+    }
+
+    private static boolean requiresProjectBudgetAdmission(StartCommit commit) {
+        Object rawRuntime = commit.inputSnapshot().get("profileRuntime");
+        if (!(rawRuntime instanceof ProfileRuntimeSnapshot runtime)) {
+            return false;
+        }
+        return runtime.evaluatorPublication().bindings().stream()
+            .anyMatch(binding -> binding.taskType() == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                && binding.executionConfiguration().mechanism() == ExecutionMechanism.LLM);
+    }
+
     @Override
     public Mono<Run> findRescoreByIdempotency(
         UUID projectId,
         String ownerId,
         UUID parentRunId,
+        UUID profileId,
+        int profileVersion,
         String idempotencyKeyHash
     ) {
         return findIdempotentRun(
             projectId,
             ownerId,
             idempotencyKeyHash
-        )
+            )
             .flatMap(existing -> exactRescoreReplay(
                 existing,
-                parentRunId
+                parentRunId,
+                profileId,
+                profileVersion
             ));
     }
 
@@ -543,11 +716,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                                 commit.runId(),
                                                 admissionTime,
                                                 RunType.FULL_RESCORE,
-                                                parent.run()
-                                                    .profileVersion(),
-                                                parent.run()
-                                                    .configFingerprint(),
-                                                parent.inputSnapshotHash(),
+                                                commit.profileVersion(),
+                                                commit.configFingerprint(),
+                                                commit.inputSnapshotHash(),
                                                 commit.semanticApprovalId()
                                             )
                                         ))
@@ -666,15 +837,24 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         Run existing,
         RescoreCommit commit
     ) {
-        return exactRescoreReplay(existing, commit.parentRunId());
+        return exactRescoreReplay(
+            existing,
+            commit.parentRunId(),
+            commit.profileId(),
+            commit.profileVersion()
+        );
     }
 
     private Mono<Run> exactRescoreReplay(
         Run existing,
-        UUID parentRunId
+        UUID parentRunId,
+        UUID profileId,
+        int profileVersion
     ) {
         if (existing.runType() == RunType.FULL_RESCORE
-            && parentRunId.equals(existing.parentRunId())) {
+            && parentRunId.equals(existing.parentRunId())
+            && profileId.equals(existing.profileId())
+            && profileVersion == existing.profileVersion()) {
             return Mono.just(existing);
         }
         return Mono.error(idempotencyConflict());
@@ -729,7 +909,12 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         if (run.profileId() == null
             || run.profileVersion() == null
             || run.configFingerprint() == null
-            || parent.inputSnapshotHash() == null) {
+            || parent.inputSnapshotHash() == null
+            || commit.profileId() == null
+            || commit.profileVersion() < 1
+            || commit.inputSnapshotHash() == null
+            || commit.configFingerprint() == null
+            || commit.inputSnapshot().isEmpty()) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "RESCORE_SNAPSHOT_UNAVAILABLE"
@@ -766,14 +951,14 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                     source.preflight_status,
                     source.preflight_summary_json,
                     source.column_mapping_json,
-                    source.profile_id, source.profile_version,
+                    :profileId, :profileVersion,
                     'VALIDATING', 0, source.total_rows, 0, 0, 0,
                     :startedAt, :startedAt, :startedAt, :startedAt,
                     source.id,
                     COALESCE(source.root_run_id, source.id),
-                    'FULL_RESCORE', source.input_snapshot_json,
-                    source.input_snapshot_hash,
-                    source.config_fingerprint,
+                    'FULL_RESCORE', CAST(:inputSnapshot AS jsonb),
+                    :inputSnapshotHash,
+                    :configFingerprint,
                     :semanticApprovalId, source.decision_version,
                     :startedAt, 1, :idempotencyKeyHash
                   FROM push_evaluation_runs source
@@ -785,6 +970,11 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             .bind("ownerId", commit.ownerId())
             .bind("sourceArtifactUri", commit.sourceArtifactUri())
             .bind("sourceSha256", commit.sourceSha256())
+            .bind("profileId", commit.profileId())
+            .bind("profileVersion", commit.profileVersion())
+            .bind("inputSnapshot", json(commit.inputSnapshot()))
+            .bind("inputSnapshotHash", commit.inputSnapshotHash())
+            .bind("configFingerprint", commit.configFingerprint())
             .bind(
                 "familySourceExpiresAt",
                 offset(parent.canonicalSourceExpiresAt())
@@ -832,7 +1022,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             .bind("runId", commit.runId())
             .bind(
                 "configFingerprint",
-                parent.run().configFingerprint()
+                commit.configFingerprint()
             )
             .bind("actorId", commit.ownerId())
             .bind("createdAt", offset(admissionTime))
@@ -876,7 +1066,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             .bind("rootRunId", rootRunId)
             .bind(
                 "configFingerprint",
-                parent.run().configFingerprint()
+                commit.configFingerprint()
             )
             .bind("approvalId", commit.semanticApprovalId())
             .fetch()
@@ -955,22 +1145,120 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             .one();
     }
 
+    private Mono<DraftSourceReplacementLockedRun> lockForDraftSourceReplacement(
+        UUID runId
+    ) {
+        return databaseClient.sql(
+                "SELECT " + RUN_COLUMNS
+                    + ", source_state, draft_expires_at "
+                    + "FROM push_evaluation_runs WHERE id = :id FOR UPDATE"
+            )
+            .bind("id", runId)
+            .map((row, metadata) -> new DraftSourceReplacementLockedRun(
+                mapRun(row),
+                row.get("source_state", String.class),
+                nullableInstant(row.get("draft_expires_at"))
+            ))
+            .one();
+    }
+
+    private Mono<Long> updateDraftSourceSnapshot(
+        ReplaceDraftSource replacement,
+        String preflightJson,
+        Instant updatedAt
+    ) {
+        return databaseClient.sql("""
+                UPDATE push_evaluation_runs
+                   SET source_sha256 = :sourceSha256,
+                       preflight_status = :preflightStatus,
+                       preflight_summary_json = CAST(:preflightJson AS jsonb),
+                       total_rows = :totalRows,
+                       updated_at = :updatedAt,
+                       version = version + 1
+                 WHERE id = :runId
+                   AND project_id = :projectId
+                   AND owner_id = :ownerId
+                   AND status = 'UPLOADED'
+                   AND started_at IS NULL
+                   AND version = :expectedVersion
+                   AND source_state = 'AVAILABLE'
+                   AND source_artifact_uri IS NOT NULL
+                   AND btrim(source_artifact_uri) <> ''
+                   AND draft_expires_at > :updatedAt
+                   AND draft_expires_at > statement_timestamp()
+                """)
+            .bind("sourceSha256", replacement.sourceSha256())
+            .bind("preflightStatus", replacement.preflight().status().name())
+            .bind("preflightJson", preflightJson)
+            .bind("totalRows", replacement.preflight().totalRows())
+            .bind("updatedAt", offset(updatedAt))
+            .bind("runId", replacement.runId())
+            .bind("projectId", replacement.projectId())
+            .bind("ownerId", replacement.ownerId())
+            .bind("expectedVersion", replacement.expectedVersion())
+            .fetch()
+            .rowsUpdated();
+    }
+
+    private Mono<Long> insertDraftSourceReplacedEvent(
+        ReplaceDraftSource replacement,
+        String previousSourceSha256,
+        Instant occurredAt
+    ) {
+        return databaseClient.sql("""
+                INSERT INTO push_evaluation_state_events (
+                    id, project_id, run_id, sequence_number,
+                    previous_status, new_status, reason_code,
+                    actor_id, occurred_at, metadata_json
+                )
+                SELECT :eventId, :projectId, :runId,
+                       COALESCE(MAX(sequence_number), 0) + 1,
+                       'UPLOADED', 'UPLOADED', 'DRAFT_SOURCE_REPLACED',
+                       :actorId, :occurredAt,
+                       jsonb_build_object(
+                           'previousSourceSha256', :previousSourceSha256,
+                           'sourceSha256', :sourceSha256,
+                           'sourceBytes', :sourceBytes,
+                           'evaluationStarted', false
+                       )
+                  FROM push_evaluation_state_events
+                 WHERE run_id = :runId
+                """)
+            .bind("eventId", UUID.randomUUID())
+            .bind("projectId", replacement.projectId())
+            .bind("runId", replacement.runId())
+            .bind("actorId", replacement.ownerId())
+            .bind("occurredAt", offset(occurredAt))
+            .bind("previousSourceSha256", previousSourceSha256)
+            .bind("sourceSha256", replacement.sourceSha256())
+            .bind("sourceBytes", (long) replacement.sourceBytes().length)
+            .fetch()
+            .rowsUpdated();
+    }
+
     /**
-     * Fences retirement against the exact profile version selected by the
-     * caller. A standalone evaluator publication is append-only at the database
-     * boundary, so its exact immutable identity is sufficient; unlike the
-     * mutable legacy profile, it must not require UPDATE privilege merely to
-     * take a row lock during a read-only start fence.
+     * Requires the immutable evaluator publication captured in the start
+     * command. A mutable profile row is never an authority for a new start.
      */
     private Mono<StartProfileAuthority> lockStartProfileAuthority(
         StartCommit commit
     ) {
-        return standaloneEvaluatorPublication(commit)
-            .map(publication -> lockStandaloneEvaluatorPublicationForStart(
-                commit,
-                publication
-            ))
-            .orElseGet(() -> lockLegacyProfileForStart(commit));
+        Object rawRuntime = commit.inputSnapshot().get("profileRuntime");
+        if (!(rawRuntime instanceof ProfileRuntimeSnapshot runtime)) {
+            return Mono.error(new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "EVALUATION_PROFILE_NOT_PUBLISHED"
+            ));
+        }
+        var publication = runtime.evaluatorPublication();
+        if (publication == null
+            || !publication.hasStandaloneRuntimeConfiguration()) {
+            return Mono.error(new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "EVALUATION_PROFILE_NOT_PUBLISHED"
+            ));
+        }
+        return lockStandaloneEvaluatorPublicationForStart(commit, publication);
     }
 
     /**
@@ -1012,46 +1300,6 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             .bind("profileId", commit.profileId())
             .bind("profileVersion", commit.profileVersion())
             .bind("planDigest", publication.executionPlanDigest())
-            .map((row, metadata) -> new StartProfileAuthority())
-            .one()
-            .switchIfEmpty(Mono.error(new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY,
-                "EVALUATION_PROFILE_NOT_PUBLISHED"
-            )));
-    }
-
-    private static Optional<com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorProfileContracts.Publication> standaloneEvaluatorPublication(
-        StartCommit commit
-    ) {
-        Object rawRuntime = commit.inputSnapshot().get("profileRuntime");
-        if (!(rawRuntime instanceof ProfileRuntimeSnapshot runtime)) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(runtime.evaluatorPublication())
-            .filter(com.svedentsov.qa.pushquality.domain
-                .PushEvaluatorProfileContracts.Publication
-                ::hasStandaloneRuntimeConfiguration);
-    }
-
-    private Mono<StartProfileAuthority> lockLegacyProfileForStart(
-        StartCommit commit
-    ) {
-        return databaseClient.sql("""
-                SELECT binding.profile_schema_version
-                  FROM push_evaluation_profile_version_bindings binding
-                  JOIN push_evaluation_profiles profile
-                    ON profile.id = binding.profile_id
-                   AND profile.project_id = binding.project_id
-                 WHERE binding.project_id = :projectId
-                   AND binding.profile_id = :profileId
-                   AND profile.version = :profileVersion
-                   AND binding.availability_status = 'PUBLISHED'
-                 FOR SHARE OF binding
-                """)
-            .bind("projectId", commit.projectId())
-            .bind("profileId", commit.profileId())
-            .bind("profileVersion", commit.profileVersion())
             .map((row, metadata) -> new StartProfileAuthority())
             .one()
             .switchIfEmpty(Mono.error(new ResponseStatusException(
@@ -1303,6 +1551,48 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         }
     }
 
+    private String preflightJson(Preflight preflight, String sourceFilename) {
+        String serialized = json(preflight.withoutPreview());
+        if (sourceFilename == null || sourceFilename.isBlank()) {
+            return serialized;
+        }
+        try {
+            var node = objectMapper.readTree(serialized);
+            if (!(node instanceof com.fasterxml.jackson.databind.node.ObjectNode object)) {
+                throw new IllegalStateException(
+                    "Stored Push Quality preflight must be an object"
+                );
+            }
+            object.put("sourceFilename", sourceFilename);
+            return objectMapper.writeValueAsString(object);
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                "Could not persist Push Quality source filename",
+                exception
+            );
+        }
+    }
+
+    private static String auditNameFromFilename(String sourceFilename) {
+        String candidate = sourceFilename == null ? "" : sourceFilename.strip();
+        StringBuilder safe = new StringBuilder(candidate.length());
+        candidate.codePoints()
+            .filter(codePoint -> !Character.isISOControl(codePoint))
+            .forEach(safe::appendCodePoint);
+        candidate = safe.toString().strip();
+        if (candidate.isEmpty()) {
+            return "Аудит";
+        }
+        int codePointCount = candidate.codePointCount(0, candidate.length());
+        if (codePointCount > 160) {
+            candidate = candidate.substring(
+                0,
+                candidate.offsetByCodePoints(0, 160)
+            );
+        }
+        return candidate;
+    }
+
     private Preflight preflight(Object rawJson) {
         return readStoredPreflight(objectMapper, rawJson);
     }
@@ -1354,9 +1644,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         Object value,
         String profileSchemaVersion
     ) {
-        if (!PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
-            profileSchemaVersion
-        )) {
+        if (!isSupportedProfileSchemaVersion(profileSchemaVersion)) {
             return null;
         }
         try {
@@ -1384,12 +1672,20 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 ScoreFormulaSnapshot.class
             )
                 : null;
+            ScoreDecisionPolicySnapshot decisionPolicy =
+                thresholds.hasNonNull("decisionPolicy")
+                    ? objectMapper.treeToValue(
+                        thresholds.get("decisionPolicy"),
+                        ScoreDecisionPolicySnapshot.class
+                    )
+                    : null;
             return new ProfileScorePolicy(
                 weights,
                 thresholds.path("rowThreshold").intValue(),
                 thresholds.path("batchThreshold").intValue(),
                 thresholds.path("reaction").textValue(),
-                scoreFormula
+                scoreFormula,
+                decisionPolicy
             );
         } catch (RuntimeException error) {
             throw error;
@@ -1399,6 +1695,12 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 error
             );
         }
+    }
+
+    private static boolean isSupportedProfileSchemaVersion(String version) {
+        return PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
+            version
+        ) || LEGACY_PROFILE_SCHEMA_VERSION.equals(version);
     }
 
     private static String jsonString(Object value) {
@@ -1448,6 +1750,13 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
         Run run,
         String sourceState,
         Instant retentionDeadline
+    ) {
+    }
+
+    private record DraftSourceReplacementLockedRun(
+        Run run,
+        String sourceState,
+        Instant draftExpiresAt
     ) {
     }
 

@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.agent;
 
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker;
+import com.svedentsov.qa.pushquality.application.PushSemanticFailureCodes;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .Status;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
@@ -46,7 +47,7 @@ class PushSemanticAgentResultAdapterTest {
     }
 
     @Test
-    void readsLegacyFailureShapesWithoutLeakingGenericMap() {
+    void rejectsLegacyFailureShapesWithoutSynthesizingUsage() {
         PushSemanticAgentInvoker.Result withoutUsage = adapter.adapt(
                 agentResult(
                         AgentResult.Status.FAILURE,
@@ -74,17 +75,17 @@ class PushSemanticAgentResultAdapterTest {
                 )
         );
 
-        assertThat(withoutUsage.failure().usage())
-                .isEqualTo(PushSemanticAgentInvoker.TokenUsage.unavailable());
-        assertThat(withUsage.failure().usage())
-                .isEqualTo(PushSemanticAgentInvoker.TokenUsage
-                        .confirmed(13, 2));
+        assertThat(withoutUsage.failure().failureCode())
+                .isEqualTo(PushSemanticAgentResultAdapter.INVALID_RESULT);
+        assertThat(withUsage.failure().failureCode())
+                .isEqualTo(PushSemanticAgentResultAdapter.INVALID_RESULT);
     }
 
     @Test
     void preservesBoundedCoefficientDiagnosticAndConfirmedUsage() {
-        String failureCode = "SEMANTIC_OUTPUT_REJECTED_REFERENCE_"
-            + "EVALUATOR_REASON_COEFFICIENTS_MISSING";
+        String failureCode = PushSemanticFailureCodes.reference(
+            "EVALUATOR_REASON_COEFFICIENTS_MISSING"
+        );
 
         PushSemanticAgentInvoker.Result result = adapter.adapt(agentResult(
             AgentResult.Status.FAILURE,

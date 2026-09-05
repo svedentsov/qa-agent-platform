@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -167,11 +168,22 @@ public class PostgresPushMetricQueryRepository
                        :reviewCutoff
                    ) snapshot
         ),
+        """ + PushBlockingAttributionSql.BLOCKING_CTES + """
         filtered AS (
             SELECT base.*
               FROM base
               CROSS JOIN parameters
              WHERE (
+                       :blockingEvaluatorCode IS NULL
+                       OR EXISTS (
+                           SELECT 1
+                             FROM blocked_row_attributions attribution
+                            WHERE attribution.row_id = base.row_id
+                              AND attribution.evaluator_code =
+                                  :blockingEvaluatorCode
+                       )
+                   )
+               AND (
                        COALESCE(
                            jsonb_array_length(
                                parameters.filter -> 'systemVerdicts'
@@ -725,6 +737,36 @@ public class PostgresPushMetricQueryRepository
         row_count AS (
             SELECT count(*) AS total_items FROM filtered
         ),
+        filter_counts AS (
+            SELECT count(*) FILTER (
+                       WHERE effective_verdict = 'PASS'
+                   ) AS pass_verdict_count,
+                   count(*) FILTER (
+                       WHERE effective_verdict = 'REVIEW'
+                   ) AS review_verdict_count,
+                   count(*) FILTER (
+                       WHERE effective_verdict = 'WARN'
+                   ) AS warn_verdict_count,
+                   count(*) FILTER (
+                       WHERE effective_verdict = 'BLOCK'
+                   ) AS block_verdict_count,
+                   count(*) FILTER (
+                       WHERE max_severity = 'INFO'
+                   ) AS info_severity_count,
+                   count(*) FILTER (
+                       WHERE max_severity = 'LOW'
+                   ) AS low_severity_count,
+                   count(*) FILTER (
+                       WHERE max_severity = 'MEDIUM'
+                   ) AS medium_severity_count,
+                   count(*) FILTER (
+                       WHERE max_severity = 'HIGH'
+                   ) AS high_severity_count,
+                   count(*) FILTER (
+                       WHERE max_severity = 'CRITICAL'
+                   ) AS critical_severity_count
+              FROM base
+        ),
         row_page AS (
             SELECT filtered.*,
                    latest.id AS selected_latest_evaluation_id,
@@ -760,6 +802,8 @@ public class PostgresPushMetricQueryRepository
                    WHERE candidate.project_id = :projectId
                      AND candidate.source_run_id = :runId
                      AND candidate.source_row_id = filtered.row_id
+                     AND candidate.execution_kind
+                         IS DISTINCT FROM 'EVALUATOR_RERUN'
                      AND candidate.created_at <= :dataWatermark
                    ORDER BY candidate.revision_number DESC,
                             candidate.created_at DESC,
@@ -795,8 +839,18 @@ public class PostgresPushMetricQueryRepository
         )
         SELECT :runId AS run_id,
                row_count.total_items,
+               filter_counts.pass_verdict_count,
+               filter_counts.review_verdict_count,
+               filter_counts.warn_verdict_count,
+               filter_counts.block_verdict_count,
+               filter_counts.info_severity_count,
+               filter_counts.low_severity_count,
+               filter_counts.medium_severity_count,
+               filter_counts.high_severity_count,
+               filter_counts.critical_severity_count,
                row_page.*
           FROM row_count
+          CROSS JOIN filter_counts
           LEFT JOIN row_page ON TRUE
          ORDER BY row_page.row_number NULLS LAST,
                   row_page.row_id NULLS LAST
@@ -862,7 +916,12 @@ public class PostgresPushMetricQueryRepository
         SnapshotSource source,
         PushEvaluationFilter filter
     ) {
-        return filtered(database.sql(AGGREGATE_SQL), source, filter)
+        return filtered(
+            database.sql(AGGREGATE_SQL),
+            source,
+            filter,
+            null
+        )
             .bind(
                 "systemBatchVerdict",
                 source.systemBatchVerdict()
@@ -997,6 +1056,7 @@ public class PostgresPushMetricQueryRepository
     @Override
     public Mono<RowsPage> findRows(
         SnapshotSelection selection,
+        String blockingEvaluatorCode,
         int page,
         int size
     ) {
@@ -1020,12 +1080,15 @@ public class PostgresPushMetricQueryRepository
                 null,
                 0
             ),
-            selection.filter()
+            selection.filter(),
+            blockingEvaluatorCode
         )
             .bind("limit", size)
             .bind("offset", Math.multiplyExact(page, size))
             .map((row, metadata) -> new RowRecord(
                 requiredLong(row, "total_items"),
+                effectiveVerdictCounts(row),
+                severityCounts(row),
                 row.get("row_id", UUID.class) == null
                     ? null
                     : mapRow(row)
@@ -1049,6 +1112,8 @@ public class PostgresPushMetricQueryRepository
                     size,
                     total,
                     pages,
+                    rows.getFirst().effectiveVerdictCounts(),
+                    rows.getFirst().severityCounts(),
                     items
                 ));
             });
@@ -1081,23 +1146,14 @@ public class PostgresPushMetricQueryRepository
         return filtered(
             database.sql(ROW_IDS_SQL),
             source,
-            selection.filter()
+            selection.filter(),
+            null
         )
             .bind("afterRowNumber", afterRowNumber)
             .bind("limit", limit)
             .map((row, metadata) -> row.get("row_id", UUID.class))
             .all()
             .collectList();
-    }
-
-    @Override
-    public Mono<List<SnapshotSource>> loadTrendSources(
-        UUID projectId,
-        String profileReference,
-        Instant from,
-        Instant to
-    ) {
-        return loadTrendSources(projectId, profileReference, from, to, null);
     }
 
     @Override
@@ -1131,6 +1187,7 @@ public class PostgresPushMetricQueryRepository
                    )
                  WHERE run.project_id = :projectId
                    AND run.status = 'COMPLETED'
+                   AND public.push_quality_execution_scope_v1(run.project_id,run.id) = 'PRODUCTION'
                    AND run.completed_at >= :from
                     AND run.completed_at <= :to
                     AND (
@@ -1337,9 +1394,13 @@ public class PostgresPushMetricQueryRepository
     private DatabaseClient.GenericExecuteSpec filtered(
         DatabaseClient.GenericExecuteSpec spec,
         SnapshotSource source,
-        PushEvaluationFilter filter
+        PushEvaluationFilter filter,
+        String blockingEvaluatorCode
     ) {
-        return spec.bind("filterJson", json(filter.asMap()))
+        DatabaseClient.GenericExecuteSpec bound = spec.bind(
+            "filterJson",
+            json(filter.asMap())
+        )
             .bind("projectId", source.projectId())
             .bind("runId", source.runId())
             .bind(
@@ -1350,6 +1411,9 @@ public class PostgresPushMetricQueryRepository
                 "reviewCutoff",
                 timestamp(source.reviewCutoff())
             );
+        return blockingEvaluatorCode == null
+            ? bound.bindNull("blockingEvaluatorCode", String.class)
+            : bound.bind("blockingEvaluatorCode", blockingEvaluatorCode);
     }
 
     private StoredSnapshot mapSnapshot(Row row) {
@@ -1579,6 +1643,30 @@ public class PostgresPushMetricQueryRepository
         return value == null ? null : Enum.valueOf(type, value);
     }
 
-    private record RowRecord(long totalItems, RowItem item) {
+    private static Map<String, Long> effectiveVerdictCounts(Row row) {
+        return Map.of(
+            "PASS", requiredLong(row, "pass_verdict_count"),
+            "REVIEW", requiredLong(row, "review_verdict_count"),
+            "WARN", requiredLong(row, "warn_verdict_count"),
+            "BLOCK", requiredLong(row, "block_verdict_count")
+        );
+    }
+
+    private static Map<String, Long> severityCounts(Row row) {
+        return Map.of(
+            "INFO", requiredLong(row, "info_severity_count"),
+            "LOW", requiredLong(row, "low_severity_count"),
+            "MEDIUM", requiredLong(row, "medium_severity_count"),
+            "HIGH", requiredLong(row, "high_severity_count"),
+            "CRITICAL", requiredLong(row, "critical_severity_count")
+        );
+    }
+
+    private record RowRecord(
+        long totalItems,
+        Map<String, Long> effectiveVerdictCounts,
+        Map<String, Long> severityCounts,
+        RowItem item
+    ) {
     }
 }

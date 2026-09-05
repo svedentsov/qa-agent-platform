@@ -2,9 +2,14 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.AuditScoreSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.RowScoreSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -18,6 +23,13 @@ public final class PushEvaluationAggregationContracts {
     public static final String SCORE_DEFINITION_VERSION = "push-soft-score-v2";
     public static final String THRESHOLD_VERSION = "push-release-thresholds-v4";
     public static final String HARD_GATE_POLICY_VERSION = "push-hard-gates-v1";
+    public static final String CLARITY = "clarity";
+    public static final String BREVITY = "brevity";
+    public static final String TITLE_BODY_CONSISTENCY = "title_body_consistency";
+    public static final String TITLE_BODY_COMPLEMENTARITY = "title_body_complementarity";
+    public static final String LANGUAGE_STYLE = "language_style";
+    public static final String EVALUATOR_SCORE_DEFINITION_VERSION =
+        "push-evaluator-average-score-v1";
 
     private PushEvaluationAggregationContracts() {
     }
@@ -63,8 +75,24 @@ public final class PushEvaluationAggregationContracts {
         UUID rowId,
         List<RuleFinding> findings,
         Map<String, BigDecimal> dimensionScores,
-        boolean semanticIncomplete
+        boolean semanticIncomplete,
+        boolean semanticReviewRequired
     ) {
+
+        public RowInput(
+            UUID rowId,
+            List<RuleFinding> findings,
+            Map<String, BigDecimal> dimensionScores,
+            boolean semanticIncomplete
+        ) {
+            this(
+                rowId,
+                findings,
+                dimensionScores,
+                semanticIncomplete,
+                false
+            );
+        }
 
         public RowInput {
             Objects.requireNonNull(rowId, "rowId");
@@ -83,8 +111,32 @@ public final class PushEvaluationAggregationContracts {
         boolean requiresHumanReview,
         int deterministicHardGateCount,
         String thresholdVersion,
-        String hardGatePolicyVersion
+        String hardGatePolicyVersion,
+        RowDecisionProvenance decisionPolicyOutcome
     ) {
+
+        public RowDecision(
+            UUID rowId,
+            SoftScore softScore,
+            Verdict verdict,
+            Severity maximumSeverity,
+            boolean requiresHumanReview,
+            int deterministicHardGateCount,
+            String thresholdVersion,
+            String hardGatePolicyVersion
+        ) {
+            this(
+                rowId,
+                softScore,
+                verdict,
+                maximumSeverity,
+                requiresHumanReview,
+                deterministicHardGateCount,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                null
+            );
+        }
 
         public RowDecision {
             Objects.requireNonNull(rowId, "rowId");
@@ -99,9 +151,14 @@ public final class PushEvaluationAggregationContracts {
                 "hardGatePolicyVersion",
                 80
             );
-            if ((verdict == Verdict.BLOCK) != (deterministicHardGateCount > 0)) {
+            // Policy provenance validates that BLOCK has a fired floor or
+            // zone rule. Zone rules are not deterministic/profile hard gates.
+            boolean profileRuleBlock = decisionPolicyOutcome != null
+                && decisionPolicyOutcome.policyVerdict() == Verdict.BLOCK;
+            if ((verdict == Verdict.BLOCK)
+                != (deterministicHardGateCount > 0 || profileRuleBlock)) {
                 throw new IllegalArgumentException(
-                    "automatic BLOCK must be backed by a deterministic hard gate"
+                    "automatic BLOCK must be backed by a deterministic hard gate or blocking profile rule"
                 );
             }
         }

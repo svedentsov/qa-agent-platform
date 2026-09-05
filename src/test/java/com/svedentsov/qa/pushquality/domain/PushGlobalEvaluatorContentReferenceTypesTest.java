@@ -5,7 +5,13 @@ import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
     .GlobalEvaluatorContent;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
     .EvaluatorSourceTrace;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+    .GlobalEvaluatorExample;
 import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 
 import static com.svedentsov.qa.pushquality.domain
     .PushProfileCatalogContracts.ReferenceType.EDITORIAL_LEXICON;
@@ -107,5 +113,37 @@ class PushGlobalEvaluatorContentReferenceTypesTest {
             "OWNER",
             java.util.List.of()
         )).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void serializesOnlyExplicitExactDecisionBoundaries() throws Exception {
+        GlobalEvaluatorExample illustrative = new GlobalEvaluatorExample(
+            PushGlobalEvaluatorContracts.ExampleKind.BOUNDARY,
+            "Обычный пример",
+            "Иллюстрирует правило без точного решения.",
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            BigDecimal.ONE,
+            "Пример соответствует правилу."
+        );
+        GlobalEvaluatorExample exact = new GlobalEvaluatorExample(
+            PushGlobalEvaluatorContracts.ExampleKind.BOUNDARY,
+            "Точная граница",
+            "Зафиксированное решение ревьюера.",
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            BigDecimal.ONE,
+            "Граница соответствует правилу.",
+            true
+        );
+
+        assertThat(mapper.readTree(mapper.writeValueAsBytes(illustrative))
+            .has("exactDecisionBoundary")).isFalse();
+        assertThat(mapper.readTree(mapper.writeValueAsBytes(exact))
+            .path("exactDecisionBoundary").asBoolean()).isTrue();
     }
 }

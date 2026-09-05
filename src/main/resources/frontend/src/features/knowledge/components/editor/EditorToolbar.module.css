@@ -13,9 +13,8 @@
     min-width: 100%;
     padding: 0 var(--page-side-padding);
     background: hsl(var(--background));
-    border: 0;
-    border-bottom: 1px solid hsl(var(--border-subtle));
-    border-radius: 0;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
     flex-wrap: nowrap;
     box-sizing: border-box;
     flex-shrink: 0;
@@ -51,8 +50,6 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 4;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: 8px;
 }
 
 .toolbar[data-density='compact'] .toolbarButton {
@@ -164,7 +161,8 @@
 
 .dropdownMenu {
     position: fixed;
-    z-index: 1300;
+    /* The menu is portaled to body and must stay above the shared detail drawer. */
+    z-index: 10600;
     margin: 0;
     padding: 4px;
     background: hsl(var(--card));

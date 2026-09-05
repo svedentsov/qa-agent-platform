@@ -23,7 +23,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.Configur
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
+    .SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
@@ -33,9 +33,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAn
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
-import com.svedentsov.qa.shared.llm.LlmProvider;
-import com.svedentsov.qa.shared.llm.LlmRequestOptions;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
+import com.svedentsov.qa.pushquality.domain.PushLlmProvider;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestOptions;
+import com.svedentsov.qa.pushquality.domain.PushOllamaRuntimeOptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
@@ -248,7 +248,9 @@ class PushSemanticTaskOutputDecoderTest {
                         3,
                         "Bad"
                     ))
-                ))
+                )),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
             );
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(
@@ -256,10 +258,10 @@ class PushSemanticTaskOutputDecoderTest {
             input,
             instruction
         );
-        var request = requestGuard.validate(
+        var request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -319,10 +321,10 @@ class PushSemanticTaskOutputDecoderTest {
             input,
             instruction
         );
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -578,16 +580,74 @@ class PushSemanticTaskOutputDecoderTest {
     }
 
     @Test
+    void decodesPartIndependenceResponseObservedInTheSeptemberAudit() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_PART_INDEPENDENCE",
+            "Может, вот это?",
+            "Посмотрите ассортимент и выберите подходящее"
+        );
+        String response = """
+            {"results":[{
+              "reason":"«Может, вот это?» содержит неопределённый указатель «это», что делает смысл неполным без контекста, поэтому оценка 0.5. «Посмотрите ассортимент и выберите подходящее» полностью самодостаточное и понятное, оценка 1. Итоговое среднее 0.75.",
+              "evidence":[
+                {"occurrence":1,"field":"title","quote":"Может, вот это?"},
+                {"occurrence":1,"field":"description","quote":"Посмотрите ассортимент и выберите подходящее"}
+              ],
+              "score":0.75
+            }]}
+            """;
+
+        ConfigurableEvaluatorScoreOutput output =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, response);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.75");
+            assertThat(result.reason()).contains(
+                "Может, вот это?",
+                "Посмотрите ассортимент и выберите подходящее"
+            );
+            assertThat(result.evidence()).containsExactly(
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    "Может, вот это?",
+                    1
+                ),
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "Посмотрите ассортимент и выберите подходящее",
+                    1
+                )
+            );
+        });
+
+        String retryResponse = response.replace(
+            "Итоговое среднее 0.75.",
+            "Итоговый score – среднее 0.75."
+        );
+        ConfigurableEvaluatorScoreOutput retryOutput =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(
+                input,
+                retryResponse
+            );
+        assertThat(retryOutput.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.75");
+            assertThat(result.reason()).contains(
+                "итоговая оценка – среднее 0.75."
+            );
+        });
+    }
+
+    @Test
     void rejectsNumericEvaluatorReasonWithoutRussianExplanation() {
         ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
             ScoreScaleMode.CONTINUOUS
         );
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -617,6 +677,70 @@ class PushSemanticTaskOutputDecoderTest {
                 DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
             )
         );
+    }
+
+    @Test
+    void canonicalizesObservedEnglishEmojiWordReplacementPassReasons() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_EMOJI_WORD_REPLACEMENT",
+            "Сложите скидки вместе 💰",
+            "Выгода уже в приложении"
+        );
+
+        for (String observedReason : List.of(
+            "Emoji 💰 precedes the phrase and does not replace any essential "
+                + "word; after its removal the title remains complete.",
+            "Emoji used only as decorative element; after removal title and "
+                + "description remain complete sentences.",
+            "Emoji used decoratively; removal does not leave syntactic void.",
+            "Emoji used only decoratively; after removal title and "
+                + "description remain complete sentences."
+        )) {
+            ConfigurableEvaluatorScoreOutput output =
+                (ConfigurableEvaluatorScoreOutput) decodeNumeric(
+                    input,
+                    "{\"results\":[{\"reason\":\""
+                        + observedReason
+                        + "\",\"evidence\":[],\"score\":1}]}"
+                );
+
+            assertThat(output.results()).singleElement().satisfies(result -> {
+                assertThat(result.score()).isEqualByComparingTo("1");
+                assertThat(result.evidence()).isEmpty();
+                assertThat(result.reason()).isEqualTo(
+                    "После удаления эмодзи заголовок и описание сохраняют "
+                        + "завершённый смысл, поэтому эмодзи не заменяют "
+                        + "необходимые слова; итоговая оценка равна 1."
+                );
+            });
+        }
+    }
+
+    @Test
+    void keepsNonPassingEnglishEmojiReasonRejected() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            "TOV_EMOJI_WORD_REPLACEMENT",
+            "Скидка на ☕",
+            "Предложение дня"
+        );
+
+        assertThatThrownBy(() -> decodeNumeric(input, """
+            {"results":[{
+              "reason":"Emoji replaces the required object.",
+              "evidence":[{
+                "field":"title",
+                "quote":"Скидка на ☕",
+                "occurrence":1
+              }],
+              "score":0.5
+            }]}
+            """))
+            .isInstanceOfSatisfying(
+                DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    DecodeViolation.EVALUATOR_REASON_LANGUAGE_REJECTED
+                )
+            );
     }
 
     @Test
@@ -667,33 +791,34 @@ class PushSemanticTaskOutputDecoderTest {
     }
 
     @Test
-    void rejectsNumericEvaluatorReasonWithoutSentenceForm() {
+    void canonicalizesNumericEvaluatorReasonSentenceForm() {
         ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
             ScoreScaleMode.CONTINUOUS
         );
 
-        assertThatThrownBy(() -> decodeNumeric(input, """
-            {"results":[{
-              "score":1,
-              "reason":"объяснение начинается со строчной русской буквы.",
-              "evidence":[]
-            }]}
-            """))
-            .isInstanceOfSatisfying(
-                DecodeRejectedException.class,
-                failure -> assertThat(failure.violation()).isEqualTo(
-                    DecodeViolation.EVALUATOR_REASON_SENTENCE_FORM_REJECTED
-                )
-            );
+        ConfigurableEvaluatorScoreOutput capitalized =
+            (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, """
+                {"results":[{
+                  "score":1,
+                  "reason":"объяснение начинается со строчной русской буквы.",
+                  "evidence":[]
+                }]}
+                """);
+
+        assertThat(capitalized.results()).singleElement().satisfies(result ->
+            assertThat(result.reason()).isEqualTo(
+                "Объяснение начинается со строчной русской буквы."
+            )
+        );
 
         ConfigurableEvaluatorScoreOutput canonicalized =
             (ConfigurableEvaluatorScoreOutput) decodeNumeric(input, """
-            {"results":[{
-              "score":1,
-              "reason":"Объяснение не содержит конечного знака предложения",
-              "evidence":[]
-            }]}
-            """);
+                {"results":[{
+                  "score":1,
+                  "reason":"Объяснение не содержит конечного знака предложения",
+                  "evidence":[]
+                }]}
+                """);
 
         assertThat(canonicalized.results()).singleElement().satisfies(result ->
             assertThat(result.reason()).isEqualTo(
@@ -777,10 +902,10 @@ class PushSemanticTaskOutputDecoderTest {
         );
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -923,10 +1048,10 @@ class PushSemanticTaskOutputDecoderTest {
         );
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -964,10 +1089,10 @@ class PushSemanticTaskOutputDecoderTest {
         );
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -1019,10 +1144,10 @@ class PushSemanticTaskOutputDecoderTest {
     ) {
         var instruction = storedInstruction(input.taskType());
         var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
-        SecuredRequest request = requestGuard.validate(
+        SecuredRequest request = validateFixtureRequest(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -1055,6 +1180,20 @@ class PushSemanticTaskOutputDecoderTest {
         );
     }
 
+    private SecuredRequest validateFixtureRequest(
+        PushSemanticPromptEnvelopeFactory.PromptEnvelope envelope,
+        PushSemanticLlmRequestOptions proposed
+    ) {
+        return requestGuard.validate(
+            envelope,
+            proposed,
+            PushSemanticResolvedInferenceManifest.resolve(
+                envelope.taskType(),
+                envelope.profileInstruction().modelConfiguration()
+            )
+        );
+    }
+
     private SecuredRequest securedRequest(SemanticTaskType taskType) {
         SemanticContentItem item = new SemanticContentItem(
             "item-1",
@@ -1068,14 +1207,14 @@ class PushSemanticTaskOutputDecoderTest {
             List.of(item)
         );
         var instruction = storedInstruction(taskType);
-        return requestGuard.validate(
+        return validateFixtureRequest(
             promptEnvelopes.create(
                 ATTEMPT_REF,
                 taskInput,
                 instruction
             ),
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -1160,14 +1299,14 @@ class PushSemanticTaskOutputDecoderTest {
                 : List.of(),
             mode == ScoreScaleMode.BINARY
                 ? List.of(
-                    new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
-                    new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
-                )
+                new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
+                new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
+            )
                 : List.of(
-                    new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
-                    new ScoreAnchor(new BigDecimal("0.5"), "Middle", "Criterion is partly met"),
-                    new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
-                )
+                new ScoreAnchor(BigDecimal.ZERO, "Low", "Criterion is not met"),
+                new ScoreAnchor(new BigDecimal("0.5"), "Middle", "Criterion is partly met"),
+                new ScoreAnchor(BigDecimal.ONE, "High", "Criterion is fully met")
+            )
         );
         RuntimeConfiguration runtime = new RuntimeConfiguration(
             RuntimeConfiguration.NUMERIC_VERSION,
@@ -1179,7 +1318,9 @@ class PushSemanticTaskOutputDecoderTest {
                 evidenceRequired,
                 scale
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
         return new ConfigurableEvaluatorTaskInput(
             family,

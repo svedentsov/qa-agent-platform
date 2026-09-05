@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public final class PushExportSnapshotService {
@@ -101,7 +102,8 @@ public final class PushExportSnapshotService {
             && expected.profileVersion() == current.profileVersion()
             && expected.configFingerprint().equals(
             current.configFingerprint()
-        );
+        )
+            && sameDecisionPolicySnapshot(expected, current);
     }
 
     static boolean sameSourceSnapshot(
@@ -117,6 +119,29 @@ public final class PushExportSnapshotService {
             && expected.profileVersion() == current.profileVersion()
             && expected.configFingerprint().equals(
             current.configFingerprint()
-        );
+        )
+            && sameDecisionPolicySnapshot(expected, current);
+    }
+
+    private static boolean sameDecisionPolicySnapshot(
+        ExportRunContext expected,
+        ExportRunContext current
+    ) {
+        return Objects.equals(
+            expected.decisionPolicyVersion(),
+            current.decisionPolicyVersion()
+        )
+            && Objects.equals(
+                expected.decisionPolicyDigest(),
+                current.decisionPolicyDigest()
+            )
+            && Objects.equals(
+                expected.decisionPolicySnapshotVersion(),
+                current.decisionPolicySnapshotVersion()
+            )
+            && Objects.equals(
+                expected.batchDecisionPolicyOutcome(),
+                current.batchDecisionPolicyOutcome()
+            );
     }
 }

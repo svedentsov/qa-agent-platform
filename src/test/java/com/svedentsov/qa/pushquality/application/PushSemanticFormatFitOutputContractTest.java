@@ -5,34 +5,18 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.Evaluat
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.ExpectedReference;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScaleMode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushLlmProvider;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-import com.svedentsov.qa.shared.llm.LlmProvider;
-import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,6 +109,145 @@ class PushSemanticFormatFitOutputContractTest {
                 )
             );
         });
+    }
+
+    @Test
+    void groundsFormulaOnlyResponseObservedForChooseSmallAuditRow() {
+        ConfigurableEvaluatorTaskInput input = input(
+            "Выбор за малым",
+            "Осталось решить, что добавить в корзину"
+        );
+
+        ConfigurableEvaluatorScoreOutput output = decodeValidateAndGround(
+            input,
+            """
+                {"results":[{"reason":"Оценка формата: связность — 1, условия — 1, понятность — 1, пригодность — 0,5, итоговая оценка — 0,8750","evidence":[],"score":0.8750}]}
+                """
+        );
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.875");
+            assertThat(result.reason()).contains(
+                "Снижены свойства сообщения: пригодность деталей — 0,5."
+            );
+            assertThat(result.evidence()).containsExactly(
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.TITLE,
+                    "Выбор за малым",
+                    1
+                ),
+                new EvaluatorScoreEvidence(
+                    SemanticContentField.DESCRIPTION,
+                    "Осталось решить, что добавить в корзину",
+                    1
+                )
+            );
+        });
+    }
+
+    @Test
+    void groundsFormulaOnlyResponseObservedForLookFirstAuditRow() {
+        ConfigurableEvaluatorTaskInput input = input(
+            "Сначала посмотреть",
+            "А потом решить, что отправится в корзину"
+        );
+
+        ConfigurableEvaluatorScoreOutput output = decodeValidateAndGround(
+            input,
+            """
+                {"results":[{"reason":"Оценка формата: связность — 0.5, условия — 1, понятность — 0.5, пригодность — 0.5, итоговая оценка — 0.6250","evidence":[],"score":0.6250}]}
+                """
+        );
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.625");
+            assertThat(result.reason())
+                .contains("связность одной темы — 0,5")
+                .contains("понятность при быстром просмотре — 0,5")
+                .contains("пригодность деталей — 0,5");
+            assertThat(result.evidence()).extracting(
+                evidence -> evidence.field()
+            ).containsExactly(
+                SemanticContentField.TITLE,
+                SemanticContentField.DESCRIPTION
+            );
+        });
+    }
+
+    @Test
+    void groundsFormulaOnlyResponseForEitherValidSingleMessageField() {
+        for (SingleFieldFixture fixture : List.of(
+            new SingleFieldFixture(
+                "Только заголовок",
+                "",
+                SemanticContentField.TITLE,
+                "Только заголовок"
+            ),
+            new SingleFieldFixture(
+                "",
+                "Только описание сообщения",
+                SemanticContentField.DESCRIPTION,
+                "Только описание сообщения"
+            )
+        )) {
+            ConfigurableEvaluatorTaskInput input = input(
+                fixture.title(),
+                fixture.description()
+            );
+
+            ConfigurableEvaluatorItem item = input.items().getFirst();
+            ConfigurableEvaluatorScoreOutput authored =
+                new ConfigurableEvaluatorScoreOutput(
+                    OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                    FAMILY,
+                    input.evaluatorVersion(),
+                    List.of(new ConfigurableEvaluatorScoreResult(
+                        item.itemRef(),
+                        item.contentHash(),
+                        item.ruleCode(),
+                        new BigDecimal("0.875"),
+                        "Оценка формата: связность — 1, условия — 1, "
+                            + "понятность — 1, пригодность — 0,5, "
+                            + "итоговая оценка — 0,875",
+                        List.of()
+                    ))
+                );
+            var receipt = new PushSemanticFormatFitFormulaProjector().project(
+                input,
+                authored
+            );
+            ConfigurableEvaluatorScoreOutput output =
+                (ConfigurableEvaluatorScoreOutput) receipt.output();
+
+            assertThat(output.results()).singleElement().satisfies(result ->
+                assertThat(result.evidence()).containsExactly(
+                    new EvaluatorScoreEvidence(
+                        fixture.field(),
+                        fixture.quote(),
+                        1
+                    )
+                )
+            );
+        }
+    }
+
+    @Test
+    void rejectsFormulaOnlyResponseWhenWholeMessageEvidenceIsNotBounded() {
+        ConfigurableEvaluatorTaskInput input = input(
+            "Короткий заголовок",
+            "д".repeat(1_025)
+        );
+
+        assertThatThrownBy(() -> decodeValidateAndGround(input, """
+            {"results":[{"reason":"Оценка формата: связность — 1, условия — 1, понятность — 1, пригодность — 0.5, итоговая оценка — 0.875","evidence":[],"score":0.875}]}
+            """))
+            .isInstanceOfSatisfying(
+                PushSemanticTaskOutputDecoder.DecodeRejectedException.class,
+                failure -> assertThat(failure.violation()).isEqualTo(
+                    PushSemanticTaskOutputDecoder.DecodeViolation
+                        .EVALUATOR_EVIDENCE_SCORE_CONTRACT_REJECTED
+                )
+            );
     }
 
     @Test
@@ -433,7 +556,6 @@ class PushSemanticFormatFitOutputContractTest {
             )
         );
 
-        String prefix = "SEMANTIC_OUTPUT_REJECTED_REFERENCE_";
         assertThat(List.of(
             PushSemanticFormatFitFormulaProjector.COEFFICIENTS_MISSING,
             PushSemanticFormatFitFormulaProjector.COEFFICIENTS_AMBIGUOUS,
@@ -443,10 +565,12 @@ class PushSemanticFormatFitOutputContractTest {
                 .COEFFICIENT_PRECISION_INVALID,
             PushSemanticFormatFitFormulaProjector.TOTAL_MISSING,
             PushSemanticFormatFitFormulaProjector.TOTAL_AMBIGUOUS,
-            PushSemanticFormatFitFormulaProjector.FORMULA_SCORE_NOT_ALLOWED
-        )).allSatisfy(diagnostic ->
-            assertThat(prefix + diagnostic).hasSizeLessThanOrEqualTo(80)
-        );
+            PushSemanticFormatFitFormulaProjector.FORMULA_SCORE_NOT_ALLOWED,
+            PushSemanticFormatFitFormulaProjector
+                .EVIDENCE_SOURCE_UNAVAILABLE
+        )).allSatisfy(diagnostic -> assertThat(
+            PushSemanticFailureCodes.reference(diagnostic)
+        ).hasSizeLessThanOrEqualTo(PushSemanticFailureCodes.MAX_LENGTH));
     }
 
     @Test
@@ -542,8 +666,8 @@ class PushSemanticFormatFitOutputContractTest {
         var envelope = promptFactory.create(ATTEMPT_ID, input, instruction);
         SecuredRequest request = requestGuard.validate(
             envelope,
-            new LlmRequestOptions(
-                LlmProvider.OLLAMA,
+            new PushSemanticLlmRequestOptions(
+                PushLlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
@@ -555,6 +679,10 @@ class PushSemanticFormatFitOutputContractTest {
                 PushSemanticTaskRuntimePolicy.runtimeOptions(
                     input.taskType(), instruction.modelConfiguration()
                 )
+            ),
+            PushSemanticResolvedInferenceManifest.resolve(
+                input.taskType(),
+                instruction.modelConfiguration()
             )
         );
         return (ConfigurableEvaluatorScoreOutput) decoder.decodeGuarded(
@@ -582,7 +710,11 @@ class PushSemanticFormatFitOutputContractTest {
             "gpt-oss-20b-local-v1",
             "2".repeat(64),
             PushSemanticBatchSanitizer.VERSION,
-            "content-only-v1"
+            "content-only-v1",
+            PushSemanticResolvedInferenceManifest.resolve(
+                input.taskType(),
+                instruction().modelConfiguration()
+            )
         );
         return new PushSemanticBatchAccess(
             PROJECT_ID,
@@ -647,7 +779,9 @@ class PushSemanticFormatFitOutputContractTest {
                 true,
                 scale
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
         return new ConfigurableEvaluatorTaskInput(
             FAMILY,
@@ -689,5 +823,13 @@ class PushSemanticFormatFitOutputContractTest {
         } catch (Exception exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    private record SingleFieldFixture(
+        String title,
+        String description,
+        SemanticContentField field,
+        String quote
+    ) {
     }
 }

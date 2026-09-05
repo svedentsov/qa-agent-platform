@@ -97,6 +97,11 @@ public final class PushDeterministicRuleContracts {
             Objects.requireNonNull(severity, "severity");
             evidence = List.copyOf(evidence == null ? List.of() : evidence);
             details = Map.copyOf(details == null ? Map.of() : details);
+            if (hardGate && evidence.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "hard-gate finding requires exact evidence"
+                );
+            }
         }
     }
 

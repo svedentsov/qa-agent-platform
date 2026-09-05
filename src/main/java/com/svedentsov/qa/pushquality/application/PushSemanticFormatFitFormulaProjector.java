@@ -3,7 +3,9 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
@@ -23,8 +25,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Canonicalizes the deterministic {@code TOV_FORMAT_FIT} formula without
- * changing the model-authored coefficient observations or evidence.
+ * Canonicalizes the deterministic {@code TOV_FORMAT_FIT} formula and its
+ * bounded whole-message evidence without inventing semantic observations.
  *
  * <p>The current evaluator contract names four Russian decimal coefficients
  * in the inclusive {@code [0, 1]} interval with at most four fractional
@@ -32,7 +34,11 @@ import java.util.stream.Collectors;
  * as their exact arithmetic mean and rewrites only the numeric value attached
  * to {@code «итоговая оценка»}. Missing, duplicated, out-of-range or
  * over-precise components are rejected through an explicit content-free
- * receipt. Legacy
+ * receipt. A complete lowered formula with omitted evidence is grounded to
+ * the exact immutable title and description because this evaluator explicitly
+ * scores the whole message. The projector also expands a formula-only reason
+ * with the names and values of the lowered dimensions. It does not infer why a
+ * dimension was lowered. Legacy
  * letter-based historical reasons remain outside this projector and continue
  * through the existing strict validator unchanged.</p>
  */
@@ -40,7 +46,7 @@ import java.util.stream.Collectors;
 public final class PushSemanticFormatFitFormulaProjector {
 
     public static final String VERSION =
-        "push-format-fit-formula-v1";
+        "push-format-fit-formula-v3";
 
     static final String COEFFICIENTS_MISSING =
         "EVALUATOR_REASON_COEFFICIENTS_MISSING";
@@ -56,6 +62,8 @@ public final class PushSemanticFormatFitFormulaProjector {
         "EVALUATOR_REASON_TOTAL_AMBIGUOUS";
     static final String FORMULA_SCORE_NOT_ALLOWED =
         "EVALUATOR_REASON_FORMULA_SCORE_NOT_ALLOWED";
+    static final String EVIDENCE_SOURCE_UNAVAILABLE =
+        "FORMAT_EVIDENCE_SOURCE_UNAVAILABLE";
 
     private static final String RULE_CODE = "TOV_FORMAT_FIT";
     private static final int MAX_FRACTIONAL_DIGITS = 4;
@@ -65,6 +73,17 @@ public final class PushSemanticFormatFitFormulaProjector {
         "понятность",
         "пригодность"
     );
+    private static final Map<String, String> DIMENSION_LABELS = Map.of(
+        "связность",
+        "связность одной темы",
+        "условия",
+        "отсутствие независимых условий",
+        "понятность",
+        "понятность при быстром просмотре",
+        "пригодность",
+        "пригодность деталей"
+    );
+    private static final int MAX_EVIDENCE_QUOTE_LENGTH = 1_024;
     private static final Pattern NAMED_COEFFICIENT = Pattern.compile(
         "(?<![\\p{L}\\p{N}_])"
             + "(связность|условия|понятность|пригодность)\\s*"
@@ -113,6 +132,7 @@ public final class PushSemanticFormatFitFormulaProjector {
                 continue;
             }
             ResultProjection resultProjection = project(
+                item,
                 result,
                 evaluator.runtimeConfiguration().output().scoreScale()
             );
@@ -149,6 +169,7 @@ public final class PushSemanticFormatFitFormulaProjector {
     }
 
     private static ResultProjection project(
+        ConfigurableEvaluatorItem item,
         ConfigurableEvaluatorScoreResult result,
         ScoreScale scale
     ) {
@@ -193,8 +214,25 @@ public final class PushSemanticFormatFitFormulaProjector {
         String canonicalReason = result.reason().substring(0, total.start())
             + russianDecimal(canonicalScore)
             + result.reason().substring(total.end());
+        canonicalReason = explainFormulaOnlyReason(
+            canonicalReason,
+            formula,
+            canonicalScore,
+            total
+        );
+        List<EvaluatorScoreEvidence> canonicalEvidence = result.evidence();
+        if (canonicalScore.compareTo(BigDecimal.ONE) < 0
+            && canonicalEvidence.isEmpty()) {
+            canonicalEvidence = wholeMessageEvidence(item);
+            if (canonicalEvidence.isEmpty()) {
+                return ResultProjection.rejected(
+                    EVIDENCE_SOURCE_UNAVAILABLE
+                );
+            }
+        }
         if (result.score().compareTo(canonicalScore) == 0
-            && result.reason().equals(canonicalReason)) {
+            && result.reason().equals(canonicalReason)
+            && result.evidence().equals(canonicalEvidence)) {
             return ResultProjection.unchanged(result);
         }
         return ResultProjection.projected(new ConfigurableEvaluatorScoreResult(
@@ -203,8 +241,119 @@ public final class PushSemanticFormatFitFormulaProjector {
             result.ruleCode(),
             canonicalScore,
             canonicalReason,
-            result.evidence()
+            canonicalEvidence
         ));
+    }
+
+    private static String explainFormulaOnlyReason(
+        String reason,
+        ParsedFormula formula,
+        BigDecimal canonicalScore,
+        NumberMatch originalTotal
+    ) {
+        int adjustedTotalEnd = originalTotal.end()
+            + russianDecimal(canonicalScore).length()
+            - (originalTotal.end() - originalTotal.start());
+        if (containsLetter(reason, adjustedTotalEnd)) {
+            return reason;
+        }
+        String prefix = sentencePrefix(reason);
+        if (canonicalScore.compareTo(BigDecimal.ONE) == 0) {
+            return prefix + "Все четыре свойства сообщения соблюдены.";
+        }
+        String lowered = REQUIRED.stream()
+            .filter(name -> formula.coefficients().get(name)
+                .compareTo(BigDecimal.ONE) < 0)
+            .map(name -> DIMENSION_LABELS.get(name)
+                + " — "
+                + russianDecimal(formula.coefficients().get(name)))
+            .collect(Collectors.joining("; "));
+        return prefix + "Снижены свойства сообщения: " + lowered + ".";
+    }
+
+    private static boolean containsLetter(String reason, int offset) {
+        return reason.substring(Math.min(offset, reason.length()))
+            .codePoints()
+            .anyMatch(Character::isLetter);
+    }
+
+    private static String sentencePrefix(String reason) {
+        String stripped = reason.stripTrailing();
+        if (stripped.endsWith(".")
+            || stripped.endsWith("!")
+            || stripped.endsWith("?")) {
+            return stripped + " ";
+        }
+        return stripped + ". ";
+    }
+
+    private static List<EvaluatorScoreEvidence> wholeMessageEvidence(
+        ConfigurableEvaluatorItem item
+    ) {
+        String title = item.content().title();
+        String description = item.content().description();
+        if (unsafeNonBlankEvidenceSource(title)
+            || unsafeNonBlankEvidenceSource(description)) {
+            return List.of();
+        }
+        List<EvaluatorScoreEvidence> evidence = new ArrayList<>(2);
+        if (safeEvidenceSource(title)) {
+            evidence.add(new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                title,
+                1
+            ));
+        }
+        if (safeEvidenceSource(description)) {
+            evidence.add(new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                description,
+                1
+            ));
+        }
+        return List.copyOf(evidence);
+    }
+
+    static List<EvaluatorScoreEvidence>
+    boundedWholeMessageEvidenceForCompleteFormula(
+        ConfigurableEvaluatorItem item,
+        String reason
+    ) {
+        ParsedFormula formula = parse(reason);
+        if (!formula.namedFormulaPresent()
+            || !formula.missing().isEmpty()
+            || formula.ambiguous()
+            || formula.totalMatches().size() != 1
+            || formula.coefficients().values().stream()
+                .anyMatch(PushSemanticFormatFitFormulaProjector
+                    ::outsideUnitInterval)
+            || formula.coefficients().values().stream()
+                .anyMatch(PushSemanticFormatFitFormulaProjector
+                    ::precisionInvalid)) {
+            return List.of();
+        }
+        BigDecimal canonicalScore = REQUIRED.stream()
+            .map(formula.coefficients()::get)
+            .reduce(BigDecimal.ZERO, BigDecimal::add)
+            .divide(BigDecimal.valueOf(REQUIRED.size()))
+            .setScale(MAX_FRACTIONAL_DIGITS, RoundingMode.HALF_UP)
+            .stripTrailingZeros();
+        if (canonicalScore.compareTo(BigDecimal.ONE) >= 0) {
+            return List.of();
+        }
+        return wholeMessageEvidence(item);
+    }
+
+    private static boolean safeEvidenceSource(String value) {
+        return value != null
+            && !value.isBlank()
+            && value.length() <= MAX_EVIDENCE_QUOTE_LENGTH;
+    }
+
+    private static boolean unsafeNonBlankEvidenceSource(String value) {
+        return value != null
+            && !value.isBlank()
+            && value.length() > MAX_EVIDENCE_QUOTE_LENGTH;
     }
 
     private static ParsedFormula parse(String reason) {

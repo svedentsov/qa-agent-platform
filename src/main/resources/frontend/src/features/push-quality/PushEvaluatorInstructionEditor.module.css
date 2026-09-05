@@ -11,12 +11,33 @@
   padding-inline: 0;
 }
 
+/* Embedded editor geometry is local. The shared KnowledgeEditor still owns
+ * document typography, rhythm and table tokens; this scope also controls
+ * wrapping and height for its embedded evaluator table. */
 .editor {
+  box-sizing: border-box;
   min-height: 0;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
+  /* Clip rounded corners without creating a nested scroll container that breaks sticky toolbar positioning. */
+  overflow: hidden;
+  overflow: clip;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius);
   background: hsl(var(--background));
+  box-shadow: none;
+  transition: border-color 150ms ease;
+}
+
+.editor:hover,
+.editor:focus-within {
+  border-color: hsl(var(--ring));
+}
+
+.editor :global([role='toolbar']) {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  border-left: 0;
+  border-radius: 0;
 }
 
 .editor :global([data-knowledge-editor-scroll='true']) {
@@ -28,6 +49,39 @@
   height: auto;
   max-height: none;
   overflow: visible;
+}
+
+.editor[data-knowledge-editor-mode='view']
+  :global([data-knowledge-editor-scroll='true']) {
+  padding: 8px;
+}
+
+.editor[data-knowledge-editor-mode='edit']
+  :global([contenteditable='true'].markdown-surface),
+.editor :global([aria-label='Исходный Markdown'] textarea) {
+  padding: 8px;
+}
+
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-row),
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell),
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell-header),
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell > .editor-paragraph) {
+  height: auto !important;
+}
+
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell),
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell-header),
+.editor.editor
+  :global(.data-table-document.data-table-document .editor-table-cell > .editor-paragraph) {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal;
 }
 
 .referenceMenuCapture {

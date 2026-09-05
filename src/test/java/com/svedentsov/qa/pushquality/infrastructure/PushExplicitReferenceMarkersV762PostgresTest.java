@@ -30,14 +30,28 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.Runtime
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayBand;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayRoundingMode;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.EvaluatorWeight;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.MissingResultPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.Reducer;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RoundingPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreGroup;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayBand;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayRoundingMode;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorAggregation;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorWeight;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.GroupAggregation;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.MissingResultPolicy;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.Reducer;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.RoundingPolicy;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreFormulaDefinition;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreGroup;
+
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
@@ -46,6 +60,7 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDra
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.EvaluatorVersionBinding;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ScoreBinding;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -77,7 +92,10 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.migratedCurrentBehaviorDecisionPolicy;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("push-quality-postgres")
@@ -598,10 +616,12 @@ class PushExplicitReferenceMarkersV762PostgresTest {
               FROM push_profile_publication_snapshots
              WHERE profile_id = '%s'
             """.formatted(successorProfileId));
-        assertThat(profileCompiler.validStoredSnapshot(storedSnapshot)).isTrue();
+        assertThat(profileCompiler.validStoredSnapshot(
+            currentReaderSnapshot(storedSnapshot)
+        )).isTrue();
         assertThat(firstJsonDifference(
             storedSnapshot,
-            MAPPER.valueToTree(successorArtifacts.snapshot()),
+            successorArtifacts.persistedSnapshot(),
             "$"
         )).isNull();
 
@@ -636,8 +656,11 @@ class PushExplicitReferenceMarkersV762PostgresTest {
               FROM push_evaluator_profile_publications
              WHERE id = '%s'
             """.formatted(successorPublicationId)),
-            MAPPER.valueToTree(
-                successorArtifacts.publication().runtimeConfiguration()
+            persistedRuntimeConfiguration(
+                successorArtifacts.publication(),
+                successorArtifacts.persistedSnapshot()
+                    .path("snapshotFingerprint")
+                    .textValue()
             ),
             "$.runtime"
         )).isNull();
@@ -845,7 +868,8 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 referenceEntryBindings.getOrDefault(
                     value.definition().evaluatorCode(),
                     Map.of()
-                )
+                ),
+                true
             ))
             .toList();
         ScoreFormulaDefinition formula = scoreFormula(selections.stream()
@@ -856,25 +880,35 @@ class PushExplicitReferenceMarkersV762PostgresTest {
         ConfigurableProfileForm preset =
             com.svedentsov.qa.pushquality.domain
                 .PushProfileCatalogContracts.recommendedPreset();
-        ConfigurableProfileForm form = new ConfigurableProfileForm(
+        ConfigurableProfileForm legacyForm = new ConfigurableProfileForm(
             preset.schemaVersion(),
             "V762 explicit references",
             "Dynamic exact profile fixture.",
             preset.preset(),
-            preset.allowances(),
             selections,
             formula
+        );
+        ConfigurableProfileForm compilableForm = new ConfigurableProfileForm(
+            preset.schemaVersion(),
+            "V762 explicit references",
+            "Dynamic exact profile fixture.",
+            preset.preset(),
+            selections,
+            formula,
+            migratedCurrentBehaviorDecisionPolicy()
         );
         ProfileDraft draft = new ProfileDraft(
             DRAFT_ID,
             PROJECT_ID,
             FAMILY_ID,
+            null,
+            null,
             DraftStatus.DRAFT,
             1,
-            form,
+            compilableForm,
             ValidationState.VALID,
             List.of(),
-            validator.fingerprint(form),
+            validator.fingerprint(compilableForm),
             ACTOR,
             NOW,
             ACTOR,
@@ -898,10 +932,11 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 (left, right) -> left,
                 TreeMap::new
             ));
-        PublicationSnapshot snapshot = profileCompiler.compile(
-            draft,
-            versionsByCode
+        PublicationSnapshot snapshot = legacyPolicylessSnapshot(
+            profileCompiler.compile(draft, versionsByCode),
+            legacyForm
         );
+        JsonNode persistedSnapshot = legacyPersistedSnapshot(snapshot);
 
         List<EvaluatorBinding> bindings = ordered.stream().map(value -> {
             RuntimeConfiguration runtime =
@@ -939,7 +974,8 @@ class PushExplicitReferenceMarkersV762PostgresTest {
             snapshot.score().rowThreshold(),
             snapshot.score().batchThreshold(),
             snapshot.score().reaction(),
-            snapshot.score().scoreFormula()
+            snapshot.score().scoreFormula(),
+            null
         );
         var runtime = new com.svedentsov.qa.pushquality.domain
             .PushEvaluatorProfileContracts.RuntimeConfiguration(
@@ -961,7 +997,251 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 runtime,
                 NOW
             );
-        return new ProfileArtifacts(snapshot, publication);
+        return new ProfileArtifacts(snapshot, publication, persistedSnapshot);
+    }
+
+    private static PublicationSnapshot legacyPolicylessSnapshot(
+        PublicationSnapshot compiled,
+        ConfigurableProfileForm legacyForm
+    ) {
+        // V762 reads the pre-V866 profile shape.  Keep the authored formula
+        // (which intentionally does not contain the later auto-assigned
+        // standalone evaluator) and materialize the matching historical
+        // score snapshot instead of retaining the current compiler output.
+        ScoreBinding score = compiled.score();
+        ScoreFormulaSnapshot legacyFormula = profileCompiler.compileScoreFormula(
+            legacyForm.scoreFormula()
+        );
+        Map<String, Integer> legacyWeights = legacyForm.scoreFormula()
+            .evaluatorWeights()
+            .stream()
+            .collect(Collectors.toMap(
+                EvaluatorWeight::evaluatorCode,
+                EvaluatorWeight::weight,
+                (left, right) -> left,
+                LinkedHashMap::new
+            ));
+        ScoreBinding legacyScore = new ScoreBinding(
+            score.definitionVersion(),
+            legacyFormula.formulaDigest(),
+            score.reducerVersion(),
+            score.formulaCode(),
+            legacyFormula.snapshotVersion(),
+            legacyFormula.formulaDigest(),
+            legacyWeights,
+            score.rowThreshold(),
+            score.batchThreshold(),
+            score.reaction(),
+            legacyFormula
+        );
+        String formFingerprint = validator.fingerprint(legacyForm);
+        Map<String, Object> unsigned = new LinkedHashMap<>();
+        unsigned.put("snapshotVersion", compiled.snapshotVersion());
+        unsigned.put("formSchemaVersion", compiled.formSchemaVersion());
+        unsigned.put("profileSchemaVersion", compiled.profileSchemaVersion());
+        unsigned.put("form", legacyForm);
+        unsigned.put("formFingerprint", formFingerprint);
+        unsigned.put("policy", compiled.policy());
+        unsigned.put("score", legacyScore);
+        unsigned.put("resolvedEvaluators", compiled.resolvedEvaluators());
+        if (compiled.semanticClustering() != null) {
+            unsigned.put("semanticClustering", compiled.semanticClustering());
+        }
+        PublicationSnapshot legacy = new PublicationSnapshot(
+            compiled.snapshotVersion(),
+            compiled.formSchemaVersion(),
+            compiled.profileSchemaVersion(),
+            legacyForm,
+            formFingerprint,
+            compiled.policy(),
+            legacyScore,
+            compiled.resolvedEvaluators(),
+            compiled.semanticClustering(),
+            persistedDigest(unsigned)
+        );
+        assertThat(profileCompiler.valid(legacy)).isTrue();
+        return legacy;
+    }
+
+    /**
+     * V762 persists the pre-V866 form shape. The current Java form no longer
+     * has the retired allowances member, so this fixture restores the
+     * historical true/true/true/false slots for the migration contract.
+     * Keep that compatibility in the isolated migration fixture only.
+     */
+    private static JsonNode legacyPersistedSnapshot(
+        PublicationSnapshot snapshot
+    ) {
+        ObjectNode persisted = (ObjectNode) MAPPER.valueToTree(snapshot);
+        persisted.set("form", legacyFormJson(snapshot.form()));
+        persisted.put(
+            "formFingerprint",
+            legacyFormFingerprint(snapshot.form())
+        );
+        persisted.remove("snapshotFingerprint");
+        persisted.put("snapshotFingerprint", persistedDigest(persisted));
+        return persisted;
+    }
+
+    private static JsonNode currentReaderSnapshot(JsonNode storedSnapshot) {
+        ObjectNode readable = storedSnapshot.deepCopy();
+        JsonNode form = readable.get("form");
+        if (form != null && form.isObject()) {
+            ((ObjectNode) form).remove("allowances");
+        }
+        readable.remove("snapshotFingerprint");
+        readable.put("snapshotFingerprint", persistedDigest(readable));
+        return readable;
+    }
+
+    private static ObjectNode legacyFormJson(ConfigurableProfileForm form) {
+        ObjectNode persistedForm = (ObjectNode) MAPPER.valueToTree(form);
+        ObjectNode allowances = MAPPER.createObjectNode();
+        allowances.put("emojiAllowed", true);
+        allowances.put("discountsAllowed", true);
+        allowances.put("freeDeliveryAllowed", true);
+        allowances.put("limitedUrgencyAllowed", false);
+        persistedForm.set("allowances", allowances);
+        return persistedForm;
+    }
+
+    private static String legacyFormFingerprint(
+        ConfigurableProfileForm form
+    ) {
+        try {
+            return sha256(
+                MAPPER.writeValueAsBytes(
+                    legacyFormFingerprintJson(form)
+                )
+            );
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Could not fingerprint V762 legacy profile form",
+                error
+            );
+        }
+    }
+
+    private static ObjectNode legacyFormFingerprintJson(
+        ConfigurableProfileForm form
+    ) {
+        ObjectNode source = legacyFormJson(form);
+        ObjectNode result = MAPPER.createObjectNode();
+        ObjectNode allowances = MAPPER.createObjectNode();
+        allowances.set("discountsAllowed", source.path("allowances")
+            .path("discountsAllowed"));
+        allowances.set("emojiAllowed", source.path("allowances")
+            .path("emojiAllowed"));
+        allowances.set("freeDeliveryAllowed", source.path("allowances")
+            .path("freeDeliveryAllowed"));
+        allowances.set("limitedUrgencyAllowed", source.path("allowances")
+            .path("limitedUrgencyAllowed"));
+        result.set("allowances", allowances);
+        result.set("description", source.path("description"));
+
+        ArrayNode evaluatorBindings = result.putArray("evaluatorBindings");
+        for (JsonNode sourceBinding : source.path("evaluatorBindings")) {
+            ObjectNode binding = MAPPER.createObjectNode();
+            binding.set("evaluatorCode", sourceBinding.path("evaluatorCode"));
+            binding.set(
+                "evaluatorVersionId",
+                sourceBinding.path("evaluatorVersionId")
+            );
+            binding.set(
+                "referenceBindings",
+                legacyReferenceMap(sourceBinding.path("referenceBindings"))
+            );
+            binding.set(
+                "referenceEntryBindings",
+                legacyReferenceMap(
+                    sourceBinding.path("referenceEntryBindings")
+                )
+            );
+            evaluatorBindings.add(binding);
+        }
+
+        result.set("name", source.path("name"));
+        result.set("preset", source.path("preset"));
+        result.set("schemaVersion", source.path("schemaVersion"));
+        JsonNode sourceFormula = source.get("scoreFormula");
+        if (sourceFormula != null && !sourceFormula.isNull()) {
+            ObjectNode formula = MAPPER.createObjectNode();
+            ArrayNode displayBands = formula.putArray("displayBands");
+            for (JsonNode sourceBand : sourceFormula.path("displayBands")) {
+                ObjectNode band = MAPPER.createObjectNode();
+                band.set("bandCode", sourceBand.path("bandCode"));
+                band.set("colorToken", sourceBand.path("colorToken"));
+                band.set("label", sourceBand.path("label"));
+                band.set(
+                    "lowerInclusive",
+                    sourceBand.path("lowerInclusive")
+                );
+                band.set(
+                    "upperExclusive",
+                    sourceBand.path("upperExclusive")
+                );
+                displayBands.add(band);
+            }
+            ArrayNode evaluatorWeights = formula.putArray(
+                "evaluatorWeights"
+            );
+            for (JsonNode sourceWeight
+                : sourceFormula.path("evaluatorWeights")) {
+                ObjectNode weight = MAPPER.createObjectNode();
+                weight.set(
+                    "evaluatorCode",
+                    sourceWeight.path("evaluatorCode")
+                );
+                weight.set(
+                    "evaluatorVersionId",
+                    sourceWeight.path("evaluatorVersionId")
+                );
+                weight.set("groupId", sourceWeight.path("groupId"));
+                weight.set("weight", sourceWeight.path("weight"));
+                evaluatorWeights.add(weight);
+            }
+            ArrayNode groups = formula.putArray("groups");
+            for (JsonNode sourceGroup : sourceFormula.path("groups")) {
+                ObjectNode group = MAPPER.createObjectNode();
+                group.set("groupId", sourceGroup.path("groupId"));
+                group.set("label", sourceGroup.path("label"));
+                group.set("order", sourceGroup.path("order"));
+                group.set("weight", sourceGroup.path("weight"));
+                groups.add(group);
+            }
+            formula.set(
+                "minimumCoverage",
+                sourceFormula.path("minimumCoverage")
+            );
+            formula.set(
+                "missingResultPolicy",
+                sourceFormula.path("missingResultPolicy")
+            );
+            formula.set("reducer", sourceFormula.path("reducer"));
+            ObjectNode roundingPolicy = formula.putObject("roundingPolicy");
+            roundingPolicy.set(
+                "displayScale",
+                sourceFormula.path("roundingPolicy").path("displayScale")
+            );
+            roundingPolicy.set(
+                "mode",
+                sourceFormula.path("roundingPolicy").path("mode")
+            );
+            formula.set("schemaVersion", sourceFormula.path("schemaVersion"));
+            result.set("scoreFormula", formula);
+        }
+        return result;
+    }
+
+    private static ObjectNode legacyReferenceMap(JsonNode source) {
+        ObjectNode result = MAPPER.createObjectNode();
+        for (ReferenceType type : ReferenceType.values()) {
+            JsonNode value = source.get(type.name());
+            if (value != null) {
+                result.set(type.name(), value);
+            }
+        }
+        return result;
     }
 
     private static ScoreFormulaDefinition scoreFormula(
@@ -976,13 +1256,16 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 selection.evaluatorCode(),
                 selection.evaluatorVersionId(),
                 "QUALITY",
-                baseWeight + (index < remainder ? 1 : 0)
+                baseWeight + (index < remainder ? 1 : 0),
+                EvaluatorAggregation.AVERAGE,
+                true,
+                true
             ));
         }
         return new ScoreFormulaDefinition(
             FORMULA_SCHEMA_VERSION,
             Reducer.WEIGHTED_MEAN,
-            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0, GroupAggregation.AVERAGE, true, true)),
             weights,
             MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
             new BigDecimal("0.80"),
@@ -993,7 +1276,8 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 BigDecimal.ONE,
                 "quality-neutral"
             )),
-            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1)
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1),
+            List.of()
         );
     }
 
@@ -1039,6 +1323,15 @@ class PushExplicitReferenceMarkersV762PostgresTest {
         throws Exception {
         PublicationSnapshot snapshot = artifacts.snapshot();
         Publication publication = artifacts.publication();
+        JsonNode persistedSnapshot = artifacts.persistedSnapshot();
+        String persistedFormFingerprint = persistedSnapshot
+            .path("formFingerprint")
+            .textValue();
+        String persistedSnapshotFingerprint = persistedSnapshot
+            .path("snapshotFingerprint")
+            .textValue();
+        assertThat(persistedFormFingerprint).matches("[0-9a-f]{64}");
+        assertThat(persistedSnapshotFingerprint).matches("[0-9a-f]{64}");
         try (Connection connection = connection()) {
             execute(connection, """
                 INSERT INTO push_evaluation_profile_families (
@@ -1065,12 +1358,12 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 BASE_PROFILE_ID, PROJECT_ID, snapshot.form().name(),
                 BASE_PROFILE_VERSION,
                 snapshot.profileSchemaVersion(),
-                json(profileCompiler.profileOptions(snapshot)),
+                json(profileCompiler.profileMetadata(snapshot)),
                 json(profileCompiler.brandPolicy(snapshot)),
                 json(profileCompiler.rules(snapshot)),
                 json(profileCompiler.thresholds(snapshot)),
                 json(profileCompiler.modelCapabilityProfile(snapshot)),
-                snapshot.snapshotFingerprint(), ACTOR, time(NOW), time(NOW)
+                persistedSnapshotFingerprint, ACTOR, time(NOW), time(NOW)
             );
             execute(connection, """
                 INSERT INTO push_evaluation_profile_version_bindings (
@@ -1098,14 +1391,14 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 """,
                 PROJECT_ID, BASE_PROFILE_ID, FAMILY_ID,
                 snapshot.snapshotVersion(), snapshot.formSchemaVersion(),
-                snapshot.profileSchemaVersion(), snapshot.formFingerprint(),
-                snapshot.snapshotFingerprint(),
+                snapshot.profileSchemaVersion(), persistedFormFingerprint,
+                persistedSnapshotFingerprint,
                 snapshot.policy().policyVersion(),
                 snapshot.policy().policyDigest(),
                 snapshot.policy().ruleCatalogDigest(),
                 snapshot.score().definitionVersion(),
                 snapshot.score().definitionDigest(),
-                json(snapshot), ACTOR, time(NOW)
+                json(persistedSnapshot), ACTOR, time(NOW)
             );
             execute(connection, """
                 INSERT INTO push_evaluator_profile_publications (
@@ -1122,7 +1415,10 @@ class PushExplicitReferenceMarkersV762PostgresTest {
                 publication.publicationVersion(),
                 json(publication.bindings()),
                 publication.executionPlanDigest(),
-                json(publication.runtimeConfiguration()),
+                json(persistedRuntimeConfiguration(
+                    publication,
+                    persistedSnapshotFingerprint
+                )),
                 ACTOR, time(NOW)
             );
             execute(connection, """
@@ -1911,6 +2207,44 @@ class PushExplicitReferenceMarkersV762PostgresTest {
         }
     }
 
+    private static ObjectNode persistedRuntimeConfiguration(
+        Publication publication,
+        String snapshotFingerprint
+    ) {
+        ObjectNode runtime = (ObjectNode) MAPPER.valueToTree(
+            publication.runtimeConfiguration()
+        );
+        runtime.put("profileConfigFingerprint", snapshotFingerprint);
+        return runtime;
+    }
+
+    private static String persistedDigest(Object value) {
+        try {
+            JsonNode tree = canonicalTree(MAPPER.valueToTree(value));
+            return sha256(MAPPER.writeValueAsBytes(tree));
+        } catch (Exception error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static JsonNode canonicalTree(JsonNode value) {
+        if (value.isObject()) {
+            ObjectNode result = MAPPER.createObjectNode();
+            List<String> fields = new ArrayList<>();
+            value.fieldNames().forEachRemaining(fields::add);
+            fields.stream().sorted().forEach(name ->
+                result.set(name, canonicalTree(value.get(name)))
+            );
+            return result;
+        }
+        if (value.isArray()) {
+            ArrayNode result = MAPPER.createArrayNode();
+            value.forEach(item -> result.add(canonicalTree(item)));
+            return result;
+        }
+        return value.deepCopy();
+    }
+
     private static String sha256(String value) {
         return sha256(value.getBytes(StandardCharsets.UTF_8));
     }
@@ -2054,7 +2388,9 @@ class PushExplicitReferenceMarkersV762PostgresTest {
 
     private record ProfileArtifacts(
         PublicationSnapshot snapshot,
-        Publication publication
+        Publication publication,
+        JsonNode persistedSnapshot
     ) {
     }
+
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PushGlobalEvaluatorExampleV1 } from './pushGlobalEvaluatorApi';
 
 import {
   evaluatorReferenceDictionaryHref,
@@ -9,7 +10,23 @@ import {
   renderEvaluatorInstructionForVisualEditor,
   restoreEvaluatorInstructionFromVisualEditor,
   SIMPLE_EVALUATOR_PROMPT_TEMPLATE,
+  syncEvaluatorExampleReasonsFromInstruction,
 } from './pushEvaluatorInstructionAuthoring';
+
+const syntheticExample = (
+  overrides: Partial<PushGlobalEvaluatorExampleV1> = {},
+): PushGlobalEvaluatorExampleV1 => ({
+  kind: 'GOOD',
+  title: 'Synthetic title',
+  description: 'Synthetic description',
+  context: { channel: 'synthetic' },
+  expectedOutcome: null,
+  expectedReasonCodes: [],
+  expectedEvidence: [],
+  expectedScore: 1,
+  expectedReason: 'Previous reason',
+  ...overrides,
+});
 
 describe('pushEvaluatorInstructionAuthoring', () => {
   it('extracts unique known references and reports unknown tokens', () => {
@@ -244,7 +261,7 @@ describe('pushEvaluatorInstructionAuthoring', () => {
       .toBe(authoredTable);
   });
 
-  it('keeps the exact stored compiled prompt for a historical renderer', () => {
+  it('does not expose the compiled prompt as an old version instruction', () => {
     const instruction = instructionFromEvaluatorContent({
       contentVersion: 'push-evaluator-template-content-v4',
       objective: 'Проверить соответствие продукта сценарию.',
@@ -260,10 +277,48 @@ describe('pushEvaluatorInstructionAuthoring', () => {
       rendererConfiguration: null,
       numericRubric: null,
       sourceTrace: null,
-    }, '# Фактически сохранённая инструкция');
+    });
 
-    expect(instruction).toBe('# Фактически сохранённая инструкция');
+    expect(instruction).toBe('Проверить соответствие продукта сценарию.');
     expect(parseEvaluatorInstructionReferences(instruction).referenceTypes).toEqual([]);
+  });
+
+  it('shows a literal legacy instruction without expanding the compiled outline', () => {
+    const instruction = instructionFromEvaluatorContent({
+      contentVersion: 'push-evaluator-template-content-v3',
+      objective: 'Описание',
+      applicability: [],
+      violationCriteria: [],
+      compliantCriteria: [],
+      exclusions: [],
+      exceptions: [],
+      requiredContext: [],
+      requiredReferenceTypes: [],
+      missingContextOutcome: 'NO_CONTEXT_REQUIRED',
+      examples: [],
+      rendererConfiguration: {
+        configurationVersion: 'push-evaluator-template-renderer-configuration-v2',
+        promptTemplate: 'Цельная историческая инструкция.',
+        additionalInstructions: null,
+        listItemTemplate: '- {{item}}',
+        emptyListText: 'Нет',
+        exampleTemplate: '{{expectedScore}}',
+        contextEntryTemplate: '{{key}}={{value}}',
+        evidenceTemplate: '{{field}}={{exactExcerpt}}',
+        missingContextDecisions: {
+          noContextRequired: 'Продолжить',
+          notApplicable: 'Не применимо',
+          review: 'Проверить',
+          reviewFactCheck: 'Проверить факт',
+          deferred: 'Отложить',
+        },
+        anchorTemplate: '{{value}}',
+      },
+      numericRubric: null,
+      sourceTrace: null,
+    });
+
+    expect(instruction).toBe('Цельная историческая инструкция.');
   });
 
   it('uses the authored instruction directly for the simplified renderer', () => {
@@ -299,7 +354,7 @@ describe('pushEvaluatorInstructionAuthoring', () => {
       },
       numericRubric: null,
       sourceTrace: null,
-    }, '# Старый compiled prompt');
+    });
 
     expect(instruction).toBe('# Единая инструкция');
   });
@@ -332,5 +387,163 @@ describe('pushEvaluatorInstructionAuthoring', () => {
       '|---|---|',
       '| кофе | допустимо |',
     ].join('\n'));
+  });
+
+  it('syncs only matched reasons from the canonical Russian table and preserves unmatched structured examples', () => {
+    const examples = [
+      syntheticExample({
+        kind: 'GOOD',
+        title: 'Title A',
+        description: 'Description A',
+        expectedScore: 1,
+        expectedReason: 'Previous A',
+        expectedEvidence: [{ field: 'title', exactExcerpt: 'Title A' }],
+      }),
+      syntheticExample({
+        kind: 'BAD',
+        title: 'Title B',
+        description: 'Description B',
+        expectedScore: 0,
+        expectedReason: 'Previous B',
+      }),
+      syntheticExample({
+        kind: 'BOUNDARY',
+        title: 'Pipe | title',
+        description: 'Pipe | description',
+        expectedScore: 0.5,
+        expectedReason: 'Previous pipe',
+      }),
+      syntheticExample({
+        kind: 'BOUNDARY',
+        title: 'Unmatched title',
+        description: 'Unmatched description',
+        expectedScore: 0.25,
+        expectedReason: 'Keep this reason',
+      }),
+      syntheticExample({
+        kind: 'GOOD',
+        title: 'Another unmatched title',
+        description: 'Another unmatched description',
+        expectedScore: 0.75,
+        expectedReason: 'Keep that reason',
+      }),
+    ];
+    const instruction = [
+      '# Synthetic instruction',
+      '',
+      '## Примеры инструкции',
+      '',
+      '| Тип | Входные данные | Ожидаемая оценка | Обоснование | Подтверждающие фрагменты |',
+      '| --- | --- | ---: | --- | --- |',
+      '| Корректный | `title`: Title A<br>`description`: Description A | 1 | New A | — |',
+      '| С нарушением | `title`: Title B<br>`description`: Description B | 0 | New B | — |',
+      '| Пограничный | `title`: Pipe \\| title<br>`description`: Pipe \\| description | 0.5 | New \\| pipe | — |',
+    ].join('\n');
+
+    const updated = syncEvaluatorExampleReasonsFromInstruction(examples, instruction);
+
+    expect(updated.map(example => example.expectedReason)).toEqual([
+      'New A',
+      'New B',
+      'New | pipe',
+      'Keep this reason',
+      'Keep that reason',
+    ]);
+    expect(updated).toHaveLength(5);
+    expect(updated[0].expectedEvidence).toEqual(examples[0].expectedEvidence);
+    expect(updated[0].context).toEqual(examples[0].context);
+    expect(updated[3]).toBe(examples[3]);
+    expect(updated[4]).toBe(examples[4]);
+    expect(updated.map(({ expectedReason: _updatedReason, ...rest }) => rest))
+      .toEqual(examples.map(({ expectedReason: _oldReason, ...rest }) => rest));
+  });
+
+  it('accepts the legacy English table after a Lexical-style row roundtrip', () => {
+    const examples = [syntheticExample({
+      kind: 'BOUNDARY',
+      title: 'Lexical | title',
+      description: 'Lexical description',
+      expectedScore: 0.5,
+      expectedReason: 'Previous reason',
+    })];
+    const instruction = [
+      '## Примеры',
+      '',
+      '| Тип | Вход | Ожидаемый score | Обоснование | Evidence |',
+      '|---|---|---:|---|---|',
+      '| `BOUNDARY` | `title`: Lexical \\| title\\ndescription: Lexical description | 0.5 | Roundtripped reason | — |',
+    ].join('\n');
+
+    expect(syncEvaluatorExampleReasonsFromInstruction(examples, instruction)[0])
+      .toMatchObject({ expectedReason: 'Roundtripped reason' });
+  });
+
+  it('keeps escaped backticks inside table values from changing code-span boundaries', () => {
+    const examples = [syntheticExample({
+      kind: 'GOOD',
+      title: 'Escaped `title`',
+      description: 'Escaped description',
+      expectedScore: 1,
+    })];
+    const instruction = [
+      '## Примеры инструкции',
+      '| Тип | Входные данные | Ожидаемая оценка | Обоснование | Подтверждающие фрагменты |',
+      '| --- | --- | --- | --- | --- |',
+      '| Корректный | `title`: Escaped \\`title\\`<br>`description`: Escaped description | 1 | Reason with \\`marker\\` | — |',
+    ].join('\n');
+
+    expect(syncEvaluatorExampleReasonsFromInstruction(examples, instruction)[0])
+      .toMatchObject({ expectedReason: 'Reason with `marker`' });
+  });
+
+  it('keeps quote characters exact instead of stripping them from values', () => {
+    const quoted = syntheticExample({
+      title: '"Quoted"',
+      description: 'Description',
+      expectedScore: 1,
+    });
+    const exactInstruction = [
+      '## Примеры инструкции',
+      '| Тип | Входные данные | Ожидаемая оценка | Обоснование | Подтверждающие фрагменты |',
+      '| --- | --- | --- | --- | --- |',
+      '| Корректный | `title`: "Quoted"<br>`description`: Description | 1 | Exact quoted value | — |',
+    ].join('\n');
+    expect(syncEvaluatorExampleReasonsFromInstruction([quoted], exactInstruction)[0])
+      .toMatchObject({ expectedReason: 'Exact quoted value' });
+
+    const changedQuote = exactInstruction.replace('"Quoted"', 'Quoted');
+    expect(syncEvaluatorExampleReasonsFromInstruction([quoted], changedQuote))
+      .toEqual([quoted]);
+  });
+
+  it('fails safely on duplicate match keys and ignores tables outside the examples section', () => {
+    const duplicate = syntheticExample({
+      title: 'Duplicate title',
+      description: 'Duplicate description',
+      expectedScore: 1,
+    });
+    const table = [
+      '## Примеры',
+      '| Тип | Вход | Ожидаемый score | Обоснование | Evidence |',
+      '| --- | --- | --- | --- | --- |',
+      '| GOOD | `title`: Duplicate title<br>`description`: Duplicate description | 1 | New reason | — |',
+    ].join('\n');
+    expect(() => syncEvaluatorExampleReasonsFromInstruction(
+      [duplicate, { ...duplicate, expectedReason: 'Second reason' }],
+      table,
+    )).toThrow('однозначно сопоставить');
+    expect(() => syncEvaluatorExampleReasonsFromInstruction(
+      [duplicate],
+      table.replace('## Примеры', '## Примеры\n\n## Примеры инструкции'),
+    )).toThrow('Нельзя однозначно выбрать раздел');
+
+    const normativeTable = [
+      '## Нормативные таблицы',
+      '| Тип | Вход | Ожидаемый score | Обоснование | Evidence |',
+      '| --- | --- | --- | --- | --- |',
+      '| GOOD | `title`: Duplicate title<br>`description`: Duplicate description | 1 | Must stay unchanged | — |',
+    ].join('\n');
+    expect(syncEvaluatorExampleReasonsFromInstruction([duplicate], normativeTable))
+      .toEqual([duplicate]);
   });
 });

@@ -12,6 +12,9 @@ import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operat
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -21,7 +24,6 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedCon
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushUnicodeTextMetrics;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -245,6 +247,7 @@ public final class PushRowDetailService {
             reviewState(snapshot.storedReviewState()),
             content,
             displayMetrics,
+            decisionPolicyOutcome(snapshot),
             dimensions,
             projectedFindings,
             corpus(snapshot),
@@ -252,6 +255,32 @@ public final class PushRowDetailService {
             snapshot.revisionHistory(),
             allowedActions(snapshot, projectedFindings)
         );
+    }
+
+    private RowDecisionProvenance decisionPolicyOutcome(
+        RowDetailSnapshot snapshot
+    ) {
+        JsonNode outcome = snapshot.persistedDisplayMetrics()
+            .get("decisionPolicyOutcome");
+        if (outcome == null || outcome.isNull()) {
+            return null;
+        }
+        if (!outcome.isObject()) {
+            throw new IllegalStateException(
+                "Stored decision policy outcome is not an object"
+            );
+        }
+        try {
+            return objectMapper.treeToValue(
+                outcome,
+                RowDecisionProvenance.class
+            );
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                "Stored decision policy outcome is invalid",
+                error
+            );
+        }
     }
 
     private Map<String, Object> displayMetrics(
@@ -639,10 +668,10 @@ public final class PushRowDetailService {
                 )));
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         String value = identity.userId();
         if (value == null || value.isBlank()) {
-            value = identity.username();
+            value = identity.username().orElse(null);
         }
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(

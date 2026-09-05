@@ -12,6 +12,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.Semantic
 import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceKind;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorExample;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -220,7 +221,8 @@ public final class PushSemanticPromptContracts {
         EvaluatorRuleCode ruleCode,
         SemanticContentItem content,
         List<EvidenceSpan> evidenceWindows,
-        List<EvaluatorReferenceMaterial> referenceMaterials
+        List<EvaluatorReferenceMaterial> referenceMaterials,
+        List<GlobalEvaluatorExample> exactDecisionBoundaries
     ) {
 
         public ConfigurableEvaluatorItem {
@@ -240,6 +242,39 @@ public final class PushSemanticPromptContracts {
             referenceMaterials = boundedEvaluatorReferenceMaterials(
                 referenceMaterials
             );
+            exactDecisionBoundaries = List.copyOf(
+                exactDecisionBoundaries == null
+                    ? List.of()
+                    : exactDecisionBoundaries
+            );
+            if (exactDecisionBoundaries.size() > 16
+                || exactDecisionBoundaries.stream().anyMatch(example ->
+                example == null
+                    || !example.exactDecisionBoundary()
+                    || example.expectedScore() == null)) {
+                throw new IllegalArgumentException(
+                    "Exact evaluator decision boundaries are invalid"
+                );
+            }
+        }
+
+        public ConfigurableEvaluatorItem(
+            String itemRef,
+            String contentHash,
+            EvaluatorRuleCode ruleCode,
+            SemanticContentItem content,
+            List<EvidenceSpan> evidenceWindows,
+            List<EvaluatorReferenceMaterial> referenceMaterials
+        ) {
+            this(
+                itemRef,
+                contentHash,
+                ruleCode,
+                content,
+                evidenceWindows,
+                referenceMaterials,
+                List.of()
+            );
         }
 
         public ConfigurableEvaluatorItem(
@@ -255,6 +290,7 @@ public final class PushSemanticPromptContracts {
                 ruleCode,
                 content,
                 evidenceWindows,
+                List.of(),
                 List.of()
             );
         }
@@ -267,6 +303,8 @@ public final class PushSemanticPromptContracts {
                 + ", evidenceWindowCount=" + evidenceWindows.size()
                 + ", referenceMaterialCount="
                 + referenceMaterials.size()
+                + ", exactDecisionBoundaryCount="
+                + exactDecisionBoundaries.size()
                 + ", privateContent=[REDACTED]]";
         }
     }
@@ -353,36 +391,6 @@ public final class PushSemanticPromptContracts {
             }
         }
 
-        /**
-         * Compatibility for historical snapshots and focused fixtures that
-         * predate versioned dictionary presentation metadata.
-         */
-        public EvaluatorReferenceMaterial(
-            ReferenceType type,
-            EvaluatorReferenceSource source,
-            String versionRef,
-            String referenceDigest,
-            EvaluatorReferenceContentState contentState,
-            int sourceEntryCount,
-            int matchedEntryCount,
-            boolean truncated,
-            List<DictionaryEntry> entries
-        ) {
-            this(
-                type,
-                null,
-                null,
-                source,
-                versionRef,
-                referenceDigest,
-                contentState,
-                sourceEntryCount,
-                matchedEntryCount,
-                truncated,
-                entries
-            );
-        }
-
         public boolean matchPresent() {
             return matchedEntryCount > 0;
         }
@@ -444,17 +452,6 @@ public final class PushSemanticPromptContracts {
                 evaluatorGroup, evaluatorVersion, items,
                 promptSelectionDigest, null
             );
-        }
-
-        /**
-         * Historical/test compatibility before selected card lineage.
-         */
-        public ConfigurableEvaluatorTaskInput(
-            EvaluatorRuleGroup evaluatorGroup,
-            String evaluatorVersion,
-            List<ConfigurableEvaluatorItem> items
-        ) {
-            this(evaluatorGroup, evaluatorVersion, items, null, null);
         }
 
         @Override

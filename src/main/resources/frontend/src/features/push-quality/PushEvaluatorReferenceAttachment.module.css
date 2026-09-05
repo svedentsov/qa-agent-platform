@@ -10,7 +10,7 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 8px;
+  padding: 4px 0 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -20,7 +20,8 @@
 
 .attachment::before {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline: -8px;
   border: 1px solid hsl(var(--info));
   border-radius: inherit;
   content: '';
@@ -65,21 +66,24 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding-inline-end: 8px;
 }
 
 .icon {
+  display: block;
+  width: 18px;
+  height: 18px;
   flex: 0 0 18px;
   color: hsl(var(--info));
 }
 
-.title {
+.header > .title {
   min-width: 0;
   margin: 0;
   font-size: 15px;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
@@ -87,52 +91,143 @@
   box-sizing: border-box;
   width: 100%;
   max-width: none;
-  margin: 6px 0 8px;
+  margin: 4px 0 6px;
   color: hsl(var(--muted-foreground));
   font-size: 14px;
   line-height: 1.5;
 }
 
 .tableViewport {
+  display: block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   width: 100%;
+  max-width: none;
   min-width: 0;
+  min-height: 0;
+  margin: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
 }
 
-.table {
+.table.table {
+  box-sizing: border-box;
   width: 100%;
   min-width: 520px;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 13px;
-  line-height: 1.4;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  background: hsl(var(--card));
+  color: var(--data-table-cell-color);
+  font-family: var(--data-table-cell-font-family);
+  font-size: var(--data-table-cell-font-size);
+  font-weight: var(--data-table-cell-font-weight);
+  font-variant: normal;
+  line-height: var(--data-table-cell-line-height);
 }
 
-.table th,
-.table td {
-  padding: 7px 8px;
-  border: 1px solid hsl(var(--border-subtle));
+.table.table th,
+.table.table td {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border-subtle));
   text-align: start;
   vertical-align: top;
+  white-space: normal;
+  word-break: normal;
   overflow-wrap: anywhere;
 }
 
-.table th {
-  background: hsl(var(--surface-subtle));
+.table.table th {
+  height: var(--table-row-height);
+  box-sizing: border-box;
+  padding-block: 0;
+  background: hsl(var(--background));
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
-.table td {
-  background: hsl(var(--background));
+.table.table td {
+  background: transparent;
+  transition: background-color 100ms ease;
+}
+
+.table.table tr,
+.table.table tr:nth-child(2n) {
+  background: transparent;
+}
+
+.table.table tbody tr:hover td {
+  background: hsl(var(--accent) / 0.5);
+}
+
+.table.table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .emptyCell,
 .summaryCell {
   color: hsl(var(--muted-foreground));
   font-style: italic;
+}
+
+.table.table .summaryCell {
+  box-sizing: border-box;
+  height: var(--table-row-height);
+  padding-block: 0;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.summaryAction {
+  appearance: none;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: hsl(var(--link-foreground));
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.summaryAction:hover {
+  color: hsl(var(--link-foreground-hover));
+  text-decoration: underline;
+}
+
+.summaryAction:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  text-decoration: underline;
+}
+
+.summaryAction:disabled {
+  opacity: 0.7;
+  cursor: wait;
 }
 
 @media (max-width: 760px) {
@@ -148,7 +243,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .attachment::before {
+  .attachment::before,
+  .table td {
     transition: none;
   }
 }
@@ -156,6 +252,19 @@
 @media (forced-colors: active) {
   .attachment::before {
     border-color: Highlight;
+  }
+
+  .table th,
+  .table td {
+    border-color: CanvasText;
+  }
+
+  .summaryAction {
+    color: LinkText;
+  }
+
+  .summaryAction:focus-visible {
+    outline-color: Highlight;
   }
 
 }

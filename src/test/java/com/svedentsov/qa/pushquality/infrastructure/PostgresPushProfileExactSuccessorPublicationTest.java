@@ -1,63 +1,49 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorProfileDefaultService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationCompiler;
+import com.svedentsov.qa.pushquality.application.*;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorVersionBindingResolver;
-import com.svedentsov.qa.pushquality.application.PushProfileDraftPort;
-import com.svedentsov.qa.pushquality.application.PushProfileDraftValidator;
-import com.svedentsov.qa.pushquality.application.PushProfilePublicationCompiler;
-import com.svedentsov.qa.pushquality.application.PushProfilePublicationLifecycleService;
-import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBinding;
+    .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBindingMode;
+    .ModelBindingMode;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.*;
+
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableProfileForm;
+    .ConfigurableProfileForm;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .EvaluatorSelection;
+    .EvaluatorSelection;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .DraftStatus;
+    .DraftStatus;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
+    .ProfileDraft;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidationState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .EvaluatorVersionBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ExpectedEvaluatorHead;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublicationSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublishExactSuccessorCommand;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+    .ValidationState;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.*;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.testcontainers.containers.PostgreSQLContainer;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Signal;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;
@@ -67,23 +53,20 @@ import java.sql.Statement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .MODEL_BINDING_VERSION;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.DECISION_POLICY_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION;
+
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RUNTIME_CONFIGURATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
+    .MODEL_BINDING_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -122,8 +105,10 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     private static PushProfilePublicationCompiler compiler;
     private static DatabaseClient database;
     private static R2dbcTransactionManager transactionManager;
-    private static PostgresPushProfilePublicationLifecycleRepository
-        repository;
+    private static PostgresPushProfilePublicationCommandRepository
+        commandRepository;
+    private static PostgresPushProfilePublicationReadRepository
+        readRepository;
     private static PostgresPushEvaluatorProfileDefaultRepository
         evaluatorDefaultRepository;
     private static PostgresPushEvaluatorProfilePublicationRepository
@@ -151,11 +136,16 @@ class PostgresPushProfileExactSuccessorPublicationTest {
         );
         database = DatabaseClient.create(connectionFactory);
         transactionManager = new R2dbcTransactionManager(connectionFactory);
-        repository = new PostgresPushProfilePublicationLifecycleRepository(
+        commandRepository = new PostgresPushProfilePublicationCommandRepository(
             database,
             mapper,
             compiler,
             transactionManager
+        );
+        readRepository = new PostgresPushProfilePublicationReadRepository(
+            database,
+            mapper,
+            compiler
         );
         evaluatorDefaultRepository =
             new PostgresPushEvaluatorProfileDefaultRepository(database);
@@ -289,7 +279,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     void publishesTheExactSuccessorAndDefaultAtomicallyAndReplays() {
         PublishExactSuccessorCommand command = command(catalogDigest());
 
-        var created = repository
+        var created = commandRepository
             .publishExactSuccessorAndMakeDefault(command)
             .block();
         UUID evaluatorPublicationId = UUID.fromString(
@@ -301,7 +291,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             "tester",
             NOW
         ).block();
-        var replayed = repository
+        var replayed = commandRepository
             .publishExactSuccessorAndMakeDefault(command)
             .block();
         var replaySelection = evaluatorDefaultRepository.appendIfChanged(
@@ -336,10 +326,167 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     }
 
     @Test
+    void concurrentPublishCannotCreateTwoSuccessorsForOneDraft() {
+        List<ExpectedEvaluatorHead> expectedHeads = List.of(
+            new ExpectedEvaluatorHead(
+                EVALUATOR_CODE,
+                CURRENT_EVALUATOR_VERSION_ID,
+                "stored-evaluator-version-2"
+            )
+        );
+        PublishExactSuccessorCommand first = command(
+            catalogDigest(),
+            targetSnapshot,
+            expectedHeads,
+            "a".repeat(64),
+            "b".repeat(64)
+        );
+        PublishExactSuccessorCommand second = command(
+            catalogDigest(),
+            targetSnapshot,
+            expectedHeads,
+            "c".repeat(64),
+            "d".repeat(64)
+        );
+
+        List<Signal<ProfileVersion>> outcomes = Flux.merge(
+            Mono.defer(() -> commandRepository
+                .publishExactSuccessorAndMakeDefault(first).materialize()),
+            Mono.defer(() -> commandRepository
+                .publishExactSuccessorAndMakeDefault(second).materialize())
+        ).collectList().block();
+        List<ProfileVersion> created = outcomes.stream()
+            .filter(Signal::isOnNext)
+            .map(Signal::get)
+            .toList();
+        List<Throwable> rejected = outcomes.stream()
+            .filter(Signal::isOnError)
+            .map(Signal::getThrowable)
+            .toList();
+
+        assertThat(created).hasSize(1);
+        assertThat(rejected).hasSize(1);
+        assertThat(rejected.get(0)).isInstanceOf(PushQualityFailure.class);
+        assertThat(count("push_evaluation_profiles")).isEqualTo(2);
+        assertThat(count("push_evaluation_profile_commands")).isEqualTo(1);
+        assertThat(count("push_evaluation_profile_events")).isEqualTo(2);
+        assertThat(count("push_evaluation_profile_version_bindings"))
+            .isEqualTo(2);
+        assertThat(count("push_evaluation_profile_defaults")).isEqualTo(1);
+    }
+
+    @Test
+    void ordinaryPublicationAcceptsExactPublishedPolicy() {
+        var command = new com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand(
+            PROJECT_ID, DRAFT_ID, 7, targetSnapshot, "a".repeat(64), "b".repeat(64), "tester", NOW
+        );
+        assertThat(commandRepository.publish(command).block().version()).isEqualTo(32);
+    }
+
+    @Test
+    void exactSuccessorPreservesPolicyAcrossReplayConflictAndRollback()
+        throws Exception {
+        ScoreDecisionPolicy policy = numericPolicy("0.75");
+        PublicationSnapshot numericSource = numericSnapshot(
+            SOURCE_EVALUATOR_VERSION_ID,
+            1,
+            policy
+        );
+        PublicationSnapshot numericTarget = numericSnapshot(
+            CURRENT_EVALUATOR_VERSION_ID,
+            2,
+            policy
+        );
+        replaceSeededSourceAndDraft(numericSource, numericTarget);
+        PublishExactSuccessorCommand command = numericCommand(
+            numericSource,
+            numericTarget,
+            "4".repeat(64)
+        );
+
+        var created = commandRepository
+            .publishExactSuccessorAndMakeDefault(command)
+            .block();
+        var replayed = commandRepository
+            .publishExactSuccessorAndMakeDefault(command)
+            .block();
+        String expectedDigest = numericTarget.score()
+            .decisionPolicy().policyDigest();
+
+        assertThat(replayed.profileId()).isEqualTo(created.profileId());
+        assertThat(scalar("""
+            SELECT publication_snapshot_json #>>
+                       '{score,decisionPolicy,policyDigest}'
+              FROM push_profile_publication_snapshots
+             WHERE project_id = '%s'
+               AND profile_id = '%s'
+            """.formatted(PROJECT_ID, created.profileId())))
+            .isEqualTo(expectedDigest);
+
+        PublicationSnapshot changedTarget = numericSnapshot(
+            CURRENT_EVALUATOR_VERSION_ID,
+            2,
+            numericPolicy("0.74")
+        );
+        assertThatThrownBy(() -> commandRepository
+            .publishExactSuccessorAndMakeDefault(numericCommand(
+                numericSource,
+                changedTarget,
+                "5".repeat(64)
+            ))
+            .block())
+            .isInstanceOf(PushQualityFailure.class)
+            .hasMessage("IDEMPOTENCY_KEY_REUSED");
+
+        commandRepository.makeDefault(new VersionCommand(
+            PROJECT_ID,
+            FAMILY_ID,
+            31,
+            null,
+            "6".repeat(64),
+            "7".repeat(64),
+            "tester",
+            NOW.plusSeconds(2)
+        )).block();
+        assertThat(scalar("""
+            SELECT profile_id::text
+              FROM push_evaluation_profile_defaults
+             WHERE project_id = '%s'
+            """.formatted(PROJECT_ID)))
+            .isEqualTo(SOURCE_PROFILE_ID.toString());
+        PublicationSnapshot rolledBack = readRepository.findSnapshot(
+            PROJECT_ID,
+            SOURCE_PROFILE_ID
+        ).block();
+        assertThat(rolledBack.score().decisionPolicy().policyDigest())
+            .isEqualTo(numericSource.score()
+                .decisionPolicy().policyDigest());
+        assertThat(rolledBack.snapshotFingerprint())
+            .isEqualTo(numericSource.snapshotFingerprint());
+
+        commandRepository.makeDefault(new VersionCommand(
+            PROJECT_ID,
+            FAMILY_ID,
+            32,
+            null,
+            "8".repeat(64),
+            "9".repeat(64),
+            "tester",
+            NOW.plusSeconds(3)
+        )).block();
+        assertThat(scalar("""
+            SELECT profile_id::text
+              FROM push_evaluation_profile_defaults
+             WHERE project_id = '%s'
+            """.formatted(PROJECT_ID)))
+            .isEqualTo(created.profileId().toString());
+    }
+
+    @Test
     void catalogDriftRollsBackEveryPublicationMutation() {
         PublishExactSuccessorCommand drifted = command("f".repeat(64));
 
-        assertThatThrownBy(() -> repository
+        assertThatThrownBy(() -> commandRepository
             .publishExactSuccessorAndMakeDefault(drifted)
             .block())
             .isInstanceOf(PushQualityFailure.class)
@@ -365,7 +512,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     @Test
     void alteredHeadsCannotReplayTheSameIdempotencyIdentity() {
         PublishExactSuccessorCommand command = command(catalogDigest());
-        var created = repository
+        var created = commandRepository
             .publishExactSuccessorAndMakeDefault(command)
             .block();
         PublishExactSuccessorCommand alteredHeads = command(
@@ -378,7 +525,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             "3".repeat(64)
         );
 
-        assertThatThrownBy(() -> repository
+        assertThatThrownBy(() -> commandRepository
             .publishExactSuccessorAndMakeDefault(alteredHeads)
             .block())
             .isInstanceOf(PushQualityFailure.class)
@@ -404,7 +551,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             "projectId", PROJECT_ID
         ));
 
-        assertThatThrownBy(() -> repository
+        assertThatThrownBy(() -> commandRepository
             .publishExactSuccessorAndMakeDefault(command(catalogDigest()))
             .block())
             .isInstanceOf(PushQualityFailure.class)
@@ -441,7 +588,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             "draftId", DRAFT_ID
         ));
 
-        assertThatThrownBy(() -> repository
+        assertThatThrownBy(() -> commandRepository
             .publishExactSuccessorAndMakeDefault(command(
                 catalogDigest(),
                 renamedTarget
@@ -464,7 +611,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     void laterFamilyVersionPreventsReplayWithoutAdditionalMutation()
         throws Exception {
         PublishExactSuccessorCommand command = command(catalogDigest());
-        var created = repository
+        var created = commandRepository
             .publishExactSuccessorAndMakeDefault(command)
             .block();
         UUID laterProfileId = UUID.fromString(
@@ -506,7 +653,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
         ));
         insertSnapshot(laterProfileId, targetSnapshot);
 
-        assertThatThrownBy(() -> repository
+        assertThatThrownBy(() -> commandRepository
             .publishExactSuccessorAndMakeDefault(command)
             .block())
             .isInstanceOf(PushQualityFailure.class)
@@ -594,14 +741,14 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     }
 
     private static PushProfilePublicationLifecycleService
-        transactionalService(
+    transactionalService(
         PushEvaluatorProfilePublicationService evaluatorPublications
     ) {
         PushProjectScopeAuthorizer authorizer = mock(
             PushProjectScopeAuthorizer.class
         );
-        PermissionDecisionService permissions = mock(
-            PermissionDecisionService.class
+        PushPermissionPort permissions = mock(
+            PushPermissionPort.class
         );
         PushProfileDraftPort drafts = mock(PushProfileDraftPort.class);
         PushEvaluatorVersionBindingResolver evaluatorVersions = mock(
@@ -634,7 +781,8 @@ class PostgresPushProfileExactSuccessorPublicationTest {
                 authorizer,
                 permissions,
                 drafts,
-                repository,
+                readRepository,
+                commandRepository,
                 compiler,
                 evaluatorVersions,
                 evaluatorPublications,
@@ -652,7 +800,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
     }
 
     private static PushEvaluatorProfilePublicationService
-        successfulEvaluatorPublications() {
+    successfulEvaluatorPublications() {
         PushEvaluatorProfilePublicationService service = mock(
             PushEvaluatorProfilePublicationService.class
         );
@@ -731,10 +879,10 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             catalogDigest(),
             List.of(new PushProfilePublicationLifecycleService
                 .ExpectedEvaluatorHeadInput(
-                    EVALUATOR_CODE,
-                    CURRENT_EVALUATOR_VERSION_ID,
-                    "stored-evaluator-version-2"
-                ))
+                EVALUATOR_CODE,
+                CURRENT_EVALUATOR_VERSION_ID,
+                "stored-evaluator-version-2"
+            ))
         ).block();
     }
 
@@ -743,6 +891,8 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             DRAFT_ID,
             PROJECT_ID,
             FAMILY_ID,
+            null,
+            null,
             DraftStatus.DRAFT,
             7,
             targetSnapshot.form(),
@@ -771,18 +921,8 @@ class PostgresPushProfileExactSuccessorPublicationTest {
         );
     }
 
-    private static RequestIdentity identity() {
-        return RequestIdentity.authenticated(
-            "user@example.test",
-            "user-id",
-            List.of(),
-            List.of(
-                PUSH_QUALITY_PROFILE_READ,
-                PUSH_QUALITY_PROFILE_PUBLISH
-            ),
-            List.of(PROJECT_ID.toString()),
-            List.of()
-        );
+    private static com.svedentsov.qa.pushquality.application.port.identity.PushActor identity() {
+        return new com.svedentsov.qa.pushquality.application.port.identity.PushActor("user-id", java.util.Optional.ofNullable("user@example.test"), com.svedentsov.qa.pushquality.application.port.identity.PushActor.TrustLevel.AUTHENTICATED);
     }
 
     private static PublishExactSuccessorCommand command(
@@ -826,6 +966,22 @@ class PostgresPushProfileExactSuccessorPublicationTest {
         List<ExpectedEvaluatorHead> expectedHeads,
         String requestFingerprint
     ) {
+        return command(
+            catalogDigest,
+            snapshot,
+            expectedHeads,
+            "1".repeat(64),
+            requestFingerprint
+        );
+    }
+
+    private static PublishExactSuccessorCommand command(
+        String catalogDigest,
+        PublicationSnapshot snapshot,
+        List<ExpectedEvaluatorHead> expectedHeads,
+        String idempotencyKeyHash,
+        String requestFingerprint
+    ) {
         return new PublishExactSuccessorCommand(
             PROJECT_ID,
             DRAFT_ID,
@@ -839,7 +995,7 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             1,
             catalogDigest,
             expectedHeads,
-            "1".repeat(64),
+            idempotencyKeyHash,
             requestFingerprint,
             "tester",
             NOW
@@ -865,10 +1021,10 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             name,
             "",
             preset.preset(),
-            preset.allowances(),
             List.of(new EvaluatorSelection(
                 EVALUATOR_CODE,
-                evaluatorVersionId
+                evaluatorVersionId,
+                Map.of(), Map.of(), true
             ))
         );
         PushProfileDraftValidator validator = new PushProfileDraftValidator(
@@ -878,6 +1034,8 @@ class PostgresPushProfileExactSuccessorPublicationTest {
             DRAFT_ID,
             PROJECT_ID,
             FAMILY_ID,
+            null,
+            null,
             DraftStatus.DRAFT,
             7,
             form,
@@ -903,6 +1061,204 @@ class PostgresPushProfileExactSuccessorPublicationTest {
                 "STYLE",
                 (long) evaluatorVersion
             ))
+        );
+    }
+
+    private static PublicationSnapshot numericSnapshot(
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        ScoreDecisionPolicy policy
+    ) {
+        ConfigurableProfileForm preset = PushProfileCatalogContracts
+            .recommendedPreset();
+        ScoreFormulaDefinition formula = new ScoreFormulaDefinition(
+            FORMULA_SCHEMA_VERSION,
+            Reducer.WEIGHTED_MEAN,
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0, GroupAggregation.AVERAGE, true, true)),
+            List.of(new EvaluatorWeight(
+                EVALUATOR_CODE,
+                evaluatorVersionId,
+                "QUALITY",
+                100,
+                EvaluatorAggregation.AVERAGE,
+                true,
+                true
+            )),
+            MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+            BigDecimal.ONE,
+            List.of(new DisplayBand(
+                "ALL",
+                "All",
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                "quality-all"
+            )),
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1),
+            List.of()
+        );
+        ConfigurableProfileForm form = new ConfigurableProfileForm(
+            preset.schemaVersion(),
+            preset.name(),
+            preset.description(),
+            preset.preset(),
+            List.of(new EvaluatorSelection(
+                EVALUATOR_CODE,
+                evaluatorVersionId,
+                Map.of(), Map.of(), true
+            )),
+            formula,
+            policy
+        );
+        PushProfileDraftValidator validator = new PushProfileDraftValidator(
+            mapper
+        );
+        ProfileDraft draft = new ProfileDraft(
+            DRAFT_ID,
+            PROJECT_ID,
+            FAMILY_ID,
+            null,
+            null,
+            DraftStatus.DRAFT,
+            7,
+            form,
+            ValidationState.VALID,
+            List.of(),
+            validator.fingerprint(form),
+            "tester",
+            NOW.minusSeconds(60),
+            "tester",
+            NOW
+        );
+        return compiler.compile(
+            draft,
+            Map.of(EVALUATOR_CODE, new EvaluatorVersionBinding(
+                evaluatorVersionId,
+                evaluatorVersion,
+                "d".repeat(64),
+                new ModelBinding(
+                    ModelBindingMode.PROJECT_DEFAULT,
+                    null,
+                    MODEL_BINDING_VERSION
+                ),
+                "STYLE",
+                (long) evaluatorVersion
+            ))
+        );
+    }
+
+    private static ScoreDecisionPolicy numericPolicy(String floor) {
+        return new ScoreDecisionPolicy(
+            DECISION_POLICY_SCHEMA_VERSION,
+            List.of(
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.REVIEW,
+                    BigDecimal.ZERO,
+                    new BigDecimal("0.65"),
+                    null
+                ),
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.WARN,
+                    new BigDecimal("0.65"),
+                    new BigDecimal("0.80"),
+                    null
+                ),
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.PASS,
+                    new BigDecimal("0.80"),
+                    null,
+                    BigDecimal.ONE
+                )
+            ),
+            List.of(new ScoreFloorRule(
+                ScoreFloorScope.EVALUATOR,
+                List.of(EVALUATOR_CODE),
+                new BigDecimal(floor),
+                ScoreThresholdOperator.GREATER_THAN_OR_EQUAL,
+                ReviewAction.REVIEW,
+                false,
+                false
+            )),
+            ReviewAction.REVIEW,
+            new BatchDecisionPolicy(
+                true,
+                com.svedentsov.qa.pushquality.domain
+                    .PushEvaluationAggregationContracts.Verdict.REVIEW,
+                com.svedentsov.qa.pushquality.domain
+                    .PushEvaluationAggregationContracts.Verdict.REVIEW,
+                BigDecimal.ZERO,
+                com.svedentsov.qa.pushquality.domain
+                    .PushEvaluationAggregationContracts.Verdict.REVIEW
+            ),
+            HARD_GATE_POLICY_VERSION,
+            List.of()
+        );
+    }
+
+    private static void replaceSeededSourceAndDraft(
+        PublicationSnapshot numericSource,
+        PublicationSnapshot numericTarget
+    ) throws Exception {
+        insert("""
+            UPDATE push_evaluation_profiles
+               SET config_fingerprint = :fingerprint
+             WHERE project_id = :projectId
+               AND id = :profileId
+            """, Map.of(
+            "fingerprint", numericSource.snapshotFingerprint(),
+            "projectId", PROJECT_ID,
+            "profileId", SOURCE_PROFILE_ID
+        ));
+        insert("""
+            DELETE FROM push_profile_publication_snapshots
+             WHERE project_id = :projectId
+               AND profile_id = :profileId
+            """, Map.of(
+            "projectId", PROJECT_ID,
+            "profileId", SOURCE_PROFILE_ID
+        ));
+        insertSnapshot(SOURCE_PROFILE_ID, numericSource);
+        insert("""
+            UPDATE push_evaluation_profile_drafts
+               SET form_json = :form,
+                   config_fingerprint = :fingerprint
+             WHERE project_id = :projectId
+               AND id = :draftId
+            """, Map.of(
+            "form", Json.of(mapper.writeValueAsString(
+                numericTarget.form()
+            )),
+            "fingerprint", numericTarget.formFingerprint(),
+            "projectId", PROJECT_ID,
+            "draftId", DRAFT_ID
+        ));
+    }
+
+    private static PublishExactSuccessorCommand numericCommand(
+        PublicationSnapshot numericSource,
+        PublicationSnapshot numericTarget,
+        String requestFingerprint
+    ) {
+        return new PublishExactSuccessorCommand(
+            PROJECT_ID,
+            DRAFT_ID,
+            7,
+            numericTarget,
+            SOURCE_PROFILE_ID,
+            31,
+            numericSource.formFingerprint(),
+            true,
+            32,
+            1,
+            catalogDigest(),
+            List.of(new ExpectedEvaluatorHead(
+                EVALUATOR_CODE,
+                CURRENT_EVALUATOR_VERSION_ID,
+                "stored-evaluator-version-2"
+            )),
+            "1".repeat(64),
+            requestFingerprint,
+            "tester",
+            NOW
         );
     }
 
@@ -994,7 +1350,14 @@ class PostgresPushProfileExactSuccessorPublicationTest {
                 stable_key TEXT NOT NULL, display_name TEXT NOT NULL,
                 description TEXT NOT NULL, created_by TEXT NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL, updated_by TEXT NOT NULL,
-                updated_at TIMESTAMPTZ NOT NULL
+                updated_at TIMESTAMPTZ NOT NULL,
+                removed_by TEXT, removed_at TIMESTAMPTZ,
+                CONSTRAINT chk_push_profile_families_removal
+                    CHECK (
+                        (removed_by IS NULL AND removed_at IS NULL)
+                        OR
+                        (removed_by IS NOT NULL AND removed_at IS NOT NULL)
+                    )
             );
             CREATE TABLE push_evaluation_profiles (
                 id UUID PRIMARY KEY, project_id UUID NOT NULL,

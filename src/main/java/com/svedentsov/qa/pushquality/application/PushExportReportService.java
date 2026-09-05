@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.EvaluatorExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
@@ -17,9 +16,11 @@ public final class PushExportReportService {
     static final int ROW_PAGE_SIZE = 250;
 
     private final ExportRepository repository;
+    private final PushExportRowSource rows;
 
     public PushExportReportService(ExportRepository repository) {
         this.repository = repository;
+        this.rows = new PushExportRowSource(repository);
     }
 
     public Mono<String> fingerprint(
@@ -32,22 +33,7 @@ public final class PushExportReportService {
         PushReportFingerprint.Accumulator accumulator =
             PushReportFingerprint.accumulator(type, snapshot);
         return appendPage(snapshot, accumulator, 0)
-            .flatMap(fingerprint -> repository.findCompletedRun(
-                    snapshot.context().runId()
-                )
-                .filter(current -> snapshot.rowSelection() == null
-                    ? PushExportSnapshotService.sameSnapshot(
-                    snapshot.context(),
-                    current
-                )
-                    : PushExportSnapshotService
-                    .sameSourceSnapshot(
-                        snapshot.context(),
-                        current
-                    ))
-                .switchIfEmpty(Mono.error(
-                    new PushExportSnapshotChangedException()
-                ))
+            .flatMap(fingerprint -> rows.requireCurrentSnapshot(snapshot)
                 .thenReturn(fingerprint));
     }
 
@@ -114,43 +100,15 @@ public final class PushExportReportService {
         PushReportFingerprint.Accumulator accumulator,
         int afterRowNumber
     ) {
-        Mono<List<ExportRow>> page = snapshot.rowSelection() == null
-            ? repository.loadRowPage(
-            snapshot.context().projectId(),
-            snapshot.context().runId(),
-            afterRowNumber,
-            ROW_PAGE_SIZE
-        )
-            : repository.loadRowPage(
-            snapshot.rowSelection(),
-            afterRowNumber,
-            ROW_PAGE_SIZE
-        );
-        return page
+        return rows.loadRows(snapshot, afterRowNumber)
             .flatMap(rows -> {
                 if (rows.isEmpty()) {
                     return Mono.just(accumulator.finish());
                 }
-                requirePageProgress(rows, afterRowNumber);
                 rows.forEach(accumulator::accept);
                 int next = rows.getLast().rowNumber();
                 return appendPage(snapshot, accumulator, next);
             });
-    }
-
-    private static void requirePageProgress(
-        List<ExportRow> rows,
-        int afterRowNumber
-    ) {
-        int previous = afterRowNumber;
-        for (ExportRow row : rows) {
-            if (row.rowNumber() <= previous) {
-                throw new IllegalStateException(
-                    "Export repository returned an unstable row page"
-                );
-            }
-            previous = row.rowNumber();
-        }
     }
 
     private static void requireEvaluatorPageProgress(

@@ -14,6 +14,7 @@ import reactor.core.publisher.Mono;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -158,18 +159,44 @@ public final class PushExportProcessor {
                 "Export selection snapshot changed"
             ));
         }
-        Map<String, Object> metadata = Map.ofEntries(
-            Map.entry("manifestSchemaVersion", MANIFEST_SCHEMA_VERSION),
-            Map.entry("csvSchemaVersion", CORRECTED_CSV_SCHEMA_VERSION),
-            Map.entry("formulaEscapeVersion", FORMULA_ESCAPE_VERSION),
-            Map.entry("exportType", ExportType.CORRECTED_CSV.name()),
-            Map.entry("runId", snapshot.context().runId().toString()),
-            Map.entry("sourceSha256", snapshot.context().sourceSha256()),
-            Map.entry("decisionVersion", snapshot.context().decisionVersion()),
-            Map.entry("selectionFingerprint", snapshot.selectionFingerprint()),
-            Map.entry("snapshotIdentity", "CURRENT_RUN_PROJECTION"),
-            Map.entry("filterIdentity", "ALL_ROWS")
+        Map<String, Object> metadataBuilder = new LinkedHashMap<>();
+        metadataBuilder.put("manifestSchemaVersion", MANIFEST_SCHEMA_VERSION);
+        metadataBuilder.put("csvSchemaVersion", CORRECTED_CSV_SCHEMA_VERSION);
+        metadataBuilder.put("formulaEscapeVersion", FORMULA_ESCAPE_VERSION);
+        metadataBuilder.put("exportType", ExportType.CORRECTED_CSV.name());
+        metadataBuilder.put("runId", snapshot.context().runId().toString());
+        metadataBuilder.put("sourceSha256", snapshot.context().sourceSha256());
+        metadataBuilder.put(
+            "decisionVersion",
+            snapshot.context().decisionVersion()
         );
+        metadataBuilder.put(
+            "selectionFingerprint",
+            snapshot.selectionFingerprint()
+        );
+        metadataBuilder.put("snapshotIdentity", "CURRENT_RUN_PROJECTION");
+        metadataBuilder.put("filterIdentity", "ALL_ROWS");
+        if (snapshot.context().decisionPolicyVersion() != null) {
+            metadataBuilder.put(
+                "decisionPolicyVersion",
+                snapshot.context().decisionPolicyVersion()
+            );
+            metadataBuilder.put(
+                "decisionPolicyDigest",
+                snapshot.context().decisionPolicyDigest()
+            );
+            metadataBuilder.put(
+                "decisionPolicySnapshotVersion",
+                snapshot.context().decisionPolicySnapshotVersion()
+            );
+            if (snapshot.context().batchDecisionPolicyOutcome() != null) {
+                metadataBuilder.put(
+                    "batchDecisionPolicyOutcome",
+                    snapshot.context().batchDecisionPolicyOutcome()
+                );
+            }
+        }
+        Map<String, Object> metadata = Map.copyOf(metadataBuilder);
         return reports.fingerprint(ExportType.CORRECTED_CSV, snapshot)
             .flatMap(fingerprint -> artifacts.writeExportReactive(
                     snapshot.context().projectId(),

@@ -2,6 +2,10 @@ import React, { FC, useCallback, useEffect } from 'react';
 import { AutoLinkPlugin } from '@lexical/react/LexicalAutoLinkPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
+  $createParagraphNode,
+  $getRoot,
+  $isParagraphNode,
+  $isRootNode,
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
 } from 'lexical';
@@ -10,12 +14,31 @@ import {
   type Transformer,
 } from '@lexical/markdown';
 import { AutoLinkNode } from '@lexical/link';
+import { $isTableNode, TableNode } from '@lexical/table';
 
 import styles from './KnowledgeEditor.module.css';
 import {
   MARKDOWN_TRANSFORMERS,
   importMarkdownIntoEditor,
 } from './knowledgeEditorMarkdown';
+
+export const TERMINAL_TABLE_BOOTSTRAP_TAG =
+  'knowledge-editor-terminal-table-bootstrap';
+
+const isTerminalTableAffordanceOnlyChange = (
+  previousMarkdown: string,
+  nextMarkdown: string,
+): boolean => {
+  if (
+    nextMarkdown !== `${previousMarkdown}\n`
+    && previousMarkdown !== `${nextMarkdown}\n`
+  ) return false;
+
+  const terminalParagraph = $getRoot().getLastChild();
+  return $isParagraphNode(terminalParagraph)
+    && terminalParagraph.getTextContentSize() === 0
+    && $isTableNode(terminalParagraph.getPreviousSibling());
+};
 
 export const SyncPlugin: FC<{
   onChange?: (markdown: string) => void;
@@ -43,11 +66,25 @@ export const SyncPlugin: FC<{
       );
     });
 
-    const removeUpdateListener = editor.registerUpdateListener(({ editorState }) => {
+    const removeUpdateListener = editor.registerUpdateListener(({
+      editorState,
+      tags,
+    }) => {
       editorState.read(() => {
         const markdown = restoreMarkdownFromVisual(
           $convertToMarkdownString(markdownTransformers),
         );
+
+        if (
+          tags.has(TERMINAL_TABLE_BOOTSTRAP_TAG)
+          || isTerminalTableAffordanceOnlyChange(
+            prevContentRef.current,
+            markdown,
+          )
+        ) {
+          prevContentRef.current = markdown;
+          return;
+        }
 
         if (markdown !== prevContentRef.current) {
           prevContentRef.current = markdown;
@@ -61,6 +98,38 @@ export const SyncPlugin: FC<{
       removeUpdateListener();
     };
   }, [editor, markdownTransformers, restoreMarkdownFromVisual]);
+
+  return null;
+};
+
+export const ensureEditableParagraphAfterTerminalTable = (
+  tableNode: TableNode,
+): void => {
+  const parent = tableNode.getParent();
+  if (!$isRootNode(parent) || tableNode.getNextSibling() !== null) return;
+
+  tableNode.insertAfter($createParagraphNode());
+};
+
+export const TerminalTableParagraphPlugin: FC = () => {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    // A trailing paragraph is an editor affordance, not a user-authored change.
+    // Seed it before subscribing the transform so opening a terminal table does
+    // not immediately mark an otherwise pristine document as dirty.
+    editor.update(() => {
+      const terminalNode = $getRoot().getLastChild();
+      if ($isTableNode(terminalNode)) {
+        ensureEditableParagraphAfterTerminalTable(terminalNode);
+      }
+    }, { tag: TERMINAL_TABLE_BOOTSTRAP_TAG });
+
+    return editor.registerNodeTransform(
+      TableNode,
+      ensureEditableParagraphAfterTerminalTable,
+    );
+  }, [editor]);
 
   return null;
 };

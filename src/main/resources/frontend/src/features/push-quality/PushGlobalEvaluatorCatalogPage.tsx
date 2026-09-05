@@ -12,15 +12,18 @@ import {
   Check,
   Save,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DetailsDrawerActionBar } from '../../components';
 import { confirmAction } from '../../components/confirmation';
+import { ApiError } from '../../api';
 import {
   activateGlobalPushEvaluator,
   createGlobalPushEvaluatorIdempotencyKey,
   createGlobalPushEvaluatorVersion,
   getGlobalPushEvaluator,
   getGlobalPushEvaluatorVersion,
+  getProjectPushEvaluatorDefinition,
+  getProjectPushEvaluatorDefinitionVersion,
   moveGlobalPushEvaluatorLabel,
   updateGlobalPushEvaluator,
   type PushGlobalEvaluatorContentV1,
@@ -40,6 +43,7 @@ import {
   instructionFromEvaluatorContent,
   parseEvaluatorInstructionReferences,
   SIMPLE_EVALUATOR_PROMPT_TEMPLATE,
+  syncEvaluatorExampleReasonsFromInstruction,
 } from './pushEvaluatorInstructionAuthoring';
 import styles from './PushGlobalEvaluatorCatalogPage.module.css';
 
@@ -85,10 +89,9 @@ const parseLines = (value: string): string[] => Array.from(new Set(
 
 const draftFrom = (
   content: PushGlobalEvaluatorContentV1,
-  compiledPrompt: string,
 ): GlobalEvaluatorDraft => ({
   contentVersion: content.contentVersion,
-  instructionMarkdown: instructionFromEvaluatorContent(content, compiledPrompt),
+  instructionMarkdown: instructionFromEvaluatorContent(content),
   objective: content.objective,
   applicability: lines(content.applicability),
   violationCriteria: lines(content.violationCriteria),
@@ -185,10 +188,16 @@ const contentFrom = (draft: GlobalEvaluatorDraft): PushGlobalEvaluatorContentV1 
       `Неизвестные ссылки на справочники: ${instructionReferences.unknownTypes.join(', ')}.`,
     );
   }
+  const examplesWithInstructionReasons = syncEvaluatorExampleReasonsFromInstruction(
+    draft.examples,
+    draft.instructionMarkdown,
+  );
   return {
-    contentVersion: draft.sourceTrace
-      ? 'push-evaluator-template-content-v4'
-      : 'push-evaluator-template-content-v3',
+    contentVersion: draft.contentVersion === 'push-evaluator-template-content-v5'
+      ? 'push-evaluator-template-content-v5'
+      : draft.sourceTrace
+        ? 'push-evaluator-template-content-v4'
+        : 'push-evaluator-template-content-v3',
     objective: draft.objective.trim(),
     applicability: parseLines(draft.applicability),
     violationCriteria: parseLines(draft.violationCriteria),
@@ -198,7 +207,7 @@ const contentFrom = (draft: GlobalEvaluatorDraft): PushGlobalEvaluatorContentV1 
     requiredContext: parseLines(draft.requiredContext),
     requiredReferenceTypes: instructionReferences.referenceTypes,
     missingContextOutcome: draft.missingContextOutcome,
-    examples: draft.examples.map(example => ({
+    examples: examplesWithInstructionReasons.map(example => ({
       ...example,
       title: example.title.trim(),
       description: example.description.trim(),
@@ -416,33 +425,59 @@ const numericRubricFrom = (draft: GlobalEvaluatorDraft): PushEvaluatorNumericRub
 const versionLabel = (version: PushGlobalEvaluatorDetailV1['versions'][number]): string => {
   const labels = [
     version.current ? 'текущая' : '',
-    version.production ? 'production' : '',
+    version.production ? 'рабочая' : '',
   ].filter(Boolean).join(', ');
   return `v${version.version}${labels ? ` · ${labels}` : ''}`;
 };
 
 export type PushGlobalEvaluatorEditorProps = {
   evaluatorCode: string;
+  surface?: 'drawer' | 'page';
+  readOnly?: boolean;
+  readProjectId?: string | null;
   evaluatorVersionId?: string;
   onEvaluatorVersionChange?: (versionId: string) => void;
   onSelectedVersionSummaryChange?: (
     version: PushGlobalEvaluatorDetailV1['versions'][number] | null,
   ) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onMetadataDirtyChange?: (dirty: boolean) => void;
   onEvaluatorChanged?: () => void;
+  onSavedVersion?: (versionId: string) => void;
+  onSaveVersionReady?: (save: (() => Promise<string | null>) | null) => void;
 };
+
+const EditorActions: React.FC<{
+  surface: 'drawer' | 'page';
+  children: React.ReactNode;
+}> = ({ surface, children }) => surface === 'drawer'
+  ? <DetailsDrawerActionBar>{children}</DetailsDrawerActionBar>
+  : <div className={styles.pageActions} aria-label="Действия с проверкой">{children}</div>;
 
 export const PushGlobalEvaluatorEditor: React.FC<
   PushGlobalEvaluatorEditorProps
 > = ({
   evaluatorCode,
+  surface = 'drawer',
+  readOnly = false,
+  readProjectId,
   evaluatorVersionId = '',
   onEvaluatorVersionChange,
   onSelectedVersionSummaryChange,
   onDirtyChange,
+  onMetadataDirtyChange,
   onEvaluatorChanged,
+  onSavedVersion,
+  onSaveVersionReady,
 }) => {
   const selectedCode = evaluatorCode;
+  const savingVersion = useRef(false);
+  const saveAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const exposedSave = useRef<() => Promise<string | null>>(async () => null);
+  useEffect(() => {
+    onSaveVersionReady?.(() => exposedSave.current());
+    return () => onSaveVersionReady?.(null);
+  }, [onSaveVersionReady]);
   const [detail, setDetail] = useState<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorDetailV1> | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState(evaluatorVersionId);
   const [version, setVersion] = useState<PushGlobalEvaluatorEnvelope<PushGlobalEvaluatorVersionV1> | null>(null);
@@ -454,13 +489,34 @@ export const PushGlobalEvaluatorEditor: React.FC<
   const [loadingDefinition, setLoadingDefinition] = useState(false);
   const [loadingVersion, setLoadingVersion] = useState(false);
   const [busyAction, setBusyAction] = useState<
-    'activate' | 'metadata' | 'publish' | 'save' | null
+    'activate' | 'metadata' | 'publish' | 'save' | 'recover' | null
   >(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [revisionConflict, setRevisionConflict] = useState(false);
+  const [recoveryNotice, setRecoveryNotice] = useState('');
+  const recoveryIdentity = useRef(selectedCode);
+  recoveryIdentity.current = selectedCode;
+  const recoveryMounted = useRef(true);
+  useEffect(() => {
+    recoveryMounted.current = true;
+    return () => { recoveryMounted.current = false; };
+  }, []);
   const busy = busyAction !== null;
   const loadingDetail = loadingDefinition || loadingVersion;
+  const versionChangeRef = useRef(onEvaluatorVersionChange);
+  versionChangeRef.current = onEvaluatorVersionChange;
+  const loadDefinition = useCallback((code: string) => {
+    if (!readOnly) return getGlobalPushEvaluator(code);
+    if (!readProjectId) return Promise.reject(new Error('Выберите проект для просмотра определения.'));
+    return getProjectPushEvaluatorDefinition(readProjectId, code);
+  }, [readOnly, readProjectId]);
+  const loadVersion = useCallback((code: string, versionId: string) => {
+    if (!readOnly) return getGlobalPushEvaluatorVersion(code, versionId);
+    if (!readProjectId) return Promise.reject(new Error('Выберите проект для просмотра версии.'));
+    return getProjectPushEvaluatorDefinitionVersion(readProjectId, code, versionId);
+  }, [readOnly, readProjectId]);
   const selectedVersionSummary = useMemo(
     () => detail?.resource.versions.find(
       item => item.versionId === selectedVersionId,
@@ -495,7 +551,9 @@ export const PushGlobalEvaluatorEditor: React.FC<
     setRuntimeConfiguration(null);
     setError('');
     setNotice('');
-    void getGlobalPushEvaluator(selectedCode).then(loaded => {
+    setRevisionConflict(false);
+    setRecoveryNotice('');
+    void loadDefinition(selectedCode).then(loaded => {
       if (!active) return;
       setDetail(loaded);
       setDefinitionDraft(definitionDraftFrom(loaded.resource));
@@ -507,7 +565,7 @@ export const PushGlobalEvaluatorEditor: React.FC<
         || loaded.resource.versions[0]?.versionId
         || '';
       setSelectedVersionId(nextVersionId);
-      onEvaluatorVersionChange?.(nextVersionId);
+      versionChangeRef.current?.(nextVersionId);
     }).catch(caught => {
       if (active) setError(pushErrorText(caught, 'Не удалось открыть глобальную проверку.'));
     }).finally(() => {
@@ -518,18 +576,18 @@ export const PushGlobalEvaluatorEditor: React.FC<
     };
   }, [
     evaluatorVersionId,
-    onEvaluatorVersionChange,
+    loadDefinition,
     reloadKey,
     selectedCode,
   ]);
 
-  useEffect(() => {
-    const selectedVersionBelongsToDetail = Boolean(
+  const selectedVersionBelongsToDetail = Boolean(
       selectedCode
         && selectedVersionId
         && detail?.resource.definition.evaluatorCode === selectedCode
         && detail.resource.versions.some(item => item.versionId === selectedVersionId),
     );
+  useEffect(() => {
     if (!selectedVersionBelongsToDetail) {
       setVersion(null);
       setRuntimeConfiguration(null);
@@ -541,13 +599,10 @@ export const PushGlobalEvaluatorEditor: React.FC<
     setVersion(null);
     setRuntimeConfiguration(null);
     setError('');
-    void getGlobalPushEvaluatorVersion(selectedCode, selectedVersionId).then(loaded => {
+    void loadVersion(selectedCode, selectedVersionId).then(loaded => {
       if (!active) return;
       setVersion(loaded);
-      setDraft(draftFrom(
-        loaded.resource.content,
-        loaded.resource.compiledPrompt,
-      ));
+      setDraft(draftFrom(loaded.resource.content));
       setRuntimeConfiguration(loaded.resource.runtimeConfiguration);
     }).catch(caught => {
       if (active) setError(pushErrorText(caught, 'Не удалось загрузить версию проверки.'));
@@ -557,13 +612,12 @@ export const PushGlobalEvaluatorEditor: React.FC<
     return () => {
       active = false;
     };
-  }, [detail, selectedCode, selectedVersionId]);
+  }, [loadVersion, selectedVersionBelongsToDetail, selectedCode, selectedVersionId]);
 
   const versionDraftDirty = useMemo(() => Boolean(
     version?.resource.current
       && (JSON.stringify(draft) !== JSON.stringify(draftFrom(
         version.resource.content,
-        version.resource.compiledPrompt,
       ))
         || JSON.stringify(runtimeConfiguration) !== JSON.stringify(version.resource.runtimeConfiguration)),
   ), [draft, runtimeConfiguration, version]);
@@ -575,12 +629,26 @@ export const PushGlobalEvaluatorEditor: React.FC<
     )
   ), [definitionDraft, detail]);
 
-  const draftDirty = versionDraftDirty || definitionDirty;
+  const draftDirty = !readOnly && (versionDraftDirty || definitionDirty);
+
+  const updateInstructionMarkdown = useCallback((instructionMarkdown: string) => {
+    setDraft(current => current.instructionMarkdown === instructionMarkdown
+      ? current
+      : {
+          ...current,
+          instructionMarkdown,
+        });
+  }, []);
 
   useEffect(() => {
     onDirtyChange?.(draftDirty);
     return () => onDirtyChange?.(false);
   }, [draftDirty, onDirtyChange]);
+
+  useEffect(() => {
+    onMetadataDirtyChange?.(!readOnly && definitionDirty);
+    return () => onMetadataDirtyChange?.(false);
+  }, [definitionDirty, onMetadataDirtyChange, readOnly]);
 
   const canLeaveDraft = async (): Promise<boolean> => (
     !draftDirty || confirmAction({
@@ -607,7 +675,7 @@ export const PushGlobalEvaluatorEditor: React.FC<
       && version?.resource.current
       && version.resource.production,
   );
-  const editorReadOnly = !isCurrent || busy;
+  const editorReadOnly = readOnly || !isCurrent || busy;
   const structuredComposition = hasFieldLinkedPrompt(
     draft.rendererConfiguration,
   );
@@ -619,19 +687,16 @@ export const PushGlobalEvaluatorEditor: React.FC<
     code: string,
     nextVersionId = selectedVersionId,
   ) => {
-    const loaded = await getGlobalPushEvaluator(code);
+    const loaded = await loadDefinition(code);
     setDetail(loaded);
     setDefinitionDraft(definitionDraftFrom(loaded.resource));
     onEvaluatorChanged?.();
     const target = nextVersionId || loaded.resource.definition.currentVersionId || '';
     setSelectedVersionId(target);
     if (target) {
-      const loadedVersion = await getGlobalPushEvaluatorVersion(code, target);
+      const loadedVersion = await loadVersion(code, target);
       setVersion(loadedVersion);
-      setDraft(draftFrom(
-        loadedVersion.resource.content,
-        loadedVersion.resource.compiledPrompt,
-      ));
+      setDraft(draftFrom(loadedVersion.resource.content));
       setRuntimeConfiguration(loadedVersion.resource.runtimeConfiguration);
     }
   };
@@ -647,7 +712,7 @@ export const PushGlobalEvaluatorEditor: React.FC<
     }
     if (content.examples.some(example => !example.title || !example.description
       || example.expectedScore == null || !example.expectedReason)) {
-      throw new Error('Заполните title, description, score и reason каждого числового примера.');
+      throw new Error('Заполните заголовок, текст, оценку и обоснование каждого числового примера.');
     }
     return content;
   };
@@ -657,7 +722,7 @@ export const PushGlobalEvaluatorEditor: React.FC<
       || runtimeConfiguration.configurationVersion !== 'push-configurable-evaluator-runtime-v2'
       || runtimeConfiguration.output.schemaVersion !== 'configurable-evaluator-score-v2'
       || !runtimeConfiguration.output.scoreScale) {
-      throw new Error('Переведите runtime проверки на числовую шкалу v2.');
+      throw new Error('Переведите настройки выполнения проверки на числовую шкалу v2.');
     }
     return runtimeConfiguration;
   };
@@ -668,13 +733,16 @@ export const PushGlobalEvaluatorEditor: React.FC<
       return;
     }
     setError('');
+    const migratedInstruction = version.resource.compiledPrompt.trim()
+      || draft.instructionMarkdown;
     setDraft(current => ({
       ...current,
+      instructionMarkdown: migratedInstruction,
       numericRubric: numericRubricFrom(current),
       rendererConfiguration: {
         ...defaultNumericRenderer(current.rendererConfiguration!),
         promptTemplate: SIMPLE_EVALUATOR_PROMPT_TEMPLATE,
-        additionalInstructions: current.instructionMarkdown,
+        additionalInstructions: migratedInstruction,
       },
       examples: numericExamplesFrom(current.examples),
     }));
@@ -688,55 +756,68 @@ export const PushGlobalEvaluatorEditor: React.FC<
       return;
     }
     setError('');
+    const migratedInstruction = version?.resource.compiledPrompt.trim()
+      || draft.instructionMarkdown;
     setDraft(current => ({
       ...current,
+      instructionMarkdown: migratedInstruction,
       rendererConfiguration: {
         ...defaultNumericRenderer(current.rendererConfiguration!),
         promptTemplate: SIMPLE_EVALUATOR_PROMPT_TEMPLATE,
-        additionalInstructions: current.instructionMarkdown,
+        additionalInstructions: migratedInstruction,
       },
     }));
     setNotice(
-      'Фактически сохранённый промпт перенесён в единую инструкцию. '
+      'Фактически сохранённый текст для модели перенесён в единую инструкцию. '
         + 'Проверьте текст перед созданием версии.',
     );
   };
 
   const saveVersion = async () => {
-    if (!selectedCode || !detail || !version || !isCurrent || busy || definitionDirty) return;
+    if (savingVersion.current || readOnly || !selectedCode || !detail || !version || !isCurrent || busy || definitionDirty) return null;
+    savingVersion.current = true;
     setBusyAction('save');
     setError('');
     setNotice('');
     try {
+      const body = {
+        baseVersionId: currentVersionId, content: buildContent(),
+        modelConfiguration: version.resource.modelConfiguration, runtimeConfiguration: requireNumericRuntime(),
+      };
+      const fingerprint = JSON.stringify([selectedCode, detail.etag, body]);
+      if (saveAttempt.current?.fingerprint !== fingerprint) saveAttempt.current = {
+        fingerprint, key: createGlobalPushEvaluatorIdempotencyKey(selectedCode.toLowerCase() + '-version'),
+      };
       const created = await createGlobalPushEvaluatorVersion(
         selectedCode,
         detail.etag,
-        createGlobalPushEvaluatorIdempotencyKey(`${selectedCode.toLowerCase()}-version`),
-        {
-          baseVersionId: currentVersionId,
-          content: buildContent(),
-          modelConfiguration: version.resource.modelConfiguration,
-          runtimeConfiguration: requireNumericRuntime(),
-        },
+        saveAttempt.current.key,
+        body,
       );
       setSelectedVersionId(created.resource.versionId);
       setVersion(created);
-      setDraft(draftFrom(
-        created.resource.content,
-        created.resource.compiledPrompt,
-      ));
+      setDraft(draftFrom(created.resource.content));
       setRuntimeConfiguration(created.resource.runtimeConfiguration);
       await refreshDetail(selectedCode, created.resource.versionId);
+      versionChangeRef.current?.(created.resource.versionId);
+      onSavedVersion?.(created.resource.versionId);
       setNotice(`Создана неизменяемая версия v${created.resource.version}.`);
+      saveAttempt.current = null;
+      setRevisionConflict(false);
+      return created.resource.versionId;
     } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 412) setRevisionConflict(true);
       setError(pushErrorText(caught, 'Не удалось создать версию глобальной проверки.'));
+      return null;
     } finally {
+      savingVersion.current = false;
       setBusyAction(null);
     }
   };
+  exposedSave.current = saveVersion;
 
   const saveDefinition = async () => {
-    if (!selectedCode || !detail || busy || !definitionDirty) return;
+    if (readOnly || !selectedCode || !detail || busy || !definitionDirty) return;
     const label = definitionDraft.label.trim();
     const description = definitionDraft.description.trim();
     if (!label || !description) {
@@ -767,14 +848,75 @@ export const PushGlobalEvaluatorEditor: React.FC<
       onEvaluatorChanged?.();
       setNotice('Название и описание сохранены.');
     } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 412) setRevisionConflict(true);
       setError(pushErrorText(caught, 'Не удалось сохранить название и описание проверки.'));
     } finally {
       setBusyAction(null);
     }
   };
 
+  const copyLocalInstruction = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(draft.instructionMarkdown);
+      setRecoveryNotice('Инструкция скопирована. Название и описание входят только в скачиваемый черновик.');
+    } catch {
+      setRecoveryNotice('Не удалось скопировать инструкцию. Скачайте локальный черновик — он сохранит все поля.');
+    }
+  };
+
+  const downloadLocalDraft = () => {
+    const blob = new Blob([JSON.stringify({ format: 'push-evaluator-local-draft-v1', evaluatorCode: selectedCode,
+      baseVersionId: selectedVersionId, observedEtag: detail?.etag, definition: definitionDraft,
+      contentDraft: draft, runtimeConfiguration }, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${selectedCode}-v${version?.resource.version ?? 'draft'}-local-draft.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setRecoveryNotice('Скачивание черновика начато. Это резервная копия для ручного переноса, не сохранённая версия проверки.');
+  };
+
+  const loadCurrentAfterConflict = async () => {
+    if (busy || !selectedCode) return;
+    const code = selectedCode;
+    if (!await confirmAction({ title: 'Загрузить актуальную версию?',
+      message: 'Локальные инструкция, название и описание будут заменены сохранёнными данными. Сначала скопируйте инструкцию или скачайте черновик. Автоматического переноса изменений не будет.',
+      confirmLabel: 'Загрузить актуальную версию', cancelLabel: 'Оставить мой черновик', tone: 'warning' })) return;
+    if (!recoveryMounted.current || recoveryIdentity.current !== code) return;
+    setBusyAction('recover');
+    try {
+      // Read everything before replacing any local field; a failed read must preserve the draft.
+      const latest = await loadDefinition(code);
+      const target = latest.resource.definition.currentVersionId;
+      if (!target) throw new Error('У проверки нет актуальной сохранённой версии. Локальный черновик сохранён.');
+      const latestVersion = await loadVersion(code, target);
+      if (!recoveryMounted.current || recoveryIdentity.current !== code) return;
+      setDetail(latest);
+      setVersion(latestVersion);
+      setSelectedVersionId(target);
+      setDefinitionDraft(definitionDraftFrom(latest.resource));
+      setDraft(draftFrom(latestVersion.resource.content));
+      setRuntimeConfiguration(latestVersion.resource.runtimeConfiguration);
+      saveAttempt.current = null;
+      setRevisionConflict(false);
+      setRecoveryNotice('');
+      setError('');
+      setNotice('Актуальная версия загружена. Локальные изменения не переносились и не отправлялись на сервер.');
+      versionChangeRef.current?.(target);
+      onEvaluatorChanged?.();
+    } catch (caught) {
+      if (recoveryMounted.current && recoveryIdentity.current === code) setRecoveryNotice(pushErrorText(caught, 'Не удалось загрузить актуальную версию. Локальный черновик сохранён.'));
+    } finally {
+      if (recoveryMounted.current && recoveryIdentity.current === code) setBusyAction(null);
+    }
+  };
+
   const publishVersion = async () => {
-    if (!selectedCode || !detail || !version || !isCurrent || busy) return;
+    if (readOnly || !selectedCode || !detail || !version || !isCurrent || busy || draftDirty) return;
     setBusyAction('publish');
     setError('');
     setNotice('');
@@ -786,16 +928,16 @@ export const PushGlobalEvaluatorEditor: React.FC<
         { versionId: version.resource.versionId },
       );
       await refreshDetail(selectedCode, version.resource.versionId);
-      setNotice(`Версия v${version.resource.version} назначена production.`);
+      setNotice(`Версия v${version.resource.version} назначена рабочей.`);
     } catch (caught) {
-      setError(pushErrorText(caught, 'Не удалось назначить production-версию.'));
+      setError(pushErrorText(caught, 'Не удалось назначить рабочую версию.'));
     } finally {
       setBusyAction(null);
     }
   };
 
   const activateEvaluator = async () => {
-    if (!selectedCode || !detail || !version || !canActivate || busy) return;
+    if (readOnly || !selectedCode || !detail || !version || !canActivate || busy || draftDirty) return;
     setBusyAction('activate');
     setError('');
     setNotice('');
@@ -816,10 +958,11 @@ export const PushGlobalEvaluatorEditor: React.FC<
 
   return (
     <section
-      className={`${styles.editor} ${styles.embeddedEditor}`}
+      className={`${styles.editor} ${surface === 'drawer' ? styles.embeddedEditor : styles.pageEditor}`}
       aria-label="Редактор глобальной проверки"
       aria-busy={loadingDetail || busy}
       data-push-global-evaluator-editor="true"
+      data-editor-surface={surface}
     >
           {error && version && (
             <PushFeedbackBanner intent="error" title="Действие не выполнено">
@@ -831,6 +974,19 @@ export const PushGlobalEvaluatorEditor: React.FC<
               {notice}
             </PushFeedbackBanner>
           )}
+          {revisionConflict && version && <PushFeedbackBanner intent="warning" title="Проверка изменена в другой сессии">
+            <div className={styles.recoveryContent}>
+              <span>Ваш черновик остался в редакторе. Скопируйте инструкцию или скачайте все локальные поля перед загрузкой актуальной версии. Чужие изменения не перезаписаны.</span>
+              <div className={styles.recoveryActions}>
+                <PushButton appearance="subtle" disabled={busy} onClick={() => { void copyLocalInstruction(); }}>Скопировать мою инструкцию</PushButton>
+                <PushButton appearance="subtle" disabled={busy} onClick={downloadLocalDraft}>Скачать локальный черновик</PushButton>
+                <PushButton disabled={busy} onClick={() => { void loadCurrentAfterConflict(); }}>
+                  {busyAction === 'recover' ? 'Загружаем актуальную версию…' : 'Загрузить актуальную версию'}
+                </PushButton>
+              </div>
+              {recoveryNotice && <p role="status">{recoveryNotice}</p>}
+            </div>
+          </PushFeedbackBanner>}
           {!selectedCode ? (
             <PushPageState kind="empty" title="Выберите проверку" />
           ) : loadingDetail && !version ? (
@@ -850,30 +1006,33 @@ export const PushGlobalEvaluatorEditor: React.FC<
                   className={styles.definitionFields}
                   aria-label="Название и описание"
                 >
-                  <PushField label="Название" className={styles.definitionField}>
+                  <PushField label="Название">
                     <PushInput
                       value={definitionDraft.label}
                       required
                       maxLength={200}
                       disabled={busy}
+                      readOnly={readOnly || !isCurrent}
                       onChange={(_, data) => setDefinitionDraft(current => ({
                         ...current,
                         label: data.value,
                       }))}
                     />
                   </PushField>
-                  <PushField label="Описание" className={styles.definitionField}>
+                  <PushField label="Описание">
                     <PushTextarea
                       value={definitionDraft.description}
                       required
                       maxLength={2000}
                       disabled={busy}
+                      readOnly={readOnly || !isCurrent}
                       onChange={(_, data) => setDefinitionDraft(current => ({
                         ...current,
                         description: data.value,
                       }))}
                       rows={1}
                       resize="none"
+                      autoResize
                     />
                   </PushField>
                 </section>
@@ -892,12 +1051,15 @@ export const PushGlobalEvaluatorEditor: React.FC<
                 </div>
               </div>
 
+              {readOnly && <PushFeedbackBanner intent="info" title="Только просмотр">
+                Изменять глобальное определение может администратор каталога. Данные исполнения относятся к выбранному проекту.
+              </PushFeedbackBanner>}
               {!isCurrent && (
                 <PushFeedbackBanner intent="warning" title="Историческая версия">
                   <div className={styles.feedbackContent}>
                     <span>
                       Открыта неизменяемая v{version.resource.version}. Ниже показан
-                      фактически сохранённый промпт этой версии. Если она использует
+                      фактически сохранённый текст для модели этой версии. Если она использует
                       старый цельный шаблон, поля конструктора могли не входить в
                       отправленный модели текст.
                     </span>
@@ -914,7 +1076,7 @@ export const PushGlobalEvaluatorEditor: React.FC<
                 </PushFeedbackBanner>
               )}
 
-              {!draft.numericRubric && isCurrent && (
+              {!readOnly && !draft.numericRubric && isCurrent && (
                 <PushFeedbackBanner
                   intent="warning"
                   title="Нужна числовая рубрика"
@@ -922,8 +1084,8 @@ export const PushGlobalEvaluatorEditor: React.FC<
                   <div className={styles.feedbackContent}>
                     <span>
                       Эта версия возвращает категориальный статус. Для формул с
-                      весами нужны score, короткое объяснение и проверяемое
-                      evidence.
+                      весами нужны оценка, короткое объяснение и проверяемые
+                      доказательства.
                     </span>
                     <PushButton
                       appearance="primary"
@@ -944,10 +1106,10 @@ export const PushGlobalEvaluatorEditor: React.FC<
                   <div className={styles.feedbackContent}>
                     <span>
                       При сохранении новой версии фактически отправлявшийся
-                      промпт станет единой редактируемой инструкцией. Скрытые
+                      текст для модели станет единой редактируемой инструкцией. Скрытые
                       поля больше не будут менять её содержимое.
                     </span>
-                    {isCurrent && (
+                    {!readOnly && isCurrent && (
                       <PushButton
                         appearance="primary"
                         onClick={convertToStructuredComposition}
@@ -964,15 +1126,23 @@ export const PushGlobalEvaluatorEditor: React.FC<
                 <PushEvaluatorInstructionEditor
                   value={draft.instructionMarkdown}
                   readOnly={editorReadOnly}
-                  onChange={instructionMarkdown => setDraft(current => ({
-                    ...current,
-                    instructionMarkdown,
-                  }))}
+                  onChange={updateInstructionMarkdown}
                 />
               </section>
 
-              <DetailsDrawerActionBar>
+              {surface === 'page' && <details className={styles.savedConfiguration}>
+                <summary>Сохранённая конфигурация версии v{version.resource.version}</summary>
+                <p>Это определение версии, не фактическая конфигурация проектного запуска. Название и описание — текущие метаданные проверки, их история здесь не восстанавливается.</p>
+                <h3>Скомпилированная инструкция модели</h3>
+                <pre>{version.resource.compiledPrompt}</pre>
+                <h3>Модель и параметры</h3>
+                <pre>{JSON.stringify(version.resource.modelConfiguration, null, 2)}</pre>
+                <h3>Входы и схема результата</h3>
+                <pre>{JSON.stringify(version.resource.runtimeConfiguration, null, 2)}</pre>
+              </details>}
+              {!readOnly && <EditorActions surface={surface}>
                 <PushButton
+                  id={surface === 'page' ? 'push-evaluator-save-metadata' : undefined}
                   icon={busyAction === 'metadata'
                     ? <PushSpinner size="tiny" aria-label="Сохраняем сведения" />
                     : <Save />}
@@ -993,14 +1163,14 @@ export const PushGlobalEvaluatorEditor: React.FC<
                 </PushButton>
                 <PushButton
                   icon={busyAction === 'publish'
-                    ? <PushSpinner size="tiny" aria-label="Назначаем production" />
+                    ? <PushSpinner size="tiny" aria-label="Назначаем рабочую версию" />
                     : <Check />}
                   onClick={() => { void publishVersion(); }}
-                  disabled={busy || !isCurrent || isProduction || definitionDirty}
+                  disabled={busy || !isCurrent || isProduction || draftDirty}
                 >
                   {busyAction === 'publish'
                     ? 'Назначаем…'
-                    : 'Назначить production'}
+                    : 'Назначить рабочей'}
                 </PushButton>
                 {detail.resource.definition.lifecycleState === 'DRAFT' && (
                   <PushButton
@@ -1009,14 +1179,14 @@ export const PushGlobalEvaluatorEditor: React.FC<
                       ? <PushSpinner size="tiny" aria-label="Активируем проверку" />
                       : undefined}
                     onClick={() => { void activateEvaluator(); }}
-                    disabled={busy || !canActivate || definitionDirty}
+                    disabled={busy || !canActivate || draftDirty}
                   >
                     {busyAction === 'activate'
                       ? 'Активируем…'
                       : 'Активировать проверку'}
                   </PushButton>
                 )}
-              </DetailsDrawerActionBar>
+              </EditorActions>}
 
             </>
           )}

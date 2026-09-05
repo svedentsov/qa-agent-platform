@@ -1,6 +1,8 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.svedentsov.qa.pushquality.application
+    .PushSemanticResolvedInferenceManifest.Manifest;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -8,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 /**
  * Framework-free contracts shared by the Push Quality application boundary.
@@ -405,23 +409,10 @@ public final class PushEvaluationContracts {
         int batchThreshold,
         String reaction,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
+        PushScoreSnapshotContracts.ScoreFormulaSnapshot scoreFormula,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot decisionPolicy
     ) {
-
-        public ProfileScorePolicy(
-            Map<String, Integer> weights,
-            int rowThreshold,
-            int batchThreshold,
-            String reaction
-        ) {
-            this(
-                weights,
-                rowThreshold,
-                batchThreshold,
-                reaction,
-                null
-            );
-        }
 
         public ProfileScorePolicy {
             Map<String, Integer> copy = new LinkedHashMap<>();
@@ -447,7 +438,7 @@ public final class PushEvaluationContracts {
                 value == null || value < 1 || value > 100)
                 || !copy.keySet().equals(scoreFormula.definition()
                     .evaluatorWeights().stream()
-                    .map(PushNumericScoringContracts.EvaluatorWeight
+                    .map(PushScoreFormulaContracts.EvaluatorWeight
                         ::evaluatorCode)
                     .collect(java.util.stream.Collectors.toSet())));
             if (copy.isEmpty() || invalidLegacyWeights
@@ -462,6 +453,11 @@ public final class PushEvaluationContracts {
                     "profile score thresholds must be within [0, 100]"
                 );
             }
+            if (decisionPolicy != null && scoreFormula == null) {
+                throw new IllegalArgumentException(
+                    "profile decision policy requires a numeric score formula"
+                );
+            }
             reaction = required(reaction, "reaction").toUpperCase();
             if (!List.of("SHOW", "REVIEW", "TIGHTEN")
                 .contains(reaction)) {
@@ -473,7 +469,7 @@ public final class PushEvaluationContracts {
         }
 
         public boolean supports(String profileSchemaVersion) {
-            return PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
+            return PushEvaluationProfileSchemaCatalog.managed(
                 profileSchemaVersion
             ) && !weights.isEmpty();
         }
@@ -493,7 +489,9 @@ public final class PushEvaluationContracts {
         String effectiveAiMode,
         Instant capturedAt,
         ProfileScorePolicy scorePolicy,
-        PushEvaluatorProfileContracts.Publication evaluatorPublication
+        PushEvaluatorProfileContracts.Publication evaluatorPublication,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        Map<String, Manifest> evaluatorInferenceManifests
     ) {
 
         public ProfileRuntimeSnapshot {
@@ -543,6 +541,38 @@ public final class PushEvaluationContracts {
                     "evaluator evaluator publication does not match runtime profile"
                 );
             }
+            LinkedHashMap<String, Manifest> inference =
+                new LinkedHashMap<>();
+            if (evaluatorInferenceManifests != null) {
+                inference.putAll(evaluatorInferenceManifests);
+            }
+            inference.forEach((coordinate, manifest) -> {
+                if (coordinate == null || !coordinate.matches(
+                    "evaluator-version:[0-9a-fA-F-]{36}:[1-9][0-9]*"
+                ) || manifest == null || manifest.taskType()
+                    != PushSemanticRubricContracts.SemanticTaskType
+                    .CONFIGURABLE_EVALUATOR_EXECUTE) {
+                    throw new IllegalArgumentException(
+                        "Evaluator inference snapshot is invalid"
+                    );
+                }
+            });
+            var expectedInference = evaluatorPublication.bindings().stream()
+                .filter(binding -> binding.executionConfiguration().mechanism()
+                    == PushEvaluatorPromptContracts.ExecutionMechanism.LLM)
+                .map(binding -> "evaluator-version:"
+                    + binding.evaluatorVersionId() + ":"
+                    + binding.evaluatorVersion())
+                .collect(java.util.stream.Collectors.toSet());
+            if ((!inference.isEmpty()
+                || "push-profile-run-lineage-v2".equals(schemaVersion))
+                && !inference.keySet().equals(expectedInference)) {
+                throw new IllegalArgumentException(
+                    "Evaluator inference snapshot does not cover publication"
+                );
+            }
+            evaluatorInferenceManifests = java.util.Collections
+                .unmodifiableMap(inference);
         }
 
         public boolean managed() {
@@ -635,108 +665,6 @@ public final class PushEvaluationContracts {
         String sourceFilename
     ) {
 
-        public Run(
-            UUID id,
-            UUID projectId,
-            String ownerId,
-            String sourceArtifactUri,
-            String sourceSha256,
-            Preflight preflight,
-            UUID profileId,
-            Integer profileVersion,
-            RunStatus status,
-            double progress,
-            int totalRows,
-            int processedRows,
-            Double totalScore,
-            String verdict,
-            long decisionVersion,
-            Instant createdAt,
-            Instant uploadedAt,
-            Instant startedAt,
-            Instant updatedAt,
-            Instant completedAt,
-            String failureCode,
-            RunType runType,
-            long version,
-            String configFingerprint,
-            String idempotencyKeyHash
-        ) {
-            this(
-                id,
-                projectId,
-                ownerId,
-                sourceArtifactUri,
-                sourceSha256,
-                preflight,
-                profileId,
-                profileVersion,
-                status,
-                progress,
-                totalRows,
-                processedRows,
-                totalScore,
-                verdict,
-                decisionVersion,
-                createdAt,
-                uploadedAt,
-                startedAt,
-                updatedAt,
-                completedAt,
-                failureCode,
-                null,
-                null,
-                runType,
-                version,
-                configFingerprint,
-                idempotencyKeyHash,
-                null
-            );
-        }
-
-        /**
-         * Compatibility constructor for persisted/corrected-run callers which
-         * already carry lineage but predate the optional upload filename.
-         */
-        public Run(
-            UUID id,
-            UUID projectId,
-            String ownerId,
-            String sourceArtifactUri,
-            String sourceSha256,
-            Preflight preflight,
-            UUID profileId,
-            Integer profileVersion,
-            RunStatus status,
-            double progress,
-            int totalRows,
-            int processedRows,
-            Double totalScore,
-            String verdict,
-            long decisionVersion,
-            Instant createdAt,
-            Instant uploadedAt,
-            Instant startedAt,
-            Instant updatedAt,
-            Instant completedAt,
-            String failureCode,
-            UUID parentRunId,
-            UUID rootRunId,
-            RunType runType,
-            long version,
-            String configFingerprint,
-            String idempotencyKeyHash
-        ) {
-            this(
-                id, projectId, ownerId, sourceArtifactUri, sourceSha256,
-                preflight, profileId, profileVersion, status, progress,
-                totalRows, processedRows, totalScore, verdict,
-                decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
-                completedAt, failureCode, parentRunId, rootRunId, runType,
-                version, configFingerprint, idempotencyKeyHash, null
-            );
-        }
-
         public Run withSourceFilename(String value) {
             return new Run(
                 id, projectId, ownerId, sourceArtifactUri, sourceSha256,
@@ -818,7 +746,12 @@ public final class PushEvaluationContracts {
         String sourceSha256,
         UUID semanticApprovalId,
         String idempotencyKeyHash,
-        Instant startedAt
+        Instant startedAt,
+        UUID profileId,
+        int profileVersion,
+        Map<String, Object> inputSnapshot,
+        String inputSnapshotHash,
+        String configFingerprint
     ) {
 
         public RescoreCommit {
@@ -842,6 +775,21 @@ public final class PushEvaluationContracts {
                 "idempotencyKeyHash"
             );
             Objects.requireNonNull(startedAt, "startedAt");
+            Objects.requireNonNull(profileId, "profileId");
+            if (profileVersion < 1) {
+                throw new IllegalArgumentException(
+                    "profileVersion must be positive"
+                );
+            }
+            inputSnapshot = Map.copyOf(inputSnapshot);
+            inputSnapshotHash = sha256(
+                inputSnapshotHash,
+                "inputSnapshotHash"
+            );
+            configFingerprint = sha256(
+                configFingerprint,
+                "configFingerprint"
+            );
         }
     }
 
@@ -907,6 +855,30 @@ public final class PushEvaluationContracts {
             pushText = Objects.requireNonNull(pushText, "pushText");
         }
 
+    }
+
+    /**
+     * Parser-owned CSV tokens.  Consumers must select an explicit versioned
+     * mapping; this type intentionally knows nothing about legacy candidates.
+     */
+    public record CsvTokenRow(
+        long rowNumber,
+        List<String> headers,
+        List<String> values
+    ) {
+
+        public CsvTokenRow {
+            if (rowNumber < 1) {
+                throw new IllegalArgumentException("rowNumber must be positive");
+            }
+            headers = List.copyOf(Objects.requireNonNull(headers, "headers"));
+            values = List.copyOf(Objects.requireNonNull(values, "values"));
+            if (headers.isEmpty() || headers.size() != values.size()) {
+                throw new IllegalArgumentException(
+                    "CSV token row header/value width must match"
+                );
+            }
+        }
     }
 
     private static String required(String value, String name) {

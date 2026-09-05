@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { savePushDownload } from './pushQualityDownloads';
+import {
+  savePushDownload,
+  startPushUrlDownload,
+} from './pushQualityDownloads';
 import {
   formatPushClockDuration,
   formatPushDateTime,
@@ -99,6 +102,27 @@ describe('savePushDownload', () => {
       } else {
         Reflect.deleteProperty(URL, 'revokeObjectURL');
       }
+    }
+  });
+
+  it('starts a same-origin URL download during the initiating call', () => {
+    let clickedAnchor: HTMLAnchorElement | null = null;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function captureAnchor(this: HTMLAnchorElement) {
+        clickedAnchor = this;
+      });
+
+    try {
+      startPushUrlDownload('/api/v1/push-evaluations/run-1/export?format=evaluator_results_csv');
+
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(clickedAnchor?.getAttribute('href')).toBe(
+        '/api/v1/push-evaluations/run-1/export?format=evaluator_results_csv',
+      );
+      expect(clickedAnchor?.getAttribute('download')).toBe('');
+      expect(clickedAnchor?.isConnected).toBe(false);
+    } finally {
+      click.mockRestore();
     }
   });
 });

@@ -55,6 +55,7 @@ import {
   RawMarkdownPanel,
   SavePlugin,
   SyncPlugin,
+  TerminalTableParagraphPlugin,
   UrlMatcherPlugin,
 } from './KnowledgeEditorPlugins';
 import {
@@ -98,6 +99,8 @@ export interface KnowledgeEditorProps {
   heightMode?: 'contained' | 'content';
   stickyToolbar?: boolean;
   autoFocus?: boolean;
+  tableClassName?: string;
+  enableTableCellResizing?: boolean;
   additionalNodes?: Array<Klass<LexicalNode>>;
   additionalMarkdownTransformers?: Array<Transformer>;
   onEditorReady?: (editor: LexicalEditor | null) => void;
@@ -160,7 +163,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   onSave,
   editable = true,
   className,
-  showTableOfContents = false,
+  showTableOfContents,
   showPageTitle = true,
   pageTitle = '',
   pageTitlePlaceholder = 'Название страницы',
@@ -175,6 +178,8 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   heightMode = 'contained',
   stickyToolbar = false,
   autoFocus = true,
+  tableClassName = 'data-table-document',
+  enableTableCellResizing = true,
   additionalNodes = NO_ADDITIONAL_NODES,
   additionalMarkdownTransformers = NO_ADDITIONAL_MARKDOWN_TRANSFORMERS,
   onEditorReady,
@@ -200,6 +205,12 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   const config = useMemo(() => ({
     ...editorConfig,
+    theme: tableClassName
+      ? {
+          ...editorConfig.theme,
+          table: `${editorConfig.theme.table} ${tableClassName}`,
+        }
+      : editorConfig.theme,
     nodes: additionalNodes.length > 0
       ? [...editorConfig.nodes, ...additionalNodes]
       : editorConfig.nodes,
@@ -218,10 +229,11 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
     autoFocus,
     editable,
     markdownTransformers,
+    tableClassName,
     transformMarkdownForVisual,
   ]);
 
-  const tableOfContentsEnabled = showTableOfContents || !editable;
+  const tableOfContentsEnabled = showTableOfContents ?? !editable;
   const shouldShowTableOfContents = tableOfContentsEnabled && !showRaw && tocHeadings.length > 1;
   const shouldUseToolbarPortal = toolbarPortalTarget !== undefined;
   const editorToolbar = editable ? (
@@ -467,6 +479,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
       <div
         className={`${wrapperClassName} ${styles.viewerWrapper}`}
         data-knowledge-editor-height={heightMode}
+        data-knowledge-editor-mode="view"
       >
         <div className={`${styles.editorBody} ${shouldShowTableOfContents ? styles.editorBodyWithToc : ''}`}>
           <ScrollOverlay
@@ -509,6 +522,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
       <div
         className={wrapperClassName}
         data-knowledge-editor-height={heightMode}
+        data-knowledge-editor-mode="edit"
       >
         {editorToolbar && (shouldUseToolbarPortal
           ? toolbarPortalTarget && createPortal(editorToolbar, toolbarPortalTarget)
@@ -565,7 +579,8 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <UrlMatcherPlugin />
             <TabIndentationPlugin />
             <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} />
-            {editable && <TableCellResizerPlugin />}
+            <TerminalTableParagraphPlugin />
+            {editable && enableTableCellResizing && <TableCellResizerPlugin />}
             <EditablePlugin editable={editable} />
             <SyncPlugin
               onChange={onChange}

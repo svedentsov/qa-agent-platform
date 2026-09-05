@@ -178,6 +178,15 @@ public final class PushReportFingerprint {
             value(digest, requiredContext.sourceSha256());
             number(digest, requiredContext.decisionVersion());
             value(digest, requiredContext.configFingerprint());
+            if (requiredContext.decisionPolicyVersion() != null) {
+                value(digest, "PROFILE_DECISION_POLICY_V1");
+                value(digest, requiredContext.decisionPolicyVersion());
+                value(
+                    digest,
+                    requiredContext.decisionPolicySnapshotVersion()
+                );
+                value(digest, requiredContext.decisionPolicyDigest());
+            }
             if (rowSelection == null) {
                 value(digest, CURRENT_SNAPSHOT);
                 value(digest, ALL_ROWS_FILTER);

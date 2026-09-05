@@ -1,7 +1,13 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
+
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .BatchDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .RowDecisionProvenance;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -9,15 +15,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 public final class PushExportContracts {
 
     public static final String MANIFEST_SCHEMA_VERSION = "push-export-manifest-v1";
-    public static final String ANNOTATED_CSV_SCHEMA_VERSION = "push-annotated-csv-v1";
+    public static final String ANNOTATED_CSV_SCHEMA_VERSION = "push-annotated-csv-v2";
     public static final String EVALUATOR_RESULTS_CSV_SCHEMA_VERSION =
         "push-evaluator-results-csv-v2";
     public static final String CORRECTED_CSV_SCHEMA_VERSION = "push-corrected-csv-v1";
-    public static final String SUMMARY_TEXT_SCHEMA_VERSION = "push-human-summary-v1";
+    public static final String SUMMARY_TEXT_SCHEMA_VERSION = "push-human-summary-v2";
     public static final String FORMULA_ESCAPE_VERSION = "push-spreadsheet-escape-v1";
     public static final String NO_FORMULA_ESCAPE_VERSION = "not-applicable-v1";
 
@@ -57,8 +65,111 @@ public final class PushExportContracts {
         long decisionVersion,
         int totalRows,
         int profileVersion,
-        String configFingerprint
+        String configFingerprint,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String decisionPolicyVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String decisionPolicyDigest,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BatchDecisionProvenance batchDecisionPolicyOutcome,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String decisionPolicySnapshotVersion
     ) {
+
+        public ExportRunContext(
+            UUID projectId,
+            UUID runId,
+            String sourceSha256,
+            String sourceState,
+            InputSchemaSnapshot inputSchema,
+            long decisionVersion,
+            int totalRows,
+            int profileVersion,
+            String configFingerprint
+        ) {
+            this(
+                projectId,
+                runId,
+                sourceSha256,
+                sourceState,
+                inputSchema,
+                decisionVersion,
+                totalRows,
+                profileVersion,
+                configFingerprint,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+
+        public ExportRunContext(
+            UUID projectId,
+            UUID runId,
+            String sourceSha256,
+            String sourceState,
+            InputSchemaSnapshot inputSchema,
+            long decisionVersion,
+            int totalRows,
+            int profileVersion,
+            String configFingerprint,
+            String decisionPolicyVersion,
+            String decisionPolicyDigest
+        ) {
+            this(
+                projectId,
+                runId,
+                sourceSha256,
+                sourceState,
+                inputSchema,
+                decisionVersion,
+                totalRows,
+                profileVersion,
+                configFingerprint,
+                decisionPolicyVersion,
+                decisionPolicyDigest,
+                null,
+                decisionPolicyVersion == null
+                    ? null
+                    : PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION
+            );
+        }
+
+        public ExportRunContext(
+            UUID projectId,
+            UUID runId,
+            String sourceSha256,
+            String sourceState,
+            InputSchemaSnapshot inputSchema,
+            long decisionVersion,
+            int totalRows,
+            int profileVersion,
+            String configFingerprint,
+            String decisionPolicyVersion,
+            String decisionPolicyDigest,
+            BatchDecisionProvenance batchDecisionPolicyOutcome
+        ) {
+            this(
+                projectId,
+                runId,
+                sourceSha256,
+                sourceState,
+                inputSchema,
+                decisionVersion,
+                totalRows,
+                profileVersion,
+                configFingerprint,
+                decisionPolicyVersion,
+                decisionPolicyDigest,
+                batchDecisionPolicyOutcome,
+                batchDecisionPolicyOutcome == null
+                    ? decisionPolicyVersion == null
+                        ? null
+                        : PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION
+                    : batchDecisionPolicyOutcome.policySnapshotVersion()
+            );
+        }
 
         public ExportRunContext {
             Objects.requireNonNull(projectId, "projectId");
@@ -75,6 +186,48 @@ public final class PushExportContracts {
                 throw new IllegalArgumentException("invalid export context");
             }
             requireHash(configFingerprint, "configFingerprint");
+            if ((decisionPolicyVersion == null)
+                != (decisionPolicyDigest == null)
+                || (decisionPolicyVersion == null)
+                != (decisionPolicySnapshotVersion == null)) {
+                throw new IllegalArgumentException(
+                    "decision policy export lineage must be complete"
+                );
+            }
+            if (decisionPolicyVersion != null) {
+                decisionPolicyVersion = required(
+                    decisionPolicyVersion,
+                    "decisionPolicyVersion",
+                    80
+                );
+                requireHash(decisionPolicyDigest, "decisionPolicyDigest");
+                decisionPolicySnapshotVersion = required(
+                    decisionPolicySnapshotVersion,
+                    "decisionPolicySnapshotVersion",
+                    80
+                );
+                if (!PushScoreDecisionPolicyContracts.DECISION_POLICY_SCHEMA_VERSION.equals(
+                            decisionPolicyVersion
+                        )
+                    || !PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION.equals(
+                            decisionPolicySnapshotVersion
+                        )) {
+                    throw new IllegalArgumentException(
+                        "unsupported decision policy export lineage"
+                    );
+                }
+            }
+            if (batchDecisionPolicyOutcome != null
+                && (decisionPolicyDigest == null
+                || !batchDecisionPolicyOutcome.policyDigest().equals(
+                    decisionPolicyDigest
+                )
+                || !batchDecisionPolicyOutcome.policySnapshotVersion()
+                    .equals(decisionPolicySnapshotVersion))) {
+                throw new IllegalArgumentException(
+                    "batch export decision policy lineage is inconsistent"
+                );
+            }
         }
 
         public boolean sourceAvailable() {
@@ -102,8 +255,57 @@ public final class PushExportContracts {
         String ruleVersion,
         String modelCapabilityProfileVersion,
         String modelFingerprint,
-        String evaluatorResultsJson
+        String evaluatorResultsJson,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        RowDecisionProvenance decisionPolicyOutcome
     ) {
+
+        public ExportRow(
+            UUID rowId,
+            UUID originRowId,
+            UUID rowEvaluationId,
+            int rowNumber,
+            String userIdHmac,
+            String contentHash,
+            String systemVerdict,
+            String effectiveVerdict,
+            BigDecimal qualityScore,
+            String maximumSeverity,
+            List<String> issueCodes,
+            String evidenceJson,
+            List<String> claimTypes,
+            UUID clusterId,
+            boolean requiresHumanReview,
+            int profileVersion,
+            String ruleVersion,
+            String modelCapabilityProfileVersion,
+            String modelFingerprint,
+            String evaluatorResultsJson
+        ) {
+            this(
+                rowId,
+                originRowId,
+                rowEvaluationId,
+                rowNumber,
+                userIdHmac,
+                contentHash,
+                systemVerdict,
+                effectiveVerdict,
+                qualityScore,
+                maximumSeverity,
+                issueCodes,
+                evidenceJson,
+                claimTypes,
+                clusterId,
+                requiresHumanReview,
+                profileVersion,
+                ruleVersion,
+                modelCapabilityProfileVersion,
+                modelFingerprint,
+                evaluatorResultsJson,
+                null
+            );
+        }
 
         public ExportRow {
             Objects.requireNonNull(rowId, "rowId");

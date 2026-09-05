@@ -11,11 +11,64 @@ import java.util.Set;
 final class PushEvaluatorReasonLanguagePolicy {
 
     static final int MINIMUM_EXPLANATION_CYRILLIC_WORDS = 3;
+    private static final String RUSSIAN_WORD = "[А-Яа-яЁё]{2,24}";
+    private static final String RUSSIAN_SENTENCE_START =
+        "[А-ЯЁ][А-Яа-яЁё]{1,23}";
+    private static final String RUSSIAN_SHORT_WORD = "[А-Яа-яЁё]";
+    private static final String WORD_SEPARATOR =
+        "[ .,;:!?…—–()«»'/0-9A-Za-z+=_%№-]{1,4}";
+    private static final String RUSSIAN_WORD_SEPARATOR =
+        WORD_SEPARATOR + "(" + RUSSIAN_SHORT_WORD + WORD_SEPARATOR
+            + "){0,1}";
+    private static final String RUSSIAN_SENTENCE_TAIL_WORD =
+        "(" + RUSSIAN_WORD + "|" + RUSSIAN_SHORT_WORD + ")";
+    private static final String RUSSIAN_SENTENCE_PREFIX =
+        RUSSIAN_SENTENCE_START + RUSSIAN_WORD_SEPARATOR
+            + RUSSIAN_WORD + RUSSIAN_WORD_SEPARATOR + RUSSIAN_WORD;
+    private static final String RUSSIAN_SENTENCE =
+        RUSSIAN_SENTENCE_PREFIX + "(" + RUSSIAN_WORD_SEPARATOR
+            + RUSSIAN_SENTENCE_TAIL_WORD + "){0,18}";
+    private static final String NUMERIC_VALUE =
+        "(0([.,][0-9]{1,4}){0,1}|1([.,]0{1,4}){0,1})";
+    /**
+     * Portable provider-side guard for the canonical novelty sentence.
+     *
+     * <p>The provider grammar accepts only the small regular-expression
+     * subset used by the configured structured-output backend: anchors,
+     * character classes, groups and ordinary quantifiers. The Java policy
+     * remains authoritative for language quality and sentence form.</p>
+     */
+    static final String NOVELTY_JSON_SCHEMA_PATTERN =
+        "^" + RUSSIAN_SENTENCE + "[.!?…]$";
+    static final String FORMAT_FIT_JSON_SCHEMA_PATTERN =
+        "^Оценка формата[ ]{0,3}:[ ]{0,3}связность[ ]{0,3}—[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3},[ ]{0,3}условия[ ]{0,3}—[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3},[ ]{0,3}понятность[ ]{0,3}—[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3},[ ]{0,3}пригодность[ ]{0,3}—[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3},[ ]{0,3}итоговая оценка[ ]{0,3}—[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3}[.;][ ]{0,3}" + RUSSIAN_SENTENCE
+            + "[.!?…]$";
+    static final String PART_COHERENCE_JSON_SCHEMA_PATTERN =
+        "^M[ ]{0,3}=[ ]{0,3}" + NUMERIC_VALUE
+            + "[ ]{0,3};[ ]{0,3}N[ ]{0,3}=[ ]{0,3}" + NUMERIC_VALUE
+            + "[ ]{0,3};[ ]{0,3}R[ ]{0,3}=[ ]{0,3}" + NUMERIC_VALUE
+            + "[ ]{0,3};[ ]{0,3}[(]M[+]N[+]R[)]/3[ ]{0,3}=[ ]{0,3}"
+            + NUMERIC_VALUE
+            + "[ ]{0,3}[.;][ ]{0,3}" + RUSSIAN_SENTENCE
+            + "[.!?…]$";
     static final String JSON_SCHEMA_DESCRIPTION =
-        "Полное содержательное предложение на русском языке минимум из "
+        "Одно или два полных содержательных предложения на русском языке "
+            + "минимум из "
             + MINIMUM_EXPLANATION_CYRILLIC_WORDS
             + " русских слов; если оно начинается непосредственно с "
             + "русского слова, первая буква должна быть прописной; "
+            + "коэффициентный префикс вроде M=… допустим перед русским "
+            + "объяснением; "
             + "объяснение должно заканчиваться точкой, восклицательным "
             + "или вопросительным знаком либо многоточием; не код, не "
             + "число и не английский текст.";
@@ -54,6 +107,19 @@ final class PushEvaluatorReasonLanguagePolicy {
             + ")[.!?…]*$"
     );
     private static final List<TermReplacement> TECHNICAL_TERMS = List.of(
+        replacement(
+            "в\\s+title\\s+и\\s+description",
+            "в заголовке и описании"
+        ),
+        replacement(
+            "в\\s+description\\s+и\\s+title",
+            "в описании и заголовке"
+        ),
+        replacement("в\\s+title", "в заголовке"),
+        replacement("в\\s+description", "в описании"),
+        replacement("из\\s+title", "из заголовка"),
+        replacement("из\\s+description", "из описания"),
+        replacement("с(?:о)?\\s+score", "с оценкой"),
         replacement("итоговый\\s+score", "итоговая оценка"),
         replacement("product\\s+catalog", "каталог товаров"),
         replacement("legal\\s+facts?", "юридические сведения"),
@@ -178,7 +244,12 @@ final class PushEvaluatorReasonLanguagePolicy {
                 .replaceAll(term.replacement());
         }
         normalized = normalized.replaceAll("\\s+", " ").strip();
+        normalized = normalized.replaceAll(
+            "(?iu)(?<=[.!?…])\\s+оценка(?=\\b|[=])",
+            " Оценка"
+        );
         normalized = capitalizeTranslatedSentenceStart(value, normalized);
+        normalized = capitalizeRussianSentenceStart(normalized);
         if (normalized.isEmpty() || hasTerminalPunctuation(normalized)) {
             return normalized;
         }
@@ -211,6 +282,28 @@ final class PushEvaluatorReasonLanguagePolicy {
             + new String(Character.toChars(titleCase))
             + normalized.substring(
                 normalizedIndex + Character.charCount(normalizedLetter)
+            );
+    }
+
+    private static String capitalizeRussianSentenceStart(String value) {
+        if (value.isEmpty() || startsWithOpeningQuote(value)) {
+            return value;
+        }
+        int firstLetterIndex = firstLetterIndex(value);
+        if (firstLetterIndex < 0) {
+            return value;
+        }
+        int firstLetter = value.codePointAt(firstLetterIndex);
+        if (Character.UnicodeScript.of(firstLetter)
+            != Character.UnicodeScript.CYRILLIC
+            || !Character.isLowerCase(firstLetter)) {
+            return value;
+        }
+        int titleCase = Character.toTitleCase(firstLetter);
+        return value.substring(0, firstLetterIndex)
+            + new String(Character.toChars(titleCase))
+            + value.substring(
+                firstLetterIndex + Character.charCount(firstLetter)
             );
     }
 

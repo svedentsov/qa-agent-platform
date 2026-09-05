@@ -11,6 +11,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
     .Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+    .InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ModelBindingMode;
@@ -18,7 +20,13 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+    .ExampleKind;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts
+    .GlobalEvaluatorExample;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+    .ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
     .EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -40,7 +48,9 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +105,11 @@ class PushEvaluatorPromptLineageSharedCallTest {
             singles
         ).block();
         assertThat(materials).isNotNull();
+        assertThat(materials).allSatisfy(material ->
+            assertThat(material.input().items().getFirst()
+                .exactDecisionBoundaries())
+                .containsExactly(exactBoundary())
+        );
         var shared = compiler.sharedPrompt(materials);
         ConfigurableEvaluatorTaskInput sharedInput =
             new ConfigurableEvaluatorTaskInput(
@@ -145,6 +160,109 @@ class PushEvaluatorPromptLineageSharedCallTest {
             .verify();
     }
 
+    @Test
+    void preservesExactBoundariesForReferenceBoundPublicationRuntime() {
+        String rawPrompt = "Проверь текст по редакционному справочнику.";
+        String promptDigest = PushSemanticPromptEnvelopeFactory.rawSha256(
+            rawPrompt
+        );
+        RuntimeConfiguration globalRuntime = RuntimeConfiguration.DEFAULT_LLM;
+        UUID referenceVersionId = UUID.fromString(
+            "40000000-0000-4000-8000-000000000001"
+        );
+        var boundInputs = new java.util.ArrayList<>(
+            globalRuntime.inputs()
+        );
+        boundInputs.add(InputVariable.selectedProjectReference(
+            "reference_editorial_lexicon",
+            true,
+            ReferenceType.EDITORIAL_LEXICON,
+            referenceVersionId,
+            List.of()
+        ));
+        RuntimeConfiguration publicationRuntime = new RuntimeConfiguration(
+            globalRuntime.configurationVersion(),
+            globalRuntime.mechanism(),
+            boundInputs,
+            globalRuntime.output(),
+            globalRuntime.failureAction(),
+            globalRuntime.applicabilityPolicy(),
+            globalRuntime.deterministicConfiguration()
+        );
+        assertThat(PushGlobalEvaluatorBindingConfiguration
+            .matchesPublishedBinding(globalRuntime, publicationRuntime))
+            .isTrue();
+        assertThat(PushGlobalEvaluatorBindingConfiguration
+            .matchesPublishedBinding(publicationRuntime, globalRuntime))
+            .isFalse();
+        EvaluatorBinding binding = new EvaluatorBinding(
+            "CHECK_REFERENCE_BOUNDARY",
+            GROUP.name(),
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            UUID.fromString("40000000-0000-4000-8000-000000000002"),
+            1,
+            "4".repeat(64),
+            "global-evaluator-version:"
+                + "40000000-0000-4000-8000-000000000002:1",
+            promptDigest,
+            publicationRuntime
+        );
+        PushGlobalEvaluatorPromptMaterialResolver prompts = mock(
+            PushGlobalEvaluatorPromptMaterialResolver.class
+        );
+        when(prompts.resolve(
+            binding.evaluatorCode(),
+            binding.evaluatorVersionId()
+        )).thenReturn(Mono.just(new ResolvedEvaluatorPrompt(
+            binding.evaluatorCode(),
+            binding.evaluatorVersionId(),
+            binding.evaluatorVersion(),
+            promptDigest,
+            new ModelBinding(
+                ModelBindingMode.PROJECT_DEFAULT,
+                null,
+                "push-semantic-model-binding-v1"
+            ),
+            ModelConfiguration.DEFAULT,
+            globalRuntime,
+            List.of(exactBoundary()),
+            new ProfileTaskInstruction(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                binding.promptVersion(),
+                rawPrompt,
+                null,
+                promptDigest,
+                ModelConfiguration.DEFAULT
+            )
+        )));
+        PushEvaluatorPromptLineageCompiler compiler =
+            new PushEvaluatorPromptLineageCompiler(prompts);
+        EvaluatorPromptLineage lineage = compiler.capture(
+            PROJECT_ID,
+            List.of(binding)
+        ).block();
+        assertThat(lineage).isNotNull();
+        Publication publication = publication(List.of(binding), lineage);
+        ConfigurableEvaluatorTaskInput input = input(
+            binding,
+            publicationRuntime
+        );
+
+        var materials = compiler.resolveEvaluatorMaterials(
+            PROJECT_ID,
+            publication,
+            List.of(input)
+        ).block();
+
+        assertThat(materials).singleElement().satisfies(material -> {
+            assertThat(material.input().runtimeConfiguration())
+                .isEqualTo(publicationRuntime);
+            assertThat(material.input().items().getFirst()
+                .exactDecisionBoundaries())
+                .containsExactly(exactBoundary());
+        });
+    }
+
     private static EvaluatorBinding binding(
         String code,
         int suffix,
@@ -191,7 +309,23 @@ class PushEvaluatorPromptLineageSharedCallTest {
             ),
             ModelConfiguration.DEFAULT,
             RuntimeConfiguration.DEFAULT_LLM,
+            List.of(exactBoundary()),
             instruction
+        );
+    }
+
+    private static GlobalEvaluatorExample exactBoundary() {
+        return new GlobalEvaluatorExample(
+            ExampleKind.BOUNDARY,
+            "Заголовок",
+            "Описание",
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            BigDecimal.ONE,
+            "Сообщение соответствует точной границе.",
+            true
         );
     }
 
@@ -242,21 +376,54 @@ class PushEvaluatorPromptLineageSharedCallTest {
             content.title().codePointCount(0, content.title().length()),
             content.title()
         );
-        return bindings.stream().map(binding ->
-            new ConfigurableEvaluatorTaskInput(
-                GROUP,
-                "evaluator-version:" + binding.evaluatorVersionId()
-                    + ":" + binding.evaluatorVersion(),
-                List.of(new ConfigurableEvaluatorItem(
-                    "evaluator:" + binding.evaluatorCode().toLowerCase(),
-                    content.contentHash(),
-                    EvaluatorRuleCode.of(binding.evaluatorCode(), GROUP),
-                    content,
-                    List.of(evidence)
-                )),
-                null,
-                RuntimeConfiguration.DEFAULT_LLM
-            )
-        ).toList();
+        return bindings.stream().map(binding -> input(
+            binding,
+            binding.executionConfiguration(),
+            content,
+            evidence
+        )).toList();
+    }
+
+    private static ConfigurableEvaluatorTaskInput input(
+        EvaluatorBinding binding,
+        RuntimeConfiguration runtime
+    ) {
+        SemanticContentItem content = new SemanticContentItem(
+            "row-1",
+            "1".repeat(64),
+            "Заголовок",
+            "Описание",
+            List.of(),
+            List.of()
+        );
+        EvidenceSpan evidence = new EvidenceSpan(
+            SemanticContentField.TITLE,
+            0,
+            content.title().codePointCount(0, content.title().length()),
+            content.title()
+        );
+        return input(binding, runtime, content, evidence);
+    }
+
+    private static ConfigurableEvaluatorTaskInput input(
+        EvaluatorBinding binding,
+        RuntimeConfiguration runtime,
+        SemanticContentItem content,
+        EvidenceSpan evidence
+    ) {
+        return new ConfigurableEvaluatorTaskInput(
+            GROUP,
+            "evaluator-version:" + binding.evaluatorVersionId()
+                + ":" + binding.evaluatorVersion(),
+            List.of(new ConfigurableEvaluatorItem(
+                "evaluator:" + binding.evaluatorCode().toLowerCase(),
+                content.contentHash(),
+                EvaluatorRuleCode.of(binding.evaluatorCode(), GROUP),
+                content,
+                List.of(evidence)
+            )),
+            null,
+            runtime
+        );
     }
 }

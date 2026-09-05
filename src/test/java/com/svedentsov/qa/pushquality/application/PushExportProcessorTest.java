@@ -3,6 +3,10 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .BatchDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
+    .Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
@@ -12,10 +16,12 @@ import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,7 +79,7 @@ class PushExportProcessorTest {
     void reclaimDeletesAbandonedLeaseArtifactBeforeWritingNewOne() {
         UUID abandonedId = UUID.randomUUID();
         ClaimedExport claimed = claimed(abandonedId);
-        ExportRunContext context = context("AVAILABLE");
+        ExportRunContext context = policyContext();
         ExportSnapshot snapshot = snapshot(context);
         StoredArtifact stored = stored(claimed.leaseToken());
         when(artifacts.deleteExport(PROJECT_ID, RUN_ID, abandonedId))
@@ -114,6 +120,28 @@ class PushExportProcessorTest {
                 eq(claimed.leaseToken()),
                 any()
         );
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> metadata =
+            ArgumentCaptor.forClass(Map.class);
+        verify(repository).complete(
+            eq(claimed),
+            eq(stored),
+            eq("f".repeat(64)),
+            eq(1),
+            metadata.capture(),
+            eq(NOW),
+            eq(NOW.plus(Duration.ofMinutes(5)))
+        );
+        assertThat(metadata.getValue())
+            .containsEntry(
+                "decisionPolicyVersion",
+                "push-score-decision-policy-v1"
+            )
+            .containsEntry(
+                "decisionPolicySnapshotVersion",
+                "push-score-decision-policy-snapshot-v1"
+            )
+            .containsKey("batchDecisionPolicyOutcome");
     }
 
     @Test
@@ -259,6 +287,34 @@ class PushExportProcessorTest {
                 1,
                 1,
                 "d".repeat(64)
+        );
+    }
+
+    private static ExportRunContext policyContext() {
+        String policyDigest = "e".repeat(64);
+        return new ExportRunContext(
+            PROJECT_ID,
+            RUN_ID,
+            "c".repeat(64),
+            "AVAILABLE",
+            InputSchemaSnapshot.v2(),
+            1,
+            1,
+            47,
+            "d".repeat(64),
+            "push-score-decision-policy-v1",
+            policyDigest,
+            new BatchDecisionProvenance(
+                "push-score-decision-policy-snapshot-v1",
+                policyDigest,
+                new BigDecimal("0.90"),
+                BigDecimal.ZERO,
+                Verdict.PASS,
+                false,
+                false,
+                false,
+                Verdict.PASS
+            )
         );
     }
 

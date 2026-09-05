@@ -71,7 +71,21 @@ public final class PushSemanticStageRuntimeCoordinator {
                 }
                 PushSemanticStageAttempt running =
                     stored.start(now);
-                return budgets.reserve(budgetCommand)
+                return Mono.defer(() -> budgets.reserve(budgetCommand))
+                    // Admission can fail before returning a decision (for
+                    // example a DB schema guard). Persist a terminal attempt
+                    // before propagating the error to the fail-closed receipt.
+                    // No model was invoked: do not invent usage or a permit.
+                    .onErrorResume(error -> attempts.markRunning(running)
+                        .flatMap(active -> attempts.finish(active.complete(
+                            AttemptStatus.FAILED,
+                            null,
+                            FailureReason.UNKNOWN_RUNTIME_FAILURE,
+                            0,
+                            0,
+                            now
+                        )))
+                        .then(Mono.error(error)))
                     .flatMap(reservation -> {
                         if (!reservation.accepted()) {
                             FailureReason reason = budgetFailure(
@@ -159,13 +173,25 @@ public final class PushSemanticStageRuntimeCoordinator {
     private static FailureReason budgetFailure(
         BudgetRejection rejection
     ) {
-        return rejection == BudgetRejection.WALL_TIME_EXHAUSTED
-            ? FailureReason.WALL_TIME_EXHAUSTED
-            : FailureReason.BUDGET_EXHAUSTED;
+        return switch (rejection) {
+            case EXECUTION_CANCELLED -> FailureReason.CANCELLED;
+            case WALL_TIME_EXHAUSTED -> FailureReason.WALL_TIME_EXHAUSTED;
+            case PROJECT_CALL_BUDGET_EXHAUSTED ->
+                FailureReason.PROJECT_CALL_BUDGET_EXHAUSTED;
+            case PROJECT_TOKEN_BUDGET_EXHAUSTED ->
+                FailureReason.PROJECT_TOKEN_BUDGET_EXHAUSTED;
+            default -> FailureReason.BUDGET_EXHAUSTED;
+        };
     }
 
     private void recordBudgetRejection(BudgetRejection rejection) {
         BudgetType type = switch (rejection) {
+            case PROJECT_BUDGET_NOT_CONFIGURED -> BudgetType.PROJECT_CONFIGURATION;
+            case PROJECT_CALL_BUDGET_EXHAUSTED -> BudgetType.PROJECT_CALLS;
+            case PROJECT_TOKEN_BUDGET_EXHAUSTED -> BudgetType.PROJECT_TOKENS;
+            case DIAGNOSTIC_CALL_BUDGET_EXHAUSTED -> BudgetType.DIAGNOSTIC_CALLS;
+            case DIAGNOSTIC_TOKEN_BUDGET_EXHAUSTED -> BudgetType.DIAGNOSTIC_TOKENS;
+            case EXECUTION_CANCELLED -> null;
             case WALL_TIME_EXHAUSTED -> BudgetType.WALL_TIME;
             case RUN_CALL_BUDGET_EXHAUSTED -> BudgetType.RUN_CALLS;
             case RUN_TOKEN_BUDGET_EXHAUSTED -> BudgetType.RUN_TOKENS;
@@ -175,7 +201,21 @@ public final class PushSemanticStageRuntimeCoordinator {
             case CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED -> BudgetType.CONFIGURABLE_EVALUATOR_CALLS;
             case CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED -> BudgetType.CONFIGURABLE_EVALUATOR_ADMISSION;
         };
-        metrics.recordSemanticBudgetExhaustion(type);
+        if (type != null) metrics.recordSemanticBudgetExhaustion(type);
+    }
+
+    /** Idempotently repairs confirmed exchange telemetry before terminal/replay completion. */
+    Mono<Void> recordConfirmedUsage(PushSemanticStageAttempt attempt, int inputTokens, int outputTokens) {
+        Objects.requireNonNull(attempt, "attempt");
+        if (attempt.status() != AttemptStatus.RUNNING) {
+            return Mono.error(new IllegalArgumentException("Usage settlement requires a running attempt"));
+        }
+        var usage = new SemanticBudgetLedgerPort.UsageTelemetry(attempt.attemptId(), inputTokens, outputTokens);
+        return budgets.recordUsage(usage)
+            .filter(stored -> stored.attemptId().equals(usage.attemptId())
+                && stored.inputTokens() == usage.inputTokens() && stored.outputTokens() == usage.outputTokens())
+            .switchIfEmpty(Mono.error(new IllegalStateException("Confirmed semantic usage settlement is unavailable")))
+            .then();
     }
 
     public Mono<PushSemanticStageAttempt> completeSuccess(
@@ -302,6 +342,9 @@ public final class PushSemanticStageRuntimeCoordinator {
      * Repairs a RUNNING attempt after process recovery when its durable stage
      * result is already present. The in-memory circuit permit belonged to the
      * previous process, so recovery persists only the durable terminal fact.
+     * Concurrent recovery replays the original completion time only when its
+     * immutable identity, output fingerprint and confirmed usage all match.
+     * A different terminal outcome is never rewritten as successful recovery.
      */
     public Mono<PushSemanticStageAttempt> recoverCompleted(
         PushSemanticStageAttempt interrupted,
@@ -326,25 +369,39 @@ public final class PushSemanticStageRuntimeCoordinator {
     ) {
         Objects.requireNonNull(interrupted, "interrupted");
         Objects.requireNonNull(outputFingerprint, "outputFingerprint");
-        PushSemanticStageAttempt terminal = interrupted.complete(
-            AttemptStatus.COMPLETED,
-            outputFingerprint,
-            null,
-            inputTokens,
-            outputTokens,
-            Objects.requireNonNull(now, "now")
-        );
-        return attempts.finish(terminal)
-            .doOnSuccess(stored -> metrics.recordSemanticStageAttempt(
-                metricTask(stored),
-                OperationStatus.SUCCESS
-            ));
+        Objects.requireNonNull(now, "now");
+        return currentRecoveryAttempt(interrupted).flatMap(current -> {
+            if (current.status().terminal()) {
+                return matchesCompletedRecovery(current, outputFingerprint, inputTokens, outputTokens)
+                    ? Mono.just(current)
+                    : Mono.error(new IllegalStateException("semantic completed recovery outcome mismatch"));
+            }
+            PushSemanticStageAttempt terminal = current.complete(
+                AttemptStatus.COMPLETED, outputFingerprint, null,
+                inputTokens, outputTokens, now);
+            return attempts.finish(terminal)
+                .doOnSuccess(stored -> metrics.recordSemanticStageAttempt(metricTask(stored), OperationStatus.SUCCESS))
+                .onErrorResume(error -> currentRecoveryAttempt(interrupted)
+                    .filter(stored -> matchesCompletedRecovery(stored, outputFingerprint, inputTokens, outputTokens))
+                    .switchIfEmpty(Mono.error(error)));
+        });
+    }
+
+    private static boolean matchesCompletedRecovery(
+        PushSemanticStageAttempt current, String outputFingerprint, int inputTokens, int outputTokens
+    ) {
+        return current.status() == AttemptStatus.COMPLETED
+            && outputFingerprint.equals(current.outputFingerprint())
+            && inputTokens == current.inputTokens()
+            && outputTokens == current.outputTokens();
     }
 
     /**
      * Terminalizes a RUNNING attempt whose owning process disappeared before
-     * a durable stage result was written. A later retry must never coexist
-     * with an indefinitely RUNNING predecessor.
+     * a durable stage result was written. Missing output is not proof of no
+     * upstream effect. This no-redrive safety correction preserves inference
+     * identity and confirmed usage, without authorizing a fresh attempt.
+     * Existing terminal outcomes remain immutable.
      */
     public Mono<PushSemanticStageAttempt> recoverInterrupted(
         PushSemanticStageAttempt interrupted,
@@ -360,19 +417,24 @@ public final class PushSemanticStageRuntimeCoordinator {
         Instant now
     ) {
         Objects.requireNonNull(interrupted, "interrupted");
-        PushSemanticStageAttempt terminal = interrupted.complete(
-            AttemptStatus.RETRYABLE_FAILURE,
-            null,
-            FailureReason.UNKNOWN_RUNTIME_FAILURE,
-            inputTokens,
-            outputTokens,
-            Objects.requireNonNull(now, "now")
-        );
-        return attempts.finish(terminal)
-            .doOnSuccess(stored -> metrics.recordSemanticStageAttempt(
-                metricTask(stored),
-                OperationStatus.RETRY
-            ));
+        Objects.requireNonNull(now, "now");
+        return currentRecoveryAttempt(interrupted).flatMap(current -> {
+            if (current.status().terminal()) return Mono.just(current);
+            PushSemanticStageAttempt terminal = current.complete(
+                AttemptStatus.FAILED, null, FailureReason.UNKNOWN_RUNTIME_FAILURE,
+                inputTokens, outputTokens, now);
+            return attempts.finish(terminal)
+                .doOnSuccess(stored -> metrics.recordSemanticStageAttempt(metricTask(stored), OperationStatus.FAILURE))
+                .onErrorResume(error -> currentRecoveryAttempt(interrupted)
+                    .filter(stored -> stored.status().terminal())
+                    .switchIfEmpty(Mono.error(error)));
+        });
+    }
+
+    private Mono<PushSemanticStageAttempt> currentRecoveryAttempt(PushSemanticStageAttempt expected) {
+        return attempts.find(expected.attemptId())
+            .filter(current -> current.sameImmutableIdentity(expected))
+            .switchIfEmpty(Mono.error(new IllegalStateException("semantic recovery attempt identity mismatch")));
     }
 
     private Mono<PushSemanticStageAttempt> finishAndClose(
@@ -406,6 +468,8 @@ public final class PushSemanticStageRuntimeCoordinator {
 
     private void recordBudgetExhaustion(FailureReason reason) {
         BudgetType type = switch (reason) {
+            case PROJECT_CALL_BUDGET_EXHAUSTED -> BudgetType.PROJECT_CALLS;
+            case PROJECT_TOKEN_BUDGET_EXHAUSTED -> BudgetType.PROJECT_TOKENS;
             case BUDGET_EXHAUSTED -> BudgetType.OTHER;
             case WALL_TIME_EXHAUSTED -> BudgetType.WALL_TIME;
             case CIRCUIT_OPEN -> BudgetType.CIRCUIT_OPEN;

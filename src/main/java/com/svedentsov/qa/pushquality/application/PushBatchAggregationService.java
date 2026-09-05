@@ -10,6 +10,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOut
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Service
@@ -59,14 +60,58 @@ public final class PushBatchAggregationService
                         + clustering.receipt()
                         .batchPartialFailureCount()
                 );
-                var decision = aggregator.aggregateBatch(
-                    new BatchInput(
-                        facts.rows(),
-                        partialFailures,
-                        facts.scoreFormula()
-                    ),
-                    facts.batchThreshold()
+                var input = new BatchInput(
+                    facts.rows(),
+                    partialFailures,
+                    facts.scoreFormula()
                 );
+                var profiled = facts.decisionPolicy() == null
+                    ? null
+                    : aggregator.aggregateBatchWithPolicy(
+                    input,
+                    facts.decisionPolicy()
+                );
+                var decision = profiled == null
+                    ? aggregator.aggregateBatch(
+                    input,
+                    facts.batchThreshold()
+                )
+                    : profiled.decision();
+                Map<String, Object> metadata = new LinkedHashMap<>();
+                metadata.put(
+                    "thresholdVersion",
+                    decision.thresholdVersion()
+                );
+                metadata.put(
+                    "hardGatePolicyVersion",
+                    decision.hardGatePolicyVersion()
+                );
+                metadata.put("blockedRows", decision.blockedRows());
+                metadata.put("reviewRows", decision.reviewRows());
+                metadata.put("warningRows", decision.warningRows());
+                metadata.put("passedRows", decision.passedRows());
+                metadata.put(
+                    "semanticClusteringStatus",
+                    clustering.receipt().status().name()
+                );
+                metadata.put(
+                    "semanticClusteringProfile",
+                    clustering.receipt().profileVersion() == null
+                        ? "NONE"
+                        : clustering.receipt().profileVersion()
+                );
+                metadata.put(
+                    "semanticClusteringReason",
+                    clustering.receipt().reasonCode() == null
+                        ? "NONE"
+                        : clustering.receipt().reasonCode()
+                );
+                if (profiled != null) {
+                    metadata.put(
+                        "decisionPolicyOutcome",
+                        profiled.provenance()
+                    );
+                }
                 return new StageOutcome(
                     decision.totalRows(),
                     decision.totalRows(),
@@ -77,57 +122,7 @@ public final class PushBatchAggregationService
                         : decision.totalScore().doubleValue(),
                     decision.verdict().name(),
                     "BATCH_AGGREGATED",
-                    Map.ofEntries(
-                        Map.entry(
-                            "thresholdVersion",
-                            decision.thresholdVersion()
-                        ),
-                        Map.entry(
-                            "hardGatePolicyVersion",
-                            decision
-                                .hardGatePolicyVersion()
-                        ),
-                        Map.entry(
-                            "blockedRows",
-                            decision.blockedRows()
-                        ),
-                        Map.entry(
-                            "reviewRows",
-                            decision.reviewRows()
-                        ),
-                        Map.entry(
-                            "warningRows",
-                            decision.warningRows()
-                        ),
-                        Map.entry(
-                            "passedRows",
-                            decision.passedRows()
-                        ),
-                        Map.entry(
-                            "semanticClusteringStatus",
-                            clustering.receipt()
-                                .status()
-                                .name()
-                        ),
-                        Map.entry(
-                            "semanticClusteringProfile",
-                            clustering.receipt()
-                                .profileVersion()
-                                == null
-                                ? "NONE"
-                                : clustering.receipt()
-                                .profileVersion()
-                        ),
-                        Map.entry(
-                            "semanticClusteringReason",
-                            clustering.receipt()
-                                .reasonCode()
-                                == null
-                                ? "NONE"
-                                : clustering.receipt()
-                                .reasonCode()
-                        )
-                    ),
+                    metadata,
                     decision.scoreSnapshot()
                 );
             })

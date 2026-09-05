@@ -27,6 +27,8 @@ vi.mock('../knowledge/components/editor', () => ({
     toolbarDensity,
     heightMode,
     stickyToolbar,
+    tableClassName,
+    enableTableCellResizing,
     visualSupplement,
     additionalNodes,
     additionalMarkdownTransformers,
@@ -37,6 +39,8 @@ vi.mock('../knowledge/components/editor', () => ({
     toolbarDensity?: string;
     heightMode?: string;
     stickyToolbar?: boolean;
+    tableClassName?: string;
+    enableTableCellResizing?: boolean;
     visualSupplement?: React.ReactNode;
     additionalNodes?: unknown[];
     additionalMarkdownTransformers?: unknown[];
@@ -45,6 +49,8 @@ vi.mock('../knowledge/components/editor', () => ({
         data-knowledge-editor="true"
         data-knowledge-editor-height={heightMode}
         data-knowledge-editor-sticky-toolbar={stickyToolbar || undefined}
+        data-knowledge-editor-table-class={tableClassName}
+        data-knowledge-editor-table-resizing={String(enableTableCellResizing)}
         data-additional-node-count={additionalNodes?.length}
         data-additional-transformer-count={additionalMarkdownTransformers?.length}
       >
@@ -62,6 +68,43 @@ vi.mock('../knowledge/components/editor', () => ({
 }));
 
 describe('PushEvaluatorInstructionEditor', () => {
+  it('does not remount the editor when delayed parent updates echo local typing', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <PushEvaluatorInstructionEditor
+        value="Начало"
+        onChange={onChange}
+      />,
+    );
+    const initialEditor = screen.getByLabelText('Инструкция Markdown');
+
+    fireEvent.change(initialEditor, { target: { value: 'Начало A' } });
+    fireEvent.change(initialEditor, { target: { value: 'Начало AB' } });
+    expect(onChange).toHaveBeenNthCalledWith(1, 'Начало A');
+    expect(onChange).toHaveBeenNthCalledWith(2, 'Начало AB');
+
+    rerender(
+      <PushEvaluatorInstructionEditor
+        value="Начало A"
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Инструкция Markdown')).toBe(initialEditor);
+      expect((initialEditor as HTMLTextAreaElement).value).toBe('Начало AB');
+    });
+
+    rerender(
+      <PushEvaluatorInstructionEditor
+        value="Начало AB"
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Инструкция Markdown')).toBe(initialEditor);
+    });
+  });
+
   it('inserts a reference at the current Markdown caret and restores focus', async () => {
     const onChange = vi.fn();
     render(
@@ -99,6 +142,12 @@ describe('PushEvaluatorInstructionEditor', () => {
       .toBeTruthy();
     expect(document.querySelector('[data-knowledge-editor-sticky-toolbar="true"]'))
       .toBeTruthy();
+    expect(document.querySelector(
+      '[data-knowledge-editor-table-class="data-table-document"]',
+    )).toBeTruthy();
+    expect(document.querySelector(
+      '[data-knowledge-editor-table-resizing="false"]',
+    )).toBeTruthy();
     expect(document.querySelector('[data-additional-node-count="1"]')).toBeTruthy();
     expect(document.querySelector('[data-additional-transformer-count="1"]'))
       .toBeTruthy();
@@ -183,14 +232,80 @@ describe('PushEvaluatorInstructionEditor', () => {
       'Текст, который настроен на странице справочника.',
     )).toBeTruthy();
     const table = within(attachment).getByRole('table');
+    expect(table.parentElement?.classList.contains('data-table-frame')).toBe(false);
+    expect(table.parentElement?.classList.contains('data-table-frame-contained'))
+      .toBe(false);
     expect(within(table).getByRole('columnheader', { name: 'Значение' })).toBeTruthy();
     expect(within(table).getByRole('columnheader', { name: 'Замена' })).toBeTruthy();
     expect(within(table).getByRole('columnheader', { name: 'Комментарий' })).toBeTruthy();
     expect(within(table).getByText('Термин 1')).toBeTruthy();
     expect(within(table).queryByText('Термин 2')).toBeNull();
-    expect(within(table).getByText(
+    expect(within(table).getByRole('button', {
+      name: 'Показать все 7 записей справочника «Редакторский словарь команды»',
+    }).textContent).toBe(
       'Показано 1 из 7 подходящих записей; таблица неполная',
-    )).toBeTruthy();
+    );
+  });
+
+  it('expands only the selected dictionary attachment', async () => {
+    render(
+      <>
+        <PushEvaluatorReferenceAttachment
+          referenceType="EDITORIAL_LEXICON"
+          preview={{
+            type: 'EDITORIAL_LEXICON',
+            displayName: 'Редакционный словарь',
+            description: 'Редакционные замены.',
+            version: 5,
+            status: 'PUBLISHED',
+            entries: Array.from({ length: 3 }, (_, index) => ({
+              entryId: `lexicon-${index + 1}`,
+              term: `Термин ${index + 1}`,
+              value: `Замена ${index + 1}`,
+              note: `Пояснение ${index + 1}`,
+            })),
+          }}
+        />
+        <PushEvaluatorReferenceAttachment
+          referenceType="EXCEPTIONS"
+          preview={{
+            type: 'EXCEPTIONS',
+            displayName: 'Исключения',
+            description: 'Условия исключения.',
+            version: 2,
+            status: 'PUBLISHED',
+            entries: Array.from({ length: 2 }, (_, index) => ({
+              entryId: `exception-${index + 1}`,
+              term: `Исключение ${index + 1}`,
+              value: null,
+              note: `Условие ${index + 1}`,
+            })),
+          }}
+        />
+      </>,
+    );
+
+    const lexicon = screen.getByRole('region', {
+      name: 'Справочник «Редакционный словарь», только чтение',
+    });
+    const exceptions = screen.getByRole('region', {
+      name: 'Справочник «Исключения», только чтение',
+    });
+
+    fireEvent.click(within(lexicon).getByRole('button', {
+      name: 'Показать все 3 записи справочника «Редакционный словарь»',
+    }));
+
+    await waitFor(() => {
+      expect(within(lexicon).getByText('Термин 3')).toBeTruthy();
+    });
+    expect(within(lexicon).getByRole('button', {
+      name: 'Свернуть справочник «Редакционный словарь» до одной записи',
+    }).textContent).toBe('Показаны все 3 записи; свернуть');
+    expect(within(exceptions).queryByText('Исключение 2')).toBeNull();
+    expect(within(exceptions).getByRole('button', {
+      name: 'Показать все 2 записи справочника «Исключения»',
+    })).toBeTruthy();
   });
 
   it('keeps empty dictionary columns and uses a human entry count', () => {

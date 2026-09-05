@@ -51,7 +51,7 @@ import java.util.stream.Collectors;
 @Component
 public final class PushSemanticEvidenceCanonicalizer {
 
-    public static final String VERSION = "push-semantic-evidence-canonicalizer-v16";
+    public static final String VERSION = "push-semantic-evidence-canonicalizer-v17";
 
     private static final int MIN_FULL_FIELD_NEAR_MATCH_CODE_POINTS = 24;
     private static final int MIN_SHARED_WORD_STEM_CODE_POINTS = 4;
@@ -246,6 +246,18 @@ public final class PushSemanticEvidenceCanonicalizer {
             false
         ) >= 0) {
             return evidence;
+        }
+        if (exactOccurrenceCount(normalizedSource, quote, 2) == 1) {
+            // The quote and field are already byte-exact and identify one
+            // unique source fragment. A provider can still number that sole
+            // fragment as occurrence 2 by counting the same word in another
+            // field. Repair only this unambiguous coordinate; zero or
+            // multiple same-field matches remain fail-closed below.
+            return new EvaluatorScoreEvidence(
+                evidence.field(),
+                quote,
+                1
+            );
         }
         if (exactOccurrenceCount(
             normalizedSource,

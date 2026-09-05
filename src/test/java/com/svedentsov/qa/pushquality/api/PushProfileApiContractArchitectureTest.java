@@ -54,6 +54,9 @@ class PushProfileApiContractArchitectureTest {
                         "/api/v1/projects/{projectId}"
                                 + "/push-evaluation-profile-families/"
                                 + "{familyId}/versions/{version}/drafts",
+                        "/api/v1/projects/{projectId}"
+                                + "/push-evaluation-profile-families/"
+                                + "{familyId}/drafts",
                          "/api/v1/projects/{projectId}"
                                  + "/push-evaluation-profile-drafts/"
                                  + "{draftId}/publish",
@@ -65,9 +68,10 @@ class PushProfileApiContractArchitectureTest {
         assertThat(operationIds)
                 .contains(
                         "getPushEvaluationProfileV1Catalog",
-                        "getPushEvaluationProfileV1Capabilities",
+                         "getPushEvaluationProfileV1Capabilities",
                          "createRecommendedPushProfileV1Draft",
                          "createPushProfileV1VersionDraft",
+                         "reopenPushProfileV1AbandonedDraft",
                          "publishPushProfileV1Draft",
                          "publishExactSuccessorAndMakeDefaultPushProfileV1Draft"
                  )
@@ -160,7 +164,6 @@ class PushProfileApiContractArchitectureTest {
         assertThat(form.getRequired()).contains(
                 "schemaVersion",
                 "name",
-                "allowances",
                 "evaluatorBindings"
         );
         assertThat(form.getProperties()).doesNotContainKeys(
@@ -311,6 +314,57 @@ class PushProfileApiContractArchitectureTest {
                 "CreatePushEvaluatorDefinitionRequestV1",
                 "UpdatePushEvaluatorDefinitionRequestV1"
         );
+    }
+
+    @Test
+    void projectDefinitionProjectionReusesExactGlobalReadContractsOnly() {
+        OpenAPI openApi = parsedV1();
+        String base = "/api/v1/projects/{projectId}/push-evaluators/"
+                + "{evaluatorCode}/definition";
+        var definition = openApi.getPaths().get(base);
+        var version = openApi.getPaths().get(base + "/versions/{versionId}");
+
+        assertThat(definition.readOperations()).hasSize(1);
+        assertThat(version.readOperations()).hasSize(1);
+        assertThat(definition.getGet().getOperationId())
+                .isEqualTo("getPushEvaluatorDefinition");
+        assertThat(version.getGet().getOperationId())
+                .isEqualTo("getPushEvaluatorDefinitionVersion");
+        assertThat(definition.getGet().getResponses().get("200")
+                .getContent().get("application/json").getSchema().get$ref())
+                .endsWith("/PushGlobalEvaluatorDetailV1");
+        assertThat(version.getGet().getResponses().get("200")
+                .getContent().get("application/json").getSchema().get$ref())
+                .endsWith("/PushGlobalEvaluatorVersionV1");
+        assertThat(version.getGet().getDescription())
+                .contains("PUSH_QUALITY_PROFILE_READ", "no latest fallback");
+        assertThat(version.getGet().getResponses().get("200").getHeaders())
+                .containsKeys("Cache-Control", "ETag");
+    }
+
+    @Test
+    void executionResultsContractHasNoTraceProviderOracleOrRawJsonEscapeHatch() {
+        OpenAPI openApi = parsedV1();
+        String path = "/api/v1/projects/{projectId}/push-evaluators/"
+                + "{evaluatorCode}/executions/{runId}/results";
+        var operation = openApi.getPaths().get(path).getGet();
+        assertThat(operation.getOperationId()).isEqualTo("getPushEvaluatorExecutionResults");
+        assertThat(operation.getDescription()).contains("PUSH_QUALITY_PROFILE_READ");
+        var schemas = openApi.getComponents().getSchemas();
+        assertThat(schemas.get("PushEvaluatorExecutionResultsV1").getProperties())
+                .containsOnlyKeys("contractVersion", "execution", "rows", "attemptLineage");
+        assertThat(schemas.get("PushEvaluatorExecutionResultsSummaryV1").getProperties())
+                .doesNotContainKeys("usageAttribution", "provider", "model");
+        assertThat(schemas.get("PushEvaluatorExecutionResultRowV1").getProperties())
+                .doesNotContainKeys("inputValues", "llmExchanges", "protectedOracle");
+        assertThat(schemas.get("PushEvaluatorExecutionResultEnvelopeV1").getAdditionalProperties())
+                .isEqualTo(false);
+        assertThat(schemas.get("PushEvaluatorExecutionResultEnvelopeV1").getProperties())
+                .doesNotContainKeys("protectedOracle", "providerPayload", "chainOfThought", "llmRequestText");
+        assertThat(schemas.get("PushEvaluatorExecutionResultFindingV1").getProperties())
+                .containsOnlyKeys("findingId", "severity", "verificationStatus");
+        assertThat(schemas.get("PushEvaluatorExecutionAttemptMemberV1").getProperties())
+                .containsOnlyKeys("evaluatorVersionId");
     }
 
     @Test
@@ -495,6 +549,31 @@ class PushProfileApiContractArchitectureTest {
                 .getFormat()).isEqualTo("date-time");
     }
 
+    @Test
+    void evaluatorExampleEvidenceCardinalityMatchesRuntimeContract() {
+        Schema<?> example = parsedV1().getComponents().getSchemas()
+                .get("PushGlobalEvaluatorExampleV1");
+        Schema<?> expectedEvidence = (Schema<?>) example.getProperties()
+                .get("expectedEvidence");
+        Schema<?> content = parsedV1().getComponents().getSchemas()
+                .get("PushGlobalEvaluatorContentV1");
+        Schema<?> examples = (Schema<?>) content.getProperties()
+                .get("examples");
+        Schema<?> evidence = parsedV1().getComponents().getSchemas()
+                .get("PushGlobalEvaluatorEvidenceV1");
+        Schema<?> field = (Schema<?>) evidence.getProperties().get("field");
+
+        assertThat(expectedEvidence.getMaxItems()).isEqualTo(4);
+        assertThat(examples.getMaxItems()).isEqualTo(16);
+        assertThat(field.getEnum()).extracting(Object::toString)
+            .containsExactly(
+            "title",
+            "description",
+            "insight_title",
+            "insight_description"
+        );
+    }
+
     private static OpenAPI parsedV1() {
         OpenAPI openApi = new OpenAPIV3Parser().read(AUDIT_CONTRACT.toString());
         assertThat(openApi).isNotNull();
@@ -566,6 +645,7 @@ class PushProfileApiContractArchitectureTest {
         return List.of(
                 PushEvaluatorCatalogController.class,
                 PushEvaluatorExecutionHistoryController.class,
+                PushEvaluatorExecutionContractController.class,
                 PushGlobalEvaluatorController.class
         );
     }

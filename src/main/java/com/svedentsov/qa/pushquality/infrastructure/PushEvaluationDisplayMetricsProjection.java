@@ -7,9 +7,6 @@ import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticC
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
-
 /**
  * Builds the canonical display-metrics projection for every persistence path.
  */
@@ -47,8 +44,20 @@ final class PushEvaluationDisplayMetricsProjection {
             "scoreDefinitionVersion",
             evaluation.decision().softScore().definitionVersion()
         );
-        display.put("thresholdVersion", THRESHOLD_VERSION);
-        display.put("hardGatePolicyVersion", HARD_GATE_POLICY_VERSION);
+        display.put(
+            "thresholdVersion",
+            evaluation.decision().thresholdVersion()
+        );
+        display.put(
+            "hardGatePolicyVersion",
+            evaluation.decision().hardGatePolicyVersion()
+        );
+        if (evaluation.decision().decisionPolicyOutcome() != null) {
+            display.put(
+                "decisionPolicyOutcome",
+                evaluation.decision().decisionPolicyOutcome()
+            );
+        }
         display.put(
             "dimensions",
             evaluation.decision().softScore().dimensions()

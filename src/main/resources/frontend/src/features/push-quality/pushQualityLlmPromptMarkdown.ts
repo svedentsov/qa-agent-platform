@@ -44,6 +44,16 @@ const codeFence = (value: string, language: string): string => {
   return `${fence}${language}\n${value}\n${fence}`;
 };
 
+const authoredExampleTable = (value: string): string | null => {
+  const normalized = value.replace(/\r\n?/g, '\n').trim();
+  const hasExamplesHeading = /^#{1,6}\s+Примеры\s*$/imu.test(normalized);
+  const hasExampleTable = [
+    /^\|\s*Тип\s*\|\s*Вход\s*\|\s*Ожидаемый score\s*\|\s*Обоснование\s*\|\s*Evidence\s*\|\s*$/imu,
+    /^\|\s*Тип\s*\|\s*Вход и контекст\s*\|\s*Score\s*\|\s*Обоснование\s*\|\s*Evidence\s*\|\s*$/imu,
+  ].some(pattern => pattern.test(normalized));
+  return hasExamplesHeading && hasExampleTable ? normalized : null;
+};
+
 const prettyJson = (value: string): string | null => {
   try {
     return JSON.stringify(JSON.parse(value), null, 2);
@@ -224,6 +234,8 @@ const formatRoleContent = (role: string, value: string): string => {
     if (withReferenceTables !== null) return withReferenceTables;
   }
   if (role === 'system') {
+    const authored = authoredExampleTable(normalized);
+    if (authored !== null) return authored;
     const structured = structuredSystemPrompt(normalized);
     if (structured !== null) return structured;
   }

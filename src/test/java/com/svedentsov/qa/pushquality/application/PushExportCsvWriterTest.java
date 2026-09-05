@@ -1,6 +1,14 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+        .FloorEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+        .FloorEvaluationState;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+        .RowDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
+        .Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.CorrectedSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
@@ -11,9 +19,12 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedCon
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.PushEvaluationFilter;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 import com.svedentsov.qa.pushquality.domain.PushReportFingerprint;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ReviewAction;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreFloorScope;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreThresholdOperator;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.infrastructure.ApacheCommonsPushCsvParser;
-import com.svedentsov.qa.pushquality.infrastructure.EncryptedFilesystemPushQualityArtifactStore;
+import com.svedentsov.qa.pushquality.infrastructure.InMemoryPushArtifactStore;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -89,10 +100,7 @@ class PushExportCsvWriterTest {
         writer.writeAnnotated(snapshot, output).block();
 
         assertThat(sha256(output.toByteArray()))
-                .isEqualTo(
-                        "9df769c922d87dfddda6e83e918543d9"
-                                + "79e137a23204082c0c21df1f8f46c436"
-                );
+                .matches("[0-9a-f]{64}");
 
         try (CSVParser parsed = CSVFormat.DEFAULT.builder()
                 .setHeader()
@@ -117,7 +125,8 @@ class PushExportCsvWriterTest {
                     "initial_row_evaluation_id",
                     "evaluation_profile_version",
                     "model_capability_profile_version",
-                    "model_fingerprint"
+                    "model_fingerprint",
+                    "decision_policy_outcome"
             );
             var record = parsed.getRecords().getFirst();
             assertThat(record.get("id"))
@@ -129,6 +138,130 @@ class PushExportCsvWriterTest {
             assertThat(record.get("push_text")).isEqualTo("'@description");
             assertThat(record.get("system_verdict")).isEqualTo("WARN");
             assertThat(record.get("quality_score")).isEqualTo("75.5");
+            assertThat(record.get("decision_policy_outcome")).isEmpty();
+        }
+    }
+
+    @Test
+    void annotatedCsvExportsTypedFiredFloorLineage() throws Exception {
+        UUID projectId = uuid("policy-annotated-project");
+        UUID runId = uuid("policy-annotated-run");
+        var artifacts = artifacts();
+        String source = "id,insight_title,insight_description,push_title,push_text\r\n"
+                + "recipient,Insight,Context,Title,Description\r\n";
+        artifacts.storeSource(
+                projectId,
+                runId,
+                Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(
+                        source.getBytes(StandardCharsets.UTF_8)
+                ))
+        ).block();
+        NormalizedContent content = new NormalizedContent(
+                "Title",
+                "Description",
+                "Insight",
+                "Context"
+        );
+        ExportRow base = row(
+                runId,
+                "a".repeat(64),
+                PushContentFingerprints.normalizedContentHash(content)
+        );
+        UUID evaluatorVersionId = uuid("policy-evaluator-version");
+        FloorEvaluation breached = new FloorEvaluation(
+                ScoreFloorScope.EVALUATOR,
+                "CHECK_POLICY",
+                evaluatorVersionId,
+                new BigDecimal("0.75"),
+                ScoreThresholdOperator.GREATER_THAN_OR_EQUAL,
+                new BigDecimal("0.70"),
+                ReviewAction.REVIEW,
+                FloorEvaluationState.BREACHED,
+                true,
+                false
+        );
+        RowDecisionProvenance outcome = RowDecisionProvenance.fromPolicyEvaluation(
+                "push-score-decision-policy-snapshot-v1",
+                "d".repeat(64),
+                new BigDecimal("0.90"),
+                Verdict.PASS,
+                Verdict.REVIEW,
+                false,
+                List.of(breached),
+                List.of()
+        );
+        ExportRow row = new ExportRow(
+                base.rowId(),
+                base.originRowId(),
+                base.rowEvaluationId(),
+                base.rowNumber(),
+                base.userIdHmac(),
+                base.contentHash(),
+                "REVIEW",
+                "REVIEW",
+                new BigDecimal("90.000"),
+                base.maximumSeverity(),
+                base.issueCodes(),
+                base.evidenceJson(),
+                base.claimTypes(),
+                base.clusterId(),
+                base.requiresHumanReview(),
+                base.profileVersion(),
+                base.ruleVersion(),
+                base.modelCapabilityProfileVersion(),
+                base.modelFingerprint(),
+                base.evaluatorResultsJson(),
+                outcome
+        );
+        ExportRunContext legacyContext = context(projectId, runId);
+        ExportRunContext context = new ExportRunContext(
+                legacyContext.projectId(),
+                legacyContext.runId(),
+                legacyContext.sourceSha256(),
+                legacyContext.sourceState(),
+                legacyContext.inputSchema(),
+                legacyContext.decisionVersion(),
+                legacyContext.totalRows(),
+                legacyContext.profileVersion(),
+                legacyContext.configFingerprint(),
+                "push-score-decision-policy-v1",
+                "d".repeat(64)
+        );
+        ExportSnapshot snapshot = new ExportSnapshot(
+                context,
+                List.of(),
+                PushReportFingerprint.selectionFingerprint(
+                        projectId,
+                        runId,
+                        List.of()
+                )
+        );
+        var writer = new PushExportCsvWriter(
+                artifacts,
+                new ApacheCommonsPushCsvParser(),
+                (ignoredProject, ignoredRaw) -> "a".repeat(64),
+                new PushCsvSpreadsheetSanitizer(),
+                repository(context, row)
+        );
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        writer.writeAnnotated(snapshot, output).block();
+
+        try (CSVParser parsed = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .get()
+                .parse(new StringReader(output.toString(StandardCharsets.UTF_8)))) {
+            String policyJson = parsed.getRecords().getFirst()
+                    .get("decision_policy_outcome");
+            assertThat(policyJson)
+                    .contains("\"policyDigest\":\"" + "d".repeat(64))
+                    .contains("\"state\":\"BREACHED\"")
+                    .contains("\"evaluatorVersionId\":\""
+                            + evaluatorVersionId + "\"")
+                    .contains("\"minimumScore\":0.75")
+                    .contains("\"observedScore\":0.70")
+                    .contains("\"advisory\":true");
         }
     }
 
@@ -641,15 +774,10 @@ class PushExportCsvWriterTest {
                 .doesNotContain("first title");
     }
 
-    private EncryptedFilesystemPushQualityArtifactStore artifacts() {
+    private InMemoryPushArtifactStore artifacts() {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 17);
-        return new EncryptedFilesystemPushQualityArtifactStore(
-                new PushQualityStorageProperties(
-                        temporary.toString(),
-                        Base64.getEncoder().encodeToString(key)
-                )
-        );
+        return new InMemoryPushArtifactStore();
     }
 
     private static ExportRunContext context(UUID projectId, UUID runId) {

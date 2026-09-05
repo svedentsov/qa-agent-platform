@@ -227,6 +227,10 @@ class PushConfigurableEvaluatorArchitectureTest {
     @Test
     void projectReferencesDoNotImplicitlySuppressEvaluatorCalls()
         throws IOException {
+        String inputResolver = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushEvaluatorInputResolver.java"
+        ));
         String bindingConfiguration = read(Path.of(
             "src/main/java/com/svedentsov/qa/pushquality/application/"
                 + "PushGlobalEvaluatorBindingConfiguration.java"
@@ -246,10 +250,59 @@ class PushConfigurableEvaluatorArchitectureTest {
                 "referenceConditions"
             );
         assertThat(selector).contains(
-            "requiredReferenceUnavailable",
+            "PushEvaluatorInputResolver.resolve(",
+            "resolved.applicability()"
+        );
+        // Required availability and explicit ALL applicability moved into the
+        // shared resolver. A lexical reference match must not become implicit.
+        assertThat(inputResolver).contains(
+            "requiredUnavailable |= input.required() && !available",
             "case PRESENT -> true",
-            ".applicabilityMatchPresent(",
-            ".allMatch(condition -> matches("
+            "references.applicabilityMatchPresent(",
+            "configuration.applicabilityPolicy().conditions()",
+            "conditions.stream().allMatch(condition -> Boolean.TRUE.equals(condition.matched()))"
+        );
+    }
+
+    @Test
+    void retiredCampaignContextChecksRemainAlwaysCalledLlmEvaluators()
+        throws IOException {
+        String runtimePolicy = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushEvaluatorRuntimePolicy.java"
+        ));
+        String evaluatorService = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushGlobalEvaluatorService.java"
+        ));
+        String bindingConfiguration = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushGlobalEvaluatorBindingConfiguration.java"
+        ));
+
+        assertThat(runtimePolicy).contains(
+            "TOV_AUDIENCE_ASSUMPTION_GROUNDING",
+            "TOV_DARKSTORE_TERMINOLOGY",
+            "TOV_POSITIONING_CLAIM",
+            "TOV_PRODUCT_PROPERTY_GROUNDING",
+            "TOV_PRODUCT_SCENARIO_FIT",
+            "TOV_SITUATIONAL_FACT_GROUNDING",
+            "runtime.mechanism() != ExecutionMechanism.LLM",
+            "InputSource.CAMPAIGN_CONTEXT",
+            "runtime.applicabilityPolicy() != null",
+            "InputSource.TITLE",
+            "InputSource.DESCRIPTION",
+            "PUSH_EVALUATOR_LLM_EXECUTION_REQUIRED",
+            "PUSH_EVALUATOR_CAMPAIGN_CONTEXT_RETIRED",
+            "PUSH_EVALUATOR_PRE_LLM_APPLICABILITY_RETIRED",
+            "PUSH_EVALUATOR_TEXT_INPUTS_REQUIRED"
+        );
+        assertThat(evaluatorService).containsSubsequence(
+            "PushEvaluatorRuntimePolicy.requirePublishable(",
+            "PushEvaluatorRuntimePolicy.requirePublishable("
+        );
+        assertThat(bindingConfiguration).contains(
+            "PushEvaluatorRuntimePolicy.requirePublishable("
         );
     }
 
@@ -287,12 +340,16 @@ class PushConfigurableEvaluatorArchitectureTest {
         });
 
         String profileWorkspace = read(Path.of(
-            "src/main/resources/frontend/src/features/push-quality/"
-                + "PushProfileWorkspace.tsx"
+            "src/main/resources/frontend/src/features/push-quality/profile/"
+                + "PushProfileDraftEditor.tsx"
         ));
         String libraryWorkspace = read(Path.of(
             "src/main/resources/frontend/src/features/push-quality/"
                 + "PushEvaluatorLibraryWorkspace.tsx"
+        ));
+        String libraryCatalog = read(Path.of(
+            "src/main/resources/frontend/src/features/push-quality/"
+                + "usePushEvaluatorCatalog.ts"
         ));
         assertThat(profileWorkspace).contains(
                 "listPushEvaluators(projectId",
@@ -302,9 +359,9 @@ class PushConfigurableEvaluatorArchitectureTest {
             )
             .doesNotContain("const CHECK_TYPES", "TOV_");
         assertThat(libraryWorkspace).contains(
-                "listGlobalPushEvaluators",
-                "catalog.data?.evaluators",
-                "PushEvaluatorDetailsDrawer"
+                "usePushEvaluatorCatalog({ canManageGlobalCatalog })",
+                "<PushEvaluatorCatalogTable",
+                "<PushEvaluatorDetailsDrawer"
             )
             .doesNotContain(
                 "const TOV",
@@ -312,6 +369,26 @@ class PushConfigurableEvaluatorArchitectureTest {
                 "listPushEvaluatorPromptVersions",
                 "sourceTemplateVersionId"
             );
+        assertThat(libraryCatalog).contains(
+                "pushEvaluatorCatalogQuery(",
+                "catalog.data?.evaluators ?? []",
+                "projectPushEvaluatorCatalog("
+            )
+            .doesNotContain(
+                "const TOV",
+                "TOV_",
+                "listPushEvaluatorPromptVersions",
+                "sourceTemplateVersionId"
+            );
+        String catalogQuery = read(Path.of(
+            "src/main/resources/frontend/src/features/push-quality/pushEvaluatorCatalogQuery.ts"
+        ));
+        assertThat(catalogQuery).contains(
+            "canManage ? listGlobalPushEvaluators()",
+            "listProjectPushEvaluatorDefinitions(projectId)",
+            "user?.authorizationStamp",
+            "canManage ? 'admin' : 'project'"
+        );
     }
 
     @Test
@@ -340,15 +417,26 @@ class PushConfigurableEvaluatorArchitectureTest {
         String lazyPages = read(Path.of(
             "src/main/resources/frontend/src/routing/lazyPages.ts"
         ));
+        String routeManifest = read(frontend.resolve(
+            "pushQualityRouteManifest.ts"
+        ));
         String profilePage = read(frontend.resolve(
             "PushProfileBuilderPage.tsx"
         ));
         assertThat(main).contains(
-            "path: '/ai-agent-testing/push-quality/profiles', "
-                + "PageComponent: PushProfileBuilderPage"
-        );
+            "path: '/ai-agent-testing/push-quality', "
+                + "PageComponent: PushQualityFeaturePage"
+        ).doesNotContain("path: '/ai-agent-testing/push-quality/profiles'");
         assertThat(lazyPages).contains(
+            "import('../features/push-quality/PushQualityFeature')"
+        ).doesNotContain(
             "import('../features/push-quality/PushProfileBuilderPage')"
+        );
+        assertThat(routeManifest).contains(
+            "import('./PushProfileBuilderPage')"
+        ).containsPattern(
+            "(?s)\\bid\\s*:\\s*['\"]profiles['\"]\\s*,\\s*"
+                + "path\\s*:\\s*`\\$\\{root}/profiles`"
         );
         assertThat(profilePage)
             .contains(
@@ -506,6 +594,9 @@ class PushConfigurableEvaluatorArchitectureTest {
             "src/main/java/com/svedentsov/qa/pushquality/agent/"
                 + "PushMessageSemanticEvaluatorAgent.java"
         ));
+        String agentExecution = read(application.resolve(
+            "PushSemanticAgentExecutionService.java"
+        ));
         String rubricRegistry = read(application.resolve(
             "PushSemanticRubricRegistry.java"
         ));
@@ -551,7 +642,7 @@ class PushConfigurableEvaluatorArchitectureTest {
         assertThat(promptEnvelope)
             .contains(
                 "ProfileTaskInstruction requiredInstruction",
-                "requiredInstruction.rawInstruction()",
+                "instruction.rawInstruction()",
                 "requiredInstruction.versionBinding()"
             )
             .doesNotContain(
@@ -570,10 +661,14 @@ class PushConfigurableEvaluatorArchitectureTest {
         assertThat(stageAttemptExecutor)
             .contains("PushConfigurableEvaluatorExecutionContext.validAccess")
             .doesNotContain("PushRowSemanticInitialEvaluationService");
-        assertThat(runtimeAgent)
+        assertThat(runtimeAgent).contains(
+            "this.execution = Objects.requireNonNull(execution, \"execution\")",
+            ".flatMap(authority -> execution.execute("
+        );
+        assertThat(agentExecution)
             .contains(
                 "Exact stored evaluator prompt is unavailable",
-                "profilePrompts != null",
+                "this.profilePrompts = Objects.requireNonNull(",
                 "profileInstruction.versionBinding()"
             )
             .doesNotContain(

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -378,6 +379,94 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
     }
 
     @Test
+    void punctuationSpacingCountsEveryEligibleBoundaryAsOneUnit() {
+        ConfigurableEvaluatorScoreOutput output = engine.evaluate(input(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Начало,слово; слово:текст. конец! финал?фраза",
+            "Описание"
+        ));
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0.5");
+            assertThat(result.evidence()).extracting(
+                com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.EvaluatorScoreEvidence::quote
+            ).anyMatch(value -> value.startsWith(","));
+        });
+    }
+
+    @Test
+    void punctuationSpacingPropertyRequiresAnOrdinarySpaceForEachSupportedMark() {
+        for (String punctuation : List.of(",", ";", ":", ".", "!", "?")) {
+            assertScore(
+                DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+                Map.of(),
+                "Начало" + punctuation + " следующее",
+                "Описание",
+                "1"
+            );
+            assertScore(
+                DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+                Map.of(),
+                "Начало" + punctuation + "следующее",
+                "Описание",
+                "0"
+            );
+        }
+    }
+
+    @Test
+    void punctuationSpacingDoesNotTreatProtectedSyntaxAsAUnit() {
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Цена 2.5 и время 08:30",
+            "Ссылка https://example.com/a?b=1. И т. д... 🥐",
+            "1"
+        );
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Слово,🥐",
+            "Онлайн-магазин",
+            "1"
+        );
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Слово, — следующее",
+            "Онлайн-магазин",
+            "1"
+        );
+    }
+
+    @Test
+    void punctuationSpacingRequiresTheOrdinarySpaceCharacter() {
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Слово, следующее",
+            "Описание",
+            "1"
+        );
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Слово,\u00A0следующее",
+            "Описание",
+            "0"
+        );
+        assertScore(
+            DeterministicEvaluatorAlgorithm.PUNCTUATION_SPACING_FRACTION,
+            Map.of(),
+            "Слово,\tследующее",
+            "Описание",
+            "0"
+        );
+    }
+
+    @Test
     void productPercentagesAreNotDiscountsOrStandaloneSmallNumbers() {
         assertScore(
             DeterministicEvaluatorAlgorithm.DISCOUNT_TITLE_FRACTION,
@@ -643,6 +732,99 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
         });
     }
 
+    @Test
+    void explainsTheExactDictionaryOperationInAReplacementResult() {
+        ConfigurableEvaluatorTaskInput input = input(
+            DeterministicEvaluatorAlgorithm.REFERENCE_REPLACEMENT_FRACTION,
+            Map.of(),
+            "А если просто посмотреть?",
+            "Загляните в каталог — вдруг найдётся подходящее",
+            List.of(new DictionaryEntry(
+                UUID.fromString("e1300000-0000-4000-8000-000000000106"),
+                "каталог",
+                "приложение",
+                "Контекстная редакционная замена."
+            ))
+        );
+
+        ConfigurableEvaluatorScoreOutput output = engine.evaluate(input);
+
+        assertThat(output.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0");
+            assertThat(result.reason()).isEqualTo(
+                "В описании пуша найдено «каталог». "
+                    + "Правило справочника: требуется замена на "
+                    + "«приложение». Словарные формы: соответствует 0 из 1; "
+                    + "оценка 0."
+            );
+            assertThat(result.evidence()).singleElement().satisfies(evidence -> {
+                assertThat(evidence.field()).isEqualTo(
+                    com.svedentsov.qa.pushquality.domain
+                        .PushSemanticOutputContracts.SemanticContentField
+                        .DESCRIPTION
+                );
+                assertThat(evidence.quote()).isEqualTo("каталог");
+            });
+        });
+    }
+
+    @Test
+    void calculatesOnlyFromEntriesSelectedByTheEvaluatorBinding() {
+        UUID yoEntryId = UUID.fromString(
+            "e1300000-0000-4000-8000-000000000103"
+        );
+        UUID unrelatedEntryId = UUID.fromString(
+            "e1300000-0000-4000-8000-000000000106"
+        );
+        List<DictionaryEntry> completeDictionary = List.of(
+            new DictionaryEntry(
+                yoEntryId,
+                "еще",
+                "ещё",
+                "Нормативная форма с буквой ё."
+            ),
+            new DictionaryEntry(
+                unrelatedEntryId,
+                "каталог",
+                "приложение",
+                "Контекстная редакционная замена."
+            )
+        );
+
+        ConfigurableEvaluatorScoreOutput unrelatedOnly = engine.evaluate(input(
+            DeterministicEvaluatorAlgorithm
+                .REFERENCE_CANONICAL_VALUE_FRACTION,
+            Map.of(),
+            "Откройте каталог",
+            "Посмотрите новинки",
+            completeDictionary,
+            null,
+            List.of(yoEntryId)
+        ));
+        assertThat(unrelatedOnly.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("1");
+            assertThat(result.reason()).contains("релевантные единицы не найдены");
+        });
+
+        ConfigurableEvaluatorScoreOutput selectedViolation = engine.evaluate(input(
+            DeterministicEvaluatorAlgorithm
+                .REFERENCE_CANONICAL_VALUE_FRACTION,
+            Map.of(),
+            "Еще один повод",
+            "Посмотрите новинки",
+            completeDictionary,
+            null,
+            List.of(yoEntryId)
+        ));
+        assertThat(selectedViolation.results()).singleElement().satisfies(result -> {
+            assertThat(result.score()).isEqualByComparingTo("0");
+            assertThat(result.evidence()).extracting(
+                com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.EvaluatorScoreEvidence::quote
+            ).containsExactly("Еще");
+        });
+    }
+
     private void assertScore(
         DeterministicEvaluatorAlgorithm algorithm,
         Map<String, Integer> parameters,
@@ -752,7 +934,8 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
             title,
             description,
             referenceEntries,
-            null
+            null,
+            List.of()
         );
     }
 
@@ -763,6 +946,26 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
         String description,
         List<DictionaryEntry> referenceEntries,
         String campaignContext
+    ) {
+        return input(
+            algorithm,
+            parameters,
+            title,
+            description,
+            referenceEntries,
+            campaignContext,
+            List.of()
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput input(
+        DeterministicEvaluatorAlgorithm algorithm,
+        Map<String, Integer> parameters,
+        String title,
+        String description,
+        List<DictionaryEntry> referenceEntries,
+        String campaignContext,
+        List<UUID> selectedReferenceEntryIds
     ) {
         SemanticContentItem content = new SemanticContentItem(
             "row-1",
@@ -791,8 +994,10 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
                 referenceEntries.isEmpty() ? List.of() : List.of(
                     new EvaluatorReferenceMaterial(
                         ReferenceType.BRAND_DICTIONARY,
+                        null,
+                        null,
                         EvaluatorReferenceSource.PROJECT,
-                        "reference-version:test:1",
+                        "e1300000-0000-4000-8000-000000009999",
                         "b".repeat(64),
                         EvaluatorReferenceContentState.AVAILABLE,
                         referenceEntries.size(),
@@ -803,13 +1008,21 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
                 )
             )),
             null,
-            runtime(algorithm, parameters)
+            runtime(algorithm, parameters, selectedReferenceEntryIds)
         );
     }
 
     private static RuntimeConfiguration runtime(
         DeterministicEvaluatorAlgorithm algorithm,
         Map<String, Integer> parameters
+    ) {
+        return runtime(algorithm, parameters, List.of());
+    }
+
+    private static RuntimeConfiguration runtime(
+        DeterministicEvaluatorAlgorithm algorithm,
+        Map<String, Integer> parameters,
+        List<UUID> selectedReferenceEntryIds
     ) {
         boolean continuous = !Set.of(
             DeterministicEvaluatorAlgorithm.AGE_MARKER_ABSENT,
@@ -851,14 +1064,24 @@ class PushConfigurableEvaluatorDeterministicEngineTest {
         return new RuntimeConfiguration(
             RuntimeConfiguration.NUMERIC_VERSION,
             ExecutionMechanism.DETERMINISTIC,
-            List.of(
+            java.util.stream.Stream.concat(Stream.of(
                 new InputVariable("title", InputSource.TITLE, true),
                 new InputVariable(
                     "description",
                     InputSource.DESCRIPTION,
                     true
                 )
-            ),
+            ), selectedReferenceEntryIds.isEmpty()
+                ? Stream.empty()
+                : Stream.of(InputVariable.selectedProjectReference(
+                    "reference_brand_dictionary",
+                    true,
+                    ReferenceType.BRAND_DICTIONARY,
+                    UUID.fromString(
+                        "e1300000-0000-4000-8000-000000009999"
+                    ),
+                    selectedReferenceEntryIds
+                ))).toList(),
             new OutputConfiguration(
                 OutputConfiguration.NUMERIC_SCHEMA_VERSION,
                 Set.of(),

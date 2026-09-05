@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 public final class PushSemanticCacheContracts {
 
-    public static final String FINGERPRINT_VERSION = "push-semantic-evaluation-fingerprint-v3";
+    public static final String FINGERPRINT_VERSION = "push-semantic-evaluation-fingerprint-v4";
     public static final String OUTPUT_FINGERPRINT_VERSION = "push-semantic-output-fingerprint-v1";
 
     private PushSemanticCacheContracts() {
@@ -57,6 +57,9 @@ public final class PushSemanticCacheContracts {
         TAXONOMY_VERSION(FingerprintValueKind.VERSION),
         TAXONOMY_DIGEST(FingerprintValueKind.SHA256),
         MODEL_PROVIDER(FingerprintValueKind.CODE),
+        INFERENCE_MANIFEST_VERSION(FingerprintValueKind.VERSION),
+        INFERENCE_MANIFEST_DIGEST(FingerprintValueKind.SHA256),
+        RUNTIME_POLICY_VERSION(FingerprintValueKind.VERSION),
         MODEL_VERSION(FingerprintValueKind.VERSION),
         MODEL_CAPABILITY_PROFILE_VERSION(FingerprintValueKind.VERSION),
         INFERENCE_RUNTIME(FingerprintValueKind.CODE),
@@ -86,7 +89,7 @@ public final class PushSemanticCacheContracts {
         REASONING_EFFORT(FingerprintValueKind.CODE),
         TOOLS_ENABLED(FingerprintValueKind.BOOLEAN),
         STREAM_ENABLED(FingerprintValueKind.BOOLEAN),
-        TIMEOUT_MILLIS(FingerprintValueKind.UNSIGNED_INTEGER),
+        TIMEOUT_POLICY_MILLIS(FingerprintValueKind.UNSIGNED_INTEGER),
         MAX_ITEMS_PER_CALL(FingerprintValueKind.UNSIGNED_INTEGER),
         MAX_CANDIDATES_PER_ITEM(FingerprintValueKind.UNSIGNED_INTEGER),
         MAX_VERIFIER_CALLS_PER_ITEM(FingerprintValueKind.UNSIGNED_INTEGER),
@@ -242,8 +245,8 @@ public final class PushSemanticCacheContracts {
     }
 
     private static String canonicalVersion(String value) {
-        String token = requiredToken(value, "version", 160);
-        if (!token.matches("[A-Za-z0-9][A-Za-z0-9._:+/@-]{0,159}")) {
+        String token = requiredToken(value, "version", 256);
+        if (!token.matches("[A-Za-z0-9][A-Za-z0-9._:+/@-]{0,255}")) {
             throw new IllegalArgumentException(
                 "fingerprint version is invalid"
             );

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.integration.platform.scoring.PushSoftScoringAdapter;
+
 import com.svedentsov.qa.agentops.domain.scoring.service.HardGateEvaluator;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricAggregationService;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricNormalizationService;
@@ -12,6 +14,7 @@ import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleF
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
@@ -56,6 +59,21 @@ class PushEvaluationAggregatorTest {
                 )
         );
         aggregator = new PushEvaluationAggregator(new PushSoftScoringAdapter(engine));
+    }
+
+    @Test
+    void hardGateFindingWithoutEvidenceIsRejectedAtTheDomainBoundary() {
+        assertThatThrownBy(() -> new RuleFinding(
+                "TEST_HARD_GATE",
+                "test-hard-gate-v1",
+                Severity.CRITICAL,
+                true,
+                false,
+                List.of(),
+                Map.of()
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("requires exact evidence");
     }
 
     @Test
@@ -212,7 +230,7 @@ class PushEvaluationAggregatorTest {
         assertThat(decision.softScore().dimensions())
                 .containsOnlyKeys("check_clarity", "check_brevity");
         assertThat(decision.softScore().definitionVersion()).isEqualTo(
-                PushSoftScoringAdapter.EVALUATOR_SCORE_DEFINITION_VERSION
+                PushEvaluationAggregationContracts.EVALUATOR_SCORE_DEFINITION_VERSION
         );
         assertThat(decision.verdict()).isEqualTo(Verdict.REVIEW);
     }
@@ -398,11 +416,11 @@ class PushEvaluationAggregatorTest {
     private static Map<String, BigDecimal> scores(int value) {
         BigDecimal score = BigDecimal.valueOf(value);
         return Map.of(
-                PushSoftScoringAdapter.CLARITY, score,
-                PushSoftScoringAdapter.BREVITY, score,
-                PushSoftScoringAdapter.TITLE_BODY_CONSISTENCY, score,
-                PushSoftScoringAdapter.TITLE_BODY_COMPLEMENTARITY, score,
-                PushSoftScoringAdapter.LANGUAGE_STYLE, score
+                PushEvaluationAggregationContracts.CLARITY, score,
+                PushEvaluationAggregationContracts.BREVITY, score,
+                PushEvaluationAggregationContracts.TITLE_BODY_CONSISTENCY, score,
+                PushEvaluationAggregationContracts.TITLE_BODY_COMPLEMENTARITY, score,
+                PushEvaluationAggregationContracts.LANGUAGE_STYLE, score
         );
     }
 
@@ -440,7 +458,9 @@ class PushEvaluationAggregatorTest {
                         code -> code,
                         ignored -> 1
                 ));
-        return new ProfileScorePolicy(weights, rowThreshold, 75, "REVIEW");
+        return new ProfileScorePolicy(
+                weights, rowThreshold, 75, "REVIEW", null, null
+        );
     }
 
     private static EvaluatorResultEnvelope completed(
@@ -530,7 +550,38 @@ class PushEvaluationAggregatorTest {
                 null,
                 status == EvaluatorResultStatus.COMPLETED
                         ? "DECISION_ELIGIBLE"
-                        : "NOT_AVAILABLE"
+                        : "NOT_AVAILABLE",
+                null,
+                null,
+                List.of(),
+                null,
+                applicable
+                        ? com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorApplicability.APPLICABLE
+                        : com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorApplicability.NOT_APPLICABLE,
+                status == EvaluatorResultStatus.COMPLETED
+                        || status == EvaluatorResultStatus.ABSTAINED
+                        ? com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorExecutionStatus.COMPLETED
+                        : status == EvaluatorResultStatus.SKIPPED
+                        ? com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorExecutionStatus.NOT_CALLED
+                        : status == EvaluatorResultStatus.FAILED
+                        ? com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorExecutionStatus.MODEL_ERROR
+                        : com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorResultContracts
+                                .EvaluatorExecutionStatus.NOT_CALLED,
+                null,
+                null,
+                null,
+                null
         );
     }
 

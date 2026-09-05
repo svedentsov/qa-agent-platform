@@ -60,4 +60,47 @@ describe('llmPromptMarkdown', () => {
     expect(llmPromptMarkdown('[system]\nПроверь *только* это сообщение.'))
       .toBe('### СИСТЕМНАЯ ИНСТРУКЦИЯ\n\n```text\nПроверь *только* это сообщение.\n```');
   });
+
+  it('renders an authored five-column example table as Markdown', () => {
+    const prompt = `[system]
+# Проверка согласования
+
+## Инструкция
+
+Проверьте согласование слов.
+
+## Примеры
+
+| Тип | Вход | Ожидаемый score | Обоснование | Evidence |
+| --- | --- | ---: | --- | --- |
+| BAD | title: «Два сырочка»<br>description: «Творожных сырочка» | 0.6 | Нарушено согласование. | description: «творожных сырочка» (1) |
+
+[user]
+{"title":"Два сырочка","description":"Творожных сырочка"}`;
+
+    const markdown = llmPromptMarkdown(prompt);
+
+    expect(markdown).toContain('## Примеры');
+    expect(markdown).toContain('| Тип | Вход | Ожидаемый score | Обоснование | Evidence |');
+    expect(markdown).not.toContain('```text\n# Проверка согласования');
+  });
+
+  it('renders the compact authored example-table header as Markdown', () => {
+    const prompt = `[system]
+# Проверка согласования
+
+## Примеры
+
+| Тип | Вход и контекст | Score | Обоснование | Evidence |
+| --- | --- | ---: | --- | --- |
+| BOUNDARY | title: «Два сырочка»<br>description: «Творожных сырочка» | 0.6 | Требуется ручная проверка. | description: «творожных сырочка» (1) |
+
+[user]
+{"title":"Два сырочка","description":"Творожных сырочка"}`;
+
+    const markdown = llmPromptMarkdown(prompt);
+
+    expect(markdown).toContain('| Тип | Вход и контекст | Score | Обоснование | Evidence |');
+    expect(markdown).not.toContain('```text\n# Проверка согласования');
+  });
 });

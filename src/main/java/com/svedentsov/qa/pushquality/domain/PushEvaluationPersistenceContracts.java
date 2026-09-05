@@ -8,6 +8,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRunti
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.RowDuplicateSignal;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 public final class PushEvaluationPersistenceContracts {
 
@@ -229,6 +231,39 @@ public final class PushEvaluationPersistenceContracts {
         }
     }
 
+    /**
+     * Safe, row-scoped semantic output that may be reused by a profile-only
+     * full rescore. It deliberately contains no source content or provider
+     * payload; the content hash is checked against the new run snapshot before
+     * the result is admitted.
+     */
+    public record ReusableSemanticResultSnapshot(
+        int rowNumber,
+        String contentHash,
+        List<EvaluatorResultEnvelope> evaluatorResults
+    ) {
+
+        public ReusableSemanticResultSnapshot {
+            if (rowNumber < 1) {
+                throw new IllegalArgumentException(
+                    "rowNumber must be positive"
+                );
+            }
+            requireHash(contentHash, "contentHash");
+            evaluatorResults = List.copyOf(
+                evaluatorResults == null ? List.of() : evaluatorResults
+            );
+            if (evaluatorResults.stream()
+                .map(EvaluatorResultEnvelope::evaluatorCode)
+                .distinct()
+                .count() != evaluatorResults.size()) {
+                throw new IllegalArgumentException(
+                    "reusable evaluator result coverage is invalid"
+                );
+            }
+        }
+    }
+
     public record PersistedRowEvaluation(
         UUID rowId,
         UUID originRowId,
@@ -391,7 +426,8 @@ public final class PushEvaluationPersistenceContracts {
         List<BatchRow> rows,
         int partialFailureCount,
         int batchThreshold,
-        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
+        PushScoreSnapshotContracts.ScoreFormulaSnapshot scoreFormula,
+        PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot decisionPolicy
     ) {
 
         public BatchFacts {
@@ -400,16 +436,32 @@ public final class PushEvaluationPersistenceContracts {
                 || partialFailureCount < 0
                 || partialFailureCount > rows.size()
                 || batchThreshold < 0
-                || batchThreshold > 100) {
+                || batchThreshold > 100
+                || decisionPolicy != null && scoreFormula == null) {
                 throw new IllegalArgumentException("invalid batch facts");
             }
         }
 
         public BatchFacts(
             List<BatchRow> rows,
+            int partialFailureCount,
+            int batchThreshold,
+            PushScoreSnapshotContracts.ScoreFormulaSnapshot scoreFormula
+        ) {
+            this(
+                rows,
+                partialFailureCount,
+                batchThreshold,
+                scoreFormula,
+                null
+            );
+        }
+
+        public BatchFacts(
+            List<BatchRow> rows,
             int partialFailureCount
         ) {
-            this(rows, partialFailureCount, 0, null);
+            this(rows, partialFailureCount, 0, null, null);
         }
 
         public BatchFacts(
@@ -417,7 +469,7 @@ public final class PushEvaluationPersistenceContracts {
             int partialFailureCount,
             int batchThreshold
         ) {
-            this(rows, partialFailureCount, batchThreshold, null);
+            this(rows, partialFailureCount, batchThreshold, null, null);
         }
     }
 

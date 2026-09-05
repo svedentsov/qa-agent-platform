@@ -17,6 +17,9 @@ import React, {
   type JSX,
   type PropsWithChildren,
   useContext,
+  useId,
+  useState,
+  useTransition,
 } from 'react';
 
 import { FloatingActionGroup } from '../../components/shared/molecules';
@@ -29,6 +32,7 @@ import {
   type PushEvaluatorProjectReferenceType,
   type PushEvaluatorReferencePreview,
 } from './pushEvaluatorInstructionAuthoring';
+import { PushButton } from './PushQualityPlatformUi';
 import styles from './PushEvaluatorReferenceAttachment.module.css';
 
 const REFERENCE_PREVIEW_ROW_LIMIT = 1;
@@ -38,6 +42,22 @@ const EMPTY_REFERENCE_PREVIEWS = new Map<
 PushEvaluatorProjectReferenceType,
 PushEvaluatorReferencePreview
 >();
+const REFERENCE_FALLBACK_NAMES: Record<
+PushEvaluatorProjectReferenceType,
+string
+> = {
+  COUNTRY_POLICY: 'Правила стран',
+  HOLIDAY_POLICY: 'Правила праздников',
+  LEGAL_REFERENCE: 'Юридические справки',
+  EMOJI_COMPATIBILITY_POLICY: 'Совместимость эмодзи',
+  PRODUCT_CATALOG: 'Каталог продуктов',
+  EDITORIAL_LEXICON: 'Редакционный словарь',
+  PAIN_WORD_LIST: 'Нежелательные слова',
+  BRAND_DICTIONARY: 'Словарь бренда',
+  WORD_REPLACEMENTS: 'Замены слов',
+  EXCEPTIONS: 'Исключения',
+  EMOJI_ALLOWLIST: 'Разрешённые эмодзи',
+};
 
 type PushEvaluatorReferenceAttachmentContextValue = {
   projectId: string;
@@ -106,6 +126,17 @@ export class PushEvaluatorReferenceMarkerNode extends DecoratorNode<JSX.Element>
     return $createPushEvaluatorReferenceMarkerNode(
       serializedNode.referenceType,
     );
+  }
+
+  static transform(): (node: LexicalNode) => void {
+    return (node) => {
+      if (!(node instanceof PushEvaluatorReferenceMarkerNode)) return;
+      if (node.getParent()?.getType() !== 'root') return;
+      const nextSibling = node.getNextSibling();
+      if (nextSibling !== null
+        && !(nextSibling instanceof PushEvaluatorReferenceMarkerNode)) return;
+      node.insertAfter($createParagraphNode());
+    };
   }
 
   constructor(referenceType: PushEvaluatorProjectReferenceType, key?: NodeKey) {
@@ -257,17 +288,41 @@ export const PushEvaluatorReferenceAttachment = ({
   referenceType,
   preview,
 }: PushEvaluatorReferenceAttachmentProps) => {
-  const displayName = preview?.displayName ?? referenceType;
+  const displayName = preview?.displayName
+    ?? REFERENCE_FALLBACK_NAMES[referenceType];
   const description = preview?.description
     ?? 'Опубликованная версия справочника недоступна.';
   const entries = preview?.entries ?? [];
-  const visibleEntries = entries.slice(0, REFERENCE_PREVIEW_ROW_LIMIT);
+  const tableBodyId = useId();
+  const referenceKey = `${referenceType}:${preview?.version ?? 'unavailable'}:${entries.length}`;
+  const [expandedReferenceKey, setExpandedReferenceKey] = useState<string | null>(
+    null,
+  );
+  const [isExpanding, startExpansionTransition] = useTransition();
+  const isExpanded = expandedReferenceKey === referenceKey;
+  const visibleEntries = isExpanded
+    ? entries
+    : entries.slice(0, REFERENCE_PREVIEW_ROW_LIMIT);
+  const hasHiddenEntries = entries.length > REFERENCE_PREVIEW_ROW_LIMIT;
   const hasReplacements = entries.some(entry => Boolean(entry.value?.trim()));
   const columnCount = hasReplacements ? 3 : 2;
   const href = evaluatorReferenceDictionaryHref(referenceType, projectId);
   const metadata = preview
     ? `Элемент редактора · ${displayName} · текущая v${preview.version} · ${formatEvaluatorReferenceEntryCount(entries.length)}`
     : `Элемент редактора · ${displayName} · версия не загружена`;
+  const summaryText = isExpanded
+    ? `Показаны все ${formatEvaluatorReferenceEntryCount(entries.length)}; свернуть`
+    : `Показано ${visibleEntries.length} из ${entries.length} подходящих записей; таблица неполная`;
+
+  const toggleAllEntries = () => {
+    if (isExpanded) {
+      setExpandedReferenceKey(null);
+      return;
+    }
+    startExpansionTransition(() => {
+      setExpandedReferenceKey(referenceKey);
+    });
+  };
 
   return (
     <section
@@ -312,7 +367,7 @@ export const PushEvaluatorReferenceAttachment = ({
               <th scope="col">Комментарий</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id={tableBodyId}>
             {visibleEntries.length === 0 ? (
               <tr>
                 <td className={styles.emptyCell} colSpan={columnCount}>
@@ -326,11 +381,25 @@ export const PushEvaluatorReferenceAttachment = ({
                 <td>{entry.note?.trim() || '—'}</td>
               </tr>
             ))}
-            {entries.length > visibleEntries.length && (
+            {hasHiddenEntries && (
               <tr>
                 <td className={styles.summaryCell} colSpan={columnCount}>
-                  Показано {visibleEntries.length} из {entries.length} подходящих
-                  {' '}записей; таблица неполная
+                  <PushButton
+                    appearance="subtle"
+                    aria-busy={isExpanding || undefined}
+                    aria-controls={tableBodyId}
+                    aria-expanded={isExpanded}
+                    aria-label={isExpanded
+                      ? `Свернуть справочник «${displayName}» до одной записи`
+                      : `Показать все ${formatEvaluatorReferenceEntryCount(entries.length)} справочника «${displayName}»`}
+                    className={styles.summaryAction}
+                    disabled={isExpanding}
+                    onClick={toggleAllEntries}
+                    title={summaryText}
+                    type="button"
+                  >
+                    {isExpanding ? 'Загрузка записей…' : summaryText}
+                  </PushButton>
                 </td>
               </tr>
             )}

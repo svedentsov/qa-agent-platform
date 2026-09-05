@@ -111,4 +111,86 @@ public final class PushGlobalEvaluatorBindingConfiguration {
     ) {
         return bind(version, referenceBindings, Map.of());
     }
+
+    /**
+     * Verifies that a publication runtime is the exact global runtime with
+     * only project-owned reference coordinates appended by {@link #bind}.
+     * The immutable evaluator version cannot own project dictionary UUIDs,
+     * while the publication must pin them before execution.
+     */
+    static boolean matchesPublishedBinding(
+        RuntimeConfiguration globalRuntime,
+        RuntimeConfiguration publicationRuntime
+    ) {
+        RuntimeConfiguration global = Objects.requireNonNull(
+            globalRuntime,
+            "globalRuntime"
+        );
+        RuntimeConfiguration publication = Objects.requireNonNull(
+            publicationRuntime,
+            "publicationRuntime"
+        );
+        if (global.inputs().stream().anyMatch(input ->
+            input.source() == InputSource.PROJECT_REFERENCE
+        ) || publication.inputs().size() < global.inputs().size()) {
+            return false;
+        }
+        int globalInputCount = global.inputs().size();
+        if (!publication.inputs().subList(0, globalInputCount).equals(
+            global.inputs()
+        ) || publication.inputs().subList(
+            globalInputCount,
+            publication.inputs().size()
+        ).stream().anyMatch(input ->
+            input.source() != InputSource.PROJECT_REFERENCE
+        )) {
+            return false;
+        }
+        return global.configurationVersion().equals(
+            publication.configurationVersion()
+        )
+            && global.mechanism() == publication.mechanism()
+            && global.output().equals(publication.output())
+            && global.failureAction() == publication.failureAction()
+            && Objects.equals(
+                global.applicabilityPolicy(),
+                publication.applicabilityPolicy()
+            )
+            && Objects.equals(
+                global.deterministicConfiguration(),
+                publication.deterministicConfiguration()
+            );
+    }
+
+    /**
+     * Binds a version for a new execution/publication and applies current
+     * write-time runtime policy. The plain {@link #bind} methods intentionally
+     * remain able to materialize immutable historical publications.
+     */
+    public static RuntimeConfiguration bindPublishable(
+        StoredGlobalEvaluatorVersion version,
+        Map<ReferenceType, UUID> referenceBindings,
+        Map<ReferenceType, java.util.List<UUID>> referenceEntryBindings
+    ) {
+        StoredGlobalEvaluatorVersion stored = Objects.requireNonNull(
+            version,
+            "version"
+        );
+        PushEvaluatorRuntimePolicy.requirePublishable(
+            stored.definition().evaluatorCode(),
+            stored.runtimeConfiguration()
+        );
+        return bind(
+            stored,
+            referenceBindings,
+            referenceEntryBindings
+        );
+    }
+
+    public static RuntimeConfiguration bindPublishable(
+        StoredGlobalEvaluatorVersion version,
+        Map<ReferenceType, UUID> referenceBindings
+    ) {
+        return bindPublishable(version, referenceBindings, Map.of());
+    }
 }

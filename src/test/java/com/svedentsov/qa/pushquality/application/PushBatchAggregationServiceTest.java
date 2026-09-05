@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.application.port.scoring.PushSoftScoringPort;
+
 import com.svedentsov.qa.pushquality.application.port.evaluation
         .PushEvaluationRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
@@ -9,18 +11,37 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .BatchFacts;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayBand;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DisplayRoundingMode;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.EvaluatorWeight;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.GroupScore;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.MissingResultPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.Reducer;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RoundingPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreGroup;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreState;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayBand;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayRoundingMode;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorAggregation;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorWeight;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.GroupAggregation;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.GroupScore;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.MissingResultPolicy;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.Reducer;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.RoundingPolicy;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.RowScoreSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreFormulaDefinition;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreGroup;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreState;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+        .BatchDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
         .ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
@@ -47,6 +68,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.migratedCurrentBehaviorDecisionPolicy;
 
 class PushBatchAggregationServiceTest {
 
@@ -65,7 +88,7 @@ class PushBatchAggregationServiceTest {
             new PushBatchAggregationService(
                     repository,
                     new PushEvaluationAggregator(
-                            mock(PushSoftScoringAdapter.class)
+                            mock(PushSoftScoringPort.class)
                     ),
                     semanticClustering
             );
@@ -236,6 +259,56 @@ class PushBatchAggregationServiceTest {
     }
 
     @Test
+    void frozenBatchDecisionPolicyIsAppliedAndItsProvenanceIsDurableMetadata() {
+        when(semanticClustering.ensureCompleted(job(
+                RunStatus.AGGREGATING
+        ))).thenReturn(Mono.just(outcome(
+                ClusteringStatus.NOT_CONFIGURED,
+                null
+        )));
+        ScoreDecisionPolicySnapshot policy = new ScoreDecisionPolicySnapshot(
+                DECISION_POLICY_SNAPSHOT_VERSION,
+                migratedCurrentBehaviorDecisionPolicy(),
+                "d".repeat(64)
+        );
+        when(repository.loadBatchFacts(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(new BatchFacts(
+                        List.of(new BatchRow(
+                                UUID.randomUUID(),
+                                new BigDecimal("80"),
+                                Verdict.PASS,
+                                rowScore("0.8", "1", "0")
+                        )),
+                        0,
+                        99,
+                        formula(),
+                        policy
+                )));
+
+        StepVerifier.create(service.process(job(RunStatus.AGGREGATING)))
+                .assertNext(result -> {
+                    assertThat(result.verdict()).isEqualTo("PASS");
+                    assertThat(result.metadata())
+                            .containsEntry(
+                                    "thresholdVersion",
+                                    DECISION_POLICY_SNAPSHOT_VERSION
+                            );
+                    assertThat(result.metadata().get(
+                            "decisionPolicyOutcome"
+                    )).isInstanceOfSatisfying(
+                            BatchDecisionProvenance.class,
+                            provenance -> {
+                                assertThat(provenance.policyDigest())
+                                        .isEqualTo("d".repeat(64));
+                                assertThat(provenance.policyVerdict())
+                                        .isEqualTo(Verdict.PASS);
+                            }
+                    );
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void clusteringFailureCountIsClampedToBatchSize() {
         when(semanticClustering.ensureCompleted(job(
                 RunStatus.AGGREGATING
@@ -350,7 +423,9 @@ class PushBatchAggregationServiceTest {
                         "push-profile-score-formula-v2",
                         Reducer.WEIGHTED_MEAN,
                         List.of(new ScoreGroup(
-                                "QUALITY", "Quality", 100, 0
+                                "QUALITY", "Quality", 100, 0, GroupAggregation.AVERAGE,
+                                true,
+                                null
                         )),
                         List.of(new EvaluatorWeight(
                                 "CHECK_QUALITY",
@@ -358,7 +433,10 @@ class PushBatchAggregationServiceTest {
                                         "00000000-0000-0000-0000-000000000011"
                                 ),
                                 "QUALITY",
-                                100
+                                100,
+                                EvaluatorAggregation.AVERAGE,
+                                true,
+                                null
                         )),
                         MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
                         new BigDecimal("0.5"),
@@ -369,7 +447,8 @@ class PushBatchAggregationServiceTest {
                         new RoundingPolicy(
                                 DisplayRoundingMode.HALF_UP,
                                 1
-                        )
+                        ),
+                        List.of()
                 ),
                 "f".repeat(64)
         );
@@ -409,7 +488,8 @@ class PushBatchAggregationServiceTest {
                         failedWeight,
                         BigDecimal.ZERO
                 )),
-                List.of()
+                List.of(),
+                Map.of()
         );
     }
 
@@ -439,7 +519,8 @@ class PushBatchAggregationServiceTest {
                         BigDecimal.ONE,
                         BigDecimal.ZERO
                 )),
-                List.of()
+                List.of(),
+                Map.of()
         );
     }
 

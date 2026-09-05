@@ -9,6 +9,7 @@ import com.svedentsov.qa.pushquality.application.PushDeterministicRuleEngine;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStageCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStagingStore;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.FencedBatchCommitter;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationContextReader;
 import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
@@ -19,11 +20,17 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.B
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchSemanticContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ReusableSemanticResultSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.RowScoreSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
+
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
@@ -104,11 +111,111 @@ final class PostgresPushEvaluationPersistence implements
     }
 
     @Override
+    public Mono<Map<Integer, ReusableSemanticResultSnapshot>>
+        loadReusableSemanticResults(UUID projectId, UUID sourceRunId) {
+        return database.sql("""
+                SELECT source_row.row_number,
+                       source_row.content_hash,
+                       CASE
+                           WHEN jsonb_typeof(
+                               source_row.display_metrics_json
+                                   -> 'evaluatorResults'
+                           ) = 'array'
+                           THEN source_row.display_metrics_json
+                               -> 'evaluatorResults'
+                           ELSE '[]'::jsonb
+                       END AS evaluator_results
+                  FROM push_evaluation_rows source_row
+                  JOIN push_evaluation_runs source_run
+                    ON source_run.id = source_row.run_id
+                   AND source_run.project_id = source_row.project_id
+                 WHERE source_row.project_id = :projectId
+                   AND source_row.run_id = :sourceRunId
+                   AND source_run.status IN (
+                       'COMPLETED', 'FAILED', 'CANCELLED'
+                   )
+                   AND source_row.initial_row_evaluation_id IS NOT NULL
+                 ORDER BY source_row.row_number
+                """)
+            .bind("projectId", projectId)
+            .bind("sourceRunId", sourceRunId)
+            .map((row, metadata) -> {
+                var values = rowReaders.read(row);
+                JsonNode storedResults = values.requiredJson(
+                    "evaluator_results",
+                    "reusable evaluator results"
+                );
+                EvaluatorResultEnvelope[] parsed = treeValue(
+                    storedResults,
+                    EvaluatorResultEnvelope[].class,
+                    "reusable evaluator results"
+                );
+                return new ReusableSemanticResultSnapshot(
+                    values.requiredInt("row_number"),
+                    values.requiredText(
+                        "content_hash",
+                        "reusable content hash"
+                    ),
+                    List.of(parsed)
+                );
+            })
+            .all()
+            .collectList()
+            .map(snapshots -> {
+                Map<Integer, ReusableSemanticResultSnapshot> result =
+                    new LinkedHashMap<>();
+                for (ReusableSemanticResultSnapshot snapshot : snapshots) {
+                    if (result.put(snapshot.rowNumber(), snapshot) != null) {
+                        throw new IllegalStateException(
+                            "Reusable semantic snapshot contains duplicate rows"
+                        );
+                    }
+                }
+                return Map.copyOf(result);
+            });
+    }
+
+    @Override
     public Mono<EvaluationContext> loadCompletedEvaluationContext(
         UUID projectId,
         UUID runId
     ) {
         return loadTerminalSourceEvaluationContext(projectId, runId);
+    }
+
+    @Override
+    public Mono<List<PushEvaluationContextReader.DeterministicRuleIdentity>>
+        loadDeterministicRuleIdentities(
+            UUID projectId,
+            UUID runId,
+            UUID rowEvaluationId
+        ) {
+        return database.sql("""
+                SELECT DISTINCT finding.rule_code COLLATE "C" AS rule_code,
+                                finding.rule_version COLLATE "C" AS rule_version
+                  FROM push_evaluation_findings finding
+                  JOIN push_row_evaluations evaluation
+                    ON evaluation.id = finding.row_evaluation_id
+                   AND evaluation.project_id = finding.project_id
+                   AND evaluation.source_run_id = finding.run_id
+                 WHERE finding.project_id = :projectId
+                   AND finding.run_id = :runId
+                   AND finding.row_evaluation_id = :rowEvaluationId
+                   AND finding.source = 'DETERMINISTIC'
+                   AND evaluation.status = 'COMPLETED'
+                   AND evaluation.execution_kind <> 'EVALUATOR_RERUN'
+                 ORDER BY rule_code, rule_version
+                """)
+            .bind("projectId", projectId)
+            .bind("runId", runId)
+            .bind("rowEvaluationId", rowEvaluationId)
+            .map((row, metadata) -> new PushEvaluationContextReader
+                .DeterministicRuleIdentity(
+                    row.get("rule_code", String.class),
+                    row.get("rule_version", String.class)
+                ))
+            .all()
+            .collectList();
     }
 
     /**
@@ -357,7 +464,7 @@ final class PostgresPushEvaluationPersistence implements
             .bind("contentHash", correction.contentHash())
             .bind(
                 "artifactLocator",
-                correction.encryptedArtifactLocator()
+                correction.artifactLocator()
             )
             .map((row, metadata) -> Boolean.TRUE.equals(
                 row.get("matches", Boolean.class)
@@ -866,28 +973,28 @@ final class PostgresPushEvaluationPersistence implements
             .one();
         Mono<BatchPolicy> batchPolicy = database.sql("""
                 SELECT COALESCE(
-                           (profile.thresholds_json
-                               ->> 'batchThreshold')::integer,
+                           ((CASE WHEN exact_publication.id IS NOT NULL
+                               THEN exact_publication.runtime_configuration_json -> 'scorePolicy'
+                               ELSE profile.thresholds_json
+                           END) ->> 'batchThreshold')::integer,
                            0
                        ) AS batch_threshold,
-                       profile.thresholds_json
+                       CASE WHEN exact_publication.id IS NOT NULL
+                           THEN exact_publication.runtime_configuration_json -> 'scorePolicy'
+                           ELSE profile.thresholds_json
+                       END AS thresholds_json
                   FROM push_evaluation_runs run
                   JOIN push_evaluation_profiles profile
                     ON profile.id = run.profile_id
                    AND profile.project_id = run.project_id
-                   AND (
-                       profile.version = run.profile_version
-                       OR EXISTS (
-                           SELECT 1
-                             FROM push_evaluator_profile_publications exact_publication
-                            WHERE exact_publication.project_id = run.project_id
-                              AND exact_publication.profile_id = run.profile_id
-                              AND exact_publication.profile_version = run.profile_version
-                       )
-                   )
+                  LEFT JOIN push_evaluator_profile_publications exact_publication
+                    ON exact_publication.project_id = run.project_id
+                   AND exact_publication.profile_id = run.profile_id
+                   AND exact_publication.profile_version = run.profile_version
                  WHERE run.id = :runId
                    AND run.project_id = :projectId
                    AND run.status = 'AGGREGATING'
+                   AND (profile.version = run.profile_version OR exact_publication.id IS NOT NULL)
                 """)
             .bind("runId", runId)
             .bind("projectId", projectId)
@@ -906,9 +1013,18 @@ final class PostgresPushEvaluationPersistence implements
                         "batch score formula"
                     )
                     : null;
+                ScoreDecisionPolicySnapshot decisionPolicy =
+                    thresholds.hasNonNull("decisionPolicy")
+                        ? treeValue(
+                            thresholds.get("decisionPolicy"),
+                            ScoreDecisionPolicySnapshot.class,
+                            "batch decision policy"
+                        )
+                        : null;
                 return new BatchPolicy(
                     reader.requiredInt("batch_threshold"),
-                    formula
+                    formula,
+                    decisionPolicy
                 );
             })
             .one();
@@ -945,7 +1061,8 @@ final class PostgresPushEvaluationPersistence implements
                 tuple.getT1(),
                 tuple.getT2(),
                 tuple.getT3().batchThreshold(),
-                tuple.getT3().scoreFormula()
+                tuple.getT3().scoreFormula(),
+                tuple.getT3().decisionPolicy()
             ));
     }
 
@@ -1162,7 +1279,14 @@ final class PostgresPushEvaluationPersistence implements
                    AND source_row_id = :rowId
                    AND status = 'EVALUATING'
                    AND semantic_state = 'RUNNING'
-                   AND version = 0
+                   AND (version = 0 OR EXISTS (
+                       SELECT 1 FROM push_evaluation_run_commands command
+                        WHERE command.project_id = push_row_evaluations.project_id
+                          AND command.run_id = push_row_evaluations.source_run_id
+                          AND command.command_type = 'TECHNICAL_RETRY'
+                          AND command.previous_run_status = 'FAILED'
+                          AND command.result_run_status = 'EVALUATING'
+                   ))
                 """)
             .bind("semanticState", semantic.state().name())
             .bind(
@@ -2119,7 +2243,14 @@ final class PostgresPushEvaluationPersistence implements
                    AND approval_id IS NOT DISTINCT FROM
                        CAST(:approvalId AS uuid)
                    AND attempt_count = 1
-                   AND version = 0
+                   AND (version = 0 OR EXISTS (
+                       SELECT 1 FROM push_evaluation_run_commands command
+                        WHERE command.project_id = push_row_evaluations.project_id
+                          AND command.run_id = push_row_evaluations.source_run_id
+                          AND command.command_type = 'TECHNICAL_RETRY'
+                          AND command.previous_run_status = 'FAILED'
+                          AND command.result_run_status = 'EVALUATING'
+                   ))
                    AND idempotency_key_hash = :fingerprint
                    AND failure_code IS NULL
                    AND created_by = :createdBy
@@ -2636,7 +2767,8 @@ final class PostgresPushEvaluationPersistence implements
 
     private record BatchPolicy(
         int batchThreshold,
-        ScoreFormulaSnapshot scoreFormula
+        ScoreFormulaSnapshot scoreFormula,
+        ScoreDecisionPolicySnapshot decisionPolicy
     ) {
     }
 }

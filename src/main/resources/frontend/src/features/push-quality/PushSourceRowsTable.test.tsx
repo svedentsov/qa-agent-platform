@@ -27,6 +27,12 @@ import type {
   PushEvaluationRow,
   PushEvaluationRowsResponse,
 } from './types';
+import type {
+  PushQualityChecksFilterState,
+  PushQualityResultsFilterState,
+  PushQualitySourceRowsFilterState,
+  PushQualityTableFilterError,
+} from './pushQualityTableFilterUrl';
 
 const navigate = vi.hoisted(() => vi.fn());
 
@@ -35,11 +41,15 @@ vi.mock('../../hooks/useRouter', () => ({
 }));
 
 vi.mock('./api', () => ({
+  createPushEvaluatorRerun: vi.fn(),
   downloadPushAnnotatedExport: vi.fn(),
   downloadPushDocumentExport: vi.fn(),
   downloadPushEvaluatorResultsExport: vi.fn(),
   getPushDashboardJsonUrl: vi.fn((runId: string) => (
     `/api/v1/push-evaluations/${runId}/dashboard`
+  )),
+  getPushEvaluatorResultsExportUrl: vi.fn((runId: string) => (
+    `/api/v1/push-evaluations/${runId}/export?format=evaluator_results_csv`
   )),
   getPushEvaluatorResultsSummary: vi.fn(async (runId: string) => ({
     runId,
@@ -47,6 +57,7 @@ vi.mock('./api', () => ({
     totalEvaluators: 0,
     items: [],
   })),
+  getPushEvaluatorRerun: vi.fn(),
   getPushAllEvaluatorRows: vi.fn(async (
     runId: string,
     _filters: Record<string, string>,
@@ -73,6 +84,7 @@ vi.mock('./api', () => ({
 
 vi.mock('./pushQualityDownloads', () => ({
   savePushDownload: vi.fn(),
+  startPushUrlDownload: vi.fn(),
 }));
 
 vi.mock('./PushAllEvaluatorResultsTable', () => ({
@@ -81,6 +93,18 @@ vi.mock('./PushAllEvaluatorResultsTable', () => ({
 
 const RUN_A = '69000000-0000-0000-0000-000000000001';
 const RUN_B = '69000000-0000-0000-0000-000000000002';
+const EMPTY_CHECKS_FILTER_STATE: PushQualityChecksFilterState = {
+  status: null,
+  group: null,
+  evaluatorCode: null,
+};
+const EMPTY_RESULTS_FILTER_STATE: PushQualityResultsFilterState = {
+  statuses: [],
+  evaluatorCodes: [],
+  evaluatorMode: 'include',
+  minimumScore: null,
+  maximumScore: null,
+};
 
 const row = (index: number): PushEvaluationRow => {
   const suffix = (index + 1).toString(16).padStart(12, '0');
@@ -141,6 +165,19 @@ const page = (
   appliedFilters: {},
   snapshotTokenHashReference: 'b'.repeat(64),
   isCurrent: true,
+  effectiveVerdictCounts: {
+    PASS: 0,
+    REVIEW: totalItems,
+    WARN: 0,
+    BLOCK: 0,
+  },
+  severityCounts: {
+    INFO: 0,
+    LOW: 0,
+    MEDIUM: 0,
+    HIGH: totalItems,
+    CRITICAL: 0,
+  },
   items: Array.from(
     { length: Math.min(size, totalItems) },
     (_, index) => row((pageIndex * size) + index),
@@ -161,6 +198,11 @@ const table = (
   runId: string,
   live: boolean,
   expectedTotalChecks?: number,
+  filters?: PushQualitySourceRowsFilterState,
+  sourceFilterErrors: readonly PushQualityTableFilterError[] = [],
+  onFiltersChange: (
+    next: PushQualitySourceRowsFilterState,
+  ) => void = () => undefined,
 ) => (
   <QueryClientProvider client={client}>
     <PushSourceRowsTable
@@ -169,6 +211,13 @@ const table = (
       sourceState="AVAILABLE"
       expectedTotalChecks={expectedTotalChecks}
       snapshotToken={live ? undefined : `snapshot-${runId}`}
+      filters={filters}
+      onFiltersChange={onFiltersChange}
+      checksFilterState={EMPTY_CHECKS_FILTER_STATE}
+      onChecksFilterStateChange={() => undefined}
+      resultsFilterState={EMPTY_RESULTS_FILTER_STATE}
+      onResultsFilterStateChange={() => undefined}
+      sourceFilterErrors={sourceFilterErrors}
     />
   </QueryClientProvider>
 );
@@ -198,6 +247,14 @@ describe('PushSourceRowsTable request budget', () => {
     document.getElementById('tooltip-root')?.remove();
     vi.useRealTimers();
     vi.clearAllMocks();
+    vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockImplementation(
+      async (runId: string) => ({
+        runId,
+        totalRows: 0,
+        totalEvaluators: 0,
+        items: [],
+      }),
+    );
     setVisibility('visible');
   });
 
@@ -248,8 +305,8 @@ describe('PushSourceRowsTable request budget', () => {
     expect(screen.getAllByText('75.00').every(element => (
       element.closest('a') == null
     ))).toBe(true);
-    expect(screen.getAllByText('1.500K')).toHaveLength(10);
-    expect(screen.getAllByText('00:01:05')).toHaveLength(10);
+    expect(screen.queryByText('1.500K')).toBeNull();
+    expect(screen.queryByText('00:01:05')).toBeNull();
     const processingBadge = screen.getAllByText('Выполняется')[0].closest(
       '[data-table-status-badge="true"]',
     ) as HTMLElement;
@@ -270,6 +327,48 @@ describe('PushSourceRowsTable request budget', () => {
       .toBe('20');
   });
 
+  it('places verdict after status and renders semantic verdict colors', async () => {
+    const response = page(RUN_A, 3, 3);
+    response.items[0].effectiveVerdict = 'BLOCK';
+    response.items[1].effectiveVerdict = 'PASS';
+    response.items[2].effectiveVerdict = 'REVIEW';
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(response);
+
+    render(table(queryClient(), RUN_A, false));
+
+    const sourceRowsTable = await screen.findByRole('table', {
+      name: 'Строки загруженного файла',
+    });
+    const headerRow = within(sourceRowsTable).getAllByRole('row')[0];
+    const headerOrder = Array.from(
+      headerRow.querySelectorAll('[role="columnheader"]'),
+    ).map(column => (
+      column.getAttribute('data-column-key')
+      ?? column.getAttribute('aria-label')
+    ));
+    expect(headerOrder).toEqual([
+      'Выбор строк',
+      'title',
+      'description',
+      'qualityScore',
+      'processingStatus',
+      'effectiveVerdict',
+      'checks',
+      'maxSeverity',
+      'revision',
+      'requiresHumanReview',
+    ]);
+
+    const verdictBadges = within(sourceRowsTable).getAllByText(
+      /Заблокировано|Пройдено|Требует проверки/,
+    ).map(value => value.closest('[data-table-status-badge="true"]'));
+    expect(verdictBadges).toHaveLength(3);
+    expect(verdictBadges.map(badge => badge?.getAttribute('data-verdict')))
+      .toEqual(['BLOCK', 'PASS', 'REVIEW']);
+    expect(verdictBadges.map(badge => badge?.getAttribute('data-tone')))
+      .toEqual(['danger', 'success', 'info']);
+  });
+
   it('sorts the loaded source rows by a column heading', async () => {
     const response = page(RUN_A, 2);
     response.items[0].content = {
@@ -285,18 +384,38 @@ describe('PushSourceRowsTable request budget', () => {
     render(table(queryClient(), RUN_A, false));
 
     const titleSort = await screen.findByRole('button', { name: 'Заголовок пуша' });
-    fireEvent.click(titleSort);
+    fireEvent.click(screen.getByRole('button', { name: 'Заголовок пуша' }));
     expect(screen.getByRole('group', {
       name: 'Сортировка: Заголовок пуша, по возрастанию',
     }).textContent).toContain('Заголовок пуша');
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    await screen.findByText('Альфа');
     let dataRows = screen.getAllByRole('row').slice(1);
     expect(dataRows.map(item => item.textContent).join('|').indexOf('Альфа'))
       .toBeLessThan(dataRows.map(item => item.textContent).join('|').indexOf('Бета'));
 
-    fireEvent.click(titleSort);
+    fireEvent.click(screen.getByRole('button', { name: 'Заголовок пуша' }));
     expect(screen.getByRole('group', {
       name: 'Сортировка: Заголовок пуша, по убыванию',
     })).toBeTruthy();
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    await screen.findByText('Бета');
     dataRows = screen.getAllByRole('row').slice(1);
     expect(dataRows.map(item => item.textContent).join('|').indexOf('Бета'))
       .toBeLessThan(dataRows.map(item => item.textContent).join('|').indexOf('Альфа'));
@@ -338,14 +457,28 @@ describe('PushSourceRowsTable request budget', () => {
     expect(sourceRows.getByRole('group', {
       name: 'Сортировка: Оценка, по возрастанию',
     }).textContent).toContain('Оценка');
-    let dataRows = within(sourceRowsTable).getAllByRole('row').slice(1);
-    expect(dataRows.map(rowItem => rowItem.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('10.00'),
-      expect.stringContaining('90.00'),
-      expect.stringContaining('N/A'),
-    ]));
-    expect(dataRows[0].textContent).toContain('N/A');
-    expect(dataRows[1].textContent).toContain('10.00');
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    let dataRows: HTMLElement[] = [];
+    await waitFor(() => {
+      dataRows = within(screen.getByRole('table', {
+        name: 'Строки загруженного файла',
+      })).getAllByRole('row').slice(1);
+      expect(dataRows.map(rowItem => rowItem.textContent)).toEqual(expect.arrayContaining([
+        expect.stringContaining('10.00'),
+        expect.stringContaining('90.00'),
+        expect.stringContaining('N/A'),
+      ]));
+      expect(dataRows[0]?.textContent).toContain('N/A');
+      expect(dataRows[1]?.textContent).toContain('10.00');
+    });
 
     fireEvent.click(sourceRows.getByRole('button', {
       name: 'Направление сортировки: по возрастанию. Изменить на по убыванию',
@@ -355,9 +488,22 @@ describe('PushSourceRowsTable request budget', () => {
     expect(sourceRows.getByRole('group', {
       name: 'Сортировка: Оценка, по убыванию',
     })).toBeTruthy();
-    dataRows = within(sourceRowsTable).getAllByRole('row').slice(1);
-    expect(dataRows[0].textContent).toContain('90.00');
-    expect(dataRows.at(-1)?.textContent).toContain('N/A');
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    await waitFor(() => {
+      dataRows = within(screen.getByRole('table', {
+        name: 'Строки загруженного файла',
+      })).getAllByRole('row').slice(1);
+      expect(dataRows[0]?.textContent).toContain('90.00');
+      expect(dataRows.at(-1)?.textContent).toContain('N/A');
+    });
 
     const updatedTrigger = sourceRows.getByRole('button', {
       name: 'Столбец сортировки: Оценка. Открыть список столбцов',
@@ -394,11 +540,23 @@ describe('PushSourceRowsTable request budget', () => {
     fireEvent.click(within(sourceRowsSection).getByRole('button', {
       name: 'Направление сортировки: по возрастанию. Изменить на по убыванию',
     }));
-    dataRows = within(sourceRowsTable).getAllByRole('row').slice(1);
-    expect(dataRows.map(item => (
-      item.querySelector('[data-column-key="title"]')?.textContent
-    )))
-      .toEqual(['Title 10', 'Title 2', 'Title 1']);
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    await waitFor(() => {
+      dataRows = within(screen.getByRole('table', {
+        name: 'Строки загруженного файла',
+      })).getAllByRole('row').slice(1);
+      expect(dataRows.map(item => (
+        item.querySelector('[data-column-key="title"]')?.textContent
+      ))).toEqual(['Title 10', 'Title 2', 'Title 1']);
+    });
   });
 
   it('loads and sorts the complete result set instead of the current page', async () => {
@@ -489,9 +647,9 @@ describe('PushSourceRowsTable request budget', () => {
       false,
     ));
 
+    expect(await screen.findByText('Title 14')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Страница 2' })
       .getAttribute('aria-current')).toBe('page');
-    expect(await screen.findByText('Title 14')).toBeTruthy();
   });
 
   it('navigates only from the title link, not from other row cells', async () => {
@@ -509,7 +667,7 @@ describe('PushSourceRowsTable request budget', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('keeps the table mounted while the next page is loading', async () => {
+  it('keeps the table section and controls mounted while the next page is loading', async () => {
     let finishNextPage: ((value: PushEvaluationRowsResponse) => void) | null = null;
     vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
       async (_runId, _filters, requestedPage, size) => {
@@ -540,12 +698,15 @@ describe('PushSourceRowsTable request budget', () => {
         `snapshot-${RUN_A}`,
         false,
       ));
-    expect(screen.getByText('Title 1')).toBeTruthy();
-    expect(screen.getByRole('table', {
+    expect(screen.getByRole('region', { name: 'Строки файла' })).toBeTruthy();
+    expect(screen.queryByRole('table', {
       name: 'Строки загруженного файла',
-    })).toBe(tableElement);
-    expect(screen.getByRole('button', { name: 'Страница 1' })
-      .getAttribute('aria-current')).toBe('page');
+    })).toBeNull();
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Все итоги',
+    })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Строки файла' })
+      .getAttribute('aria-busy')).toBe('true');
 
     await act(async () => {
       finishNextPage?.(page(RUN_A, 10, 30, 1));
@@ -558,13 +719,93 @@ describe('PushSourceRowsTable request budget', () => {
       .getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('table', {
       name: 'Строки загруженного файла',
-    })).toBe(tableElement);
+    })).toBeTruthy();
+  });
+
+  it('keeps separate filter controls available while a URL filter waits for the next snapshot', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
+      async (runId, _filters, _page, size) => page(runId, size, 2),
+    );
+    let completeSnapshotTransition: (() => void) | null = null;
+    const SnapshotTransitionHarness: React.FC = () => {
+      const [filters, setFilters] = React.useState<PushQualitySourceRowsFilterState>({});
+      const [snapshotReady, setSnapshotReady] = React.useState(true);
+      const [snapshotToken, setSnapshotToken] = React.useState<string | undefined>(
+        `snapshot-${RUN_A}`,
+      );
+      completeSnapshotTransition = () => {
+        setSnapshotToken(`snapshot-${RUN_A}-review`);
+        setSnapshotReady(true);
+      };
+
+      return (
+        <PushSourceRowsTable
+          runId={RUN_A}
+          live={false}
+          sourceState="AVAILABLE"
+          snapshotToken={snapshotToken}
+          snapshotReady={snapshotReady}
+          filters={filters}
+          onFiltersChange={(next) => {
+            setFilters(next);
+            setSnapshotToken(undefined);
+            setSnapshotReady(false);
+          }}
+          checksFilterState={EMPTY_CHECKS_FILTER_STATE}
+          onChecksFilterStateChange={() => undefined}
+          resultsFilterState={EMPTY_RESULTS_FILTER_STATE}
+          onResultsFilterStateChange={() => undefined}
+        />
+      );
+    };
+
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <SnapshotTransitionHarness />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Description 1')).toBeTruthy();
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Все итоги',
+    }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Нужна проверка' }));
+
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Нужна проверка',
+    })).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Все уровни',
+    })).toBeTruthy();
+    expect(pushApi.getPushEvaluationRows).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      completeSnapshotTransition?.();
+    });
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        { effectiveVerdict: 'REVIEW' },
+        0,
+        200,
+        `snapshot-${RUN_A}-review`,
+        false,
+      ));
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Нужна проверка',
+    })).toBeTruthy();
   });
 
   it('uses the shared table search and sends selected filters to the rows API', async () => {
     vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
       async (runId) => page(runId, 2, 2),
     );
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
     const client = queryClient();
     render(table(client, RUN_A, false));
 
@@ -572,7 +813,7 @@ describe('PushSourceRowsTable request budget', () => {
     expect(screen.getByText('Description 2')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Настройка колонок: 13 из 23',
+      name: 'Настройка колонок: 9 из 23',
     }));
     const recipientVisibility = screen.getByRole('checkbox', {
       name: 'Пользователь',
@@ -590,7 +831,7 @@ describe('PushSourceRowsTable request budget', () => {
       name: 'Поиск по строкам',
     }) as HTMLInputElement).value).toBe('Пользователь-00000002');
     expect(screen.queryByText('Description 1')).toBeNull();
-    expect(screen.getByText('Description 2')).toBeTruthy();
+    expect(await screen.findByText('Description 2')).toBeTruthy();
 
     fireEvent.change(screen.getByRole('searchbox', {
       name: 'Поиск по строкам',
@@ -599,9 +840,24 @@ describe('PushSourceRowsTable request budget', () => {
     expect(screen.queryByText('Description 1')).toBeNull();
     expect(screen.getByText('Description 2')).toBeTruthy();
 
+    fireEvent.change(screen.getByRole('searchbox', {
+      name: 'Поиск по строкам',
+    }), { target: { value: '' } });
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        0,
+        10,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+
     vi.mocked(pushApi.getPushEvaluationRows).mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Нужна проверка' }));
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Все итоги',
+    }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Нужна проверка' }));
 
     await waitFor(() => expect(pushApi.getPushEvaluationRows)
       .toHaveBeenCalledTimes(1));
@@ -613,6 +869,244 @@ describe('PushSourceRowsTable request budget', () => {
       `snapshot-${RUN_A}`,
       false,
     );
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Нужна проверка',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Все уровни',
+    }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Высокая' }));
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        { effectiveVerdict: 'REVIEW', severity: 'HIGH' },
+        0,
+        200,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Высокая',
+    })).toBeTruthy();
+  });
+
+  it('keeps the blocking evaluator in the rows request and exposes a clearable filter', async () => {
+    vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockImplementation(
+      async (runId: string) => ({
+        runId,
+        totalRows: 2,
+        totalEvaluators: 2,
+        blockedRowsCompleteness: 'COMPLETE' as const,
+        items: [
+          {
+            evaluatorCode: 'CHECK-BLOCK',
+            evaluatorName: 'Проверка блокировки',
+            evaluatorDescription: null,
+            familyCode: 'STYLE',
+            scoreGroupId: 'OVERALL_QUALITY',
+            expectedRows: 2,
+            observedRows: 2,
+            scoredRows: 2,
+            notApplicableRows: 0,
+            failedRows: 0,
+            missingRows: 0,
+            coveragePercent: 100,
+            averageScore: 80,
+            inputTokens: 0,
+            outputTokens: 0,
+            processingDurationMillis: 0,
+            blockedRows: 2,
+            usageAvailable: false,
+            status: 'COMPLETED',
+          },
+          {
+            evaluatorCode: 'CHECK-OTHER',
+            evaluatorName: 'Другая проверка',
+            evaluatorDescription: null,
+            familyCode: 'STYLE',
+            scoreGroupId: 'OVERALL_QUALITY',
+            expectedRows: 2,
+            observedRows: 2,
+            scoredRows: 2,
+            notApplicableRows: 0,
+            failedRows: 0,
+            missingRows: 0,
+            coveragePercent: 100,
+            averageScore: 90,
+            inputTokens: 0,
+            outputTokens: 0,
+            processingDurationMillis: 0,
+            blockedRows: 1,
+            usageAvailable: false,
+            status: 'COMPLETED',
+          },
+        ],
+      }),
+    );
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(page(RUN_A, 2, 2));
+    const onFiltersChange = vi.fn();
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+
+    render(table(
+      queryClient(),
+      RUN_A,
+      false,
+      undefined,
+      { evaluatorCode: 'CHECK-BLOCK' },
+      [],
+      onFiltersChange,
+    ));
+
+    expect(await screen.findByText('Description 1')).toBeTruthy();
+    expect(pushApi.getPushEvaluationRows).toHaveBeenCalledWith(
+      RUN_A,
+      { evaluatorCode: 'CHECK-BLOCK' },
+      0,
+      200,
+      `snapshot-${RUN_A}`,
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по блокирующей проверке: Проверка блокировки',
+    }));
+    expect(screen.getByRole('radio', { name: 'Другая проверка' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Все итоги',
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк: 1' }));
+    fireEvent.click(screen.getByRole('switch', {
+      name: 'Блокирующая проверка',
+    }));
+    expect(onFiltersChange).toHaveBeenCalledWith({});
+  });
+
+  it('keeps separate filters available when the applied result is empty', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(
+      page(RUN_A, 10, 0),
+    );
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+
+    render(table(queryClient(), RUN_A, false));
+
+    expect(await screen.findByText('Строк пока нет')).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Все итоги',
+    })).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Все уровни',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк' }));
+    const visibilityDialog = screen.getByRole('dialog', {
+      name: 'Отображаемые фильтры строк',
+    });
+    expect(within(visibilityDialog).getByRole('switch', {
+      name: 'Итог',
+    })).toBeTruthy();
+  });
+
+  it('distinguishes an empty filtered result and keeps filter reset available', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(
+      page(RUN_A, 10, 0),
+    );
+    const onFiltersChange = vi.fn();
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+
+    render(table(
+      queryClient(),
+      RUN_A,
+      false,
+      undefined,
+      { effectiveVerdict: 'REVIEW' },
+      [],
+      onFiltersChange,
+    ));
+
+    expect(await screen.findByText(
+      'Строки по выбранным фильтрам не найдены',
+    )).toBeTruthy();
+    expect(screen.queryByText('Строк пока нет')).toBeNull();
+    expect(pushApi.getPushEvaluationRows).toHaveBeenCalledWith(
+      RUN_A,
+      { effectiveVerdict: 'REVIEW' },
+      0,
+      200,
+      `snapshot-${RUN_A}`,
+      false,
+    );
+
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по итогу: Нужна проверка',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Сбросить фильтры',
+    }));
+    expect(onFiltersChange).toHaveBeenCalledWith({});
+  });
+
+  it('keeps the filter panel available when the initial rows request fails', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockRejectedValue(
+      new Error('rows unavailable'),
+    );
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+
+    render(table(queryClient(), RUN_A, false));
+
+    expect(await screen.findByText(/Не удалось загрузить строки файла/))
+      .toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Все уровни',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтр по критичности: Все уровни',
+    }));
+    expect(screen.getByRole('radiogroup', {
+      name: 'Выбор критичности',
+    })).toBeTruthy();
+  });
+
+  it('blocks a broad source request for invalid URL filters and clears its scope', async () => {
+    const sourceFilterErrors: readonly PushQualityTableFilterError[] = [{
+      scope: 'sourceRows',
+      key: 'severity',
+      code: 'INVALID_ENUM',
+      value: 'BROKEN',
+      message: 'Некорректное значение фильтра «severity»: «BROKEN».',
+    }];
+    const onFiltersChange = vi.fn();
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(
+      page(RUN_A, 10, 3),
+    );
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.appendChild(tooltipRoot);
+
+    render(table(
+      queryClient(),
+      RUN_A,
+      false,
+      undefined,
+      undefined,
+      sourceFilterErrors,
+      onFiltersChange,
+    ));
+
+    expect(await screen.findByText(
+      /Некорректные параметры фильтров таблицы «Строки файла»/,
+    )).toBeTruthy();
+    expect(pushApi.getPushEvaluationRows).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', {
+      name: 'Фильтры строк: 1',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+    expect(onFiltersChange).toHaveBeenCalledWith({});
   });
 
   it('finds source rows outside the currently visible server page', async () => {
@@ -694,7 +1188,7 @@ describe('PushSourceRowsTable request budget', () => {
     expect(screen.getByText('Ещё не обработано')).toBeTruthy();
     expect(screen.getAllByText('Ещё не обработано')).toHaveLength(1);
     expect(screen.getByText('0/51')).toBeTruthy();
-    expect(screen.getByText('00:00:00')).toBeTruthy();
+    expect(screen.queryByText('00:00:00')).toBeNull();
 
     expect(screen.getByText('Исходный заголовок').closest('a')).toBeNull();
     expect(screen.getAllByText('N/A').every((element) => (
@@ -705,6 +1199,118 @@ describe('PushSourceRowsTable request budget', () => {
 
     fireEvent.contextMenu(screen.getByText('Исходное содержимое пуша'));
     expect(screen.queryByRole('menuitem', { name: 'Открыть строку' })).toBeNull();
+  });
+
+  it('requires an evaluator choice and launches that type for the whole audit', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(
+      page(RUN_A, 1, 1),
+    );
+    vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockResolvedValue({
+      runId: RUN_A,
+      totalRows: 1,
+      totalEvaluators: 2,
+      items: [
+        {
+          evaluatorCode: 'CHECK-A',
+          evaluatorName: 'Проверка A',
+          evaluatorDescription: null,
+          familyCode: 'STYLE',
+          scoreGroupId: 'OVERALL_QUALITY',
+          expectedRows: 1,
+          observedRows: 1,
+          scoredRows: 1,
+          notApplicableRows: 0,
+          failedRows: 0,
+          missingRows: 0,
+          coveragePercent: 100,
+          averageScore: 80,
+          inputTokens: 0,
+          outputTokens: 0,
+          processingDurationMillis: 0,
+          blockedRows: 0,
+          usageAvailable: false,
+          status: 'COMPLETED',
+        },
+        {
+          evaluatorCode: 'CHECK-B',
+          evaluatorName: 'Проверка B',
+          evaluatorDescription: null,
+          familyCode: 'STYLE',
+          scoreGroupId: 'OVERALL_QUALITY',
+          expectedRows: 1,
+          observedRows: 1,
+          scoredRows: 1,
+          notApplicableRows: 0,
+          failedRows: 0,
+          missingRows: 0,
+          coveragePercent: 100,
+          averageScore: 90,
+          inputTokens: 0,
+          outputTokens: 0,
+          processingDurationMillis: 0,
+          blockedRows: 0,
+          usageAvailable: false,
+          status: 'COMPLETED',
+        },
+      ],
+    });
+    const operation = {
+      operationId: 'audit-rerun-source-rows',
+      sourceRunId: RUN_A,
+      evaluatorCode: 'CHECK-B',
+      target: { kind: 'AUDIT' },
+      status: 'QUEUED',
+      targetCount: 1,
+      completedCount: 0,
+      failedCount: 0,
+      completedAt: null,
+      pinnedEvaluatorVersionId: 'evaluator-version-1',
+      statusUrl: `/api/v1/push-evaluations/${RUN_A}/evaluator-reruns/audit-rerun-source-rows`,
+    };
+    vi.mocked(pushApi.createPushEvaluatorRerun).mockResolvedValue(
+      operation as never,
+    );
+    vi.mocked(pushApi.getPushEvaluatorRerun).mockResolvedValue(
+      operation as never,
+    );
+    vi.spyOn(globalThis.crypto, 'randomUUID')
+      .mockReturnValue('audit-rerun-source-rows-key');
+    const client = queryClient();
+
+    render(table(client, RUN_A, false));
+
+    const rowsTable = await screen.findByRole('table', {
+      name: 'Строки загруженного файла',
+    });
+    const sourceRow = within(rowsTable).getByText('Title 1')
+      .closest('[data-table-row]') as HTMLElement;
+    fireEvent.contextMenu(sourceRow, { clientX: 200, clientY: 140 });
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Запуск проверки',
+    }));
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Выбрать тип проверки',
+    });
+    expect(within(picker).getByText(
+      'Повтор выбранного типа проверки будет запущен по всем строкам этого аудита.',
+    )).toBeTruthy();
+    const evaluatorSelect = within(picker).getByRole('combobox', {
+      name: 'Тип проверки',
+    });
+    fireEvent.change(evaluatorSelect, { target: { value: 'CHECK-B' } });
+    fireEvent.click(within(picker).getByRole('button', {
+      name: 'Запустить по аудиту',
+    }));
+
+    await waitFor(() => expect(pushApi.createPushEvaluatorRerun)
+      .toHaveBeenCalledWith(
+        RUN_A,
+        { evaluatorCode: 'CHECK-B', target: { kind: 'AUDIT' } },
+        'audit-rerun-source-rows-key',
+      ));
+    expect(pushApi.getPushRowDetail).not.toHaveBeenCalled();
+    client.clear();
   });
 
   it('degrades safely while the frontend is newer than the row API', async () => {
@@ -725,7 +1331,7 @@ describe('PushSourceRowsTable request budget', () => {
     render(table(queryClient(), RUN_A, true, 51));
 
     expect(await screen.findByText('51/51')).toBeTruthy();
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('—')).toBeNull();
     expect(screen.queryByText(/undefined|NaN/)).toBeNull();
   });
 
@@ -737,11 +1343,6 @@ describe('PushSourceRowsTable request budget', () => {
     vi.mocked(pushApi.downloadPushAnnotatedExport).mockResolvedValue({
       blob: csvBlob,
       filename: 'results.csv',
-    });
-    const detailedCsvBlob = new Blob(['detailed'], { type: 'text/csv' });
-    vi.mocked(pushApi.downloadPushEvaluatorResultsExport).mockResolvedValue({
-      blob: detailedCsvBlob,
-      filename: 'evaluator-results.csv',
     });
     const client = queryClient();
     const tooltipRoot = document.createElement('div');
@@ -790,13 +1391,11 @@ describe('PushSourceRowsTable request budget', () => {
     fireEvent.click(screen.getByRole('menuitem', {
       name: 'Подробный CSV по проверкам',
     }));
-    await waitFor(() => expect(
-      pushApi.downloadPushEvaluatorResultsExport,
-    ).toHaveBeenCalledWith(RUN_A, {}, `snapshot-${RUN_A}`));
-    expect(pushDownloads.savePushDownload).toHaveBeenCalledWith(
-      detailedCsvBlob,
-      'evaluator-results.csv',
+    expect(pushDownloads.startPushUrlDownload).toHaveBeenCalledWith(
+      `/api/v1/push-evaluations/${RUN_A}`
+      + '/export?format=evaluator_results_csv',
     );
+    expect(pushApi.downloadPushEvaluatorResultsExport).not.toHaveBeenCalled();
     expect(window.location.href).toBe(pageUrlBeforeDownload);
     expect(screen.queryByRole('button', { name: 'Скачать CSV строк файла' }))
       .toBeNull();
@@ -805,7 +1404,7 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeNull();
 
     const columnSettings = await screen.findByRole('button', {
-      name: 'Настройка колонок: 13 из 23',
+      name: 'Настройка колонок: 9 из 23',
     });
     expect(columnSettings.querySelector('.lucide-columns3')).toBeTruthy();
     const sourceRowsTable = screen.getByRole('table', {
@@ -817,6 +1416,18 @@ describe('PushSourceRowsTable request budget', () => {
     expect(within(sourceRowsTable).queryByRole('columnheader', {
       name: 'Пользователь',
     })).toBeNull();
+    expect(within(sourceRowsTable).queryByRole('columnheader', {
+      name: 'Токены',
+    })).toBeNull();
+    expect(within(sourceRowsTable).queryByRole('columnheader', {
+      name: 'Время',
+    })).toBeNull();
+    expect(within(sourceRowsTable).queryByRole('columnheader', {
+      name: 'Название инсайта',
+    })).toBeNull();
+    expect(within(sourceRowsTable).queryByRole('columnheader', {
+      name: 'Описание инсайта',
+    })).toBeNull();
     const titleHeader = within(sourceRowsTable).getByRole('columnheader', {
       name: 'Заголовок пуша',
     });
@@ -824,13 +1435,11 @@ describe('PushSourceRowsTable request budget', () => {
     expect(titleHeader.querySelector('svg')).toBeNull();
     const sourceRowsHeader = titleHeader.closest('[role="row"]') as HTMLElement;
     const sourceRowsGrid = getComputedStyle(sourceRowsHeader).gridTemplateColumns;
-    expect(sourceRowsGrid.startsWith('32px minmax(144px, 1fr) ')).toBe(true);
+    expect(sourceRowsGrid.startsWith('32px minmax(240px, max-content) ')).toBe(true);
     expect(sourceRowsGrid).toContain(
-      '32px minmax(144px, 1fr) minmax(192px, 1fr) '
-      + 'minmax(176px, 1fr) minmax(192px, 1fr) '
-      + '56px 82px minmax(80px, 1fr) '
-      + 'minmax(96px, 1fr) minmax(88px, 1fr) minmax(72px, 1fr) '
-      + 'minmax(72px, 1fr) minmax(56px, 1fr) minmax(96px, 1fr)',
+      '32px minmax(240px, max-content) minmax(240px, 1fr) '
+      + '56px 82px 123px 80px '
+      + '88px 56px 96px',
     );
     expect(within(sourceRowsTable).getAllByRole('columnheader').every(
       header => header.querySelector('svg') == null,
@@ -840,6 +1449,21 @@ describe('PushSourceRowsTable request budget', () => {
         name: label,
       })).toBeTruthy();
     }
+    for (const label of [
+      'Заголовок пуша',
+      'Текст пуша',
+      'Оценка',
+      'Статус',
+      'Проверок',
+      'Вердикт',
+      'Критичность',
+      'Ревизия',
+      'Ручная проверка',
+    ]) {
+      expect(within(sourceRowsTable).getByRole('columnheader', {
+        name: label,
+      }).querySelector('[class*="tooltipContainer"]')).toBeTruthy();
+    }
 
     fireEvent.click(columnSettings);
     const rowNumberVisibility = screen.getByRole('checkbox', {
@@ -848,10 +1472,30 @@ describe('PushSourceRowsTable request budget', () => {
     const recipientVisibility = screen.getByRole('checkbox', {
       name: 'Пользователь',
     }) as HTMLInputElement;
+    const tokensVisibility = screen.getByRole('checkbox', {
+      name: 'Токены',
+    }) as HTMLInputElement;
+    const durationVisibility = screen.getByRole('checkbox', {
+      name: 'Время',
+    }) as HTMLInputElement;
+    const insightTitleVisibility = screen.getByRole('checkbox', {
+      name: 'Название инсайта',
+    }) as HTMLInputElement;
+    const insightDescriptionVisibility = screen.getByRole('checkbox', {
+      name: 'Описание инсайта',
+    }) as HTMLInputElement;
     expect(rowNumberVisibility.checked).toBe(false);
     expect(recipientVisibility.checked).toBe(false);
+    expect(tokensVisibility.checked).toBe(false);
+    expect(durationVisibility.checked).toBe(false);
+    expect(insightTitleVisibility.checked).toBe(false);
+    expect(insightDescriptionVisibility.checked).toBe(false);
     fireEvent.click(rowNumberVisibility);
     fireEvent.click(recipientVisibility);
+    fireEvent.click(tokensVisibility);
+    fireEvent.click(durationVisibility);
+    fireEvent.click(insightTitleVisibility);
+    fireEvent.click(insightDescriptionVisibility);
     fireEvent.click(screen.getByRole('button', {
       name: 'Закрыть настройки колонок',
     }));
@@ -860,6 +1504,18 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeTruthy();
     expect(within(sourceRowsTable).getByRole('columnheader', {
       name: 'Пользователь',
+    })).toBeTruthy();
+    expect(within(sourceRowsTable).getByRole('columnheader', {
+      name: 'Токены',
+    })).toBeTruthy();
+    expect(within(sourceRowsTable).getByRole('columnheader', {
+      name: 'Время',
+    })).toBeTruthy();
+    expect(within(sourceRowsTable).getByRole('columnheader', {
+      name: 'Название инсайта',
+    })).toBeTruthy();
+    expect(within(sourceRowsTable).getByRole('columnheader', {
+      name: 'Описание инсайта',
     })).toBeTruthy();
   });
 

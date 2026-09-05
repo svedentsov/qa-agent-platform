@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
@@ -56,6 +57,10 @@ public interface PushGlobalEvaluatorPort {
         ActivateGlobalEvaluatorDefinitionCommand command
     );
 
+    Mono<StoredGlobalEvaluatorDefinition> archive(
+        ArchiveGlobalEvaluatorDefinitionCommand command
+    );
+
     Mono<StoredGlobalEvaluatorDefinition> deleteDefinition(
         DeleteGlobalEvaluatorDefinitionCommand command
     );
@@ -72,8 +77,40 @@ public interface PushGlobalEvaluatorPort {
         String createdBy,
         Instant createdAt,
         String updatedBy,
-        Instant updatedAt
+        Instant updatedAt,
+        ExecutionMechanism executionMechanism
     ) {
+        public StoredGlobalEvaluatorDefinition(
+            String evaluatorCode,
+            String familyCode,
+            String label,
+            String description,
+            LifecycleState lifecycleState,
+            long definitionRevision,
+            UUID currentVersionId,
+            UUID productionVersionId,
+            String createdBy,
+            Instant createdAt,
+            String updatedBy,
+            Instant updatedAt
+        ) {
+            this(
+                evaluatorCode,
+                familyCode,
+                label,
+                description,
+                lifecycleState,
+                definitionRevision,
+                currentVersionId,
+                productionVersionId,
+                createdBy,
+                createdAt,
+                updatedBy,
+                updatedAt,
+                null
+            );
+        }
+
         public StoredGlobalEvaluatorDefinition {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
                 .PushGlobalEvaluatorContracts.evaluatorCode(
@@ -306,6 +343,21 @@ public interface PushGlobalEvaluatorPort {
                     evaluatorCode
                 );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
+        }
+    }
+
+    record ArchiveGlobalEvaluatorDefinitionCommand(
+        String evaluatorCode,
+        long expectedDefinitionRevision,
+        String actorId,
+        Instant occurredAt
+    ) {
+        public ArchiveGlobalEvaluatorDefinitionCommand {
+            evaluatorCode = com.svedentsov.qa.pushquality.domain
+                .PushGlobalEvaluatorContracts.evaluatorCode(evaluatorCode);
+            positive(expectedDefinitionRevision, "expectedDefinitionRevision");
+            actorId = required(actorId, "actorId", 255);
+            occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         }
     }
 

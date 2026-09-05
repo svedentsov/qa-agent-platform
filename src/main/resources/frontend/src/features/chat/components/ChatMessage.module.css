@@ -265,10 +265,15 @@
     max-width: 100%;
     margin: 0.75rem 0 0.25rem;
     overflow: hidden;
-    color: hsl(var(--foreground));
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
-    border-radius: 0;
+    color: var(--data-table-cell-color);
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    font-family: var(--data-table-cell-font-family);
+    font-size: var(--data-table-cell-font-size);
+    font-weight: var(--data-table-cell-font-weight);
+    font-variant: normal;
+    line-height: var(--data-table-cell-line-height);
 }
 
 .markdownTableFrame::before,
@@ -386,7 +391,7 @@
     min-width: 110px;
     max-width: clamp(14rem, 28vw, 32rem);
     height: 32px;
-    padding: 0.25rem 0.75rem;
+    padding: 6px 8px;
     box-sizing: border-box;
     vertical-align: top;
     white-space: normal;
@@ -411,8 +416,15 @@
 }
 
 .markdownTableFrame :global(table th) {
+    height: var(--table-row-height);
+    padding-block: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem;
     font-weight: 600 !important;
-    background: hsl(var(--muted) / 0.62);
+    line-height: 1.25;
+    vertical-align: middle;
+    white-space: nowrap;
+    background: hsl(var(--background));
 }
 
 .markdownTableFrame :global(table tr:nth-child(2n)) {

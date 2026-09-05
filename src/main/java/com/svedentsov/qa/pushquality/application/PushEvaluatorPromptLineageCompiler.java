@@ -29,7 +29,7 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
 
 /**
  * Materializes the raw prompt only from evaluator-owned versions and freezes a
- * raw-text-free lineage in an evaluator publication. A shared instruction is
+ * raw-text-free lineage in exact execution material. A shared instruction is
  * emitted only for an exact, compatible subset of immutable bindings.
  */
 @Component
@@ -37,19 +37,19 @@ public final class PushEvaluatorPromptLineageCompiler {
 
     private static final String SHARED_CALL_IDENTITY_VERSION =
         "push-configurable-evaluator-shared-call-v1";
-    private static final int MAX_CACHED_PUBLICATIONS = 256;
+    private static final int MAX_CACHED_MATERIALS = 256;
 
     private final PushGlobalEvaluatorPromptMaterialResolver prompts;
-    private final Cache<PublicationCacheKey, Mono<Compiled>>
-        compiledPublications;
+    private final Cache<PushEvaluatorExecutionMaterial, Mono<Compiled>>
+        compiledMaterials;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PushEvaluatorPromptLineageCompiler(
         PushGlobalEvaluatorPromptMaterialResolver prompts
     ) {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
-        this.compiledPublications = CacheBuilder.newBuilder()
-            .maximumSize(MAX_CACHED_PUBLICATIONS)
+        this.compiledMaterials = CacheBuilder.newBuilder()
+            .maximumSize(MAX_CACHED_MATERIALS)
             .expireAfterAccess(30, TimeUnit.MINUTES)
             .build();
     }
@@ -75,33 +75,31 @@ public final class PushEvaluatorPromptLineageCompiler {
         Publication publication,
         String evaluatorCode
     ) {
-        Publication required = Objects.requireNonNull(
-            publication,
-            "publication"
-        );
+        return Mono.defer(() -> resolveInstruction(projectId,
+            PushEvaluatorExecutionMaterial.fromPublication(publication), evaluatorCode));
+    }
+
+    /** Resolves only the instruction pinned by trusted, exact execution material. */
+    public Mono<ProfileTaskInstruction> resolveInstruction(
+        UUID projectId,
+        PushEvaluatorExecutionMaterial material,
+        String evaluatorCode
+    ) {
+        PushEvaluatorExecutionMaterial required = Objects.requireNonNull(material, "material");
         String code = Objects.requireNonNull(
             evaluatorCode,
             "evaluatorCode"
         ).trim().toUpperCase(java.util.Locale.ROOT);
-        EvaluatorPromptLineage expected = required
-            .runtimeConfiguration() == null
-            ? null
-            : required.runtimeConfiguration()
-            .evaluatorPromptLineage();
-        if (expected == null) {
-            return Mono.error(new IllegalStateException(
-                "Evaluator prompt lineage is unavailable"
-            ));
-        }
-        return compiledPublication(projectId, required)
+        return compiledMaterial(projectId, required)
             .flatMap(compiled -> {
-                assertLineage(expected, compiled);
                 return compiled.resolved().stream()
                     .filter(value -> value.binding().evaluatorCode()
                         .equals(code))
                     .findFirst()
-                    .map(PushEvaluatorPromptLineageCompiler
-                        ::mappedInstruction)
+                    .map(value -> {
+                        assertPromptBinding(value.binding(), value.prompt());
+                        return mappedInstruction(value);
+                    })
                     .map(Mono::just)
                     .orElseGet(() -> Mono.error(
                         new IllegalStateException(
@@ -121,14 +119,21 @@ public final class PushEvaluatorPromptLineageCompiler {
         Publication publication,
         List<ConfigurableEvaluatorTaskInput> evaluatorInputs
     ) {
+        return Mono.defer(() -> resolveMaterials(projectId,
+            PushEvaluatorExecutionMaterial.fromPublication(publication), evaluatorInputs));
+    }
+
+    /** Materializes calls without requiring or manufacturing profile provenance. */
+    public Mono<List<ResolvedEvaluatorMaterial>> resolveMaterials(
+        UUID projectId,
+        PushEvaluatorExecutionMaterial material,
+        List<ConfigurableEvaluatorTaskInput> evaluatorInputs
+    ) {
         UUID project = Objects.requireNonNull(projectId, "projectId");
-        Publication required = Objects.requireNonNull(
-            publication,
-            "publication"
-        );
+        PushEvaluatorExecutionMaterial required = Objects.requireNonNull(material, "material");
         if (!project.equals(required.projectId())) {
             return Mono.error(new IllegalStateException(
-                "Evaluator publication project changed"
+                "Evaluator execution material project changed"
             ));
         }
         List<ConfigurableEvaluatorTaskInput> inputs = List.copyOf(
@@ -143,10 +148,8 @@ public final class PushEvaluatorPromptLineageCompiler {
                 "Exact single evaluator inputs are required"
             ));
         }
-        EvaluatorPromptLineage expected = promptLineage(required);
-        return compiledPublication(project, required)
+        return compiledMaterial(project, required)
             .map(compiled -> {
-                assertLineage(expected, compiled);
                 Map<String, ResolvedBinding> byCode = new LinkedHashMap<>();
                 compiled.resolved().forEach(value -> {
                     if (byCode.put(
@@ -173,10 +176,17 @@ public final class PushEvaluatorPromptLineageCompiler {
         Publication publication,
         ConfigurableEvaluatorTaskInput sharedInput
     ) {
-        Publication required = Objects.requireNonNull(
-            publication,
-            "publication"
-        );
+        return Mono.defer(() -> resolveSharedInstruction(projectId,
+            PushEvaluatorExecutionMaterial.fromPublication(publication), sharedInput));
+    }
+
+    /** Reconstructs a shared call against the same exact material as planning. */
+    public Mono<ProfileTaskInstruction> resolveSharedInstruction(
+        UUID projectId,
+        PushEvaluatorExecutionMaterial material,
+        ConfigurableEvaluatorTaskInput sharedInput
+    ) {
+        PushEvaluatorExecutionMaterial required = Objects.requireNonNull(material, "material");
         ConfigurableEvaluatorTaskInput input = Objects.requireNonNull(
             sharedInput,
             "sharedInput"
@@ -201,7 +211,7 @@ public final class PushEvaluatorPromptLineageCompiler {
             .sorted(Comparator.comparing(item -> item.ruleCode().name()))
             .map(item -> singleInput(input, item, bindings))
             .toList();
-        return resolveEvaluatorMaterials(projectId, required, singles)
+        return resolveMaterials(projectId, required, singles)
             .map(this::sharedPrompt)
             .flatMap(shared -> shared.instruction().versionBinding().equals(
                     input.evaluatorVersion()
@@ -280,41 +290,27 @@ public final class PushEvaluatorPromptLineageCompiler {
         );
     }
 
-    private Mono<Compiled> compiledPublication(
+    private Mono<Compiled> compiledMaterial(
         UUID projectId,
-        Publication publication
+        PushEvaluatorExecutionMaterial material
     ) {
-        EvaluatorPromptLineage lineage = promptLineage(publication);
-        PublicationCacheKey key = new PublicationCacheKey(
-            Objects.requireNonNull(projectId, "projectId"),
-            publication.profileId(),
-            publication.profileVersion(),
-            publication.executionPlanDigest(),
-            lineage.evaluatorBindingDigest(),
-            lineage.promptDigest()
-        );
-        return compiledPublications.asMap().computeIfAbsent(
-            key,
-            ignored -> compile(projectId, publication.bindings())
-                .switchIfEmpty(Mono.error(new IllegalStateException(
-                    "Evaluator prompt lineage is unavailable"
-                )))
-                .doOnError(error -> compiledPublications.invalidate(key))
-                .cache()
-        );
-    }
-
-    private static EvaluatorPromptLineage promptLineage(
-        Publication publication
-    ) {
-        EvaluatorPromptLineage lineage = publication.runtimeConfiguration()
-            .evaluatorPromptLineage();
-        if (lineage == null || !lineage.semanticMaterialRequired()) {
-            throw new IllegalStateException(
-                "Evaluator prompt lineage is unavailable"
-            );
-        }
-        return lineage;
+        return Mono.defer(() -> {
+            if (!Objects.requireNonNull(projectId, "projectId").equals(material.projectId())) {
+                return Mono.error(new IllegalStateException("Evaluator execution material project changed"));
+            }
+            if (!material.promptLineage().semanticMaterialRequired()) {
+                return Mono.error(new IllegalStateException("Evaluator prompt lineage is unavailable"));
+            }
+            // Use the complete immutable material, including each prompt binding,
+            // not just a profile ID or a digest that omits prompt coordinates.
+            return compiledMaterials.asMap().computeIfAbsent(material,
+                ignored -> compile(projectId, material.bindings())
+                    .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Evaluator prompt lineage is unavailable")))
+                    .doOnNext(compiled -> assertLineage(material.promptLineage(), compiled))
+                    .doOnError(error -> compiledMaterials.invalidate(material))
+                    .cache());
+        });
     }
 
     private static void assertLineage(
@@ -347,9 +343,41 @@ public final class PushEvaluatorPromptLineageCompiler {
             || !binding.executionConfiguration().equals(
                 input.runtimeConfiguration()
             )
-            || !binding.executionConfiguration().equals(
-                prompt.runtimeConfiguration()
-            )
+        ) {
+            throw new IllegalStateException("Exact evaluator execution binding changed");
+        }
+        assertPromptBinding(binding, prompt);
+        ConfigurableEvaluatorItem source = input.items().getFirst();
+        ConfigurableEvaluatorItem exactInput = new ConfigurableEvaluatorItem(
+            source.itemRef(),
+            source.contentHash(),
+            source.ruleCode(),
+            source.content(),
+            source.evidenceWindows(),
+            source.referenceMaterials(),
+            prompt.exactDecisionBoundaries()
+        );
+        ConfigurableEvaluatorTaskInput materializedInput =
+            new ConfigurableEvaluatorTaskInput(
+                input.evaluatorGroup(),
+                input.evaluatorVersion(),
+                List.of(exactInput),
+                input.promptSelectionDigest(),
+                input.runtimeConfiguration()
+            );
+        return new ResolvedEvaluatorMaterial(
+            materializedInput,
+            binding,
+            prompt.instruction()
+        );
+    }
+
+    private static void assertPromptBinding(EvaluatorBinding binding, ResolvedEvaluatorPrompt prompt) {
+        if (!PushGlobalEvaluatorBindingConfiguration
+                .matchesPublishedBinding(
+                    prompt.runtimeConfiguration(),
+                    binding.executionConfiguration()
+                )
             || !binding.hasPromptLineage()
             || !binding.promptVersion().equals(
                 prompt.instruction().versionBinding()
@@ -362,14 +390,9 @@ public final class PushEvaluatorPromptLineageCompiler {
                 prompt.instruction().modelConfiguration()
             )) {
             throw new IllegalStateException(
-                "Exact evaluator publication binding changed"
+                "Exact evaluator execution binding changed"
             );
         }
-        return new ResolvedEvaluatorMaterial(
-            input,
-            binding,
-            prompt.instruction()
-        );
     }
 
     private static ConfigurableEvaluatorTaskInput singleInput(
@@ -464,6 +487,8 @@ public final class PushEvaluatorPromptLineageCompiler {
                     binding.evaluatorCode(),
                     binding.evaluatorVersionId()
                 )
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                    "Exact evaluator prompt is unavailable")))
                 .map(resolved -> new ResolvedBinding(
                     binding,
                     exact(binding, resolved)
@@ -603,13 +628,4 @@ public final class PushEvaluatorPromptLineageCompiler {
         }
     }
 
-    private record PublicationCacheKey(
-        UUID projectId,
-        UUID profileId,
-        long profileVersion,
-        String executionPlanDigest,
-        String evaluatorBindingDigest,
-        String promptDigest
-    ) {
-    }
 }

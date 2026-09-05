@@ -1,0 +1,151 @@
+.root {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.toolbar,
+.commentHeader,
+.actions,
+.metadata {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolbar h2,
+.toolbar p,
+.pushExample,
+.pushExample p,
+.reviewerComment,
+.details p {
+  margin: 0;
+}
+
+.toolbar h2 {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.toolbar p,
+.metadata {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid hsl(var(--border-subtle));
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.commentHeader {
+  justify-content: space-between;
+  gap: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.pushExample {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid hsl(var(--primary) / 0.55);
+  background: hsl(var(--surface-subtle));
+  font-style: normal;
+}
+
+.pushExample strong,
+.reviewerComment,
+.details {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.pushExample p,
+.reviewerComment,
+.details {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.details summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.details strong,
+.details p {
+  display: block;
+  margin-top: 6px;
+}
+
+.metadata {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.loadMore {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  .toolbar {
+    align-items: flex-start;
+  }
+
+  .form {
+    grid-template-columns: 1fr;
+  }
+
+  .fullWidth {
+    grid-column: 1;
+  }
+
+  .details summary,
+  .toolbar button,
+  .actions button,
+  .loadMore button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root * {
+    scroll-behavior: auto;
+  }
+}

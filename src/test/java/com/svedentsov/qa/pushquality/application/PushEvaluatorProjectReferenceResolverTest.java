@@ -237,7 +237,7 @@ class PushEvaluatorProjectReferenceResolverTest {
     }
 
     @Test
-    void legacyEntryBindingDoesNotHideOtherRowsFromTheModelPrompt() {
+    void explicitEntryBindingExposesOnlyTheReviewedSliceToTheModelPrompt() {
         UUID selectedId = UUID.fromString(
             "60000000-0000-0000-0000-000000000001"
         );
@@ -295,13 +295,13 @@ class PushEvaluatorProjectReferenceResolverTest {
         );
         assertThat(material.entries())
             .extracting(DictionaryEntry::entryId)
-            .containsExactly(selectedId, otherId);
-        assertThat(material.matchedEntryCount()).isEqualTo(2);
+            .containsExactly(selectedId);
+        assertThat(material.matchedEntryCount()).isEqualTo(1);
         assertThat(material.sourceEntryCount()).isEqualTo(2);
     }
 
     @Test
-    void separatesCompletePromptContentsFromProjectedApplicabilityMatch() {
+    void separatesReviewedPromptSliceFromProjectedApplicabilityMatch() {
         UUID deliveryId = UUID.fromString(
             "60000000-0000-0000-0000-000000000003"
         );
@@ -388,7 +388,7 @@ class PushEvaluatorProjectReferenceResolverTest {
             .containsOnlyKeys(applicabilityKey);
         assertThat(deliveryOnly.materials().get(key).entries())
             .extracting(DictionaryEntry::entryId)
-            .containsExactly(deliveryId, healthId);
+            .containsExactly(deliveryId);
         assertThat(deliveryOnly.applicabilityMatchPresent(applicabilityKey))
             .isFalse();
         assertThat(healthClaim).isNotNull();
@@ -396,7 +396,7 @@ class PushEvaluatorProjectReferenceResolverTest {
             .isTrue();
         assertThat(healthClaim.materials().get(key).entries())
             .extracting(DictionaryEntry::entryId)
-            .containsExactly(deliveryId, healthId);
+            .containsExactly(deliveryId);
     }
 
     @Test
@@ -438,6 +438,120 @@ class PushEvaluatorProjectReferenceResolverTest {
                 .isEqualTo(com.svedentsov.qa.pushquality.domain
                     .PushSemanticPromptContracts
                     .EvaluatorReferenceContentState.UNAVAILABLE));
+    }
+
+    @Test
+    void sourceFreeManifestUsesExactSelectedVersionWithoutDisclosingContents() throws Exception {
+        UUID selected = UUID.randomUUID();
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.just(version(List.of(
+                new DictionaryEntry(selected, "private-term", "private-value", "private-note"),
+                new DictionaryEntry(UUID.randomUUID(), "unselected-private-term", null, null)))));
+        var result = resolver.resolveManifest(PROJECT_ID, publication(List.of(
+            InputVariable.selectedProjectReference("brand_dictionary", true,
+                ReferenceType.BRAND_DICTIONARY, VERSION_ID, List.of(selected)))), "CHECK_BRAND").block();
+        assertThat(result).singleElement().satisfies(value -> {
+            assertThat(value.contentDigest()).isEqualTo("c".repeat(64));
+            assertThat(value.sourceEntryCount()).isEqualTo(2);
+            assertThat(value.selectedEntryCount()).isEqualTo(1);
+            assertThat(value.reference().entryIds()).containsExactly(selected);
+            assertThat(value.reasonCode()).isEqualTo("AVAILABLE");
+        });
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(result))
+            .doesNotContain("private-term", "private-value", "private-note", "applicabilityMatches", "matched");
+        verify(dictionaries).findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID);
+    }
+
+    @Test
+    void sourceFreeMissingVersionDoesNotInventZeroCountsOrZeroDigest() {
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.empty());
+        assertThat(resolver.resolveManifest(PROJECT_ID, publication(), "CHECK_BRAND").block())
+            .singleElement().satisfies(value -> {
+                assertThat(value.reasonCode()).isEqualTo("REFERENCE_VERSION_UNAVAILABLE");
+                assertThat(value.contentDigest()).isNull();
+                assertThat(value.sourceEntryCount()).isNull();
+                assertThat(value.selectedEntryCount()).isNull();
+            });
+    }
+
+    @Test
+    void sourceFreeMissingSelectionIsUnavailable() {
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.just(version(List.of(new DictionaryEntry(UUID.randomUUID(), "private", null, null)))));
+        assertThat(resolver.resolveManifest(PROJECT_ID, publication(List.of(
+            InputVariable.selectedProjectReference("brand_dictionary", true,
+                ReferenceType.BRAND_DICTIONARY, VERSION_ID, List.of(UUID.randomUUID())))), "CHECK_BRAND").block())
+            .singleElement().satisfies(value -> {
+                assertThat(value.reasonCode()).isEqualTo("REFERENCE_SELECTION_UNAVAILABLE");
+                assertThat(value.selectedEntryCount()).isNull();
+            });
+    }
+
+    @Test
+    void sourceFreeReadFailureDoesNotLeakExceptionDetails() throws Exception {
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.error(new IllegalStateException("private-storage-address")));
+        var result = resolver.resolveManifest(PROJECT_ID, publication(), "CHECK_BRAND").block();
+        assertThat(result).singleElement().satisfies(value ->
+            assertThat(value.reasonCode()).isEqualTo("REFERENCE_READ_UNAVAILABLE"));
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(result))
+            .doesNotContain("private-storage-address");
+    }
+
+    @Test
+    void sourceFreeOtherProjectIsRejectedBeforeDictionaryLookup() {
+        reactor.test.StepVerifier.create(resolver.resolveManifest(UUID.randomUUID(), publication(), "CHECK_BRAND"))
+            .expectError(IllegalArgumentException.class).verify();
+        org.mockito.Mockito.verifyNoInteractions(dictionaries);
+    }
+
+    @Test
+    void standaloneMaterialUsesTheSameExactReferenceSelectionWithoutAProfile() {
+        var bindings = publication().bindings();
+        var material = new PushEvaluatorExecutionMaterial(PushEvaluatorExecutionMaterial.VERSION, PROJECT_ID, bindings,
+            com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage.materialized(bindings, "a".repeat(64)));
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.just(version(List.of(new DictionaryEntry(UUID.randomUUID(), "brand", "private-reference", null)))));
+        assertThat(resolver.resolveMaterialManifest(PROJECT_ID, material).block())
+            .isEqualTo(resolver.resolveManifest(PROJECT_ID, publication(), "CHECK_BRAND").block());
+        var content = content("brand");
+        assertThat(resolver.resolveMaterial(PROJECT_ID, material, content).block())
+            .isEqualTo(resolver.resolve(PROJECT_ID, publication(), content).block());
+        org.mockito.Mockito.clearInvocations(dictionaries);
+        reactor.test.StepVerifier.create(resolver.resolveMaterialManifest(UUID.randomUUID(), material))
+            .expectError(IllegalArgumentException.class).verify();
+        reactor.test.StepVerifier.create(resolver.resolveMaterial(UUID.randomUUID(), material, content))
+            .expectError(IllegalArgumentException.class).verify();
+        org.mockito.Mockito.verifyNoInteractions(dictionaries);
+    }
+
+    @Test
+    void exactEvaluatorResolutionUsesRuntimeMaterialWithoutReadingPeerDictionaries() {
+        var first = publication();
+        var peerRuntime = publication(List.of(new InputVariable("legal", InputSource.PROJECT_REFERENCE,
+            true, ReferenceType.LEGAL_REFERENCE, LEGAL_VERSION_ID))).bindings().getFirst().executionConfiguration();
+        var peer = new EvaluatorBinding("CHECK_LEGAL", "BRAND_LANGUAGE", SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            UUID.randomUUID(), 1, "e".repeat(64), "evaluator-version:legal:1", "f".repeat(64), peerRuntime);
+        var bindings = List.of(first.bindings().getFirst(), peer);
+        var publication = new Publication(first.publicationVersion(), PROJECT_ID, first.profileId(), first.profileVersion(),
+            bindings, PushEvaluatorExecutionPlan.compileBindings(bindings).digest(), first.publishedAt(), first.runtimeConfiguration());
+        when(dictionaries.findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID))
+            .thenReturn(Mono.just(version(List.of(new DictionaryEntry(UUID.randomUUID(), "Brand", null, null)))));
+        var exact = resolver.resolve(PROJECT_ID, publication, "CHECK_BRAND", content("Brand")).block();
+        assertThat(exact.materials()).hasSize(1);
+        assertThat(exact.materials().values()).singleElement().satisfies(material -> assertThat(material.matchPresent()).isTrue());
+        verify(dictionaries).findPublished(PROJECT_ID, ReferenceType.BRAND_DICTIONARY, VERSION_ID);
+        verify(dictionaries, never()).findPublished(PROJECT_ID, ReferenceType.LEGAL_REFERENCE, LEGAL_VERSION_ID);
+    }
+
+    @Test
+    void exactEvaluatorResolutionRejectsWrongProjectAndUnboundCodeBeforeReads() {
+        reactor.test.StepVerifier.create(resolver.resolve(UUID.randomUUID(), publication(), "CHECK_BRAND", content("Text")))
+            .expectError(IllegalArgumentException.class).verify();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> resolver.resolve(PROJECT_ID, publication(), "CHECK_UNKNOWN", content("Text")))
+            .isInstanceOf(IllegalArgumentException.class);
+        org.mockito.Mockito.verifyNoInteractions(dictionaries);
     }
 
     private static Publication publication() {

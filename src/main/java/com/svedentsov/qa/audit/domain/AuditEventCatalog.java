@@ -94,6 +94,22 @@ public final class AuditEventCatalog {
             "exportType", "reportFingerprint", "rowCount", "manifestSchemaVersion",
             "csvSchemaVersion", "formulaEscapeVersion"
     );
+    private static final Set<String> PUSH_EVALUATOR_FEEDBACK_METADATA = Set.of(
+            "evaluatorCode", "sentiment", "linkedEvaluatorCount",
+            "supersedesFeedbackId"
+    );
+    private static final Set<String> PUSH_DATASET_MUTATION_METADATA = Set.of(
+            "operation", "purpose", "status", "revision"
+    );
+    private static final Set<String> PUSH_DATASET_ITEM_MUTATION_METADATA = Set.of(
+            "operation", "datasetId", "labelStatus", "lifecycle", "revision"
+    );
+    private static final Set<String> PUSH_DATASET_REVISION_METADATA = Set.of(
+            "datasetId", "revisionNumber", "datasetRevision", "purpose", "itemCount"
+    );
+    private static final Set<String> PUSH_DATASET_READY_MANIFEST_METADATA = Set.of(
+            "datasetId", "revision", "purpose", "manifestSha256", "itemCount"
+    );
     private static final Set<String> ACCESS_CHANGES = Set.of(
             "status", "displayName", "accountType", "identitySource", "roles", "permissions",
             "sessionCount", "recoveryState", "projectMembership"
@@ -234,6 +250,38 @@ public final class AuditEventCatalog {
         add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
                 AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
                 PUSH_EXPORT_COMPLETED_METADATA, Set.of(), "pushquality.export.completed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_EVALUATOR_FEEDBACK_METADATA, Set.of(),
+                "pushquality.evaluator_feedback.created",
+                "pushquality.evaluator_feedback.superseded");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_DATASET_MUTATION_METADATA, Set.of(),
+                "pushquality.dataset.created",
+                "pushquality.dataset.updated",
+                "pushquality.dataset.archived",
+                "pushquality.dataset.restored",
+                "pushquality.dataset.deleted");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_DATASET_ITEM_MUTATION_METADATA, Set.of(),
+                "pushquality.dataset.item.created",
+                "pushquality.dataset.item.updated",
+                "pushquality.dataset.item.archived",
+                "pushquality.dataset.item.restored",
+                "pushquality.dataset.item.deleted",
+                "pushquality.dataset.item.labeled",
+                "pushquality.dataset.item.reviewed",
+                "pushquality.dataset.item.adjudicated");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_DATASET_REVISION_METADATA, Set.of(),
+                "pushquality.dataset.revision.created");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_DATASET_READY_MANIFEST_METADATA, Set.of(),
+                "pushquality.dataset.ready.published");
 
         LinkedHashMap<String, AuditEventDefinition> result = new LinkedHashMap<>();
         for (AuditEventDefinition definition : definitions) {

@@ -132,6 +132,10 @@ public final class PushGlobalEvaluatorService {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(content, "content");
         requireSupportedRuntime(runtimeConfiguration);
+        PushEvaluatorRuntimePolicy.requirePublishable(
+            code,
+            runtimeConfiguration
+        );
         requireWritablePromptComposition(content, runtimeConfiguration);
         return authorize().then(Mono.fromSupplier(() -> compile(
             code,
@@ -197,6 +201,10 @@ public final class PushGlobalEvaluatorService {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(modelConfiguration, "modelConfiguration");
         requireSupportedRuntime(runtimeConfiguration);
+        PushEvaluatorRuntimePolicy.requirePublishable(
+            code,
+            runtimeConfiguration
+        );
         requireWritablePromptComposition(content, runtimeConfiguration);
         CompiledGlobalEvaluator compiled = compile(
             code,
@@ -464,6 +472,7 @@ public final class PushGlobalEvaluatorService {
             value.familyCode(),
             value.label(),
             value.description(),
+            value.executionMechanism(),
             value.lifecycleState(),
             value.definitionRevision(),
             value.currentVersionId(),
