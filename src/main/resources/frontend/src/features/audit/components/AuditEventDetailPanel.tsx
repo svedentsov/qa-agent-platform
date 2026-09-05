@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoaderCircle, ShieldAlert } from 'lucide-react';
-import { AppIcon, Button, Drawer } from '../../../components';
+import { AppIcon, Button, DetailsDrawer } from '../../../components';
 import type { AuditEventDetail, AuditEventListItem, AuditRelatedEvents } from '../api/auditApiTypes';
 import { auditApi, AuditApiError } from '../api/auditApi';
 import { ReauthenticateDialog } from '../../iam/components/ReauthenticateDialog';
@@ -115,7 +115,7 @@ const stringList = (value: unknown): string[] => (
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 );
 
-const codexDiagnosticPackage = (
+const assistantFailureDiagnosticPackage = (
   event: AuditEventListItem,
   metadata: Record<string, unknown>,
 ): string => {
@@ -182,7 +182,7 @@ const AssistantFailureDiagnostic = ({
           <p>Технический пакет не содержит текст сообщения пользователя или ответ модели.</p>
         </div>
         <Button variant="primary" icon={<AppIcon name="copy" size={16} />} onClick={onCopy}>
-          Копировать пакет для Codex
+          Копировать диагностический пакет
         </Button>
       </div>
 
@@ -394,8 +394,8 @@ export const AuditEventDetailPanel = ({
       setDiagnosticCopyStatus('Копирование недоступно в этом браузере.');
       return;
     }
-    setDiagnosticCopyStatus(await copyText(codexDiagnosticPackage(event, assistantMetadata))
-      ? 'Диагностический пакет для Codex скопирован.'
+    setDiagnosticCopyStatus(await copyText(assistantFailureDiagnosticPackage(event, assistantMetadata))
+      ? 'Диагностический пакет скопирован.'
       : 'Не удалось скопировать диагностический пакет.');
   }, [assistantMetadata, event]);
   const targetLink = visibleData?.targetLink?.href?.startsWith('/') ? visibleData.targetLink : undefined;
@@ -408,11 +408,12 @@ export const AuditEventDetailPanel = ({
 
   return (
     <>
-      <Drawer
-        isOpen={!drawerSuspended}
-        onClose={() => {
-          if (!drawerSuspended) closePanel();
+      <DetailsDrawer
+        open={!drawerSuspended}
+        onOpenChange={(open) => {
+          if (!open && !drawerSuspended) closePanel();
         }}
+        modalType="modal"
         width="620px"
         ariaLabel={event ? eventTypeLabel(event.eventType) : 'Детали события'}
         title={event ? eventTypeLabel(event.eventType) : 'Детали события'}
@@ -595,7 +596,7 @@ export const AuditEventDetailPanel = ({
             </>
           )}
         </div>
-      </Drawer>
+      </DetailsDrawer>
       <ReauthenticateDialog
         open={reauthOpen}
         actionLabel={assistantFailure ? 'раскрытие технической диагностики ошибки' : 'просмотр чувствительных полей аудита'}

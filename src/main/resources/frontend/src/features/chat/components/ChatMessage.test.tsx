@@ -612,12 +612,12 @@ describe('ChatMessage', () => {
                 repoRoot: null,
                 baseRef: 'HEAD',
                 runtimeModeId: 'TMS_WORKER',
-                actor: 'Codex',
+                actor: 'development-operator',
                 reason: 'Пользователь запустил workspace из route preview в чате.',
             });
         });
         expect(apiMocks.startAgentTaskWorkspaceRun).toHaveBeenCalledWith('workspace-1', {
-            actor: 'Codex',
+            actor: 'development-operator',
             reason: 'Запуск маршрута агентов из чата.',
             evidence: {
                 source: 'chat_route_preview',

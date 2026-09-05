@@ -17,7 +17,7 @@ class ProductionFaultHookBoundaryTest {
     private static final Path FRONTEND_SOURCE_ROOT = Path.of("src/main/resources/frontend/src");
     private static final Pattern E2E_TRIGGER = Pattern.compile("\\bE2E(?:\\d|_)");
     private static final Pattern QUERY_MARKER_HELPER = Pattern.compile(
-            "(?i)(hasQueryMarker|e2eMarker|fault.*query.*marker|codexE2EChatSend|useCodexE2EChatAutosend)"
+            "(?i)(hasQueryMarker|e2eMarker|fault.*query.*marker|qaE2EChatSend|useQaE2EChatAutosend)"
     );
 
     @Test

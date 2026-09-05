@@ -45,12 +45,11 @@ class AgentTaskWorkspaceTypedRouteFactoryTest {
     }
 
     @Test
-    void classifierAndFactoryCoverAllSevenJourneysWithVerifiedSnapshots() {
+    void classifierAndFactoryCoverAllSixJourneysWithVerifiedSnapshots() {
         Map<WorkspaceJourney, String> examples = Map.of(
             WorkspaceJourney.J1_REQUIREMENTS_TO_TESTS, "Создай тест-кейсы по требованиям и критериям приёмки",
             WorkspaceJourney.J2_IMPACT_REGRESSION, "Проанализируй git diff и подбери затронутые тесты для регрессии",
             WorkspaceJourney.J3_FAILURE_TRIAGE, "Разбери результаты прогона, падения тестов и подготовь ретест",
-            WorkspaceJourney.J4_EXPLORATORY_UI, "Проведи исследовательскую UI проверку страницы оплаты",
             WorkspaceJourney.J5_SECURITY_REVIEW, "Проверь OpenAPI, RBAC и IDOR безопасность API",
             WorkspaceJourney.J6_TEST_DATA, "Подготовь синтетические тестовые данные и маскирование PII",
             WorkspaceJourney.J7_RELEASE_GATE, "Оцени готовность релиза и вынеси решение go/no-go"
@@ -65,7 +64,7 @@ class AgentTaskWorkspaceTypedRouteFactoryTest {
             assertThat(route.completionGate())
                 .containsEntry("executionAllowed", true)
                 .containsEntry("executionState", "READY")
-                .containsEntry("requiresCodexBrowserUiProof", journey == WorkspaceJourney.J4_EXPLORATORY_UI);
+                .doesNotContainKey("requiresBrowserUiProof");
             List<String> requiredEvidence = ((List<?>) route.completionGate().get("requiredEvidenceIds"))
                 .stream().map(String::valueOf).toList();
             List<String> producedEvidence = route.steps().stream()

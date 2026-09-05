@@ -58,7 +58,7 @@ class CanaryDecisionOrchestratorAgentTest {
                 ),
                 "decisionPolicy", "Rollback on NO_GO and notify the release channel.",
                 "culpritCommitSha", "abc123",
-                "notifyChannel", "#codex-canary",
+                "notifyChannel", "#qa-dev-canary",
                 "dryRun", false
         ))).block();
 
@@ -82,7 +82,7 @@ class CanaryDecisionOrchestratorAgentTest {
         assertThat(graph.nodes().get(1).dependencies()).containsExactly("rollback_canary_release");
         assertThat(graph.nodes().get(1).arguments())
                 .containsEntry(SlackNotifierAgent.USER_ID_KEY, "LOCAL-CANARY-DECISION")
-                .containsEntry(SlackNotifierAgent.CHANNEL_KEY, "#codex-canary")
+                .containsEntry(SlackNotifierAgent.CHANNEL_KEY, "#qa-dev-canary")
                 .containsKey(SlackNotifierAgent.MESSAGE_KEY);
     }
 

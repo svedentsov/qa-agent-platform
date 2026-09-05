@@ -1,7 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime.workspace.journey.release;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -45,6 +47,7 @@ class J7ReleaseContextPostgresTest {
     private static final String IDEMPOTENCY_KEY = "j7-release-context-17";
     private static final String BASE_COMMIT = "1".repeat(40);
     private static final String HEAD_COMMIT = "2".repeat(40);
+    private static final UUID PRE_V331_SESSION_ID = UUID.fromString("56f57f61-a69e-4b61-9371-31b2cb74b3e5");
 
     private static final Map<String, SourceSpec> SOURCE_SPECS = Map.of(
         "J1_REQUIREMENTS", new SourceSpec(
@@ -56,9 +59,6 @@ class J7ReleaseContextPostgresTest {
         "J3_DEFECT_RETEST", new SourceSpec(
             "J3_FAILURE_TRIAGE", "verify-retest",
             List.of("j3.root-cause", "j3.retest-receipt")),
-        "J4_EXPLORATORY_UI", new SourceSpec(
-            "J4_EXPLORATORY_UI", "verify-exploration",
-            List.of("j4.browser-artifacts", "j4.findings")),
         "J5_SECURITY", new SourceSpec(
             "J5_SECURITY_REVIEW", "verify-security",
             List.of("j5.security-findings", "j5.security-sandbox-receipt")),
@@ -67,16 +67,29 @@ class J7ReleaseContextPostgresTest {
             List.of("j6.lifecycle-decision", "j6.cleanup-receipt"))
     );
 
+    private static final SourceSpec HISTORICAL_J4_SOURCE = new SourceSpec(
+        "J4_EXPLORATORY_UI", "browser-action-trace",
+        List.of("j4.browser-artifacts", "j4.findings"));
+
     @Container
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
+    final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
         .withDatabaseName("qa_agent_platform")
         .withUsername("qa")
         .withPassword("qa");
 
+    @BeforeEach
+    void provisionRuntimeRoleBeforeFlyway() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        }
+    }
+
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
     @Test
-    void capturesSixExactSourceRunsAndRejectsReplayConflictsAndUntrustedInputs() throws Exception {
+    void capturesFiveExactSourceRunsAndRejectsReplayConflictsAndUntrustedInputs() throws Exception {
         migrate();
         Instant fixtureStart = Instant.now().minus(Duration.ofHours(2))
             .truncatedTo(ChronoUnit.SECONDS);
@@ -85,6 +98,7 @@ class J7ReleaseContextPostgresTest {
             Scope scope = new Scope(
                 UUID.randomUUID(), UUID.randomUUID(), TENANT,
                 UUID.randomUUID(), UUID.randomUUID());
+            seedProject(connection, scope.projectId());
             seedWorkspace(connection, scope);
 
             ChangeSetProof changeSet = seedChangeSetProof(connection, scope, fixtureStart);
@@ -128,6 +142,7 @@ class J7ReleaseContextPostgresTest {
             Scope foreignScope = new Scope(
                 UUID.randomUUID(), UUID.randomUUID(), TENANT,
                 scope.projectId(), scope.sessionId());
+            seedProject(connection, foreignScope.projectId());
             seedWorkspace(connection, foreignScope);
             SourceSpec j6 = SOURCE_SPECS.get("J6_TEST_DATA");
             SourceRun foreignJ6 = seedSourceRun(
@@ -159,6 +174,73 @@ class J7ReleaseContextPostgresTest {
                 sourceRuns, ENVIRONMENT, "j7-wrong-scope"), "42501");
 
             assertAppendOnly(connection, command);
+        }
+    }
+
+    @Test
+    void preservesHistoricalJ4RowsWhileV873AcceptsFiveAndRejectsJ4OrSix() throws Exception {
+        resetAndMigrateTo(872);
+        Instant fixtureStart = Instant.now().minus(Duration.ofHours(2))
+            .truncatedTo(ChronoUnit.SECONDS);
+        UUID historicalCaptureId;
+        Scope historicalScope = new Scope(
+            UUID.randomUUID(), UUID.randomUUID(), TENANT,
+            UUID.randomUUID(), UUID.randomUUID());
+        LinkedHashMap<String, UUID> historicalSourceRuns = new LinkedHashMap<>();
+
+        try (Connection connection = connection()) {
+            seedProject(connection, historicalScope.projectId());
+            seedWorkspace(connection, historicalScope);
+            ChangeSetProof changeSet = seedChangeSetProof(connection, historicalScope, fixtureStart);
+            int sourceIndex = 1;
+            for (String source : historicalSources()) {
+                SourceSpec spec = "J4_EXPLORATORY_UI".equals(source)
+                    ? HISTORICAL_J4_SOURCE : SOURCE_SPECS.get(source);
+                String inputJson = source.equals("J2_REGRESSION")
+                    ? j2Input(changeSet)
+                    : json(Map.of("source", source, "schemaVersion", "historical-fixture-v1"));
+                SourceRun run = seedSourceRun(
+                    connection, historicalScope, source, spec, inputJson,
+                    fixtureStart.plus(Duration.ofMinutes(sourceIndex * 5L)), spec.artifactTypes());
+                historicalSourceRuns.put(source, run.runId());
+                sourceIndex++;
+            }
+
+            CaptureCommand historical = CaptureCommand.fresh(historicalScope.workspaceId());
+            historicalCaptureId = capture(
+                connection, historical, historicalScope, historicalSourceRuns,
+                ENVIRONMENT, "j7-historical-j4");
+            assertThat(historicalCaptureId).isEqualTo(historical.captureId());
+        }
+
+        migrate();
+
+        try (Connection connection = connection()) {
+            LinkedHashMap<String, UUID> fiveSources = new LinkedHashMap<>(historicalSourceRuns);
+            fiveSources.remove("J4_EXPLORATORY_UI");
+            CaptureCommand current = CaptureCommand.fresh(historicalScope.workspaceId());
+            UUID currentCaptureId = capture(
+                connection, current, historicalScope,
+                fiveSources, ENVIRONMENT, "j7-current-five");
+            assertThat(currentCaptureId).isNotNull();
+
+            LinkedHashMap<String, UUID> j4Request = new LinkedHashMap<>(fiveSources);
+            j4Request.remove("J6_TEST_DATA");
+            j4Request.put("J4_EXPLORATORY_UI", historicalSourceRuns.get("J4_EXPLORATORY_UI"));
+            assertSqlState(() -> capture(
+                connection, CaptureCommand.fresh(historicalScope.workspaceId()),
+                historicalScope, j4Request, ENVIRONMENT, "j7-new-j4"), "22023");
+
+            assertSqlState(() -> capture(
+                connection, CaptureCommand.fresh(historicalScope.workspaceId()),
+                historicalScope, historicalSourceRuns, ENVIRONMENT, "j7-new-six"), "22023");
+
+            assertThat(count(connection,
+                "SELECT COUNT(*) FROM agent_j7_release_context_captures WHERE capture_id = ?",
+                historicalCaptureId)).isEqualTo(1);
+            assertThat(count(connection,
+                "SELECT COUNT(*) FROM agent_j7_release_context_source_runs WHERE capture_id = ?",
+                historicalCaptureId)).isEqualTo(6);
         }
     }
 
@@ -216,7 +298,7 @@ class J7ReleaseContextPostgresTest {
             SELECT jsonb_array_length(payload_json::jsonb -> 'sourceRuns')
             FROM agent_task_workspace_execution_artifacts
             WHERE run_id = ? AND artifact_type = 'qa.context.quality-evidence'
-            """, command.runId()))).isEqualTo(6L);
+            """, command.runId()))).isEqualTo(5L);
         assertThat(count(connection, """
             SELECT COUNT(*)
             FROM agent_task_workspace_execution_artifacts artifact
@@ -290,7 +372,7 @@ class J7ReleaseContextPostgresTest {
             """, command.runId(), replayIds.runId())).isEqualTo(1);
         assertThat(count(connection,
             "SELECT COUNT(*) FROM agent_j7_release_context_source_runs WHERE capture_id = ?",
-            command.captureId())).isEqualTo(6);
+            command.captureId())).isEqualTo(5);
         assertThat(count(connection,
             "SELECT COUNT(*) FROM agent_task_workspace_runs WHERE id = ?",
             command.runId())).isEqualTo(1);
@@ -693,7 +775,7 @@ class J7ReleaseContextPostgresTest {
                     base_ref, branch_name, runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json, created_by)
                 VALUES (?, ?, 'J7 release context', 'READY', '/repo', '/worktree',
-                        'main', 'codex/j7-release-context', 'DETERMINISTIC',
+                        'main', 'local-operator/j7-release-context', 'DETERMINISTIC',
                         'postgres-j7-fixture-v1', 'FROZEN', '{}', 'qa-lead')
                 """)) {
             statement.setObject(1, scope.workspaceId());
@@ -702,12 +784,52 @@ class J7ReleaseContextPostgresTest {
         }
     }
 
+    private void seedProject(Connection connection, UUID projectId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO test_case_projects(id, name, created_by)
+                VALUES (?, 'J7 PostgreSQL fixture project', 'j7-test')
+                ON CONFLICT (id) DO NOTHING
+                """)) {
+            statement.setObject(1, projectId);
+            statement.executeUpdate();
+        }
+    }
+
     private void migrate() {
-        Flyway.configure()
+        PushQualityMigrationTestSupport.migrateAllPending(flyway(null));
+    }
+
+    private void migrateTo(int version) {
+        PushQualityMigrationTestSupport.migrateAllPending(flyway(version));
+    }
+
+    private void resetAndMigrateTo(int version) {
+        migrateTo(330);
+        seedPreV331Session();
+        migrateTo(version);
+    }
+
+    private Flyway flyway(Integer target) {
+        var configuration = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .locations("classpath:db/migration")
-            .load()
-            .migrate();
+            .locations("classpath:db/migration");
+        if (target != null) {
+            configuration.target(Integer.toString(target));
+        }
+        return configuration.load();
+    }
+
+    private void seedPreV331Session() {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement("""
+                 INSERT INTO chat_sessions(session_id, user_name, chat_name, created_at, updated_at)
+                 VALUES (?, 'migration-gate-user', 'pre-v331-session', now(), now())
+                 """)) {
+            statement.setObject(1, PRE_V331_SESSION_ID);
+            statement.executeUpdate();
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not seed the required pre-V331 migration state", exception);
+        }
     }
 
     private Connection connection() throws SQLException {
@@ -776,6 +898,12 @@ class J7ReleaseContextPostgresTest {
     }
 
     private List<String> orderedSources() {
+        return List.of(
+            "J1_REQUIREMENTS", "J2_REGRESSION", "J3_DEFECT_RETEST",
+            "J5_SECURITY", "J6_TEST_DATA");
+    }
+
+    private List<String> historicalSources() {
         return List.of(
             "J1_REQUIREMENTS", "J2_REGRESSION", "J3_DEFECT_RETEST",
             "J4_EXPLORATORY_UI", "J5_SECURITY", "J6_TEST_DATA");

@@ -2,27 +2,17 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.SemanticAttemptBinding;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
-import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.PromptEnvelope;
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.PromptEnvelope;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
+import com.svedentsov.qa.pushquality.application.port.scoring.PushSoftScoringPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.DimensionBreakdown;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmMessage;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmRequestSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmResponseSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.ScoreExplanation;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NumericGroupBreakdown;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NumericScoreBreakdown;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticExchange;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticUsage;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.TraceContentState;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.VerdictBreakdown;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -30,18 +20,12 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.LLM_TRACE_READ;
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_BREAKDOWN_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.NUMERIC_CONTRACT_VERSION;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
 
 /**
  * Authorized facade for reproducible score and private semantic provenance.
@@ -56,10 +40,10 @@ public final class PushScoreExplanationService {
     private static final int ROUNDING_SCALE = 3;
 
     private final PushProjectScopeAuthorizer authorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushRunRepositoryPort runs;
     private final PushScoreExplanationPort explanations;
-    private final PushSoftScoringAdapter scoring;
+    private final PushSoftScoringPort scoring;
     private final PushSemanticBatchService batches;
     private final PushSemanticBatchReadPort batchReader;
     private final PushSemanticStageResultReadPort resultReader;
@@ -71,10 +55,10 @@ public final class PushScoreExplanationService {
 
     public PushScoreExplanationService(
         PushProjectScopeAuthorizer authorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushRunRepositoryPort runs,
         PushScoreExplanationPort explanations,
-        PushSoftScoringAdapter scoring,
+        PushSoftScoringPort scoring,
         PushSemanticBatchService batches,
         PushSemanticBatchReadPort batchReader,
         PushSemanticStageResultReadPort resultReader,
@@ -125,7 +109,7 @@ public final class PushScoreExplanationService {
             .flatMap(run -> Mono.zip(
                 explanations.aggregate(run.projectId(), run.id())
                     .switchIfEmpty(Mono.error(notFound())),
-                permissions.can(PUSH_QUALITY_LLM_TRACE_READ)
+                permissions.can(LLM_TRACE_READ)
             ))
             .map(result -> explanation(result.getT1(), result.getT2()));
     }
@@ -157,7 +141,7 @@ public final class PushScoreExplanationService {
             return Mono.error(notFound());
         }
         return authorized(runId)
-            .flatMap(run -> permissions.require(PUSH_QUALITY_LLM_TRACE_READ)
+            .flatMap(run -> permissions.require(LLM_TRACE_READ)
                 .then(Mono.defer(() -> explanations.findAttempt(
                     run.projectId(), run.id(), rowId, rowEvaluationId,
                     stageAttemptId
@@ -173,8 +157,8 @@ public final class PushScoreExplanationService {
         BigDecimal recomputed = numeric
             ? aggregate.numericScoreSnapshot().displayScore()
             : aggregate.includedRowCount() == 0
-            ? null
-            : aggregate.scoreSum().divide(
+              ? null
+              : aggregate.scoreSum().divide(
             BigDecimal.valueOf(aggregate.includedRowCount()),
             ROUNDING_SCALE,
             RoundingMode.HALF_UP
@@ -201,11 +185,11 @@ public final class PushScoreExplanationService {
             : null;
         int roundingScale = numeric
             ? aggregate.scoreFormula().definition().roundingPolicy()
-                .displayScale()
+            .displayScale()
             : ROUNDING_SCALE;
         String roundingMode = numeric
             ? aggregate.scoreFormula().definition().roundingPolicy()
-                .mode().name()
+            .mode().name()
             : RoundingMode.HALF_UP.name();
         return new ScoreExplanation(
             numeric ? NUMERIC_CONTRACT_VERSION : CONTRACT_VERSION,
@@ -235,7 +219,12 @@ public final class PushScoreExplanationService {
                 : aggregate.scoreDefinitionVersion(),
             aggregate.thresholdVersion(),
             aggregate.hardGatePolicyVersion(),
-            aggregate.versionsConsistent(),
+            aggregate.versionsConsistent()
+                && (aggregate.decisionPolicy() == null
+                || aggregate.hardGatePolicyVersion().equals(
+                aggregate.decisionPolicy().definition()
+                    .platformHardGatePolicyVersion()
+            )),
             new SemanticUsage(
                 aggregate.semanticAttemptCount(),
                 aggregate.completedSemanticAttemptCount(),
@@ -244,7 +233,15 @@ public final class PushScoreExplanationService {
                 aggregate.latencyMillis()
             ),
             traceAccess,
-            numericScore
+            numericScore,
+            aggregate.decisionPolicy() == null
+                ? null
+                : aggregate.decisionPolicy().definition().schemaVersion(),
+            aggregate.decisionPolicy() == null
+                ? null
+                : aggregate.decisionPolicy().policyDigest(),
+            aggregate.decisionPolicyOutcomeSummary(),
+            aggregate.batchDecisionPolicyOutcome()
         );
     }
 
@@ -299,7 +296,7 @@ public final class PushScoreExplanationService {
                 || effectiveTotal.signum() == 0
                 ? null
                 : average.multiply(BigDecimal.valueOf(configured.weight()))
-                    .divide(effectiveTotal, ROUNDING_SCALE, RoundingMode.HALF_UP);
+                .divide(effectiveTotal, ROUNDING_SCALE, RoundingMode.HALF_UP);
             return new DimensionBreakdown(
                 group.groupId(),
                 BigDecimal.valueOf(configured.weight()),
@@ -335,21 +332,21 @@ public final class PushScoreExplanationService {
                     || effectiveTotal.signum() == 0
                     ? null
                     : BigDecimal.valueOf(configured.weight()).divide(
-                        effectiveTotal,
-                        12,
-                        RoundingMode.HALF_UP
-                    );
+                    effectiveTotal,
+                    12,
+                    RoundingMode.HALF_UP
+                );
                 BigDecimal weighted = effective == null
                     ? null
                     : effective.multiply(group.score());
                 BigDecimal display = group.score() == null
                     ? null
                     : group.score().multiply(BigDecimal.valueOf(100))
-                        .setScale(
-                            formula.definition().roundingPolicy()
-                                .displayScale(),
-                            formula.definition().roundingPolicy().javaMode()
-                        );
+                    .setScale(
+                        formula.definition().roundingPolicy()
+                            .displayScale(),
+                        formula.definition().roundingPolicy().javaMode()
+                    );
                 return new NumericGroupBreakdown(
                     group.groupId(),
                     configured.label(),
@@ -551,11 +548,16 @@ public final class PushScoreExplanationService {
                 new HistoricalPromptVersionUnavailableException()
             );
         }
+        var inference = access.versions().resolvedInferenceManifest();
+        if (inference == null) {
+            return Mono.error(new HistoricalPromptVersionUnavailableException());
+        }
         return Mono.fromCallable(() -> requestFactory.create(
                 requestAttemptId(binding),
                 input,
                 instruction,
-                binding.attemptNumber()
+                binding.attemptNumber(),
+                inference
             ))
             .filter(request -> exactRecordedRequest(
                 access,
@@ -576,6 +578,8 @@ public final class PushScoreExplanationService {
     ) {
         String promptVersion = instruction.versionBinding();
         return stored.taskType().equals(access.taskType().name())
+            && stored.inferenceManifest() != null
+            && stored.inferenceManifest().equals(request.inferenceManifest())
             && stored.modelName().equals(
             request.requestOptions().modelName())
             && stored.promptVersion().equals(promptVersion)
@@ -616,7 +620,7 @@ public final class PushScoreExplanationService {
             options.structuredOutputSchema().schema()
         );
         JsonNode runtime = objectMapper.valueToTree(
-            options.ollamaRuntimeOptions()
+            request.inferenceManifest().options()
         );
         return new LlmRequestSnapshot(
             options.provider().name(),
@@ -696,9 +700,9 @@ public final class PushScoreExplanationService {
         return binding.stageResultId() == null
             && state != TraceContentState.EXPIRED
             ? TracePart.unavailable(
-                TraceContentState.NOT_PRODUCED,
-                "MODEL_RESULT_NOT_ACCEPTED"
-            )
+            TraceContentState.NOT_PRODUCED,
+            "MODEL_RESULT_NOT_ACCEPTED"
+        )
             : TracePart.unavailable(state, reason);
     }
 

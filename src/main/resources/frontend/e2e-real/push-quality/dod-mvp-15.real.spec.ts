@@ -1,8 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Response, TestInfo } from '@playwright/test';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { sha256 } from './support/apiCsv';
+import type { InMemoryCsvFile } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProfile,
+  requirePushQualityProject,
+  type PushQualityRuntimeProfile,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -35,47 +43,31 @@ const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
 const fixtureName = 'UI-E2E-LARGE.csv';
-const fixturePath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e',
-  fixtureName,
-);
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-      evaluationProfiles: Array<{
-        id: string;
-        projectId: string;
-        name: string;
-        version: number;
-      }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const volumeProfile = runtimeManifest?.evaluationProfiles.find(
-  profile => profile.projectId === projectId
-    && profile.name === 'PCQG E2E Deterministic volume v1',
-) ?? null;
-const volumeProfileLabel = volumeProfile
-  ? `${volumeProfile.name} · v${volumeProfile.version}`
-  : '';
-const expectedSourceSha256 =
-  '1b98a9e70985492086986d65ba4d6b850cb78cccc8a9ec85f769f56608e2f7c2';
+let projectId = '';
+let volumeProfile: PushQualityRuntimeProfile | null = null;
+let volumeProfileLabel = '';
 const expectedRows = 100_000;
 const expectedBytes = 6_500_026;
+
+const createLargeFixture = (): InMemoryCsvFile => {
+  const lines = new Array<string>(expectedRows + 1);
+  lines[0] = 'user_id,title,description';
+  for (let index = 1; index <= expectedRows; index += 1) {
+    const group = (index * 7919) % 997;
+    const value = String(index).padStart(6, '0');
+    lines[index] = `large-${value},Safe title ${value},Safe description ${value} group ${String(group).padStart(3, '0')}`;
+  }
+  return {
+    name: fixtureName,
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`${lines.join('\\n')}\\n`, 'utf8'),
+  };
+};
 
 test.describe.configure({ mode: 'serial' });
 test.skip(
@@ -88,9 +80,9 @@ test(
   async ({ page, baseURL }, testInfo) => {
     test.setTimeout(90 * 60_000);
     expect(baseURL).toBe(expectedBaseUrl);
-    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(volumeProfile?.id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(statSync(fixturePath).size).toBe(expectedBytes);
+    const fixture = createLargeFixture();
+    const expectedSourceSha256 = sha256(fixture.buffer);
+    expect(fixture.buffer.byteLength).toBe(expectedBytes);
     const password = readFileSync(passwordPath, 'utf8').trim();
     expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -148,9 +140,7 @@ test(
       ));
       const profilesResponsePromise = page.waitForResponse(response => (
         response.request().method() === 'GET'
-        && response.url().endsWith(
-          `/api/v1/projects/${projectId}/push-evaluation-profiles`,
-        )
+        && new URL(response.url()).pathname.endsWith('/push-evaluation-profiles')
       ));
       await page.getByRole('button', { name: 'Войти' }).click();
       await expect(page).toHaveURL(
@@ -161,6 +151,21 @@ test(
       await expect(page.getByRole('heading', {
         name: 'Аудит push-контента',
       })).toBeVisible();
+      const runtime = await loadPushQualityRuntime(page);
+      projectId = requirePushQualityProject(
+        runtime,
+        'PCQG E2E Project A',
+      ).id;
+      const selectedProfile = requirePushQualityProfile(
+        runtime,
+        profile => profile.projectId === projectId
+          && profile.name === 'PCQG E2E Deterministic volume v1',
+        'PCQG E2E Deterministic volume v1',
+      );
+      volumeProfile = selectedProfile;
+      volumeProfileLabel = `${selectedProfile.name} · v${selectedProfile.version}`;
+      expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(volumeProfile).not.toBeNull();
       expect((await projectsResponsePromise).status()).toBe(200);
       expect((await profilesResponsePromise).status()).toBe(200);
       await expect(page.getByRole('button', {
@@ -181,7 +186,7 @@ test(
         ),
         { timeout: 10 * 60_000 },
       );
-      await page.locator('input[type="file"]').setInputFiles(fixturePath);
+      await page.locator('input[type="file"]').setInputFiles(fixture);
       const uploadResponse = await uploadResponsePromise;
       expect(uploadResponse.status()).toBe(201);
       uploaded = await uploadResponse.json() as RunStatus;

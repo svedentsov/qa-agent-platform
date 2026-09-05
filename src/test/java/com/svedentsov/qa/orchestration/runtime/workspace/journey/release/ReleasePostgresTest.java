@@ -1,12 +1,17 @@
 package com.svedentsov.qa.orchestration.runtime.workspace.journey.release;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationTestSupport;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -17,6 +22,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import static com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleaseContracts.*;
@@ -28,8 +34,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Testcontainers
 class ReleasePostgresTest {
 
+    private static final DockerImageName PGVECTOR_IMAGE = DockerImageName
+        .parse("pgvector/pgvector:pg16")
+        .asCompatibleSubstituteFor("postgres");
+
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
         .withDatabaseName("qa_agent_platform")
         .withUsername("qa")
         .withPassword("qa");
@@ -40,6 +50,11 @@ class ReleasePostgresTest {
             UUID.fromString("85000000-0000-0000-0000-000000000001"),
             UUID.fromString("85000000-0000-0000-0000-000000000002"),
             ReleaseTestFixtures.completePorts());
+        assertEquals(5, go.snapshot().reads().size());
+        assertEquals(10, go.snapshot().reads().stream()
+            .mapToInt(read -> read.bundle().artifacts().size())
+            .sum());
+        assertEquals(7, go.decision().dimensions().size());
         EvidenceKind failedKind = EvidenceKind.J2_CI_RECEIPT;
         List<ReleaseEvidencePort> noGoPorts = ReleaseTestFixtures.ports(Map.of(
             failedKind,
@@ -57,10 +72,12 @@ class ReleasePostgresTest {
         VerifiedReleaseException exception = service.authorizeException(
             noGo, ReleaseTestFixtures.exceptionClaim(noGo)).block();
 
+        migrate();
         try (Connection connection = connection()) {
-            apply(connection, "V300__Create_agent_runtime_task_board.sql");
-            apply(connection, "V315__Create_agent_task_workspaces.sql");
-            apply(connection, "V370__Create_release_gate_journey.sql");
+            assertEquals("1", scalar(connection,
+                "SELECT COUNT(*)::TEXT FROM flyway_schema_history "
+                    + "WHERE version = '879' AND success"));
+            seedProject(connection, ReleaseTestFixtures.scope().projectId());
             seedWorkspace(connection, ReleaseTestFixtures.scope());
 
             assertTrue(appendAssessment(connection, go));
@@ -95,6 +112,22 @@ class ReleasePostgresTest {
             assertSqlState(() -> execute(connection,
                 "DELETE FROM agent_release_evidence_snapshots WHERE snapshot_id = '"
                     + go.snapshot().snapshotId() + "'"), "23514");
+
+            ReleaseGateAssessment j4 = assessment(
+                UUID.fromString("85000000-0000-0000-0000-000000000005"),
+                UUID.fromString("85000000-0000-0000-0000-000000000006"),
+                ReleaseTestFixtures.completePorts());
+            assertSqlState(() -> appendAssessment(
+                connection, j4,
+                snapshotJsonWithSourceMutation(j4.snapshot(), "J4_EXPLORATORY_UI", false)), "23514");
+
+            ReleaseGateAssessment sixthSource = assessment(
+                UUID.fromString("85000000-0000-0000-0000-000000000007"),
+                UUID.fromString("85000000-0000-0000-0000-000000000008"),
+                ReleaseTestFixtures.completePorts());
+            assertSqlState(() -> appendAssessment(
+                connection, sixthSource,
+                snapshotJsonWithSourceMutation(sixthSource.snapshot(), "J7_RELEASE_GATE", true)), "23514");
         }
     }
 
@@ -122,10 +155,31 @@ class ReleasePostgresTest {
         UUID snapshotId,
         UUID decisionId
     ) throws SQLException {
+        return appendAssessment(connection, assessment, snapshotId, decisionId,
+            ReleaseTestFixtures.HASHING.encode(assessment.snapshot()).json());
+    }
+
+    private boolean appendAssessment(
+        Connection connection,
+        ReleaseGateAssessment assessment,
+        String snapshotJson
+    ) throws SQLException {
+        return appendAssessment(
+            connection, assessment, assessment.snapshot().snapshotId(),
+            assessment.decision().decisionId(), snapshotJson);
+    }
+
+    private boolean appendAssessment(
+        Connection connection,
+        ReleaseGateAssessment assessment,
+        UUID snapshotId,
+        UUID decisionId,
+        String snapshotJson
+    ) throws SQLException {
         ReleaseEvidenceSnapshot snapshot = assessment.snapshot();
         ReleaseGateDecision decision = assessment.decision();
         ReleaseScope scope = snapshot.scope();
-        ReleaseHashing.EncodedDocument snapshotDocument = ReleaseTestFixtures.HASHING.encode(snapshot);
+        ReleaseHashing.EncodedDocument snapshotDocument = encodedDocument(snapshotJson);
         ReleaseHashing.EncodedDocument decisionDocument = ReleaseTestFixtures.HASHING.encode(decision);
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT stored_snapshot_hash, stored_decision_hash, created_new
@@ -153,7 +207,7 @@ class ReleasePostgresTest {
             statement.setString(index++, snapshot.idempotencyKey());
             statement.setString(index++, snapshot.snapshotHash());
             statement.setString(index++, snapshotDocument.documentHash());
-            statement.setString(index++, snapshotDocument.json());
+            statement.setString(index++, snapshotJson);
             statement.setString(index++, decision.idempotencyKey());
             statement.setString(index++, decision.outcome().name());
             statement.setInt(index++, decision.blockingSignalIds().size());
@@ -251,6 +305,16 @@ class ReleasePostgresTest {
         }
     }
 
+    private void seedProject(Connection connection, UUID projectId) throws SQLException {
+        try (PreparedStatement project = connection.prepareStatement("""
+                INSERT INTO test_case_projects(id, name, created_by)
+                VALUES (?, 'J7 release gate fixture project', 'j7-test')
+                """)) {
+            project.setObject(1, projectId);
+            project.executeUpdate();
+        }
+    }
+
     private void seedWorkspace(Connection connection, ReleaseScope scope) throws SQLException {
         try (PreparedStatement board = connection.prepareStatement("""
                 INSERT INTO agent_runtime_task_boards(id, tenant_id, project_id, name)
@@ -273,7 +337,7 @@ class ReleasePostgresTest {
                     base_ref, branch_name, runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json
                 ) VALUES (?, ?, ?, 'READY_FOR_REVIEW', '/repo', '/worktree', 'main',
-                    'codex/orch-417', 'safe', 'fingerprint', 'READY', '{}')
+                    'local-operator/orch-417', 'safe', 'fingerprint', 'READY', '{}')
                 """)) {
             workspace.setObject(1, scope.workspaceId());
             workspace.setObject(2, scope.taskBoardId());
@@ -300,11 +364,46 @@ class ReleasePostgresTest {
         }
     }
 
-    private void apply(Connection connection, String migration) throws Exception {
-        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(
-            "db/migration/" + migration)) {
-            if (stream == null) throw new IllegalStateException("Missing migration " + migration);
-            execute(connection, new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+    private void migrate() throws SQLException {
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        }
+        Flyway flyway = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .locations("classpath:db/migration")
+            .load();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
+    }
+
+    private ReleaseHashing.EncodedDocument encodedDocument(String json) {
+        return new ReleaseHashing.EncodedDocument(json, sha256(json));
+    }
+
+    private String snapshotJsonWithSourceMutation(
+        ReleaseEvidenceSnapshot snapshot,
+        String source,
+        boolean append
+    ) throws Exception {
+        ObjectNode document = (ObjectNode) ReleaseTestFixtures.MAPPER.readTree(
+            ReleaseTestFixtures.HASHING.encode(snapshot).json());
+        ArrayNode reads = (ArrayNode) document.get("reads");
+        ObjectNode replacement = reads.get(0).deepCopy();
+        replacement.put("source", source);
+        if (append) {
+            reads.add(replacement);
+        } else {
+            reads.set(0, replacement);
+        }
+        return ReleaseTestFixtures.MAPPER.writeValueAsString(document);
+    }
+
+    private String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception error) {
+            throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
 

@@ -3,6 +3,13 @@ import type { Response, TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64, sha256 } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProfile,
+  requirePushQualityProject,
+  type PushQualityRuntimeProfile,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -84,46 +91,15 @@ const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
 const fixtureName = 'UI-E2E-HARD-GATE.csv';
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  fixtureName,
-);
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, 'dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpoYXJkLTAwMSzQn9GA0LjQstC10YIge3tmaXJzdF9uYW1lfX0s0JLQsNGIINC/0LXRgNGB0L7QvdCw0LvRjNC90YvQuSDQt9Cw0LrQsNC3INCz0L7RgtC+0LIKaGFyZC1kdXBsaWNhdGUs0KHQutC40LTQutCwINC00L3RjyzQntGC0LrRgNC+0LnRgtC1INC/0YDQuNC70L7QttC10L3QuNC1INC4INCy0YvQsdC10YDQuNGC0LUg0YLQvtCy0LDRgApoYXJkLWR1cGxpY2F0ZSzQn9C+0LLRgtC+0YDQvdGL0Lkg0L/QvtC70YPRh9Cw0YLQtdC70Yws0K3RgtCwINGB0YLRgNC+0LrQsCDQvdCw0YDRg9GI0LDQtdGCINC/0YDQvtGE0LjQu9GMINC+0LTQvdC+0Lkg0YHRgtGA0L7QutC4INC90LAg0L/QvtC70YzQt9C+0LLQsNGC0LXQu9GPCg==');
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      schemaVersion: string;
-      projects: Array<{ id: string; name: string; owner: string }>;
-      evaluationProfiles: Array<{
-        id: string;
-        profileFamilyId: string;
-        projectId: string;
-        name: string;
-        version: number;
-        evaluatorCodes: string[];
-      }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const evaluationProfile = runtimeManifest?.evaluationProfiles.find(
-  profile => profile.projectId === projectId,
-) ?? null;
-const expectedSourceSha256 =
-  '7a764dd5d7a6531b6de152b6b4c6b1122dd20b582109308f5b46ba5a253dc9e5';
+let projectId = '';
+let evaluationProfile: PushQualityRuntimeProfile | null = null;
+const expectedSourceSha256 = sha256(fixture.buffer);
 const privateSentinels = [
   'hard-001',
   'hard-duplicate',
@@ -143,10 +119,6 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(runtimeManifest?.schemaVersion).toBe('push-quality-e2e-runtime-v2');
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(evaluationProfile).not.toBeNull();
-  expect(evaluationProfile?.evaluatorCodes).toHaveLength(1);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -217,6 +189,18 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
       { timeout: 30_000 },
     );
     authenticated = true;
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    evaluationProfile = requirePushQualityProfile(
+      runtime,
+      profile => profile.projectId === projectId,
+      'the published profile for PCQG E2E Project A',
+    );
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(evaluationProfile.evaluatorCodes).toHaveLength(1);
     await expect(page.getByRole('heading', { name: 'Аудит push-контента' }))
       .toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', {
@@ -229,7 +213,7 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
         `/api/v1/projects/${projectId}/push-evaluations`,
       )
     ));
-    await page.locator('input[type="file"]').setInputFiles(fixturePath);
+    await page.locator('input[type="file"]').setInputFiles(fixture);
     const uploadResponse = await uploadResponsePromise;
     expect(uploadResponse.status()).toBe(201);
     uploaded = await uploadResponse.json() as RunStatus;

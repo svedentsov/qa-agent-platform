@@ -78,7 +78,7 @@ class AgentRuntimeDecisionPolicyTest {
     void validatedBoundSourceEvidenceResumesOriginalExplicitAgentExactlyOnce() {
         SourceHandle source = readySource("feedback-r4.txt");
         UUID evidenceId = UUID.randomUUID();
-        String excerpt = "MARKER=CODEX-EVIDENCE-FIRST-9427";
+        String excerpt = "MARKER=QA-EVIDENCE-FIRST-9427";
         String query = "/user-feedback-clusterer "
                 + "feedbackItems=[{\"text\":\"Use the selected source\",\"rating\":2}]";
         AgentRuntimeObservation sourceObservation = validatedSourceObservation(source, evidenceId, excerpt);
@@ -235,7 +235,7 @@ class AgentRuntimeDecisionPolicyTest {
         String query = "Через агента test-case-draft-generator "
                 + "создай в проекте " + projectId
                 + " черновой тест-кейс "
-                + "с названием \"Codex explicit draft\".";
+                + "с названием \"development-operator explicit draft\".";
 
         AgentRuntimeDecision decision = policy.prePlannerDecision(state(query)).orElseThrow();
 
@@ -2333,7 +2333,7 @@ class AgentRuntimeDecisionPolicyTest {
                 Map.of(
                         "id", "skill-custom-smoke",
                         "name", "custom-smoke-skill",
-                        "ownerAgent", "codex-custom-smoke"
+                        "ownerAgent", "development-operator-custom-smoke"
                 ),
                 List.of("skill", "custom-agent-skill")
         );

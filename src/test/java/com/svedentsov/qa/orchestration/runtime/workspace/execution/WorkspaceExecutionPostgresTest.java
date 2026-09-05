@@ -638,7 +638,7 @@ class WorkspaceExecutionPostgresTest {
                     agent_route_id, route_status, agent_route_json,
                     cleanup_required, warnings_json
                 ) VALUES (?, ?, 'ORCH-402', 'READY', '/repo', '/repo/worktree',
-                          'main', 'codex/orch-402', ?, ?,
+                          'main', 'local-operator/orch-402', ?, ?,
                           'FROZEN', ?, 'qa-user', ?, 'RECOMMENDED', ?, FALSE, '[]')
                 """)) {
             workspace.setObject(1, workspaceId);

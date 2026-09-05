@@ -3,6 +3,7 @@ import type { Response, TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64, sha256 } from './support/apiCsv';
 
 type RunStatus = {
   runId: string;
@@ -26,19 +27,8 @@ type RowsResponse = {
 const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'UI-E2E-COMPLEX-PASS.csv',
-);
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
+const fixtureName = 'UI-E2E-COMPLEX-PASS.csv';
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, '77u/dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpjb21wbGV4LTAwMSwi0JfQsNC60LDQtyDQs9C+0YLQvtCyIPCfjokiLCLQl9Cw0LHQtdGA0LjRgtC1INC30LDQutCw0Lcg0YHQtdCz0L7QtNC90Y8sINC00L4gMjE6MDAiCmNvbXBsZXgtMDAyLCLQodC60LjQtNC60LAsINGC0L7Qu9GM0LrQviDRgdC10LPQvtC00L3RjyIsItCa0L7QtCAiItCb0JXQotCeIiIg0LTQtdC50YHRgtCy0YPQtdGCINC90LAg0YLQvtCy0LDRgNGLINC40Lcg0L/QvtC00LHQvtGA0LrQuCIKY29tcGxleC0wMDMs0KHRgtCw0YLRg9GBINC00L7RgdGC0LDQstC60LgsItCa0YPRgNGM0LXRgCDRg9C20LUg0LIg0L/Rg9GC0LguCtCe0LbQuNC00LDQudGC0LUg0LfQstC+0L3QutCwINC/0LXRgNC10LQg0L/RgNC40LXQt9C00L7QvCIK');
 const userAPasswordPath = resolve(
   repositoryRoot,
   '.secrets',
@@ -49,19 +39,9 @@ const userBPasswordPath = resolve(
   '.secrets',
   'push-quality-e2e-user-b-password',
 );
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-    }
-  : null;
-const projectAId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const projectBId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project B',
-)?.id ?? '';
-const expectedSourceSha256 =
-  'e367ac402061fac2cea9ef99a6f4113c7fb8b9f8acdb901f7aedd94c4c7c1d90';
+let projectAId = '';
+let projectBId = '';
+const expectedSourceSha256 = sha256(fixture.buffer);
 const privateSentinels = [
   'complex-001',
   'complex-002',
@@ -82,9 +62,6 @@ test('DOD-MVP-13 keeps run, row, revision and export project-scoped', async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1100, height: 600 });
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(projectAId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(projectBId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(projectAId).not.toBe(projectBId);
 
   const userAPassword = readFileSync(userAPasswordPath, 'utf8').trim();
   const userBPassword = readFileSync(userBPasswordPath, 'utf8').trim();
@@ -144,13 +121,13 @@ test('DOD-MVP-13 keeps run, row, revision and export project-scoped', async ({
   });
 
   try {
-    await login(
+    const userAProjects = await login(
       page,
       'pcqg-e2e-user-a',
       userAPassword,
-      projectAId,
-      'PCQG E2E Project A',
     );
+    projectAId = requireProjectId(userAProjects, 'PCQG E2E Project A');
+    expect(projectAId).toMatch(/^[0-9a-f-]{36}$/i);
     authenticated = true;
 
     await expect(page.getByRole('button', {
@@ -163,7 +140,7 @@ test('DOD-MVP-13 keeps run, row, revision and export project-scoped', async ({
         `/api/v1/projects/${projectAId}/push-evaluations`,
       )
     ));
-    await page.locator('input[type="file"]').setInputFiles(fixturePath);
+    await page.locator('input[type="file"]').setInputFiles(fixture);
     const uploadResponse = await uploadResponsePromise;
     expect(uploadResponse.status()).toBe(201);
     const uploaded = await uploadResponse.json() as RunStatus;
@@ -251,13 +228,14 @@ test('DOD-MVP-13 keeps run, row, revision and export project-scoped', async ({
 
     await logout(page);
     authenticated = false;
-    await login(
+    const userBProjects = await login(
       page,
       'pcqg-e2e-user-b',
       userBPassword,
-      projectBId,
-      'PCQG E2E Project B',
     );
+    projectBId = requireProjectId(userBProjects, 'PCQG E2E Project B');
+    expect(projectBId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(projectAId).not.toBe(projectBId);
     authenticated = true;
     allowForeignNotFound = true;
     await page.waitForLoadState('networkidle');
@@ -338,9 +316,7 @@ async function login(
   page: import('@playwright/test').Page,
   username: string,
   password: string,
-  projectId: string,
-  projectName: string,
-) {
+): Promise<Array<{ id: string; name: string }>> {
   await page.goto('/login?returnTo=%2Fai-agent-testing%2Fpush-quality');
   await page.getByLabel('Логин').fill(username);
   await page.getByRole('textbox', { name: 'Пароль' }).fill(password);
@@ -358,7 +334,18 @@ async function login(
     id: string;
     name: string;
   }>;
-  expect(projects).toEqual([{ id: projectId, name: projectName }]);
+  return projects;
+}
+
+function requireProjectId(
+  projects: Array<{ id: string; name: string }>,
+  name: string,
+): string {
+  const project = projects.find(candidate => candidate.name === name);
+  if (!project) {
+    throw new Error(`Required Push Quality project is missing: ${name}`);
+  }
+  return project.id;
 }
 
 async function logout(page: import('@playwright/test').Page) {

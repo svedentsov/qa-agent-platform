@@ -450,7 +450,7 @@ class WorkspaceJourneyParentArtifactReaderPostgresTest {
                     branch_name, runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json, created_by
                 ) VALUES (?, ?, 'READY', 'C:/repo', 'C:/repo/worktree', 'main',
-                    'codex/j1-parent-test', 'safe', 'fingerprint', 'FROZEN', '{}', 'test')
+                    'local-operator/j1-parent-test', 'safe', 'fingerprint', 'FROZEN', '{}', 'test')
                 """)) {
             workspace.setObject(1, WORKSPACE_ID);
             workspace.setObject(2, BOARD_ID);

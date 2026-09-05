@@ -3,6 +3,11 @@ import type { Response, TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64, sha256 } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProject,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -31,35 +36,15 @@ type RowsResponse = {
 const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'UI-E2E-DUPLICATES.csv',
-);
+const fixtureName = 'UI-E2E-DUPLICATES.csv';
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, 'dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpkdXBsaWNhdGUtMDAxLNCX0LDQutCw0Lcg0LPQvtGC0L7QsizQl9Cw0LHQtdGA0LjRgtC1INC30LDQutCw0Lcg0LIg0L/Rg9C90LrRgtC1INCy0YvQtNCw0YfQuApkdXBsaWNhdGUtMDAyLNCX0LDQutCw0Lcg0LPQvtGC0L7QsizQl9Cw0LHQtdGA0LjRgtC1INC30LDQutCw0Lcg0LIg0L/Rg9C90LrRgtC1INCy0YvQtNCw0YfQuApkdXBsaWNhdGUtMDAzLNCS0LDRiCDQt9Cw0LrQsNC3INGD0LbQtSDQs9C+0YLQvtCyLNCV0LPQviDQvNC+0LbQvdC+INC30LDQsdGA0LDRgtGMINCyINC/0YPQvdC60YLQtSDQstGL0LTQsNGH0LgKZHVwbGljYXRlLTAwNCzQlNC+0YHRgtCw0LLQutCwINC/0LXRgNC10L3QtdGB0LXQvdCwLNCd0L7QstCw0Y8g0LTQsNGC0LAg0LTQvtGB0YLQsNCy0LrQuCDigJQg0LfQsNCy0YLRgNCwCmR1cGxpY2F0ZS0wMDUs0J3QvtCy0LDRjyDQtNCw0YLQsCDQtNC+0YHRgtCw0LLQutC4LNCa0YPRgNGM0LXRgCDQv9GA0LjQtdC00LXRgiDQt9Cw0LLRgtGA0LAK');
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      schemaVersion: string;
-      projects: Array<{ id: string; name: string; owner: string }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const expectedSourceSha256 =
-  'f1e30c224c4e31d65be4da64074e91a9ae2c08bdacb2e075a5c904564600fb03';
+let projectId = '';
+const expectedSourceSha256 = sha256(fixture.buffer);
 
 test.describe.configure({ mode: 'serial' });
 test.skip(
@@ -72,8 +57,6 @@ test('DOD-MVP-05 exposes exact and semantic duplicate clusters', async ({
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(runtimeManifest?.schemaVersion).toBe('push-quality-e2e-runtime-v2');
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -127,6 +110,12 @@ test('DOD-MVP-05 exposes exact and semantic duplicate clusters', async ({
       { timeout: 30_000 },
     );
     authenticated = true;
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     await expect(page.getByRole('button', {
       name: 'Загрузить файлы',
       exact: true,
@@ -137,7 +126,7 @@ test('DOD-MVP-05 exposes exact and semantic duplicate clusters', async ({
         `/api/v1/projects/${projectId}/push-evaluations`,
       )
     ));
-    await page.locator('input[type="file"]').setInputFiles(fixturePath);
+    await page.locator('input[type="file"]').setInputFiles(fixture);
     const uploadResponse = await uploadResponsePromise;
     expect(uploadResponse.status()).toBe(201);
     uploaded = await uploadResponse.json() as RunStatus;

@@ -431,7 +431,7 @@ class RequirementJourneyPostgresTest {
                     runtime_profile_status, runtime_profile_json, created_by,
                     cleanup_required, warnings_json
                 ) VALUES (?, ?, 'ORCH-411', 'READY', '/repo', '/repo/worktree',
-                          'main', 'codex/orch-411', 'AGENT_DEFAULT', 'mode-test',
+                          'main', 'local-operator/orch-411', 'AGENT_DEFAULT', 'mode-test',
                           'FROZEN', '{}', 'qa-user', FALSE, '[]')
                 """)) {
             workspace.setObject(1, workspaceId);

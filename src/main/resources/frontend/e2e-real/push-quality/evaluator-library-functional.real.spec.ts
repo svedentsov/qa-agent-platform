@@ -1,32 +1,22 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { uploadPushCsvViaV1Api } from './support/apiCsv';
+import {
+  createInMemoryCsvFileFromBase64,
+  sha256,
+  uploadPushCsvViaV1Api,
+} from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProject,
+} from './support/runtime';
 
 const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const promptProjectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project B',
-)?.id ?? '';
-const evaluatorLifecycleProjectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Evaluator Lifecycle',
-)?.id ?? '';
+let promptProjectId = '';
+let evaluatorLifecycleProjectId = '';
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
@@ -37,17 +27,9 @@ const adminPasswordPath = resolve(
   '.secrets',
   'push-quality-e2e-admin-password',
 );
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'UI-E2E-CONFIGURABLE-EVALUATORS.csv',
-);
-const expectedSourceSha256 = createHash('sha256')
-  .update(readFileSync(fixturePath))
-  .digest('hex');
+const fixtureName = 'UI-E2E-CONFIGURABLE-EVALUATORS.csv';
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, 'dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpldmFsdWF0b3ItcG9zaXRpdmUtMDAxLNCX0LDQutCw0Lcg0LPQvtGC0L7Qsiwi0JLQsNGIINC30LDQutCw0Lcg0LPQvtGC0L7Qsi4g0KHQv9Cw0YHQuNCx0L4sINGH0YLQviDQstGLINGBINC90LDQvNC4ISIKZXZhbHVhdG9yLW5lZ2F0aXZlLTAwMSzQktGLINC+0L/Rj9GC0Ywg0LLRgdGRINC40YHQv9C+0YDRgtC40LvQuCDigJQg0LjRgdC/0YDQsNCy0LvRj9C50YLQtdGB0Yws0JTQsNC20LUg0YLQsNC60YPRjiDQv9GA0L7RgdGC0YPRjiDQt9Cw0LTQsNGH0YMg0LLRiyDRgdC90L7QstCwINGB0LTQtdC70LDQu9C4INC90LXQv9GA0LDQstC40LvRjNC90L4K');
+const expectedSourceSha256 = sha256(fixture.buffer);
 
 type EvaluatorSummary = {
   evaluatorCode: string;
@@ -216,8 +198,17 @@ test('the global evaluator catalog persists one immutable global version chain',
   baseURL,
 }) => {
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   await login(page, 'pcqg-e2e-admin', adminPasswordPath);
+  const runtime = await loadPushQualityRuntime(page, [
+    'PCQG E2E Project A',
+    'PCQG E2E Project B',
+    'PCQG E2E Evaluator Lifecycle',
+  ]);
+  promptProjectId = requirePushQualityProject(
+    runtime,
+    'PCQG E2E Project B',
+  ).id;
+  expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   const evaluator = await semanticEvaluator(page, promptProjectId);
 
   await page.goto(
@@ -294,9 +285,15 @@ test('the global evaluator catalog persists one immutable global version chain',
 test('the global evaluator catalog supports keyboard selection, narrow layout and a11y', async ({
   page,
 }) => {
-  expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'pcqg-e2e-admin', adminPasswordPath);
+  const runtime = await loadPushQualityRuntime(page, [
+    'PCQG E2E Project A',
+    'PCQG E2E Project B',
+    'PCQG E2E Evaluator Lifecycle',
+  ]);
+  promptProjectId = requirePushQualityProject(runtime, 'PCQG E2E Project B').id;
+  expect(promptProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   const evaluator = await semanticEvaluator(page, promptProjectId);
   await page.goto(
     `/ai-agent-testing/push-quality/evaluators?projectId=${promptProjectId}`,
@@ -331,6 +328,16 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   // Start with the one global production version. The project catalog is a
   // read-only contextual projection and must expose that exact same ID.
   await login(page, 'pcqg-e2e-admin', adminPasswordPath);
+  const runtime = await loadPushQualityRuntime(page, [
+    'PCQG E2E Project A',
+    'PCQG E2E Project B',
+    'PCQG E2E Evaluator Lifecycle',
+  ]);
+  evaluatorLifecycleProjectId = requirePushQualityProject(
+    runtime,
+    'PCQG E2E Evaluator Lifecycle',
+  ).id;
+  expect(evaluatorLifecycleProjectId).toMatch(/^[0-9a-f-]{36}$/i);
   const globalCatalog = await apiJson<EvaluatorGlobalEvaluatorCatalog>(
     page,
     '/api/v1/push-evaluators',
@@ -442,7 +449,7 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   expect((await defaultResponse).ok()).toBe(true);
   await expect(page.getByText('По умолчанию', { exact: true }).first()).toBeVisible();
 
-  const uploaded = await uploadPushCsvViaV1Api(page, scopedProjectId, fixturePath);
+  const uploaded = await uploadPushCsvViaV1Api(page, scopedProjectId, fixture);
   expect(uploaded).toMatchObject({
     projectId: scopedProjectId,
     status: 'UPLOADED',

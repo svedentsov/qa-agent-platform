@@ -70,7 +70,7 @@ public class IncidentCommanderAgent implements ToolAgent {
 
     private ComputableGraph incidentGraph(IncidentReport report, AgentContext context) {
         String project = text(context.payload().get("project"), text(context.payload().get("projectKey"), "QA"));
-        String channel = text(context.payload().get("incidentChannel"), "#codex-incidents");
+        String channel = text(context.payload().get("incidentChannel"), "#qa-dev-incidents");
         String userId = text(context.payload().get("incidentUserId"), "LOCAL-INCIDENT-COMMANDER");
 
         Map<String, Object> jiraPayload = new LinkedHashMap<>();

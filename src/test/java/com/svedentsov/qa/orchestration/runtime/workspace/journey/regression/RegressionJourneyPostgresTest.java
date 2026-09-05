@@ -929,7 +929,7 @@ class RegressionJourneyPostgresTest {
                 id, task_board_id, task_id, status, repo_root, worktree_path,
                 base_ref, branch_name, runtime_mode_id, runtime_mode_fingerprint,
                 runtime_profile_status, runtime_profile_json
-            ) VALUES (?, ?, ?, 'READY', '/repo', '/repo/j2', 'main', 'codex/j2',
+            ) VALUES (?, ?, ?, 'READY', '/repo', '/repo/j2', 'main', 'local-operator/j2',
                       'safe', 'fingerprint', 'READY', '{}')
             """)) {
             workspace.setObject(1, RegressionTestFixtures.WORKSPACE_ID);

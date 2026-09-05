@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createInMemoryCsvFileFromBase64 } from './support/apiCsv';
+import { loadPushQualityRuntime, requirePushQualityProject } from './support/runtime';
 
 type HistoryResponse = {
   projectId: string;
@@ -50,27 +52,9 @@ const passwordPath = resolve(
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const disposableFixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'UI-E2E-SINGLE-PUSH.csv',
-);
+let projectId = '';
+const disposableFixtureName = 'UI-E2E-SINGLE-PUSH.csv';
+const disposableFixture = createInMemoryCsvFileFromBase64(disposableFixtureName, 'dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpzaW5nbGUtMDAxLNCh0LrQuNC00LrQsCA3MCUg0YPQttC1INCy0LDRiNCwLNCj0YHQv9C10LnRgtC1INC60YPQv9C40YLRjCDQu9GD0YfRiNC40Lkg0YLQvtCy0LDRgCDQs9C+0LTQsCDQv9GA0Y/QvNC+INGB0LXQudGH0LDRgQo=');
 const expectedHistoryColumns = [
   'Файл',
   'Тип проверки',
@@ -129,7 +113,6 @@ test('audits the latest push history UI against the real backend', async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -168,8 +151,9 @@ test('audits the latest push history UI against the real backend', async ({
     const historyResponsePromise = page.waitForResponse(response => (
       response.status() === 200
       && response.request().method() === 'GET'
-      && new URL(response.url()).pathname
-        === `/api/v1/projects/${projectId}/push-evaluations`
+      && /\/api\/v1\/projects\/[0-9a-f-]+\/push-evaluations$/i.test(
+        new URL(response.url()).pathname,
+      )
     ));
     await page.goto('/login?returnTo=%2Fai-agent-testing%2Fpush-quality');
     await page.getByLabel('Логин').fill('pcqg-e2e-user-a');
@@ -180,6 +164,12 @@ test('audits the latest push history UI against the real backend', async ({
       { timeout: 30_000 },
     );
     authenticated = true;
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
 
     await expect(page.getByRole('heading', {
       name: 'Ранее проверенные файлы',
@@ -641,9 +631,10 @@ test('audits the latest push history UI against the real backend', async ({
     await expect(page.getByRole('table', {
       name: 'Результаты проверки push-сообщений',
     })).toBeVisible();
-    await runNavigation.getByRole('tab', { name: 'Сравнение' }).click();
+    await expect(runNavigation.getByRole('tab', { name: 'Сравнение' }))
+      .toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Сравнение запусков' }))
-      .toBeVisible({ timeout: 30_000 });
+      .toHaveCount(0);
 
     await runNavigation.getByRole('tab', { name: 'Итоги' }).click();
     await expect(page.getByRole('heading', { name: 'Качество push-контента' }))
@@ -706,7 +697,6 @@ test('renders every push validation section at 1920x1080 with low-height scroll'
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -748,6 +738,12 @@ test('renders every push validation section at 1920x1080 with low-height scroll'
       { timeout: 30_000 },
     );
     authenticated = true;
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
 
     const sections = [
       {
@@ -929,7 +925,6 @@ test('deletes a disposable uploaded CSV through the history row menu', async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -943,6 +938,12 @@ test('deletes a disposable uploaded CSV through the history row menu', async ({
       `${expectedBaseUrl}/ai-agent-testing/push-quality`,
       { timeout: 30_000 },
     );
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
 
     const uploadResponsePromise = page.waitForResponse(response => (
       response.status() === 201
@@ -950,9 +951,7 @@ test('deletes a disposable uploaded CSV through the history row menu', async ({
       && new URL(response.url()).pathname
         === `/api/v1/projects/${projectId}/push-evaluations`
     ));
-    await page.locator('input[type="file"]').setInputFiles(
-      disposableFixturePath,
-    );
+    await page.locator('input[type="file"]').setInputFiles(disposableFixture);
     const uploaded = await (await uploadResponsePromise).json() as UploadedRun;
     uploadedRunId = uploaded.runId;
     expect(uploaded).toMatchObject({

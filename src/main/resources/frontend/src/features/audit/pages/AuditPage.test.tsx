@@ -217,7 +217,7 @@ describe('AuditPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(openerCell));
   });
 
-  it('раскрывает причину ошибки ассистента и копирует безопасный пакет для Codex', async () => {
+  it('раскрывает причину ошибки ассистента и копирует безопасный диагностический пакет', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -262,7 +262,7 @@ describe('AuditPage', () => {
     expect(within(dialog).getAllByText('java.lang.IllegalArgumentException')).not.toHaveLength(0);
     expect(within(dialog).getAllByText('com.svedentsov.qa.chat.ChatService.send(ChatService.java:77)')).not.toHaveLength(0);
     expect(within(dialog).getByText('cca63cdb-…17d4ea')).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Копировать пакет для Codex' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Копировать диагностический пакет' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const copied = String(writeText.mock.calls[0][0]);
@@ -272,7 +272,7 @@ describe('AuditPage', () => {
     expect(copied).toContain('cca63cdb-…17d4ea');
     expect(copied).not.toContain('cca63cdb-2e1c-4728-9226-18c6e317d4ea');
     expect(copied).not.toContain('prompt');
-    expect(await within(dialog).findAllByText('Диагностический пакет для Codex скопирован.')).not.toHaveLength(0);
+    expect(await within(dialog).findAllByText('Диагностический пакет скопирован.')).not.toHaveLength(0);
   });
 
   it('загружает следующую страницу только по opaque cursor', async () => {

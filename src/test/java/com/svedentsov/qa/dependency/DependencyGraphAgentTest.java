@@ -41,13 +41,13 @@ class DependencyGraphAgentTest {
 
     @Test
     void russianTextWithJsonProjectPathFallsBackToPomAndPersistsGraph() throws Exception {
-        Path projectDir = tempDir.resolve("codex-dependency-fixture");
+        Path projectDir = tempDir.resolve("local-operator-dependency-fixture");
         Files.createDirectories(projectDir);
         Files.writeString(projectDir.resolve("pom.xml"), """
                 <project>
                   <modelVersion>4.0.0</modelVersion>
                   <groupId>com.example</groupId>
-                  <artifactId>codex-dependency-fixture</artifactId>
+                  <artifactId>local-operator-dependency-fixture</artifactId>
                   <version>1.0.0</version>
                   <properties>
                     <junit.version>5.10.2</junit.version>
@@ -123,13 +123,13 @@ class DependencyGraphAgentTest {
 
     @Test
     void fallbackPersistenceWaitsForNodesBeforeRelationships() throws Exception {
-        Path projectDir = tempDir.resolve("codex-order-fixture");
+        Path projectDir = tempDir.resolve("local-operator-order-fixture");
         Files.createDirectories(projectDir);
         Files.writeString(projectDir.resolve("pom.xml"), """
                 <project>
                   <modelVersion>4.0.0</modelVersion>
                   <groupId>com.example</groupId>
-                  <artifactId>codex-order-fixture</artifactId>
+                  <artifactId>local-operator-order-fixture</artifactId>
                   <version>1.0.0</version>
                   <dependencies>
                     <dependency>

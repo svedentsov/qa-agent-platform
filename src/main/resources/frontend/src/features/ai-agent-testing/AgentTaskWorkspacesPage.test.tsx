@@ -46,7 +46,7 @@ const workspace: AgentTaskWorkspace = {
     runtimeModeId: 'ARCHITECT_PLAN',
     testing: { uiBrowserRequired: true },
   },
-  createdBy: 'Codex',
+  createdBy: 'development-operator',
   lastRunId: null,
   agentRouteId: 'route-1',
   routeStatus: 'RECOMMENDED',
@@ -92,7 +92,7 @@ const workspace: AgentTaskWorkspace = {
         capabilitySnapshot: {},
         workerScope: { routeStepId: 'quality-gate' },
         expectedArtifacts: ['quality-gate-verdict.json'],
-        requiredChecks: ['UI_CODEX_BROWSER'],
+        requiredChecks: ['UI_BROWSER'],
         evidence: {},
       },
     ],
@@ -122,8 +122,8 @@ const detail: AgentTaskWorkspaceDetail = {
     {
       id: 'check-1',
       workspaceId: workspace.id,
-      checkType: 'UI_CODEX_BROWSER',
-      command: 'Codex In-app Browser',
+      checkType: 'UI_BROWSER',
+      command: 'Встроенный браузер',
       status: 'PASSED',
       exitCode: 0,
       startedAt: '2026-07-04T19:05:00Z',
@@ -141,7 +141,7 @@ const detail: AgentTaskWorkspaceDetail = {
       id: 'event-1',
       workspaceId: workspace.id,
       eventType: 'WORKSPACE_CREATED',
-      actor: 'Codex',
+      actor: 'development-operator',
       reason: 'Изолировать задачу',
       statusBefore: 'PREPARING',
       statusAfter: 'READY',
@@ -181,7 +181,7 @@ describe('AgentTaskWorkspacesPage', () => {
       workspaceId: workspace.id,
       allowed: false,
       nextStatus: 'MERGE_BLOCKED',
-      passed: ['UI evidence через Codex Browser есть.'],
+      passed: ['Проверка интерфейса через браузер есть.'],
       blockedReasons: ['Автоматический merge отключен feature flag; доступна только подготовка к ревью.'],
       evidence: { uiEvidence: true, evaluationStatus: 'NOT_EVALUATED', verifiedExecution: false },
     });
@@ -207,7 +207,7 @@ describe('AgentTaskWorkspacesPage', () => {
     expect(await screen.findByText('Quality gate')).toBeTruthy();
     expect(await screen.findByText('LOCKED_WITH_REASON')).toBeTruthy();
     expect(await screen.findByText(/\+\+\+ new/)).toBeTruthy();
-    expect(screen.getByText('UI_CODEX_BROWSER')).toBeTruthy();
+    expect(screen.getByText('UI_BROWSER')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /QA-помощник/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /QA-помощник/i })).toBeNull();
   });
@@ -262,7 +262,7 @@ describe('AgentTaskWorkspacesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить наблюдение' }));
 
     await waitFor(() => expect(api.recordAgentTaskWorkspaceCheck).toHaveBeenCalledWith(workspace.id, expect.objectContaining({
-      checkType: 'UI_CODEX_BROWSER',
+      checkType: 'UI_BROWSER',
       status: 'UNKNOWN',
       evidence: expect.objectContaining({ manualObservation: true }),
     })));
@@ -271,7 +271,7 @@ describe('AgentTaskWorkspacesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Проверить' }));
 
     expect(await screen.findByText('Объединение заблокировано')).toBeTruthy();
-    expect(screen.getByText('UI evidence через Codex Browser есть.')).toBeTruthy();
+    expect(screen.getByText('Проверка интерфейса через браузер есть.')).toBeTruthy();
   });
 
   it('does not create a defect without a confirmed finding id', async () => {

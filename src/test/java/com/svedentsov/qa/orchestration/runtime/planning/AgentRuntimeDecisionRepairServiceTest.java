@@ -273,7 +273,7 @@ class AgentRuntimeDecisionRepairServiceTest {
     void acceptsAsciiExtractiveAnswerThatMatchesExplicitCyrillicOutputTemplate() throws Exception {
         String query = "Используя файл, ответь ровно двумя строками: "
                 + "MARKER=<уникальный marker> и OWNER=<имя владельца>.";
-        String answer = "MARKER=CODEX-UAT-20260710-BETA-4926\nOWNER=Natalia Orlova";
+        String answer = "MARKER=QA-UAT-20260710-BETA-4926\nOWNER=Natalia Orlova";
 
         AgentRuntimeDecision decision = service.parseDecision(
                 """

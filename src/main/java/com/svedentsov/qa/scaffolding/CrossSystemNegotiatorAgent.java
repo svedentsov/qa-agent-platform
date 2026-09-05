@@ -26,7 +26,7 @@ import java.util.Map;
 public class CrossSystemNegotiatorAgent implements ToolAgent {
 
     private static final String DEFAULT_BLAME_REF = "HEAD";
-    private static final String DEFAULT_NOTIFICATION_CHANNEL = "#codex-regressions";
+    private static final String DEFAULT_NOTIFICATION_CHANNEL = "#qa-dev-regressions";
 
     private final GitApiClient gitApiClient;
     private final ObjectProvider<SlackNotifierAgent> slackNotifierProvider;

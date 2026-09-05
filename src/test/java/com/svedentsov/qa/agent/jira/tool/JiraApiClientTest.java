@@ -47,7 +47,7 @@ class JiraApiClientTest {
                 "Agent chat regression",
                 "Create a tracked Jira task from the agent runtime",
                 "Bug",
-                List.of("codex", "agent-chat")
+                List.of("qa-platform", "agent-chat")
         ).block();
 
         assertThat(issue).isNotNull();

@@ -1,6 +1,10 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .BatchDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreThresholdOperator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -49,8 +53,82 @@ public final class PushScoreExplanationContracts {
         boolean versionsConsistent,
         SemanticUsage semanticUsage,
         boolean llmTraceAccess,
-        NumericScoreBreakdown numericScore
+        NumericScoreBreakdown numericScore,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String decisionPolicyVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String decisionPolicyDigest,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        DecisionPolicyOutcomeSummary decisionPolicyOutcomeSummary,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        BatchDecisionProvenance batchDecisionPolicyOutcome
     ) {
+
+        public ScoreExplanation(
+            String contractVersion,
+            UUID runId,
+            UUID projectId,
+            String runStatus,
+            BigDecimal totalScore,
+            BigDecimal recomputedTotalScore,
+            boolean totalsMatch,
+            String verdict,
+            String formulaCode,
+            int roundingScale,
+            String roundingMode,
+            BigDecimal scoreSum,
+            int includedRowCount,
+            int excludedRowCount,
+            int totalRowCount,
+            int partialFailureCount,
+            BigDecimal minimumRowScore,
+            BigDecimal maximumRowScore,
+            List<VerdictBreakdown> verdicts,
+            List<DimensionBreakdown> dimensions,
+            String scoreDefinitionVersion,
+            String thresholdVersion,
+            String hardGatePolicyVersion,
+            boolean versionsConsistent,
+            SemanticUsage semanticUsage,
+            boolean llmTraceAccess,
+            NumericScoreBreakdown numericScore,
+            String decisionPolicyVersion,
+            String decisionPolicyDigest
+        ) {
+            this(
+                contractVersion,
+                runId,
+                projectId,
+                runStatus,
+                totalScore,
+                recomputedTotalScore,
+                totalsMatch,
+                verdict,
+                formulaCode,
+                roundingScale,
+                roundingMode,
+                scoreSum,
+                includedRowCount,
+                excludedRowCount,
+                totalRowCount,
+                partialFailureCount,
+                minimumRowScore,
+                maximumRowScore,
+                verdicts,
+                dimensions,
+                scoreDefinitionVersion,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                versionsConsistent,
+                semanticUsage,
+                llmTraceAccess,
+                numericScore,
+                decisionPolicyVersion,
+                decisionPolicyDigest,
+                null,
+                null
+            );
+        }
 
         public ScoreExplanation {
             contractVersion = required(contractVersion, "contractVersion");
@@ -90,6 +168,122 @@ public final class PushScoreExplanationContracts {
                 != (numericScore != null)) {
                 throw new IllegalArgumentException(
                     "numeric score explanation requires the v2 contract"
+                );
+            }
+            if ((decisionPolicyVersion == null)
+                != (decisionPolicyDigest == null)) {
+                throw new IllegalArgumentException(
+                    "decision policy explanation lineage must be complete"
+                );
+            }
+            if (decisionPolicyVersion != null) {
+                decisionPolicyVersion = required(
+                    decisionPolicyVersion,
+                    "decisionPolicyVersion"
+                );
+                decisionPolicyDigest = hash(
+                    decisionPolicyDigest,
+                    "decisionPolicyDigest"
+                );
+            }
+            if (decisionPolicyVersion == null
+                && (decisionPolicyOutcomeSummary != null
+                || batchDecisionPolicyOutcome != null)) {
+                throw new IllegalArgumentException(
+                    "decision policy summary requires frozen lineage"
+                );
+            }
+            if (batchDecisionPolicyOutcome != null
+                && !batchDecisionPolicyOutcome.policyDigest().equals(
+                    decisionPolicyDigest
+                )) {
+                throw new IllegalArgumentException(
+                    "batch decision policy lineage is inconsistent"
+                );
+            }
+            if (decisionPolicyVersion != null
+                && versionsConsistent
+                && (decisionPolicyOutcomeSummary == null
+                || batchDecisionPolicyOutcome == null)) {
+                throw new IllegalArgumentException(
+                    "consistent decision policy explanation requires row "
+                        + "and batch provenance"
+                );
+            }
+        }
+    }
+
+    /** Bounded run-level rollup of persisted row decision traces. */
+    public record DecisionPolicyOutcomeSummary(
+        int persistedRowOutcomeCount,
+        int firedFloorOccurrenceCount,
+        java.util.Map<String, Integer> decisionSourceCounts,
+        List<DecisionPolicyFloorBreakdown> firedFloors
+    ) {
+
+        public DecisionPolicyOutcomeSummary {
+            if (persistedRowOutcomeCount < 0
+                || firedFloorOccurrenceCount < 0) {
+                throw new IllegalArgumentException(
+                    "decision policy summary counts cannot be negative"
+                );
+            }
+            decisionSourceCounts = java.util.Map.copyOf(
+                Objects.requireNonNull(
+                    decisionSourceCounts,
+                    "decisionSourceCounts"
+                )
+            );
+            firedFloors = List.copyOf(Objects.requireNonNull(
+                firedFloors,
+                "firedFloors"
+            ));
+            if (decisionSourceCounts.values().stream()
+                .anyMatch(value -> value == null || value < 0)
+                || firedFloors.stream().mapToInt(
+                    DecisionPolicyFloorBreakdown::rowCount
+                ).sum() != firedFloorOccurrenceCount) {
+                throw new IllegalArgumentException(
+                    "decision policy summary is inconsistent"
+                );
+            }
+        }
+    }
+
+    public record DecisionPolicyFloorBreakdown(
+        String scope,
+        String target,
+        UUID evaluatorVersionId,
+        BigDecimal minimumScore,
+        ScoreThresholdOperator operator,
+        String action,
+        String state,
+        boolean advisory,
+        boolean hardGate,
+        int rowCount,
+        BigDecimal minimumObservedScore,
+        BigDecimal maximumObservedScore
+    ) {
+
+        public DecisionPolicyFloorBreakdown {
+            scope = required(scope, "scope");
+            target = required(target, "target");
+            action = required(action, "action");
+            state = required(state, "state");
+            Objects.requireNonNull(minimumScore, "minimumScore");
+            operator = operator == null
+                ? ScoreThresholdOperator.GREATER_THAN_OR_EQUAL
+                : operator;
+            if (rowCount < 1
+                || (minimumObservedScore == null)
+                    != (maximumObservedScore == null)
+                || minimumObservedScore != null
+                    && minimumObservedScore.compareTo(
+                        maximumObservedScore
+                    ) > 0
+                || "GROUP".equals(scope) && evaluatorVersionId != null) {
+                throw new IllegalArgumentException(
+                    "decision policy floor breakdown is invalid"
                 );
             }
         }

@@ -147,7 +147,7 @@ class TestCaseDraftSkillTest {
     void explicitChatDraftRequestSavesDetailedDraftWithoutLlm() {
         UUID projectId = UUID.randomUUID();
         UUID savedId = UUID.randomUUID();
-        String title = "Codex explicit draft";
+        String title = "development-operator explicit draft";
         String requirements = "Через агента test-case-draft-generator "
                 + "создай в проекте " + projectId
                 + " черновой тест-кейс "
@@ -224,7 +224,7 @@ class TestCaseDraftSkillTest {
     void explicitRussianUnquotedDraftRequestSavesOneDetailedDraftWithNumberedSteps() {
         UUID projectId = UUID.randomUUID();
         UUID savedId = UUID.randomUUID();
-        String title = "CODEX_V318_RU_1783523970";
+        String title = "QA_V318_RU_1783523970";
         String requirements = "Через агента test-case-draft-generator "
                 + "создай черновик тест-кейса "
                 + "в проекте " + projectId + ". "

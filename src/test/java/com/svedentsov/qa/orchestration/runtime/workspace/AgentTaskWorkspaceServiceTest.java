@@ -116,7 +116,7 @@ class AgentTaskWorkspaceServiceTest {
         when(gitService.createWorkspaceAsync(any(), any(), any(), any())).thenReturn(Mono.just(
                 new AgentTaskWorkspaceGitResult(
                         Path.of("C:/repo"), Path.of("C:/repo/worktrees/task"),
-                        "codex/task", "main", List.of("warning"), Map.of("state", "READY"))));
+                        "local-operator/task", "main", List.of("warning"), Map.of("state", "READY"))));
         when(routeFactory.recommend(any(), any(), any(), any())).thenAnswer(invocation ->
                 route(((AgentTaskWorkspace) invocation.getArgument(0)).getId()));
         when(routeSnapshotMapper.toJson(any())).thenReturn("{\"route\":true}");
@@ -129,7 +129,7 @@ class AgentTaskWorkspaceServiceTest {
         assertThat(created).isNotNull();
         assertThat(created.getStatus()).isEqualTo(AgentTaskWorkspaceStatus.READY);
         assertThat(created.getRepoRoot()).contains("repo");
-        assertThat(created.getBranchName()).isEqualTo("codex/task");
+        assertThat(created.getBranchName()).isEqualTo("local-operator/task");
         assertThat(created.getRuntimeModeFingerprint()).isEqualTo("profile-fingerprint");
         assertThat(created.getAgentRouteId()).isNotNull();
     }

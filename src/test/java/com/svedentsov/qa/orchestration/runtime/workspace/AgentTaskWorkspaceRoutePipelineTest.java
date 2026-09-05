@@ -33,7 +33,7 @@ class AgentTaskWorkspaceRoutePipelineTest {
         assertThat(route.completionGate())
                 .containsEntry("intent", "TEST_DATA_OPERATIONS")
                 .containsEntry("taskDomain", "QA_ANALYTICS")
-                .containsEntry("requiresCodexBrowserUiProof", false);
+                .doesNotContainKey("requiresBrowserUiProof");
         assertThat(route.steps())
                 .extracting(AgentTaskWorkspaceRouteStep::agentId)
                 .containsExactly(
@@ -66,7 +66,7 @@ class AgentTaskWorkspaceRoutePipelineTest {
         assertThat(route.completionGate())
                 .containsEntry("intent", "PORTFOLIO_STRATEGY")
                 .containsEntry("taskDomain", "QA_ANALYTICS")
-                .containsEntry("requiresCodexBrowserUiProof", false);
+                .doesNotContainKey("requiresBrowserUiProof");
         assertThat(route.steps())
                 .extracting(AgentTaskWorkspaceRouteStep::agentId)
                 .containsExactly(

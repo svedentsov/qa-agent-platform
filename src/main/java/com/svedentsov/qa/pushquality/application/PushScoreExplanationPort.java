@@ -9,8 +9,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.AuditScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.AuditScoreSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .BatchDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
+    .DecisionPolicyOutcomeSummary;
 
 /**
  * Project-scoped read boundary for score facts and semantic trace bindings.
@@ -53,7 +61,10 @@ public interface PushScoreExplanationPort {
         long outputTokens,
         long latencyMillis,
         ScoreFormulaSnapshot scoreFormula,
-        AuditScoreSnapshot numericScoreSnapshot
+        AuditScoreSnapshot numericScoreSnapshot,
+        ScoreDecisionPolicySnapshot decisionPolicy,
+        DecisionPolicyOutcomeSummary decisionPolicyOutcomeSummary,
+        BatchDecisionProvenance batchDecisionPolicyOutcome
     ) {
 
         public ScoreAggregate {
@@ -72,6 +83,160 @@ public interface PushScoreExplanationPort {
                     "numeric score explanation lineage is inconsistent"
                 );
             }
+            if (decisionPolicy != null && scoreFormula == null) {
+                throw new IllegalArgumentException(
+                    "decision policy explanation requires a numeric formula"
+                );
+            }
+            if (decisionPolicy == null
+                && (decisionPolicyOutcomeSummary != null
+                || batchDecisionPolicyOutcome != null)) {
+                throw new IllegalArgumentException(
+                    "persisted row decision policy lineage is inconsistent"
+                );
+            }
+            if (batchDecisionPolicyOutcome != null
+                && (!batchDecisionPolicyOutcome.policyDigest().equals(
+                    decisionPolicy.policyDigest()
+                )
+                || !batchDecisionPolicyOutcome.policySnapshotVersion()
+                    .equals(decisionPolicy.snapshotVersion()))) {
+                throw new IllegalArgumentException(
+                    "persisted batch decision policy lineage is inconsistent"
+                );
+            }
+            if (decisionPolicy != null
+                && versionsConsistent
+                && (decisionPolicyOutcomeSummary == null
+                || batchDecisionPolicyOutcome == null)) {
+                throw new IllegalArgumentException(
+                    "consistent policy explanation requires row and batch "
+                        + "provenance"
+                );
+            }
+        }
+
+        public ScoreAggregate(
+            UUID runId,
+            UUID projectId,
+            String runStatus,
+            BigDecimal storedTotalScore,
+            String verdict,
+            int totalRowCount,
+            int partialFailureCount,
+            int includedRowCount,
+            BigDecimal scoreSum,
+            BigDecimal minimumRowScore,
+            BigDecimal maximumRowScore,
+            Map<String, Integer> verdictCounts,
+            Map<String, BigDecimal> dimensionAverages,
+            Map<String, BigDecimal> dimensionWeights,
+            Map<String, BigDecimal> dimensionContributions,
+            String scoreDefinitionVersion,
+            String thresholdVersion,
+            String hardGatePolicyVersion,
+            boolean versionsConsistent,
+            int semanticAttemptCount,
+            int completedSemanticAttemptCount,
+            long inputTokens,
+            long outputTokens,
+            long latencyMillis,
+            ScoreFormulaSnapshot scoreFormula,
+            AuditScoreSnapshot numericScoreSnapshot
+        ) {
+            this(
+                runId,
+                projectId,
+                runStatus,
+                storedTotalScore,
+                verdict,
+                totalRowCount,
+                partialFailureCount,
+                includedRowCount,
+                scoreSum,
+                minimumRowScore,
+                maximumRowScore,
+                verdictCounts,
+                dimensionAverages,
+                dimensionWeights,
+                dimensionContributions,
+                scoreDefinitionVersion,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                versionsConsistent,
+                semanticAttemptCount,
+                completedSemanticAttemptCount,
+                inputTokens,
+                outputTokens,
+                latencyMillis,
+                scoreFormula,
+                numericScoreSnapshot,
+                null,
+                null,
+                null
+            );
+        }
+
+        public ScoreAggregate(
+            UUID runId,
+            UUID projectId,
+            String runStatus,
+            BigDecimal storedTotalScore,
+            String verdict,
+            int totalRowCount,
+            int partialFailureCount,
+            int includedRowCount,
+            BigDecimal scoreSum,
+            BigDecimal minimumRowScore,
+            BigDecimal maximumRowScore,
+            Map<String, Integer> verdictCounts,
+            Map<String, BigDecimal> dimensionAverages,
+            Map<String, BigDecimal> dimensionWeights,
+            Map<String, BigDecimal> dimensionContributions,
+            String scoreDefinitionVersion,
+            String thresholdVersion,
+            String hardGatePolicyVersion,
+            boolean versionsConsistent,
+            int semanticAttemptCount,
+            int completedSemanticAttemptCount,
+            long inputTokens,
+            long outputTokens,
+            long latencyMillis,
+            ScoreFormulaSnapshot scoreFormula,
+            AuditScoreSnapshot numericScoreSnapshot,
+            ScoreDecisionPolicySnapshot decisionPolicy
+        ) {
+            this(
+                runId,
+                projectId,
+                runStatus,
+                storedTotalScore,
+                verdict,
+                totalRowCount,
+                partialFailureCount,
+                includedRowCount,
+                scoreSum,
+                minimumRowScore,
+                maximumRowScore,
+                verdictCounts,
+                dimensionAverages,
+                dimensionWeights,
+                dimensionContributions,
+                scoreDefinitionVersion,
+                thresholdVersion,
+                hardGatePolicyVersion,
+                versionsConsistent,
+                semanticAttemptCount,
+                completedSemanticAttemptCount,
+                inputTokens,
+                outputTokens,
+                latencyMillis,
+                scoreFormula,
+                numericScoreSnapshot,
+                decisionPolicy,
+                null,
+                null
+            );
         }
 
         public ScoreAggregate(
@@ -125,6 +290,9 @@ public interface PushScoreExplanationPort {
                 inputTokens,
                 outputTokens,
                 latencyMillis,
+                null,
+                null,
+                null,
                 null,
                 null
             );

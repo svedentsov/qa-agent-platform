@@ -217,13 +217,13 @@ const scenarios: FollowUpScenario[] = [
       message(
         'ui-007-assistant-3',
         'ASSISTANT',
-        'Chat item 3: Codex Browser checks cover translation, explanation, missing history, comparison, and unsafe payload handling.',
+        'Chat item 3: In-app browser checks cover translation, explanation, missing history, comparison, and unsafe payload handling.',
         'ui-007-user-3',
       ),
     ],
     followUp: 'кратко перескажи весь чат',
     expectedAnswer:
-      'Кратко: в чате нашли утечку prompt в follow-up, добавили bounded history для direct-answer и проверили исправление через Codex Browser на нескольких сценариях.',
+      'Кратко: в чате нашли утечку prompt в follow-up, добавили bounded history для direct-answer и проверили исправление во встроенном браузере на нескольких сценариях.',
     expectedHistory: [
       {
         type: 'ASSISTANT',
@@ -236,7 +236,7 @@ const scenarios: FollowUpScenario[] = [
       {
         type: 'ASSISTANT',
         content:
-          'Chat item 3: Codex Browser checks cover translation, explanation, missing history, comparison, and unsafe payload handling.',
+          'Chat item 3: In-app browser checks cover translation, explanation, missing history, comparison, and unsafe payload handling.',
       },
     ],
   },

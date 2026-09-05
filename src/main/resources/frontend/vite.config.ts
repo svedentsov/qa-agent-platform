@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import type { ServerResponse } from 'node:http'
 import { fileURLToPath } from 'url'
-import cspStyleAttributePlugin from './build/csp-style-attribute-plugin.mjs'
+import cspStyleAttributePlugin from './scripts/csp-style-attribute-plugin.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const apiTarget = process.env.VITE_API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
@@ -207,7 +207,12 @@ export default defineConfig(({ command }) => ({
     testTimeout: 15_000,
     // Playwright owns the real-backend browser suite. Importing those specs in
     // Vitest produces zero-test suites and false failures before a browser starts.
-    exclude: [...configDefaults.exclude, '.codex-tmp/**', 'e2e/**', 'e2e-real/**'],
+    exclude: [
+      ...configDefaults.exclude,
+      '.*-tmp/**',
+      'e2e/**',
+      'e2e-real/**',
+    ],
   },
   resolve: {
     alias: {

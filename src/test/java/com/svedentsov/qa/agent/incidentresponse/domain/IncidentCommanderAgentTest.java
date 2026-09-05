@@ -72,7 +72,7 @@ class IncidentCommanderAgentTest {
                 .containsEntry("priority", "Highest");
         assertThat(graph.nodes().get(1).agentName()).isEqualTo("slack-notifier");
         assertThat(graph.nodes().get(1).arguments())
-                .containsEntry("channel", "#codex-incidents")
+                .containsEntry("channel", "#qa-dev-incidents")
                 .containsEntry("userId", "LOCAL-INCIDENT-COMMANDER");
     }
 }

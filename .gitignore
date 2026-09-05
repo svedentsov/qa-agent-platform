@@ -96,8 +96,6 @@ src/main/resources/frontend/test-results/
 src/main/resources/frontend/test-results-real/
 src/main/resources/static/assets/
 uploads/
-.codex/
-.codex-chrome-agentops/
-/.codex-tmp/
+/.ai-work-tmp/
 /.agents/
 /.local-runtime/

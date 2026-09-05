@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$BaseUrl = "http://localhost:8080",
-    [string]$UserId = "codex-openai-check",
+    [string]$UserId = "local-openai-check",
     [string]$TemplateKey = "table-description-page",
     [string]$OpenAiProfileId = "",
     [string]$SourcePageId = "",

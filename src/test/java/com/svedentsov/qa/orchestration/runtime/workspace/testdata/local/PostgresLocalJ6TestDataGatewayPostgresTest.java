@@ -46,8 +46,10 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Реальная PostgreSQL-проверка локального контура J6 после полной цепочки Flyway.
- * Данные проходят тот же сервис, шлюз, шифрование, квитанции и физическое удаление,
+ * PostgreSQL-проверка J6: базовая схема V413 и актуальная контурная миграция V826.
+ * Последующие миграции каталога push-проверок требуют данных конкретной установки
+ * и не являются частью схемы J6; полный rollout проверяется отдельно на 8080.
+ * Данные проходят тот же сервис, шлюз, проверку целостности, квитанции и удаление,
  * которые использует приложение; вручную создаётся только отдельный просроченный
  * набор для детерминированной проверки фонового удаления без ожидания по часам.
  */
@@ -61,16 +63,15 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final String TENANT = "tenant-j6-local";
     private static final String REQUESTER = "qa-user";
-    private static final String EXTERNAL_KEY =
-        "test-only-j6-external-key-416-safe-material";
-    private static final String KEY_ID = "j6-local-v1";
     private static final String ENVIRONMENT_ID = "j6-local-isolated";
 
     @Container
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
         .withDatabaseName("qa_agent_platform")
         .withUsername("qa")
-        .withPassword("qa");
+        .withPassword("qa")
+        .withCommand("postgres", "-c", "log_min_messages=panic", "-c", "log_min_error_statement=panic")
+        .waitingFor(org.testcontainers.containers.wait.strategy.Wait.forListeningPort());
 
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
     private final TestDataHashing hashing = new TestDataHashing(mapper);
@@ -121,9 +122,9 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             .provision(provisionCommand).block(WAIT);
         assertThat(provision).isNotNull();
         assertThat(provision.validation().schemaStatus()).isEqualTo(CheckStatus.PASSED);
-        assertThat(provision.storage().encryptionStatus()).isEqualTo(CheckStatus.PASSED);
+        assertThat(provision.storage().integrityStatus()).isEqualTo(CheckStatus.PASSED);
         try (Connection connection = connection()) {
-            assertEncryptedDataset(connection, provision);
+            assertPlaintextDataset(connection, provision);
         }
 
         GatewayRuntime afterProvisionRestart = runtime();
@@ -210,7 +211,11 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             assertThat(columnExists(connection,
                 "agent_j6_local_encryption_keys", "key_material")).isFalse();
             assertThat(columnExists(connection,
-                "agent_j6_local_encryption_keys", "key_id")).isTrue();
+                "agent_j6_local_encryption_keys", "key_id")).isFalse();
+            assertThat(columnExists(connection,
+                "agent_j6_local_datasets", "payload_utf8")).isTrue();
+            assertThat(columnExists(connection,
+                "agent_j6_local_datasets", "encryption_key_version")).isFalse();
         }
     }
 
@@ -227,7 +232,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
         PrivacyPolicyClaim policy = new PrivacyPolicyClaim(
             "privacy.j6.local", 1, hash("privacy-policy"),
             List.of(TestDataStrategy.SYNTHETIC), List.of(DataSourceClass.NONE),
-            List.of(DataSensitivity.INTERNAL), List.of(StorageClass.ENCRYPTED_TEST),
+            List.of(DataSensitivity.INTERNAL), List.of(StorageClass.DATABASE_TEST),
             10_000, 7_200, 0.80, false, false, true, "",
             requestedAt.minusSeconds(60), requestedAt.plusSeconds(7_200),
             hash("privacy-policy-receipt"));
@@ -236,7 +241,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             "Синтетические данные для проверки оплаты",
             TestDataStrategy.SYNTHETIC, DataSourceClass.NONE, DataSensitivity.INTERNAL,
             ZERO_SHA256, schemaHash, constraintsHash, 3, "seed-416",
-            StorageClass.ENCRYPTED_TEST, MutationMode.CREATE_ISOLATED, 3_600,
+            StorageClass.DATABASE_TEST, MutationMode.CREATE_ISOLATED, 3_600,
             policy, REQUESTER, planIdempotencyKey, requestedAt);
         DataSchemaContext schema = new DataSchemaContext(
             DATA_SCHEMA_VERSION, "checkout-test-data", 1, schemaHash, constraintsHash,
@@ -291,7 +296,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
 
     private LocalJ6TestDataProperties properties() {
         return new LocalJ6TestDataProperties(
-            true, EXTERNAL_KEY, 1, KEY_ID, 10_000,
+            true, 10_000,
             Duration.ofDays(7), Duration.ofHours(6), ENVIRONMENT_ID,
             "Локальное изолированное хранилище синтетических данных");
     }
@@ -310,7 +315,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             provision.datasetId())).isEqualTo("CLEANED");
         assertThat(count(connection, """
             SELECT COUNT(*) FROM agent_j6_local_datasets
-            WHERE dataset_id = ? AND encrypted_payload IS NULL
+            WHERE dataset_id = ? AND payload_utf8 IS NULL
               AND cleanup_reason = 'JOURNEY' AND cleaned_at IS NOT NULL
             """, provision.datasetId())).isEqualTo(1);
         assertThat(count(connection,
@@ -355,26 +360,26 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             .isBeforeOrEqualTo(plan.envelope().retentionExpiresAt());
     }
 
-    private void assertEncryptedDataset(
+    private void assertPlaintextDataset(
         Connection connection,
         ProvisionedDataset provision
     ) throws SQLException {
         assertThat(count(connection, """
             SELECT COUNT(*) FROM agent_j6_local_datasets
-            WHERE dataset_id = ? AND state = 'STORED' AND encrypted_payload IS NOT NULL
-              AND position('synthetic' IN encode(encrypted_payload, 'escape')) = 0
+            WHERE dataset_id = ? AND state = 'STORED' AND payload_utf8 IS NOT NULL
+              AND position('synthetic' IN convert_from(payload_utf8, 'UTF8')) > 0
             """, provision.datasetId())).isEqualTo(1);
         assertThat(count(connection, """
             SELECT jsonb_array_length(
-                pgp_sym_decrypt(encrypted_payload, ?)::jsonb -> 'rows')
+                convert_from(payload_utf8, 'UTF8')::jsonb -> 'rows')
             FROM agent_j6_local_datasets WHERE dataset_id = ?
-            """, EXTERNAL_KEY, provision.datasetId())).isEqualTo(3);
+            """, provision.datasetId())).isEqualTo(3);
         assertSqlState(() -> execute(connection, """
             UPDATE agent_j6_local_datasets
             SET state = 'ISSUED', issued_at = clock_timestamp(),
-                encrypted_payload = pgp_sym_encrypt('{"tampered":true}', '%s')
+                payload_utf8 = convert_to('{"tampered":true}', 'UTF8')
             WHERE dataset_id = '%s'
-            """.formatted(EXTERNAL_KEY, provision.datasetId())), "23514");
+            """.formatted(provision.datasetId())), "23514");
     }
 
     private void assertImmutableEvidence(
@@ -414,10 +419,10 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
                     schema_hash, constraints_hash, source_snapshot_hash, content_hash,
                     manifest_hash, row_count, deterministic_seed_hash,
                     quarantine_handle_hash, storage_handle_hash, storage_class,
-                    encryption_key_version, encrypted_payload, state, retention_job_id,
+                    payload_utf8, state, retention_job_id,
                     retention_expires_at, created_at, stored_at, issued_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'ENCRYPTED_TEST',
-                        1, pgp_sym_encrypt(?, ?), 'ISSUED', ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'DATABASE_TEST',
+                        convert_to(?, 'UTF8'), 'ISSUED', ?, ?, ?, ?, ?)
                 """)) {
             int index = 1;
             statement.setObject(index++, datasetId);
@@ -435,7 +440,6 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
             statement.setString(index++, quarantineHandle);
             statement.setString(index++, storageHandle);
             statement.setString(index++, "{\"schemaVersion\":\"retention-fixture-v1\"}");
-            statement.setString(index++, EXTERNAL_KEY);
             statement.setString(index++, retentionJobId);
             statement.setTimestamp(index++, Timestamp.from(now.minusSeconds(60)));
             statement.setTimestamp(index++, Timestamp.from(now.minusSeconds(120)));
@@ -494,7 +498,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
         assertThat(count(connection, """
             SELECT COUNT(*) FROM agent_j6_local_datasets
             WHERE dataset_id = ? AND state = 'RETENTION_CLEANED'
-              AND encrypted_payload IS NULL AND cleanup_reason = 'RETENTION'
+              AND payload_utf8 IS NULL AND cleanup_reason = 'RETENTION'
             """, datasetId)).isEqualTo(1);
         assertThat(count(connection, """
             SELECT COUNT(*) FROM agent_j6_cleanup_queue
@@ -538,7 +542,7 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
                     runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json, created_by)
                 VALUES (?, ?, ?, 'J6 local lifecycle', 'READY', '/repo', '/worktree',
-                        'main', 'codex/j6-local-lifecycle', 'DETERMINISTIC',
+                        'main', 'local-operator/j6-local-lifecycle', 'DETERMINISTIC',
                         'postgres-j6-local-v1', 'FROZEN', '{}', 'qa-user')
                 """)) {
             statement.setObject(1, scope.workspaceId());
@@ -548,12 +552,39 @@ class PostgresLocalJ6TestDataGatewayPostgresTest {
         }
     }
 
-    private void migrate() {
+    private void migrate() throws SQLException {
+        org.awaitility.Awaitility.await().atMost(WAIT).ignoreExceptions().until(() -> {
+            try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+                return statement.execute("SELECT 1");
+            }
+        });
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            statement.execute("""
+                DO $$ BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qa_runtime') THEN
+                        CREATE ROLE qa_runtime NOLOGIN;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qa_migrator') THEN
+                        CREATE ROLE qa_migrator NOLOGIN;
+                    END IF;
+                END $$
+                """);
+        }
         Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
             .locations("classpath:db/migration")
+            .target("413")
             .load()
             .migrate();
+        try (Connection connection = connection(); Statement statement = connection.createStatement();
+             var migration = getClass().getResourceAsStream(
+                 "/db/migration/V826__Store_j6_test_data_without_application_encryption.sql")) {
+            connection.setAutoCommit(false);
+            statement.execute(new String(migration.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            connection.commit();
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("J6_TEST_MIGRATION_RESOURCE_UNAVAILABLE", error);
+        }
     }
 
     private Connection connection() throws SQLException {

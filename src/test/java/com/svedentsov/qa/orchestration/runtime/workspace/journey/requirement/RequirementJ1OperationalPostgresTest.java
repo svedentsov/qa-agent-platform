@@ -234,7 +234,7 @@ class RequirementJ1OperationalPostgresTest {
                     branch_name,runtime_mode_id,runtime_mode_fingerprint,
                     runtime_profile_status,runtime_profile_json,created_by,
                     cleanup_required,warnings_json
-                ) VALUES ('%s','%s','J1','READY','/r','/w','main','codex/j1',
+                ) VALUES ('%s','%s','J1','READY','/r','/w','main','local-operator/j1',
                     'AGENT_DEFAULT','fp','FROZEN','{}','seed',false,'[]')
                 """.formatted(WORKSPACE_ID, BOARD_ID));
         execute("""

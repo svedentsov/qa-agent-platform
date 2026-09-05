@@ -207,7 +207,7 @@ public class AgentTaskWorkspaceService {
                         "runtimeModeFingerprint", profile.fingerprint()
                     )).delayUntil(saved -> recordEvent(saved,
                         com.svedentsov.qa.assistant.contract.generated.AssistantContractSchema.ROUTE_RECOMMENDED,
-                        "Codex", route.recommendationReason(),
+                        "development-operator", route.recommendationReason(),
                         AgentTaskWorkspaceStatus.READY,
                         AgentTaskWorkspaceStatus.READY,
                         routeSnapshotMapper.toMap(route),
@@ -305,7 +305,7 @@ public class AgentTaskWorkspaceService {
                 request.assignedAgentId(),
                 request.runId(),
                 "CHECK",
-                "Codex",
+                "development-operator",
                 clean(request.summary(), "Запись проверки")
             ).flatMap(scope -> {
                 UUID checkId = idSource.next("workspace-verification-check");
@@ -315,7 +315,7 @@ public class AgentTaskWorkspaceService {
                 String idempotencyKey = "workspace-check:" + checkId;
                 Mono<WorkspaceCheck> save = evidenceReceiptId == null
                     ? verificationRepository.recordManualCheck(new WorkspaceVerificationCommands.RecordManualCheck(
-                        checkId, workspaceId, checkType, summary, "Codex", idempotencyKey))
+                        checkId, workspaceId, checkType, summary, "development-operator", idempotencyKey))
                     : verificationRepository.recordVerifiedCheck(new WorkspaceVerificationCommands.RecordVerifiedCheck(
                         checkId, evidenceReceiptId, checkType, summary, idempotencyKey));
                 return save.flatMap(strictCheck -> {
@@ -341,7 +341,7 @@ public class AgentTaskWorkspaceService {
                             details.put("routeStepId", nullToEmpty(saved.getRouteStepId()));
                             details.put("assignedAgentId", nullToEmpty(saved.getAssignedAgentId()));
                             return transition(
-                                workspace, next, "CHECK_FINISHED", "Codex", summary, details
+                                workspace, next, "CHECK_FINISHED", "development-operator", summary, details
                             ).thenReturn(saved);
                         });
                 });
@@ -373,7 +373,7 @@ public class AgentTaskWorkspaceService {
                 request.assignedAgentId(),
                 request.runId(),
                 "DEFECT",
-                "Codex",
+                "development-operator",
                 clean(request.observed(), "Запись дефекта")
             ).flatMap(scope -> {
                 return verificationRepository.findFinding(confirmedFindingId)
@@ -406,7 +406,7 @@ public class AgentTaskWorkspaceService {
                                 workspace,
                                 AgentTaskWorkspaceStatus.DEFECT_FOUND,
                                 "DEFECT_RECORDED",
-                                "Codex",
+                                "development-operator",
                                 observed,
                                 details
                             ).thenReturn(saved);
@@ -511,7 +511,7 @@ public class AgentTaskWorkspaceService {
                                 workspace,
                                 next,
                                 passed ? "RETEST_PASSED" : "RETEST_NOT_PASSED",
-                                "Codex",
+                                "development-operator",
                                 redact(fixSummary),
                                 details
                             ).thenReturn(saved);
@@ -1066,7 +1066,7 @@ public class AgentTaskWorkspaceService {
     }
 
     private String actor(String value) {
-        return clean(value, "Codex");
+        return clean(value, "development-operator");
     }
 
     static String taskTitle(String value, String fallback) {

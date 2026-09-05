@@ -340,7 +340,7 @@ class QaAssistantWorkspaceIntegrationPostgresTest {
                 base_ref, branch_name, runtime_mode_id, runtime_mode_fingerprint,
                 runtime_profile_status, runtime_profile_json
             ) VALUES (?, ?, ?, 'READY', '/repo', '/worktree', 'main',
-                'codex/orch-418', 'safe', 'fingerprint', 'READY', '{}')
+                'local-operator/orch-418', 'safe', 'fingerprint', 'READY', '{}')
             """)) {
             workspace.setObject(1, scope.workspaceId());
             workspace.setObject(2, BOARD_ID);

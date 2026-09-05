@@ -333,10 +333,6 @@ public class AgentTaskWorkspaceRouteFactory {
         gate.put("requiresRouteCompletion", routeRequired);
         gate.put("requiresRouteArtifacts", routeRequired);
         gate.put("requiresChecks", routeRequired);
-        gate.put(
-            "requiresCodexBrowserUiProof",
-            routeRequired && intent.journey() == WorkspaceJourney.J4_EXPLORATORY_UI
-        );
         gate.put("requiresRetestAfterDefect", routeRequired);
         gate.put("intent", intent.routeKey());
         gate.put("taskDomain", intent.taskDomain().name());

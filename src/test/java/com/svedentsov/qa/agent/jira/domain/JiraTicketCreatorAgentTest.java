@@ -45,7 +45,7 @@ class JiraTicketCreatorAgentTest {
                 eq("Fix contradictory requirement"),
                 eq("Create a tracked task from agent chat"),
                 eq("Bug"),
-                eq(List.of("codex", "agent-chat"))
+                eq(List.of("qa-platform", "agent-chat"))
         )).thenReturn(Mono.just(new JiraApiClient.JiraCreatedIssue(
                 "local-jira-123",
                 "QA-100123",
@@ -58,7 +58,7 @@ class JiraTicketCreatorAgentTest {
                 "title", "Fix contradictory requirement",
                 "description", "Create a tracked task from agent chat",
                 "issueType", "Bug",
-                "labels", "codex, agent-chat"
+                "labels", "qa-platform, agent-chat"
         ))).block();
 
         assertThat(result).isNotNull();
@@ -74,7 +74,7 @@ class JiraTicketCreatorAgentTest {
                 .containsEntry("projectKey", "QA")
                 .containsEntry("issueType", "Bug")
                 .containsEntry("title", "Fix contradictory requirement");
-        assertThat(result.details().get("labels")).isEqualTo(List.of("codex", "agent-chat"));
+        assertThat(result.details().get("labels")).isEqualTo(List.of("qa-platform", "agent-chat"));
 
         verify(jiraApiClient).resolveCreationSource("QA");
         verify(jiraApiClient).createIssue(
@@ -82,7 +82,7 @@ class JiraTicketCreatorAgentTest {
                 "Fix contradictory requirement",
                 "Create a tracked task from agent chat",
                 "Bug",
-                List.of("codex", "agent-chat")
+                List.of("qa-platform", "agent-chat")
         );
     }
 }

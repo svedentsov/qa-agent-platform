@@ -469,7 +469,7 @@ try {
         (ConvertTo-SecureString $standardPassword -AsPlainText -Force)
     )
     & $httpsSmoke -BaseUrl $baseUrl -UserCredential $userCredential `
-        -AdminCredential $adminCredential -Operator 'codex-local-runtime' `
+        -AdminCredential $adminCredential -Operator 'development-operator' `
         -ChangeTicket 'LOCAL-IAM-RUNTIME-VALIDATION' -EvidencePath $httpsEvidencePath
 
     $migrationCount = [int](Invoke-PostgresScalar `

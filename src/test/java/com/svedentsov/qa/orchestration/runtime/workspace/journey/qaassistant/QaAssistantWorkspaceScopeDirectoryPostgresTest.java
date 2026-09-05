@@ -182,7 +182,7 @@ class QaAssistantWorkspaceScopeDirectoryPostgresTest {
             else statement.setObject(3, taskId);
             statement.setString(4, title);
             statement.setString(5, "/worktrees/" + workspaceId);
-            statement.setString(6, "codex/" + workspaceId);
+            statement.setString(6, "local-operator/" + workspaceId);
             statement.executeUpdate();
         }
     }

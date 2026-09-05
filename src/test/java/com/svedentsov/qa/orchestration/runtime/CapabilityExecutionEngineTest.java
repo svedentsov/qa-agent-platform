@@ -58,6 +58,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -191,7 +192,7 @@ class CapabilityExecutionEngineTest {
         String query = "Через агента test-case-draft-generator "
                 + "создай в проекте " + projectId
                 + " черновой тест-кейс "
-                + "с названием \"Codex explicit draft\".";
+                + "с названием \"development-operator explicit draft\".";
         AgentRuntimeState state = state(catalog(agent("test-case-draft-generator", false)));
         AgentResult result = new AgentResult(
                 "test-case-draft-generator",
@@ -579,7 +580,11 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void largeCapabilityOutputBecomesArtifactBackedObservation() {
-        AgentRuntimeArtifactStore artifactStore = new AgentRuntimeArtifactStore();
+        String largeAnswer = "A".repeat(5_000);
+        AgentRuntimeArtifact storedArtifact = artifactFor(largeAnswer, "runtime-artifact-v2-engine-large");
+        AgentRuntimeArtifactStore artifactStore = mock(AgentRuntimeArtifactStore.class);
+        when(artifactStore.store(any(), any(), any(), any())).thenReturn(storedArtifact);
+        when(artifactStore.find(storedArtifact.artifactId())).thenReturn(storedArtifact);
         CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
@@ -594,7 +599,6 @@ class CapabilityExecutionEngineTest {
                 artifactStore
         );
         UUID taskId = UUID.randomUUID();
-        String largeAnswer = "A".repeat(5_000);
         AgentRuntimeState state = state(catalog(agent("root-cause-analyzer", false)));
         AgentResult result = new AgentResult(
                 "root-cause-analyzer",
@@ -628,7 +632,11 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void aggregateCapabilityOutputBudgetBacksLaterObservationWithArtifact() {
-        AgentRuntimeArtifactStore artifactStore = new AgentRuntimeArtifactStore();
+        String moderateAnswer = "B".repeat(1_200);
+        AgentRuntimeArtifact storedArtifact = artifactFor(moderateAnswer, "runtime-artifact-v2-engine-aggregate");
+        AgentRuntimeArtifactStore artifactStore = mock(AgentRuntimeArtifactStore.class);
+        when(artifactStore.store(any(), any(), any(), any())).thenReturn(storedArtifact);
+        when(artifactStore.find(storedArtifact.artifactId())).thenReturn(storedArtifact);
         CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
@@ -661,7 +669,6 @@ class CapabilityExecutionEngineTest {
                 List.of(previousObservation),
                 1
         );
-        String moderateAnswer = "B".repeat(1_200);
         AgentResult result = new AgentResult(
                 "root-cause-analyzer",
                 AgentResult.Status.SUCCESS,
@@ -2339,5 +2346,22 @@ class CapabilityExecutionEngineTest {
                 .content(content)
                 .createdAt(OffsetDateTime.now())
                 .build();
+    }
+
+    private AgentRuntimeArtifact artifactFor(String content, String artifactId) {
+        return new AgentRuntimeArtifact(
+                artifactId,
+                "runtime-observation",
+                "a".repeat(64),
+                content.length(),
+                "preview",
+                Instant.parse("2026-09-19T00:00:00Z"),
+                Map.of("rawContentInTrace", false),
+                "text/plain; charset=UTF-8",
+                "runtime-artifact-v1",
+                "db://agent-runtime-artifacts/" + artifactId,
+                Instant.parse("2026-10-19T00:00:00Z"),
+                AgentRuntimeArtifactResolutionStatus.RESOLVED
+        );
     }
 }

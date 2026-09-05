@@ -44,8 +44,8 @@ class AgentTaskWorkspaceGitServiceTest {
         Assumptions.assumeTrue(gitAvailable(), "git is required for worktree integration test");
         Path repo = Files.createDirectory(tempDir.resolve("repo"));
         run(repo, "git", "init");
-        run(repo, "git", "config", "user.email", "codex@example.test");
-        run(repo, "git", "config", "user.name", "Codex");
+        run(repo, "git", "config", "user.email", "development-operator@example.test");
+        run(repo, "git", "config", "user.name", "development-operator");
         Files.writeString(repo.resolve("README.md"), "initial\n");
         run(repo, "git", "add", "README.md");
         run(repo, "git", "commit", "-m", "initial");

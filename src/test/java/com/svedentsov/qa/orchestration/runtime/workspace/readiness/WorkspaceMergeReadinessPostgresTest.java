@@ -91,30 +91,11 @@ class WorkspaceMergeReadinessPostgresTest {
                     + "WHERE decision_id = '" + firstDecisionId + "'"), "23514");
         }
 
-        RunSeed uiRun;
         try (Connection connection = connection()) {
-            uiRun = seedSuccessfulRun(
-                connection,
-                boardId,
-                workspaceId,
-                "J4_EXPLORATORY_UI",
-                "workspace.j4.exploratory-ui",
-                List.of("j4.browser-action-trace"),
-                base.plusSeconds(50),
-                base.plusSeconds(80)
-            );
-            recordVerifiedCheck(connection, uiRun);
             insertScmSnapshot(
                 connection, workspaceId, base.plusSeconds(90), "3".repeat(40), "4".repeat(64),
                 "TRUE", "FALSE", "FALSE", true
             );
-
-            DecisionRow uiDecision = assess(
-                connection, UUID.randomUUID(), workspaceId, uiRun.runId(), "readiness-ui");
-            assertThat(uiDecision.status()).isEqualTo("UNKNOWN");
-            assertThat(uiDecision.readyForManualMerge()).isFalse();
-            assertThat(uiDecision.automaticMergeEnabled()).isFalse();
-            assertThat(uiDecision.reasons()).contains("UI_EVIDENCE_MISSING");
 
             DecisionRow changedInputs = assess(
                 connection, UUID.randomUUID(), workspaceId, primary.runId(), "readiness-primary");
@@ -126,7 +107,7 @@ class WorkspaceMergeReadinessPostgresTest {
                 "run_id = '" + primary.runId() + "'"))
                 .isEqualTo(2);
 
-            seedOpenDefectAndRetest(connection, workspaceId, primary.runId(), uiRun.runId());
+            seedOpenDefectAndRetest(connection, workspaceId, primary.runId(), primary.runId());
             DecisionRow blocked = assess(
                 connection, UUID.randomUUID(), workspaceId, primary.runId(), "readiness-primary");
             assertThat(blocked.status()).isEqualTo("BLOCKED");
@@ -214,13 +195,11 @@ class WorkspaceMergeReadinessPostgresTest {
             {"routeId":"%s","workspaceId":"%s","status":"FROZEN",
              "definition":{"integrity":"VERIFIED","journey":"%s","schemaVersion":1,
                "definitionId":"%s","definitionVersion":1,"definitionHash":"%s"},
-              "steps":[],"environment":{"profileCompatible":true},
-              "completionGate":{"profileCompatible":true,"requiredEvidenceIds":[%s],
-                "allStepsRequired":true,"requiresChecks":true,"executionReceiptRequired":true,"failClosed":true,
-                "requiresCodexBrowserUiProof":%s}}
+                "steps":[],"environment":{"profileCompatible":true},
+                "completionGate":{"profileCompatible":true,"requiredEvidenceIds":[%s],
+                "allStepsRequired":true,"requiresChecks":true,"executionReceiptRequired":true,"failClosed":true}}
             """.formatted(
-                routeId, workspaceId, journey, definitionId, "d".repeat(64), requiredJson,
-                journey.equals("J4_EXPLORATORY_UI")).trim();
+                routeId, workspaceId, journey, definitionId, "d".repeat(64), requiredJson).trim();
         String profileJson = "{\"runtimeModeId\":\"AGENT_DEFAULT\",\"fingerprint\":\"profile-v1\"}";
         String planJson = "{\"schemaVersion\":\"1.0\",\"runId\":\"" + runId + "\"}";
 

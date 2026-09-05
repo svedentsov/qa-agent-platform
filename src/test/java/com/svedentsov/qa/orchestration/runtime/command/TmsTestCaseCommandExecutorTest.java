@@ -619,7 +619,7 @@ class TmsTestCaseCommandExecutorTest {
         TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(repository);
         when(repository.findAllByStatusNotOrderByCreatedAtDesc(TestCaseStatus.ARCHIVED))
                 .thenReturn(Flux.just(
-                        testCaseEntity("CODEX_V318_RU_FIX_1783523420998"),
+                        testCaseEntity("QA_V318_RU_FIX_1783523420998"),
                         testCaseEntity("Позитивный сценарий возврата оплаты на банковскую карту")
                 ));
 
@@ -628,10 +628,10 @@ class TmsTestCaseCommandExecutorTest {
                     assertThat(result.status()).isEqualTo(DeterministicCommandExecutionStatus.EXECUTED);
                     assertThat(result.summary())
                             .contains("Нашёл 2")
-                            .contains("1. CODEX_V318_RU_FIX_1783523420998")
+                            .contains("1. QA_V318_RU_FIX_1783523420998")
                             .contains("2. Позитивный сценарий возврата оплаты на банковскую карту");
                     assertThat(result.newValue()).isEqualTo(List.of(
-                            "CODEX_V318_RU_FIX_1783523420998",
+                            "QA_V318_RU_FIX_1783523420998",
                             "Позитивный сценарий возврата оплаты на банковскую карту"
                     ));
                     assertThat(result.details())

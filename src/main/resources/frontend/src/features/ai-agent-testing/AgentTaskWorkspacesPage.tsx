@@ -68,7 +68,7 @@ const help = {
   fingerprint: 'Короткий отпечаток политики режима. Если политика изменилась, merge требует повторной проверки.',
   mergeGate: 'Проверка готовности: выполненные шаги, доказательства, дефекты, состояние исходного кода и проверки интерфейса.',
   cleanup: 'Удаляет только управляемый worktree после merge или отказа. История и evidence остаются.',
-  uiEvidence: 'Результат реального сценария через встроенный браузер Codex.',
+  uiEvidence: 'Результат реального сценария через встроенный браузер.',
   route: 'Система сама строит короткий маршрут из подходящих агентов. Пользователь формулирует задачу, а не выбирает агента из каталога.',
   ownership: 'Worker ownership gate: шаг может записывать checks, defects и artifacts только в свой workspace/run/routeStepId/agentId.',
   lifecycle: 'Agent workspace lifecycle: base ref verification, локальный ignore для managed root, include-list, lock/liveness и safe cleanup policy.',
@@ -200,7 +200,7 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
 
   const commandMutation = useMutation({
     mutationFn: async ({ kind, workspaceId, reason }: { kind: Exclude<ModalKind, 'create' | 'check' | 'defect' | 'retest' | null>; workspaceId: string; reason: string }) => {
-      const command = { actor: 'Codex', reason, evidence: { source: 'ui', page: '/agent-runtime/task-workspaces' } };
+      const command = { actor: 'development-operator', reason, evidence: { source: 'ui', page: '/agent-runtime/task-workspaces' } };
       if (kind === 'run') return api.startAgentTaskWorkspaceRun(workspaceId, command);
       if (kind === 'merge') {
         const result = await api.runAgentTaskWorkspaceMergeGate(workspaceId, command);
@@ -663,7 +663,7 @@ const CreateWorkspaceModal = ({ isPending, onClose, onSubmit }: {
     if (!baseRef.trim()) return setError('Укажите базовую ветку');
     if (!reason.trim()) return setError('Укажите причину создания окружения');
     setError('');
-    onSubmit({ taskTitle, baseRef, runtimeModeId, actor: 'Codex', reason });
+    onSubmit({ taskTitle, baseRef, runtimeModeId, actor: 'development-operator', reason });
   };
 
   return (
@@ -687,7 +687,7 @@ const CheckModal = ({ isPending, onClose, onSubmit }: {
   onClose: () => void;
   onSubmit: (request: RecordAgentTaskWorkspaceCheckRequest) => void;
 }) => {
-  const [checkType, setCheckType] = useState('UI_CODEX_BROWSER');
+  const [checkType, setCheckType] = useState('UI_BROWSER');
   const [command, setCommand] = useState('Ручное наблюдение тестировщика');
   const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
@@ -712,7 +712,7 @@ const CheckModal = ({ isPending, onClose, onSubmit }: {
           <Select
             value={checkType}
             options={[
-              { value: 'UI_CODEX_BROWSER', label: 'UI_CODEX_BROWSER' },
+              { value: 'UI_BROWSER', label: 'UI_BROWSER' },
               { value: 'BACKEND_TEST', label: 'BACKEND_TEST' },
               { value: 'FRONTEND_TEST', label: 'FRONTEND_TEST' },
               { value: 'BUILD', label: 'BUILD' },

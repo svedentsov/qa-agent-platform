@@ -2,7 +2,7 @@ import React, { useState, FC, memo } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { darcula, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
-import { Copy, Check, CodeXml, FileCode2 } from 'lucide-react';
+import { Copy, Check, Code2, FileCode2 } from 'lucide-react';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { useThemeStore } from '../../../state/useThemeStore';
 import styles from './CodeBlock.module.css';
@@ -90,7 +90,7 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
     >
       <div className={styles.codeHeader}>
         <div className={styles.headerLeft}>
-          <CodeXml className={styles.codeGlyph} size={14} aria-hidden="true" />
+          <Code2 className={styles.codeGlyph} size={14} aria-hidden="true" />
           {filePath && (
             <div className={styles.filePath} title={filePath}>
                 <FileCode2 size={14} />

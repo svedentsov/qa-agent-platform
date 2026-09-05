@@ -1,1 +1,0 @@
-{"type":"about:blank","title":"Внутренняя ошибка сервера","status":500,"detail":"Произошла внутренняя ошибка сервера.","instance":null,"properties":{"timestamp":"2026-08-30T23:16:22.590707014Z","code":"INTERNAL_FAILURE","category":"internal","retryable":false,"diagnosticReference":"http-error-3e7a0059-eb89-43c6-aa32-b20f4d14dc33"}}

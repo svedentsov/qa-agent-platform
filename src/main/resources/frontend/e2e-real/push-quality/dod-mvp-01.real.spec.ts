@@ -3,6 +3,13 @@ import type { Response, TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64, sha256 } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProfile,
+  requirePushQualityProject,
+  type PushQualityRuntimeProfile,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -28,47 +35,17 @@ type RunStatus = {
 const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'UI-E2E-COMPLEX-PASS.csv',
-);
+const fixtureName = 'UI-E2E-COMPLEX-PASS.csv';
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, '77u/dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpjb21wbGV4LTAwMSwi0JfQsNC60LDQtyDQs9C+0YLQvtCyIPCfjokiLCLQl9Cw0LHQtdGA0LjRgtC1INC30LDQutCw0Lcg0YHQtdCz0L7QtNC90Y8sINC00L4gMjE6MDAiCmNvbXBsZXgtMDAyLCLQodC60LjQtNC60LAsINGC0L7Qu9GM0LrQviDRgdC10LPQvtC00L3RjyIsItCa0L7QtCAiItCb0JXQotCeIiIg0LTQtdC50YHRgtCy0YPQtdGCINC90LAg0YLQvtCy0LDRgNGLINC40Lcg0L/QvtC00LHQvtGA0LrQuCIKY29tcGxleC0wMDMs0KHRgtCw0YLRg9GBINC00L7RgdGC0LDQstC60LgsItCa0YPRgNGM0LXRgCDRg9C20LUg0LIg0L/Rg9GC0LguCtCe0LbQuNC00LDQudGC0LUg0LfQstC+0L3QutCwINC/0LXRgNC10LQg0L/RgNC40LXQt9C00L7QvCIK');
 const passwordPath = resolve(
     repositoryRoot,
     '.secrets',
     'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-      evaluationProfiles: Array<{
-        id: string;
-        projectId: string;
-        name: string;
-        version: number;
-      }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const evaluationProfile = runtimeManifest?.evaluationProfiles.find(
-  profile => profile.projectId === projectId
-    && profile.name === 'PCQG E2E Content-only v1',
-) ?? null;
-const evaluationProfileLabel = evaluationProfile
-  ? `${evaluationProfile.name} · v${evaluationProfile.version}`
-  : '';
-const expectedSourceSha256 =
-  'e367ac402061fac2cea9ef99a6f4113c7fb8b9f8acdb901f7aedd94c4c7c1d90';
+let projectId = '';
+let evaluationProfile: PushQualityRuntimeProfile | null = null;
+let evaluationProfileLabel = '';
+const expectedSourceSha256 = sha256(fixture.buffer);
 
 async function expectPageCanScroll(
   page: import('@playwright/test').Page,
@@ -107,7 +84,6 @@ test('DOD-MVP-01 completes a content-only audit through the 8080 UI', async ({
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(evaluationProfile).not.toBeNull();
   await page.setViewportSize({ width: 1100, height: 600 });
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
@@ -153,7 +129,6 @@ test('DOD-MVP-01 completes a content-only audit through the 8080 UI', async ({
     await page.goto('/login?returnTo=%2Fai-agent-testing%2Fpush-quality');
     await page.getByLabel('Логин').fill('pcqg-e2e-user-a');
     await page.getByRole('textbox', { name: 'Пароль' }).fill(password);
-    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     const projectsResponsePromise = page.waitForResponse(
       response => (
         response.request().method() === 'GET'
@@ -164,8 +139,8 @@ test('DOD-MVP-01 completes a content-only audit through the 8080 UI', async ({
     const profilesResponsePromise = page.waitForResponse(
       response => (
         response.request().method() === 'GET'
-        && response.url().endsWith(
-          `/api/v1/projects/${projectId}/push-evaluation-profiles`,
+        && new URL(response.url()).pathname.endsWith(
+          '/push-evaluation-profiles',
         )
       ),
       { timeout: 90_000 },
@@ -184,6 +159,20 @@ test('DOD-MVP-01 completes a content-only audit through the 8080 UI', async ({
       id: string;
       name: string;
     }>;
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    evaluationProfile = requirePushQualityProfile(
+      runtime,
+      profile => profile.projectId === projectId
+        && profile.name === 'PCQG E2E Content-only v1',
+      'PCQG E2E Content-only v1',
+    );
+    evaluationProfileLabel = `${evaluationProfile.name} · v${evaluationProfile.version}`;
+    expect(evaluationProfile).not.toBeNull();
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(projectOptions).toEqual([{
       id: projectId,
       name: 'PCQG E2E Project A',
@@ -209,7 +198,7 @@ test('DOD-MVP-01 completes a content-only audit through the 8080 UI', async ({
       response.request().method() === 'POST'
       && response.url().includes(`/api/v1/projects/${projectId}/push-evaluations`)
     ));
-    await page.locator('input[type="file"]').setInputFiles(fixturePath);
+    await page.locator('input[type="file"]').setInputFiles(fixture);
     const uploadResponse = await uploadResponsePromise;
     expect(uploadResponse.status()).toBe(201);
     const uploaded = await uploadResponse.json() as RunStatus;

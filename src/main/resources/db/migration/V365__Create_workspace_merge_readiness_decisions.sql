@@ -325,7 +325,7 @@ BEGIN
        OR jsonb_typeof(route_gate->'requiresChecks') <> 'boolean'
        OR jsonb_typeof(route_gate->'executionReceiptRequired') <> 'boolean'
        OR jsonb_typeof(route_gate->'failClosed') <> 'boolean'
-       OR jsonb_typeof(route_gate->'requiresCodexBrowserUiProof') <> 'boolean'
+       OR jsonb_typeof(route_gate->'requiresBrowserUiProof') <> 'boolean'
        OR jsonb_typeof(route_gate->'requiredEvidenceIds') <> 'array' THEN
         unknown_reasons := array_append(unknown_reasons, 'ROUTE_GATE_UNKNOWN');
     ELSE
@@ -525,7 +525,7 @@ BEGIN
     END IF;
 
     ui_required := run_record.route_journey = 'J4_EXPLORATORY_UI'
-        OR route_gate->'requiresCodexBrowserUiProof' = 'true'::JSONB
+        OR route_gate->'requiresBrowserUiProof' = 'true'::JSONB
         OR EXISTS (
             SELECT 1 FROM jsonb_array_elements_text(required_evidence) required(value)
             WHERE LOWER(required.value) ~ '(ui|browser|screenshot|visual|har)'

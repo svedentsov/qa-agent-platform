@@ -166,7 +166,7 @@ class AgentTaskWorkspaceServiceBoundaryTest {
         assertThatThrownBy(() -> invoke("requiredText", new Class<?>[]{String.class, String.class}, " ", "required"))
                 .isInstanceOf(ResponseStatusException.class);
 
-        assertThat((String) invoke("actor", new Class<?>[]{String.class}, (Object) null)).isEqualTo("Codex");
+        assertThat((String) invoke("actor", new Class<?>[]{String.class}, (Object) null)).isEqualTo("development-operator");
         assertThat((String) invoke("actor", new Class<?>[]{String.class}, " actor ")).isEqualTo("actor");
         assertThat(AgentTaskWorkspaceService.taskTitle(null, "fallback")).isEqualTo("fallback");
         assertThat(AgentTaskWorkspaceService.taskTitle("short", "fallback")).isEqualTo("short");

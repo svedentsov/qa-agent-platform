@@ -24,7 +24,7 @@ class SlackNotifierAgentTest {
 
         AgentResult result = agent.execute(new AgentContext(Map.of(
                 SlackNotifierAgent.USER_ID_KEY, "LOCAL-U1",
-                SlackNotifierAgent.CHANNEL_KEY, "#codex-alerts",
+                SlackNotifierAgent.CHANNEL_KEY, "#qa-dev-alerts",
                 SlackNotifierAgent.MESSAGE_KEY, "Regression alert",
                 "dryRun", false
         ))).block();
@@ -34,13 +34,13 @@ class SlackNotifierAgentTest {
         assertThat(result.summary())
                 .contains("source=local-outbox")
                 .contains("userId=LOCAL-U1")
-                .contains("channel=#codex-alerts")
+                .contains("channel=#qa-dev-alerts")
                 .contains("messageId=local-slack-")
                 .contains("timestamp=local-outbox");
         assertThat(result.details())
                 .containsEntry("source", "local-outbox")
                 .containsEntry("userId", "LOCAL-U1")
-                .containsEntry("channel", "#codex-alerts")
+                .containsEntry("channel", "#qa-dev-alerts")
                 .containsEntry("timestamp", "local-outbox");
     }
 

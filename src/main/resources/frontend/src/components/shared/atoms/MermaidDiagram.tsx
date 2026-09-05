@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Check,
   Code2,
-  CodeXml,
   Copy,
   Download,
   Edit3,
@@ -582,7 +581,7 @@ export const MermaidDiagram: FC<MermaidDiagramProps> = memo(({
     >
       <div className={styles.mermaidHeader}>
         <div className={styles.headerLeft}>
-          <CodeXml className={styles.headerIcon} size={14} aria-hidden="true" />
+          <Code2 className={styles.headerIcon} size={14} aria-hidden="true" />
           <span>Mermaid</span>
         </div>
         <div className={styles.headerActions}>

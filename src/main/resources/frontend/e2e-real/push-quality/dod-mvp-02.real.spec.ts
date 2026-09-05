@@ -3,6 +3,13 @@ import type { Response, TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64, sha256 } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProfile,
+  requirePushQualityProject,
+  type PushQualityRuntimeProfile,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -39,47 +46,16 @@ const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
 const fixtureName = 'UI-E2E-CONTRACT-FIX.csv';
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  fixtureName,
-);
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, 'cmVjaXBpZW50LHRpdGxlLG1lc3NhZ2UKY29udHJhY3QtMDAxLNCX0LDQutCw0Lcg0YHQvtCx0YDQsNC9LNCX0LDQsdC10YDQuNGC0LUg0LXQs9C+INCyINC/0YPQvdC60YLQtSDQstGL0LTQsNGH0LgKY29udHJhY3QtMDAyLNCU0L7RgdGC0LDQstC60LAg0LfQsNCy0YLRgNCwLNCa0YPRgNGM0LXRgCDQv9C+0LfQstC+0L3QuNGCINC/0LXRgNC10LQg0L/RgNC40LXQt9C00L7QvAo=');
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      projects: Array<{ id: string; name: string; owner: string }>;
-      evaluationProfiles: Array<{
-        id: string;
-        projectId: string;
-        name: string;
-        version: number;
-      }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const evaluationProfile = runtimeManifest?.evaluationProfiles.find(
-  profile => profile.projectId === projectId
-    && profile.name === 'PCQG E2E Content-only v1',
-) ?? null;
-const evaluationProfileLabel = evaluationProfile
-  ? `${evaluationProfile.name} · v${evaluationProfile.version}`
-  : '';
-const expectedSourceSha256 =
-  '22259850dca2c9ab92208969c9eff846f7f1ab8e519403053810601e1e124afe';
+let projectId = '';
+let evaluationProfile: PushQualityRuntimeProfile | null = null;
+let evaluationProfileLabel = '';
+const expectedSourceSha256 = sha256(fixture.buffer);
 const preservedCampaignContext =
   'DOD-MVP-02: сохранить этот допустимый контекст после исправления mapping.';
 
@@ -91,8 +67,6 @@ test('DOD-MVP-02 fixes an invalid column mapping before the explicit start', asy
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
-  expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(evaluationProfile).not.toBeNull();
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -156,8 +130,8 @@ test('DOD-MVP-02 fixes an invalid column mapping before the explicit start', asy
     ));
     const profilesResponsePromise = page.waitForResponse(response => (
       response.request().method() === 'GET'
-      && response.url().endsWith(
-        `/api/v1/projects/${projectId}/push-evaluation-profiles`,
+      && new URL(response.url()).pathname.endsWith(
+        '/push-evaluation-profiles',
       )
     ));
     await page.getByRole('button', { name: 'Войти' }).click();
@@ -168,6 +142,20 @@ test('DOD-MVP-02 fixes an invalid column mapping before the explicit start', asy
     authenticated = true;
     await expect(page.getByRole('heading', { name: 'Аудит push-контента' }))
       .toBeVisible();
+    const runtime = await loadPushQualityRuntime(page);
+    projectId = requirePushQualityProject(
+      runtime,
+      'PCQG E2E Project A',
+    ).id;
+    evaluationProfile = requirePushQualityProfile(
+      runtime,
+      profile => profile.projectId === projectId
+        && profile.name === 'PCQG E2E Content-only v1',
+      'PCQG E2E Content-only v1',
+    );
+    evaluationProfileLabel = `${evaluationProfile.name} · v${evaluationProfile.version}`;
+    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(evaluationProfile).not.toBeNull();
     expect((await projectsResponsePromise).status()).toBe(200);
     expect((await profilesResponsePromise).status()).toBe(200);
     await expect(page.getByRole('button', {
@@ -178,7 +166,7 @@ test('DOD-MVP-02 fixes an invalid column mapping before the explicit start', asy
       response.request().method() === 'POST'
       && response.url().includes(`/api/v1/projects/${projectId}/push-evaluations`)
     ));
-    await page.locator('input[type="file"]').setInputFiles(fixturePath);
+    await page.locator('input[type="file"]').setInputFiles(fixture);
     const uploadResponse = await uploadResponsePromise;
     expect(uploadResponse.status()).toBe(201);
     uploaded = await uploadResponse.json() as RunStatus;

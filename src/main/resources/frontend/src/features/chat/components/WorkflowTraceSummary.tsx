@@ -305,11 +305,11 @@ const RouteWorkspaceCard: FC<{
                 repoRoot: null,
                 baseRef: 'HEAD',
                 runtimeModeId,
-                actor: 'Codex',
+                actor: 'development-operator',
                 reason: 'Пользователь запустил workspace из route preview в чате.',
             });
             const started = await api.startAgentTaskWorkspaceRun(created.id, {
-                actor: 'Codex',
+                actor: 'development-operator',
                 reason: 'Запуск маршрута агентов из чата.',
                 evidence: {
                     source: 'chat_route_preview',

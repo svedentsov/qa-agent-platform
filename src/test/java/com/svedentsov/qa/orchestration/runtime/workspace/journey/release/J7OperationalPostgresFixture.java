@@ -105,7 +105,7 @@ final class J7OperationalPostgresFixture {
                     runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json, created_by)
                 VALUES (?, ?, ?, 'J7 operational release', 'READY',
-                        '/repo', '/worktree', 'main', 'codex/j7-operational',
+                        '/repo', '/worktree', 'main', 'local-operator/j7-operational',
                         'DETERMINISTIC', 'j7-operational-fixture-v1',
                         'FROZEN', '{}', ?)
                 """)) {
@@ -140,8 +140,6 @@ final class J7OperationalPostgresFixture {
             Instant sourceStartedAt = startedAt.plusSeconds(offset++ * 60L);
             String inputJson = source == JourneySource.J2_REGRESSION
                 ? j2Input(changeSet)
-                : source == JourneySource.J4_EXPLORATORY_UI
-                    ? j4Input(scope, sourceStartedAt)
                 : sourceInput(source);
             runs.put(source, seedSourceRun(
                 connection, scope, source, sourceStartedAt,
@@ -534,14 +532,6 @@ final class J7OperationalPostgresFixture {
             "workspaceJourneyAuthority", Map.of("contextReferences", List.of(reference))));
     }
 
-    private String j4Input(Scope scope, Instant startedAt) throws Exception {
-        return json(linkedMap(
-            "schemaVersion", "j7-operational-j4-input-v2",
-            "sourceRevision", SOURCE_REVISION,
-            "deploymentRevision", SOURCE_REVISION,
-            "deploymentEvidenceHash", proofHash(scope, startedAt, "j4-deployment")));
-    }
-
     ReleaseRun seedReleaseRun(
         Connection connection,
         Scope scope,
@@ -793,7 +783,6 @@ final class J7OperationalPostgresFixture {
             case J1_REQUIREMENTS -> j1ArtifactValues(scope, startedAt);
             case J2_REGRESSION -> j2ArtifactValues(scope, startedAt, profile);
             case J3_DEFECT_RETEST -> j3ArtifactValues(scope, startedAt);
-            case J4_EXPLORATORY_UI -> j4ArtifactValues(scope, startedAt);
             case J5_SECURITY -> j5ArtifactValues(scope, startedAt, profile);
             case J6_TEST_DATA -> j6ArtifactValues(scope, startedAt);
         };
@@ -985,94 +974,6 @@ final class J7OperationalPostgresFixture {
         return Map.of(
             "j3.root-cause", root,
             "j3.retest-receipt", retest);
-    }
-
-    private Map<String, Map<String, Object>> j4ArtifactValues(
-        Scope scope,
-        Instant startedAt
-    ) throws Exception {
-        String runHash = proofHash(scope, startedAt, "j4-run");
-        String traceHash = proofHash(scope, startedAt, "j4-trace");
-        UUID packageId = UUID.randomUUID();
-        UUID journeyId = UUID.randomUUID();
-        UUID runId = UUID.randomUUID();
-        UUID findingId = UUID.randomUUID();
-        UUID actionId = UUID.randomUUID();
-        UUID browserArtifactId = UUID.randomUUID();
-        String packageHash = proofHash(scope, startedAt, "j4-package");
-        String textScannerHash = proofHash(scope, startedAt, "j4-text-scanner");
-        Map<String, Object> browser = linkedMap(
-            "schemaVersion", "j4-browser-artifacts-v2",
-            "deploymentRevision", SOURCE_REVISION,
-            "deploymentEvidenceHash", proofHash(scope, startedAt, "j4-deployment"),
-            "runHash", runHash,
-            "traceHash", traceHash,
-            "artifacts", List.of(linkedMap(
-                "artifactId", browserArtifactId,
-                "kind", "SCREENSHOT",
-                "safeStorageRef", "artifact://sanitized/j4-" + runId,
-                "sourceHash", proofHash(scope, startedAt, "j4-screen-source"),
-                "safeContentHash", proofHash(scope, startedAt, "j4-screen-source"),
-                "byteSize", 512,
-                "sanitizationStatus", "CLEAN",
-                "scannerReceiptHash", proofHash(scope, startedAt, "j4-scanner"),
-                "capturedAt", startedAt.minusSeconds(3).toString())));
-        Map<String, Object> taskScope = workspaceTaskScope(scope);
-        Map<String, Object> findings = linkedMap(
-            "schemaVersion", "j4-reviewed-findings-v2",
-            "deploymentRevision", SOURCE_REVISION,
-            "deploymentEvidenceHash", proofHash(scope, startedAt, "j4-deployment"),
-            "findings", linkedMap(
-                "packageId", packageId,
-                "journeyId", journeyId,
-                "runId", runId,
-                "packageHash", packageHash,
-                "runHash", runHash,
-                "traceHash", traceHash,
-                "state", "REVIEW_REQUIRED",
-                "scope", taskScope,
-                "findings", List.of(linkedMap(
-                    "findingId", findingId,
-                    "severity", "LOW",
-                    "title", sanitizedText("Наблюдение интерфейса", textScannerHash),
-                    "observed", sanitizedText("Фактическое состояние проверено", textScannerHash),
-                    "expected", sanitizedText("Ожидаемое состояние подтверждено", textScannerHash),
-                    "reproductionActionIds", List.of(actionId),
-                    "evidenceArtifactIds", List.of(browserArtifactId))),
-                "createdAt", startedAt.minusSeconds(2).toString(),
-                "idempotencyKey", "j4-package-" + packageId),
-            "review", linkedMap(
-                "claim", linkedMap(
-                    "reviewId", UUID.randomUUID(),
-                    "packageId", packageId,
-                    "journeyId", journeyId,
-                    "runId", runId,
-                    "packageHash", packageHash,
-                    "runHash", runHash,
-                    "scope", taskScope,
-                    "reviewerSubject", "qa-lead-j4",
-                    "items", List.of(linkedMap(
-                        "findingId", findingId,
-                        "verdict", "REJECTED",
-                        "reproducedByHuman", false,
-                        "note", sanitizedText("Ложное срабатывание отклонено", textScannerHash))),
-                    "reviewedAt", startedAt.minusSeconds(1).toString(),
-                    "serverReceiptId", "j4-review-" + packageId,
-                    "serverReceiptHash", proofHash(scope, startedAt, "j4-review-server")),
-                "verifierId", "j4-human-review-verifier-v1",
-                "verifiedAt", startedAt.toString(),
-                "reviewHash", proofHash(scope, startedAt, "j4-review"),
-                "idempotencyKey", "j4-reviewed-" + packageId));
-        return Map.of(
-            "j4.browser-artifacts", browser,
-            "j4.findings", findings);
-    }
-
-    private Map<String, Object> sanitizedText(String value, String scannerHash) {
-        return linkedMap(
-            "value", value,
-            "status", "CLEAN",
-            "scannerReceiptHash", scannerHash);
     }
 
     private Map<String, Map<String, Object>> j5ArtifactValues(
@@ -1373,9 +1274,6 @@ final class J7OperationalPostgresFixture {
         result.put(JourneySource.J3_DEFECT_RETEST, new SourceSpec(
             "J3_FAILURE_TRIAGE", "verify-retest", "qa.retest.run",
             List.of("j3.root-cause", "j3.retest-receipt")));
-        result.put(JourneySource.J4_EXPLORATORY_UI, new SourceSpec(
-            "J4_EXPLORATORY_UI", "verify-exploration", "qa.ui.finding-review",
-            List.of("j4.browser-artifacts", "j4.findings")));
         result.put(JourneySource.J5_SECURITY, new SourceSpec(
             "J5_SECURITY_REVIEW", "verify-security", "qa.security.sandbox-run",
             List.of("j5.security-findings", "j5.security-sandbox-receipt")));

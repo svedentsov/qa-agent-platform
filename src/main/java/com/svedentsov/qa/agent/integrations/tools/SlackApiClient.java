@@ -217,7 +217,7 @@ public class SlackApiClient {
         }
         String channel = message.getChannel();
         String userId = message.getUserId();
-        return channel != null && (channel.startsWith("#codex") || channel.startsWith("LOCAL"))
+        return channel != null && (channel.startsWith("#qa-dev") || channel.startsWith("LOCAL"))
                 || userId != null && userId.startsWith("LOCAL");
     }
 

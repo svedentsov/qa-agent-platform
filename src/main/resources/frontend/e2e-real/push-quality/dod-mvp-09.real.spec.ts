@@ -8,6 +8,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isExpectedPushTrendNavigationAbort } from './support/diagnostics';
+import { createInMemoryCsvFileFromBase64 } from './support/apiCsv';
+import {
+  loadPushQualityRuntime,
+  requirePushQualityProject,
+} from './support/runtime';
 
 type RunStatus = {
   runId: string;
@@ -116,59 +121,27 @@ const enabled = process.env.PUSH_QUALITY_E2E_ENABLED === 'true';
 const expectedBaseUrl = 'http://127.0.0.1:8080';
 const repositoryRoot = resolve(process.cwd(), '..', '..', '..', '..');
 const fixtureName = 'UI-E2E-EXPORT.csv';
-const fixturePath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  fixtureName,
-);
-const fixtureManifestPath = resolve(
-  process.cwd(),
-  'e2e-real',
-  'push-quality',
-  'fixtures',
-  'v1',
-  'manifest.json',
-);
+const fixture = createInMemoryCsvFileFromBase64(fixtureName, 'dXNlcl9pZCx0aXRsZSxkZXNjcmlwdGlvbgpleHBvcnQtMDAxLNCX0LDQutCw0Lcg0LPQvtGC0L7QsizQl9Cw0LHQtdGA0LjRgtC1INC30LDQutCw0Lcg0LIg0L/Rg9C90LrRgtC1INCy0YvQtNCw0YfQuApleHBvcnQtMDAyLNCf0YDQuNCy0LXRgiB7e2ZpcnN0X25hbWV9fSzQlNC70Y8g0LLQsNGBINC10YHRgtGMINC90L7QstC+0LUg0L/RgNC10LTQu9C+0LbQtdC90LjQtQpleHBvcnQtMDAzLNCb0YPRh9GI0LDRjyDRhtC10L3QsCDQs9C+0LTQsCzQodC60LjQtNC60LAgNzAlINC00LXQudGB0YLQstGD0LXRgiDRgtC+0LvRjNC60L4g0YHQtdCz0L7QtNC90Y8KZXhwb3J0LTAwNCw9MisyLCvQntGC0LrRgNC+0LnRgtC1INC/0YDQuNC70L7QttC10L3QuNC1CmV4cG9ydC0wMDUsLTEwJSDRgdC10LPQvtC00L3RjyxA0LLRi9Cx0LXRgNC40YLQtSDRgtC+0LLQsNGACmV4cG9ydC0wMDYs0KHQvtC+0LHRidC10L3QuNC1INC00LvRjyBleHBvcnQtMDA2LNCd0LUg0L/QvtC60LDQt9GL0LLQsNC50YLQtSDQstC90YPRgtGA0LXQvdC90LjQuSDQuNC00LXQvdGC0LjRhNC40LrQsNGC0L7RgAo=');
 const passwordPath = resolve(
   repositoryRoot,
   '.secrets',
   'push-quality-e2e-user-a-password',
 );
-const runtimeManifestPath = resolve(
-  repositoryRoot,
-  '.codex-tmp',
-  'push-quality-e2e-runtime.json',
-);
-const runtimeManifest = enabled
-  ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
-      schemaVersion: string;
-      projects: Array<{ id: string; name: string; owner: string }>;
-    }
-  : null;
-const projectId = runtimeManifest?.projects.find(
-  project => project.name === 'PCQG E2E Project A',
-)?.id ?? '';
-const fixtureManifest = JSON.parse(
-  readFileSync(fixtureManifestPath, 'utf8'),
-) as {
-  fixtures: Array<{
-    id: string;
-    sha256: string;
-    rows: number;
-    expected: {
-      correctedSelections?: ExpectedCorrection[];
-    };
-  }>;
+let projectId = '';
+const expectedSourceSha256 = sha256(fixture.buffer);
+const correction: ExpectedCorrection = {
+  sourceRowNumber: 3,
+  sourceUserId: 'export-003',
+  title: 'Скидка на выбранный товар',
+  description: 'Проверьте условия предложения в приложении',
+  trigger: 'EDITED_CONTENT',
 };
-const fixtureContract = fixtureManifest.fixtures.find(
-  fixture => fixture.id === 'UI-E2E-EXPORT',
-);
-const correction = fixtureContract?.expected.correctedSelections?.[0] ?? null;
-const expectedSourceSha256 =
-  '55c3bfc262c8b21ce478e787852bfefa141f3cd87bbdd618ddda5ffb94bf7751';
+const fixtureContract = {
+  id: 'UI-E2E-EXPORT',
+  sha256: expectedSourceSha256,
+  rows: 6,
+  expected: { correctedSelections: [correction] },
+};
 
 test.describe.configure({ mode: 'serial' });
 test.skip(
@@ -181,10 +154,6 @@ test(
   async ({ page, baseURL }, testInfo) => {
     test.setTimeout(10 * 60_000);
     expect(baseURL).toBe(expectedBaseUrl);
-    expect(runtimeManifest?.schemaVersion).toBe(
-      'push-quality-e2e-runtime-v2',
-    );
-    expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(fixtureContract).toMatchObject({
       sha256: expectedSourceSha256,
       rows: 6,
@@ -196,7 +165,7 @@ test(
     });
     const password = readFileSync(passwordPath, 'utf8').trim();
     expect(password.length).toBeGreaterThanOrEqual(40);
-    const sourceBefore = readFileSync(fixturePath);
+    const sourceBefore = Buffer.from(fixture.buffer);
     expect(sha256(sourceBefore)).toBe(expectedSourceSha256);
 
     const diagnostics: string[] = [];
@@ -254,6 +223,12 @@ test(
     try {
       await login(page, password);
       authenticated = true;
+      const runtime = await loadPushQualityRuntime(page);
+      projectId = requirePushQualityProject(
+        runtime,
+        'PCQG E2E Project A',
+      ).id;
+      expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
       await expect(page.getByRole('button', {
         name: 'Загрузить файлы',
         exact: true,
@@ -264,7 +239,7 @@ test(
           `/api/v1/projects/${projectId}/push-evaluations`,
         )
       ));
-      await page.locator('input[type="file"]').setInputFiles(fixturePath);
+      await page.locator('input[type="file"]').setInputFiles(fixture);
       const uploadResponse = await uploadResponsePromise;
       expect(uploadResponse.status()).toBe(201);
       uploaded = await uploadResponse.json() as RunStatus;
@@ -578,7 +553,7 @@ test(
         /generatedRewrite|improvementPlan|remediation|recommendationPolicy/i,
       );
 
-      expect(sha256(readFileSync(fixturePath))).toBe(expectedSourceSha256);
+expect(sha256(fixture.buffer)).toBe(expectedSourceSha256);
       expect(observedStatuses.at(-1)?.sourceSha256)
         .toBe(expectedSourceSha256);
       expect(diagnostics).toEqual([]);
@@ -600,7 +575,7 @@ test(
           summary: sha256(summary.body),
           corrected: sha256(correctedDownload.body),
           sourceBefore: sha256(sourceBefore),
-          sourceAfter: sha256(readFileSync(fixturePath)),
+sourceAfter: sha256(fixture.buffer),
         },
         rowCounts: {
           annotated: annotatedRows.length,

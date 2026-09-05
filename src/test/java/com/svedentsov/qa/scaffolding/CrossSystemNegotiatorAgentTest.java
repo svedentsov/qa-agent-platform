@@ -39,7 +39,7 @@ class CrossSystemNegotiatorAgentTest {
             AgentContext slackContext = invocation.getArgument(0);
             assertThat(slackContext.payload())
                     .containsEntry(SlackNotifierAgent.USER_ID_KEY, "qa@example.com")
-                    .containsEntry(SlackNotifierAgent.CHANNEL_KEY, "#codex-regressions");
+                    .containsEntry(SlackNotifierAgent.CHANNEL_KEY, "#qa-dev-regressions");
             assertThat(String.valueOf(slackContext.payload().get(SlackNotifierAgent.MESSAGE_KEY)))
                     .contains("0123456")
                     .contains("src/main/java/Example.java")

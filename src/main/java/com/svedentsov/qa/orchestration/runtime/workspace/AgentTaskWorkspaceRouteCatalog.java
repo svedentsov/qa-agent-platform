@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Переходный каталог старых строковых маршрутов.
  *
- * <p>J1-J7 поставляются из {@code runtime.workspace.route}. Определения этого класса
+ * <p>Поддерживаемые маршруты поставляются из {@code runtime.workspace.route}. Определения этого класса
  * получают целостность {@code LEGACY_UNVERIFIED} и не могут быть исполнены.</p>
  */
 @Deprecated(forRemoval = false)
@@ -481,7 +481,7 @@ public class AgentTaskWorkspaceRouteCatalog {
         return new RouteOutcomeDescriptor(
             resultItems,
             safetyNotice,
-            List.of("UI proof через встроенный браузер Codex", "ретест после найденных ошибок")
+            List.of("UI proof через встроенный браузер", "ретест после найденных ошибок")
         );
     }
 
@@ -568,7 +568,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Сводит артефакты, проверки, дефекты, UI proof и retest в финальный вердикт.",
                 List.of("quality-gate-verdict.json"),
-                List.of("BUILD", "BACKEND_TEST", "UI_CODEX_BROWSER")
+                List.of("BUILD", "BACKEND_TEST", "UI_BROWSER")
             )
         );
     }
@@ -623,7 +623,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "React-компонент",
                 "Готовит TSX-компонент, hook/types/styles и подсказки интерфейса на русском языке.",
                 List.of("react-component-scaffold.patch", "frontend-state-hook.patch", "component-styles.css"),
-                List.of("FRONTEND_BUILD", "UI_CODEX_BROWSER")
+                List.of("FRONTEND_BUILD", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "api-integration-tests",
@@ -663,7 +663,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует применение кода без evidence, backend/frontend проверок, UI proof и ретеста после найденных ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("BUILD", "BACKEND_TEST", "FRONTEND_BUILD", "UI_CODEX_BROWSER")
+                List.of("BUILD", "BACKEND_TEST", "FRONTEND_BUILD", "UI_BROWSER")
             )
         );
     }
@@ -678,7 +678,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Пользовательский сценарий",
                 "Проходит ключевой путь как пользователь: вход на экран, основные действия, навигация, видимые ошибки и точки, где пользователь может застрять.",
                 List.of("ui-user-journey.md", "ui-interaction-trace.json"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "accessibility-audit",
@@ -688,7 +688,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Проверка доступности",
                 "Проверяет контраст, подписи элементов, клавиатурную навигацию, screen reader hints и базовые a11y-нарушения.",
                 List.of("accessibility-audit-report.md", "a11y-findings.json"),
-                List.of("A11Y_CHECK", "UI_CODEX_BROWSER")
+                List.of("A11Y_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "ux-heuristics",
@@ -718,7 +718,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует результат без UI proof, evidence, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("UI_UX_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("UI_UX_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -733,7 +733,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор задачи по тест-кейсам",
                 "Понимает запрос пользователя, находит нужный проект и готовит контекст для TMS-агентов.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-draft",
@@ -803,7 +803,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Не дает сохранить слабый результат без evidence, UI proof и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -818,7 +818,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор требования",
                 "Понимает требование, проект и формат будущего тест-кейса.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-draft",
@@ -868,7 +868,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Пропускает создание только после evidence и UI-проверки.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -883,7 +883,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор поиска связей",
                 "Понимает тест-кейс, проект и критерии поиска дублей или связанных кейсов.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-recommendations",
@@ -923,7 +923,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Не пропускает результат без evidence, UI proof и понятного финального вывода.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -938,7 +938,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор массового изменения",
                 "Понимает группу тест-кейсов, ограничение выборки и опасность массовой правки.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-bulk-operation",
@@ -978,7 +978,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Требует UI proof и подтверждение перед массовым сохранением.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -993,7 +993,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор изменения кода",
                 "Связывает изменение API или кода с проектом и областью тест-кейсов.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-impact",
@@ -1033,7 +1033,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Проверяет связь результата с изменением кода, evidence и UI proof.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1048,7 +1048,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор внешней синхронизации",
                 "Понимает, какие данные тест-кейса нужно отправить наружу и какие разрешения нужны.",
                 List.of("tms-context.json", "external-sync-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-case-enrichment",
@@ -1108,7 +1108,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует внешнюю синхронизацию без разрешения, evidence и UI proof.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER", "EXTERNAL_APPROVAL")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER", "EXTERNAL_APPROVAL")
             )
         );
     }
@@ -1123,7 +1123,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор CI/CD проверки",
                 "Понимает, какие тест-кейсы нужно связать с прогоном и какие ограничения есть у внешнего запуска.",
                 List.of("tms-context.json", "cicd-run-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-integration",
@@ -1163,7 +1163,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует внешний запуск или merge без preview, разрешения, evidence, UI proof и результатов проверки.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER", "EXTERNAL_APPROVAL")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER", "EXTERNAL_APPROVAL")
             )
         );
     }
@@ -1178,7 +1178,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор здоровья проекта",
                 "Понимает проект, область тестирования и какие отчеты нужны: статистика, аналитика, долг и оптимизация набора.",
                 List.of("tms-context.json", "project-health-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "project-statistics",
@@ -1228,7 +1228,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Проверяет, что выводы подтверждены статистикой, evidence, UI proof и не применяют изменения без явного решения пользователя.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1243,7 +1243,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Разбор сквозной задачи",
                 "Понимает требование, проект, риски, интеграции и ожидаемый итог.",
                 List.of("tms-context.json", "route-plan.md"),
-                List.of("UI_CODEX_BROWSER")
+                List.of("UI_BROWSER")
             ),
             new RouteStepSpec(
                 "enhanced-generation",
@@ -1333,7 +1333,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Сводит генерацию, риски, покрытие, интеграции, UI proof и retest в финальный вердикт.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TMS_QUALITY_CHECK", "UI_CODEX_BROWSER", "EXTERNAL_APPROVAL")
+                List.of("TMS_QUALITY_CHECK", "UI_BROWSER", "EXTERNAL_APPROVAL")
             )
         );
     }
@@ -1348,7 +1348,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Границы подготовки данных",
                 "Фиксирует цель набора, объем, формат, источники, приватность, read-only режим и критерии качества данных.",
                 List.of("test-data-requirements.md", "test-data-scope.json"),
-                List.of("TEST_DATA_SCOPE_CHECK", "UI_CODEX_BROWSER")
+                List.of("TEST_DATA_SCOPE_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "test-data-dialog",
@@ -1458,7 +1458,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует результат без требований, masking proof, privacy review, UI proof, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("TEST_DATA_QUALITY_CHECK", "PII_MASKING_CHECK", "UI_CODEX_BROWSER")
+                List.of("TEST_DATA_QUALITY_CHECK", "PII_MASKING_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1473,7 +1473,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Границы стратегического анализа",
                 "Фиксирует бизнес-цель, список проектов, период анализа, ограничения read-only режима и какие решения нельзя принимать без gate.",
                 List.of("portfolio-strategy-scope.md", "business-goal-routing.json"),
-                List.of("PORTFOLIO_SCOPE_CHECK", "UI_CODEX_BROWSER")
+                List.of("PORTFOLIO_SCOPE_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "jira-cycle-metrics",
@@ -1653,7 +1653,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует принятие стратегии без метрик, evidence, UI proof, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("PORTFOLIO_STRATEGY_QUALITY_CHECK", "UI_CODEX_BROWSER", "EXTERNAL_APPROVAL")
+                List.of("PORTFOLIO_STRATEGY_QUALITY_CHECK", "UI_BROWSER", "EXTERNAL_APPROVAL")
             )
         );
     }
@@ -1668,7 +1668,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Границы архитектурного аудита",
                 "Фиксирует цель аудита, область проекта, read-only режим и критерии архитектурного здоровья.",
                 List.of("architecture-health-scope.md", "architecture-health-context.json"),
-                List.of("ARCHITECTURE_SCOPE_CHECK", "UI_CODEX_BROWSER")
+                List.of("ARCHITECTURE_SCOPE_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "maintenance-scan",
@@ -1818,7 +1818,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует результат без архитектурного verdict, evidence, UI proof, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("ARCHITECTURE_HEALTH_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("ARCHITECTURE_HEALTH_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1833,7 +1833,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "План разбора бага",
                 "Фиксирует границы triage: какой симптом проверяем, какие логи и артефакты нужны, что нельзя менять без workspace и gate.",
                 List.of("bug-triage-plan.md", "bug-triage-scope.json"),
-                List.of("BUG_TRIAGE_SCOPE_CHECK", "UI_CODEX_BROWSER")
+                List.of("BUG_TRIAGE_SCOPE_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "bug-report-summary",
@@ -1893,7 +1893,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует результат без структурированного баг-репорта, evidence, UI proof, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("BUG_TRIAGE_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("BUG_TRIAGE_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1908,7 +1908,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Границы security-проверки",
                 "Фиксирует область проверки доступа, ограничения read-only режима и правила, которые нельзя менять без gate.",
                 List.of("security-policy-scope.md"),
-                List.of("SECURITY_POLICY_CHECK", "UI_CODEX_BROWSER")
+                List.of("SECURITY_POLICY_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "rbac-extraction",
@@ -1978,7 +1978,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует применение тестов или security-выводов без evidence, UI proof и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("SECURITY_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("SECURITY_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -1993,7 +1993,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Границы compliance-проверки",
                 "Фиксирует область проверки, read-only режим, внешние ограничения и правила, которые нельзя менять без gate.",
                 List.of("security-compliance-scope.md"),
-                List.of("SECURITY_POLICY_CHECK", "UI_CODEX_BROWSER")
+                List.of("SECURITY_POLICY_CHECK", "UI_BROWSER")
             ),
             new RouteStepSpec(
                 "privacy-compliance",
@@ -2083,7 +2083,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Блокирует результат без UI proof, evidence, закрытых дефектов и ретеста после ошибок.",
                 List.of("quality-gate-verdict.json"),
-                List.of("COMPLIANCE_QUALITY_CHECK", "UI_CODEX_BROWSER")
+                List.of("COMPLIANCE_QUALITY_CHECK", "UI_BROWSER")
             )
         );
     }
@@ -2116,7 +2116,7 @@ public class AgentTaskWorkspaceRouteCatalog {
                 "Quality gate",
                 "Проверяет evidence, checks, дефекты и готовность к merge.",
                 List.of("quality-gate-verdict.json"),
-                List.of("BUILD", "UI_CODEX_BROWSER")
+                List.of("BUILD", "UI_BROWSER")
             )
         );
     }

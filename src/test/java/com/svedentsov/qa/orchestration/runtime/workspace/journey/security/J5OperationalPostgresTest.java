@@ -701,7 +701,7 @@ class J5OperationalPostgresTest {
                     base_ref, branch_name, runtime_mode_id, runtime_mode_fingerprint,
                     runtime_profile_status, runtime_profile_json, created_by)
                 VALUES (?, ?, 'J5 operational', 'READY', '/repo', '/worktree',
-                        'main', 'codex/j5-operational', 'DETERMINISTIC',
+                        'main', 'local-operator/j5-operational', 'DETERMINISTIC',
                         'j5-postgres-test-v1', 'FROZEN', '{}', ?)
                 """)) {
             statement.setObject(1, scope.workspaceId());
