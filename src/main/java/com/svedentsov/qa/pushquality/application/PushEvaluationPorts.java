@@ -90,7 +90,7 @@ public final class PushEvaluationPorts {
     }
 
     /**
-     * Opaque, deterministic continuation for the filesystem orphan scan.
+     * Opaque, deterministic continuation for the PostgreSQL orphan scan.
      *
      * <p>The canonical value is safe to persist but is never interpreted as
      * a filesystem path.</p>
@@ -110,11 +110,9 @@ public final class PushEvaluationPorts {
             ArtifactRunCoordinate run,
             SourceArtifactKind kind
         ) {
-            String suffix = kind == SourceArtifactKind.COMMITTED_SOURCE
-                ? "0"
-                : "1";
+            Objects.requireNonNull(kind, "kind");
             return new ArtifactOrphanCursor(
-                run.projectId() + "/" + run.runId() + "/" + suffix
+                run.projectId() + "/" + run.runId() + "/0"
             );
         }
 
@@ -146,7 +144,7 @@ public final class PushEvaluationPorts {
                 return parts.length == 4 && canonicalUuid(parts[3]);
             }
             return parts.length == 3
-                && ("0".equals(parts[2]) || "1".equals(parts[2]));
+                && "0".equals(parts[2]);
         }
 
         private static boolean canonicalUuid(String candidate) {
@@ -159,8 +157,7 @@ public final class PushEvaluationPorts {
     }
 
     public enum SourceArtifactKind {
-        COMMITTED_SOURCE,
-        UPLOAD_PARTIAL
+        COMMITTED_SOURCE
     }
 
     public sealed interface ArtifactOrphanCandidate permits
@@ -251,9 +248,7 @@ public final class PushEvaluationPorts {
          * Deletes promoted artifacts whose immutable content revision already
          * points at a different canonical run coordinate.
          */
-        default Mono<Void> deletePublished(List<UUID> rowIds) {
-            return Mono.empty();
-        }
+        Mono<Void> deletePublished(List<UUID> rowIds);
 
         Mono<Void> rollback(boolean advancingCheckpoint);
 

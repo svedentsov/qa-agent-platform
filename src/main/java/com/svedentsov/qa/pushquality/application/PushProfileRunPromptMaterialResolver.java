@@ -109,7 +109,7 @@ public final class PushProfileRunPromptMaterialResolver {
             access,
             "access"
         );
-        return runs.find(
+        return runs.findSource(
                 required.projectId(),
                 required.runId(),
                 required.taskType(),
@@ -118,13 +118,14 @@ public final class PushProfileRunPromptMaterialResolver {
             .switchIfEmpty(Mono.error(new IllegalStateException(
                 "Exact run prompt lineage is unavailable"
             )))
-            .flatMap(publication -> {
-                Mono<ProfileTaskInstruction> resolved = instruction(
+            .flatMap(source -> {
+                source.requireAccess(required);
+                Mono<ProfileTaskInstruction> resolved = source.diagnostic() == null ? instruction(
                     required,
-                    publication,
+                    source.publication(),
                     evaluatorCode,
                     evaluatorInput
-                );
+                ) : diagnosticInstruction(source.diagnostic(), evaluatorInput);
                 return resolved
                     .switchIfEmpty(Mono.error(
                         new IllegalStateException(
@@ -134,6 +135,40 @@ public final class PushProfileRunPromptMaterialResolver {
                     ))
                     .map(Optional::of);
             });
+    }
+
+    private Mono<ProfileTaskInstruction> diagnosticInstruction(PushEvaluatorTestRuntimeSnapshot runtime,
+        ConfigurableEvaluatorTaskInput input) {
+        var binding = runtime.material().bindings().getFirst();
+        if (input == null || input.items().size() != 1
+            || !input.items().getFirst().ruleCode().name().equals(binding.evaluatorCode())
+            || !input.evaluatorGroup().name().equals(binding.familyCode())
+            || !input.evaluatorVersion().equals("evaluator-version:" + binding.evaluatorVersionId() + ":" + binding.evaluatorVersion())
+            || !input.runtimeConfiguration().equals(binding.executionConfiguration())
+            || runtime.dependencies().inference() == null) {
+            return Mono.error(new IllegalStateException("Exact diagnostic evaluator input is unavailable"));
+        }
+        return evaluatorMaterialsByPublication.resolveInstruction(runtime.projectId(), runtime.material(), binding.evaluatorCode())
+            .filter(instruction -> matchesFrozenDiagnosticInference(
+                runtime.dependencies().inference(),
+                instruction
+            ))
+            .switchIfEmpty(Mono.error(new IllegalStateException("Frozen diagnostic inference changed")));
+    }
+
+    private static boolean matchesFrozenDiagnosticInference(
+        PushSemanticResolvedInferenceManifest.Manifest frozen,
+        ProfileTaskInstruction instruction
+    ) {
+        if (frozen.taskType() != CONFIGURABLE_EVALUATOR_EXECUTE) {
+            return false;
+        }
+        return frozen.maxOutputTokens() == PushSemanticTaskRuntimePolicy
+            .outputTokens(CONFIGURABLE_EVALUATOR_EXECUTE,
+                instruction.modelConfiguration())
+            && frozen.options().equals(PushSemanticTaskRuntimePolicy
+                .runtimeOptions(CONFIGURABLE_EVALUATOR_EXECUTE,
+                    instruction.modelConfiguration()));
     }
 
     private Mono<ProfileTaskInstruction> instruction(

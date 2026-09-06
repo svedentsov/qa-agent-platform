@@ -9,6 +9,8 @@ import com.svedentsov.qa.pushquality.evaluatorquality.application
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityCalculationPort.EvidenceInput;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
+    .PushEvaluatorQualityCalculationPort.ItemProjection;
+import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityCalculationPort.ObservationInput;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityCalculationPort.PairedEvidenceItem;
@@ -53,8 +55,10 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -63,8 +67,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 class PushEvaluatorQualityComparisonCalculatorTest {
 
@@ -81,6 +88,93 @@ class PushEvaluatorQualityComparisonCalculatorTest {
             mapper,
             Clock.fixed(NOW, ZoneOffset.UTC)
         );
+
+    @Test
+    void timedOutReadCancelsUpstreamAndReleasesTheReusableScheduledPublisher() {
+        var reads = new AtomicInteger();
+        var cancellations = new AtomicInteger();
+        var port = new NoopPort() {
+            @Override public Mono<CalculationHeader> findNextReady(String projector, String calculatorVersion) {
+                return reads.incrementAndGet() == 1
+                    ? Mono.<CalculationHeader>never().doOnCancel(cancellations::incrementAndGet) : Mono.empty();
+            }
+        };
+        var scheduled = pollingCalculator(port).poll(); // Spring reuses this publisher, not a fresh poll() invocation.
+        StepVerifier.withVirtualTime(() -> scheduled.then(Mono.defer(() -> {
+                assertThat(cancellations).hasValue(1);
+                return scheduled;
+            })))
+            .then(() -> {
+                StepVerifier.create(scheduled).verifyComplete(); // Concurrent subscriber must not release another owner's guard.
+                assertThat(reads).hasValue(1);
+            })
+            .thenAwait(Duration.ofSeconds(30)).verifyComplete();
+        assertThat(reads).hasValue(2);
+        assertThat(cancellations).hasValue(1);
+    }
+
+    @Test
+    void synchronousAndReactiveReadErrorsReleaseBeforeNextScheduledSubscription() {
+        var reads = new AtomicInteger();
+        var port = new NoopPort() {
+            @Override public Mono<CalculationHeader> findNextReady(String projector, String calculatorVersion) {
+                return switch (reads.incrementAndGet()) {
+                    case 1 -> throw new IllegalStateException("fixture synchronous assembly failure");
+                    case 2 -> Mono.error(new IllegalStateException("fixture reactive read failure"));
+                    default -> Mono.empty();
+                };
+            }
+        };
+        var scheduled = pollingCalculator(port).poll();
+        StepVerifier.create(scheduled.then(scheduled).then(scheduled)).verifyComplete();
+        assertThat(reads).hasValue(3);
+    }
+
+    @Test
+    void callerCancellationReleasesPollAndCancelsOutstandingRead() {
+        var reads = new AtomicInteger();
+        var cancellations = new AtomicInteger();
+        var port = new NoopPort() {
+            @Override public Mono<CalculationHeader> findNextReady(String projector, String calculatorVersion) {
+                return reads.incrementAndGet() == 1
+                    ? Mono.<CalculationHeader>never().doOnCancel(cancellations::incrementAndGet) : Mono.empty();
+            }
+        };
+        var scheduled = pollingCalculator(port).poll();
+        StepVerifier.create(scheduled).thenCancel().verify();
+        StepVerifier.create(scheduled).verifyComplete();
+        assertThat(reads).hasValue(2);
+        assertThat(cancellations).hasValue(1);
+    }
+
+    @Test
+    void timedOutStoreDoesNotFailComparisonAndNextPollReReadsAndStoresSameProjection() throws Exception {
+        var port = mock(PushEvaluatorQualityCalculationPort.class);
+        var header = header(ComparisonType.PAIR);
+        when(port.findNextReady(anyString(), anyString())).thenReturn(Mono.just(header), Mono.just(header), Mono.empty());
+        when(port.loadEvidence(header.comparisonId())).thenReturn(Flux.fromIterable(evidence()));
+        when(port.loadObservations(eq(header.comparisonId()), anyString(), anyString()))
+            .thenReturn(Flux.fromIterable(observations(ComparisonType.PAIR)));
+        when(port.loadItems(eq(header.comparisonId()), eq(ComparisonType.PAIR), anyString(), anyString()))
+            .thenReturn(Flux.fromIterable(items(ComparisonType.PAIR, true)));
+        var cancellations = new AtomicInteger();
+        when(port.store(any(), eq(NOW))).thenReturn(Mono.<Boolean>never().doOnCancel(cancellations::incrementAndGet), Mono.just(true));
+        var scheduled = pollingCalculator(port).poll();
+        StepVerifier.withVirtualTime(() -> scheduled.then(scheduled))
+            .thenAwait(Duration.ofSeconds(30)).verifyComplete();
+        assertThat(cancellations).hasValue(1);
+        var stored = org.mockito.ArgumentCaptor.forClass(CalculatedComparison.class);
+        verify(port, times(2)).store(stored.capture(), eq(NOW));
+        assertThat(stored.getAllValues().get(0).contentHash()).isEqualTo(stored.getAllValues().get(1).contentHash());
+        verify(port, times(3)).findNextReady(anyString(), anyString());
+        verify(port, never()).fail(any(), anyLong(), anyString(), any());
+    }
+
+    private PushEvaluatorQualityComparisonCalculator pollingCalculator(PushEvaluatorQualityCalculationPort port) {
+        return new PushEvaluatorQualityComparisonCalculator(port, statistics,
+            new PushEvaluatorQualityRecommendationService(), new PushEvaluatorQualityCanonicalizer(mapper), mapper,
+            Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofSeconds(30));
+    }
 
     @Test
     void pairCalculationIsDeterministicAndKeepsBothSourcesSeparate()
@@ -112,6 +206,59 @@ class PushEvaluatorQualityComparisonCalculatorTest {
         assertThat(first.recommendation().effects())
             .extracting(value -> value.source())
             .containsExactly(EvidenceSource.GOLDEN, EvidenceSource.PRODUCTION);
+    }
+
+    @Test
+    void failedAndMissingPairsAreExcludedFromQualityDeltaAndStayTechnical()
+        throws Exception {
+        List<PairedEvidenceItem> values = new ArrayList<>(
+            items(ComparisonType.PAIR, true)
+        );
+        List<Integer> golden = java.util.stream.IntStream
+            .range(0, values.size())
+            .filter(index -> values.get(index).source() == EvidenceSource.GOLDEN)
+            .boxed()
+            .toList();
+        PairedEvidenceItem failed = values.get(golden.get(0));
+        values.set(golden.get(0), new PairedEvidenceItem(
+            failed.source(), failed.datasetRevisionId(),
+            failed.revisionItemId(), failed.oracleSnapshot(),
+            failed.baselineStatus(), failed.baselinePrediction(),
+            failed.baselineErrorCode(), "FAILED", failed.candidatePrediction(),
+            "PROVIDER_TIMEOUT", failed.stratum(), failed.samplingUnitId(),
+            failed.clusterId(), failed.samplingStage(),
+            failed.inclusionProbability()
+        ));
+        PairedEvidenceItem missing = values.get(golden.get(1));
+        values.set(golden.get(1), new PairedEvidenceItem(
+            missing.source(), missing.datasetRevisionId(),
+            missing.revisionItemId(), missing.oracleSnapshot(),
+            missing.baselineStatus(), missing.baselinePrediction(),
+            missing.baselineErrorCode(), "MISSING", null, null,
+            missing.stratum(), missing.samplingUnitId(), missing.clusterId(),
+            missing.samplingStage(), missing.inclusionProbability()
+        ));
+
+        CalculatedComparison result = calculator.calculate(
+            header(ComparisonType.PAIR), evidence(),
+            observations(ComparisonType.PAIR), values
+        );
+
+        assertThat(result.items())
+            .filteredOn(item -> item.source() == EvidenceSource.GOLDEN)
+            .extracting(ItemProjection::transitionCode)
+            .containsExactly(
+                "ERROR", "MISSING", "STAYED_CORRECT", "IMPROVED"
+            );
+        assertThat(result.recommendation().effects())
+            .filteredOn(effect -> effect.source() == EvidenceSource.GOLDEN
+                && effect.metric() == MetricCode.ACCURACY)
+            .singleElement()
+            .satisfies(effect -> {
+                assertThat(effect.delta()).isEqualTo(0.5);
+                assertThat(effect.deltaInterval().lower()).isNotNull();
+                assertThat(effect.deltaInterval().upper()).isNotNull();
+            });
     }
 
     @Test

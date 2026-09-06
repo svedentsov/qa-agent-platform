@@ -6,6 +6,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQ
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
@@ -18,15 +19,12 @@ class PushEvaluatorQualitySnapshotTokenCodecTest {
 
     private final PushEvaluatorQualitySnapshotTokenCodec codec =
         new PushEvaluatorQualitySnapshotTokenCodec(
-            new PushQualityStorageProperties(
-                ".",
-                Base64.getEncoder().encodeToString(new byte[32])
-            ),
+            new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789"),
             new ObjectMapper().findAndRegisterModules()
         );
 
     @Test
-    void roundTripsOpaqueAuthenticatedSnapshotAndCursorTokens() {
+    void roundTripsSignedPlaintextSnapshotAndCursorTokens() {
         SnapshotToken snapshot = new SnapshotToken(
             VERSION,
             UUID.fromString("10000000-0000-0000-0000-000000000001"),
@@ -39,7 +37,10 @@ class PushEvaluatorQualitySnapshotTokenCodecTest {
         String snapshotRaw = codec.encode(snapshot);
         String cursorRaw = codec.encodeCursor(cursor);
 
-        assertThat(snapshotRaw).doesNotContain("filter-hash", "cohort-hash");
+        assertThat(new String(
+            Base64.getUrlDecoder().decode(snapshotRaw),
+            StandardCharsets.UTF_8
+        )).contains("filter-hash", "cohort-hash");
         assertThat(codec.decode(snapshotRaw)).isEqualTo(snapshot);
         assertThat(codec.decodeCursor(cursorRaw)).isEqualTo(cursor);
         assertThat(codec.digest(snapshotRaw)).hasSize(64)

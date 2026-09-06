@@ -12,7 +12,6 @@ import java.util.Objects;
  * {@link PushSemanticProviderResponseGuard}; it is never a domain result and
  * must not be logged or persisted.</p>
  */
-@FunctionalInterface
 public interface PushSemanticProviderPort {
 
     Mono<String> execute(SecuredRequest request);
@@ -20,13 +19,19 @@ public interface PushSemanticProviderPort {
     /**
      * Stable server-owned provider identity used by durable telemetry.
      *
-     * <p>A null value means that the adapter cannot prove its provider
-     * identity. Callers must preserve that state as unavailable and must not
-     * substitute a guessed provider.</p>
+     * <p>An adapter that cannot prove its provider identity must return
+     * {@code null} explicitly. Callers preserve that state as unavailable and
+     * must not substitute a guessed provider.</p>
      */
-    default String providerName() {
-        return null;
-    }
+    String providerName();
+
+    /**
+     * Immutable settings used by this concrete adapter, captured before execute.
+     * Unknown/custom adapters return null explicitly; callers must not use live
+     * configuration from another client to manufacture historical facts. No
+     * provider I/O occurs here.
+     */
+    PushSemanticTransportSnapshot transportSnapshot();
 
     enum Failure {
         UNAVAILABLE,

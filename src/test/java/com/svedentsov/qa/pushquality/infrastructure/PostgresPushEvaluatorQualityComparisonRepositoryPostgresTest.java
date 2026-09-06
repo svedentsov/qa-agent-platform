@@ -20,6 +20,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceRevisionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
 import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushEvaluatorQualityComparisonRepository;
 import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushEvaluatorQualityOrchestrationRepository;
@@ -165,6 +166,8 @@ class PostgresPushEvaluatorQualityComparisonRepositoryPostgresTest {
         assertThat(production.pilotSnapshotId()).isNull();
         assertThat(production.pilotStatus()).isNull();
         assertThat(production.pilotSnapshotHash()).isNull();
+        assertThat(production.oracleAuthorityModel())
+            .isEqualTo(OracleAuthorityModel.HUMAN_INDEPENDENT);
 
         var deterministic = repository.findRateCard(
             PROJECT, PROFILE_PUBLICATION, evaluator,
@@ -189,7 +192,14 @@ class PostgresPushEvaluatorQualityComparisonRepositoryPostgresTest {
             .satisfies(value -> {
                 assertThat(value.purpose()).isEqualTo("HELD_OUT");
                 assertThat(value.contaminationStatus()).isEqualTo("CLEAN");
+                assertThat(value.oracleAuthorityModel())
+                    .isEqualTo(OracleAuthorityModel.UNKNOWN);
             });
+        assertThat(repository.isGoldenEvidenceCompatible(
+            PROJECT, GOLDEN_REVISION, evaluator, candidate.versionId()
+        ).block())
+            .as("legacy common HELD_OUT evidence must fail closed")
+            .isFalse();
         assertThat(repository.findEvidence(PROJECT, PRODUCTION_REVISION).block())
             .extracting(value -> value.annotationBatchStatus()).isEqualTo("PUBLISHED");
 
@@ -225,6 +235,10 @@ class PostgresPushEvaluatorQualityComparisonRepositoryPostgresTest {
         assertThat(distinctSlots()).containsExactlyInAnyOrder(
             "GOLDEN:BASELINE", "GOLDEN:CANDIDATE",
             "PRODUCTION:BASELINE", "PRODUCTION:CANDIDATE"
+        );
+        assertThat(distinctEvidenceAuthorities()).containsExactlyInAnyOrder(
+            "GOLDEN:HUMAN_INDEPENDENT",
+            "PRODUCTION:HUMAN_INDEPENDENT"
         );
         assertThat(count("push_evaluator_quality_command_receipts")).isOne();
 
@@ -443,13 +457,15 @@ class PostgresPushEvaluatorQualityComparisonRepositoryPostgresTest {
         );
         ResolvedEvidence golden = new ResolvedEvidence(
             new EvidenceRevisionRef(
-                EvidenceSource.GOLDEN, GOLDEN_DATASET, GOLDEN_REVISION,
+                EvidenceSource.GOLDEN, OracleAuthorityModel.HUMAN_INDEPENDENT,
+                GOLDEN_DATASET, GOLDEN_REVISION,
                 "1".repeat(64), "2".repeat(64), null
             ), "READY", 1, 1, 0, 1.0
         );
         ResolvedEvidence production = new ResolvedEvidence(
             new EvidenceRevisionRef(
-                EvidenceSource.PRODUCTION, PRODUCTION_DATASET, PRODUCTION_REVISION,
+                EvidenceSource.PRODUCTION, OracleAuthorityModel.HUMAN_INDEPENDENT,
+                PRODUCTION_DATASET, PRODUCTION_REVISION,
                 "3".repeat(64), "4".repeat(64), "5".repeat(64)
             ), "READY", 1, 1, 0, 1.0
         );
@@ -917,6 +933,21 @@ class PostgresPushEvaluatorQualityComparisonRepositoryPostgresTest {
                  SELECT source_type || ':' || side AS slot
                    FROM push_evaluator_quality_comparison_run_slots
                   ORDER BY source_type, side
+                 """)) {
+            java.util.ArrayList<String> values = new java.util.ArrayList<>();
+            while (result.next()) values.add(result.getString(1));
+            return values;
+        }
+    }
+
+    private static List<String> distinctEvidenceAuthorities()
+        throws SQLException {
+        try (Connection connection = connection();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("""
+                 SELECT source_type || ':' || oracle_authority_model AS authority
+                   FROM push_evaluator_quality_comparison_evidence_refs
+                  ORDER BY source_type
                  """)) {
             java.util.ArrayList<String> values = new java.util.ArrayList<>();
             while (result.next()) values.add(result.getString(1));

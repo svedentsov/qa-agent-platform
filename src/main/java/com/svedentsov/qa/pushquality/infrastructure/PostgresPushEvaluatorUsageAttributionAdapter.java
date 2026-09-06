@@ -125,13 +125,23 @@ public class PostgresPushEvaluatorUsageAttributionAdapter
 
     @Override
     public Mono<WriteResult> recordExactCall(Command command) {
+        return recordExactCall(command, false);
+    }
+
+    @Override
+    public Mono<WriteResult> recordCancelledDiagnosticCall(Command command) {
+        return recordExactCall(command, true);
+    }
+
+    private Mono<WriteResult> recordExactCall(Command command, boolean cancelledDiagnostic) {
         Command required = Objects.requireNonNull(command, "command");
         UUID evaluatorVersionId = required.exactEvaluatorVersionId();
         int evaluatorVersionNumber = required.exactEvaluatorVersionNumber();
         Mono<Resolution> authority = resolve(
             required,
             evaluatorVersionId,
-            evaluatorVersionNumber
+            evaluatorVersionNumber,
+            cancelledDiagnostic
         ).switchIfEmpty(Mono.error(new IllegalStateException(
             "evaluator usage attribution authority is invalid"
         )));
@@ -204,7 +214,8 @@ public class PostgresPushEvaluatorUsageAttributionAdapter
     private Mono<Resolution> resolve(
         Command command,
         UUID evaluatorVersionId,
-        int evaluatorVersionNumber
+        int evaluatorVersionNumber,
+        boolean cancelledDiagnostic
     ) {
         return database.sql("""
                 SELECT exchange.provider_name AS provider,
@@ -219,10 +230,9 @@ public class PostgresPushEvaluatorUsageAttributionAdapter
                   JOIN push_evaluation_runs run
                     ON run.id = attempt.run_id
                    AND run.project_id = attempt.project_id
-                  JOIN push_evaluator_profile_publications publication
+                  JOIN push_semantic_evaluator_bindings_v783 publication
                     ON publication.project_id = run.project_id
-                   AND publication.profile_id = run.profile_id
-                   AND publication.profile_version = run.profile_version
+                   AND publication.run_id = run.id
                   JOIN push_evaluator_template_versions evaluator_version
                     ON evaluator_version.id = :evaluatorVersionId
                    AND evaluator_version.evaluator_code = :evaluatorCode
@@ -264,7 +274,11 @@ public class PostgresPushEvaluatorUsageAttributionAdapter
                    AND attempt.semantic_task_type
                        = 'CONFIGURABLE_EVALUATOR_EXECUTE'
                    AND attempt.evaluator_version_id = :evaluatorVersionId
-                   AND attempt.status = 'RUNNING'
+                   AND ((NOT :cancelledDiagnostic AND attempt.status = 'RUNNING')
+                       OR (:cancelledDiagnostic AND attempt.status <> 'QUEUED' AND run.evaluator_test_run_id = run.id AND EXISTS (
+                           SELECT 1 FROM push_evaluator_test_runs diagnostic
+                           WHERE diagnostic.project_id = run.project_id AND diagnostic.id = run.id
+                               AND diagnostic.status IN ('CANCEL_REQUESTED','CANCELLED'))))
                    AND (binding ->> 'evaluatorVersionId')::UUID
                        = :evaluatorVersionId
                    AND binding ->> 'evaluatorCode' = :evaluatorCode
@@ -272,6 +286,7 @@ public class PostgresPushEvaluatorUsageAttributionAdapter
                        = :evaluatorVersionNumber
                 """)
             .bind("evaluatorVersionId", evaluatorVersionId)
+            .bind("cancelledDiagnostic", cancelledDiagnostic)
             .bind("evaluatorVersionNumber", evaluatorVersionNumber)
             .bind("evaluatorCode", command.evaluatorCode())
             .bind("pricingCurrency", pricingCurrency)

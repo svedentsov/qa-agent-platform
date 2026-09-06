@@ -36,12 +36,6 @@ public final class PushCandidateInputContract {
         PUSH_TITLE,
         PUSH_TEXT
     );
-    public static final List<String> LEGACY_HEADERS = List.of(
-        "user_id",
-        "title",
-        "description"
-    );
-
     public static final int MAX_ID_BYTES = 128;
     public static final int MAX_INSIGHT_TITLE_CODE_POINTS = 160;
     public static final int MAX_INSIGHT_TITLE_BYTES = 1_024;
@@ -152,6 +146,18 @@ public final class PushCandidateInputContract {
 
     public static String normalizedOptionalText(String value) {
         return value == null || value.isBlank() ? null : normalizedText(value);
+    }
+
+    /** Normalize an already validated CSV row identically in ingestion and preview. */
+    public static PushIngestionContracts.NormalizedContent normalizedContent(
+        PushEvaluationContracts.CsvRow row
+    ) {
+        Objects.requireNonNull(row, "row");
+        return new PushIngestionContracts.NormalizedContent(
+            normalizedText(row.pushTitle()), normalizedText(row.pushText()),
+            normalizedOptionalText(row.insightTitle()),
+            normalizedOptionalText(row.insightDescription())
+        );
     }
 
     /**

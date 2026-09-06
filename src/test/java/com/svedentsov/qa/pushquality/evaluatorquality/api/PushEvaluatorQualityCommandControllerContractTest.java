@@ -22,6 +22,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceRevisionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.HumanVerdict;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.RecommendationStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
 import org.junit.jupiter.api.Test;
@@ -93,9 +94,11 @@ class PushEvaluatorQualityCommandControllerContractTest {
         assertThat(preview.getBody().evidence())
             .filteredOn(value -> "PRODUCTION".equals(value.source()))
             .singleElement()
-            .extracting(PushEvaluatorQualityComparisonController
-                .EvidenceRevisionV1::effectiveSampleSize)
-            .isEqualTo(3.0);
+            .satisfies(value -> {
+                assertThat(value.effectiveSampleSize()).isEqualTo(3.0);
+                assertThat(value.oracleAuthorityModel())
+                    .isEqualTo("HUMAN_INDEPENDENT");
+            });
         verify(comparisons, never()).create(
             any(), anyString(), any(), anyString(), any()
         );
@@ -218,7 +221,8 @@ class PushEvaluatorQualityCommandControllerContractTest {
     ) {
         return new ResolvedEvidence(
             new EvidenceRevisionRef(
-                source, UUID.randomUUID(), revisionId, HASH, HASH,
+                source, OracleAuthorityModel.HUMAN_INDEPENDENT,
+                UUID.randomUUID(), revisionId, HASH, HASH,
                 source == EvidenceSource.PRODUCTION ? HASH : null
             ),
             "READY", 400, 400, 0,

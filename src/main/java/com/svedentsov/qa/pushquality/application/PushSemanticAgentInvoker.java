@@ -16,6 +16,9 @@ public interface PushSemanticAgentInvoker {
 
     Mono<Result> invoke(Command command);
 
+    /** Apply an exact persisted response only. An unavailable adapter must never fall back to invoke. */
+    Mono<Result> recoverStoredResponse(Command command);
+
     record Command(
         UUID approvalId,
         UUID semanticExecutionId,
@@ -43,34 +46,6 @@ public interface PushSemanticAgentInvoker {
             }
         }
 
-        public Command(
-            UUID approvalId,
-            UUID semanticExecutionId,
-            PushSemanticBatchAccess batchAccess,
-            SemanticCachePolicy semanticCachePolicy
-        ) {
-            this(
-                approvalId,
-                semanticExecutionId,
-                batchAccess,
-                semanticCachePolicy,
-                1
-            );
-        }
-
-        public Command(
-            UUID approvalId,
-            UUID semanticExecutionId,
-            PushSemanticBatchAccess batchAccess
-        ) {
-            this(
-                approvalId,
-                semanticExecutionId,
-                batchAccess,
-                SemanticCachePolicy.ALLOW_REUSE,
-                1
-            );
-        }
     }
 
     record Result(

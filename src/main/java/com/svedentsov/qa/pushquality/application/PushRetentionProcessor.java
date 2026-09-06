@@ -84,45 +84,6 @@ public final class PushRetentionProcessor {
         );
     }
 
-    public PushRetentionProcessor(
-        PushRetentionPort retention,
-        PushEvaluationCommandPort commands,
-        PushArtifactStorePort artifacts,
-        PushSemanticArtifactLifecyclePort semanticLifecycle,
-        PushSemanticPrivateArtifactPort semanticArtifacts
-    ) {
-        this(
-            retention,
-            commands,
-            artifacts,
-            semanticLifecycle,
-            semanticArtifacts,
-            Clock.systemUTC(),
-            PushQualityMetricsPort.noop(),
-            PushQualityTelemetryPort.noop()
-        );
-    }
-
-    PushRetentionProcessor(
-        PushRetentionPort retention,
-        PushEvaluationCommandPort commands,
-        PushArtifactStorePort artifacts,
-        PushSemanticArtifactLifecyclePort semanticLifecycle,
-        PushSemanticPrivateArtifactPort semanticArtifacts,
-        Clock clock
-    ) {
-        this(
-            retention,
-            commands,
-            artifacts,
-            semanticLifecycle,
-            semanticArtifacts,
-            clock,
-            PushQualityMetricsPort.noop(),
-            PushQualityTelemetryPort.noop()
-        );
-    }
-
     PushRetentionProcessor(
         PushRetentionPort retention,
         PushEvaluationCommandPort commands,
@@ -552,11 +513,6 @@ public final class PushRetentionProcessor {
                 SourceArtifactKind.COMMITTED_SOURCE,
                 confirmation
             )
-            .then(artifacts.deleteSourceArtifact(
-                run,
-                SourceArtifactKind.UPLOAD_PARTIAL,
-                confirmation
-            ))
             .then(deleteNormalizedPages(
                 work,
                 run,
@@ -571,7 +527,7 @@ public final class PushRetentionProcessor {
                 cursor,
                 leaseDuration
             ))
-            .then(artifacts.deleteEmptyRunDirectories(
+            .then(artifacts.isRunStorageEmpty(
                 run,
                 confirmation
             ))
@@ -713,10 +669,7 @@ public final class PushRetentionProcessor {
                 candidate.run().runId()
             )
             .flatMap(runExists -> {
-                boolean delete = candidate.kind()
-                    == SourceArtifactKind.UPLOAD_PARTIAL
-                    || !runExists;
-                if (!delete) {
+                if (runExists) {
                     return Mono.just(0);
                 }
                 return retention.databaseTime()
@@ -737,7 +690,7 @@ public final class PushRetentionProcessor {
                                     )
                                 )
                                 .then(artifacts
-                                    .deleteEmptyRunDirectories(
+                                    .isRunStorageEmpty(
                                         candidate.run(),
                                         confirmation
                                     ))
@@ -800,7 +753,7 @@ public final class PushRetentionProcessor {
                         confirmation
                     )
                         .then(artifacts
-                            .deleteEmptyRunDirectories(
+                            .isRunStorageEmpty(
                                 lease.run(),
                                 confirmation
                             ));

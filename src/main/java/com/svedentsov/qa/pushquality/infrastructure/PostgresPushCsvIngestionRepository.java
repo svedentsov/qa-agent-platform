@@ -11,8 +11,13 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidence;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidenceBuilder;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidencePort;
+import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushGoldenIsolationEvidenceRepository;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -23,6 +28,8 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,15 +41,39 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
     private final DatabaseClient database;
     private final TransactionalOperator transactions;
     private final ObjectMapper objectMapper;
+    private final PushGoldenIsolationEvidencePort isolationEvidence;
 
     public PostgresPushCsvIngestionRepository(
         DatabaseClient database,
         ReactiveTransactionManager transactionManager,
         ObjectMapper objectMapper
     ) {
+        this(database, transactionManager, objectMapper,
+            new PostgresPushGoldenIsolationEvidenceRepository(database, objectMapper, transactionManager));
+    }
+
+    @Autowired
+    public PostgresPushCsvIngestionRepository(
+        DatabaseClient database,
+        ReactiveTransactionManager transactionManager,
+        ObjectMapper objectMapper,
+        PushGoldenIsolationEvidencePort isolationEvidence
+    ) {
         this.database = database;
         this.transactions = TransactionalOperator.create(transactionManager);
         this.objectMapper = objectMapper;
+        this.isolationEvidence = Objects.requireNonNull(isolationEvidence);
+    }
+
+    @Override
+    public Mono<Boolean> requiresIsolationEvidence(UUID projectId) {
+        return database.sql("""
+                SELECT EXISTS (SELECT 1 FROM push_quality_golden_programs
+                    WHERE project_id = :projectId) AS required
+                """)
+            .bind("projectId", projectId)
+            .map((row, metadata) -> Boolean.TRUE.equals(row.get("required", Boolean.class)))
+            .one();
     }
 
     @Override
@@ -253,7 +284,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             .bind("contentHash", correction.contentHash())
             .bind(
                 "artifactLocator",
-                correction.encryptedArtifactLocator()
+                correction.artifactLocator()
             );
         query = bindNullableString(
             query,
@@ -275,6 +306,17 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         List<IngestedRow> rows,
         IngestionArtifactBatch artifacts
     ) {
+        return persistRows(job, context, rows, artifacts, Map.of());
+    }
+
+    @Override
+    public Mono<Void> persistRows(
+        ClaimedJob job,
+        IngestionContext context,
+        List<IngestedRow> rows,
+        IngestionArtifactBatch artifacts,
+        Map<UUID, PushGoldenIsolationEvidence> evidenceByRevision
+    ) {
         if (rows == null || rows.isEmpty()) {
             return Mono.empty();
         }
@@ -289,10 +331,20 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             ));
         }
         CheckpointRange checkpoint = checkpointRange(job, context, rows);
+        final Map<UUID, PushGoldenIsolationEvidence> evidence;
+        try {
+            evidence = Map.copyOf(evidenceByRevision);
+            if (evidence.size() > 500) throw new IllegalArgumentException();
+        } catch (RuntimeException invalid) {
+            return Mono.error(new IllegalArgumentException("INGESTION_ISOLATION_EVIDENCE_BINDING_MISMATCH"));
+        }
         return Mono.defer(() -> {
             AtomicBoolean advancingCheckpoint = new AtomicBoolean();
             List<UUID> redundantArtifacts = new java.util.ArrayList<>();
             Mono<Void> work = lockWritableRun(context)
+                .then(requiresIsolationEvidence(context.projectId()))
+                .switchIfEmpty(Mono.error(new IllegalStateException("INGESTION_ISOLATION_CAPTURE_GATE_UNAVAILABLE")))
+                .doOnNext(required -> validateEvidence(context, rows, evidence, required))
                 .then(lockWritableClaim(job, checkpoint))
                 .doOnNext(advancingCheckpoint::set)
                 .flatMap(shouldAdvance -> artifacts.promote()
@@ -305,13 +357,21 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                                 if (shouldDeleteRedundantArtifact(
                                     context.runType(),
                                     canonicalLocator,
-                                    row.encryptedContentLocator()
+                                    row.contentLocator()
                                 )) {
                                     redundantArtifacts.add(
                                         row.originRowId()
                                     );
                                 }
                             })
+                            .then(Mono.defer(() -> {
+                                var captured = evidence.get(row.contentRevisionId());
+                                return captured == null ? Mono.empty() : isolationEvidence.store(captured)
+                                    .switchIfEmpty(Mono.error(new IllegalStateException("INGESTION_ISOLATION_EVIDENCE_WRITE_FAILED")))
+                                    .flatMap(stored -> stored.equals(captured) ? Mono.just(stored)
+                                        : Mono.error(new IllegalStateException("INGESTION_ISOLATION_EVIDENCE_WRITE_MISMATCH")))
+                                    .then();
+                            }))
                             .then(insertEvaluationRow(
                                 context,
                                 row
@@ -336,6 +396,27 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                 ))
                 .then(artifacts.discardStaging());
         });
+    }
+
+    private static void validateEvidence(IngestionContext context, List<IngestedRow> rows,
+        Map<UUID, PushGoldenIsolationEvidence> evidence, boolean required) {
+        if (!required) {
+            if (!evidence.isEmpty()) throw new IllegalArgumentException("INGESTION_ISOLATION_CAPTURE_SCOPE_CHANGED");
+            return;
+        }
+        var revisions = new HashSet<UUID>();
+        for (var row : rows) {
+            revisions.add(row.contentRevisionId());
+            var captured = evidence.get(row.contentRevisionId());
+            if (captured == null || !context.projectId().equals(captured.projectId())
+                || !row.contentHash().equals(captured.fullContentHash())) {
+                throw new IllegalArgumentException("INGESTION_ISOLATION_EVIDENCE_BINDING_MISMATCH");
+            }
+            PushGoldenIsolationEvidenceBuilder.verify(captured);
+        }
+        if (!revisions.equals(evidence.keySet())) {
+            throw new IllegalArgumentException("INGESTION_ISOLATION_EVIDENCE_BINDING_MISMATCH");
+        }
     }
 
     @Override
@@ -569,7 +650,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         DatabaseClient.GenericExecuteSpec insert = database.sql("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash, insight_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     :id, :projectId, :originRowId, :contentHash, :insightHash,
@@ -577,14 +658,14 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                     :createdBy, :createdAt, :retentionDeadline
                 )
                 ON CONFLICT (id) DO NOTHING
-                RETURNING encrypted_artifact_locator
+                RETURNING artifact_locator
                     AS canonical_artifact_locator
                 """)
             .bind("id", row.contentRevisionId())
             .bind("projectId", context.projectId())
             .bind("originRowId", row.originRowId())
             .bind("contentHash", row.contentHash())
-            .bind("locator", row.encryptedContentLocator())
+            .bind("locator", row.contentLocator())
             .bind("createdBy", row.createdBy())
             .bind("createdAt", timestamp(row.createdAt()));
         insert = bindNullableString(insert, "insightHash", row.insightHash());
@@ -628,7 +709,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         boolean reuseExisting
     ) {
         DatabaseClient.GenericExecuteSpec query = database.sql("""
-                SELECT encrypted_artifact_locator
+                SELECT artifact_locator
                   FROM push_content_revisions
                  WHERE id = :id
                    AND project_id = :projectId
@@ -637,7 +718,7 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                    AND insight_hash IS NOT DISTINCT FROM :insightHash
                    AND (
                        :reuseExisting
-                       OR encrypted_artifact_locator = :locator
+                       OR artifact_locator = :locator
                    )
                 """)
             .bind("id", row.contentRevisionId())
@@ -645,11 +726,11 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
             .bind("originRowId", row.originRowId())
             .bind("contentHash", row.contentHash())
             .bind("reuseExisting", reuseExisting)
-            .bind("locator", row.encryptedContentLocator());
+            .bind("locator", row.contentLocator());
         query = bindNullableString(query, "insightHash", row.insightHash());
         return query
             .map((result, metadata) -> result.get(
-                "encrypted_artifact_locator",
+                "artifact_locator",
                 String.class
             ))
             .one()

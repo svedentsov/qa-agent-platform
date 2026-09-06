@@ -108,7 +108,10 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                         PushSemanticBatchAccess.EvaluationSubjectType
                                 .ROW_REVISION,
                         rowEvaluationId,
-                        plan
+                        plan,
+                        null,
+                        null,
+                        Map.of()
                 );
 
         assertThat(command.taskVersions().keySet()).containsExactly(
@@ -178,11 +181,78 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                 profile
         )).isTrue();
 
+        when(profile.schemaVersion()).thenReturn(
+                "push-profile-run-lineage-v2"
+        );
+        when(profile.evaluatorInferenceManifests()).thenReturn(Map.of());
+        when(request.modelCapabilityProfileVersion()).thenReturn(
+                PushProfileSemanticVersionPins.PROFILE_VERSION
+        );
+        assertThat(PushRowSemanticWorkflowFacade.supportedPublication(
+                request,
+                profile
+        )).isTrue();
+
         when(runtime.profileConfigFingerprint()).thenReturn("a".repeat(64));
         assertThat(PushRowSemanticWorkflowFacade.supportedPublication(
                 request,
                 profile
         )).isFalse();
+    }
+
+    @Test
+    void recognizesOnlyCompleteObservedVersionTwoInferenceAsAdmissionProof() {
+        ProfileRuntimeSnapshot profile = mock(ProfileRuntimeSnapshot.class);
+        Publication publication = mock(Publication.class);
+        EvaluatorBinding binding = new EvaluatorBinding(
+                "CHECK_TITLE",
+                "CUSTOM",
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.fromString(
+                        "40000000-0000-0000-0000-000000000004"
+                ),
+                3,
+                "a".repeat(64),
+                "global-evaluator-version:3",
+                "b".repeat(64),
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorPromptContracts
+                        .RuntimeConfiguration.DEFAULT_LLM
+        );
+        var manifest = mock(PushSemanticResolvedInferenceManifest
+                .Manifest.class);
+        String coordinate = "evaluator-version:"
+                + binding.evaluatorVersionId() + ":"
+                + binding.evaluatorVersion();
+        when(profile.schemaVersion()).thenReturn(
+                "push-profile-run-lineage-v2"
+        );
+        when(profile.evaluatorPublication()).thenReturn(publication);
+        when(publication.bindings()).thenReturn(List.of(binding));
+        when(profile.evaluatorInferenceManifests()).thenReturn(
+                Map.of(coordinate, manifest)
+        );
+        when(manifest.manifestVersion()).thenReturn(
+                PushSemanticResolvedInferenceManifest.OBSERVED_VERSION
+        );
+        when(manifest.runtimeObservation()).thenReturn(mock(
+                PushSemanticResolvedInferenceManifest.RuntimeObservation.class
+        ));
+
+        assertThat(PushRowSemanticWorkflowFacade
+                .usesObservedEvaluatorInference(profile)).isTrue();
+
+        when(profile.evaluatorInferenceManifests()).thenReturn(Map.of());
+        assertThat(PushRowSemanticWorkflowFacade
+                .usesObservedEvaluatorInference(profile)).isFalse();
+        when(profile.evaluatorInferenceManifests()).thenReturn(
+                Map.of(coordinate, manifest)
+        );
+        when(profile.schemaVersion()).thenReturn(
+                "push-profile-run-lineage-v1"
+        );
+        assertThat(PushRowSemanticWorkflowFacade
+                .usesObservedEvaluatorInference(profile)).isFalse();
     }
 
     private static EvaluatorBinding binding(
@@ -247,7 +317,8 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                 "model-v1",
                 "4".repeat(64),
                 "sanitizer-v1",
-                "reference-v1"
+                "reference-v1",
+                null
         );
     }
 }

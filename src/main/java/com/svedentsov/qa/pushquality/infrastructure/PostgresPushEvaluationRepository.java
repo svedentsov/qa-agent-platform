@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStagingStore;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.FencedBatchCommitter;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationContextReader;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchFacts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ReusableSemanticResultSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
@@ -113,6 +115,12 @@ public class PostgresPushEvaluationRepository
     }
 
     @Override
+    public Mono<Map<Integer, ReusableSemanticResultSnapshot>>
+        loadReusableSemanticResults(UUID projectId, UUID sourceRunId) {
+        return contexts.loadReusableSemanticResults(projectId, sourceRunId);
+    }
+
+    @Override
     public Mono<Boolean> verifyPersistedCorrection(
         EvaluationContext context
     ) {
@@ -125,6 +133,20 @@ public class PostgresPushEvaluationRepository
         UUID runId
     ) {
         return contexts.loadCompletedEvaluationContext(projectId, runId);
+    }
+
+    @Override
+    public Mono<List<PushEvaluationContextReader.DeterministicRuleIdentity>>
+        loadDeterministicRuleIdentities(
+            UUID projectId,
+            UUID runId,
+            UUID rowEvaluationId
+        ) {
+        return contexts.loadDeterministicRuleIdentities(
+            projectId,
+            runId,
+            rowEvaluationId
+        );
     }
 
     @Override

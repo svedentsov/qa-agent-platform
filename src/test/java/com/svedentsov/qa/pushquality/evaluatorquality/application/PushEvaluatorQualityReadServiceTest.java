@@ -5,25 +5,17 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryPort;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.OutcomeState;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.Capabilities;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.Detail;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.EvidenceItemPage;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.Matrix;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.OperationalPoint;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.CatalogEntry;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.ComparisonView;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.ItemView;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.LatestMarker;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.VersionView;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.*;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonPurpose;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
 import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PushEvaluatorQualitySnapshotTokenCodec;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,9 +27,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
@@ -45,11 +37,7 @@ import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ORA
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushEvaluatorQualityReadServiceTest {
 
@@ -76,13 +64,18 @@ class PushEvaluatorQualityReadServiceTest {
     @BeforeEach
     void setUp() {
         when(projects.requireProjectAccess(any()))
-            .thenReturn(Mono.just(mock(RequestIdentity.class)));
+            .thenReturn(Mono.just(new PushActor(null, Optional.empty(), PushActor.TrustLevel.CLIENT_ASSERTED)));
         when(permissions.require(PUSH_QUALITY_EVALUATION_READ))
             .thenReturn(Mono.empty());
         when(permissions.require(PUSH_QUALITY_ORACLE_READ))
             .thenReturn(Mono.error(new AccessDeniedException(
                 "PUSH_QUALITY_ORACLE_READ required"
             )));
+        when(reads.comparisonOutcome(any(), any(), any())).thenReturn(
+            Mono.just(new ComparisonOutcomeView(
+                10, 8, 2, 1, 2, 5, 1, 1, 0.42, "USD"
+            ))
+        );
         VersionView a = version(
             "20000000-0000-0000-0000-000000000001", 3, 'a'
         );
@@ -111,10 +104,7 @@ class PushEvaluatorQualityReadServiceTest {
         ));
         PushEvaluatorQualitySnapshotTokenCodec tokenCodec =
             new PushEvaluatorQualitySnapshotTokenCodec(
-                new PushQualityStorageProperties(
-                    ".",
-                    Base64.getEncoder().encodeToString(new byte[32])
-                ), mapper
+                new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789"), mapper
             );
         service = new PushEvaluatorQualityReadService(
             projects, permissions, history, reads, tokenCodec, mapper,
@@ -161,8 +151,8 @@ class PushEvaluatorQualityReadServiceTest {
 
         ArgumentCaptor<PushEvaluatorExecutionHistoryPort.FleetExecutionQuery>
             queries = ArgumentCaptor.forClass(
-                PushEvaluatorExecutionHistoryPort.FleetExecutionQuery.class
-            );
+            PushEvaluatorExecutionHistoryPort.FleetExecutionQuery.class
+        );
         verify(history, org.mockito.Mockito.times(2))
             .listFleet(queries.capture());
         assertThat(queries.getAllValues()).extracting(
@@ -182,8 +172,10 @@ class PushEvaluatorQualityReadServiceTest {
     void rejectsSnapshotAndCursorReuseOutsideTheirExactScope() {
         Matrix first = service.matrix(query(PROJECT_ID, null, null), CAPABILITIES)
             .block();
-        Matrix second = service.matrix(query(PROJECT_ID, null, null), CAPABILITIES)
-            .block();
+        Matrix second = service.matrix(new PushEvaluatorQualityReadService.MatrixQuery(
+            PROJECT_ID, 30, "ALL", "OPERATIONAL_SCORE", "beta", false,
+            null, 1, null
+        ), CAPABILITIES).block();
         assertThat(first).isNotNull();
         assertThat(second).isNotNull();
 
@@ -196,11 +188,56 @@ class PushEvaluatorQualityReadServiceTest {
             .isInstanceOf(PushQualityFailure.class)
             .hasMessage("EVALUATOR_QUALITY_SNAPSHOT_SCOPE_MISMATCH");
 
-        assertThatThrownBy(() -> service.matrix(query(
-            PROJECT_ID, second.snapshotToken(), first.nextCursor()
-        ), CAPABILITIES).block())
+        assertThatThrownBy(() -> service.matrix(
+            new PushEvaluatorQualityReadService.MatrixQuery(
+                PROJECT_ID, 30, "ALL", "OPERATIONAL_SCORE", "beta", false,
+                first.nextCursor(), 1, second.snapshotToken()
+            ), CAPABILITIES
+        ).block())
             .isInstanceOf(PushQualityFailure.class)
             .hasMessage("INVALID_EVALUATOR_QUALITY_CURSOR");
+    }
+
+    @Test
+    void exploratoryComparisonNeverExposesApprovalOrBaselineMutationCapabilities() {
+        UUID comparisonId = UUID.fromString(
+            "30000000-0000-0000-0000-000000000009"
+        );
+        VersionView baseline = version(
+            "20000000-0000-0000-0000-000000000001", 3, 'a'
+        );
+        VersionView candidate = version(
+            "20000000-0000-0000-0000-000000000002", 7, 'b'
+        );
+        when(reads.findComparison(PROJECT_ID, "CHECK_ALPHA", comparisonId))
+            .thenReturn(Mono.just(new ComparisonView(
+                comparisonId, PROJECT_ID, "CHECK_ALPHA", "Alpha",
+                ComparisonType.PAIR, ComparisonPurpose.EXPLORATORY,
+                ComparisonStatus.READY, baseline, candidate,
+                UUID.fromString("60000000-0000-0000-0000-000000000001"),
+                1, "NO_REGRESSION", List.of(), null,
+                "content-hash", "metric-hash", 7, null, "author",
+                NOW.minusSeconds(60), NOW, NOW, null
+            )));
+        when(reads.listEvidence(PROJECT_ID, "CHECK_ALPHA", comparisonId))
+            .thenReturn(Flux.empty());
+
+        Comparison comparison = service.comparison(
+            PROJECT_ID, "CHECK_ALPHA", comparisonId, CAPABILITIES
+        ).block();
+
+        assertThat(comparison).isNotNull();
+        assertThat(comparison.summary().purpose()).isEqualTo("EXPLORATORY");
+        assertThat(comparison.capabilities().canCreateComparison()).isTrue();
+        assertThat(comparison.capabilities().canCancelOrRetry()).isTrue();
+        assertThat(comparison.capabilities().canDecide()).isFalse();
+        assertThat(comparison.capabilities().canOverride()).isFalse();
+        assertThat(comparison.capabilities().canPinBaseline()).isFalse();
+        assertThat(comparison.outcomes().matchedCount()).isEqualTo(8);
+        assertThat(comparison.outcomes().excludedCount()).isEqualTo(2);
+        assertThat(comparison.outcomes().durationMs()).isEqualTo(60_000);
+        assertThat(comparison.outcomes().attributedCost()).isEqualTo(0.42);
+        assertThat(comparison.outcomes().currency()).isEqualTo("USD");
     }
 
     @Test

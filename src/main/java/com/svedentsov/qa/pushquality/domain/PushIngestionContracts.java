@@ -201,7 +201,7 @@ public final class PushIngestionContracts {
         String userIdHmac,
         String contentHash,
         String insightHash,
-        String encryptedContentLocator,
+        String contentLocator,
         String createdBy,
         Instant createdAt,
         Instant retentionDeadline
@@ -223,8 +223,8 @@ public final class PushIngestionContracts {
             }
             requireHash(contentHash, "contentHash");
             optionalHash(insightHash, "insightHash");
-            if (encryptedContentLocator == null || encryptedContentLocator.isBlank()) {
-                throw new IllegalArgumentException("encrypted content locator is required");
+            if (contentLocator == null || contentLocator.isBlank()) {
+                throw new IllegalArgumentException("content locator is required");
             }
             if (createdBy == null || createdBy.isBlank()) {
                 throw new IllegalArgumentException("createdBy is required");

@@ -3,75 +3,60 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Cipher;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * AES-256-GCM envelope for private project-owned dictionary payloads.
+ * Versioned plaintext envelope for project-owned dictionaries. Historical
+ * PQDA v1 envelopes are rejected. Recovery belongs to the standalone DB migration,
+ * not this runtime component; there is no encryption key or decrypt mode here.
  */
 @Component
-public final class PushProjectDictionaryCipher {
+public final class PushProjectDictionaryCodec {
 
     static final int MAX_PLAINTEXT_BYTES = 4_194_304;
-    private static final byte[] MAGIC = {'P', 'Q', 'D', 'A', 1};
-    private static final int IV_BYTES = 12;
+    private static final byte[] PLAINTEXT_MAGIC = {'P', 'Q', 'D', 'A', 2};
+    private static final int HASH_BYTES = 32;
+    private static final int PLAINTEXT_HEADER_BYTES =
+        PLAINTEXT_MAGIC.length + HASH_BYTES + HASH_BYTES + Integer.BYTES;
 
-    private final PushQualityStorageProperties properties;
-    private final SecureRandom random = new SecureRandom();
-
-    public PushProjectDictionaryCipher(
-        PushQualityStorageProperties properties
-    ) {
-        this.properties = Objects.requireNonNull(properties, "properties");
-    }
-
-    EncryptedDictionaryPayload encrypt(
+    DictionaryPayload encode(
         DictionaryArtifactCoordinate coordinate,
         byte[] plaintext
     ) {
         Objects.requireNonNull(coordinate, "coordinate");
         byte[] privateCopy = plaintext(plaintext);
-        byte[] iv = new byte[IV_BYTES];
-        random.nextBytes(iv);
-        byte[] ciphertext = null;
         try {
-            ciphertext = crypt(
-                Cipher.ENCRYPT_MODE,
-                coordinate,
-                privateCopy,
-                iv
-            );
+            byte[] payloadHash = digest(privateCopy);
             ByteBuffer envelope = ByteBuffer.allocate(
-                MAGIC.length + IV_BYTES + ciphertext.length
+                PLAINTEXT_HEADER_BYTES + privateCopy.length
             );
-            envelope.put(MAGIC).put(iv).put(ciphertext);
-            return new EncryptedDictionaryPayload(
+            envelope.put(PLAINTEXT_MAGIC)
+                .put(digest(coordinate.aad()))
+                .put(payloadHash)
+                .putInt(privateCopy.length)
+                .put(privateCopy);
+            return new DictionaryPayload(
                 envelope.array(),
-                sha256(privateCopy),
+                HexFormat.of().formatHex(payloadHash),
                 privateCopy.length
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Could not encrypt project dictionary",
+                "Could not encode project dictionary",
                 error
             );
         } finally {
             Arrays.fill(privateCopy, (byte) 0);
-            Arrays.fill(iv, (byte) 0);
-            if (ciphertext != null) {
-                Arrays.fill(ciphertext, (byte) 0);
-            }
         }
     }
 
-    byte[] decrypt(
+    byte[] decode(
         DictionaryArtifactCoordinate coordinate,
         byte[] envelope,
         String expectedSha256,
@@ -85,71 +70,76 @@ public final class PushProjectDictionaryCipher {
             );
         }
         byte[] privateEnvelope = envelope(envelope);
-        byte[] iv = null;
-        byte[] ciphertext = null;
         try {
-            ByteBuffer buffer = ByteBuffer.wrap(privateEnvelope);
-            byte[] magic = new byte[MAGIC.length];
-            buffer.get(magic);
-            if (!Arrays.equals(magic, MAGIC)) {
-                throw new IllegalStateException(
-                    "Dictionary encryption envelope is invalid"
+            if (startsWith(privateEnvelope, PLAINTEXT_MAGIC)) {
+                return decodePlaintext(
+                    coordinate,
+                    privateEnvelope,
+                    expectedSha256,
+                    expectedBytes
                 );
             }
-            iv = new byte[IV_BYTES];
-            buffer.get(iv);
-            ciphertext = new byte[buffer.remaining()];
-            buffer.get(ciphertext);
-            byte[] plaintext = crypt(
-                Cipher.DECRYPT_MODE,
-                coordinate,
-                ciphertext,
-                iv
+            throw new IllegalStateException(
+                "Dictionary artifact envelope is invalid"
             );
-            if (plaintext.length != expectedBytes
-                || !expectedSha256.equals(sha256(plaintext))) {
-                Arrays.fill(plaintext, (byte) 0);
-                throw new IllegalStateException(
-                    "Dictionary plaintext integrity mismatch"
-                );
-            }
-            return plaintext;
         } catch (IllegalStateException error) {
             throw error;
         } catch (Exception error) {
             throw new IllegalStateException(
-                "Could not decrypt project dictionary",
+                "Could not decode project dictionary",
                 error
             );
         } finally {
             Arrays.fill(privateEnvelope, (byte) 0);
-            if (iv != null) {
-                Arrays.fill(iv, (byte) 0);
-            }
-            if (ciphertext != null) {
-                Arrays.fill(ciphertext, (byte) 0);
-            }
         }
     }
 
-    private byte[] crypt(
-        int mode,
+    private static byte[] decodePlaintext(
         DictionaryArtifactCoordinate coordinate,
-        byte[] input,
-        byte[] iv
+        byte[] envelope,
+        String expectedSha256,
+        int expectedBytes
     ) throws Exception {
-        byte[] key = properties.requireEncryptionKey();
-        try {
-            Cipher cipher = PushQualityAesGcmCipher.create(
-                mode,
-                key,
-                iv,
-                coordinate.aad()
+        if (envelope.length < PLAINTEXT_HEADER_BYTES + 2) {
+            throw new IllegalStateException(
+                "Dictionary plaintext envelope is truncated"
             );
-            return cipher.doFinal(input);
-        } finally {
-            Arrays.fill(key, (byte) 0);
         }
+        ByteBuffer buffer = ByteBuffer.wrap(envelope);
+        byte[] magic = new byte[PLAINTEXT_MAGIC.length];
+        byte[] binding = new byte[HASH_BYTES];
+        byte[] payloadHash = new byte[HASH_BYTES];
+        buffer.get(magic).get(binding).get(payloadHash);
+        int payloadBytes = buffer.getInt();
+        if (!MessageDigest.isEqual(binding, digest(coordinate.aad()))) {
+            throw new IllegalStateException(
+                "Dictionary artifact coordinate binding mismatch"
+            );
+        }
+        if (payloadBytes != expectedBytes
+            || payloadBytes != buffer.remaining()) {
+            throw new IllegalStateException(
+                "Dictionary plaintext integrity mismatch"
+            );
+        }
+        byte[] plaintext = new byte[payloadBytes];
+        buffer.get(plaintext);
+        String actualSha256 = sha256(plaintext);
+        if (!MessageDigest.isEqual(payloadHash, digest(plaintext))
+            || !expectedSha256.equals(actualSha256)) {
+            Arrays.fill(plaintext, (byte) 0);
+            throw new IllegalStateException(
+                "Dictionary plaintext integrity mismatch"
+            );
+        }
+        return plaintext;
+    }
+
+    private static boolean startsWith(byte[] value, byte[] prefix) {
+        return value.length >= prefix.length && MessageDigest.isEqual(
+            Arrays.copyOf(value, prefix.length),
+            prefix
+        );
     }
 
     private static byte[] plaintext(byte[] value) {
@@ -163,21 +153,23 @@ public final class PushProjectDictionaryCipher {
     }
 
     private static byte[] envelope(byte[] value) {
-        if (value == null
-            || value.length < MAGIC.length + IV_BYTES + 16
-            || value.length > MAX_PLAINTEXT_BYTES
-            + MAGIC.length + IV_BYTES + 16) {
+        int maximumBytes = MAX_PLAINTEXT_BYTES
+            + PLAINTEXT_HEADER_BYTES;
+        if (value == null || value.length < PLAINTEXT_MAGIC.length
+            || value.length > maximumBytes) {
             throw new IllegalArgumentException(
-                "Dictionary encryption envelope size is invalid"
+                "Dictionary artifact envelope size is invalid"
             );
         }
         return value.clone();
     }
 
+    private static byte[] digest(byte[] value) throws Exception {
+        return MessageDigest.getInstance("SHA-256").digest(value);
+    }
+
     private static String sha256(byte[] value) throws Exception {
-        return HexFormat.of().formatHex(
-            MessageDigest.getInstance("SHA-256").digest(value)
-        );
+        return HexFormat.of().formatHex(digest(value));
     }
 
     private static void requireDigest(String value) {
@@ -227,14 +219,14 @@ public final class PushProjectDictionaryCipher {
         }
     }
 
-    record EncryptedDictionaryPayload(
-        byte[] ciphertext,
+    record DictionaryPayload(
+        byte[] envelope,
         String plaintextSha256,
         int plaintextBytes
     ) {
 
-        EncryptedDictionaryPayload {
-            ciphertext = envelope(ciphertext);
+        DictionaryPayload {
+            envelope = PushProjectDictionaryCodec.envelope(envelope);
             requireDigest(plaintextSha256);
             if (plaintextBytes < 2
                 || plaintextBytes > MAX_PLAINTEXT_BYTES) {
@@ -245,8 +237,8 @@ public final class PushProjectDictionaryCipher {
         }
 
         @Override
-        public byte[] ciphertext() {
-            return ciphertext.clone();
+        public byte[] envelope() {
+            return envelope.clone();
         }
     }
 }

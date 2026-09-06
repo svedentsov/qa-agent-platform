@@ -96,53 +96,6 @@ public final class PushRowEvaluationProcessor {
         );
     }
 
-    public PushRowEvaluationProcessor(
-        PushArtifactStorePort artifacts,
-        PushCsvParserPort parser,
-        PushEvaluationContextReader repository,
-        PushRecipientHasher recipientHasher,
-        PushDeterministicRuleEngine ruleEngine,
-        PushEvaluationAggregator aggregator,
-        PushRowSemanticRuntimeService semanticRuntime
-    ) {
-        this(
-            artifacts,
-            parser,
-            repository,
-            recipientHasher,
-            ruleEngine,
-            aggregator,
-            semanticRuntime,
-            PushReferenceSnapshotPort.noop(),
-            new PushReferenceEvaluationEngine(),
-            Clock.systemUTC()
-        );
-    }
-
-    PushRowEvaluationProcessor(
-        PushArtifactStorePort artifacts,
-        PushCsvParserPort parser,
-        PushEvaluationContextReader repository,
-        PushRecipientHasher recipientHasher,
-        PushDeterministicRuleEngine ruleEngine,
-        PushEvaluationAggregator aggregator,
-        PushRowSemanticRuntimeService semanticRuntime,
-        Clock clock
-    ) {
-        this(
-            artifacts,
-            parser,
-            repository,
-            recipientHasher,
-            ruleEngine,
-            aggregator,
-            semanticRuntime,
-            PushReferenceSnapshotPort.noop(),
-            new PushReferenceEvaluationEngine(),
-            clock
-        );
-    }
-
     PushRowEvaluationProcessor(
         PushArtifactStorePort artifacts,
         PushCsvParserPort parser,
@@ -195,7 +148,7 @@ public final class PushRowEvaluationProcessor {
                 artifacts.readContentRevision(
                     job.projectId(),
                     job.contentArtifactRunId(),
-                    job.encryptedArtifactLocator()
+                    job.artifactLocator()
                 ),
                 referenceSnapshots.findBoundToRun(
                         job.projectId(),

@@ -93,6 +93,8 @@ class PushEvaluatorRunSummaryContractsTest {
             EvaluatorRowStatus.COMPLETED,
             BigDecimal.valueOf(90),
             "Проверка выполнена.",
+            BigDecimal.valueOf(0.1),
+            1,
             -1,
             20,
             900,

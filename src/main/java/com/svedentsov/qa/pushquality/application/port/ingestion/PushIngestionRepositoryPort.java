@@ -4,9 +4,11 @@ import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionAr
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidence;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -16,30 +18,27 @@ public interface PushIngestionRepositoryPort {
 
     Mono<IngestionContext> loadContext(UUID projectId, UUID runId);
 
-    default Mono<Boolean> verifyPersistedCorrection(
-        IngestionContext context
-    ) {
-        return Mono.just(false);
-    }
+    /** Capture is opt-in through an existing project Golden program, not global retention. */
+    Mono<Boolean> requiresIsolationEvidence(UUID projectId);
 
-    default Mono<Void> persistRows(
-        ClaimedJob job,
-        IngestionContext context,
-        List<IngestedRow> rows
-    ) {
-        return persistRows(
-            job,
-            context,
-            rows,
-            IngestionArtifactBatch.none()
-        );
-    }
+    Mono<Boolean> verifyPersistedCorrection(
+        IngestionContext context
+    );
 
     Mono<Void> persistRows(
         ClaimedJob job,
         IngestionContext context,
         List<IngestedRow> rows,
         IngestionArtifactBatch artifacts
+    );
+
+    /** Evidence and row/checkpoint persistence must share one transaction. */
+    Mono<Void> persistRows(
+        ClaimedJob job,
+        IngestionContext context,
+        List<IngestedRow> rows,
+        IngestionArtifactBatch artifacts,
+        Map<UUID, PushGoldenIsolationEvidence> evidenceByRevision
     );
 
     Mono<Long> countRows(UUID projectId, UUID runId);

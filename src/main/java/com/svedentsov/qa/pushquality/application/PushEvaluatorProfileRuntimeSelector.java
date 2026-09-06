@@ -73,6 +73,26 @@ public final class PushEvaluatorProfileRuntimeSelector {
             .flatMap(this::requireActiveDefinitions);
     }
 
+    /**
+     * Resolves an explicitly chosen published profile for a terminal-run
+     * rescore. Unlike {@link #selectedDefault(UUID)}, this never follows the
+     * mutable project default.
+     */
+    public Mono<StoredPublication> published(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion
+    ) {
+        Objects.requireNonNull(projectId, "projectId");
+        Objects.requireNonNull(profileId, "profileId");
+        if (profileVersion < 1) {
+            return Mono.empty();
+        }
+        return publications.findPublished(projectId, profileId, profileVersion)
+            .filter(PushEvaluatorProfileRuntimeSelector::numericV2ForNewRun)
+            .flatMap(this::requireActiveDefinitions);
+    }
+
     private static boolean numericV2ForNewRun(StoredPublication stored) {
         return stored.publication().bindings().stream().allMatch(binding -> {
             var runtime = binding.executionConfiguration();

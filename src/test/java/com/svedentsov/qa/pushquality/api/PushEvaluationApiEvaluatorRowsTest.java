@@ -75,6 +75,8 @@ class PushEvaluationApiEvaluatorRowsTest {
                 EvaluatorRowStatus.COMPLETED,
                 BigDecimal.valueOf(91),
                 "Проверка выполнена.",
+                BigDecimal.valueOf(0.1),
+                1,
                 120,
                 24,
                 900,
@@ -93,7 +95,7 @@ class PushEvaluationApiEvaluatorRowsTest {
             ))
         );
 
-        var response = PushEvaluationApi.EvaluatorRowsResponse.from(
+        var response = PushEvaluatorResultsApiContracts.EvaluatorRowsResponse.from(
             evaluatorRows,
             summaries
         );

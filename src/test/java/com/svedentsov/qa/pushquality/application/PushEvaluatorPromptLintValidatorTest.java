@@ -21,6 +21,20 @@ class PushEvaluatorPromptLintValidatorTest {
         new PushEvaluatorPromptLintValidator();
 
     @Test
+    void rejectsStockExampleReasonWithoutRejectingProseProhibition() {
+        assertThat(lint.lint("|Тип|score|Обоснование|\n|---|---|---|\n|GOOD|1|Наблюдаемые признаки соответствуют критерию.|"))
+            .anySatisfy(issue -> {
+                assertThat(issue.code()).isEqualTo("PROMPT_EXAMPLE_REASON_NOT_USEFUL");
+                assertThat(issue.severity()).isEqualTo(IssueSeverity.ERROR);
+                assertThat(issue.line()).isEqualTo(3);
+            });
+        assertThat(lint.lint("Не отвечай общей фразой «Наблюдаемые признаки соответствуют критерию.»."))
+            .noneMatch(issue -> issue.code().equals("PROMPT_EXAMPLE_REASON_NOT_USEFUL"));
+        assertThat(lint.lint("|Вход|reason|\n|---|---|\n|Наблюдаемые признаки соответствуют критерию.|Иностранное название сопровождается понятным родовым описанием блюда.|"))
+            .noneMatch(issue -> issue.code().equals("PROMPT_EXAMPLE_REASON_NOT_USEFUL"));
+    }
+
+    @Test
     void reportsUnsafeInstructionsAndUnknownVariablesWithLocations() {
         var issues = lint.lint("""
             Проверь {{secret}}.

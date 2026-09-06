@@ -34,6 +34,18 @@
     </#if>
 </head>
 <body>
+<!-- THESIS: one mixed history keeps profile and diagnostic runs distinct, without changing an editor draft.
+OWN-WORLD: inherited paper/graphite Operate controls and compact system type.
+STORY: filter origins, read the exact profile or diagnostic participant result, then explicitly open its permitted saved request and response; keep the editor draft unchanged.
+FIRST VIEWPORT: type/status filters above chronological list; result inspector beside it, stacked on mobile.
+FORM: local history extension; seed plan70-unified-diagnostic-history.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md -->
+<!-- THESIS: one explicit diagnostic intent, one saved version and durable manifest.
+OWN-WORLD: existing paper/graphite Operate controls; no new visual identity.
+STORY: select frozen inputs, inspect budget, confirm, read durable row outcomes without source or payload.
+FIRST VIEWPORT: saved version and source selectors; budget summary and launch follow the row selection.
+FORM: local definition extension; seed plan70-diagnostic-test-panel; extension plan70-diagnostic-saved-results.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md. -->
     <noscript>Для работы приложения нужно включить JavaScript.</noscript>
     <div id="app-root">
         <#--

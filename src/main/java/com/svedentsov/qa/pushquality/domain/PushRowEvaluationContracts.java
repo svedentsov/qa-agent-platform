@@ -3,7 +3,8 @@ package com.svedentsov.qa.pushquality.domain;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
     .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.RowScoreSnapshot;
+
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
@@ -111,13 +112,13 @@ public final class PushRowEvaluationContracts {
     }
 
     /**
-     * A newly encrypted content artifact. Null on SAME_CONTENT, which reuses
+     * A newly persisted content artifact. Null on SAME_CONTENT, which reuses
      * the selected immutable content revision.
      */
     public record ContentRevisionDraft(
         UUID contentRevisionId,
         String contentHash,
-        String encryptedArtifactLocator
+        String artifactLocator
     ) {
 
         public ContentRevisionDraft {
@@ -126,16 +127,16 @@ public final class PushRowEvaluationContracts {
                 "contentRevisionId"
             );
             requireHash(contentHash, "contentHash");
-            encryptedArtifactLocator = bounded(
-                encryptedArtifactLocator,
-                "encryptedArtifactLocator",
+            artifactLocator = bounded(
+                artifactLocator,
+                "artifactLocator",
                 2_000
             );
-            if (encryptedArtifactLocator.matches(
+            if (artifactLocator.matches(
                 "(?i)^(data|file|http|https):.*"
             )) {
                 throw new IllegalArgumentException(
-                    "encryptedArtifactLocator has an unsafe scheme"
+                    "artifactLocator has an unsafe scheme"
                 );
             }
         }
@@ -144,7 +145,7 @@ public final class PushRowEvaluationContracts {
         public String toString() {
             return "ContentRevisionDraft[contentRevisionId="
                 + contentRevisionId + ", contentHash=" + contentHash
-                + ", encryptedArtifactLocator=[PRIVATE_ARTIFACT]]";
+                + ", artifactLocator=[PRIVATE_ARTIFACT]]";
         }
     }
 
@@ -460,7 +461,7 @@ public final class PushRowEvaluationContracts {
         String contentHash,
         UUID contentRevisionId,
         UUID contentArtifactRunId,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         int profileVersion,
         String ruleVersion,
         String configFingerprint,
@@ -499,9 +500,9 @@ public final class PushRowEvaluationContracts {
                 contentArtifactRunId,
                 "contentArtifactRunId"
             );
-            encryptedArtifactLocator = bounded(
-                encryptedArtifactLocator,
-                "encryptedArtifactLocator",
+            artifactLocator = bounded(
+                artifactLocator,
+                "artifactLocator",
                 2_000
             );
             ruleVersion = bounded(ruleVersion, "ruleVersion", 80);

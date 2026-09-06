@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * Durable metadata boundary for private semantic inputs and typed stage
- * results. Source-derived payloads remain in the encrypted artifact store.
+ * results. Source-derived payloads remain in the PostgreSQL artifact store.
  */
 public interface PushSemanticBatchMetadataPort {
 

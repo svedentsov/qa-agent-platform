@@ -148,8 +148,8 @@ public class PostgresPushSourceRowSummaryRepository
                        '/normalized/',
                        routed.origin_row_id
                    )
-                   ELSE content.encrypted_artifact_locator
-               END AS encrypted_artifact_locator,
+                   ELSE content.artifact_locator
+               END AS artifact_locator,
                COALESCE(
                    sensitive.has_sensitive_finding,
                    FALSE
@@ -260,7 +260,7 @@ public class PostgresPushSourceRowSummaryRepository
     private StoredSourceRowSummary map(UUID projectId, Row row) {
         UUID evaluationId = row.get("row_evaluation_id", UUID.class);
         String locator = row.get(
-            "encrypted_artifact_locator",
+            "artifact_locator",
             String.class
         );
         ArtifactCoordinate artifact = locator == null

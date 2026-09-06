@@ -27,8 +27,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.DictionaryArtifactCoordinate;
-import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.EncryptedDictionaryPayload;
+import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCodec.DictionaryArtifactCoordinate;
+import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCodec.DictionaryPayload;
 
 /**
  * PostgreSQL adapter for project-owned dictionaries.
@@ -47,7 +47,7 @@ public class PostgresPushProjectDictionaryRepository
         draft.id, draft.project_id, draft.dictionary_type,
         draft.display_name, draft.description,
         draft.base_version_id, draft.status, draft.revision,
-        draft.entries_ciphertext, draft.entries_plaintext_sha256,
+        draft.entries_payload, draft.entries_plaintext_sha256,
         draft.entries_plaintext_bytes, draft.content_digest,
         draft.created_by, draft.created_at,
         draft.updated_by, draft.updated_at
@@ -55,7 +55,7 @@ public class PostgresPushProjectDictionaryRepository
     private static final String VERSION_COLUMNS = """
         version.id, version.project_id, version.dictionary_type,
         version.display_name, version.description,
-        version.version, version.status, version.entries_ciphertext,
+        version.version, version.status, version.entries_payload,
         version.entries_plaintext_sha256,
         version.entries_plaintext_bytes,
         version.content_digest, version.published_by,
@@ -64,13 +64,13 @@ public class PostgresPushProjectDictionaryRepository
 
     private final DatabaseClient database;
     private final ObjectMapper objectMapper;
-    private final PushProjectDictionaryCipher cipher;
+    private final PushProjectDictionaryCodec codec;
     private final TransactionalOperator transactions;
 
     public PostgresPushProjectDictionaryRepository(
         DatabaseClient database,
         ObjectMapper objectMapper,
-        PushProjectDictionaryCipher cipher,
+        PushProjectDictionaryCodec codec,
         ReactiveTransactionManager transactionManager
     ) {
         this.database = Objects.requireNonNull(database, "database");
@@ -78,7 +78,7 @@ public class PostgresPushProjectDictionaryRepository
             objectMapper,
             "objectMapper"
         );
-        this.cipher = Objects.requireNonNull(cipher, "cipher");
+        this.codec = Objects.requireNonNull(codec, "codec");
         this.transactions = TransactionalOperator.create(
             Objects.requireNonNull(
                 transactionManager,
@@ -347,7 +347,7 @@ public class PostgresPushProjectDictionaryRepository
     private Mono<ProjectDictionaryDraft> insertDraft(
         CreateDictionaryDraftCommand command
     ) {
-        EncryptedDictionaryPayload payload = encryptedEntries(
+        DictionaryPayload payload = encodedEntries(
             command.projectId(),
             command.type(),
             "DRAFT",
@@ -360,7 +360,7 @@ public class PostgresPushProjectDictionaryRepository
                 INSERT INTO push_project_dictionary_drafts (
                     id, project_id, dictionary_type,
                     display_name, description, base_version_id,
-                    status, revision, entries_ciphertext,
+                    status, revision, entries_payload,
                     entries_plaintext_sha256,
                     entries_plaintext_bytes, content_digest,
                     idempotency_key_hash, request_fingerprint,
@@ -368,7 +368,7 @@ public class PostgresPushProjectDictionaryRepository
                 ) VALUES (
                     :id, :projectId, :dictionaryType,
                     :displayName, :description, :baseVersionId,
-                    'DRAFT', 1, :entriesCiphertext,
+                    'DRAFT', 1, :entriesPayload,
                     :entriesPlaintextSha256,
                     :entriesPlaintextBytes, :contentDigest,
                     :keyHash, :requestFingerprint,
@@ -381,7 +381,7 @@ public class PostgresPushProjectDictionaryRepository
             .bind("dictionaryType", command.type().name())
             .bind("displayName", command.displayName())
             .bind("description", command.description())
-            .bind("entriesCiphertext", payload.ciphertext())
+            .bind("entriesPayload", payload.envelope())
             .bind(
                 "entriesPlaintextSha256",
                 payload.plaintextSha256()
@@ -408,7 +408,7 @@ public class PostgresPushProjectDictionaryRepository
         UpdateDictionaryDraftCommand command,
         ReferenceType type
     ) {
-        EncryptedDictionaryPayload payload = encryptedEntries(
+        DictionaryPayload payload = encodedEntries(
             command.projectId(),
             type,
             "DRAFT",
@@ -422,7 +422,7 @@ public class PostgresPushProjectDictionaryRepository
                    SET revision = revision + 1,
                        display_name = :displayName,
                        description = :description,
-                       entries_ciphertext = :entriesCiphertext,
+                       entries_payload = :entriesPayload,
                        entries_plaintext_sha256 =
                            :entriesPlaintextSha256,
                        entries_plaintext_bytes =
@@ -438,7 +438,7 @@ public class PostgresPushProjectDictionaryRepository
                 """.formatted(DRAFT_COLUMNS.replace("draft.", "")))
             .bind("displayName", command.displayName())
             .bind("description", command.description())
-            .bind("entriesCiphertext", payload.ciphertext())
+            .bind("entriesPayload", payload.envelope())
             .bind(
                 "entriesPlaintextSha256",
                 payload.plaintextSha256()
@@ -461,7 +461,7 @@ public class PostgresPushProjectDictionaryRepository
         AbandonDictionaryDraftCommand command,
         ProjectDictionaryDraft before
     ) {
-        EncryptedDictionaryPayload payload = encryptedEntries(
+        DictionaryPayload payload = encodedEntries(
             command.projectId(),
             before.type(),
             "DRAFT",
@@ -474,7 +474,7 @@ public class PostgresPushProjectDictionaryRepository
                 UPDATE push_project_dictionary_drafts draft
                    SET status = 'ABANDONED',
                        revision = revision + 1,
-                       entries_ciphertext = :entriesCiphertext,
+                       entries_payload = :entriesPayload,
                        entries_plaintext_sha256 =
                            :entriesPlaintextSha256,
                        entries_plaintext_bytes =
@@ -487,7 +487,7 @@ public class PostgresPushProjectDictionaryRepository
                    AND draft.revision = :expectedRevision
                 RETURNING %s
                 """.formatted(DRAFT_COLUMNS.replace("draft.", "")))
-            .bind("entriesCiphertext", payload.ciphertext())
+            .bind("entriesPayload", payload.envelope())
             .bind(
                 "entriesPlaintextSha256",
                 payload.plaintextSha256()
@@ -585,7 +585,7 @@ public class PostgresPushProjectDictionaryRepository
         ProjectDictionaryDraft draft,
         int number
     ) {
-        EncryptedDictionaryPayload payload = encryptedEntries(
+        DictionaryPayload payload = encodedEntries(
             command.projectId(),
             draft.type(),
             "VERSION",
@@ -598,13 +598,13 @@ public class PostgresPushProjectDictionaryRepository
                 INSERT INTO push_project_dictionary_versions (
                     id, project_id, dictionary_type,
                     display_name, description, version, status,
-                    entries_ciphertext, entries_plaintext_sha256,
+                    entries_payload, entries_plaintext_sha256,
                     entries_plaintext_bytes, content_digest,
                     published_by, published_at
                 ) VALUES (
                     :id, :projectId, :dictionaryType,
                     :displayName, :description, :version,
-                    'PUBLISHED', :entriesCiphertext,
+                    'PUBLISHED', :entriesPayload,
                     :entriesPlaintextSha256,
                     :entriesPlaintextBytes, :contentDigest,
                     :actorId, :occurredAt
@@ -620,7 +620,7 @@ public class PostgresPushProjectDictionaryRepository
             .bind("displayName", draft.displayName())
             .bind("description", draft.description())
             .bind("version", number)
-            .bind("entriesCiphertext", payload.ciphertext())
+            .bind("entriesPayload", payload.envelope())
             .bind(
                 "entriesPlaintextSha256",
                 payload.plaintextSha256()
@@ -640,7 +640,7 @@ public class PostgresPushProjectDictionaryRepository
         PublishDictionaryDraftCommand command,
         ProjectDictionaryDraft draft
     ) {
-        EncryptedDictionaryPayload payload = encryptedEntries(
+        DictionaryPayload payload = encodedEntries(
             command.projectId(),
             draft.type(),
             "DRAFT",
@@ -653,7 +653,7 @@ public class PostgresPushProjectDictionaryRepository
                 UPDATE push_project_dictionary_drafts
                    SET status = 'PUBLISHED',
                        revision = revision + 1,
-                       entries_ciphertext = :entriesCiphertext,
+                       entries_payload = :entriesPayload,
                        entries_plaintext_sha256 =
                            :entriesPlaintextSha256,
                        entries_plaintext_bytes =
@@ -665,7 +665,7 @@ public class PostgresPushProjectDictionaryRepository
                    AND status = 'DRAFT'
                    AND revision = :expectedRevision
                 """)
-            .bind("entriesCiphertext", payload.ciphertext())
+            .bind("entriesPayload", payload.envelope())
             .bind(
                 "entriesPlaintextSha256",
                 payload.plaintextSha256()
@@ -896,7 +896,7 @@ public class PostgresPushProjectDictionaryRepository
         );
     }
 
-    private EncryptedDictionaryPayload encryptedEntries(
+    private DictionaryPayload encodedEntries(
         UUID projectId,
         ReferenceType type,
         String subjectKind,
@@ -908,7 +908,7 @@ public class PostgresPushProjectDictionaryRepository
         try {
             byte[] plaintext = objectMapper.writeValueAsBytes(entries);
             try {
-                return cipher.encrypt(
+                return codec.encode(
                     new DictionaryArtifactCoordinate(
                         projectId,
                         type,
@@ -934,9 +934,9 @@ public class PostgresPushProjectDictionaryRepository
         Row row,
         DictionaryArtifactCoordinate coordinate
     ) {
-        byte[] plaintext = cipher.decrypt(
+        byte[] plaintext = codec.decode(
             coordinate,
-            requiredBytes(row, "entries_ciphertext"),
+            requiredBytes(row, "entries_payload"),
             requiredText(row, "entries_plaintext_sha256"),
             requiredNumber(
                 row,

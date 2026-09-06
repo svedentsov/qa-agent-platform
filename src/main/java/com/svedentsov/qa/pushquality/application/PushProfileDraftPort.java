@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.AbandonDra
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateVersionDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ReopenAbandonedDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.UpdateDraftCommand;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidateDraftCommand;
 import reactor.core.publisher.Mono;
@@ -19,6 +20,10 @@ public interface PushProfileDraftPort {
 
     Mono<ProfileDraft> createVersionDraft(
         CreateVersionDraftCommand command
+    );
+
+    Mono<ProfileDraft> reopenAbandonedDraft(
+        ReopenAbandonedDraftCommand command
     );
 
     Mono<ProfileDraft> findDraft(UUID projectId, UUID draftId);

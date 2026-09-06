@@ -1,10 +1,12 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowsPage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowItem;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -23,6 +25,13 @@ public final class PushEvaluatorRunSummaryContracts {
         NOT_CALCULATED
     }
 
+    /** Completeness of persisted per-row blocking attribution. */
+    public enum BlockedRowsCompleteness {
+        COMPLETE,
+        PARTIAL,
+        UNAVAILABLE
+    }
+
     public enum EvaluatorRowStatus {
         COMPLETED,
         ABSTAINED,
@@ -30,6 +39,48 @@ public final class PushEvaluatorRunSummaryContracts {
         UNAVAILABLE,
         FAILED,
         NOT_CALCULATED
+    }
+
+    public enum EvaluatorRerunStatus {
+        QUEUED,
+        RUNNING,
+        COMPLETED,
+        PARTIAL,
+        FAILED
+    }
+
+    public record EvaluatorRerunSummary(
+        UUID operationId,
+        EvaluatorRerunStatus status,
+        int targetCount,
+        int completedCount,
+        int failedCount,
+        Instant completedAt
+    ) {
+
+        public EvaluatorRerunSummary {
+            operationId = Objects.requireNonNull(operationId, "operationId");
+            status = Objects.requireNonNull(status, "status");
+            validateRerunCounts(targetCount, completedCount, failedCount);
+        }
+    }
+
+    public record EvaluatorRerunRow(
+        UUID operationId,
+        EvaluatorRerunStatus status,
+        int targetCount,
+        int completedCount,
+        int failedCount,
+        Instant completedAt,
+        JsonNode result
+    ) {
+
+        public EvaluatorRerunRow {
+            operationId = Objects.requireNonNull(operationId, "operationId");
+            status = Objects.requireNonNull(status, "status");
+            validateRerunCounts(targetCount, completedCount, failedCount);
+            result = result == null ? null : result.deepCopy();
+        }
     }
 
     public record EvaluatorRowStatusCount(
@@ -54,6 +105,8 @@ public final class PushEvaluatorRunSummaryContracts {
         EvaluatorRowStatus status,
         BigDecimal score,
         String reason,
+        BigDecimal effectiveFormulaWeight,
+        long llmCalls,
         long inputTokens,
         long outputTokens,
         long processingDurationMillis,
@@ -110,7 +163,9 @@ public final class PushEvaluatorRunSummaryContracts {
         long outputTokens,
         long processingDurationMillis,
         boolean usageAvailable,
-        EvaluatorSummaryStatus status
+        Integer blockedRows,
+        EvaluatorSummaryStatus status,
+        EvaluatorRerunSummary latestRerun
     ) {
 
         public EvaluatorSummaryItem {
@@ -161,6 +216,12 @@ public final class PushEvaluatorRunSummaryContracts {
                     "evaluator run summary usage must not be negative"
                 );
             }
+            if (blockedRows != null
+                && (blockedRows < 0 || blockedRows > expectedRows)) {
+                throw new IllegalArgumentException(
+                    "blocked row count must be within expected rows"
+                );
+            }
             status = Objects.requireNonNull(status, "status");
         }
     }
@@ -169,6 +230,7 @@ public final class PushEvaluatorRunSummaryContracts {
         UUID runId,
         int totalRows,
         int totalEvaluators,
+        BlockedRowsCompleteness blockedRowsCompleteness,
         List<EvaluatorSummaryItem> items
     ) {
 
@@ -179,6 +241,10 @@ public final class PushEvaluatorRunSummaryContracts {
                     "evaluator run summary totals must not be negative"
                 );
             }
+            blockedRowsCompleteness = Objects.requireNonNull(
+                blockedRowsCompleteness,
+                "blockedRowsCompleteness"
+            );
             items = List.copyOf(items == null ? List.of() : items);
             if (items.size() != totalEvaluators
                 || items.stream()
@@ -515,7 +581,8 @@ public final class PushEvaluatorRunSummaryContracts {
         long evaluatorGroupCount,
         BigDecimal evaluatorGroupAverageScore,
         long rowGroupCount,
-        BigDecimal rowScore
+        BigDecimal rowScore,
+        EvaluatorRerunRow latestRerun
     ) {
 
         public AllEvaluatorRowItem {
@@ -725,5 +792,20 @@ public final class PushEvaluatorRunSummaryContracts {
             throw new IllegalArgumentException(field + " is out of range");
         }
         return value;
+    }
+
+    private static void validateRerunCounts(
+        int targetCount,
+        int completedCount,
+        int failedCount
+    ) {
+        if (targetCount < 1
+            || completedCount < 0
+            || failedCount < 0
+            || (long) completedCount + failedCount > targetCount) {
+            throw new IllegalArgumentException(
+                "evaluator rerun counts are inconsistent"
+            );
+        }
     }
 }

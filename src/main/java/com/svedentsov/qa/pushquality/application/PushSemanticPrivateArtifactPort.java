@@ -9,7 +9,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * AES-GCM private storage boundary for source-derived semantic payloads.
+ * Private storage boundary for source-derived semantic payloads. Dataset
+ * test runs persist these payloads in PostgreSQL, never in files.
  */
 public interface PushSemanticPrivateArtifactPort {
 
@@ -34,26 +35,18 @@ public interface PushSemanticPrivateArtifactPort {
      * Deletes one exact artifact only after a durable lifecycle fence has
      * made the immutable path unavailable to writers and readers.
      */
-    default Mono<Void> deleteRetained(
+    Mono<Void> deleteRetained(
         SemanticArtifactPathCoordinate coordinate,
         SemanticArtifactCleanupConfirmation confirmation
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Retained semantic artifact cleanup is not supported"
-        ));
-    }
+    );
 
     /**
      * Read-only, bounded traversal of the dedicated semantic namespace.
-     * A filesystem candidate never grants deletion authority by itself.
+     * A PostgreSQL metadata candidate never grants deletion authority by itself.
      */
-    default Mono<List<SemanticArtifactOrphanCandidate>> findOrphanCandidates(
+    Mono<List<SemanticArtifactOrphanCandidate>> findOrphanCandidates(
         SemanticArtifactOrphanCutoff cutoff
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Semantic artifact orphan discovery is not supported"
-        ));
-    }
+    );
 
     enum SemanticArtifactKind {
         BATCH_INPUT,

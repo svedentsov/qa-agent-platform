@@ -5,7 +5,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.Semantic
 import java.util.Objects;
 
 /**
- * Decrypted in-memory task input. It must never be logged or persisted as
+ * Private in-memory task input. It must never be logged or persisted as
  * ordinary metadata.
  */
 public final class PrivateSemanticBatch {

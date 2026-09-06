@@ -24,7 +24,7 @@ public class PostgresPushRetentionRepository implements PushRetentionPort {
     private static final int MAX_LEASE_SECONDS = 300;
     private static final int MIN_LEASE_SECONDS = 5;
     private static final String ORPHAN_SCAN_KEY =
-        "push-filesystem-orphans-v1";
+        "push-database-orphans-v1";
     private static final String CLAIM_COLUMNS = """
         w.id AS id,
         w.policy_version AS policy_version,

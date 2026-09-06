@@ -38,7 +38,9 @@ class PushEvaluatorVersionBindingResolverTest {
 
         var result = fixture.resolver.resolve(
             PROJECT_ID,
-            draft(List.of(new EvaluatorSelection(CODE, VERSION_ID))),
+            draft(List.of(new EvaluatorSelection(
+                CODE, VERSION_ID, Map.of(), Map.of(), true
+            ))),
             "publisher"
         ).block();
 
@@ -58,7 +60,9 @@ class PushEvaluatorVersionBindingResolverTest {
         assertThatThrownBy(() -> new PushEvaluatorVersionBindingResolver(port)
             .resolve(
                 PROJECT_ID,
-                draft(List.of(new EvaluatorSelection(CODE, VERSION_ID))),
+                draft(List.of(new EvaluatorSelection(
+                    CODE, VERSION_ID, Map.of(), Map.of(), true
+                ))),
                 "publisher"
             ).block())
             .isInstanceOf(PushQualityFailure.class)
@@ -71,7 +75,9 @@ class PushEvaluatorVersionBindingResolverTest {
 
         assertThatThrownBy(() -> fixture.resolver.resolve(
             PROJECT_ID,
-            draft(List.of(new EvaluatorSelection(CODE, VERSION_ID))),
+            draft(List.of(new EvaluatorSelection(
+                CODE, VERSION_ID, Map.of(), Map.of(), true
+            ))),
             "publisher"
         ).block())
             .isInstanceOf(PushQualityFailure.class)
@@ -87,7 +93,9 @@ class PushEvaluatorVersionBindingResolverTest {
 
         assertThatThrownBy(() -> fixture.resolver.resolve(
             PROJECT_ID,
-            draft(List.of(new EvaluatorSelection(CODE, VERSION_ID))),
+            draft(List.of(new EvaluatorSelection(
+                CODE, VERSION_ID, Map.of(), Map.of(), true
+            ))),
             "publisher"
         ).block())
             .isInstanceOf(PushQualityFailure.class)
@@ -143,11 +151,10 @@ class PushEvaluatorVersionBindingResolverTest {
             source.name(),
             source.description(),
             source.preset(),
-            source.allowances(),
             selections
         );
         return new ProfileDraft(
-            id("draft"), PROJECT_ID, id("family"), DraftStatus.DRAFT, 1,
+            id("draft"), PROJECT_ID, id("family"), null, null, DraftStatus.DRAFT, 1,
             form, ValidationState.VALID, List.of(), "3".repeat(64),
             "publisher", Instant.EPOCH, "publisher", Instant.EPOCH
         );

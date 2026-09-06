@@ -665,6 +665,18 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
             || outcome.verdict() == null) {
             return Mono.empty();
         }
+        // A dataset test can produce a valid score; that is not a production
+        // quality signal. Provenance was bound before its draft was enqueued.
+        return database.sql("""
+                SELECT public.push_quality_execution_scope_v1(project_id,id) = 'PRODUCTION' AS eligible
+                  FROM push_evaluation_runs WHERE project_id=:project AND id=:run
+                """).bind("project", job.projectId()).bind("run", job.runId())
+            .map((row, metadata) -> row.get("eligible", Boolean.class)).one()
+            .switchIfEmpty(Mono.error(new IllegalStateException("Push publication source was not resolved")))
+            .flatMap(eligible -> eligible ? enqueueProductionAgentOpsPublication(job, transitionedAt) : Mono.empty());
+    }
+
+    private Mono<Void> enqueueProductionAgentOpsPublication(ClaimedJob job, Instant transitionedAt) {
         return database.sql("""
                 INSERT INTO push_agentops_publication_outbox (
                     id,
@@ -691,6 +703,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                 WHERE run.id = :runId
                   AND run.project_id = :projectId
                   AND run.status = 'COMPLETED'
+                  AND public.push_quality_execution_scope_v1(run.project_id,run.id) = 'PRODUCTION'
                   AND run.total_score IS NOT NULL
                   AND run.verdict IS NOT NULL
                   AND run.decision_version > 0

@@ -247,7 +247,6 @@ class PostgresPushEvaluatorQualityDecisionRepositoryPostgresTest {
         assertThat(revoked).isNotNull();
         assertThat(revoked.verdict()).isEqualTo(HumanVerdict.REVOKED);
         assertHead(versionOne, null, 3, 3);
-
         long decisionsAfterRevoke = count("push_evaluator_quality_decisions");
         long eventsAfterRevoke = count("push_evaluator_quality_baseline_events");
         Throwable repeatedRevoke = catchThrowable(() -> repository.decide(command(
@@ -1307,12 +1306,13 @@ class PostgresPushEvaluatorQualityDecisionRepositoryPostgresTest {
         statement.executeUpdate(("""
             INSERT INTO push_evaluator_quality_comparison_evidence_refs (
                 comparison_id, project_id, evaluator_code, source_type,
-                dataset_id, dataset_revision_id, population_fingerprint,
+                dataset_id, dataset_revision_id, oracle_authority_model,
+                population_fingerprint,
                 manifest_digest, sampling_design_digest, label_status,
                 labeled_count, target_count, remaining_count,
                 effective_sample_size, created_at
             ) VALUES (
-                '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', %s,
+                '%s', '%s', '%s', '%s', '%s', '%s', 'UNKNOWN', '%s', '%s', %s,
                 'READY', 1, 1, 0, 1, '2026-08-30T11:30:00Z'
             )
             """).formatted(

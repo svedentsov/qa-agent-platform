@@ -2,7 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
+import com.svedentsov.qa.pushquality.domain.PushOllamaRuntimeOptions;
 
 import java.util.Objects;
 
@@ -11,10 +11,10 @@ import java.util.Objects;
  */
 public final class PushSemanticTaskRuntimePolicy {
 
-    public static final String VERSION = "push-semantic-task-runtime-v7";
+    public static final String VERSION = "push-semantic-task-runtime-v8";
     public static final String PINNED_MODEL = "gpt-oss:20b";
     public static final int DEFAULT_CONTEXT_TOKENS = 8_192;
-    public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = 24_576;
+    public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = 32_768;
     public static final int PROVIDER_TIMEOUT_MILLIS = 90_000;
     public static final String PROVIDER_TIMEOUT_ISO = "PT1M30S";
     public static final int SEED = 424_242;
@@ -38,14 +38,14 @@ public final class PushSemanticTaskRuntimePolicy {
             : DEFAULT_CONTEXT_TOKENS;
     }
 
-    public static OllamaRuntimeOptions runtimeOptions(
+    public static PushOllamaRuntimeOptions runtimeOptions(
         SemanticTaskType taskType
     ) {
         SemanticTaskType requiredTaskType = Objects.requireNonNull(
             taskType,
             "taskType"
         );
-        return new OllamaRuntimeOptions(
+        return new PushOllamaRuntimeOptions(
             0.0d,
             SEED,
             contextTokens(requiredTaskType),
@@ -53,7 +53,7 @@ public final class PushSemanticTaskRuntimePolicy {
             1,
             0.0d,
             1.0d,
-            OllamaRuntimeOptions.ReasoningLevel.LOW
+            PushOllamaRuntimeOptions.ReasoningLevel.LOW
         );
     }
 
@@ -67,15 +67,15 @@ public final class PushSemanticTaskRuntimePolicy {
             : configuration.maxOutputTokens();
     }
 
-    public static OllamaRuntimeOptions runtimeOptions(
+    public static PushOllamaRuntimeOptions runtimeOptions(
         SemanticTaskType taskType,
         ModelConfiguration configuration
     ) {
-        OllamaRuntimeOptions defaults = runtimeOptions(taskType);
+        PushOllamaRuntimeOptions defaults = runtimeOptions(taskType);
         if (configuration == null) {
             return defaults;
         }
-        return new OllamaRuntimeOptions(
+        return new PushOllamaRuntimeOptions(
             configuration.temperature().doubleValue(),
             defaults.seed(),
             defaults.numContextTokens(),

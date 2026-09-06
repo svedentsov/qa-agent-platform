@@ -16,37 +16,24 @@ public interface PushEvaluatorUsageAttributionPort {
 
     Mono<WriteResult> recordExactCall(Command command);
 
+    /** Metadata-only repair of an exact diagnostic call after cancellation, including late exchanges. */
+    Mono<WriteResult> recordCancelledDiagnosticCall(Command command);
+
     /**
      * Reserves the complete immutable member set before a shared provider
      * call. Implementations must derive evaluator version identities and
      * fractions from the run publication; callers own only the evaluator
      * codes they ask the server to bind.
      */
-    default Mono<Void> reserveSharedCall(SharedCommand command) {
-        Objects.requireNonNull(command, "command");
-        return Mono.error(new IllegalStateException(
-            "shared evaluator usage attribution is unavailable"
-        ));
-    }
+    Mono<Void> reserveSharedCall(SharedCommand command);
 
     /**
      * Records the one durable exchange against every already reserved member
      * and returns its authoritative token counts once for the whole call.
      */
-    default Mono<WriteResult> recordSharedCall(SharedCommand command) {
-        Objects.requireNonNull(command, "command");
-        return Mono.error(new IllegalStateException(
-            "shared evaluator usage attribution is unavailable"
-        ));
-    }
+    Mono<WriteResult> recordSharedCall(SharedCommand command);
 
-    /**
-     * Distinguishes the production authority from backward-compatible
-     * source-only/test construction that intentionally supplies no producer.
-     */
-    default boolean authoritativeProducer() {
-        return false;
-    }
+    boolean authoritativeProducer();
 
     record Command(
         UUID projectId,
@@ -223,9 +210,5 @@ public interface PushEvaluatorUsageAttributionPort {
                 0
             );
         }
-    }
-
-    static PushEvaluatorUsageAttributionPort noOp() {
-        return command -> Mono.just(WriteResult.unavailable());
     }
 }

@@ -971,7 +971,7 @@ final class PostgresPushRowEvaluationPersistence implements
                        evaluation.model_capability_profile_version,
                        evaluation.model_fingerprint,
                        content.content_hash,
-                       content.encrypted_artifact_locator,
+                       content.artifact_locator,
                        content.content_visibility,
                        content.retention_deadline,
                        (
@@ -983,6 +983,7 @@ final class PostgresPushRowEvaluationPersistence implements
                                 evaluation.root_run_id
                               AND lineage.origin_row_id =
                                 evaluation.origin_row_id
+                              AND lineage.execution_kind <> 'EVALUATOR_RERUN'
                        ) AS lineage_max_revision
                   FROM push_row_evaluations evaluation
                   JOIN push_content_revisions content
@@ -1024,7 +1025,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 row.get("model_fingerprint", String.class),
                 row.get("content_hash", String.class),
                 row.get(
-                    "encrypted_artifact_locator",
+                    "artifact_locator",
                     String.class
                 ),
                 row.get("content_visibility", String.class),
@@ -1049,6 +1050,7 @@ final class PostgresPushRowEvaluationPersistence implements
                  WHERE project_id = :projectId
                    AND root_run_id = :rootRunId
                    AND origin_row_id = :originRowId
+                   AND execution_kind <> 'EVALUATOR_RERUN'
                    AND status IN (
                        'QUEUED', 'VALIDATING',
                        'EVALUATING', 'AGGREGATING'
@@ -1163,7 +1165,7 @@ final class PostgresPushRowEvaluationPersistence implements
             }
             ArtifactCoordinate coordinate = artifactCoordinate(
                 command.projectId(),
-                draft.encryptedArtifactLocator()
+                draft.artifactLocator()
             );
             if (!coordinate.runId().equals(command.sourceRunId())
                 || !coordinate.artifactId().equals(
@@ -1186,7 +1188,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id,
                     parent_content_revision_id, content_hash,
-                    encrypted_artifact_locator,
+                    artifact_locator,
                     content_visibility, created_by,
                     created_at, retention_deadline
                 )
@@ -1214,7 +1216,7 @@ final class PostgresPushRowEvaluationPersistence implements
             .bind("contentHash", draft.contentHash())
             .bind(
                 "locator",
-                draft.encryptedArtifactLocator()
+                draft.artifactLocator()
             )
             .bind("createdBy", command.actorId())
             .bind("createdAt", timestamp(command.occurredAt()))
@@ -2084,7 +2086,7 @@ final class PostgresPushRowEvaluationPersistence implements
                        route.row_number, route.user_id_hmac,
                        route.row_version,
                        content.content_hash,
-                       content.encrypted_artifact_locator,
+                       content.artifact_locator,
                        content.retention_deadline,
                        run.config_fingerprint
                   FROM push_row_evaluation_jobs job
@@ -2215,7 +2217,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 rowReaders.read(row).requiredLong("row_version"),
                 row.get("content_hash", String.class),
                 row.get(
-                    "encrypted_artifact_locator",
+                    "artifact_locator",
                     String.class
                 ),
                 rowReaders.read(row).requiredInstant(
@@ -2451,7 +2453,7 @@ final class PostgresPushRowEvaluationPersistence implements
     ) {
         ArtifactCoordinate coordinate = artifactCoordinate(
             work.projectId(),
-            work.encryptedArtifactLocator()
+            work.artifactLocator()
         );
         Resource resource = new Resource(
             work.rowEvaluationId(),
@@ -2477,7 +2479,7 @@ final class PostgresPushRowEvaluationPersistence implements
             work.contentHash(),
             work.contentRevisionId(),
             coordinate.runId(),
-            work.encryptedArtifactLocator(),
+            work.artifactLocator(),
             work.profileVersion(),
             work.ruleVersion(),
             work.configFingerprint(),
@@ -3501,7 +3503,7 @@ final class PostgresPushRowEvaluationPersistence implements
         String modelCapabilityProfileVersion,
         String modelFingerprint,
         String contentHash,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         String contentVisibility,
         Instant contentRetentionDeadline,
         int lineageMaximumRevision
@@ -3555,7 +3557,7 @@ final class PostgresPushRowEvaluationPersistence implements
         String userIdHmac,
         long rowVersion,
         String contentHash,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         Instant retentionDeadline,
         String configFingerprint
     ) {
@@ -3595,7 +3597,7 @@ final class PostgresPushRowEvaluationPersistence implements
                 userIdHmac,
                 rowVersion,
                 contentHash,
-                encryptedArtifactLocator,
+                artifactLocator,
                 retentionDeadline,
                 configFingerprint
             );

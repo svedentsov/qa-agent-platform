@@ -75,6 +75,8 @@ public final class PushProfileDraftContracts {
         UUID id,
         UUID projectId,
         UUID profileFamilyId,
+        UUID baseProfileId,
+        Integer baseProfileVersion,
         DraftStatus status,
         long revision,
         ConfigurableProfileForm form,
@@ -91,6 +93,16 @@ public final class PushProfileDraftContracts {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
+            if ((baseProfileId == null) != (baseProfileVersion == null)) {
+                throw new IllegalArgumentException(
+                    "Base profile id and version must be provided together"
+                );
+            }
+            if (baseProfileVersion != null && baseProfileVersion < 1) {
+                throw new IllegalArgumentException(
+                    "Base profile version must be positive"
+                );
+            }
             status = Objects.requireNonNull(status, "status");
             if (revision < 1) {
                 throw new IllegalArgumentException(
@@ -216,6 +228,37 @@ public final class PushProfileDraftContracts {
                 );
             }
             form = Objects.requireNonNull(form, "form");
+            idempotencyKeyHash = hash(
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
+            );
+            requestFingerprint = hash(
+                requestFingerprint,
+                "requestFingerprint"
+            );
+            actorId = bounded(actorId, "actorId", 255);
+            Objects.requireNonNull(occurredAt, "occurredAt");
+        }
+    }
+
+    /**
+     * Creates a fresh mutable successor from the latest abandoned draft in a
+     * profile family. The abandoned source remains immutable and auditable.
+     */
+    public record ReopenAbandonedDraftCommand(
+        UUID draftId,
+        UUID projectId,
+        UUID profileFamilyId,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
+    ) {
+
+        public ReopenAbandonedDraftCommand {
+            Objects.requireNonNull(draftId, "draftId");
+            Objects.requireNonNull(projectId, "projectId");
+            Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             idempotencyKeyHash = hash(
                 idempotencyKeyHash,
                 "idempotencyKeyHash"

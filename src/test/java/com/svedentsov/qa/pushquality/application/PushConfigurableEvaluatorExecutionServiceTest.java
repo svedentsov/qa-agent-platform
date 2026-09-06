@@ -54,6 +54,7 @@ import reactor.test.StepVerifier;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -77,6 +78,8 @@ class PushConfigurableEvaluatorExecutionServiceTest {
             mock(PushSemanticStageResultReadPort.class);
     private final PushEvaluatorProgressProjectionPort progress =
             mock(PushEvaluatorProgressProjectionPort.class);
+    private final PushConfigurableEvaluatorSharedCallPlanner shared =
+            mock(PushConfigurableEvaluatorSharedCallPlanner.class);
     private final PushConfigurableEvaluatorExecutionService service =
             new PushConfigurableEvaluatorExecutionService(
                     planner,
@@ -85,6 +88,7 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                     mock(PushSemanticOutputValidator.class),
                     mock(PushEvidenceGroundingValidator.class),
                     new PushConfigurableEvaluatorDeterministicEngine(),
+                    shared,
                     progress
             );
 
@@ -96,6 +100,9 @@ class PushConfigurableEvaluatorExecutionServiceTest {
     void setUp() {
         when(progress.project(any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
+        when(shared.plan(any(), any())).thenAnswer(invocation ->
+                Mono.just(sharedPlan(invocation.getArgument(1)))
+        );
         SemanticContentItem content = new SemanticContentItem(
                 "row-1",
                 "1".repeat(64),
@@ -123,7 +130,9 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                                 6,
                                 "Скидка"
                         ))
-                ))
+                )),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         );
         selection = new Selection(
                 EvaluationApplicability.APPLICABLE,
@@ -406,7 +415,9 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                                 defaults.mechanism(),
                                 defaults.inputs(),
                                 defaults.output(),
-                                FailureAction.REVIEW
+                                FailureAction.REVIEW,
+                                null,
+                                null
                         )
                 );
         Selection reviewSelection = new Selection(
@@ -583,6 +594,58 @@ class PushConfigurableEvaluatorExecutionServiceTest {
         verify(results, never()).read(any(), any(), any(), any(), any());
     }
 
+    @Test
+    void carriesTheResolvedExactCallManifestIntoTheStagePlanner() {
+        var shared = mock(PushConfigurableEvaluatorSharedCallPlanner.class);
+        var inference = PushSemanticResolvedInferenceManifest.resolve(input.taskType(),
+                new com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+                        .ModelConfiguration(java.math.BigDecimal.ZERO, 12288));
+        var manifests = Map.of(input.evaluatorVersion(), inference);
+        var sharedPlan = new PushConfigurableEvaluatorSharedCallPlanner.SharedCallPlan(
+                List.of(input), List.of(input), manifests);
+        when(shared.plan(command, List.of(input))).thenReturn(Mono.just(sharedPlan));
+        var scoped = new PushConfigurableEvaluatorExecutionService(planner, attempts, results,
+                mock(PushSemanticOutputValidator.class), mock(PushEvidenceGroundingValidator.class),
+                new PushConfigurableEvaluatorDeterministicEngine(), shared, progress);
+        var now = Instant.now();
+        var budget = PushSemanticPlanningBudget.startAt(now);
+        var emptyPlan = new StagePlan(PushSemanticStagePlanner.VERSION, List.of(), List.of(),
+                budget.snapshot());
+        var context = org.mockito.ArgumentCaptor.forClass(PushSemanticStagePlanner.PlanningContext.class);
+        when(planner.planConfigurableEvaluatorStages(context.capture(), any(), any(), any(), any()))
+                .thenReturn(emptyPlan);
+
+        assertThat(scoped.evaluate(command, selection, budget).block()).isNotNull();
+
+        assertThat(context.getValue().resolvedInference()).isEqualTo(manifests);
+        assertThat(context.getValue().projectId()).isEqualTo(command.projectId());
+        assertThat(context.getValue().evaluatorPlan()).isEqualTo(command.executionPlan());
+        verify(planner, never()).materialize(any());
+        verify(attempts, never()).execute(any(), any(), any());
+    }
+
+    private static PushConfigurableEvaluatorSharedCallPlanner.SharedCallPlan
+    sharedPlan(List<ConfigurableEvaluatorTaskInput> calls) {
+        Map<String, PushSemanticResolvedInferenceManifest.Manifest> manifests =
+                new LinkedHashMap<>();
+        for (ConfigurableEvaluatorTaskInput call : calls) {
+            manifests.put(
+                    call.evaluatorVersion(),
+                    PushSemanticResolvedInferenceManifest.resolve(
+                            call.taskType(),
+                            com.svedentsov.qa.pushquality.domain
+                                    .PushEvaluatorPromptContracts
+                                    .ModelConfiguration.DEFAULT
+                    )
+            );
+        }
+        return new PushConfigurableEvaluatorSharedCallPlanner.SharedCallPlan(
+                calls,
+                calls,
+                manifests
+        );
+    }
+
     private static ConfigurableEvaluatorTaskInput evaluatorInput(
             EvaluatorRuleGroup group,
             EvaluatorRuleCode code,
@@ -654,7 +717,10 @@ class PushConfigurableEvaluatorExecutionServiceTest {
                 SemanticCachePolicy.ALLOW_REUSE,
                 PushSemanticBatchAccess.EvaluationSubjectType.BATCH_RUN,
                 runId,
-                plan
+                plan,
+                null,
+                null,
+                Map.of()
         );
     }
 

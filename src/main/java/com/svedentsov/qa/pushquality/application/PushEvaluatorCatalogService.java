@@ -1,70 +1,30 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
 import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.Capability;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.CapabilityCode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorAction;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorActionCode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorCapabilities;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorCatalog;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorDetail;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorFacets;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorImplementation;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorOwnership;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorUsage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorUsageRow;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.FacetOption;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.PolicyRef;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.ResultContract;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.ResultDirection;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.ResultValueKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.SecurityDisclosure;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.SourceClauseRef;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageResolutionMode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.UsageKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.VersionRef;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Applicability;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.MissingContextOutcome;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.OutcomeMapping;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.PenaltySeverity;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleAuthorityStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.SourceClauseStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorCatalog;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDetail;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionView;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ResolvedEvaluator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.HexFormat;
+import java.util.*;
 import java.util.stream.Stream;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_ARCHIVE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_CREATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_DELETE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_EDIT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_RESTORE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_EDIT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROMPT_EDIT;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.*;
 
 /**
  * Authorized read model over persisted evaluator definitions and versions.
@@ -94,7 +54,7 @@ public final class PushEvaluatorCatalogService {
     );
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushEvaluatorUsagePort usagePort;
     private final PushGlobalEvaluatorPort evaluators;
     private final Clock clock;
@@ -102,7 +62,7 @@ public final class PushEvaluatorCatalogService {
     @Autowired
     public PushEvaluatorCatalogService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushEvaluatorUsagePort usagePort,
         PushGlobalEvaluatorPort evaluators
     ) {
@@ -117,7 +77,7 @@ public final class PushEvaluatorCatalogService {
 
     PushEvaluatorCatalogService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushEvaluatorUsagePort usagePort,
         PushGlobalEvaluatorPort evaluators,
         Clock clock
@@ -187,35 +147,120 @@ public final class PushEvaluatorCatalogService {
                 .flatMap(projection -> usage(projectId)
                     .defaultIfEmpty(UsageProjection.unavailable())
                     .map(projectUsage -> {
-                Optional<StoredGlobalEvaluatorVersion> requested =
-                    projection.versions().stream()
-                        .filter(version -> versionRefVersion(
-                            version
-                        ).equals(policyVersion)
-                            || version.versionId()
-                            .toString().equals(policyVersion))
-                        .findFirst();
-                boolean exactDefinitionRevision = projection.versions()
-                    .isEmpty()
-                    && definitionVersion(projection.definition())
-                    .equals(policyVersion);
-                if (requested.isEmpty() && !exactDefinitionRevision) {
-                    throw new PushQualityFailure(
-                        PushQualityFailure.FailureKind.NOT_FOUND,
-                        "PUSH_EVALUATOR_VERSION_NOT_FOUND"
-                    );
-                }
-                return detail(
-                    projectId,
-                    exactDefinitionRevision
-                        ? projection
-                        : projection.withCurrent(requested),
-                    projectUsage
-                );
+                        Optional<StoredGlobalEvaluatorVersion> requested =
+                            projection.versions().stream()
+                                .filter(version -> versionRefVersion(
+                                    version
+                                ).equals(policyVersion)
+                                    || version.versionId()
+                                    .toString().equals(policyVersion))
+                                .findFirst();
+                        boolean exactDefinitionRevision = projection.versions()
+                            .isEmpty()
+                            && definitionVersion(projection.definition())
+                            .equals(policyVersion);
+                        if (requested.isEmpty() && !exactDefinitionRevision) {
+                            throw new PushQualityFailure(
+                                PushQualityFailure.FailureKind.NOT_FOUND,
+                                "PUSH_EVALUATOR_VERSION_NOT_FOUND"
+                            );
+                        }
+                        return detail(
+                            projectId,
+                            exactDefinitionRevision
+                                ? projection
+                                : projection.withCurrent(requested),
+                            projectUsage
+                        );
                     }))))
             .switchIfEmpty(Mono.error(new IllegalStateException(
                 "Historical evaluator detail assembly completed without a value"
             )));
+    }
+
+    /**
+     * Definition-only library for project readers. Keep this independent of
+     * project execution/usage projections and the administrative write service.
+     */
+    public Mono<GlobalEvaluatorCatalog> definitions(UUID projectId) {
+        return authorizeRead(projectId)
+            .then(Mono.defer(() -> evaluators.listDefinitions()
+                .map(PushGlobalEvaluatorReadProjection::summary)
+                .collectList()
+                .map(values -> new GlobalEvaluatorCatalog(
+                    com.svedentsov.qa.pushquality.domain
+                        .PushGlobalEvaluatorContracts.CONTRACT_VERSION,
+                    values
+                ))));
+    }
+
+    /**
+     * Project readers may inspect the shared definition without gaining global
+     * authoring authority. No execution, dataset or expected-result data is read.
+     */
+    public Mono<GlobalEvaluatorDetail> definition(
+        UUID projectId,
+        String evaluatorCode
+    ) {
+        return authorizeRead(projectId)
+            .then(Mono.defer(() -> {
+                String code = com.svedentsov.qa.pushquality.domain
+                    .PushGlobalEvaluatorContracts.evaluatorCode(evaluatorCode);
+                return readDefinition(code)
+                    .flatMap(definition -> evaluators.findHistory(code)
+                        .map(version -> requireVersionBelongs(code, null, version))
+                        .map(PushGlobalEvaluatorReadProjection::versionSummary)
+                        .collectList()
+                        .map(history -> new GlobalEvaluatorDetail(
+                            com.svedentsov.qa.pushquality.domain
+                                .PushGlobalEvaluatorContracts.CONTRACT_VERSION,
+                            PushGlobalEvaluatorReadProjection.summary(definition),
+                            history
+                        )));
+            }));
+    }
+
+    public Mono<GlobalEvaluatorVersionView> definitionVersion(
+        UUID projectId,
+        String evaluatorCode,
+        UUID versionId
+    ) {
+        Objects.requireNonNull(versionId, "versionId");
+        return authorizeRead(projectId)
+            .then(Mono.defer(() -> {
+                String code = com.svedentsov.qa.pushquality.domain
+                    .PushGlobalEvaluatorContracts.evaluatorCode(evaluatorCode);
+                return readDefinition(code)
+                    .flatMap(definition -> evaluators.findVersion(code, versionId))
+                    .map(version -> requireVersionBelongs(code, versionId, version))
+                    .map(PushGlobalEvaluatorReadProjection::view)
+                    .switchIfEmpty(Mono.error(versionNotFound()));
+            }));
+    }
+
+    private Mono<StoredGlobalEvaluatorDefinition> readDefinition(String code) {
+        return evaluators.findDefinition(code)
+            .filter(definition -> code.equals(definition.evaluatorCode()))
+            .switchIfEmpty(Mono.error(notFound()));
+    }
+
+    private static StoredGlobalEvaluatorVersion requireVersionBelongs(
+        String code,
+        UUID versionId,
+        StoredGlobalEvaluatorVersion version
+    ) {
+        if (!code.equals(version.definition().evaluatorCode())
+            || versionId != null && !versionId.equals(version.versionId())) {
+            throw versionNotFound();
+        }
+        return version;
+    }
+
+    private static PushQualityFailure versionNotFound() {
+        return new PushQualityFailure(
+            PushQualityFailure.FailureKind.NOT_FOUND,
+            "PUSH_EVALUATOR_VERSION_NOT_FOUND"
+        );
     }
 
     public Mono<EvaluatorUsage> evaluatorUsage(
@@ -225,7 +270,7 @@ public final class PushEvaluatorCatalogService {
         return authorizeRead(projectId)
             .then(Mono.defer(() -> {
                 return projection(projectId, evaluatorCode)
-                    .zipWith(usage(projectId)
+                    .zipWith(usage(projectId, true)
                         .defaultIfEmpty(UsageProjection.unavailable()))
                     .map(result ->
                         new EvaluatorUsage(
@@ -254,13 +299,13 @@ public final class PushEvaluatorCatalogService {
     public Mono<EvaluatorCapabilities> capabilities(UUID projectId) {
         return authorizeRead(projectId)
             .then(Mono.zip(
-                can(PUSH_QUALITY_PROFILE_EDIT),
-                can(PUSH_QUALITY_PROMPT_EDIT),
-                can(PUSH_QUALITY_EVALUATOR_CREATE),
-                can(PUSH_QUALITY_EVALUATOR_EDIT),
-                can(PUSH_QUALITY_EVALUATOR_ARCHIVE),
-                can(PUSH_QUALITY_EVALUATOR_RESTORE),
-                can(PUSH_QUALITY_EVALUATOR_DELETE)
+                can(PROFILE_EDIT),
+                can(PROMPT_EDIT),
+                can(EVALUATOR_CREATE),
+                can(EVALUATOR_EDIT),
+                can(EVALUATOR_ARCHIVE),
+                can(EVALUATOR_RESTORE),
+                can(EVALUATOR_DELETE)
             ))
             .map(decisions -> capabilities(
                 projectId,
@@ -425,9 +470,9 @@ public final class PushEvaluatorCatalogService {
                 definition.currentVersionId() == null
                     ? Mono.empty()
                     : evaluators.findVersion(
-                        definition.evaluatorCode(),
-                        definition.currentVersionId()
-                    )
+                    definition.evaluatorCode(),
+                    definition.currentVersionId()
+                )
             ).map(current -> new EvaluatorProjection(
                 definition,
                 current.map(List::of).orElseGet(List::of),
@@ -448,14 +493,14 @@ public final class PushEvaluatorCatalogService {
             .flatMap(definition -> evaluators.findHistory(normalized)
                 .collectList()
                 .map(versions -> {
-                return new EvaluatorProjection(
-                    definition,
-                    versions,
-                    versions.stream()
-                        .filter(StoredGlobalEvaluatorVersion::current)
-                        .findFirst()
-                );
-            }));
+                    return new EvaluatorProjection(
+                        definition,
+                        versions,
+                        versions.stream()
+                            .filter(StoredGlobalEvaluatorVersion::current)
+                            .findFirst()
+                    );
+                }));
     }
 
     private static <T> Mono<Optional<T>> optional(Mono<T> source) {
@@ -475,7 +520,7 @@ public final class PushEvaluatorCatalogService {
     private Mono<Void> authorizeRead(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return projectAuthorizer.requireProjectAccess(projectId)
-            .then(permissions.require(PUSH_QUALITY_PROFILE_READ));
+            .then(permissions.require(PROFILE_READ));
     }
 
     private Mono<Boolean> can(String permission) {
@@ -618,13 +663,53 @@ public final class PushEvaluatorCatalogService {
     }
 
     private Mono<UsageProjection> usage(UUID projectId) {
+        return usage(projectId, false);
+    }
+
+    private Mono<UsageProjection> usage(UUID projectId, boolean resolveDraftVersions) {
         return usagePort.load(projectId)
+            .take(PushEvaluatorUsagePort.MAX_DOCUMENTS + 1L)
             .collectList()
-            .map(documents -> UsageProjection.available(
-                projectId,
-                documents
-            ))
+            .flatMap(documents -> {
+                if (documents.size() > PushEvaluatorUsagePort.MAX_DOCUMENTS) {
+                    return Mono.just(UsageProjection.limitExceeded());
+                }
+                // Resolve each exact draft selection once. Publications carry their
+                // own frozen identity and must never be re-resolved against labels.
+                List<UsageVersionKey> draftVersions = documents.stream()
+                    .filter(document -> resolveDraftVersions && document.kind() == UsageKind.ACTIVE_DRAFT)
+                    .flatMap(document -> document.selections().stream())
+                    .map(selection -> new UsageVersionKey(
+                        selection.evaluatorCode(), selection.evaluatorVersionId()
+                    ))
+                    .distinct().toList();
+                return Flux.fromIterable(draftVersions)
+                    .flatMap(key -> evaluators.findVersion(key.code(), key.versionId())
+                        .map(version -> new UsageVersionResolution(
+                            key, Optional.of(version), "AVAILABLE"
+                        ))
+                        .defaultIfEmpty(new UsageVersionResolution(
+                            key, Optional.empty(), "EVALUATOR_VERSION_NOT_FOUND"
+                        ))
+                        .onErrorReturn(new UsageVersionResolution(
+                            key, Optional.empty(), "EVALUATOR_VERSION_UNAVAILABLE"
+                        )), 8)
+                    .collectMap(UsageVersionResolution::key)
+                    .map(versions -> UsageProjection.available(projectId, documents, versions));
+            })
+            .onErrorReturn(PushEvaluatorUsagePort.ProjectionLimitExceeded.class,
+                UsageProjection.limitExceeded())
             .onErrorReturn(UsageProjection.unavailable());
+    }
+
+    private record UsageVersionKey(String code, UUID versionId) {
+    }
+
+    private record UsageVersionResolution(
+        UsageVersionKey key,
+        Optional<StoredGlobalEvaluatorVersion> version,
+        String reasonCode
+    ) {
     }
 
     private record EvaluatorProjection(
@@ -661,7 +746,8 @@ public final class PushEvaluatorCatalogService {
 
     private record UsageProjection(
         boolean available,
-        Map<String, List<EvaluatorUsageRow>> rowsByCode
+        Map<String, List<EvaluatorUsageRow>> rowsByCode,
+        String reasonCode
     ) {
 
         private UsageProjection {
@@ -669,33 +755,25 @@ public final class PushEvaluatorCatalogService {
         }
 
         static UsageProjection unavailable() {
-            return new UsageProjection(false, Map.of());
+            return new UsageProjection(false, Map.of(), "USAGE_PROJECTION_UNAVAILABLE");
+        }
+
+        static UsageProjection limitExceeded() {
+            return new UsageProjection(false, Map.of(), "USAGE_PROJECTION_LIMIT_EXCEEDED");
         }
 
         static UsageProjection available(
             UUID projectId,
-            List<PushEvaluatorUsagePort.UsageDocument> documents
+            List<PushEvaluatorUsagePort.UsageDocument> documents,
+            Map<UsageVersionKey, UsageVersionResolution> draftVersions
         ) {
             Map<String, List<EvaluatorUsageRow>> mutable =
                 new LinkedHashMap<>();
             for (PushEvaluatorUsagePort.UsageDocument document : documents) {
-                PushEvaluatorSelectionResolver.Resolution selection =
-                    PushEvaluatorSelectionResolver.resolve(
-                        document.form()
-                    );
-                UsageResolutionMode mode = selection.mode()
-                    == PushEvaluatorSelectionResolver.ResolutionMode
-                    .EXPLICIT
-                    ? UsageResolutionMode.EXPLICIT
-                    : UsageResolutionMode.INHERITED_FROM_GROUP;
-                EvaluatorUsageRow row = usageRow(
-                    projectId,
-                    document,
-                    mode
-                );
-                selection.ruleCodes().forEach(code -> mutable
-                    .computeIfAbsent(code, ignored -> new ArrayList<>())
-                    .add(row));
+                UsageResolutionMode mode = UsageResolutionMode.EXPLICIT;
+                document.selections().forEach(binding -> mutable
+                    .computeIfAbsent(binding.evaluatorCode(), ignored -> new ArrayList<>())
+                    .add(usageRow(projectId, document, mode, binding, draftVersions)));
             }
             Map<String, List<EvaluatorUsageRow>> immutable =
                 new LinkedHashMap<>();
@@ -703,7 +781,7 @@ public final class PushEvaluatorCatalogService {
                 code,
                 List.copyOf(rows)
             ));
-            return new UsageProjection(true, immutable);
+            return new UsageProjection(true, immutable, "AVAILABLE");
         }
 
         UsageSummary summary(String evaluatorCode) {
@@ -715,7 +793,7 @@ public final class PushEvaluatorCatalogService {
                     0,
                     0,
                     UsageResolutionMode.INHERITED_FROM_GROUP,
-                    "USAGE_PROJECTION_UNAVAILABLE"
+                    reasonCode
                 );
             }
             List<EvaluatorUsageRow> rows = rows(evaluatorCode);
@@ -751,14 +829,79 @@ public final class PushEvaluatorCatalogService {
         private static EvaluatorUsageRow usageRow(
             UUID projectId,
             PushEvaluatorUsagePort.UsageDocument document,
-            UsageResolutionMode mode
+            UsageResolutionMode mode,
+            EvaluatorSelection selection,
+            Map<UsageVersionKey, UsageVersionResolution> draftVersions
         ) {
             String root = "/ai-agent-testing/push-quality/profiles";
             String project = "?projectId=" + projectId;
             String href = document.kind() == UsageKind.ACTIVE_DRAFT
-                ? root + "/drafts/" + document.draftId() + project
+                ? root + "/" + document.profileFamilyId()
+                  + project + "&draftId=" + document.draftId()
                 : root + "/" + document.profileFamilyId()
-                  + "/versions/" + document.version() + project;
+                  + project + "&version=" + document.version();
+            UUID evaluatorVersionId = null;
+            Integer evaluatorVersion = null;
+            String definitionDigest = null;
+            String promptDigest = null;
+            UsageResolutionSource source = UsageResolutionSource.UNAVAILABLE;
+            String reason = "PUBLICATION_BINDING_MISSING";
+            if (document.kind() == UsageKind.ACTIVE_DRAFT) {
+                UsageVersionResolution resolved = draftVersions.get(new UsageVersionKey(
+                    selection.evaluatorCode(), selection.evaluatorVersionId()
+                ));
+                reason = resolved == null ? "EVALUATOR_VERSION_UNAVAILABLE" : resolved.reasonCode();
+                if (resolved != null && resolved.version().isPresent()) {
+                    StoredGlobalEvaluatorVersion version = resolved.version().orElseThrow();
+                    if (version.versionId().equals(selection.evaluatorVersionId())
+                        && version.definition().evaluatorCode().equals(selection.evaluatorCode())) {
+                        evaluatorVersionId = version.versionId();
+                        evaluatorVersion = version.version();
+                        definitionDigest = PushEvaluatorBindingDigest.calculate(
+                            version, version.runtimeConfiguration()
+                        );
+                        promptDigest = version.promptDigest();
+                        source = UsageResolutionSource.DRAFT_EXACT_VERSION;
+                    } else {
+                        reason = "EVALUATOR_VERSION_BINDING_MISMATCH";
+                    }
+                }
+            } else if (!document.executionBindings().isEmpty()) {
+                var matches = document.executionBindings().stream()
+                    .filter(value -> value.evaluatorCode().equals(selection.evaluatorCode()))
+                    .toList();
+                if (matches.size() == 1) {
+                    var binding = matches.getFirst();
+                    evaluatorVersionId = binding.evaluatorVersionId();
+                    evaluatorVersion = binding.evaluatorVersion();
+                    definitionDigest = binding.definitionDigest();
+                    promptDigest = binding.promptDigest();
+                    source = UsageResolutionSource.EVALUATOR_PUBLICATION;
+                    reason = "AVAILABLE";
+                } else {
+                    reason = "PUBLICATION_BINDING_AMBIGUOUS";
+                }
+            } else {
+                List<ResolvedEvaluator> matches = document.resolvedEvaluators().stream()
+                    .filter(value -> value.evaluatorCode().equals(selection.evaluatorCode()))
+                    .toList();
+                if (matches.size() == 1 && matches.getFirst().versionBinding() != null) {
+                    ResolvedEvaluator resolved = matches.getFirst();
+                    var binding = resolved.versionBinding();
+                    if (binding.evaluatorVersionId().equals(selection.evaluatorVersionId())) {
+                        evaluatorVersionId = binding.evaluatorVersionId();
+                        evaluatorVersion = binding.evaluatorVersion();
+                        definitionDigest = resolved.definitionDigest();
+                        promptDigest = binding.promptDigest();
+                        source = UsageResolutionSource.PUBLICATION_SNAPSHOT;
+                        reason = "AVAILABLE";
+                    } else {
+                        reason = "PUBLICATION_BINDING_MISMATCH";
+                    }
+                } else if (matches.size() > 1) {
+                    reason = "PUBLICATION_BINDING_AMBIGUOUS";
+                }
+            }
             return new EvaluatorUsageRow(
                 document.kind(),
                 document.profileFamilyId(),
@@ -768,7 +911,18 @@ public final class PushEvaluatorCatalogService {
                 document.profileName(),
                 document.defaultProfile(),
                 mode,
-                href
+                href,
+                selection.evaluatorVersionId(),
+                evaluatorVersionId,
+                evaluatorVersion,
+                source == UsageResolutionSource.UNAVAILABLE
+                    ? UsageBindingMode.UNRESOLVED : UsageBindingMode.PINNED,
+                source,
+                reason,
+                document.draftRevision(),
+                document.profileFingerprint(),
+                definitionDigest,
+                promptDigest
             );
         }
     }
@@ -945,25 +1099,25 @@ public final class PushEvaluatorCatalogService {
                 capability(
                     CapabilityCode.READ_LIBRARY,
                     true,
-                    PUSH_QUALITY_PROFILE_READ,
+                    PROFILE_READ,
                     "AVAILABLE"
                 ),
                 capability(
                     CapabilityCode.VIEW_EVALUATOR_DETAIL,
                     true,
-                    PUSH_QUALITY_PROFILE_READ,
+                    PROFILE_READ,
                     "AVAILABLE"
                 ),
                 capability(
                     CapabilityCode.VIEW_EVALUATOR_USAGE,
                     true,
-                    PUSH_QUALITY_PROFILE_READ,
+                    PROFILE_READ,
                     "AVAILABLE"
                 ),
                 capability(
                     CapabilityCode.VIEW_RAW_EVALUATOR_PROMPT,
                     canReadRawPrompt,
-                    PUSH_QUALITY_PROMPT_EDIT,
+                    PROMPT_EDIT,
                     canReadRawPrompt
                         ? "AVAILABLE"
                         : "PERMISSION_REQUIRED"
@@ -972,7 +1126,7 @@ public final class PushEvaluatorCatalogService {
                     CapabilityCode
                         .CONFIGURE_EVALUATOR_IN_PROFILE,
                     canConfigure,
-                    PUSH_QUALITY_PROFILE_EDIT,
+                    PROFILE_EDIT,
                     canConfigure
                         ? "AVAILABLE"
                         : "PERMISSION_REQUIRED"
@@ -980,31 +1134,31 @@ public final class PushEvaluatorCatalogService {
                 capability(
                     CapabilityCode.CREATE_EVALUATOR,
                     canCreateEvaluator,
-                    PUSH_QUALITY_EVALUATOR_CREATE,
+                    EVALUATOR_CREATE,
                     permissionReason(canCreateEvaluator)
                 ),
                 capability(
                     CapabilityCode.EDIT_EVALUATOR,
                     canEditEvaluator,
-                    PUSH_QUALITY_EVALUATOR_EDIT,
+                    EVALUATOR_EDIT,
                     permissionReason(canEditEvaluator)
                 ),
                 capability(
                     CapabilityCode.ARCHIVE_EVALUATOR,
                     canArchiveEvaluator,
-                    PUSH_QUALITY_EVALUATOR_ARCHIVE,
+                    EVALUATOR_ARCHIVE,
                     permissionReason(canArchiveEvaluator)
                 ),
                 capability(
                     CapabilityCode.RESTORE_EVALUATOR,
                     canRestoreEvaluator,
-                    PUSH_QUALITY_EVALUATOR_RESTORE,
+                    EVALUATOR_RESTORE,
                     permissionReason(canRestoreEvaluator)
                 ),
                 capability(
                     CapabilityCode.DELETE_EVALUATOR,
                     canDeleteEvaluator,
-                    PUSH_QUALITY_EVALUATOR_DELETE,
+                    EVALUATOR_DELETE,
                     permissionReason(canDeleteEvaluator)
                 )
             )

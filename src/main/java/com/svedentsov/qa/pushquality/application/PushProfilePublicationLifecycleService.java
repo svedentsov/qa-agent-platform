@@ -1,16 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileFamilySummary;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersionDetail;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ExpectedEvaluatorHead;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishExactSuccessorCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,8 +22,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.*;
 
 /**
  * Authorization and exact-snapshot coordinator for profile lifecycle.
@@ -53,9 +46,10 @@ public class PushProfilePublicationLifecycleService {
         "PROFILE_VERSION_NOT_FOUND";
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushProfileDraftPort drafts;
-    private final PushProfilePublicationLifecyclePort lifecycle;
+    private final PushProfilePublicationReadPort publicationReads;
+    private final PushProfilePublicationCommandPort publicationCommands;
     private final PushProfilePublicationCompiler compiler;
     private final PushEvaluatorVersionBindingResolver evaluatorVersions;
     private final PushEvaluatorProfilePublicationService
@@ -65,9 +59,10 @@ public class PushProfilePublicationLifecycleService {
 
     public PushProfilePublicationLifecycleService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushProfileDraftPort drafts,
-        PushProfilePublicationLifecyclePort lifecycle,
+        PushProfilePublicationReadPort publicationReads,
+        PushProfilePublicationCommandPort publicationCommands,
         PushProfilePublicationCompiler compiler,
         PushEvaluatorVersionBindingResolver evaluatorVersions,
         PushEvaluatorProfilePublicationService evaluatorPublications,
@@ -83,7 +78,14 @@ public class PushProfilePublicationLifecycleService {
             "permissions"
         );
         this.drafts = Objects.requireNonNull(drafts, "drafts");
-        this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
+        this.publicationReads = Objects.requireNonNull(
+            publicationReads,
+            "publicationReads"
+        );
+        this.publicationCommands = Objects.requireNonNull(
+            publicationCommands,
+            "publicationCommands"
+        );
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.evaluatorVersions = Objects.requireNonNull(
             evaluatorVersions,
@@ -106,8 +108,8 @@ public class PushProfilePublicationLifecycleService {
         int offset
     ) {
         PushProfilePageWindow page = new PushProfilePageWindow(limit, offset);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-            .thenMany(lifecycle.listFamilies(projectId, page));
+        return authorize(projectId, PROFILE_READ)
+            .thenMany(publicationReads.listFamilies(projectId, page));
     }
 
     public Flux<ProfileVersion> versions(
@@ -118,8 +120,8 @@ public class PushProfilePublicationLifecycleService {
     ) {
         Objects.requireNonNull(profileFamilyId, "profileFamilyId");
         PushProfilePageWindow page = new PushProfilePageWindow(limit, offset);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-            .thenMany(lifecycle.listVersions(
+        return authorize(projectId, PROFILE_READ)
+            .thenMany(publicationReads.listVersions(
                 projectId,
                 profileFamilyId,
                 page
@@ -138,8 +140,8 @@ public class PushProfilePublicationLifecycleService {
                 "PROFILE_VERSION_INVALID"
             ));
         }
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-            .then(lifecycle.findVersion(
+        return authorize(projectId, PROFILE_READ)
+            .then(publicationReads.findVersion(
                 projectId,
                 profileFamilyId,
                 version
@@ -148,7 +150,7 @@ public class PushProfilePublicationLifecycleService {
                 FailureKind.NOT_FOUND,
                 VERSION_NOT_FOUND
             )))
-            .flatMap(found -> lifecycle.findSnapshot(
+            .flatMap(found -> publicationReads.findSnapshot(
                     projectId,
                     found.profileId()
                 )
@@ -182,7 +184,7 @@ public class PushProfilePublicationLifecycleService {
                         ));
                     }
                     var requestedBindings = draft.form()
-                        .evaluatorBindings().stream()
+                        .enabledEvaluatorBindings().stream()
                         .map(selection -> new
                             PushEvaluatorProfileBindingResolver
                                 .RequestedBinding(
@@ -207,7 +209,7 @@ public class PushProfilePublicationLifecycleService {
                             "PROFILE_GLOBAL_BINDING_RESOLUTION_INVALID",
                             error
                         )
-                    ).flatMap(snapshot -> lifecycle.publish(
+                    ).flatMap(snapshot -> publicationCommands.publish(
                             new PublishProfileCommand(
                                 projectId,
                                 draftId,
@@ -306,7 +308,7 @@ public class PushProfilePublicationLifecycleService {
                         ));
                     }
                     var requestedBindings = draft.form()
-                        .evaluatorBindings().stream()
+                        .enabledEvaluatorBindings().stream()
                         .map(selection -> new
                             PushEvaluatorProfileBindingResolver
                                 .RequestedBinding(
@@ -374,14 +376,14 @@ public class PushProfilePublicationLifecycleService {
                                 clock.instant()
                             );
                         } catch (IllegalArgumentException
-                            | NullPointerException error) {
+                                 | NullPointerException error) {
                             return Mono.error(new PushQualityFailure(
                                 FailureKind.BAD_REQUEST,
                                 "PROFILE_EXACT_SUCCESSOR_REQUEST_INVALID",
                                 error
                             ));
                         }
-                        return lifecycle
+                        return publicationCommands
                             .publishExactSuccessorAndMakeDefault(command)
                             .onErrorMap(
                                 IllegalStateException.class,
@@ -473,7 +475,7 @@ public class PushProfilePublicationLifecycleService {
             null,
             idempotencyKey,
             "MAKE_PROFILE_DEFAULT",
-            lifecycle::makeDefault
+            publicationCommands::makeDefault
         ).flatMap(selected -> evaluatorDefaults.select(
                 projectId,
                 selected.profileId(),
@@ -496,8 +498,34 @@ public class PushProfilePublicationLifecycleService {
             retirementReason(reasonCode),
             idempotencyKey,
             "RETIRE_PROFILE",
-            lifecycle::retire
+            publicationCommands::retire
         );
+    }
+
+    @Transactional
+    public Mono<Void> removeFamily(
+        UUID projectId,
+        UUID profileFamilyId,
+        String idempotencyKey
+    ) {
+        Objects.requireNonNull(profileFamilyId, "profileFamilyId");
+        String keyHash = idempotencyHash(idempotencyKey);
+        String requestFingerprint = PushProfilePublicationCompiler.fingerprint(
+            "REMOVE_PROFILE_FAMILY",
+            projectId.toString(),
+            profileFamilyId.toString()
+        );
+        return authorize(projectId, PROFILE_EDIT)
+            .flatMap(identity -> publicationCommands.removeFamily(
+                new RemoveFamilyCommand(
+                    projectId,
+                    profileFamilyId,
+                    keyHash,
+                    requestFingerprint,
+                    actor(identity),
+                    clock.instant()
+                )
+            ));
     }
 
     private Mono<ProfileVersion> versionCommand(
@@ -526,7 +554,7 @@ public class PushProfilePublicationLifecycleService {
                 Integer.toString(version),
                 reasonCode == null ? "" : reasonCode
             );
-        return authorize(projectId, PUSH_QUALITY_PROFILE_PUBLISH)
+        return authorize(projectId, PROFILE_PUBLISH)
             .flatMap(identity -> action.apply(new VersionCommand(
                 projectId,
                 profileFamilyId,
@@ -543,7 +571,7 @@ public class PushProfilePublicationLifecycleService {
             )));
     }
 
-    private Mono<RequestIdentity> authorize(
+    private Mono<PushActor> authorize(
         UUID projectId,
         String permission
     ) {
@@ -553,8 +581,8 @@ public class PushProfilePublicationLifecycleService {
                 .thenReturn(identity));
     }
 
-    private Mono<RequestIdentity> authorizePublish(UUID projectId) {
-        return authorize(projectId, PUSH_QUALITY_PROFILE_PUBLISH);
+    private Mono<PushActor> authorizePublish(UUID projectId) {
+        return authorize(projectId, PROFILE_PUBLISH);
     }
 
     private Mono<ProfileDraft> requireDraft(
@@ -638,13 +666,13 @@ public class PushProfilePublicationLifecycleService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null
-            && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null
+            && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         return "unknown";
     }

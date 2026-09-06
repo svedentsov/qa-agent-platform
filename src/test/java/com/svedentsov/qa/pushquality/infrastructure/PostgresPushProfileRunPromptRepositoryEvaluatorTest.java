@@ -3,7 +3,6 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application
         .PushEvaluatorProfilePublicationCompiler;
-import com.svedentsov.qa.pushquality.application.PushProfileRunPromptPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
@@ -70,9 +69,14 @@ class PostgresPushProfileRunPromptRepositoryEvaluatorTest {
                             project_id UUID NOT NULL,
                             config_fingerprint CHAR(64) NOT NULL,
                             started_at TIMESTAMPTZ NOT NULL,
-                            input_snapshot_json JSONB NOT NULL
+                            input_snapshot_json JSONB NOT NULL,
+                            evaluator_test_run_id UUID
                         )
                         """).fetch().rowsUpdated().block();
+        database.sql("""
+            CREATE TABLE push_evaluator_test_runs(id UUID PRIMARY KEY,project_id UUID NOT NULL,
+                execution_material JSONB,dependency_snapshot JSONB,request_fingerprint CHAR(64))
+            """).fetch().rowsUpdated().block();
         repository = new PostgresPushProfileRunPromptRepository(
                 database,
                 mapper
@@ -113,12 +117,14 @@ class PostgresPushProfileRunPromptRepositoryEvaluatorTest {
 
     @Test
     void resolvesV1PromptLineageWithoutAnyLegacyProfileTable() {
-        var selection = repository.find(
+        var source = repository.findSource(
                 PROJECT_ID,
                 RUN_ID,
                 SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
                 CONFIG_FINGERPRINT
         ).block();
+        assertThat(source).isNotNull();
+        var selection = source.publication();
 
         assertThat(selection).isNotNull();
         assertThat(selection.bindings().getFirst().taskType()).isEqualTo(
@@ -172,7 +178,8 @@ class PostgresPushProfileRunPromptRepositoryEvaluatorTest {
                 "ADVISORY",
                 NOW,
                 null,
-                publication
+                publication,
+                java.util.Map.of()
         );
     }
 }

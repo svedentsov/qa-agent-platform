@@ -5,29 +5,16 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunService;
-import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.ExactSingleEvaluatorLaunchRequest;
 import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.EvaluatorVersionSelection;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.ExactSingleEvaluatorLaunchRequest;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.Assignment;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.Batch;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.CreateBatch;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.CreateCorrection;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.FreezeFrame;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.BindScreeningRun;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.ScreeningSlot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.ScreeningSlotSpec;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.SelectSample;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.MaterializedItem;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.PublishRevision;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.PrimaryVote;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.SubmitVote;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.VoteResult;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualitySamplingService.Sample;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationPilotStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationRole;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -37,24 +24,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ADJUDICATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ANNOTATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.*;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public final class PushQualityAnnotationService {
@@ -157,8 +130,8 @@ public final class PushQualityAnnotationService {
         }
         return projects.requireProjectAccess(projectId)
             .flatMap(identity -> permissions.require(
-                    PUSH_QUALITY_EVALUATION_POLICY_MANAGE
-                ).thenReturn(identity))
+                PUSH_QUALITY_EVALUATION_POLICY_MANAGE
+            ).thenReturn(identity))
             .flatMap(identity -> pilots.find(projectId, pilotSnapshotId)
                 .switchIfEmpty(Mono.error(new PushQualityFailure(
                     NOT_FOUND, "ANNOTATION_PILOT_NOT_FOUND"
@@ -227,12 +200,13 @@ public final class PushQualityAnnotationService {
                         NOT_FOUND, "ANNOTATION_BATCH_NOT_FOUND"
                     ))),
                 annotations.loadFrame(projectId, sourceRunId).collectList()
+                    .flatMap(frame -> materializeFrameContent(projectId, frame))
             ).flatMap(parts -> {
                 Batch batch = parts.getT1();
                 List<PushQualityAnnotationPort.FrameUnit> frame = parts.getT2();
                 if (batch.status()
                     != com.svedentsov.qa.pushquality.evaluatorquality.domain
-                        .PushEvaluatorQualityContracts.AnnotationBatchStatus.DRAFT) {
+                    .PushEvaluatorQualityContracts.AnnotationBatchStatus.DRAFT) {
                     return Mono.error(new PushQualityFailure(
                         PRECONDITION_FAILED, "ANNOTATION_BATCH_NOT_DRAFT"
                     ));
@@ -251,66 +225,66 @@ public final class PushQualityAnnotationService {
                         "SCREENING_CANDIDATE_VERSION_NOT_FOUND"
                     )))
                     .flatMap(candidate -> resolveOptionalVersion(
-                            batch.evaluatorCode(), baselineVersionId
-                        ).flatMap(baseline -> {
-                Map<String, Object> frameSnapshot = Map.of(
-                    "version", "annotation-frame-v1",
-                    "sourceRunId", sourceRunId,
-                    "eligibleRows", frame.size(),
-                    "rowDigests", frame.stream().map(unit -> Map.of(
-                        "sourceRowId", unit.sourceRowId(),
-                        "inputHash", unit.frozenInputHash(),
-                        "stratum", unit.stratum(),
-                        "clusterId", unit.clusterId()
-                    )).toList()
-                );
-                String frameJson = canonicalizer.canonicalJson(frameSnapshot);
-                String frameHash = canonicalizer.sha256(frameSnapshot);
-                UUID screeningDatasetId = deterministicScreeningId(
-                    "dataset", batch.id()
-                );
-                UUID screeningRevisionId = deterministicScreeningId(
-                    "revision", batch.id()
-                );
-                String actor = actor(identity);
-                Instant now = Instant.now(clock);
-                List<ScreeningSlotSpec> slots = new java.util.ArrayList<>();
-                baseline.ifPresent(version -> slots.add(screeningSlot(
-                    batch, "BASELINE", version, screeningDatasetId,
-                    screeningRevisionId, frameHash
-                )));
-                slots.add(screeningSlot(
-                    batch, "CANDIDATE", candidate, screeningDatasetId,
-                    screeningRevisionId, frameHash
-                ));
-                String requestHash = canonicalizer.sha256(Map.of(
-                    "command", "ANNOTATION_SCREENING_FREEZE",
-                    "batchId", batchId,
-                    "frameHash", frameHash,
-                    "samplingSeed", deterministicSeed,
-                    "screeningSlots", slots
-                ));
-                return annotations.freezeAndReserveScreening(new FreezeFrame(
-                        projectId, batchId, batch.evaluatorCode(), sourceRunId,
-                        screeningDatasetId, screeningRevisionId,
-                        profilePublicationId, deterministicSeed,
-                        frameJson, frameHash, frame, slots, actor,
-                        keyHash(idempotencyKey), requestHash,
-                        correlationId == null ? UUID.randomUUID() : correlationId,
-                        now
-                    ))
-                    .flatMap(frozen -> launchScreeningRuns(
-                        projectId, batchId, now
-                    ))
-                    .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        CONFLICT,
-                        "ANNOTATION_FREEZE_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
-                    )))
-                    .onErrorMap(IllegalArgumentException.class, failure ->
-                        new PushQualityFailure(
-                            UNPROCESSABLE_ENTITY, failure.getMessage(), failure
+                        batch.evaluatorCode(), baselineVersionId
+                    ).flatMap(baseline -> {
+                        Map<String, Object> frameSnapshot = Map.of(
+                            "version", "annotation-frame-v1",
+                            "sourceRunId", sourceRunId,
+                            "eligibleRows", frame.size(),
+                            "rowDigests", frame.stream().map(unit -> Map.of(
+                                "sourceRowId", unit.sourceRowId(),
+                                "inputHash", unit.frozenInputHash(),
+                                "stratum", unit.stratum(),
+                                "clusterId", unit.clusterId()
+                            )).toList()
+                        );
+                        String frameJson = canonicalizer.canonicalJson(frameSnapshot);
+                        String frameHash = canonicalizer.sha256(frameSnapshot);
+                        UUID screeningDatasetId = deterministicScreeningId(
+                            "dataset", batch.id()
+                        );
+                        UUID screeningRevisionId = deterministicScreeningId(
+                            "revision", batch.id()
+                        );
+                        String actor = actor(identity);
+                        Instant now = Instant.now(clock);
+                        List<ScreeningSlotSpec> slots = new java.util.ArrayList<>();
+                        baseline.ifPresent(version -> slots.add(screeningSlot(
+                            batch, "BASELINE", version, screeningDatasetId,
+                            screeningRevisionId, frameHash
+                        )));
+                        slots.add(screeningSlot(
+                            batch, "CANDIDATE", candidate, screeningDatasetId,
+                            screeningRevisionId, frameHash
                         ));
-                        }));
+                        String requestHash = canonicalizer.sha256(Map.of(
+                            "command", "ANNOTATION_SCREENING_FREEZE",
+                            "batchId", batchId,
+                            "frameHash", frameHash,
+                            "samplingSeed", deterministicSeed,
+                            "screeningSlots", slots
+                        ));
+                        return annotations.freezeAndReserveScreening(new FreezeFrame(
+                                projectId, batchId, batch.evaluatorCode(), sourceRunId,
+                                screeningDatasetId, screeningRevisionId,
+                                profilePublicationId, deterministicSeed,
+                                frameJson, frameHash, frame, slots, actor,
+                                keyHash(idempotencyKey), requestHash,
+                                correlationId == null ? UUID.randomUUID() : correlationId,
+                                now
+                            ))
+                            .flatMap(frozen -> launchScreeningRuns(
+                                projectId, batchId, now
+                            ))
+                            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                                CONFLICT,
+                                "ANNOTATION_FREEZE_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
+                            )))
+                            .onErrorMap(IllegalArgumentException.class, failure ->
+                                new PushQualityFailure(
+                                    UNPROCESSABLE_ENTITY, failure.getMessage(), failure
+                                ));
+                    }));
             }));
     }
 
@@ -328,11 +302,11 @@ public final class PushQualityAnnotationService {
         return versionId == null
             ? Mono.just(Optional.empty())
             : comparisons.findVersion(evaluatorCode, versionId)
-                .map(Optional::of)
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                    UNPROCESSABLE_ENTITY,
-                    "SCREENING_BASELINE_VERSION_NOT_FOUND"
-                )));
+            .map(Optional::of)
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                UNPROCESSABLE_ENTITY,
+                "SCREENING_BASELINE_VERSION_NOT_FOUND"
+            )));
     }
 
     private ScreeningSlotSpec screeningSlot(
@@ -400,8 +374,8 @@ public final class PushQualityAnnotationService {
     ) {
         return projects.requireProjectAccess(projectId)
             .flatMap(identity -> permissions.require(
-                    PUSH_QUALITY_EVALUATION_POLICY_MANAGE
-                ).thenReturn(identity))
+                PUSH_QUALITY_EVALUATION_POLICY_MANAGE
+            ).thenReturn(identity))
             .flatMap(identity -> annotations.refreshScreening(
                     projectId, batchId, Instant.now(clock)
                 )
@@ -420,11 +394,11 @@ public final class PushQualityAnnotationService {
                         }
                         if (batch.status()
                             != com.svedentsov.qa.pushquality.evaluatorquality.domain
-                                .PushEvaluatorQualityContracts
-                                .AnnotationBatchStatus.SCREENING
+                            .PushEvaluatorQualityContracts
+                            .AnnotationBatchStatus.SCREENING
                             || slots.isEmpty()
                             || slots.stream().anyMatch(slot ->
-                                !"COMPLETED".equals(slot.status()))) {
+                            !"COMPLETED".equals(slot.status()))) {
                             return Mono.just(batch);
                         }
                         return selectScreenedSample(
@@ -435,7 +409,7 @@ public final class PushQualityAnnotationService {
     }
 
     private Mono<Batch> selectScreenedSample(
-        RequestIdentity identity,
+        PushActor identity,
         Batch batch,
         List<ScreeningSlot> slots,
         String idempotencyKey,
@@ -528,8 +502,8 @@ public final class PushQualityAnnotationService {
         }
         return projects.requireProjectAccess(projectId)
             .flatMap(identity -> permissions.require(
-                    PUSH_QUALITY_EVALUATION_POLICY_MANAGE
-                ).thenReturn(identity))
+                PUSH_QUALITY_EVALUATION_POLICY_MANAGE
+            ).thenReturn(identity))
             .flatMap(identity -> Mono.zip(
                 annotations.find(projectId, sourceBatchId)
                     .switchIfEmpty(Mono.error(new PushQualityFailure(
@@ -609,11 +583,11 @@ public final class PushQualityAnnotationService {
                             )
                             .collectList()
                             .flatMap(primaryVotes -> validPrimaryVotes(primaryVotes)
-                                ? blind(assignment, token, primaryVotes)
-                                : Mono.error(new PushQualityFailure(
-                                    PRECONDITION_FAILED,
-                                    "ADJUDICATION_PRIMARY_VOTES_NOT_EXACT"
-                                )))
+                                                     ? blind(assignment, token, primaryVotes)
+                                                     : Mono.error(new PushQualityFailure(
+                                PRECONDITION_FAILED,
+                                "ADJUDICATION_PRIMARY_VOTES_NOT_EXACT"
+                            )))
                             : blind(assignment, token, List.of());
                     });
             });
@@ -685,57 +659,57 @@ public final class PushQualityAnnotationService {
     ) {
         return projects.requireProjectAccess(projectId)
             .flatMap(identity -> permissions.require(
-                    PUSH_QUALITY_EVALUATION_POLICY_MANAGE
-                ).thenReturn(identity))
+                PUSH_QUALITY_EVALUATION_POLICY_MANAGE
+            ).thenReturn(identity))
             .flatMap(identity -> annotations.find(projectId, batchId)
                 .switchIfEmpty(Mono.error(new PushQualityFailure(
                     NOT_FOUND, "ANNOTATION_BATCH_NOT_FOUND"
                 )))
                 .flatMap(batch -> annotations.publishableUnits(projectId, batchId)
-                .concatMap(unit -> artifacts.readContentRevision(
-                        projectId, unit.sourceRunId(), unit.encryptedArtifactLocator()
-                    )
-                    .map(content -> new MaterializedItem(
-                        unit.unitId(), "Production row " + unit.ordinal(),
-                        content.title(), content.description(), unit.label()
-                    )))
-                .collectList()
-                .flatMap(items -> {
-                    if (items.isEmpty()) {
-                        return Mono.error(new PushQualityFailure(
-                            UNPROCESSABLE_ENTITY,
-                            "ANNOTATION_BATCH_NOT_READY_TO_PUBLISH"
+                    .concatMap(unit -> artifacts.readContentRevision(
+                            projectId, unit.sourceRunId(), unit.artifactLocator()
+                        )
+                        .map(content -> new MaterializedItem(
+                            unit.unitId(), "Production row " + unit.ordinal(),
+                            content.title(), content.description(), unit.label()
+                        )))
+                    .collectList()
+                    .flatMap(items -> {
+                        if (items.isEmpty()) {
+                            return Mono.error(new PushQualityFailure(
+                                UNPROCESSABLE_ENTITY,
+                                "ANNOTATION_BATCH_NOT_READY_TO_PUBLISH"
+                            ));
+                        }
+                        String actor = actor(identity);
+                        UUID datasetId = batch.correctionOfDatasetId() == null
+                            ? UUID.randomUUID() : batch.correctionOfDatasetId();
+                        UUID revisionId = UUID.randomUUID();
+                        String contentHash = canonicalizer.sha256(Map.of(
+                            "version", "production-monitoring-revision-v1",
+                            "batchId", batchId,
+                            "correctionOfRevisionId",
+                            batch.correctionOfRevisionId() == null
+                                ? "NONE" : batch.correctionOfRevisionId(),
+                            "items", items
                         ));
-                    }
-                    String actor = actor(identity);
-                    UUID datasetId = batch.correctionOfDatasetId() == null
-                        ? UUID.randomUUID() : batch.correctionOfDatasetId();
-                    UUID revisionId = UUID.randomUUID();
-                    String contentHash = canonicalizer.sha256(Map.of(
-                        "version", "production-monitoring-revision-v1",
-                        "batchId", batchId,
-                        "correctionOfRevisionId",
-                        batch.correctionOfRevisionId() == null
-                            ? "NONE" : batch.correctionOfRevisionId(),
-                        "items", items
-                    ));
-                    String requestHash = canonicalizer.sha256(Map.of(
-                        "command", "ANNOTATION_BATCH_PUBLISH",
-                        "batchId", batchId,
-                        "contentHash", contentHash
-                    ));
-                    return annotations.publish(new PublishRevision(
-                            projectId, batchId, datasetId, revisionId, items,
-                            contentHash, actor, keyHash(idempotencyKey),
-                            requestHash,
-                            correlationId == null ? UUID.randomUUID() : correlationId,
-                            Instant.now(clock)
-                        ))
-                        .switchIfEmpty(Mono.error(new PushQualityFailure(
-                            CONFLICT,
-                            "ANNOTATION_PUBLISH_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
-                        )));
-                })));
+                        String requestHash = canonicalizer.sha256(Map.of(
+                            "command", "ANNOTATION_BATCH_PUBLISH",
+                            "batchId", batchId,
+                            "contentHash", contentHash
+                        ));
+                        return annotations.publish(new PublishRevision(
+                                projectId, batchId, datasetId, revisionId, items,
+                                contentHash, actor, keyHash(idempotencyKey),
+                                requestHash,
+                                correlationId == null ? UUID.randomUUID() : correlationId,
+                                Instant.now(clock)
+                            ))
+                            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                                CONFLICT,
+                                "ANNOTATION_PUBLISH_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
+                            )));
+                    })));
     }
 
     private Mono<BlindAssignment> blind(
@@ -760,24 +734,6 @@ public final class PushQualityAnnotationService {
     private Mono<NormalizedContent> readAssignmentContent(
         Assignment assignment
     ) {
-        boolean golden = assignment.goldenProgramId() != null
-            || assignment.goldenSourceItemId() != null;
-        if (golden) {
-            if (assignment.goldenProgramId() == null
-                || assignment.goldenSourceItemId() == null
-                || assignment.sourceRunId() != null
-                || assignment.sourceRowId() != null) {
-                return Mono.error(new PushQualityFailure(
-                    PRECONDITION_FAILED,
-                    "ANNOTATION_ASSIGNMENT_LINEAGE_INVALID"
-                ));
-            }
-            return artifacts.readGoldenSource(
-                assignment.projectId(), assignment.goldenProgramId(),
-                assignment.goldenSourceItemId(),
-                assignment.encryptedArtifactLocator()
-            );
-        }
         if (assignment.sourceRunId() == null
             || assignment.sourceRowId() == null) {
             return Mono.error(new PushQualityFailure(
@@ -787,8 +743,24 @@ public final class PushQualityAnnotationService {
         }
         return artifacts.readContentRevision(
             assignment.projectId(), assignment.sourceRunId(),
-            assignment.encryptedArtifactLocator()
+            assignment.artifactLocator()
         );
+    }
+
+    private Mono<List<PushQualityAnnotationPort.FrameUnit>> materializeFrameContent(
+        UUID projectId,
+        List<PushQualityAnnotationPort.FrameUnit> frame
+    ) {
+        return Flux.fromIterable(frame)
+            .concatMap(unit -> artifacts.readContentRevision(
+                    projectId, unit.sourceRunId(), unit.artifactLocator()
+                )
+                .switchIfEmpty(Mono.error(new PushQualityFailure(
+                    UNPROCESSABLE_ENTITY,
+                    "ANNOTATION_SAMPLING_FRAME_CONTENT_UNAVAILABLE"
+                )))
+                .map(unit::withContent))
+            .collectList();
     }
 
     private static boolean validPrimaryVotes(List<PrimaryVote> votes) {
@@ -800,9 +772,9 @@ public final class PushQualityAnnotationService {
         return roles.equals(Set.of(AnnotationRole.REVIEWER_A, AnnotationRole.REVIEWER_B))
             && labels.size() == 2
             && votes.stream().allMatch(vote -> vote.label() != null
-                && !vote.label().isBlank()
-                && vote.rationale() != null && !vote.rationale().isBlank()
-                && vote.submittedAt() != null);
+            && !vote.label().isBlank()
+            && vote.rationale() != null && !vote.rationale().isBlank()
+            && vote.submittedAt() != null);
     }
 
     private static String preview(NormalizedContent content) {
@@ -844,7 +816,7 @@ public final class PushQualityAnnotationService {
         return code;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
@@ -852,7 +824,7 @@ public final class PushQualityAnnotationService {
             );
         }
         String actor = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (actor == null || actor.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,

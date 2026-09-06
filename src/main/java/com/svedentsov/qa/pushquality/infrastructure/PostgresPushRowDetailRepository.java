@@ -134,8 +134,8 @@ public class PostgresPushRowDetailRepository
                        '/normalized/',
                        evaluation.origin_row_id
                    )
-                   ELSE content.encrypted_artifact_locator
-               END AS encrypted_artifact_locator,
+                   ELSE content.artifact_locator
+               END AS artifact_locator,
                CASE
                    WHEN evaluation.contributes_to_batch_verdict
                      AND (
@@ -943,7 +943,7 @@ public class PostgresPushRowDetailRepository
         UUID runId = row.get("run_id", UUID.class);
         ArtifactCoordinate artifact = artifactCoordinate(
             projectId,
-            row.get("encrypted_artifact_locator", String.class)
+            row.get("artifact_locator", String.class)
         );
         return new Core(
             runId,

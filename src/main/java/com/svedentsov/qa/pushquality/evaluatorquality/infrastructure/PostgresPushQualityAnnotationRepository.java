@@ -1,5 +1,6 @@
 package com.svedentsov.qa.pushquality.evaluatorquality.infrastructure;
 
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationBatchStatus;
@@ -31,7 +32,6 @@ public class PostgresPushQualityAnnotationRepository
     private static final String BATCH_COLUMNS = """
         batch.id, batch.project_id, batch.evaluator_code,
         batch.policy_version_id, batch.pilot_snapshot_id,
-        batch.golden_program_id,
         batch.status, batch.target_size,
         COALESCE(stats.selected_size, batch.selected_size) AS selected_size,
         COALESCE(stats.adjudicated_size, batch.adjudicated_size)
@@ -83,8 +83,9 @@ public class PostgresPushQualityAnnotationRepository
                              )::INTEGER AS disagreement_count
                         FROM push_quality_annotation_units unit
                        WHERE unit.batch_id = batch.id
-                  ) stats ON TRUE
+                 ) stats ON TRUE
                  WHERE batch.project_id = :projectId
+                   AND batch.golden_program_id IS NULL
                  ORDER BY batch.updated_at DESC, batch.id
                 """.formatted(BATCH_COLUMNS))
             .bind("projectId", projectId)
@@ -219,13 +220,13 @@ public class PostgresPushQualityAnnotationRepository
                            || COALESCE(row.effective_verdict, 'UNKNOWN') AS stratum,
                        row.origin_row_id::TEXT AS sampling_unit_id,
                        COALESCE(row.cluster_id, row.id)::TEXT AS cluster_id,
-                       content.encrypted_artifact_locator
+                       content.artifact_locator
                   FROM push_evaluation_runs run
                   JOIN push_evaluation_rows row
                     ON row.run_id = run.id
                    AND row.project_id = run.project_id
                   JOIN LATERAL (
-                      SELECT revision.encrypted_artifact_locator
+                      SELECT revision.artifact_locator
                         FROM push_content_revisions revision
                        WHERE revision.project_id = row.project_id
                          AND revision.origin_row_id = row.origin_row_id
@@ -253,7 +254,7 @@ public class PostgresPushQualityAnnotationRepository
                 required(row, "stratum", String.class),
                 required(row, "sampling_unit_id", String.class),
                 required(row, "cluster_id", String.class),
-                required(row, "encrypted_artifact_locator", String.class)
+                required(row, "artifact_locator", String.class)
             ))
             .all();
     }
@@ -354,6 +355,9 @@ public class PostgresPushQualityAnnotationRepository
         UUID itemId = deterministicScreeningItemId(
             command.batchId(), unit.sourceRowId()
         );
+        NormalizedContent content = Objects.requireNonNull(
+            unit.content(), "Screening source content"
+        );
         return database.sql("""
                 INSERT INTO push_quality_dataset_items (
                     id, project_id, dataset_id, item_name,
@@ -363,8 +367,7 @@ public class PostgresPushQualityAnnotationRepository
                     created_by, created_at, updated_by, updated_at
                 ) VALUES (
                     :id, :projectId, :datasetId, :itemName,
-                    '[SCREENING_CONTENT_REDACTED]',
-                    '[SCREENING_CONTENT_REDACTED]', 'und', 'PUSH', 'SCREENING',
+                    :title, :body, 'und', 'PUSH', 'SCREENING',
                     :sourceRowId, 'REVIEW', :expectations,
                     'ADJUDICATED', 'ACTIVE', 1,
                     :actorId, :now, :actorId, :now
@@ -374,6 +377,8 @@ public class PostgresPushQualityAnnotationRepository
             .bind("projectId", command.projectId())
             .bind("datasetId", command.screeningDatasetId())
             .bind("itemName", "Screening row " + ordinal)
+            .bind("title", content.title())
+            .bind("body", content.description())
             .bind("sourceRowId", unit.sourceRowId().toString())
             .bind("expectations", Json.of(write(screeningExpectations(
                 command.evaluatorCode()
@@ -441,16 +446,23 @@ public class PostgresPushQualityAnnotationRepository
     }
 
     private static Map<String, Object> screeningInput(FrameUnit unit) {
-        return Map.of(
-            "title", "[SCREENING_CONTENT_REDACTED]",
-            "body", "[SCREENING_CONTENT_REDACTED]",
-            "locale", "und",
-            "platform", "PUSH",
-            "campaignType", "SCREENING",
-            "id", unit.sourceRowId().toString(),
-            "sourceRunId", unit.sourceRunId(),
-            "encryptedArtifactLocator", unit.encryptedArtifactLocator()
+        NormalizedContent content = Objects.requireNonNull(
+            unit.content(), "Screening source content"
         );
+        Map<String, Object> input = new java.util.LinkedHashMap<>();
+        input.put("title", content.title());
+        input.put("body", content.description());
+        input.put("locale", "und");
+        input.put("platform", "PUSH");
+        input.put("campaignType", "SCREENING");
+        input.put("id", unit.sourceRowId().toString());
+        if (content.hasInsight()) {
+            input.put("insightTitle", content.insightTitle());
+            input.put("insightDescription", content.insightDescription());
+        }
+        input.put("sourceRunId", unit.sourceRunId());
+        input.put("artifactLocator", unit.artifactLocator());
+        return Map.copyOf(input);
     }
 
     private static Map<String, Object> screeningExpectations(
@@ -501,7 +513,7 @@ public class PostgresPushQualityAnnotationRepository
                     source_run_id, source_row_id, source_row_number,
                     origin_row_id, ordinal, frozen_input_hash, base_stratum,
                     sampling_unit_id, cluster_id,
-                    encrypted_artifact_locator, created_at
+                    artifact_locator, created_at
                 ) VALUES (
                     :id, :batchId, :projectId, :evaluatorCode,
                     :sourceRunId, :sourceRowId, :sourceRowNumber,
@@ -520,7 +532,7 @@ public class PostgresPushQualityAnnotationRepository
             .bind("baseStratum", unit.stratum())
             .bind("samplingUnitId", unit.samplingUnitId())
             .bind("clusterId", unit.clusterId())
-            .bind("artifactLocator", unit.encryptedArtifactLocator())
+            .bind("artifactLocator", unit.artifactLocator())
             .bind("now", at(command.now())).fetch().rowsUpdated().then();
     }
 
@@ -785,7 +797,7 @@ public class PostgresPushQualityAnnotationRepository
                            'MISSING'
                        ) AS stratum,
                        frame.sampling_unit_id, frame.cluster_id,
-                       frame.encrypted_artifact_locator
+                       frame.artifact_locator
                   FROM push_quality_annotation_frame_units frame
                   JOIN push_quality_annotation_screening_slots candidate_slot
                     ON candidate_slot.batch_id = frame.batch_id
@@ -831,7 +843,7 @@ public class PostgresPushQualityAnnotationRepository
                 required(row, "stratum", String.class),
                 required(row, "sampling_unit_id", String.class),
                 required(row, "cluster_id", String.class),
-                required(row, "encrypted_artifact_locator", String.class)
+                required(row, "artifact_locator", String.class)
             )).all();
     }
 
@@ -1042,9 +1054,10 @@ public class PostgresPushQualityAnnotationRepository
                              )::INTEGER AS disagreement_count
                         FROM push_quality_annotation_units unit
                        WHERE unit.batch_id = batch.id
-                  ) stats ON TRUE
+                 ) stats ON TRUE
                  WHERE batch.project_id = :projectId
                    AND batch.id = :batchId
+                   AND batch.golden_program_id IS NULL
                 """ + suffix).formatted(BATCH_COLUMNS))
             .bind("projectId", projectId)
             .bind("batchId", batchId)
@@ -1059,7 +1072,6 @@ public class PostgresPushQualityAnnotationRepository
             required(row, "evaluator_code", String.class),
             required(row, "policy_version_id", UUID.class),
             row.get("pilot_snapshot_id", UUID.class),
-            row.get("golden_program_id", UUID.class),
             AnnotationBatchStatus.valueOf(required(row, "status", String.class)),
             row.get("target_size", Integer.class),
             required(row, "selected_size", Integer.class),
@@ -1394,33 +1406,7 @@ public class PostgresPushQualityAnnotationRepository
                    AND adjudicator.status IN ('CLAIMED', 'SUBMITTED')
                   WHERE unit.project_id = :projectId
                     AND unit.batch_id = :batchId
-                    AND (
-                        batch.source_type <> 'GOLDEN_HELD_OUT'
-                        OR EXISTS (
-                            SELECT 1
-                              FROM push_quality_golden_programs program
-                              JOIN push_quality_golden_program_participants
-                                   participant
-                                ON participant.program_id = program.id
-                               AND participant.project_id = program.project_id
-                               AND participant.participant_user_id::TEXT = :actorId
-                               AND participant.participant_role = %s
-                               AND participant.revoked_at IS NULL
-                              JOIN project_memberships membership
-                                ON membership.id = participant.membership_id
-                               AND membership.project_id = participant.project_id
-                               AND membership.user_id =
-                                   participant.participant_user_id
-                               AND membership.revoked_at IS NULL
-                             WHERE program.id = batch.golden_program_id
-                               AND program.project_id = batch.project_id
-                               AND program.status = 'LABELING'
-                               AND push_quality_golden_role_allowed_v758(
-                                   participant.participant_user_id,
-                                   participant.participant_role
-                               )
-                        )
-                    )
+                    AND batch.golden_program_id IS NULL
                     AND NOT EXISTS (
                        SELECT 1
                          FROM push_quality_annotation_assignments own
@@ -1465,7 +1451,7 @@ public class PostgresPushQualityAnnotationRepository
             SELECT candidate.unit_id, inserted.id
               FROM candidate
               LEFT JOIN inserted ON TRUE
-            """.formatted(role, role, eligibility);
+            """.formatted(role, eligibility);
         UUID id = UUID.randomUUID();
         return database.sql(sql)
             .bind("projectId", command.projectId())
@@ -1495,9 +1481,8 @@ public class PostgresPushQualityAnnotationRepository
                        assignment.evaluator_code, assignment.assignment_role,
                        assignment.aggregate_revision, assignment.actor_id,
                        unit.source_run_id, unit.source_row_id,
-                       unit.golden_program_id, unit.golden_source_item_id,
                        unit.ordinal,
-                       content.encrypted_artifact_locator,
+                       content.artifact_locator,
                        assignment.lease_expires_at,
                        (
                            SELECT count(*)::INTEGER
@@ -1517,29 +1502,20 @@ public class PostgresPushQualityAnnotationRepository
                    AND unit.batch_id = assignment.batch_id
                    AND unit.project_id = assignment.project_id
                   JOIN LATERAL (
-                      (
-                          SELECT revision.encrypted_artifact_locator
-                            FROM push_evaluation_rows source_row
-                            JOIN push_content_revisions revision
-                              ON revision.project_id = source_row.project_id
-                             AND revision.origin_row_id = source_row.origin_row_id
-                             AND revision.content_hash = source_row.content_hash
-                           WHERE unit.golden_source_item_id IS NULL
-                             AND source_row.id = unit.source_row_id
-                             AND source_row.run_id = unit.source_run_id
-                             AND source_row.project_id = unit.project_id
-                             AND revision.content_visibility = 'AVAILABLE'
-                           ORDER BY revision.created_at DESC, revision.id DESC
-                           LIMIT 1
-                      )
-                      UNION ALL
-                      SELECT source.encrypted_artifact_locator
-                        FROM push_quality_golden_source_items source
-                       WHERE unit.source_run_id IS NULL
-                         AND source.id = unit.golden_source_item_id
-                         AND source.program_id = unit.golden_program_id
-                         AND source.project_id = unit.project_id
-                         AND source.eligibility_status = 'ELIGIBLE'
+                      SELECT revision.artifact_locator
+                        FROM push_evaluation_rows source_row
+                        JOIN push_content_revisions revision
+                          ON revision.project_id = source_row.project_id
+                         AND revision.origin_row_id = source_row.origin_row_id
+                         AND revision.content_hash = source_row.content_hash
+                       WHERE unit.golden_program_id IS NULL
+                         AND unit.golden_source_item_id IS NULL
+                         AND source_row.id = unit.source_row_id
+                         AND source_row.run_id = unit.source_run_id
+                         AND source_row.project_id = unit.project_id
+                         AND revision.content_visibility = 'AVAILABLE'
+                       ORDER BY revision.created_at DESC, revision.id DESC
+                       LIMIT 1
                   ) content ON TRUE
                 """ + suffix);
     }
@@ -1562,10 +1538,8 @@ public class PostgresPushQualityAnnotationRepository
             required(row, "actor_id", String.class),
             row.get("source_run_id", UUID.class),
             row.get("source_row_id", UUID.class),
-            row.get("golden_program_id", UUID.class),
-            row.get("golden_source_item_id", UUID.class),
             required(row, "ordinal", Integer.class),
-            required(row, "encrypted_artifact_locator", String.class),
+            required(row, "artifact_locator", String.class),
             instant(row, "lease_expires_at"),
             required(row, "completed_by_actor", Integer.class),
             required(row, "total_in_batch", Integer.class)
@@ -1645,44 +1619,12 @@ public class PostgresPushQualityAnnotationRepository
                    AND assignment.aggregate_revision = :expectedRevision
                     AND assignment.lease_token_hash = :leaseTokenHash
                     AND assignment.lease_expires_at > :now
-                    AND (
-                        EXISTS (
-                            SELECT 1
-                              FROM push_quality_annotation_batches batch
-                             WHERE batch.id = assignment.batch_id
-                               AND batch.project_id = assignment.project_id
-                               AND batch.source_type <> 'GOLDEN_HELD_OUT'
-                        )
-                        OR EXISTS (
-                            SELECT 1
-                              FROM push_quality_annotation_batches batch
-                              JOIN push_quality_golden_programs program
-                                ON program.id = batch.golden_program_id
-                               AND program.project_id = batch.project_id
-                               AND program.status = 'LABELING'
-                              JOIN push_quality_golden_program_participants
-                                   participant
-                                ON participant.program_id = program.id
-                               AND participant.project_id = program.project_id
-                               AND participant.participant_user_id::TEXT =
-                                   assignment.actor_id
-                               AND participant.participant_role =
-                                   assignment.assignment_role
-                               AND participant.revoked_at IS NULL
-                              JOIN project_memberships membership
-                                ON membership.id = participant.membership_id
-                               AND membership.project_id = participant.project_id
-                               AND membership.user_id =
-                                   participant.participant_user_id
-                               AND membership.revoked_at IS NULL
-                             WHERE batch.id = assignment.batch_id
-                               AND batch.project_id = assignment.project_id
-                               AND batch.source_type = 'GOLDEN_HELD_OUT'
-                               AND push_quality_golden_role_allowed_v758(
-                                   participant.participant_user_id,
-                                   participant.participant_role
-                               )
-                        )
+                    AND EXISTS (
+                        SELECT 1
+                          FROM push_quality_annotation_batches batch
+                         WHERE batch.id = assignment.batch_id
+                           AND batch.project_id = assignment.project_id
+                           AND batch.golden_program_id IS NULL
                     )
                     AND (:adjudication = FALSE
                         AND assignment.assignment_role IN ('REVIEWER_A','REVIEWER_B')
@@ -1946,7 +1888,7 @@ public class PostgresPushQualityAnnotationRepository
         return database.sql("""
                 SELECT unit.id AS unit_id, unit.source_run_id,
                        unit.source_row_id, unit.ordinal,
-                       content.encrypted_artifact_locator,
+                       content.artifact_locator,
                        COALESCE(adjudicator.label, reviewer_a.label) AS label
                   FROM push_quality_annotation_units unit
                   JOIN push_quality_annotation_batches batch
@@ -1977,7 +1919,7 @@ public class PostgresPushQualityAnnotationRepository
                        LIMIT 1
                   ) reviewer_b ON TRUE
                   JOIN LATERAL (
-                      SELECT revision.encrypted_artifact_locator
+                      SELECT revision.artifact_locator
                         FROM push_evaluation_rows source_row
                         JOIN push_content_revisions revision
                           ON revision.project_id = source_row.project_id
@@ -2007,7 +1949,7 @@ public class PostgresPushQualityAnnotationRepository
                 required(row, "source_run_id", UUID.class),
                 required(row, "source_row_id", UUID.class),
                 required(row, "ordinal", Integer.class),
-                required(row, "encrypted_artifact_locator", String.class),
+                required(row, "artifact_locator", String.class),
                 required(row, "label", String.class)
             )).all();
     }

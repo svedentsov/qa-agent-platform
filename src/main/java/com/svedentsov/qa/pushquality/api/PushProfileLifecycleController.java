@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,6 +62,24 @@ public final class PushProfileLifecycleController {
         @RequestParam(defaultValue = "0") int offset
     ) {
         return service.families(projectId, limit, offset);
+    }
+
+    @Operation(operationId = "deletePushProfileV1Family")
+    @DeleteMapping(
+        value = "/push-evaluation-profile-families/{familyId}"
+    )
+    public Mono<ResponseEntity<Void>> deleteFamily(
+        @PathVariable UUID projectId,
+        @PathVariable UUID familyId,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey
+    ) {
+        return service.removeFamily(projectId, familyId, idempotencyKey)
+            .thenReturn(ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build());
     }
 
     @Operation(operationId = "listPushProfileV1Versions")

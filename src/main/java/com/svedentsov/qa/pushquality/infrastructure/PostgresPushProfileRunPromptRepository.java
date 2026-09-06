@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushProfileRunPromptPort;
+import com.svedentsov.qa.pushquality.application.PushRunPromptSource;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTestRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
@@ -35,45 +37,33 @@ public class PostgresPushProfileRunPromptRepository
         );
     }
 
-    @Override
-    public Mono<Publication> find(
-        UUID projectId,
-        UUID runId,
-        SemanticTaskType taskType,
-        String runConfigFingerprint
-    ) {
-        Objects.requireNonNull(projectId, "projectId");
-        Objects.requireNonNull(runId, "runId");
-        Objects.requireNonNull(taskType, "taskType");
-        if (runConfigFingerprint == null
-            || !runConfigFingerprint.matches("[0-9a-f]{64}")) {
-            return Mono.error(new IllegalArgumentException(
-                "Run config fingerprint is invalid"
-            ));
-        }
-        return findFromEvaluatorRuntime(
-            projectId,
-            runId,
-            taskType,
-            runConfigFingerprint
-        );
-    }
-
     /**
      * Reads evaluator prompt lineage solely from the immutable run snapshot. The
      * retired profile-table query is deliberately not evaluated for such runs,
      * so an accidental legacy reader remains detectable during testing.
      */
-    private Mono<Publication> findFromEvaluatorRuntime(
+    @Override
+    public Mono<PushRunPromptSource> findSource(
         UUID projectId,
         UUID runId,
         SemanticTaskType taskType,
         String runConfigFingerprint
     ) {
+        Objects.requireNonNull(projectId); Objects.requireNonNull(runId); Objects.requireNonNull(taskType);
+        if (runConfigFingerprint == null || !runConfigFingerprint.matches("[0-9a-f]{64}")) {
+            return Mono.error(new IllegalArgumentException("Run config fingerprint is invalid"));
+        }
         return database.sql("""
                 SELECT run.input_snapshot_json -> 'profileRuntime'
-                           AS profile_runtime
+                           AS profile_runtime,
+                       run.input_snapshot_json -> 'evaluatorTestRuntime' AS diagnostic_runtime,
+                       run.evaluator_test_run_id,
+                       diagnostic.execution_material AS diagnostic_material,
+                       diagnostic.dependency_snapshot AS diagnostic_dependencies,
+                       diagnostic.request_fingerprint AS diagnostic_request
                   FROM push_evaluation_runs run
+                  LEFT JOIN push_evaluator_test_runs diagnostic
+                    ON diagnostic.id=run.evaluator_test_run_id AND diagnostic.project_id=run.project_id
                  WHERE run.project_id = :projectId
                    AND run.id = :runId
                    AND run.config_fingerprint = :configFingerprint
@@ -82,10 +72,33 @@ public class PostgresPushProfileRunPromptRepository
             .bind("projectId", projectId)
             .bind("runId", runId)
             .bind("configFingerprint", runConfigFingerprint)
-            .map((row, metadata) -> selectionFromEvaluatorRuntime(
-                row.get("profile_runtime", Json.class),
-                taskType
-            ))
+            .map((row, metadata) -> {
+                UUID diagnosticId = row.get("evaluator_test_run_id", UUID.class);
+                Json profile = row.get("profile_runtime", Json.class);
+                Json runtime = row.get("diagnostic_runtime", Json.class);
+                if (diagnosticId == null) {
+                    if (runtime != null) throw new IllegalStateException("Ambiguous run prompt source");
+                    return new PushRunPromptSource(projectId, runId, runConfigFingerprint,
+                        selectionFromEvaluatorRuntime(profile, taskType), null);
+                }
+                if (!diagnosticId.equals(runId) || profile != null || runtime == null
+                    || taskType != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
+                    throw new IllegalStateException("Diagnostic run prompt source is invalid");
+                }
+                try {
+                    var snapshot = objectMapper.readValue(runtime.asString(), PushEvaluatorTestRuntimeSnapshot.class);
+                    snapshot.dependencies().requireMaterial(objectMapper.readValue(row.get("diagnostic_material", Json.class).asString(),
+                        com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionMaterial.class));
+                    if (!snapshot.requestFingerprint().equals(row.get("diagnostic_request", String.class))
+                        || !snapshot.dependencies().equals(objectMapper.readValue(row.get("diagnostic_dependencies", Json.class).asString(),
+                            com.svedentsov.qa.pushquality.application.PushEvaluatorTestDependencies.class))) {
+                        throw new IllegalStateException("Diagnostic run prompt lineage changed");
+                    }
+                    return new PushRunPromptSource(projectId, runId, runConfigFingerprint, null, snapshot);
+                } catch (Exception invalid) {
+                    throw new IllegalStateException("Diagnostic run prompt lineage is invalid");
+                }
+            })
             .one();
     }
 
@@ -131,8 +144,7 @@ public class PostgresPushProfileRunPromptRepository
             throw error;
         } catch (Exception error) {
             throw new IllegalStateException(
-                "evaluator run prompt lineage is invalid",
-                error
+                "evaluator run prompt lineage is invalid"
             );
         }
     }

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.application.scoring.PushNumericRowScoreCalculator;
+
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorExecutionService.EvaluationResult;
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.Selection;
 import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorExecutionContext.EvaluationCommand;
@@ -37,17 +39,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
 /**
  * Executes the exact evaluator versions frozen in a published profile.
  *
- * <p>The publication is the only allowlist and prompt source. Every selected
- * evaluator is sent to the model in its own call; the execution service uses
- * {@code concatMap}, therefore calls are strictly sequential. The retired
- * fixed semantic bundle, hidden profile context,
- * retired fixed-stage post-processing is not part of this workflow.</p>
+ * <p>The publication is the only allowlist and prompt source for normal
+ * semantic evaluation. Every selected evaluator is sent to the model in its
+ * own call; the execution service uses {@code concatMap}, therefore calls are
+ * strictly sequential. Profile-only rescores use the separate persisted-result
+ * reuse path and do not dispatch evaluators. The retired fixed semantic bundle,
+ * hidden profile context, and retired fixed-stage post-processing are not part
+ * of this workflow.</p>
  */
 @Component
 public final class PushRowSemanticWorkflowFacade {
@@ -66,6 +71,8 @@ public final class PushRowSemanticWorkflowFacade {
     public static final String PINNED_CONFIG_UNAVAILABLE = "PINNED_EVALUATOR_PUBLICATION_UNAVAILABLE";
     public static final String EVALUATOR_EXECUTION_INCOMPLETE =
         "EVALUATOR_EXECUTION_INCOMPLETE";
+    public static final String EVALUATOR_RESULT_REUSE_INCOMPLETE =
+        "EVALUATOR_RESULT_REUSE_INCOMPLETE";
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
     private static final String UNAVAILABLE_PROMPT_VERSION =
@@ -213,6 +220,16 @@ public final class PushRowSemanticWorkflowFacade {
                         command.item(),
                         resolvedReferences
                     );
+                    if (usesObservedEvaluatorInference(profile)) {
+                        return execute(
+                            job,
+                            profile,
+                            command,
+                            selection,
+                            requiredBudget,
+                            authority
+                        );
+                    }
                     return Mono.defer(capabilities::probe)
                         .flatMap(decision -> evaluate(
                             job,
@@ -255,6 +272,24 @@ public final class PushRowSemanticWorkflowFacade {
                 failure
             ));
         }
+        return execute(
+            job,
+            profile,
+            command,
+            selection,
+            budget,
+            authority
+        );
+    }
+
+    private Mono<SemanticCompletion> execute(
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile,
+        EvaluationCommand command,
+        Selection selection,
+        PushSemanticPlanningBudget budget,
+        SemanticAuthority authority
+    ) {
         return evaluatorExecution.evaluate(
                 command,
                 selection,
@@ -267,6 +302,130 @@ public final class PushRowSemanticWorkflowFacade {
                 selection,
                 execution
             ));
+    }
+
+    /**
+     * A v2 profile was admitted only after every selected model had been
+     * inspected and its exact prompt-free runtime observation was frozen.
+     * Re-probing the legacy globally pinned model here would validate a model
+     * that this evaluator call does not use and could incorrectly block a
+     * valid project/evaluator override. Dispatch and transport guards still
+     * verify each frozen manifest; provider disappearance remains fail-closed.
+     */
+    static boolean usesObservedEvaluatorInference(
+        ProfileRuntimeSnapshot profile
+    ) {
+        if (profile == null
+            || !"push-profile-run-lineage-v2".equals(profile.schemaVersion())
+            || profile.evaluatorPublication() == null
+            || profile.evaluatorInferenceManifests() == null) {
+            return false;
+        }
+        var expected = profile.evaluatorPublication().bindings().stream()
+            .filter(binding -> binding.executionConfiguration().mechanism()
+                == com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorPromptContracts.ExecutionMechanism.LLM)
+            .map(binding -> "evaluator-version:"
+                + binding.evaluatorVersionId() + ":"
+                + binding.evaluatorVersion())
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        var manifests = profile.evaluatorInferenceManifests();
+        return manifests.keySet().equals(expected)
+            && manifests.values().stream().allMatch(manifest ->
+                PushSemanticResolvedInferenceManifest.OBSERVED_VERSION.equals(
+                    manifest.manifestVersion()
+                ) && manifest.runtimeObservation() != null
+            );
+    }
+
+    /**
+     * Recalculates the target profile from the source run's safe evaluator
+     * projections. This method never probes a provider and never delegates to
+     * the execution service; a result absent from the source snapshot remains
+     * explicitly unavailable.
+     */
+    public Mono<SemanticCompletion> reuse(
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence,
+        List<EvaluatorResultEnvelope> savedResults
+    ) {
+        PushSemanticEvaluationRequest job = Objects.requireNonNull(
+            request,
+            "request"
+        );
+        NormalizedContent requiredContent = Objects.requireNonNull(
+            content,
+            "content"
+        );
+        List<RuleFinding> findings = List.copyOf(Objects.requireNonNull(
+            deterministicFindings,
+            "deterministicFindings"
+        ));
+        List<ReferenceEvidence> references = List.copyOf(
+            Objects.requireNonNull(referenceEvidence, "referenceEvidence")
+        );
+        List<EvaluatorResultEnvelope> saved = List.copyOf(
+            Objects.requireNonNull(savedResults, "savedResults")
+        );
+        ProfileRuntimeSnapshot profile = job.profileRuntime();
+        if (!supportedPublication(job, profile)) {
+            return Mono.just(unavailable(
+                job,
+                profile,
+                null,
+                PINNED_CONFIG_UNAVAILABLE
+            ));
+        }
+        return Mono.defer(() -> {
+            EvaluationCommand command = command(
+                job,
+                requiredContent,
+                profile,
+                findings,
+                references
+            );
+            SemanticAuthority authority = authority(profile);
+            return referenceResolver.resolve(
+                    job.projectId(),
+                    profile.evaluatorPublication(),
+                    command.item()
+                )
+                .map(resolvedReferences -> {
+                    Selection selection = evaluatorSelector.select(
+                        profile.evaluatorPublication(),
+                        command.item(),
+                        resolvedReferences
+                    );
+                    List<EvaluatorResultEnvelope> results =
+                        PushEvaluatorResultEnvelopeProjector.projectReused(
+                            profile,
+                            selection,
+                            saved,
+                            authority.name()
+                        );
+                    var scoreSnapshot = numericScoreSnapshot(
+                        profile,
+                        results
+                    );
+                    if (scoreSnapshot != null) {
+                        results = PushNumericRowScoreCalculator
+                            .attachContributions(results, scoreSnapshot);
+                    }
+                    return reusedCompletion(
+                        job,
+                        profile,
+                        results,
+                        scoreSnapshot
+                    );
+                });
+        }).doOnError(error -> LOGGER.warn(
+            "Persisted evaluator result reuse failed for run {} and row evaluation {}",
+            job.sourceRunId(),
+            job.rowEvaluationId(),
+            error
+        ));
     }
 
     private EvaluationCommand command(
@@ -307,7 +466,9 @@ public final class PushRowSemanticWorkflowFacade {
             job.evaluationSubjectType(),
             job.evaluationSubjectId(),
             plan,
-            publication
+            publication,
+            null,
+            profile.evaluatorInferenceManifests()
         );
     }
 
@@ -381,7 +542,8 @@ public final class PushRowSemanticWorkflowFacade {
                 job.modelCapabilityProfileVersion(),
                 job.modelFingerprint(),
                 PushSemanticBatchSanitizer.VERSION,
-                REFERENCE_SNAPSHOT_VERSION
+                REFERENCE_SNAPSHOT_VERSION,
+                null
             )
         );
         return Map.copyOf(versions);
@@ -416,7 +578,7 @@ public final class PushRowSemanticWorkflowFacade {
             );
         var scoreSnapshot = numericScoreSnapshot(profile, results);
         if (scoreSnapshot != null) {
-            results = PushNumericScoreFormulaEngine.attachContributions(
+            results = PushNumericRowScoreCalculator.attachContributions(
                 results,
                 scoreSnapshot
             );
@@ -453,6 +615,41 @@ public final class PushRowSemanticWorkflowFacade {
         );
     }
 
+    private static SemanticCompletion reusedCompletion(
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile,
+        List<EvaluatorResultEnvelope> results,
+        com.svedentsov.qa.pushquality.domain.numeric
+            .PushScoreSnapshotContracts.RowScoreSnapshot scoreSnapshot
+    ) {
+        boolean incomplete = results.stream().anyMatch(result ->
+            result.status() == EvaluatorResultStatus.FAILED
+                || result.status() == EvaluatorResultStatus.UNAVAILABLE
+                || result.status() == EvaluatorResultStatus.ABSTAINED
+        );
+        boolean reviewRequired = incomplete || results.stream().anyMatch(
+            result -> "REVIEW".equals(result.outcomeCode())
+        );
+        EvaluatorPromptLineage lineage = evaluatorPrompt(
+            profile.evaluatorPublication()
+        );
+        return new SemanticCompletion(
+            incomplete ? SemanticState.PARTIAL : SemanticState.COMPLETED,
+            CacheStatus.REUSED,
+            null,
+            lineage.promptVersion(),
+            executionRubricVersion(),
+            job.modelCapabilityProfileVersion(),
+            job.modelFingerprint(),
+            incomplete ? EVALUATOR_RESULT_REUSE_INCOMPLETE : null,
+            0,
+            incomplete,
+            reviewRequired,
+            results,
+            scoreSnapshot
+        );
+    }
+
     private static SemanticCompletion unavailable(
         PushSemanticEvaluationRequest job,
         ProfileRuntimeSnapshot profile,
@@ -475,7 +672,7 @@ public final class PushRowSemanticWorkflowFacade {
             );
         var scoreSnapshot = numericScoreSnapshot(profile, results);
         if (scoreSnapshot != null) {
-            results = PushNumericScoreFormulaEngine.attachContributions(
+            results = PushNumericRowScoreCalculator.attachContributions(
                 results,
                 scoreSnapshot
             );
@@ -504,8 +701,8 @@ public final class PushRowSemanticWorkflowFacade {
         );
     }
 
-    private static com.svedentsov.qa.pushquality.domain
-        .PushNumericScoringContracts.RowScoreSnapshot numericScoreSnapshot(
+    private static com.svedentsov.qa.pushquality.domain.numeric
+        .PushScoreSnapshotContracts.RowScoreSnapshot numericScoreSnapshot(
         ProfileRuntimeSnapshot profile,
         List<EvaluatorResultEnvelope> results
     ) {
@@ -513,7 +710,7 @@ public final class PushRowSemanticWorkflowFacade {
             || profile.scorePolicy().scoreFormula() == null) {
             return null;
         }
-        return PushNumericScoreFormulaEngine.calculate(
+        return PushNumericRowScoreCalculator.calculate(
             profile.scorePolicy().scoreFormula(),
             results
         );
@@ -566,9 +763,13 @@ public final class PushRowSemanticWorkflowFacade {
             && publication.hasStandaloneRuntimeConfiguration()
             && publication.bindings().stream().allMatch(binding ->
             binding.taskType() == CONFIGURABLE_EVALUATOR_EXECUTE)
-            && PushSemanticOllamaCapabilityProbe.PROFILE_VERSION.equals(
-            job.modelCapabilityProfileVersion()
-        )
+            && (usesObservedEvaluatorInference(profile)
+                ? PushProfileSemanticVersionPins.PROFILE_VERSION.equals(
+                    job.modelCapabilityProfileVersion()
+                )
+                : PushSemanticOllamaCapabilityProbe.PROFILE_VERSION.equals(
+                    job.modelCapabilityProfileVersion()
+                ))
             && job.modelFingerprint() != null
             && job.modelFingerprint().matches(HASH_PATTERN);
     }

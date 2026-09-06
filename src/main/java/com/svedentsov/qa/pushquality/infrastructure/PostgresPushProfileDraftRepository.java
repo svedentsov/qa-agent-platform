@@ -40,6 +40,7 @@ public class PostgresPushProfileDraftRepository
         draft.id,
         draft.project_id,
         draft.profile_family_id,
+        draft.base_profile_id,
         draft.status,
         draft.revision,
         draft.form_json,
@@ -50,6 +51,22 @@ public class PostgresPushProfileDraftRepository
         draft.created_at,
         draft.updated_by,
         draft.updated_at
+        """;
+    private static final String DRAFT_READ_COLUMNS = DRAFT_COLUMNS + """
+        , base_profile.version AS base_profile_version
+        """;
+    private static final String DRAFT_READ_FROM = """
+        FROM push_evaluation_profile_drafts draft
+        JOIN push_evaluation_profile_families family
+          ON family.project_id = draft.project_id
+         AND family.id = draft.profile_family_id
+        LEFT JOIN push_evaluation_profile_version_bindings base_binding
+          ON base_binding.project_id = draft.project_id
+         AND base_binding.profile_id = draft.base_profile_id
+         AND base_binding.profile_family_id = draft.profile_family_id
+        LEFT JOIN push_evaluation_profiles base_profile
+          ON base_profile.project_id = base_binding.project_id
+         AND base_profile.id = base_binding.profile_id
         """;
 
     private final DatabaseClient database;
@@ -113,6 +130,10 @@ public class PostgresPushProfileDraftRepository
         )
             .then(findVersionDraftReplay(command))
             .switchIfEmpty(Mono.defer(() -> insertVersionDraft(command)
+                .switchIfEmpty(Mono.error(new PushQualityFailure(
+                    FailureKind.NOT_FOUND,
+                    "PROFILE_FAMILY_NOT_FOUND"
+                )))
                 .flatMap(draft -> insertEvent(
                     draft,
                     "DRAFT_CREATED",
@@ -145,17 +166,38 @@ public class PostgresPushProfileDraftRepository
     }
 
     @Override
+    public Mono<ProfileDraft> reopenAbandonedDraft(
+        ReopenAbandonedDraftCommand command
+    ) {
+        Mono<ProfileDraft> operation = advisoryLock(
+            command.idempotencyKeyHash()
+        )
+            .then(findReopenReplay(command))
+            .switchIfEmpty(Mono.defer(() -> executeReopen(command)));
+        return transactions.transactional(operation)
+            .onErrorResume(
+                DuplicateKeyException.class,
+                error -> findReopenReplay(command)
+                    .switchIfEmpty(Mono.error(new PushQualityFailure(
+                        FailureKind.CONFLICT,
+                        "PROFILE_ACTIVE_DRAFT_EXISTS"
+                    )))
+            );
+    }
+
+    @Override
     public Mono<ProfileDraft> findDraft(
         UUID projectId,
         UUID draftId
     ) {
         return database.sql("""
                 SELECT %s
-                  FROM push_evaluation_profile_drafts draft
+                %s
                  WHERE draft.project_id = :projectId
                    AND draft.id = :draftId
                    AND draft.form_schema_version = :schemaVersion
-                """.formatted(DRAFT_COLUMNS))
+                   AND family.removed_at IS NULL
+                """.formatted(DRAFT_READ_COLUMNS, DRAFT_READ_FROM))
             .bind("projectId", projectId)
             .bind("draftId", draftId)
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
@@ -279,14 +321,117 @@ public class PostgresPushProfileDraftRepository
             )
             .bind("actorId", command.actorId())
             .bind("occurredAt", timestamp(command.occurredAt()))
-            .map((row, metadata) -> draft(row))
-            .one();
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
     }
 
     private Mono<ProfileDraft> insertVersionDraft(
         CreateVersionDraftCommand command
     ) {
         return database.sql("""
+                INSERT INTO push_evaluation_profile_drafts (
+                    id, project_id, profile_family_id,
+                    base_profile_id, status, preset_code,
+                    form_schema_version, form_json, revision,
+                    validation_state, validation_issues_json,
+                    config_fingerprint, idempotency_key_hash,
+                    created_by, created_at, updated_by, updated_at
+                ) SELECT
+                    :id, :projectId, :familyId,
+                    :baseProfileId, 'DRAFT', :presetCode,
+                    :schemaVersion, :formJson, 1,
+                    'DIRTY', '[]'::jsonb,
+                    NULL, :idempotencyKeyHash,
+                    :actorId, :occurredAt, :actorId, :occurredAt
+                  FROM push_evaluation_profile_families family
+                 WHERE family.project_id = :projectId
+                   AND family.id = :familyId
+                   AND family.removed_at IS NULL
+                RETURNING %s
+                """.formatted(
+                DRAFT_COLUMNS.replace("draft.", "")
+            ))
+            .bind("id", command.draftId())
+            .bind("projectId", command.projectId())
+            .bind("familyId", command.profileFamilyId())
+            .bind("baseProfileId", command.baseProfileId())
+            .bind("presetCode", command.form().preset().name())
+            .bind("schemaVersion", FORM_SCHEMA_VERSION)
+            .bind("formJson", json(command.form()))
+            .bind(
+                "idempotencyKeyHash",
+                command.idempotencyKeyHash()
+            )
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", timestamp(command.occurredAt()))
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
+    }
+
+    private Mono<ProfileDraft> executeReopen(
+        ReopenAbandonedDraftCommand command
+    ) {
+        return findLatestAbandonedDraft(
+                command.projectId(),
+                command.profileFamilyId()
+            )
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.NOT_FOUND,
+                "PROFILE_ABANDONED_DRAFT_NOT_FOUND"
+            )))
+            .flatMap(source -> insertReopenedDraft(source, command)
+                .flatMap(after -> insertEvent(
+                    after,
+                    "DRAFT_CREATED",
+                    "PROFILE_ABANDONED_DRAFT_REOPENED",
+                    source.draft().configFingerprint(),
+                    null,
+                    command.requestFingerprint(),
+                    Map.of(
+                        "apiContract",
+                        "v1",
+                        "idempotencyKeyHash",
+                        command.idempotencyKeyHash(),
+                        "sourceDraftId",
+                        source.draft().id().toString()
+                    ),
+                    command.actorId(),
+                    command.occurredAt()
+                ).thenReturn(after)));
+    }
+
+    private Mono<ReopenSource> findLatestAbandonedDraft(
+        UUID projectId,
+        UUID profileFamilyId
+    ) {
+        return database.sql("""
+                SELECT %s
+                %s
+                 WHERE draft.project_id = :projectId
+                   AND draft.profile_family_id = :profileFamilyId
+                   AND draft.status = 'ABANDONED'
+                   AND draft.form_schema_version = :schemaVersion
+                   AND family.removed_at IS NULL
+                 ORDER BY draft.updated_at DESC, draft.id
+                 LIMIT 1
+                """.formatted(DRAFT_READ_COLUMNS, DRAFT_READ_FROM))
+            .bind("projectId", projectId)
+            .bind("profileFamilyId", profileFamilyId)
+            .bind("schemaVersion", FORM_SCHEMA_VERSION)
+            .map((row, metadata) -> {
+                ProfileDraft draft = draft(row);
+                return new ReopenSource(draft, draft.baseProfileId());
+            })
+            .one();
+    }
+
+    private Mono<ProfileDraft> insertReopenedDraft(
+        ReopenSource source,
+        ReopenAbandonedDraftCommand command
+    ) {
+        DatabaseClient.GenericExecuteSpec statement = database.sql("""
                 INSERT INTO push_evaluation_profile_drafts (
                     id, project_id, profile_family_id,
                     base_profile_id, status, preset_code,
@@ -309,18 +454,22 @@ public class PostgresPushProfileDraftRepository
             .bind("id", command.draftId())
             .bind("projectId", command.projectId())
             .bind("familyId", command.profileFamilyId())
-            .bind("baseProfileId", command.baseProfileId())
-            .bind("presetCode", command.form().preset().name())
+            .bind("presetCode", source.draft().form().preset().name())
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
-            .bind("formJson", json(command.form()))
-            .bind(
-                "idempotencyKeyHash",
-                command.idempotencyKeyHash()
-            )
+            .bind("formJson", json(source.draft().form().forNewDraft()))
+            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
             .bind("actorId", command.actorId())
-            .bind("occurredAt", timestamp(command.occurredAt()))
-            .map((row, metadata) -> draft(row))
-            .one();
+            .bind("occurredAt", timestamp(command.occurredAt()));
+        statement = bindNullable(
+            statement,
+            "baseProfileId",
+            source.baseProfileId(),
+            UUID.class
+        );
+        return statement
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
     }
 
     private Mono<ProfileDraft> findVersionDraftReplay(
@@ -375,6 +524,46 @@ public class PostgresPushProfileDraftRepository
             });
     }
 
+    private Mono<ProfileDraft> findReopenReplay(
+        ReopenAbandonedDraftCommand command
+    ) {
+        return database.sql("""
+                SELECT event.request_fingerprint,
+                       event.draft_id,
+                       event.profile_family_id
+                  FROM push_evaluation_profile_events event
+                 WHERE event.project_id = :projectId
+                   AND event.event_type = 'DRAFT_CREATED'
+                   AND event.reason_code
+                       = 'PROFILE_ABANDONED_DRAFT_REOPENED'
+                   AND event.metadata_json
+                           ->> 'idempotencyKeyHash' = :keyHash
+                 ORDER BY event.occurred_at, event.id
+                 LIMIT 1
+                """)
+            .bind("projectId", command.projectId())
+            .bind("keyHash", command.idempotencyKeyHash())
+            .map((row, metadata) -> new ReopenReplay(
+                requiredText(row, "request_fingerprint"),
+                requiredUuid(row, "draft_id"),
+                requiredUuid(row, "profile_family_id")
+            ))
+            .one()
+            .flatMap(replay -> {
+                if (!replay.requestFingerprint().equals(
+                    command.requestFingerprint()
+                ) || !replay.profileFamilyId().equals(
+                    command.profileFamilyId()
+                )) {
+                    return Mono.error(new PushQualityFailure(
+                        FailureKind.CONFLICT,
+                        "IDEMPOTENCY_KEY_REUSED"
+                    ));
+                }
+                return findDraft(command.projectId(), replay.draftId());
+            });
+    }
+
     private Mono<ProfileDraft> executeDraftUpdate(
         UpdateDraftCommand command
     ) {
@@ -405,8 +594,9 @@ public class PostgresPushProfileDraftRepository
             .bind("draftId", command.draftId())
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
             .bind("expectedRevision", command.expectedRevision())
-            .map((row, metadata) -> draft(row))
-            .one();
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
     }
 
     private Mono<ProfileDraft> executeValidation(
@@ -477,7 +667,10 @@ public class PostgresPushProfileDraftRepository
             command.configFingerprint(),
             String.class
         );
-        return statement.map((row, metadata) -> draft(row)).one();
+        return statement
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
     }
 
     private Mono<ProfileDraft> findValidationReplay(
@@ -609,8 +802,9 @@ public class PostgresPushProfileDraftRepository
             .bind("draftId", command.draftId())
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
             .bind("expectedRevision", command.expectedRevision())
-            .map((row, metadata) -> draft(row))
-            .one();
+            .map((row, metadata) -> requiredUuid(row, "id"))
+            .one()
+            .flatMap(id -> findDraft(command.projectId(), id));
     }
 
     private Mono<Void> insertAbandonCommand(
@@ -730,11 +924,12 @@ public class PostgresPushProfileDraftRepository
     ) {
         return database.sql("""
                 SELECT %s
-                  FROM push_evaluation_profile_drafts draft
+                %s
                  WHERE draft.project_id = :projectId
+                   AND family.removed_at IS NULL
                    AND draft.idempotency_key_hash = :keyHash
                    AND draft.form_schema_version = :schemaVersion
-                """.formatted(DRAFT_COLUMNS))
+                """.formatted(DRAFT_READ_COLUMNS, DRAFT_READ_FROM))
             .bind("projectId", projectId)
             .bind("keyHash", idempotencyKeyHash)
             .bind("schemaVersion", FORM_SCHEMA_VERSION)
@@ -747,6 +942,8 @@ public class PostgresPushProfileDraftRepository
             requiredUuid(row, "id"),
             requiredUuid(row, "project_id"),
             requiredUuid(row, "profile_family_id"),
+            row.get("base_profile_id", UUID.class),
+            row.get("base_profile_version", Integer.class),
             requiredEnum(row, "status", DraftStatus.class),
             requiredLong(row, "revision"),
             readJson(row.get("form_json"), ConfigurableProfileForm.class),
@@ -887,6 +1084,19 @@ public class PostgresPushProfileDraftRepository
     private record AbandonReplay(
         String requestFingerprint,
         UUID draftId
+    ) {
+    }
+
+    private record ReopenSource(
+        ProfileDraft draft,
+        UUID baseProfileId
+    ) {
+    }
+
+    private record ReopenReplay(
+        String requestFingerprint,
+        UUID draftId,
+        UUID profileFamilyId
     ) {
     }
 

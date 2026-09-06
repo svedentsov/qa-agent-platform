@@ -12,7 +12,8 @@ import java.util.*;
  */
 public final class PushSemanticBatchFingerprint {
 
-    public static final String VERSION = "push-semantic-private-batch-fingerprint-v1";
+    public static final String RESOLVED_INFERENCE_VERSION =
+        "push-semantic-private-batch-fingerprint-v2";
 
     private PushSemanticBatchFingerprint() {
     }
@@ -80,7 +81,16 @@ public final class PushSemanticBatchFingerprint {
                 "taskInputFingerprint"
             )
         );
-        root.put("versions", Objects.requireNonNull(versions, "versions"));
+        PushSemanticBatchVersions exactVersions = Objects.requireNonNull(
+            versions,
+            "versions"
+        );
+        if (exactVersions.resolvedInferenceManifest() == null) {
+            throw new FingerprintRejectedException(
+                FingerprintViolation.RESOLVED_INFERENCE_MANIFEST_MISSING
+            );
+        }
+        root.put("versions", exactVersions);
         root.put(
             "retentionDeadline",
             Objects.requireNonNull(
@@ -92,7 +102,37 @@ public final class PushSemanticBatchFingerprint {
             "expectedReferences",
             List.copyOf(expectedReferences)
         );
-        return PushSemanticCanonicalTreeDigest.digest(VERSION, root);
+        return PushSemanticCanonicalTreeDigest.digest(
+            RESOLVED_INFERENCE_VERSION,
+            root
+        );
+    }
+
+    public enum FingerprintViolation {
+        RESOLVED_INFERENCE_MANIFEST_MISSING
+    }
+
+    public static final class FingerprintRejectedException
+        extends IllegalStateException {
+
+        private final FingerprintViolation violation;
+
+        private FingerprintRejectedException(
+            FingerprintViolation violation
+        ) {
+            super(
+                "semantic batch fingerprint rejected: "
+                    + violation.name()
+            );
+            this.violation = Objects.requireNonNull(
+                violation,
+                "violation"
+            );
+        }
+
+        public FingerprintViolation violation() {
+            return violation;
+        }
     }
 
     private static String requireHash(String value, String field) {

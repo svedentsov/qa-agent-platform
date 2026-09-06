@@ -264,13 +264,17 @@ public final class PushSemanticBatchService {
         UUID projectId,
         UUID semanticBatchId
     ) {
-        Objects.requireNonNull(projectId, "projectId");
-        Objects.requireNonNull(semanticBatchId, "semanticBatchId");
-        return metadata.findBatch(projectId, semanticBatchId)
+        return findBatchAccess(projectId, semanticBatchId)
             .switchIfEmpty(Mono.error(new IllegalArgumentException(
                 "semantic batch is unavailable"
-            )))
-            .map(this::access);
+            )));
+    }
+
+    /** Optional historical observation; absence is not execution authority. */
+    public Mono<PushSemanticBatchAccess> findBatchAccess(UUID projectId, UUID semanticBatchId) {
+        Objects.requireNonNull(projectId, "projectId");
+        Objects.requireNonNull(semanticBatchId, "semanticBatchId");
+        return metadata.findBatch(projectId, semanticBatchId).map(this::access);
     }
 
     public ValidatedSemanticStageResultWrite validateStageResult(

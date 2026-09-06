@@ -5,6 +5,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -91,6 +92,7 @@ public interface PushEvaluatorQualityReadPort {
     record EvidenceView(
         UUID comparisonId,
         EvidenceSource source,
+        OracleAuthorityModel oracleAuthorityModel,
         UUID datasetId,
         UUID revisionId,
         String populationFingerprint,
@@ -143,6 +145,20 @@ public interface PushEvaluatorQualityReadPort {
     ) {
     }
 
+    record ComparisonOutcomeView(
+        int totalCount,
+        int matchedCount,
+        int excludedCount,
+        int regressedCount,
+        int improvedCount,
+        int unchangedCount,
+        int missingCount,
+        int errorCount,
+        Double attributedCost,
+        String currency
+    ) {
+    }
+
     Flux<CatalogEntry> listCatalog();
 
     Mono<CatalogEntry> findCatalog(String evaluatorCode);
@@ -171,6 +187,12 @@ public interface PushEvaluatorQualityReadPort {
     Mono<Long> countComparisons(UUID projectId, String evaluatorCode);
 
     Mono<ComparisonView> findComparison(
+        UUID projectId,
+        String evaluatorCode,
+        UUID comparisonId
+    );
+
+    Mono<ComparisonOutcomeView> comparisonOutcome(
         UUID projectId,
         String evaluatorCode,
         UUID comparisonId

@@ -22,15 +22,15 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
 /**
  * Builds the one exhaustive production cache identity for a private task.
  *
- * <p>The provider/platform names are represented by bounded server codes;
- * their actual project-selected values are carried by the immutable platform
- * profile and full config digest. Model layer values are the digests from the
- * pinned Ollama manifest, not aliases reconstructed from the model tag.</p>
+ * <p>Inference settings come from the exact stored call instruction and the
+ * same pinned policy as dispatch. Capability fingerprint is a separately
+ * captured observation; legacy pinned artifact constants below are policy
+ * expectations, not newly observed runtime facts or project-default revisions.</p>
  */
 @Component
 public final class PushSemanticEvaluationFingerprintFactory {
 
-    public static final String VERSION = "push-semantic-production-fingerprint-manifest-v2";
+    public static final String VERSION = "push-semantic-production-fingerprint-manifest-v3";
     private static final String TAXONOMY_VERSION = "push-semantic-output-taxonomy-v1";
     private final PushSemanticTaskContractRegistry taskContracts;
 
@@ -46,7 +46,8 @@ public final class PushSemanticEvaluationFingerprintFactory {
 
     public FullEvaluationFingerprint create(
         PushSemanticBatchAccess access,
-        SemanticTaskInput input
+        SemanticTaskInput input,
+        PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction instruction
     ) {
         PushSemanticBatchAccess requiredAccess = Objects.requireNonNull(
             access,
@@ -72,6 +73,21 @@ public final class PushSemanticEvaluationFingerprintFactory {
         }
         SemanticContentItem item = item(requiredInput);
         PushSemanticBatchVersions versions = requiredAccess.versions();
+        var requiredInstruction = Objects.requireNonNull(instruction, "instruction");
+        validateInstruction(requiredAccess, requiredInput, requiredInstruction);
+        var inference = versions.resolvedInferenceManifest();
+        if (inference == null) {
+            throw new IllegalArgumentException(
+                "semantic cache inference manifest is missing"
+            );
+        }
+        if (inference.taskType() != requiredInput.taskType()) {
+            throw new IllegalArgumentException(
+                "semantic cache inference binding is invalid"
+            );
+        }
+        var observation = inference.runtimeObservation();
+        var options = inference.options();
         EnumMap<FingerprintComponent, String> values =
             new EnumMap<>(FingerprintComponent.class);
 
@@ -86,9 +102,9 @@ public final class PushSemanticEvaluationFingerprintFactory {
         put(values, FingerprintComponent.DETERMINISTIC_RULE_SET_VERSION,
             PushDeterministicRuleEngine.RULE_SET_VERSION);
         put(values, FingerprintComponent.PROMPT_VERSION,
-            versions.promptVersion());
+            requiredInstruction.versionBinding());
         put(values, FingerprintComponent.PROMPT_DIGEST,
-            versions.promptDigest());
+            requiredInstruction.promptDigest());
         put(values, FingerprintComponent.RUBRIC_VERSION,
             versions.rubricVersion());
         put(values, FingerprintComponent.RUBRIC_DIGEST,
@@ -105,60 +121,72 @@ public final class PushSemanticEvaluationFingerprintFactory {
             TAXONOMY_VERSION);
         put(values, FingerprintComponent.TAXONOMY_DIGEST,
             digest(TAXONOMY_VERSION));
-        put(values, FingerprintComponent.MODEL_PROVIDER, "OLLAMA");
-        put(values, FingerprintComponent.MODEL_VERSION, MODEL_NAME);
+        put(values, FingerprintComponent.INFERENCE_MANIFEST_VERSION, inference.manifestVersion());
+        put(values, FingerprintComponent.INFERENCE_MANIFEST_DIGEST, inference.manifestDigest());
+        put(values, FingerprintComponent.RUNTIME_POLICY_VERSION, inference.runtimePolicyVersion());
+        put(values, FingerprintComponent.MODEL_PROVIDER, inference.provider().name());
+        put(values, FingerprintComponent.MODEL_VERSION, inference.modelName());
         put(values, FingerprintComponent.MODEL_CAPABILITY_PROFILE_VERSION,
             versions.modelCapabilityProfileVersion()
                 + "@"
                 + versions.modelFingerprint());
-        put(values, FingerprintComponent.INFERENCE_RUNTIME, "OLLAMA");
-        put(values, FingerprintComponent.RUNTIME_VERSION, RUNTIME_VERSION);
+        put(values, FingerprintComponent.INFERENCE_RUNTIME, inference.provider().name());
+        put(values, FingerprintComponent.RUNTIME_VERSION,
+            observation == null ? RUNTIME_VERSION
+                : observedVersion("ollama-runtime", observation));
         put(values, FingerprintComponent.RUNTIME_CONTAINER_IMAGE_DIGEST,
-            RUNTIME_CONTAINER_IMAGE_DIGEST);
+            observation == null ? RUNTIME_CONTAINER_IMAGE_DIGEST
+                : unobservedDigest("runtime-container-image", observation));
         put(values, FingerprintComponent.RUNTIME_PARALLELISM, "1");
         put(values, FingerprintComponent.MODEL_MANIFEST_DIGEST,
-            MANIFEST_DIGEST);
+            observation == null ? MANIFEST_DIGEST
+                : reportedDigest(observation));
         put(values, FingerprintComponent.MODEL_WEIGHTS_DIGEST,
-            MODEL_WEIGHTS_DIGEST);
+            observation == null ? MODEL_WEIGHTS_DIGEST
+                : unobservedDigest("model-weights", observation));
         put(values, FingerprintComponent.MODEL_CONFIG_DIGEST,
-            MODEL_CONFIG_DIGEST);
+            observation == null ? MODEL_CONFIG_DIGEST
+                : unobservedDigest("model-config", observation));
         put(values, FingerprintComponent.CHAT_TEMPLATE_DIGEST,
-            CHAT_TEMPLATE_DIGEST);
+            observation == null ? CHAT_TEMPLATE_DIGEST
+                : unobservedDigest("chat-template", observation));
         put(values, FingerprintComponent.PARAMETERS_DIGEST,
-            PARAMETERS_DIGEST);
-        put(values, FingerprintComponent.QUANTIZATION, "MXFP4");
+            observation == null ? PARAMETERS_DIGEST
+                : unobservedDigest("model-parameters", observation));
+        put(values, FingerprintComponent.QUANTIZATION,
+            observation == null ? "MXFP4" : observedCode(observation));
         put(values, FingerprintComponent.CHAT_TEMPLATE_VERSION,
-            "gpt-oss-ollama-template-v1");
+            observation == null ? "gpt-oss-ollama-template-v1"
+                : observedVersion("ollama-template-unobserved", observation));
         put(values, FingerprintComponent.REASONING_TEMPLATE_VERSION,
-            "gpt-oss-reasoning-control-v1");
+            observation == null ? "gpt-oss-reasoning-control-v1"
+                : observedVersion("reasoning-template-unobserved", observation));
         put(values, FingerprintComponent.TEMPLATE_RENDERER_VERSION,
-            "ollama-template-renderer-0.18.2");
+            observation == null ? "ollama-template-renderer-0.18.2"
+                : observedVersion("ollama-renderer", observation));
         put(values, FingerprintComponent.STRUCTURED_OUTPUT_MODE,
-            "JSON_SCHEMA");
+            inference.structuredOutputMode());
         put(values, FingerprintComponent.SAMPLER_VERSION,
-            "ollama-sampler-0.18.2");
-        put(values, FingerprintComponent.SEED, "424242");
-        put(values, FingerprintComponent.SEED_CONTROLLABLE, "true");
-        put(values, FingerprintComponent.TEMPERATURE, "0");
-        put(values, FingerprintComponent.TOP_P, "1");
-        put(values, FingerprintComponent.TOP_K, "0");
-        put(values, FingerprintComponent.MIN_P, "0");
-        put(values, FingerprintComponent.REPEAT_PENALTY, "1");
+            observation == null ? "ollama-sampler-0.18.2"
+                : observedVersion("ollama-sampler", observation));
+        put(values, FingerprintComponent.SEED, Integer.toString(options.seed()));
+        put(values, FingerprintComponent.SEED_CONTROLLABLE,
+            Boolean.toString(observation == null));
+        put(values, FingerprintComponent.TEMPERATURE, Double.toString(options.temperature()));
+        put(values, FingerprintComponent.TOP_P, Double.toString(options.topP()));
+        put(values, FingerprintComponent.TOP_K, Integer.toString(options.topK()));
+        put(values, FingerprintComponent.MIN_P, Double.toString(options.minP()));
+        put(values, FingerprintComponent.REPEAT_PENALTY, Double.toString(options.repeatPenalty()));
         put(values, FingerprintComponent.CONTEXT_WINDOW,
-            Integer.toString(PushSemanticTaskRuntimePolicy
-                .contextTokens(requiredInput.taskType())));
+            Integer.toString(options.numContextTokens()));
         put(values, FingerprintComponent.MAX_OUTPUT_TOKENS,
-            Integer.toString(PushSemanticTaskRuntimePolicy
-                .outputTokens(requiredInput.taskType())));
+            Integer.toString(inference.maxOutputTokens()));
         put(values, FingerprintComponent.REASONING_EFFORT,
-            requiredInput.taskType() == SemanticTaskType.FINDING_VERIFY
-                ? "MEDIUM"
-                : "LOW");
-        put(values, FingerprintComponent.TOOLS_ENABLED, "false");
-        put(values, FingerprintComponent.STREAM_ENABLED, "false");
-        put(values, FingerprintComponent.TIMEOUT_MILLIS,
-            Integer.toString(PushSemanticTaskRuntimePolicy
-                .PROVIDER_TIMEOUT_MILLIS));
+            options.reasoningLevel().name());
+        put(values, FingerprintComponent.TOOLS_ENABLED, Boolean.toString(inference.toolsEnabled()));
+        put(values, FingerprintComponent.STREAM_ENABLED, Boolean.toString(inference.streamEnabled()));
+        put(values, FingerprintComponent.TIMEOUT_POLICY_MILLIS,
+            Integer.toString(inference.providerTimeoutPolicyMillis()));
         put(values, FingerprintComponent.MAX_ITEMS_PER_CALL,
             Integer.toString(maxItems(requiredInput.taskType())));
         put(values, FingerprintComponent.MAX_CANDIDATES_PER_ITEM,
@@ -229,6 +257,27 @@ public final class PushSemanticEvaluationFingerprintFactory {
             requiredInput.taskType(),
             Map.copyOf(values)
         );
+    }
+
+    private static void validateInstruction(
+        PushSemanticBatchAccess access, SemanticTaskInput input,
+        PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction instruction
+    ) {
+        if (instruction.taskType() != input.taskType()) {
+            throw new IllegalArgumentException("semantic cache instruction task binding is invalid");
+        }
+        if (input instanceof ConfigurableEvaluatorTaskInput evaluator) {
+            // The batch can pin a publication-wide digest; the immutable input pins
+            // this exact call resolved upstream against that scoped publication.
+            String exact = instruction.versionBinding().replaceFirst(
+                "^global-evaluator-version:", "evaluator-version:");
+            if (!evaluator.evaluatorVersion().equals(exact)) {
+                throw new IllegalArgumentException("semantic cache evaluator instruction binding is invalid");
+            }
+        } else if (!access.versions().promptVersion().equals(instruction.versionBinding())
+            || !access.versions().promptDigest().equals(instruction.promptDigest())) {
+            throw new IllegalArgumentException("semantic cache instruction lineage is invalid");
+        }
     }
 
     private static SemanticContentItem item(SemanticTaskInput input) {
@@ -331,5 +380,44 @@ public final class PushSemanticEvaluationFingerprintFactory {
                 exception
             );
         }
+    }
+
+    private static String observedVersion(
+        String prefix,
+        PushSemanticResolvedInferenceManifest.RuntimeObservation observation
+    ) {
+        return prefix + "-" + observation.fingerprint().substring(0, 16);
+    }
+
+    private static String observedCode(
+        PushSemanticResolvedInferenceManifest.RuntimeObservation observation
+    ) {
+        String value = observation.quantization();
+        return value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")
+            ? value
+            : "OBSERVED_" + observation.fingerprint().substring(0, 16);
+    }
+
+    private static String reportedDigest(
+        PushSemanticResolvedInferenceManifest.RuntimeObservation observation
+    ) {
+        String value = observation.reportedManifestDigest()
+            .toLowerCase(java.util.Locale.ROOT);
+        if (value.startsWith("sha256:")) {
+            value = value.substring("sha256:".length());
+        }
+        return value.matches("[0-9a-f]{64}")
+            ? value
+            : digest("reported-model-manifest:"
+                + observation.reportedManifestDigest());
+    }
+
+    /** Hash sentinel for a fact the Ollama inspection API does not expose. */
+    private static String unobservedDigest(
+        String field,
+        PushSemanticResolvedInferenceManifest.RuntimeObservation observation
+    ) {
+        return digest("UNOBSERVED_BY_OLLAMA_API:"
+            + field + ":" + observation.fingerprint());
     }
 }

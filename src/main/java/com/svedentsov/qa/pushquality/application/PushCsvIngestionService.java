@@ -18,14 +18,16 @@ import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCo
 import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidence;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidenceBuilder;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -149,31 +151,12 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         IngestionContext context,
         Optional<NormalizedContent> selectedContent,
         AtomicBoolean correctionApplied,
-        CsvRow row
+        CsvRow row,
+        boolean captureEvidence,
+        Map<UUID, PushGoldenIsolationEvidence> evidenceByRevision
     ) {
         return Mono.defer(() -> {
-            String normalizedTitle = Normalizer.normalize(
-                row.pushTitle(),
-                Normalizer.Form.NFC
-            );
-            String normalizedDescription = Normalizer.normalize(
-                row.pushText(),
-                Normalizer.Form.NFC
-            );
-            String normalizedInsightTitle =
-                PushCandidateInputContract.normalizedOptionalText(
-                    row.insightTitle()
-                );
-            String normalizedInsightDescription =
-                PushCandidateInputContract.normalizedOptionalText(
-                    row.insightDescription()
-                );
-            NormalizedContent content = new NormalizedContent(
-                normalizedTitle,
-                normalizedDescription,
-                normalizedInsightTitle,
-                normalizedInsightDescription
-            );
+            NormalizedContent content = PushCandidateInputContract.normalizedContent(row);
             UUID originRowId = forRunRow(
                 context.rootRunId(),
                 row.rowNumber(),
@@ -229,6 +212,13 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
             }
             NormalizedContent storedContent = content;
             UUID storedRevisionId = revisionId;
+            if (captureEvidence) {
+                var evidence = PushGoldenIsolationEvidenceBuilder.build(context.projectId(), storedContent);
+                var previous = evidenceByRevision.putIfAbsent(storedRevisionId, evidence);
+                if (previous != null && !previous.equals(evidence)) {
+                    throw new StageFailure("INGESTION_ISOLATION_EVIDENCE_BINDING_MISMATCH", false);
+                }
+            }
             return artifacts.stageNormalizedRow(
                     context.projectId(),
                     context.runId(),
@@ -270,7 +260,7 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         return artifacts.readContentRevision(
                 context.projectId(),
                 context.runId(),
-                correction.encryptedArtifactLocator()
+                correction.artifactLocator()
             )
             .map(Optional::of);
     }
@@ -280,10 +270,11 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
     ) {
         return Mono.defer(() -> {
                 Mono<Boolean> verification =
-                    repository.verifyPersistedCorrection(context);
-                return verification == null
-                    ? Mono.just(false)
-                    : verification;
+                    Objects.requireNonNull(
+                        repository.verifyPersistedCorrection(context),
+                        "verifyPersistedCorrection"
+                    );
+                return verification;
             })
             .flatMap(matches -> matches
                 ? Mono.just(Optional.empty())
@@ -303,32 +294,34 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         if (batch.isEmpty()) {
             return Mono.empty();
         }
-        return Mono.usingWhen(
-            Mono.fromSupplier(() -> new StagedBatch(job, context)),
-            staging -> Flux.fromIterable(batch)
-                .concatMap(row -> materialize(
-                    job,
-                    context,
-                    selectedContent,
-                    correctionApplied,
-                    row
-                )
-                    .doOnNext(staging::track), 1)
-                .collectList()
-                .flatMap(rows -> repository.persistRows(
-                    job,
-                    context,
-                    rows,
-                    new LeaseArtifactBatch(
-                        job,
-                        context,
-                        rows
-                    )
-                )),
-            ignored -> Mono.empty(),
-            (staging, ignored) -> staging.discard(),
-            StagedBatch::discard
-        );
+        return repository.requiresIsolationEvidence(context.projectId())
+            .switchIfEmpty(Mono.error(new StageFailure("INGESTION_ISOLATION_CAPTURE_GATE_UNAVAILABLE", true)))
+            .flatMap(captureEvidence -> {
+                Map<UUID, PushGoldenIsolationEvidence> evidenceByRevision = new HashMap<>();
+                return Mono.usingWhen(
+                    Mono.fromSupplier(() -> new StagedBatch(job, context)),
+                    staging -> Flux.fromIterable(batch)
+                        .concatMap(row -> materialize(
+                            job,
+                            context,
+                            selectedContent,
+                            correctionApplied,
+                            row,
+                            captureEvidence,
+                            evidenceByRevision
+                        ).doOnNext(staging::track), 1)
+                        .collectList()
+                        .flatMap(rows -> {
+                            var artifacts = new LeaseArtifactBatch(job, context, rows);
+                            return captureEvidence
+                                ? repository.persistRows(job, context, rows, artifacts, Map.copyOf(evidenceByRevision))
+                                : repository.persistRows(job, context, rows, artifacts);
+                        }),
+                    ignored -> Mono.empty(),
+                    (staging, ignored) -> staging.discard(),
+                    StagedBatch::discard
+                );
+            });
     }
 
     private Mono<StageOutcome> outcome(

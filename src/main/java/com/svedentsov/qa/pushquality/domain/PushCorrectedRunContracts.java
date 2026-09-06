@@ -247,7 +247,7 @@ public final class PushCorrectedRunContracts {
     public record CorrectionSource(
         UUID contentRevisionId,
         String contentHash,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         Instant retentionDeadline,
         boolean available
     ) {
@@ -255,9 +255,9 @@ public final class PushCorrectedRunContracts {
         public CorrectionSource {
             Objects.requireNonNull(contentRevisionId, "contentRevisionId");
             contentHash = sha256(contentHash, "contentHash");
-            encryptedArtifactLocator = required(
-                encryptedArtifactLocator,
-                "encryptedArtifactLocator"
+            artifactLocator = required(
+                artifactLocator,
+                "artifactLocator"
             );
             Objects.requireNonNull(retentionDeadline, "retentionDeadline");
         }
@@ -293,7 +293,7 @@ public final class PushCorrectedRunContracts {
     /**
      * Stable worker-overlay contract. The content hash identifies the
      * selected edited revision, while the locator addresses its immutable
-     * child-owned encrypted copy. The recipient HMAC and row number belong to
+     * child-owned PostgreSQL copy. The recipient HMAC and row number belong to
      * the immutable source row in the parent run.
      */
     public record SelectedCorrection(
@@ -305,7 +305,7 @@ public final class PushCorrectedRunContracts {
         int rowNumber,
         String userIdHmac,
         String contentHash,
-        String encryptedArtifactLocator
+        String artifactLocator
     ) {
 
         public SelectedCorrection {
@@ -321,9 +321,9 @@ public final class PushCorrectedRunContracts {
             }
             userIdHmac = nullableSha256(userIdHmac, "userIdHmac");
             contentHash = sha256(contentHash, "contentHash");
-            encryptedArtifactLocator = required(
-                encryptedArtifactLocator,
-                "encryptedArtifactLocator"
+            artifactLocator = required(
+                artifactLocator,
+                "artifactLocator"
             );
         }
     }

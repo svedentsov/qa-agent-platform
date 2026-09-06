@@ -13,7 +13,6 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcJsonCodec;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.ReactiveTransactionManager;
@@ -57,7 +56,6 @@ public class PostgresPushEvaluatorQualityPolicyRepository
     private final PushR2dbcJsonCodec json;
     private final TransactionalOperator transactions;
 
-    @Autowired
     public PostgresPushEvaluatorQualityPolicyRepository(
         DatabaseClient database,
         ObjectMapper mapper,
@@ -68,16 +66,6 @@ public class PostgresPushEvaluatorQualityPolicyRepository
         this.transactions = TransactionalOperator.create(
             Objects.requireNonNull(transactionManager, "transactionManager")
         );
-    }
-
-    /** Compatibility constructor retained for the focused legacy repository test. */
-    public PostgresPushEvaluatorQualityPolicyRepository(
-        DatabaseClient database,
-        ObjectMapper mapper
-    ) {
-        this.database = Objects.requireNonNull(database, "database");
-        this.json = new PushR2dbcJsonCodec(mapper);
-        this.transactions = null;
     }
 
     @Override
@@ -323,11 +311,6 @@ public class PostgresPushEvaluatorQualityPolicyRepository
         PublishRecommendedPolicies command
     ) {
         Objects.requireNonNull(command, "command");
-        if (transactions == null) {
-            return Mono.error(new IllegalStateException(
-                "bulk policy publication requires a transaction manager"
-            ));
-        }
         List<RecommendedPolicyMutation> mutations = command.mutations().stream()
             .sorted(Comparator.comparing(
                 RecommendedPolicyMutation::evaluatorCode

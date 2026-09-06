@@ -466,7 +466,7 @@ public final class PushSemanticClusteringService {
                 return artifacts.readContentRevision(
                         start.projectId(),
                         start.runId(),
-                        correction.encryptedArtifactLocator()
+                        correction.artifactLocator()
                     )
                     .map(Optional::of);
             });

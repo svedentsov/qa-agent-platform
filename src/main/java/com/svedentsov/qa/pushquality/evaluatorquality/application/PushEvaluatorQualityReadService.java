@@ -12,6 +12,8 @@ import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.OutcomeState;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityCalculationPort.ObservationInput;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ManualRunIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ManualRunKind;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.Capabilities;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadModels.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityReadPort.*;
@@ -54,7 +56,7 @@ import static com.svedentsov.qa.pushquality.application.PushQualityFailure.Failu
 public final class PushEvaluatorQualityReadService {
 
     public static final String READ_MODEL_VERSION =
-        "push-evaluator-quality-read-model-v1";
+        "push-evaluator-quality-read-model-v2";
     private static final Duration SNAPSHOT_TTL = Duration.ofMinutes(15);
     private static final int DEFAULT_ROW_LIMIT = 30;
     private static final int MAX_ROW_LIMIT = 100;
@@ -253,10 +255,11 @@ public final class PushEvaluatorQualityReadService {
                 reads.findComparison(projectId, evaluator, comparisonId)
                     .switchIfEmpty(notFound()),
                 reads.listEvidence(projectId, evaluator, comparisonId)
-                    .collectList()
+                    .collectList(),
+                reads.comparisonOutcome(projectId, evaluator, comparisonId)
             )))
             .map(parts -> comparison(
-                asOf, parts.getT1(), parts.getT2(), capabilities
+                asOf, parts.getT1(), parts.getT2(), parts.getT3(), capabilities
             ));
     }
 
@@ -531,6 +534,13 @@ public final class PushEvaluatorQualityReadService {
                 true, true, false, null
             ));
         }
+        versions.stream()
+            .sorted(Comparator.comparingInt(VersionView::version).reversed())
+            .forEach(saved -> options.add(new BaselineOption(
+                "SAVED_VERSION", saved.versionId().toString(), version(saved),
+                "Сохранённая v" + saved.version(), true, false, true,
+                "SAVED_VERSION_REPLAY_REQUIRED_ON_SHARED_REVISIONS"
+            )));
         Map<UUID, VersionView> versionsById = versions.stream()
             .collect(Collectors.toMap(
                 VersionView::versionId, Function.identity(),
@@ -541,7 +551,9 @@ public final class PushEvaluatorQualityReadService {
             .filter(run -> versionsById.containsKey(run.evaluatorVersionId()))
             .filter(run -> seenRuns.add(run.runId()))
             .limit(20).forEach(run -> options.add(new BaselineOption(
-                "MANUAL_RUN", run.runId().toString(),
+                "MANUAL_RUN", new ManualRunIdentity(
+                    ManualRunKind.OPERATIONAL_RUN, run.runId()
+                ).selector(),
                 version(versionsById.get(run.evaluatorVersionId())),
                 "Прогон " + COLUMN_LABEL.format(run.startedAt()),
                 true, false, true,
@@ -623,6 +635,7 @@ public final class PushEvaluatorQualityReadService {
         Instant asOf,
         ComparisonView value,
         List<EvidenceView> evidence,
+        ComparisonOutcomeView outcome,
         Capabilities capabilities
     ) {
         SnapshotData snapshot = snapshot(value.recommendationSnapshot());
@@ -665,9 +678,59 @@ public final class PushEvaluatorQualityReadService {
         }
         return new Comparison(
             value.aggregateRevision(), asOf, value.evaluatorCode(),
-            value.evaluatorName(), summary(value), slices, capabilities,
+            value.evaluatorName(), summary(value), outcomes(asOf, value, outcome),
+            slices,
+            comparisonCapabilities(value, capabilities),
             reasons, costStatus(snapshot), value.policyVersionId(),
             value.policyVersion(), value.metricSnapshotHash()
+        );
+    }
+
+    private static ComparisonOutcomeSummary outcomes(
+        Instant asOf,
+        ComparisonView comparison,
+        ComparisonOutcomeView value
+    ) {
+        Instant end = comparison.readyAt() != null
+            ? comparison.readyAt()
+            : switch (comparison.status()) {
+                case FAILED, CANCELLED, STALE -> comparison.updatedAt();
+                default -> asOf;
+            };
+        long durationMs = Math.max(
+            0, Duration.between(comparison.createdAt(), end).toMillis()
+        );
+        return new ComparisonOutcomeSummary(
+            value.totalCount(), value.matchedCount(), value.excludedCount(),
+            value.regressedCount(), value.improvedCount(),
+            value.unchangedCount(), value.missingCount(), value.errorCount(),
+            durationMs, value.attributedCost(), value.currency()
+        );
+    }
+
+    private static Capabilities comparisonCapabilities(
+        ComparisonView comparison,
+        Capabilities capabilities
+    ) {
+        if (comparison.purpose() == ComparisonPurpose.APPROVAL) {
+            return capabilities;
+        }
+        return new Capabilities(
+            capabilities.canViewOracleRows(),
+            capabilities.canCreateComparison(),
+            capabilities.canCancelOrRetry(),
+            false,
+            false,
+            false,
+            capabilities.canAnnotate(),
+            capabilities.canAdjudicate(),
+            capabilities.canCurateGolden(),
+            capabilities.earlyUiEnabled(),
+            capabilities.fixtureModeAllowed(),
+            capabilities.readModelEnabled(),
+            capabilities.commandsEnabled(),
+            capabilities.canonicalRoutesEnabled(),
+            capabilities.reasonCodes()
         );
     }
 
@@ -1216,7 +1279,8 @@ public final class PushEvaluatorQualityReadService {
 
     private EvidenceRevision evidence(EvidenceView value) {
         return new EvidenceRevision(
-            value.source().name(), value.revisionId(), value.datasetId(),
+            value.source().name(), value.oracleAuthorityModel().name(),
+            value.revisionId(), value.datasetId(),
             value.populationFingerprint(), value.source() == EvidenceSource.GOLDEN
                 ? value.manifestDigest() : value.samplingDesignDigest(),
             value.labelStatus(), value.labeledCount(), value.targetCount(),

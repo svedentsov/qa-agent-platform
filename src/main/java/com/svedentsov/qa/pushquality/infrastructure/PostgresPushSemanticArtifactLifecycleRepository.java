@@ -35,7 +35,7 @@ public class PostgresPushSemanticArtifactLifecycleRepository
     private static final int MIN_LEASE_SECONDS = 5;
     private static final int MAX_LEASE_SECONDS = 300;
     private static final String ORPHAN_SCAN_KEY =
-        "push-semantic-filesystem-orphans-v1";
+        "push-semantic-database-orphans-v1";
 
     private final DatabaseClient database;
     private final PushSemanticBatchMetadataPort metadata;

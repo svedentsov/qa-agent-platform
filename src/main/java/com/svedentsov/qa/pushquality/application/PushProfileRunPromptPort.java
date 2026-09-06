@@ -1,6 +1,5 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import reactor.core.publisher.Mono;
 
@@ -11,7 +10,7 @@ import java.util.UUID;
  */
 public interface PushProfileRunPromptPort {
 
-    Mono<Publication> find(
+    Mono<PushRunPromptSource> findSource(
         UUID projectId,
         UUID runId,
         SemanticTaskType taskType,

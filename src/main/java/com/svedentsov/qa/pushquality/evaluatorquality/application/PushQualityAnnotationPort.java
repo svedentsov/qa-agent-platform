@@ -1,5 +1,8 @@
 package com.svedentsov.qa.pushquality.evaluatorquality.application;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
+
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationBatchStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationRole;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
@@ -19,7 +22,6 @@ public interface PushQualityAnnotationPort {
         String evaluatorCode,
         UUID policyVersionId,
         UUID pilotSnapshotId,
-        UUID goldenProgramId,
         AnnotationBatchStatus status,
         Integer targetSize,
         int selectedSize,
@@ -83,8 +85,30 @@ public interface PushQualityAnnotationPort {
         String stratum,
         String samplingUnitId,
         String clusterId,
-        String encryptedArtifactLocator
+        String artifactLocator,
+        @JsonIgnore NormalizedContent content
     ) {
+        public FrameUnit(
+            UUID sourceRunId,
+            UUID sourceRowId,
+            int sourceRowNumber,
+            UUID originRowId,
+            String frozenInputHash,
+            String stratum,
+            String samplingUnitId,
+            String clusterId,
+            String artifactLocator
+        ) {
+            this(sourceRunId, sourceRowId, sourceRowNumber, originRowId,
+                frozenInputHash, stratum, samplingUnitId, clusterId,
+                artifactLocator, null);
+        }
+
+        public FrameUnit withContent(NormalizedContent value) {
+            return new FrameUnit(sourceRunId, sourceRowId, sourceRowNumber,
+                originRowId, frozenInputHash, stratum, samplingUnitId,
+                clusterId, artifactLocator, java.util.Objects.requireNonNull(value));
+        }
     }
 
     record SelectedUnit(FrameUnit unit, double inclusionProbability, int ordinal) {
@@ -197,10 +221,8 @@ public interface PushQualityAnnotationPort {
         String actorId,
         UUID sourceRunId,
         UUID sourceRowId,
-        UUID goldenProgramId,
-        UUID goldenSourceItemId,
         int ordinal,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         Instant leaseExpiresAt,
         int completedByActor,
         int totalInBatch
@@ -258,7 +280,7 @@ public interface PushQualityAnnotationPort {
         UUID sourceRunId,
         UUID sourceRowId,
         int ordinal,
-        String encryptedArtifactLocator,
+        String artifactLocator,
         String label
     ) {
     }

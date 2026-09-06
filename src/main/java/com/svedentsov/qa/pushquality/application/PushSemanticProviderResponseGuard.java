@@ -135,6 +135,24 @@ public final class PushSemanticProviderResponseGuard {
         }
     }
 
+    /** Restore only a previously inspected final channel, never a fabricated provider envelope. */
+    public GuardedStructuredOutput restorePersisted(
+        SecuredRequest request, String output, PushSemanticGuardedResponseReceipt receipt
+    ) {
+        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(receipt, "guarded response receipt");
+        if (output == null || output.isBlank()
+            || output.getBytes(StandardCharsets.UTF_8).length > MAX_FINAL_OUTPUT_BYTES
+            || receipt.taskType() != request.taskType()
+            || !receipt.securedRequestDigest().equals(request.securedRequestDigest())
+            || !receipt.providerOutputDigest().equals(digest(output))) {
+            throw new IllegalArgumentException("Persisted guarded response binding is invalid");
+        }
+        return new GuardedStructuredOutput(receipt.taskType(), receipt.securedRequestDigest(),
+            output, receipt.providerOutputDigest(), receipt.providerReasoningDiscarded(),
+            receipt.inputTokens(), receipt.outputTokens(), receipt.totalDurationNanos());
+    }
+
     private static boolean validTokenCounter(JsonNode value) {
         return value != null
             && value.isIntegralNumber()

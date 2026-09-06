@@ -16,6 +16,12 @@ public interface PushEvaluatorProfilePublicationPort {
 
     Mono<StoredPublication> find(UUID projectId, UUID profileId, long profileVersion);
 
+    Mono<StoredPublication> findPublished(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion
+    );
+
     Mono<StoredPublication> findById(UUID projectId, UUID publicationId);
 
     record StoredPublication(

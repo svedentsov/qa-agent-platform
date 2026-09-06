@@ -2,12 +2,9 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.PromptEnvelope;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
+import com.svedentsov.qa.pushquality.domain.PushOllamaRuntimeOptions;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts.JudgeSecurityPolicy;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
-import com.svedentsov.qa.shared.llm.LlmProvider;
-import com.svedentsov.qa.shared.llm.LlmRequestOptions;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
@@ -25,8 +22,6 @@ import java.util.Objects;
 @Component
 public final class PushSemanticLlmRequestSecurityGuard {
 
-    private static final LlmProvider PINNED_PROVIDER =
-        LlmProvider.OLLAMA;
     private final PushSemanticTaskContractRegistry taskContracts;
     private final PushSemanticPromptEnvelopeFactory promptEnvelopes;
 
@@ -46,7 +41,8 @@ public final class PushSemanticLlmRequestSecurityGuard {
 
     public SecuredRequest validate(
         PromptEnvelope promptEnvelope,
-        LlmRequestOptions proposed
+        PushSemanticLlmRequestOptions proposed,
+        PushSemanticResolvedInferenceManifest.Manifest frozenInference
     ) {
         if (!promptEnvelopes.isCanonical(promptEnvelope)) {
             throw rejected(RequestViolation.PROMPT_ENVELOPE_INVALID);
@@ -55,32 +51,32 @@ public final class PushSemanticLlmRequestSecurityGuard {
             throw rejected(RequestViolation.REQUEST_OPTIONS_MISSING);
         }
         SemanticTaskType taskType = promptEnvelope.taskType();
-        var modelConfiguration = promptEnvelope.profileInstruction() == null
-            ? null
-            : promptEnvelope.profileInstruction().modelConfiguration();
+        if (frozenInference == null) {
+            throw rejected(RequestViolation.INFERENCE_MANIFEST_MISSING);
+        }
+        var inference = frozenInference;
+        if (inference.taskType() != taskType) {
+            throw rejected(RequestViolation.INFERENCE_MANIFEST_MISMATCH);
+        }
         SemanticTaskContract contract = promptEnvelope.taskContract();
-        if (proposed.provider() != PINNED_PROVIDER) {
+        if (proposed.provider() != inference.provider()) {
             throw rejected(RequestViolation.PROVIDER_MISMATCH);
         }
-        if (!PushSemanticTaskRuntimePolicy.PINNED_MODEL.equals(
+        if (!inference.modelName().equals(
             proposed.modelName()
         )) {
             throw rejected(RequestViolation.MODEL_MISMATCH);
         }
         if (!Objects.equals(
             proposed.maxOutputTokens(),
-            PushSemanticTaskRuntimePolicy.outputTokens(
-                taskType, modelConfiguration
-            )
+            inference.maxOutputTokens()
         )) {
             throw rejected(
                 RequestViolation.OUTPUT_TOKEN_LIMIT_MISMATCH
             );
         }
-        OllamaRuntimeOptions requiredRuntimeOptions =
-            PushSemanticTaskRuntimePolicy.runtimeOptions(
-                taskType, modelConfiguration
-            );
+        PushOllamaRuntimeOptions requiredRuntimeOptions =
+            inference.options();
         if (!requiredRuntimeOptions.equals(
             proposed.ollamaRuntimeOptions()
         )) {
@@ -117,7 +113,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
                 RequestViolation.PROVIDER_STORAGE_NOT_DISABLED
             );
         }
-        LlmRequestOptions securedOptions = new LlmRequestOptions(
+        PushSemanticLlmRequestOptions securedOptions = new PushSemanticLlmRequestOptions(
             proposed.provider(),
             proposed.modelName(),
             true,
@@ -134,9 +130,11 @@ public final class PushSemanticLlmRequestSecurityGuard {
         return new SecuredRequest(
             promptEnvelope,
             securedOptions,
+            inference,
             securedRequestDigest(
                 promptEnvelope,
                 securedOptions,
+                inference,
                 contract
             )
         );
@@ -144,7 +142,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
 
     private static void validateResponseFormat(
         PromptEnvelope promptEnvelope,
-        JsonSchemaResponseFormat proposed
+        PushSemanticResponseFormat proposed
     ) {
         if (proposed == null || !proposed.isUsable()) {
             throw rejected(RequestViolation.STRUCTURED_OUTPUT_REQUIRED);
@@ -152,7 +150,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
         if (!proposed.strict()) {
             throw rejected(RequestViolation.NON_STRICT_SCHEMA);
         }
-        JsonSchemaResponseFormat required =
+        PushSemanticResponseFormat required =
             promptEnvelope.responseFormat();
         if (!required.name().equals(proposed.name())
             || !required.schema().equals(proposed.schema())) {
@@ -168,12 +166,14 @@ public final class PushSemanticLlmRequestSecurityGuard {
 
     private static String securedRequestDigest(
         PromptEnvelope envelope,
-        LlmRequestOptions options,
+        PushSemanticLlmRequestOptions options,
+        PushSemanticResolvedInferenceManifest.Manifest inference,
         SemanticTaskContract contract
     ) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             update(digest, envelope.envelopeDigest());
+            update(digest, inference.manifestDigest());
             update(digest, contract.securityPolicy().policyDigest());
             update(digest, options.provider().name());
             update(digest, options.modelName());
@@ -222,7 +222,9 @@ public final class PushSemanticLlmRequestSecurityGuard {
         OUT_OF_BAND_INPUT_PRESENT,
         CONTINUATION_PRESENT,
         PROVIDER_STORAGE_NOT_DISABLED,
-        SYSTEM_PROMPT_OVERRIDE_ENABLED
+        SYSTEM_PROMPT_OVERRIDE_ENABLED,
+        INFERENCE_MANIFEST_MISSING,
+        INFERENCE_MANIFEST_MISMATCH
     }
 
     public static final class RequestRejectedException
@@ -246,12 +248,14 @@ public final class PushSemanticLlmRequestSecurityGuard {
     public static final class SecuredRequest {
 
         private final PromptEnvelope promptEnvelope;
-        private final LlmRequestOptions requestOptions;
+        private final PushSemanticLlmRequestOptions requestOptions;
+        private final PushSemanticResolvedInferenceManifest.Manifest inferenceManifest;
         private final String securedRequestDigest;
 
         private SecuredRequest(
             PromptEnvelope promptEnvelope,
-            LlmRequestOptions requestOptions,
+            PushSemanticLlmRequestOptions requestOptions,
+            PushSemanticResolvedInferenceManifest.Manifest inferenceManifest,
             String securedRequestDigest
         ) {
             this.promptEnvelope = Objects.requireNonNull(
@@ -262,6 +266,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
                 requestOptions,
                 "requestOptions"
             );
+            this.inferenceManifest = Objects.requireNonNull(inferenceManifest, "inferenceManifest");
             this.securedRequestDigest = Objects.requireNonNull(
                 securedRequestDigest,
                 "securedRequestDigest"
@@ -284,8 +289,12 @@ public final class PushSemanticLlmRequestSecurityGuard {
             return taskContract().securityPolicy();
         }
 
-        public LlmRequestOptions requestOptions() {
+        public PushSemanticLlmRequestOptions requestOptions() {
             return requestOptions;
+        }
+
+        public PushSemanticResolvedInferenceManifest.Manifest inferenceManifest() {
+            return inferenceManifest;
         }
 
         public boolean internalToolExecutionEnabled() {

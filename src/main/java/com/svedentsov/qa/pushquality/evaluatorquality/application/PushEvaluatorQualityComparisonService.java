@@ -4,26 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.CreateComparison;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.CostEstimateStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.EvidenceResolution;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ManualRunIdentity;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.PolicyResolution;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.PreflightRequest;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.RateCardResolution;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ResolvedEvidence;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ResolvedPreflight;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.StoredComparison;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.BaselineMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonPurpose;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.CostAttributionStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceRevisionRef;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.*;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -33,19 +16,10 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public final class PushEvaluatorQualityComparisonService {
@@ -186,12 +160,7 @@ public final class PushEvaluatorQualityComparisonService {
             )));
         Mono<Optional<EvaluatorVersionRef>> selectedBaseline =
             request.type() == ComparisonType.PAIR
-                ? comparisons.findBaseline(
-                        projectId, evaluator, request.baselineMode(),
-                        manualRun(request)
-                    )
-                    .map(Optional::of)
-                    .defaultIfEmpty(Optional.empty())
+                ? resolveBaseline(projectId, evaluator, request)
                 : Mono.just(Optional.empty());
         Mono<Optional<EvaluatorVersionRef>> existingApproved =
             comparisons.findBaseline(
@@ -211,17 +180,24 @@ public final class PushEvaluatorQualityComparisonService {
                         NOT_FOUND, "EVALUATOR_PROFILE_PUBLICATION_NOT_FOUND"
                     )))
             )
-            .flatMap(parts -> comparisons.findRateCard(
-                    projectId, parts.getT8(), evaluator,
-                    parts.getT1().versionId(), resolvedAt
+            .flatMap(parts -> Mono.zip(
+                    comparisons.findRateCard(
+                            projectId, parts.getT8(), evaluator,
+                            parts.getT1().versionId(), resolvedAt
+                        )
+                        .map(Optional::of)
+                        .defaultIfEmpty(Optional.empty()),
+                    comparisons.isGoldenEvidenceCompatible(
+                            projectId, parts.getT3().revisionId(), evaluator,
+                            parts.getT1().versionId()
+                        )
+                        .defaultIfEmpty(false)
                 )
-                .map(Optional::of)
-                .defaultIfEmpty(Optional.empty())
-                .map(rateCard -> buildPreflight(
+                .map(resolutions -> buildPreflight(
                     projectId, evaluator, actor, request,
                     parts.getT1(), parts.getT2(), parts.getT3(), parts.getT4(),
                     parts.getT5(), parts.getT6(), parts.getT7(), parts.getT8(),
-                    rateCard, resolvedAt
+                    resolutions.getT1(), resolutions.getT2(), resolvedAt
                 )));
     }
 
@@ -239,6 +215,7 @@ public final class PushEvaluatorQualityComparisonService {
         Optional<EvaluatorVersionRef> existingApproved,
         UUID profilePublicationId,
         Optional<RateCardResolution> rateCard,
+        boolean goldenEvidenceCompatible,
         Instant created
     ) {
         List<String> reasons = new ArrayList<>();
@@ -254,6 +231,10 @@ public final class PushEvaluatorQualityComparisonService {
             && request.purpose() != ComparisonPurpose.EXPLORATORY) {
             reasons.add("MANUAL_RUN_REPLAY_ON_SHARED_REVISIONS");
         }
+        if (request.baselineMode() == BaselineMode.SAVED_VERSION
+            && request.purpose() != ComparisonPurpose.EXPLORATORY) {
+            reasons.add("SAVED_VERSION_COMPARISON_EXPLORATORY_ONLY");
+        }
         if (request.type() == ComparisonType.INITIAL_BASELINE
             && existingApproved.isPresent()) {
             reasons.add("ACTIVE_APPROVED_BASELINE_ALREADY_EXISTS");
@@ -263,7 +244,7 @@ public final class PushEvaluatorQualityComparisonService {
         }
 
         ResolvedEvidence goldenEvidence = goldenEvidence(
-            evaluator, policy, golden, reasons
+            evaluator, policy, golden, goldenEvidenceCompatible, reasons
         );
         ResolvedEvidence productionEvidence = productionEvidence(
             evaluator, policy, production, reasons
@@ -330,6 +311,7 @@ public final class PushEvaluatorQualityComparisonService {
         String evaluator,
         PolicyResolution policy,
         EvidenceResolution source,
+        boolean evaluatorVersionCompatible,
         List<String> reasons
     ) {
         boolean heldOut = "HELD_OUT".equals(source.purpose());
@@ -347,6 +329,11 @@ public final class PushEvaluatorQualityComparisonService {
         if (!source.allAdjudicated()) {
             reasons.add("GOLDEN_LABELS_NOT_ADJUDICATED");
         }
+        if (!evaluatorVersionCompatible) {
+            reasons.add(
+                "GOLDEN_REVISION_NOT_PUBLISHED_FOR_EVALUATOR_VERSION"
+            );
+        }
         String population = canonicalizer.sha256(Map.of(
             "fingerprintVersion", "golden-population-v1",
             "revisionContentHash", source.contentHash(),
@@ -355,10 +342,12 @@ public final class PushEvaluatorQualityComparisonService {
             "slice", "ALL"
         ));
         EvidenceRevisionRef ref = new EvidenceRevisionRef(
-            EvidenceSource.GOLDEN, source.datasetId(), source.revisionId(),
+            EvidenceSource.GOLDEN, source.oracleAuthorityModel(),
+            source.datasetId(), source.revisionId(),
             population, source.contentHash(), null
         );
-        boolean ready = heldOut && contaminationClean && source.allAdjudicated();
+        boolean ready = heldOut && contaminationClean
+            && source.allAdjudicated() && evaluatorVersionCompatible;
         return new ResolvedEvidence(
             ref, ready ? "READY" : "BLOCKED",
             ready ? source.itemCount() : 0,
@@ -416,7 +405,8 @@ public final class PushEvaluatorQualityComparisonService {
             "slice", "ALL"
         ));
         EvidenceRevisionRef ref = new EvidenceRevisionRef(
-            EvidenceSource.PRODUCTION, source.datasetId(), source.revisionId(),
+            EvidenceSource.PRODUCTION, source.oracleAuthorityModel(),
+            source.datasetId(), source.revisionId(),
             population, manifest, design
         );
         int target = source.targetSize() == null
@@ -505,9 +495,12 @@ public final class PushEvaluatorQualityComparisonService {
                 BAD_REQUEST, "INITIAL_BASELINE_MUST_USE_NONE_SELECTOR"
             );
         }
-        if (request.baselineMode() == BaselineMode.MANUAL_RUN
+        if ((request.baselineMode() == BaselineMode.MANUAL_RUN
+            || request.baselineMode() == BaselineMode.SAVED_VERSION)
             && (request.baselineId() == null || request.baselineId().isBlank())) {
-            throw new PushQualityFailure(BAD_REQUEST, "MANUAL_RUN_ID_REQUIRED");
+            throw new PushQualityFailure(BAD_REQUEST,
+                request.baselineMode() == BaselineMode.MANUAL_RUN
+                    ? "MANUAL_RUN_ID_REQUIRED" : "SAVED_VERSION_ID_REQUIRED");
         }
         if (request.baselineMode() == BaselineMode.MANUAL_RUN) {
             try {
@@ -518,6 +511,32 @@ public final class PushEvaluatorQualityComparisonService {
                 );
             }
         }
+        if (request.baselineMode() == BaselineMode.SAVED_VERSION) {
+            try {
+                UUID.fromString(request.baselineId());
+            } catch (RuntimeException invalid) {
+                throw new PushQualityFailure(
+                    BAD_REQUEST, "SAVED_VERSION_ID_INVALID", invalid
+                );
+            }
+        }
+    }
+
+    private Mono<Optional<EvaluatorVersionRef>> resolveBaseline(
+        UUID projectId,
+        String evaluator,
+        PreflightRequest request
+    ) {
+        Mono<EvaluatorVersionRef> resolved =
+            request.baselineMode() == BaselineMode.SAVED_VERSION
+                ? comparisons.findVersion(
+                evaluator, UUID.fromString(request.baselineId())
+            )
+                : comparisons.findBaseline(
+                projectId, evaluator, request.baselineMode(),
+                manualRun(request)
+            );
+        return resolved.map(Optional::of).defaultIfEmpty(Optional.empty());
     }
 
     private static PreflightRequest normalizeManualRunSelector(
@@ -546,7 +565,7 @@ public final class PushEvaluatorQualityComparisonService {
         return result;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
@@ -554,7 +573,7 @@ public final class PushEvaluatorQualityComparisonService {
             );
         }
         String value = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,

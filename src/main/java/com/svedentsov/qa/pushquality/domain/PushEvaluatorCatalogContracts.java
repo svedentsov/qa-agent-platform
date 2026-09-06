@@ -214,6 +214,18 @@ public final class PushEvaluatorCatalogContracts {
         HISTORICAL
     }
 
+    public enum UsageBindingMode {
+        PINNED,
+        UNRESOLVED
+    }
+
+    public enum UsageResolutionSource {
+        DRAFT_EXACT_VERSION,
+        EVALUATOR_PUBLICATION,
+        PUBLICATION_SNAPSHOT,
+        UNAVAILABLE
+    }
+
     public record EvaluatorUsageRow(
         UsageKind kind,
         UUID profileFamilyId,
@@ -223,7 +235,17 @@ public final class PushEvaluatorCatalogContracts {
         String profileName,
         boolean defaultProfile,
         UsageResolutionMode resolutionMode,
-        String href
+        String href,
+        UUID declaredEvaluatorVersionId,
+        UUID evaluatorVersionId,
+        Integer evaluatorVersion,
+        UsageBindingMode bindingMode,
+        UsageResolutionSource resolutionSource,
+        String resolutionReasonCode,
+        Long draftRevision,
+        String profileFingerprint,
+        String definitionDigest,
+        String promptDigest
     ) {
 
         public EvaluatorUsageRow {
@@ -235,6 +257,23 @@ public final class PushEvaluatorCatalogContracts {
                 "resolutionMode"
             );
             href = required(href, "href");
+            bindingMode = Objects.requireNonNull(bindingMode, "bindingMode");
+            resolutionSource = Objects.requireNonNull(
+                resolutionSource, "resolutionSource"
+            );
+            resolutionReasonCode = machineCode(
+                resolutionReasonCode, "resolutionReasonCode"
+            );
+            boolean resolved = bindingMode == UsageBindingMode.PINNED;
+            if (resolved != (evaluatorVersionId != null && evaluatorVersion != null)
+                || evaluatorVersion != null && evaluatorVersion < 1
+                || resolved && !Objects.equals(declaredEvaluatorVersionId, evaluatorVersionId)
+                || resolved != (resolutionSource != UsageResolutionSource.UNAVAILABLE)
+                || !resolved && (evaluatorVersionId != null || evaluatorVersion != null
+                    || definitionDigest != null || promptDigest != null)
+                || draftRevision != null && (draftRevision < 1 || kind != UsageKind.ACTIVE_DRAFT)) {
+                throw new IllegalArgumentException("Evaluator usage binding is invalid");
+            }
             if (kind == UsageKind.ACTIVE_DRAFT
                 && (draftId == null || profileId != null
                 || version != null || defaultProfile)

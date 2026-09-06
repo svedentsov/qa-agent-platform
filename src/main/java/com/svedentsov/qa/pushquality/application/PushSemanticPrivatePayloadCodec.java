@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 import java.util.Objects;
 
 /**
- * Explicit codec for encrypted private payloads. The task discriminator is
+ * Explicit codec for private PostgreSQL payloads. The task discriminator is
  * server-owned; no polymorphic class name is accepted from stored JSON.
  */
 @Component

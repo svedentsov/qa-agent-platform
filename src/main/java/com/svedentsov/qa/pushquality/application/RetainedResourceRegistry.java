@@ -29,7 +29,6 @@ public final class RetainedResourceRegistry {
     }
 
     public enum ResourceKind {
-        SOURCE_UPLOAD_PARTIAL,
         SOURCE_COMMITTED,
         NORMALIZED_ROW_COMMITTED,
         NORMALIZED_ROW_STAGED,
@@ -88,13 +87,6 @@ public final class RetainedResourceRegistry {
     private static Map<ResourceKind, Descriptor> registry() {
         EnumMap<ResourceKind, Descriptor> result =
             new EnumMap<>(ResourceKind.class);
-        register(result, new Descriptor(
-            ResourceKind.SOURCE_UPLOAD_PARTIAL,
-            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-            DeadlineOwner.RUN_RETENTION_POLICY,
-            DeletionOwner.PUSH_RETENTION_PROCESSOR,
-            OrphanScanner.RUN_NAMESPACE_SCANNER
-        ));
         register(result, new Descriptor(
             ResourceKind.SOURCE_COMMITTED,
             StorageOwner.PUSH_QUALITY_PRIVATE_STORE,

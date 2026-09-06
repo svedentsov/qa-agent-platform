@@ -577,11 +577,24 @@ public class PostgresPushSemanticClusteringRepository
             )
             .bind(
                 "membersFingerprint",
-                membersDigest(cluster.contentHashes())
+                clusterMembersDigest(cluster)
             )
             .fetch()
             .rowsUpdated()
             .then();
+    }
+
+    private static String clusterMembersDigest(SemanticCluster cluster) {
+        List<String> members = new ArrayList<>(
+            cluster.contentHashes().size() + cluster.rows().size()
+        );
+        cluster.contentHashes().stream()
+            .map(contentHash -> "content:" + contentHash)
+            .forEach(members::add);
+        cluster.rows().stream()
+            .map(row -> "row:" + row.rowId())
+            .forEach(members::add);
+        return membersDigest(members);
     }
 
     private Mono<Void> insertMembership(

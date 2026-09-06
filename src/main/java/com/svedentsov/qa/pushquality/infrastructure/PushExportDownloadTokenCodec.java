@@ -60,7 +60,7 @@ public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
         Mac extract = Mac.getInstance("HmacSHA256");
         extract.init(new SecretKeySpec(KEY_SALT, "HmacSHA256"));
         byte[] pseudoRandomKey = extract.doFinal(
-            properties.requireEncryptionKey()
+            properties.integritySigningKey()
         );
         try {
             Mac expand = Mac.getInstance("HmacSHA256");

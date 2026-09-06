@@ -20,11 +20,13 @@ import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Sever
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPaused;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ContentMeasurements;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchSemanticContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ReusableSemanticResultSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
@@ -68,6 +70,7 @@ import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationCont
 public final class PushDeterministicEvaluationService
     implements PushEvaluationStageHandler {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PushDeterministicEvaluationService.class);
     private static final int PERSIST_BATCH_SIZE = 500;
     private static final Duration CHECKPOINT_INTERVAL = Duration.ofSeconds(30);
     private static final long CHECKPOINT_INTERVAL_NANOS =
@@ -118,55 +121,6 @@ public final class PushDeterministicEvaluationService
         this.referenceEngine = referenceEngine;
     }
 
-    public PushDeterministicEvaluationService(
-        PushArtifactStorePort artifacts,
-        PushCsvParserPort parser,
-        PushEvaluationRepositoryPort repository,
-        PushRecipientHasher recipientHasher,
-        PushDeterministicRuleEngine ruleEngine,
-        PushEvaluationAggregator aggregator,
-        PushRowSemanticRuntimeService semanticRuntime,
-        PushReferenceSnapshotPort referenceSnapshots,
-        PushReferenceEvaluationEngine referenceEngine
-    ) {
-        this(
-            artifacts,
-            parser,
-            repository,
-            repository,
-            repository,
-            PushEvaluationControlPort.noop(),
-            recipientHasher,
-            ruleEngine,
-            aggregator,
-            semanticRuntime,
-            referenceSnapshots,
-            referenceEngine
-        );
-    }
-
-    public PushDeterministicEvaluationService(
-        PushArtifactStorePort artifacts,
-        PushCsvParserPort parser,
-        PushEvaluationRepositoryPort repository,
-        PushRecipientHasher recipientHasher,
-        PushDeterministicRuleEngine ruleEngine,
-        PushEvaluationAggregator aggregator,
-        PushRowSemanticRuntimeService semanticRuntime
-    ) {
-        this(
-            artifacts,
-            parser,
-            repository,
-            recipientHasher,
-            ruleEngine,
-            aggregator,
-            semanticRuntime,
-            PushReferenceSnapshotPort.noop(),
-            new PushReferenceEvaluationEngine()
-        );
-    }
-
     @Override
     public RunStatus stage() {
         return RunStatus.EVALUATING;
@@ -177,12 +131,12 @@ public final class PushDeterministicEvaluationService
         if (job.runStatus() != RunStatus.EVALUATING) {
             return Mono.error(new StageFailure("EVALUATION_STAGE_MISMATCH", false));
         }
-        return Mono.zip(
-                contexts.loadEvaluationContext(job.projectId(), job.runId())
-                    .switchIfEmpty(Mono.error(new StageFailure(
-                        "EVALUATION_CONTEXT_NOT_FOUND",
-                        false
-                    ))),
+        return contexts.loadEvaluationContext(job.projectId(), job.runId())
+            .switchIfEmpty(Mono.error(new StageFailure(
+                "EVALUATION_CONTEXT_NOT_FOUND",
+                false
+            )))
+            .flatMap(context -> Mono.zip(
                 contexts.loadCorpusRows(job.projectId(), job.runId()),
                 loadPersistedFindingCounts(job),
                 referenceSnapshots.findBoundToRun(
@@ -190,15 +144,26 @@ public final class PushDeterministicEvaluationService
                         job.runId()
                     )
                     .map(Optional::of)
-                    .defaultIfEmpty(Optional.empty())
+                    .defaultIfEmpty(Optional.empty()),
+                loadReusableSemanticResults(context)
             )
             .flatMap(tuple -> {
-                EvaluationContext context = tuple.getT1();
-                List<CorpusRow> corpus = tuple.getT2();
+                List<CorpusRow> corpus = tuple.getT1();
                 Map<String, Long> persistedFindingCounts =
-                    tuple.getT3();
+                    tuple.getT2();
                 Optional<BoundReferenceSnapshot> referenceSnapshot =
-                    tuple.getT4();
+                    tuple.getT3();
+                Map<Integer, ReusableSemanticResultSnapshot>
+                    reusableSemanticResults = tuple.getT4();
+                BatchSemanticContext semantic = context.batchSemantic();
+                if (semantic != null && !semantic.versions().available()
+                    && semantic.profileRuntime() != null
+                    && semantic.profileRuntime().evaluatorPublication() != null
+                    && semantic.profileRuntime().evaluatorPublication().bindings().stream().anyMatch(binding ->
+                        binding.executionConfiguration().mechanism()
+                            == com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism.LLM)) {
+                    return Mono.error(new StageFailure("EVALUATION_SEMANTIC_ADMISSION_UNAVAILABLE", false));
+                }
                 if (corpus.size() != context.expectedRows()) {
                     return Mono.error(new StageFailure(
                         "EVALUATION_CORPUS_INCOMPLETE",
@@ -214,9 +179,11 @@ public final class PushDeterministicEvaluationService
                         analysis,
                         persistedFindingCounts,
                         referenceSnapshot,
-                        selected
+                        selected,
+                        reusableSemanticResults
                     ));
             })
+            )
             .onErrorMap(
                 PushCsvContractException.class,
                 error -> new StageFailure(error.code(), false)
@@ -224,11 +191,28 @@ public final class PushDeterministicEvaluationService
             .onErrorMap(
                 error -> !(error instanceof StageFailure)
                     && !(error instanceof PushEvaluationPaused),
-                error -> new StageFailure(
-                    "DETERMINISTIC_EVALUATION_FAILED",
-                    true
-                )
+                error -> unexpectedFailure(job, error)
             );
+    }
+
+    private static StageFailure unexpectedFailure(ClaimedJob job, Throwable error) {
+        Throwable root = error;
+        for (int depth=0; root.getCause()!=null && root.getCause()!=root && depth<12; depth++) root=root.getCause();
+        StackTraceElement origin = root.getStackTrace().length==0 ? null:root.getStackTrace()[0];
+        String type = root.getClass().getName();
+        String location = origin==null ? "" : origin.getClassName()+"#"+origin.getMethodName()+":"+origin.getLineNumber();
+        Map<String,String> previous = org.slf4j.MDC.getCopyOfContextMap();
+        try {
+            org.slf4j.MDC.put("correlationId",job.runId().toString());
+            org.slf4j.MDC.put("failureType",type);
+            org.slf4j.MDC.put("failureOrigin",location);
+            // Never attach the throwable, SQL, exception message or source/model content.
+            // Typed metadata also survives the production structured encoder.
+            LOG.warn("DETERMINISTIC_EVALUATION_FAILED type={} origin={}",type,location);
+        } finally {
+            if (previous==null) org.slf4j.MDC.clear(); else org.slf4j.MDC.setContextMap(previous);
+        }
+        return new StageFailure("DETERMINISTIC_EVALUATION_FAILED",true);
     }
 
     private Mono<StageOutcome> evaluate(
@@ -238,7 +222,8 @@ public final class PushDeterministicEvaluationService
         CorpusAnalysis analysis,
         Map<String, Long> persistedFindingCounts,
         Optional<BoundReferenceSnapshot> referenceSnapshot,
-        Optional<NormalizedContent> selectedContent
+        Optional<NormalizedContent> selectedContent,
+        Map<Integer, ReusableSemanticResultSnapshot> reusableSemanticResults
     ) {
         try {
             requireCheckpointWithinRun(job, context.expectedRows());
@@ -281,7 +266,8 @@ public final class PushDeterministicEvaluationService
                 findingCounts,
                 referenceSnapshot,
                 selectedContent,
-                correctionApplied
+                correctionApplied,
+                reusableSemanticResults
             ));
         Mono<Void> persistence = semanticEnabled(context)
             ? evaluated.concatMap(row -> pauseCheckpoint(job)
@@ -338,7 +324,8 @@ public final class PushDeterministicEvaluationService
         Map<String, Long> findingCounts,
         Optional<BoundReferenceSnapshot> referenceSnapshot,
         Optional<NormalizedContent> selectedContent,
-        AtomicBoolean correctionApplied
+        AtomicBoolean correctionApplied,
+        Map<Integer, ReusableSemanticResultSnapshot> reusableSemanticResults
     ) {
         int rowNumber = Math.toIntExact(sourceRow.rowNumber());
         NormalizedContent content = new NormalizedContent(
@@ -396,6 +383,15 @@ public final class PushDeterministicEvaluationService
             && !contentHash.equals(correction.contentHash())) {
             throw new StageFailure(
                 "CORRECTED_RUN_CONTENT_SNAPSHOT_MISMATCH",
+                false
+            );
+        }
+        ReusableSemanticResultSnapshot reusable =
+            reusableSemanticResults.get(rowNumber);
+        if (reusable != null
+            && !contentHash.equals(reusable.contentHash())) {
+            throw new StageFailure(
+                "RESCORE_SEMANTIC_SOURCE_SNAPSHOT_MISMATCH",
                 false
             );
         }
@@ -477,8 +473,22 @@ public final class PushDeterministicEvaluationService
         return new EvaluatedRow(
             evaluation,
             content,
-            reference.referenceEvidence()
+            reference.referenceEvidence(),
+            Optional.ofNullable(reusable)
         );
+    }
+
+    private Mono<Map<Integer, ReusableSemanticResultSnapshot>>
+        loadReusableSemanticResults(EvaluationContext context) {
+        if (context.runType() != RunType.FULL_RESCORE
+            || context.parentRunId() == null) {
+            return Mono.just(Map.of());
+        }
+        return contexts.loadReusableSemanticResults(
+                context.projectId(),
+                context.parentRunId()
+            )
+            .switchIfEmpty(Mono.just(Map.of()));
     }
 
     private boolean semanticEnabled(EvaluationContext context) {
@@ -541,13 +551,27 @@ public final class PushDeterministicEvaluationService
                 context,
                 evaluation
             )
-            .then(Mono.defer(() -> semanticRuntime.evaluate(
-                request,
-                evaluated.content(),
-                evaluation.findings(),
-                evaluated.referenceEvidence(),
-                budget
-            )))
+            .then(Mono.defer(() -> {
+                if (isProfileOnlyRescore(context)) {
+                    return semanticRuntime.reuse(
+                        request,
+                        evaluated.content(),
+                        evaluation.findings(),
+                        evaluated.referenceEvidence(),
+                        evaluated.reusableSemantic()
+                            .map(ReusableSemanticResultSnapshot
+                                ::evaluatorResults)
+                            .orElseGet(List::of)
+                    );
+                }
+                return semanticRuntime.evaluate(
+                    request,
+                    evaluated.content(),
+                    evaluation.findings(),
+                    evaluated.referenceEvidence(),
+                    budget
+                );
+            }))
             .flatMap(completion -> {
                 PersistedRowEvaluation scored =
                     PushProfileRowScoring.apply(
@@ -575,12 +599,21 @@ public final class PushDeterministicEvaluationService
     private record EvaluatedRow(
         PersistedRowEvaluation evaluation,
         NormalizedContent content,
-        List<ReferenceEvidence> referenceEvidence
+        List<ReferenceEvidence> referenceEvidence,
+        Optional<ReusableSemanticResultSnapshot> reusableSemantic
     ) {
 
         private EvaluatedRow {
             referenceEvidence = List.copyOf(referenceEvidence);
+            reusableSemantic = reusableSemantic == null
+                ? Optional.empty()
+                : reusableSemantic;
         }
+    }
+
+    private static boolean isProfileOnlyRescore(EvaluationContext context) {
+        return context.runType() == RunType.FULL_RESCORE
+            && context.parentRunId() != null;
     }
 
     private Mono<Optional<NormalizedContent>> loadSelectedContent(
@@ -597,7 +630,7 @@ public final class PushDeterministicEvaluationService
         return artifacts.readContentRevision(
                 context.projectId(),
                 context.runId(),
-                correction.encryptedArtifactLocator()
+                correction.artifactLocator()
             )
             .map(Optional::of);
     }
@@ -607,10 +640,11 @@ public final class PushDeterministicEvaluationService
     ) {
         return Mono.defer(() -> {
                 Mono<Boolean> verification =
-                    contexts.verifyPersistedCorrection(context);
-                return verification == null
-                    ? Mono.just(false)
-                    : verification;
+                    Objects.requireNonNull(
+                        contexts.verifyPersistedCorrection(context),
+                        "verifyPersistedCorrection"
+                    );
+                return verification;
             })
             .flatMap(matches -> matches
                 ? Mono.just(Optional.empty())
@@ -677,11 +711,14 @@ public final class PushDeterministicEvaluationService
         }
         return Mono.defer(() -> {
             Mono<Map<String, Long>> counts =
-                projections.loadFindingCounts(
-                    job.projectId(),
-                    job.runId()
+                Objects.requireNonNull(
+                    projections.loadFindingCounts(
+                        job.projectId(),
+                        job.runId()
+                    ),
+                    "loadFindingCounts"
                 );
-            return counts == null ? Mono.just(Map.of()) : counts;
+            return counts;
         });
     }
 

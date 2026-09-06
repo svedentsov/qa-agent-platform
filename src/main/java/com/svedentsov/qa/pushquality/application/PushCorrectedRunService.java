@@ -3,18 +3,14 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.AdmissionCommand;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CorrectionSource;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CreatedRun;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.Request;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.CorrectedRunScope;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -25,11 +21,7 @@ import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.MINIMUM_RETENTION_BUDGET;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.CORRECTED_RUN_CREATE;
@@ -218,7 +210,7 @@ public final class PushCorrectedRunService {
             return artifacts.readContentRevision(
                     scope.run().projectId(),
                     scope.run().id(),
-                    source.encryptedArtifactLocator()
+                    source.artifactLocator()
                 )
                 .switchIfEmpty(Mono.error(new PushQualityFailure(
                     FailureKind.GONE,
@@ -342,7 +334,7 @@ public final class PushCorrectedRunService {
                     attempted.correctionArtifactId()
                 ).thenReturn(replay);
             })
-            // A failed reconciliation preserves the encrypted clone. A
+            // A failed reconciliation preserves the PostgreSQL clone. A
             // committed admission must never lose its source because the
             // acknowledgement path was inconclusive.
             .onErrorResume(reconciliationFailure -> {
@@ -563,12 +555,12 @@ public final class PushCorrectedRunService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         throw notFound();
     }

@@ -41,7 +41,7 @@ public final class PushDashboardTokenCodec
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(
-                storage.requireEncryptionKey(),
+                storage.integritySigningKey(),
                 "HmacSHA256"
             ));
             mac.update(DOMAIN);

@@ -37,7 +37,7 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
         try {
             Mac derivation = Mac.getInstance("HmacSHA256");
             derivation.init(new SecretKeySpec(
-                properties.requireEncryptionKey(),
+                properties.integritySigningKey(),
                 "HmacSHA256"
             ));
             derivation.update(DERIVATION_DOMAIN);

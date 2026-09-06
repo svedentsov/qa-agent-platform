@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleF
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -95,6 +96,27 @@ public final class PushRowSemanticRuntimeService {
             deterministicFindings,
             referenceEvidence,
             budget
+        );
+    }
+
+    /**
+     * Recalculates a profile over persisted evaluator outputs. This path is
+     * deliberately separate from {@link #evaluate} so a full profile rescore
+     * cannot accidentally dispatch another provider call.
+     */
+    public Mono<SemanticCompletion> reuse(
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence,
+        List<EvaluatorResultEnvelope> savedResults
+    ) {
+        return workflow.reuse(
+            request,
+            content,
+            deterministicFindings,
+            referenceEvidence,
+            savedResults
         );
     }
 }

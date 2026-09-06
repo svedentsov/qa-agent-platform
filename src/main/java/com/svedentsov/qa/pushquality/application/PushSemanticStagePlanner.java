@@ -7,6 +7,7 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.Evaluat
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService.CreateSemanticBatchCommand;
 import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget.BudgetRejection;
 import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget.ReservationDecision;
+import com.svedentsov.qa.pushquality.application.PushSemanticResolvedInferenceManifest.Manifest;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.*;
@@ -29,7 +30,7 @@ import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.*;
 @Component
 public final class PushSemanticStagePlanner {
 
-    public static final String VERSION = "stage-planner-v12";
+    public static final String VERSION = "stage-planner-v13";
     public static final int MODEL_CONTEXT_TOKENS = PushSemanticTaskRuntimePolicy.DEFAULT_CONTEXT_TOKENS;
     public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = PushSemanticTaskRuntimePolicy.CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS;
     public static final int MAX_CONTENT_ITEMS_PER_CALL = 1;
@@ -169,8 +170,8 @@ public final class PushSemanticStagePlanner {
             budget,
             now
         );
-        if (!com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-            .PROFILE_SCHEMA_VERSION.equals(
+        if (!com.svedentsov.qa.pushquality.domain
+            .PushEvaluationProfileSchemaCatalog.managed(
                 context.profileSchemaVersion()
             )) {
             throw new IllegalArgumentException(
@@ -187,6 +188,25 @@ public final class PushSemanticStagePlanner {
                 requiredItem,
                 familyInputs
             );
+        if (!context.resolvedInference().keySet().equals(canonical.stream()
+            .map(ConfigurableEvaluatorTaskInput::evaluatorVersion)
+            .collect(java.util.stream.Collectors.toSet()))) {
+            throw new IllegalStateException(
+                "Exact evaluator inference is unavailable for planning"
+            );
+        }
+        // Validate the whole set before mutating even the local budget.
+        if (context.savedVersionMaterial()!=null) {
+            var binding=context.savedVersionMaterial().bindings().getFirst();
+            String coordinate="evaluator-version:"+binding.evaluatorVersionId()+":"+binding.evaluatorVersion();
+            if (canonical.size()>1 || canonical.stream().anyMatch(input->
+                binding.executionConfiguration().mechanism()!=com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism.LLM
+                    || !coordinate.equals(input.evaluatorVersion()) || !binding.executionConfiguration().equals(input.runtimeConfiguration())
+                    || input.items().size()!=1 || !binding.evaluatorCode().equals(input.items().getFirst().ruleCode().name()))) {
+                throw new IllegalArgumentException("Saved evaluator planning input changed");
+            }
+        }
+        canonical.forEach(context::inferenceFor);
         int admitted = Math.min(
             canonical.size(),
             PushSemanticPlanningBudget
@@ -319,19 +339,12 @@ public final class PushSemanticStagePlanner {
         SemanticTaskInput input
     ) {
         try {
-            return inputTokens(context, input)
-                + outputTokens(input.taskType())
-                <= contextTokens(input.taskType());
+            TokenEstimate estimate = tokenEstimate(context, input);
+            return (long) estimate.inputTokens() + estimate.outputTokens()
+                <= context.inferenceFor(input).options().numContextTokens();
         } catch (IllegalArgumentException exception) {
             return false;
         }
-    }
-
-    private int inputTokens(
-        PlanningContext context,
-        SemanticTaskInput input
-    ) {
-        return tokenEstimate(context, input).inputTokens();
     }
 
     TokenEstimate tokenEstimate(
@@ -377,7 +390,7 @@ public final class PushSemanticStagePlanner {
             responseSchemaTokens,
             profilePromptTokens,
             inputTokens,
-            outputTokens(input.taskType())
+            context.inferenceFor(input).maxOutputTokens()
         );
     }
 
@@ -417,7 +430,8 @@ public final class PushSemanticStagePlanner {
 
     private UUID plannedCallId(
         PlanningContext context,
-        SemanticTaskInput input
+        SemanticTaskInput input,
+        Manifest inference
     ) {
         return PushStableIds.forFact(
             context.evaluationSubjectId(),
@@ -427,6 +441,8 @@ public final class PushSemanticStagePlanner {
                 + PushSemanticTaskInputFingerprint.digest(input)
                 + ":"
                 + context.configFingerprint()
+                + ":"
+                + inference.manifestDigest()
         );
     }
 
@@ -438,7 +454,7 @@ public final class PushSemanticStagePlanner {
                 taskType,
                 versions.outputSchemaVersion()
             );
-            if (!validPromptBinding(versions, contract)
+            if (!(context.savedVersionMaterial()!=null || validPromptBinding(versions, contract))
                 || !versions.rubricVersion().equals(
                 contract.rubric().rubricVersion()
             )
@@ -451,9 +467,7 @@ public final class PushSemanticStagePlanner {
                 || !versions.outputSchemaDigest().equals(
                 contract.outputSchema().schemaDigest()
             )
-                || !MODEL_PROFILE.equals(
-                versions.modelCapabilityProfileVersion()
-            )
+                || !validModelBinding(context,versions)
                 || !PushSemanticBatchSanitizer.VERSION.equals(
                 versions.sanitizerVersion()
             )) {
@@ -462,6 +476,37 @@ public final class PushSemanticStagePlanner {
                 );
             }
         }
+    }
+
+    private static boolean validModelBinding(PlanningContext context,PushSemanticBatchVersions versions) {
+        if (context.savedVersionMaterial()!=null && context.savedVersionMaterial().bindings().getFirst().executionConfiguration().mechanism()
+            ==com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism.DETERMINISTIC) {
+            return "NOT_USED".equals(versions.modelCapabilityProfileVersion())
+                && PushSemanticPromptEnvelopeFactory.rawSha256("push-evaluator-test-no-model-v1").equals(versions.modelFingerprint());
+        }
+        if (PushProfileSemanticVersionPins.PROFILE_VERSION.equals(versions.modelCapabilityProfileVersion())) {
+            // Admission pins the entire profile, not just this row's applicable
+            // calls (which may be a subset or a shared call). Never replace that
+            // aggregate with current defaults or a digest of the selected subset.
+            var frozen = context.frozenProfileInference();
+            return context.savedVersionMaterial() == null
+                && frozen.values().stream().allMatch(manifest ->
+                    manifest.taskType() == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                        && PushSemanticResolvedInferenceManifest.OBSERVED_VERSION.equals(manifest.manifestVersion())
+                        && manifest.runtimeObservation() != null)
+                && versions.modelFingerprint().equals(PushProfileSemanticVersionPins.fingerprint(frozen))
+                && context.resolvedInference().entrySet().stream().allMatch(entry ->
+                    frozen.containsKey(entry.getKey()) ? frozen.get(entry.getKey()).equals(entry.getValue())
+                        : entry.getKey().matches("evaluator-set:[0-9a-f]{64}") && frozen.containsValue(entry.getValue()));
+        }
+        var exact = versions.resolvedInferenceManifest();
+        if (context.savedVersionMaterial() != null && exact != null && exact.runtimeObservation() != null) {
+            return versions.modelCapabilityProfileVersion().equals(exact.runtimeObservation().observationVersion())
+                && versions.modelFingerprint().equals(exact.runtimeObservation().fingerprint())
+                && context.resolvedInference().size() == 1
+                && context.resolvedInference().containsValue(exact);
+        }
+        return MODEL_PROFILE.equals(versions.modelCapabilityProfileVersion());
     }
 
     private static boolean validPromptBinding(
@@ -654,14 +699,6 @@ public final class PushSemanticStagePlanner {
         };
     }
 
-    private static int outputTokens(SemanticTaskType taskType) {
-        return PushSemanticTaskRuntimePolicy.outputTokens(taskType);
-    }
-
-    private static int contextTokens(SemanticTaskType taskType) {
-        return PushSemanticTaskRuntimePolicy.contextTokens(taskType);
-    }
-
     private static Set<String> itemRefs(SemanticTaskInput input) {
         return switch (input) {
             case ContentTaskInput content -> content.items().stream()
@@ -722,10 +759,12 @@ public final class PushSemanticStagePlanner {
             SemanticTaskInput input,
             StageDependency dependency
         ) {
-            int estimatedInputTokens = inputTokens(context, input);
-            int outputTokens = outputTokens(input.taskType());
-            if (estimatedInputTokens + outputTokens
-                > contextTokens(input.taskType())) {
+            Manifest inference = context.inferenceFor(input);
+            TokenEstimate estimate = tokenEstimate(context, input);
+            int estimatedInputTokens = estimate.inputTokens();
+            int outputTokens = inference.maxOutputTokens();
+            if ((long) estimatedInputTokens + outputTokens
+                > inference.options().numContextTokens()) {
                 reject(
                     input,
                     PlanningRejection.CONTEXT_LIMIT_EXCEEDED
@@ -749,11 +788,12 @@ public final class PushSemanticStagePlanner {
                 );
                 return;
             }
-            UUID plannedCallId = plannedCallId(context, input);
+            UUID plannedCallId = plannedCallId(context, input, inference);
             CreateSemanticBatchCommand command =
                 context.batchCommand(
                     input,
-                    context.versionsFor(input.taskType())
+                    context.versionsFor(input.taskType()),
+                    inference
                 );
             calls.add(new PlannedCall(
                 plannedCallId,
@@ -799,7 +839,10 @@ public final class PushSemanticStagePlanner {
         String configFingerprint,
         Map<SemanticTaskType, PushSemanticBatchVersions> taskVersions,
         Instant retentionDeadline,
-        PushEvaluatorExecutionPlan evaluatorPlan
+        PushEvaluatorExecutionPlan evaluatorPlan,
+        Map<String, Manifest> resolvedInference,
+        PushEvaluatorExecutionMaterial savedVersionMaterial,
+        Map<String, Manifest> frozenProfileInference
     ) {
 
         public PlanningContext {
@@ -847,10 +890,46 @@ public final class PushSemanticStagePlanner {
                 );
             }
             taskVersions = Map.copyOf(copy);
+            resolvedInference = Map.copyOf(Objects.requireNonNull(
+                resolvedInference, "resolvedInference"
+            ));
+            frozenProfileInference = Map.copyOf(Objects.requireNonNull(
+                frozenProfileInference, "frozenProfileInference"
+            ));
             Objects.requireNonNull(
                 retentionDeadline,
                 "retentionDeadline"
             );
+            if (savedVersionMaterial!=null) {
+                if (!projectId.equals(savedVersionMaterial.projectId()) || savedVersionMaterial.bindings().size()!=1
+                    || !evaluatorPlan.equals(savedVersionMaterial.executionPlan())) throw new IllegalArgumentException("Saved evaluator planning scope changed");
+                var binding=savedVersionMaterial.bindings().getFirst();
+                var versions=taskVersions.get(SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE);
+                if (!("evaluator-version:"+binding.evaluatorVersionId()+":"+binding.evaluatorVersion()).equals(versions.evaluationProfileVersion())
+                    || !savedVersionMaterial.promptLineage().promptVersion().equals(versions.promptVersion())
+                    || !savedVersionMaterial.promptLineage().promptDigest().equals(versions.promptDigest())) {
+                    throw new IllegalArgumentException("Saved evaluator planning pins changed");
+                }
+            }
+        }
+
+        PlanningContext withResolvedInference(Map<String, Manifest> inference) {
+            return new PlanningContext(projectId, runId, evaluationSubjectType,
+                evaluationSubjectId, configFingerprint, taskVersions,
+                retentionDeadline, evaluatorPlan, inference, savedVersionMaterial, frozenProfileInference);
+        }
+
+        private Manifest inferenceFor(SemanticTaskInput input) {
+            if (!(input instanceof ConfigurableEvaluatorTaskInput evaluator)) {
+                return PushSemanticResolvedInferenceManifest.resolve(input.taskType(), null);
+            }
+            Manifest inference = resolvedInference.get(evaluator.evaluatorVersion());
+            if (inference == null || inference.taskType() != input.taskType()) {
+                throw new IllegalStateException(
+                    "Exact evaluator inference is unavailable for planning"
+                );
+            }
+            return inference;
         }
 
         private PushSemanticBatchVersions versionsFor(
@@ -872,7 +951,8 @@ public final class PushSemanticStagePlanner {
 
         private CreateSemanticBatchCommand batchCommand(
             SemanticTaskInput input,
-            PushSemanticBatchVersions versions
+            PushSemanticBatchVersions versions,
+            Manifest inference
         ) {
             return new CreateSemanticBatchCommand(
                 projectId,
@@ -881,7 +961,7 @@ public final class PushSemanticStagePlanner {
                 evaluationSubjectId,
                 input,
                 configFingerprint,
-                versions,
+                versions.withResolvedInferenceManifest(inference),
                 retentionDeadline
             );
         }

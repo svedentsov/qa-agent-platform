@@ -27,7 +27,10 @@ public final class PushConfigurableEvaluatorExecutionContext {
     private PushConfigurableEvaluatorExecutionContext() {
     }
 
-    static PlanningContext planningContext(EvaluationCommand command) {
+    static PlanningContext planningContext(
+        EvaluationCommand command,
+        Map<String, PushSemanticResolvedInferenceManifest.Manifest> resolvedInference
+    ) {
         EvaluationCommand required = Objects.requireNonNull(
             command,
             "command"
@@ -40,7 +43,10 @@ public final class PushConfigurableEvaluatorExecutionContext {
             required.configFingerprint(),
             required.taskVersions(),
             required.retentionDeadline(),
-            required.executionPlan()
+            required.executionPlan(),
+            resolvedInference,
+            required.savedVersionMaterial(),
+            required.frozenInferenceManifests()
         );
     }
 
@@ -69,8 +75,9 @@ public final class PushConfigurableEvaluatorExecutionContext {
             || !command.retentionDeadline().equals(
             call.batchCommand().retentionDeadline()
         )
-            || !command.taskVersions().get(call.taskType())
-            .equals(call.batchCommand().versions())) {
+            || !call.batchCommand().versions().resolvedFrom(
+                command.taskVersions().get(call.taskType())
+            )) {
             return false;
         }
         List<ExpectedReference> references = input.items().stream()
@@ -121,7 +128,10 @@ public final class PushConfigurableEvaluatorExecutionContext {
         EvaluationSubjectType evaluationSubjectType,
         UUID evaluationSubjectId,
         PushEvaluatorExecutionPlan evaluatorPlan,
-        Publication evaluatorPublication
+        Publication evaluatorPublication,
+        PushEvaluatorExecutionMaterial savedVersionMaterial,
+        Map<String, PushSemanticResolvedInferenceManifest.Manifest>
+            frozenInferenceManifests
     ) implements PushSemanticEvaluationCommand {
 
         public EvaluationCommand {
@@ -178,42 +188,50 @@ public final class PushConfigurableEvaluatorExecutionContext {
                     "Evaluator publication does not match the execution plan"
                 );
             }
-        }
-
-        /**
-         * Compatibility constructor for tests and historical callers that do
-         * not enable shared calls. Production execution supplies the exact
-         * immutable publication through the canonical constructor.
-         */
-        public EvaluationCommand(
-            UUID projectId,
-            UUID runId,
-            UUID rowEvaluationId,
-            UUID approvalId,
-            String configFingerprint,
-            SemanticContentItem item,
-            Map<SemanticTaskType, PushSemanticBatchVersions> taskVersions,
-            Instant retentionDeadline,
-            SemanticCachePolicy semanticCachePolicy,
-            EvaluationSubjectType evaluationSubjectType,
-            UUID evaluationSubjectId,
-            PushEvaluatorExecutionPlan evaluatorPlan
-        ) {
-            this(
-                projectId,
-                runId,
-                rowEvaluationId,
-                approvalId,
-                configFingerprint,
-                item,
-                taskVersions,
-                retentionDeadline,
-                semanticCachePolicy,
-                evaluationSubjectType,
-                evaluationSubjectId,
-                evaluatorPlan,
-                null
-            );
+            if (savedVersionMaterial != null
+                && (evaluatorPublication != null
+                || savedVersionMaterial.bindings().size() != 1
+                || !projectId.equals(savedVersionMaterial.projectId())
+                || !evaluatorPlan.equals(savedVersionMaterial.executionPlan())
+                || !copy.get(SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE).promptVersion()
+                    .equals(savedVersionMaterial.promptLineage().promptVersion())
+                || !copy.get(SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE).promptDigest()
+                    .equals(savedVersionMaterial.promptLineage().promptDigest()))) {
+                throw new IllegalArgumentException(
+                    "Saved-version execution requires one exact material without a publication"
+                );
+            }
+            frozenInferenceManifests = Map.copyOf(Objects.requireNonNull(
+                frozenInferenceManifests,
+                "frozenInferenceManifests"
+            ));
+            if (!frozenInferenceManifests.isEmpty()) {
+                if (evaluatorPublication == null
+                    || frozenInferenceManifests.values().stream().anyMatch(
+                        manifest -> manifest == null
+                            || manifest.taskType()
+                            != SemanticTaskType
+                            .CONFIGURABLE_EVALUATOR_EXECUTE
+                    )) {
+                    throw new IllegalArgumentException(
+                        "Frozen inference requires one exact publication"
+                    );
+                }
+                Set<String> expected = evaluatorPublication.bindings().stream()
+                    .filter(binding -> binding.executionConfiguration()
+                        .mechanism()
+                        == com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorPromptContracts.ExecutionMechanism.LLM)
+                    .map(binding -> "evaluator-version:"
+                        + binding.evaluatorVersionId() + ":"
+                        + binding.evaluatorVersion())
+                    .collect(java.util.stream.Collectors.toSet());
+                if (!frozenInferenceManifests.keySet().equals(expected)) {
+                    throw new IllegalArgumentException(
+                        "Frozen inference does not cover the publication"
+                    );
+                }
+            }
         }
 
         /**

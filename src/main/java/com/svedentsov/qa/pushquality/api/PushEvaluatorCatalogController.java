@@ -5,6 +5,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.Evalua
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorCatalog;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorDetail;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorCatalogContracts.EvaluatorUsage;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDetail;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorCatalog;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
@@ -83,6 +86,51 @@ public final class PushEvaluatorCatalogController {
                 policyVersion
             )
             .map(PushEvaluatorCatalogController::noStore);
+    }
+
+    @Operation(operationId = "listPushEvaluatorDefinitions")
+    @GetMapping(
+        value = "/push-evaluator-definitions",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<GlobalEvaluatorCatalog>> definitions(
+        @PathVariable UUID projectId
+    ) {
+        return service.definitions(projectId)
+            .map(PushEvaluatorCatalogController::noStore);
+    }
+
+    @Operation(operationId = "getPushEvaluatorDefinition")
+    @GetMapping(
+        value = "/push-evaluators/{evaluatorCode}/definition",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> definition(
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode
+    ) {
+        return service.definition(projectId, evaluatorCode)
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .eTag(value.etag())
+                .body(value));
+    }
+
+    @Operation(operationId = "getPushEvaluatorDefinitionVersion")
+    @GetMapping(
+        value = "/push-evaluators/{evaluatorCode}/definition/versions/{versionId}",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<GlobalEvaluatorVersionView>> definitionVersion(
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode,
+        @PathVariable UUID versionId
+    ) {
+        return service.definitionVersion(projectId, evaluatorCode, versionId)
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .eTag(value.etag())
+                .body(value));
     }
 
     @Operation(operationId = "getPushEvaluatorUsages")

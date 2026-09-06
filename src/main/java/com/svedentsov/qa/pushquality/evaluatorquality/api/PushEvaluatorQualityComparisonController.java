@@ -164,6 +164,7 @@ public final class PushEvaluatorQualityComparisonController {
     private static EvidenceRevisionV1 evidence(ResolvedEvidence value) {
         return new EvidenceRevisionV1(
             value.revision().source().name(),
+            value.revision().oracleAuthorityModel().name(),
             value.revision().datasetRevisionId(), value.revision().datasetId(),
             value.revision().populationFingerprint(),
             value.revision().samplingDesignDigest() == null
@@ -195,6 +196,7 @@ public final class PushEvaluatorQualityComparisonController {
 
     public record EvidenceRevisionV1(
         String source,
+        String oracleAuthorityModel,
         UUID revisionId,
         UUID manifestId,
         String populationFingerprint,

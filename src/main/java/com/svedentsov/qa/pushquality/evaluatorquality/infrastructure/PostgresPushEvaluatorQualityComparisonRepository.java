@@ -9,6 +9,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskRuntimePolicy;
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcJsonCodec;
 import io.r2dbc.postgresql.codec.Json;
@@ -300,6 +301,13 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                        revision.purpose, revision.item_count,
                        revision.content_sha256,
                        revision.contamination_status,
+                       CASE
+                           WHEN revision.purpose = 'PRODUCTION_MONITORING'
+                               THEN 'HUMAN_INDEPENDENT'
+                           WHEN revision.purpose = 'HELD_OUT'
+                               THEN COALESCE(golden.authority_model, 'UNKNOWN')
+                           ELSE 'UNKNOWN'
+                       END AS oracle_authority_model,
                        COALESCE(bool_and(item.label_status = 'ADJUDICATED'), FALSE)
                            AS all_adjudicated,
                        batch.id AS annotation_batch_id,
@@ -314,6 +322,10 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                        pilot.snapshot_hash AS pilot_snapshot_hash,
                        ess.effective_sample_size
                   FROM push_evaluator_quality_dataset_revision_evidence revision
+                  LEFT JOIN push_quality_golden_datasets golden
+                    ON golden.project_id = revision.project_id
+                   AND golden.published_dataset_id = revision.dataset_id
+                   AND golden.published_revision_id = revision.id
                   LEFT JOIN push_quality_dataset_revision_items item
                     ON item.revision_id = revision.id
                    AND item.project_id = revision.project_id
@@ -354,6 +366,7 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                  GROUP BY revision.dataset_id, revision.id, revision.purpose,
                           revision.item_count, revision.content_sha256,
                           revision.contamination_status,
+                          golden.authority_model,
                           batch.id, batch.status, batch.selected_sample_hash,
                           batch.sampling_design_digest, batch.target_size,
                           batch.adjudicated_size, batch.remaining_labels,
@@ -367,6 +380,9 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                 required(row, "dataset_id", UUID.class),
                 required(row, "revision_id", UUID.class),
                 required(row, "purpose", String.class),
+                OracleAuthorityModel.valueOf(required(
+                    row, "oracle_authority_model", String.class
+                )),
                 required(row, "item_count", Integer.class),
                 required(row, "content_sha256", String.class),
                 Boolean.TRUE.equals(row.get("all_adjudicated", Boolean.class)),
@@ -385,6 +401,72 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                 required(row, "contamination_status", String.class)
             ))
             .one();
+    }
+
+    @Override
+    public Mono<Boolean> isGoldenEvidenceCompatible(
+        UUID projectId,
+        UUID revisionId,
+        String evaluatorCode,
+        UUID evaluatorVersionId
+    ) {
+        return database.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM push_quality_golden_datasets golden
+                    JOIN push_evaluator_quality_dataset_revision_evidence evidence
+                      ON evidence.project_id=golden.project_id AND evidence.id=:revisionId
+                     AND evidence.purpose='HELD_OUT' AND evidence.contamination_status='CLEAN'
+                    WHERE golden.project_id=:projectId AND golden.evaluator_code=:evaluatorCode
+                      AND golden.contamination_status='CLEAN'
+                      AND (
+                        golden.status='PUBLISHED'
+                        AND golden.published_revision_id=evidence.id
+                        AND golden.published_dataset_id=evidence.dataset_id
+                        AND EXISTS (
+                            SELECT 1 FROM push_quality_golden_working_release_receipts receipt
+                            JOIN push_quality_golden_working_successors successor
+                              ON successor.id=receipt.successor_id AND successor.state='RELEASED'
+                             AND successor.project_id=receipt.project_id
+                             AND successor.golden_dataset_id=receipt.golden_dataset_id
+                             AND successor.released_revision_id=receipt.dataset_revision_id
+                            JOIN push_evaluator_quality_dataset_revision_evidence control
+                              ON control.id=receipt.control_revision_id AND control.project_id=receipt.project_id
+                             AND control.dataset_id=receipt.control_dataset_id
+                             AND control.purpose='HELD_OUT' AND control.contamination_status='CLEAN'
+                            WHERE receipt.project_id=golden.project_id AND receipt.golden_dataset_id=golden.id
+                              AND receipt.evaluator_code=golden.evaluator_code
+                              AND receipt.dataset_revision_id=evidence.id
+                              AND receipt.content_sha256=evidence.content_sha256
+                              AND receipt.release_hash=golden.published_release_hash
+                              AND (receipt.evaluator_version_id=:evaluatorVersionId OR EXISTS (
+                                  SELECT 1 FROM push_quality_golden_oracle_compatibility_decisions compatibility
+                                   WHERE compatibility.golden_dataset_id=golden.id
+                                     AND compatibility.project_id=golden.project_id
+                                     AND compatibility.evaluator_code=golden.evaluator_code
+                                     AND compatibility.anchor_evaluator_version_id=receipt.evaluator_version_id
+                                     AND compatibility.candidate_evaluator_version_id=:evaluatorVersionId
+                                     AND compatibility.verdict='COMPATIBLE'
+                              ))
+                        )
+                        OR golden.status='READY_TO_PUBLISH' AND EXISTS (
+                            SELECT 1 FROM push_quality_golden_dataset_release_candidates candidate
+                             WHERE candidate.golden_dataset_id=golden.id AND candidate.project_id=golden.project_id
+                               AND candidate.evaluator_code=golden.evaluator_code
+                               AND candidate.revision_id=evidence.id AND candidate.dataset_id=evidence.dataset_id
+                               AND candidate.anchor_evaluator_version_id=:evaluatorVersionId
+                        )
+                      )
+                ) AS compatible
+                """)
+            .bind("projectId", projectId)
+            .bind("revisionId", revisionId)
+            .bind("evaluatorCode", evaluatorCode)
+            .bind("evaluatorVersionId", evaluatorVersionId)
+            .map((row, ignored) -> Boolean.TRUE.equals(
+                row.get("compatible", Boolean.class)
+            ))
+            .one()
+            .defaultIfEmpty(false);
     }
 
     @Override
@@ -586,6 +668,7 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                         INSERT INTO push_evaluator_quality_comparison_evidence_refs (
                             comparison_id, project_id, evaluator_code,
                             source_type, dataset_id, dataset_revision_id,
+                            oracle_authority_model,
                             population_fingerprint, manifest_digest,
                             sampling_design_digest, label_status,
                             labeled_count, target_count, remaining_count,
@@ -593,6 +676,7 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                         ) VALUES (
                             :comparisonId, :projectId, :evaluatorCode,
                             :sourceType, :datasetId, :datasetRevisionId,
+                            :oracleAuthorityModel,
                             :populationFingerprint, :manifestDigest,
                             :samplingDesignDigest, :labelStatus,
                             :labeledCount, :targetCount, :remainingCount,
@@ -606,6 +690,8 @@ public class PostgresPushEvaluatorQualityComparisonRepository
                     .bind("datasetId", evidence.revision().datasetId())
                     .bind("datasetRevisionId",
                         evidence.revision().datasetRevisionId())
+                    .bind("oracleAuthorityModel",
+                        evidence.revision().oracleAuthorityModel().name())
                     .bind("populationFingerprint",
                         evidence.revision().populationFingerprint())
                     .bind("manifestDigest",

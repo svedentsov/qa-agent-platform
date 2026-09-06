@@ -65,7 +65,8 @@ public class PostgresPushAgentOpsPublicationRepository
                 WITH candidate AS (
                     SELECT publication.id
                     FROM push_agentops_publication_outbox publication
-                    WHERE (
+                    WHERE public.push_quality_execution_scope_v1(publication.project_id,publication.run_id) = 'PRODUCTION'
+                    AND ((
                         publication.status IN (
                             'PENDING',
                             'RETRY_WAIT'
@@ -77,7 +78,7 @@ public class PostgresPushAgentOpsPublicationRepository
                         publication.status = 'CLAIMED'
                         AND publication.lease_expires_at
                             <= clock_timestamp()
-                    )
+                    ))
                     ORDER BY
                         publication.next_attempt_at,
                         publication.created_at,
@@ -151,6 +152,7 @@ public class PostgresPushAgentOpsPublicationRepository
                     LIMIT 1
                 ) completed ON TRUE
                 WHERE run.status = 'COMPLETED'
+                  AND public.push_quality_execution_scope_v1(run.project_id,run.id) = 'PRODUCTION'
                   AND run.total_score IS NOT NULL
                   AND run.verdict IS NOT NULL
                   AND run.decision_version > 0
@@ -263,14 +265,15 @@ public class PostgresPushAgentOpsPublicationRepository
                            END AS ready_at
                       FROM push_agentops_publication_outbox
                       CROSS JOIN observed
-                     WHERE (
+                     WHERE public.push_quality_execution_scope_v1(project_id,run_id) = 'PRODUCTION'
+                       AND ((
                              status IN ('PENDING', 'RETRY_WAIT')
                              AND next_attempt_at <= observed.now
                            )
                         OR (
                              status = 'CLAIMED'
                              AND lease_expires_at <= observed.now
-                           )
+                           ))
                 )
                 SELECT COUNT(eligible.ready_at) AS queue_depth,
                        COALESCE(
@@ -418,7 +421,7 @@ public class PostgresPushAgentOpsPublicationRepository
                         hard_gate_results,
                         recommendation_refs,
                         calculated_at
-                    ) VALUES (
+                    ) SELECT
                         gen_random_uuid(),
                         :modelVersionId,
                         :projectId,
@@ -434,7 +437,7 @@ public class PostgresPushAgentOpsPublicationRepository
                         :hardGateResults,
                         :recommendationRefs,
                         :calculatedAt
-                    )
+                    WHERE public.push_quality_execution_scope_v1(:projectId,:runId) = 'PRODUCTION'
                     ON CONFLICT (
                         model_version_id,
                         run_id
@@ -459,6 +462,7 @@ public class PostgresPushAgentOpsPublicationRepository
                 WHERE scorecard.model_version_id
                     = :modelVersionId
                   AND scorecard.run_id = :runId
+                  AND public.push_quality_execution_scope_v1(:projectId,:runId) = 'PRODUCTION'
                 LIMIT 1
                 """)
             .bind(

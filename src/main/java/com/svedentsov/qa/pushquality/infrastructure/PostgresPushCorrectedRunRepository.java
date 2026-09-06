@@ -111,7 +111,7 @@ public class PostgresPushCorrectedRunRepository
         return databaseClient.sql("""
                 SELECT content.id AS content_revision_id,
                        content.content_hash,
-                       content.encrypted_artifact_locator,
+                       content.artifact_locator,
                        CASE
                            WHEN parent.source_expires_at IS NOT NULL
                             AND root.source_expires_at IS NOT NULL
@@ -177,7 +177,7 @@ public class PostgresPushCorrectedRunRepository
                 row.get("content_revision_id", UUID.class),
                 row.get("content_hash", String.class),
                 row.get(
-                    "encrypted_artifact_locator",
+                    "artifact_locator",
                     String.class
                 ),
                 instant(row.get(
@@ -207,7 +207,7 @@ public class PostgresPushCorrectedRunRepository
                        input.selected_content_hash
                            AS content_hash,
                        input.child_content_artifact_locator
-                           AS encrypted_artifact_locator
+                           AS artifact_locator
                   FROM push_corrected_run_inputs input
                   JOIN push_evaluation_rows source_row
                     ON source_row.id = input.source_row_id
@@ -248,7 +248,7 @@ public class PostgresPushCorrectedRunRepository
                 row.get("user_id_hmac", String.class),
                 row.get("content_hash", String.class),
                 row.get(
-                    "encrypted_artifact_locator",
+                    "artifact_locator",
                     String.class
                 )
             ))

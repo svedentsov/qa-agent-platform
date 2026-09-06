@@ -10,114 +10,86 @@ import java.time.Duration;
  */
 public interface PushQualityMetricsPort {
 
-    default void recordRunStatus(RunMetricStatus status) {
-    }
+    void recordRunStatus(RunMetricStatus status);
 
-    default void recordUploadPreflight(
+    void recordUploadPreflight(
         Duration duration,
         UploadPreflightStatus status
-    ) {
-    }
+    );
 
-    default void recordUploadDraft(UploadDraftStatus status) {
-    }
+    void recordUploadDraft(UploadDraftStatus status);
 
-    default void recordAbandonedUpload(AbandonedReason reason) {
-    }
+    void recordAbandonedUpload(AbandonedReason reason);
 
-    default void recordRowsProcessed(long rows) {
-    }
+    void recordRowsProcessed(long rows);
 
-    default void recordEvaluationDuration(
+    void recordEvaluationDuration(
         EvaluationStage stage,
         OperationStatus status,
         Duration duration
-    ) {
-    }
+    );
 
-    default void recordFinding(
+    void recordFinding(
         FindingSeverity severity,
         RuleFamily family,
         long count
-    ) {
-    }
+    );
 
-    default void recordLlmCall(
+    void recordLlmCall(
         OperationStatus status,
         ModelFamily modelFamily
-    ) {
-    }
+    );
 
-    default void recordSemanticStageAttempt(
+    void recordSemanticStageAttempt(
         SemanticTaskType taskType,
         OperationStatus status
-    ) {
-    }
+    );
 
-    default void recordSemanticCandidate(
+    void recordSemanticCandidate(
         SemanticTaskType taskType,
         CandidateOutcome outcome
-    ) {
-    }
+    );
 
-    default void recordSemanticBudgetExhaustion(BudgetType budgetType) {
-    }
+    void recordSemanticBudgetExhaustion(BudgetType budgetType);
 
-    default void recordLlmCacheEvent(CacheStatus status) {
-    }
+    void recordLlmCacheEvent(CacheStatus status);
 
-    default void recordLlmCost(
+    void recordLlmCost(
         Currency currency,
         ModelFamily modelFamily,
         long minimalUnits
-    ) {
-    }
+    );
 
-    default void recordManualReview(ManualReviewAction action) {
-    }
+    void recordManualReview(ManualReviewAction action);
 
-    default void recordBatchVerdict(BatchVerdict verdict) {
-    }
+    void recordBatchVerdict(BatchVerdict verdict);
 
-    default void recordRowEvaluation(
+    void recordRowEvaluation(
         RowEvaluationTrigger trigger,
         OperationStatus status,
         CacheStatus cacheStatus
-    ) {
-    }
+    );
 
-    default void recordRowEvaluationDuration(
+    void recordRowEvaluationDuration(
         RowEvaluationTrigger trigger,
         OperationStatus status,
         Duration duration
-    ) {
-    }
+    );
 
-    default void recordRowEvaluationConflict(RowConflictReason reason) {
-    }
+    void recordRowEvaluationConflict(RowConflictReason reason);
 
-    default void recordCorrectedChildRun(RunMetricStatus status) {
-    }
+    void recordCorrectedChildRun(RunMetricStatus status);
 
-    default void recordDashboardQuery(OperationStatus status) {
-    }
+    void recordDashboardQuery(OperationStatus status);
 
-    default void recordDashboardQueryDuration(
+    void recordDashboardQueryDuration(
         OperationStatus status,
         Duration duration
-    ) {
-    }
+    );
 
-    default void recordDashboardCacheEvent(DashboardCacheStatus status) {
-    }
+    void recordDashboardCacheEvent(DashboardCacheStatus status);
 
-    default void recordDashboardSnapshotStale(SnapshotStaleReason reason) {
-    }
-
-    static PushQualityMetricsPort noop() {
-        return new PushQualityMetricsPort() {
-        };
-    }
+    void recordDashboardSnapshotStale(SnapshotStaleReason reason);
 
     static Duration elapsed(long startedNanos) {
         return Duration.ofNanos(
@@ -203,6 +175,11 @@ public interface PushQualityMetricsPort {
     }
 
     enum BudgetType {
+        PROJECT_CONFIGURATION,
+        PROJECT_CALLS,
+        PROJECT_TOKENS,
+        DIAGNOSTIC_CALLS,
+        DIAGNOSTIC_TOKENS,
         ROW_CALLS,
         ROW_TOKENS,
         RUN_CALLS,

@@ -115,6 +115,16 @@
       ]
     },
     {
+      "id": "shared-input-resolution",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorInputResolver.java",
+      "requiredSymbols": [
+        "public static Resolution resolve(",
+        "requiredUnavailable |= input.required() && !available",
+        "conditions.stream().allMatch(condition -> Boolean.TRUE.equals(condition.matched()))"
+      ]
+    },
+    {
       "id": "sequential-shared-executor",
       "layer": "APPLICATION",
       "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
@@ -167,7 +177,7 @@
     {
       "id": "metadata-profile-editor",
       "layer": "FRONTEND",
-      "path": "src/main/resources/frontend/src/features/push-quality/PushProfileWorkspace.tsx",
+      "path": "src/main/resources/frontend/src/features/push-quality/profile/PushProfileDraftEditor.tsx",
       "requiredSymbols": [
         "listPushEvaluators(projectId",
         "form.evaluatorBindings.map(binding =>",
@@ -177,11 +187,22 @@
     {
       "id": "metadata-evaluator-library",
       "layer": "FRONTEND",
-      "path": "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
+      "path": "src/main/resources/frontend/src/features/push-quality/usePushEvaluatorCatalog.ts",
       "requiredSymbols": [
-        "listGlobalPushEvaluators",
-        "catalog.data?.evaluators",
-        "PushEvaluatorDetailsDrawer"
+        "pushEvaluatorCatalogQuery(",
+        "catalog.data?.evaluators ?? []",
+        "projectPushEvaluatorCatalog("
+      ]
+    },
+    {
+      "id": "permission-scoped-evaluator-catalog-query",
+      "layer": "FRONTEND",
+      "path": "src/main/resources/frontend/src/features/push-quality/pushEvaluatorCatalogQuery.ts",
+      "requiredSymbols": [
+        "canManage ? listGlobalPushEvaluators()",
+        "listProjectPushEvaluatorDefinitions(projectId)",
+        "user?.authorizationStamp",
+        "canManage ? 'admin' : 'project'"
       ]
     },
     {
@@ -199,16 +220,28 @@
     "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfilePublicationCompiler.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfileRuntimeSelector.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorSelector.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorInputResolver.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorMappingPreviewService.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushSemanticStagePlanner.java",
     "src/main/java/com/svedentsov/qa/pushquality/application/PushGlobalEvaluatorService.java",
     "src/main/java/com/svedentsov/qa/pushquality/api/PushGlobalEvaluatorController.java",
     "src/main/java/com/svedentsov/qa/pushquality/infrastructure/PostgresPushGlobalEvaluatorRepository.java",
-    "src/main/java/com/svedentsov/qa/pushquality/api/PushEvaluatorProfileV1PublicationController.java"
+    "src/main/java/com/svedentsov/qa/pushquality/api/PushEvaluatorProfileV1PublicationController.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushSemanticAgentExecutionService.java",
+    "src/main/java/com/svedentsov/qa/pushquality/agent/PushMessageSemanticEvaluatorAgent.java"
   ],
   "guardedFrontendPaths": [
     "src/main/resources/frontend/src/features/push-quality/PushProfileWorkspace.tsx",
+    "src/main/resources/frontend/src/features/push-quality/profile/PushProfileCatalogPanel.tsx",
+    "src/main/resources/frontend/src/features/push-quality/profile/PushProfileDraftEditor.tsx",
+    "src/main/resources/frontend/src/features/push-quality/profile/PushProfilePublishedView.tsx",
     "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
+    "src/main/resources/frontend/src/features/push-quality/usePushEvaluatorCatalog.ts",
+    "src/main/resources/frontend/src/features/push-quality/pushEvaluatorCatalogModel.ts",
+    "src/main/resources/frontend/src/features/push-quality/PushEvaluatorCatalogTable.tsx",
+    "src/main/resources/frontend/src/features/push-quality/PushEvaluatorCreatePanel.tsx",
+    "src/main/resources/frontend/src/features/push-quality/pushEvaluatorCatalogQuery.ts",
     "src/main/resources/frontend/src/features/push-quality/pushEvaluatorProfileV1ApiContract.generated.ts",
     "src/main/resources/openapi/push-evaluator-profile-v1.json"
   ],

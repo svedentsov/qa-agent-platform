@@ -25,6 +25,8 @@ import java.util.concurrent.TimeUnit;
 @Configuration(proxyBeanMethods = false)
 public class PushSemanticProviderConfiguration {
 
+    public static final String TRANSPORT_VERSION = "push-semantic-http-transport-v1";
+    public static final int CONNECT_TIMEOUT_MILLIS = 10_000;
     public static final int ABSOLUTE_MAX_RESPONSE_BYTES = 262_144;
     private static final Set<String> ALLOWED_SCHEMES =
         Set.of("http", "https");
@@ -53,7 +55,7 @@ public class PushSemanticProviderConfiguration {
         URI endpoint = trustedEndpoint(baseUrl);
         HttpClient httpClient = HttpClient.create()
             .followRedirect(false)
-            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
             .responseTimeout(settings.responseTimeout())
             .doOnConnected(connection -> connection
                 .addHandlerLast(new ReadTimeoutHandler(

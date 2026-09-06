@@ -108,6 +108,36 @@ public final class PushProfileDraftController {
                 .body(draft));
     }
 
+    @Operation(operationId = "reopenPushProfileV1AbandonedDraft")
+    @PostMapping(
+        value = "/push-evaluation-profile-families/{familyId}/drafts",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<ProfileDraft>> reopenAbandonedDraft(
+        @PathVariable UUID projectId,
+        @PathVariable UUID familyId,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey
+    ) {
+        return service.reopenAbandonedDraft(
+                projectId,
+                familyId,
+                idempotencyKey
+            )
+            .map(draft -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .location(URI.create(
+                    "/api/v1/projects/" + projectId
+                        + "/push-evaluation-profile-drafts/"
+                        + draft.id()
+                ))
+                .cacheControl(CacheControl.noStore())
+                .eTag(draft.etag())
+                .body(draft));
+    }
+
     @Operation(operationId = "getPushProfileV1Draft")
     @GetMapping(
         value = "/push-evaluation-profile-drafts/{draftId}",

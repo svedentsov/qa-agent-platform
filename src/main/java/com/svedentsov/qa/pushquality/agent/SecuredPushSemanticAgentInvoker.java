@@ -60,6 +60,17 @@ public final class SecuredPushSemanticAgentInvoker implements PushSemanticAgentI
         );
     }
 
+    @Override
+    public Mono<Result> recoverStoredResponse(Command command) {
+        Objects.requireNonNull(command, "command");
+        // This is reconciliation, not another agent-pipeline/inference dispatch.
+        // Both authorization checks are retained; the agent method has no provider fallback.
+        return approvalGuard.authorize(command)
+            .flatMap(approved -> agent.recoverStoredResponse(approved.context()))
+            .map(results::adapt)
+            .switchIfEmpty(Mono.fromSupplier(SecuredPushSemanticAgentInvoker::rejected));
+    }
+
     private Mono<AgentResult> invokeApproved(
         ApprovedInvocation approved
     ) {

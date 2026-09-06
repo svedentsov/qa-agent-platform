@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderRequestBody;
+import com.svedentsov.qa.pushquality.application.PushSemanticTransportSnapshot;
 import com.svedentsov.qa.pushquality.infrastructure.PushSemanticProviderConfiguration.PushSemanticProviderSettings;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -27,6 +28,7 @@ public final class HttpPushSemanticProviderAdapter
 
     private final WebClient client;
     private final PushSemanticProviderSettings settings;
+    private final PushSemanticTransportSnapshot transportSnapshot;
 
     public HttpPushSemanticProviderAdapter(
         @Qualifier("pushSemanticProviderWebClient")
@@ -35,6 +37,11 @@ public final class HttpPushSemanticProviderAdapter
     ) {
         this.client = Objects.requireNonNull(client, "client");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.transportSnapshot = new PushSemanticTransportSnapshot(
+            PushSemanticTransportSnapshot.VERSION, PushSemanticProviderConfiguration.TRANSPORT_VERSION,
+            settings.responseTimeout().toNanos(), PushSemanticProviderConfiguration.CONNECT_TIMEOUT_MILLIS,
+            settings.maxResponseBytes(), null
+        );
     }
 
     @Override
@@ -95,6 +102,11 @@ public final class HttpPushSemanticProviderAdapter
     @Override
     public String providerName() {
         return PROVIDER_NAME;
+    }
+
+    @Override
+    public PushSemanticTransportSnapshot transportSnapshot() {
+        return transportSnapshot;
     }
 
     private static ProviderCallException failed(

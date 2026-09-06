@@ -50,28 +50,6 @@ public final class PushConfigurableEvaluatorExecutionService {
     private final PushEvaluatorProgressProjectionPort progress;
     private final Clock clock;
 
-    public PushConfigurableEvaluatorExecutionService(
-        PushSemanticStagePlanner planner,
-        PushSemanticStageAttemptExecutor attempts,
-        PushSemanticStageResultReadPort results,
-        PushSemanticOutputValidator outputs,
-        PushEvidenceGroundingValidator grounding,
-        PushConfigurableEvaluatorDeterministicEngine deterministic,
-        PushEvaluatorProgressProjectionPort progress
-    ) {
-        this(
-            planner,
-            attempts,
-            results,
-            outputs,
-            grounding,
-            deterministic,
-            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
-            progress,
-            Clock.systemUTC()
-        );
-    }
-
     @Autowired
     public PushConfigurableEvaluatorExecutionService(
         PushSemanticStagePlanner planner,
@@ -93,50 +71,6 @@ public final class PushConfigurableEvaluatorExecutionService {
             sharedCalls,
             progress,
             Clock.systemUTC()
-        );
-    }
-
-    PushConfigurableEvaluatorExecutionService(
-        PushSemanticStagePlanner planner,
-        PushSemanticStageAttemptExecutor attempts,
-        PushSemanticStageResultReadPort results,
-        PushSemanticOutputValidator outputs,
-        PushEvidenceGroundingValidator grounding,
-        PushConfigurableEvaluatorDeterministicEngine deterministic
-    ) {
-        this(
-            planner,
-            attempts,
-            results,
-            outputs,
-            grounding,
-            deterministic,
-            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
-            PushEvaluatorProgressProjectionPort.noOp(),
-            Clock.systemUTC()
-        );
-    }
-
-    PushConfigurableEvaluatorExecutionService(
-        PushSemanticStagePlanner planner,
-        PushSemanticStageAttemptExecutor attempts,
-        PushSemanticStageResultReadPort results,
-        PushSemanticOutputValidator outputs,
-        PushEvidenceGroundingValidator grounding,
-        PushConfigurableEvaluatorDeterministicEngine deterministic,
-        PushEvaluatorProgressProjectionPort progress,
-        Clock clock
-    ) {
-        this(
-            planner,
-            attempts,
-            results,
-            outputs,
-            grounding,
-            deterministic,
-            PushConfigurableEvaluatorSharedCallPlanner.disabled(),
-            progress,
-            clock
         );
     }
 
@@ -199,10 +133,15 @@ public final class PushConfigurableEvaluatorExecutionService {
             budget,
             "budget"
         );
-        SemanticAuthority exactAuthority = Objects.requireNonNull(
+        SemanticAuthority requestedAuthority = Objects.requireNonNull(
             authority,
             "authority"
         );
+        if (!matchesSavedVersion(evaluation, selected)) {
+            return Mono.error(new IllegalArgumentException("Saved-version selection changed"));
+        }
+        SemanticAuthority exactAuthority = evaluation.savedVersionMaterial() == null
+            ? requestedAuthority : SemanticAuthority.ADVISORY;
         if (selected.expectations().isEmpty()) {
             return Mono.just(new EvaluationResult(
                 SemanticEvaluation.notRequested(),
@@ -230,7 +169,8 @@ public final class PushConfigurableEvaluatorExecutionService {
             .flatMap(sharedPlan -> {
                 StagePlan plan = planner.planConfigurableEvaluatorStages(
                     PushConfigurableEvaluatorExecutionContext.planningContext(
-                        evaluation
+                        evaluation,
+                        sharedPlan.resolvedInference()
                     ),
                     evaluation.item(),
                     sharedPlan.calls(),
@@ -265,6 +205,27 @@ public final class PushConfigurableEvaluatorExecutionService {
                     )));
                     }));
             });
+    }
+
+    private static boolean matchesSavedVersion(EvaluationCommand command, Selection selection) {
+        var material = command.savedVersionMaterial();
+        if (material == null) {
+            return true;
+        }
+        var binding = material.bindings().getFirst();
+        String version = "evaluator-version:" + binding.evaluatorVersionId()
+            + ":" + binding.evaluatorVersion();
+        return selection.enabledRuleCodes().equals(java.util.Set.of(binding.evaluatorCode()))
+            && selection.expectations().stream().allMatch(expectation ->
+                expectation.family().name().equals(binding.familyCode())
+                    && expectation.ruleCodes().stream().allMatch(rule ->
+                        rule.name().equals(binding.evaluatorCode())))
+            && selection.calls().stream().allMatch(call ->
+                call.evaluatorVersion().equals(version)
+                    && call.runtimeConfiguration().equals(binding.executionConfiguration())
+                    && call.evaluatorGroup().name().equals(binding.familyCode())
+                    && call.items().size() == 1
+                    && call.items().getFirst().ruleCode().name().equals(binding.evaluatorCode()));
     }
 
     private Mono<Void> projectDeterministic(

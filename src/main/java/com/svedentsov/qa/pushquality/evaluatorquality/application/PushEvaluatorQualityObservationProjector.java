@@ -73,9 +73,9 @@ public final class PushEvaluatorQualityObservationProjector {
     static final String PROJECTOR_VERSION =
         "push-evaluator-quality-observation-projector-v2";
     static final String CALCULATOR_VERSION =
-        "push-evaluator-quality-binary-calculator-v3";
+        "push-evaluator-quality-binary-calculator-v4";
     static final String STATISTICAL_METHOD_VERSION =
-        "push-evaluator-quality-statistics-v2";
+        "push-evaluator-quality-statistics-v3";
     static final String RNG_ALGORITHM_VERSION =
         "java.util.SplittableRandom-v1";
 

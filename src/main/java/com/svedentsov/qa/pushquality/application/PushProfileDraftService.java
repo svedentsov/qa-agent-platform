@@ -1,20 +1,13 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurablePresetCode;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.AbandonDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateVersionDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.UpdateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationIssue;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.*;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -29,8 +22,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_EDIT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_EDIT;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_READ;
 
 /**
  * Authorization and concurrency coordinator for profile drafts.
@@ -45,18 +38,18 @@ public final class PushProfileDraftService {
         "PROFILE_DRAFT_NOT_FOUND";
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushProfileDraftPort drafts;
-    private final PushProfilePublicationLifecyclePort lifecycle;
+    private final PushProfilePublicationReadPort publications;
     private final PushProfileDraftValidator validator;
     private final PushEvaluatorVersionBindingResolver evaluatorVersions;
     private final Clock clock;
 
     public PushProfileDraftService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushProfileDraftPort drafts,
-        PushProfilePublicationLifecyclePort lifecycle,
+        PushProfilePublicationReadPort publications,
         PushProfileDraftValidator validator,
         PushEvaluatorVersionBindingResolver evaluatorVersions,
         Clock clock
@@ -70,7 +63,7 @@ public final class PushProfileDraftService {
             "permissions"
         );
         this.drafts = Objects.requireNonNull(drafts, "drafts");
-        this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
+        this.publications = Objects.requireNonNull(publications, "publications");
         this.validator = Objects.requireNonNull(validator, "validator");
         this.evaluatorVersions = Objects.requireNonNull(
             evaluatorVersions,
@@ -92,7 +85,7 @@ public final class PushProfileDraftService {
             );
         }
         String keyHash = idempotencyHash(idempotencyKey);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
+        return authorize(projectId, PROFILE_EDIT)
             .flatMap(identity -> {
                 UUID familyId = UUID.randomUUID();
                 Instant now = clock.instant();
@@ -101,8 +94,7 @@ public final class PushProfileDraftService {
                     projectId,
                     familyId,
                     "builder-v1:" + familyId,
-                    PushProfileCatalogContracts
-                        .recommendedPreset(),
+                    recommendedPresetForFamily(familyId),
                     keyHash,
                     actor(identity),
                     now
@@ -115,7 +107,7 @@ public final class PushProfileDraftService {
         UUID draftId
     ) {
         Objects.requireNonNull(draftId, "draftId");
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .then(requireDraft(projectId, draftId));
     }
 
@@ -133,8 +125,8 @@ public final class PushProfileDraftService {
             );
         }
         String keyHash = idempotencyHash(idempotencyKey);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
-            .flatMap(identity -> lifecycle.findVersion(
+        return authorize(projectId, PROFILE_EDIT)
+            .flatMap(identity -> publications.findVersion(
                     projectId,
                     profileFamilyId,
                     version
@@ -143,7 +135,7 @@ public final class PushProfileDraftService {
                     FailureKind.NOT_FOUND,
                     "PROFILE_VERSION_NOT_FOUND"
                 )))
-                .flatMap(base -> lifecycle.findSnapshot(
+                .flatMap(base -> publications.findSnapshot(
                         projectId,
                         base.profileId()
                     )
@@ -161,7 +153,7 @@ public final class PushProfileDraftService {
                                 profileFamilyId,
                                 base.profileId(),
                                 base.version(),
-                                snapshot.form(),
+                                snapshot.form().forNewDraft(),
                                 keyHash,
                                 PushProfilePublicationCompiler
                                     .fingerprint(
@@ -178,6 +170,32 @@ public final class PushProfileDraftService {
                         ))));
     }
 
+    public Mono<ProfileDraft> reopenAbandonedDraft(
+        UUID projectId,
+        UUID profileFamilyId,
+        String idempotencyKey
+    ) {
+        Objects.requireNonNull(profileFamilyId, "profileFamilyId");
+        String keyHash = idempotencyHash(idempotencyKey);
+        String requestFingerprint = PushProfilePublicationCompiler.fingerprint(
+            "REOPEN_ABANDONED_PROFILE_DRAFT",
+            projectId.toString(),
+            profileFamilyId.toString()
+        );
+        return authorize(projectId, PROFILE_EDIT)
+            .flatMap(identity -> drafts.reopenAbandonedDraft(
+                new ReopenAbandonedDraftCommand(
+                    UUID.randomUUID(),
+                    projectId,
+                    profileFamilyId,
+                    keyHash,
+                    requestFingerprint,
+                    actor(identity),
+                    clock.instant()
+                )
+            ));
+    }
+
     public Mono<ProfileDraft> updateDraft(
         UUID projectId,
         UUID draftId,
@@ -186,8 +204,15 @@ public final class PushProfileDraftService {
     ) {
         Objects.requireNonNull(draftId, "draftId");
         Objects.requireNonNull(form, "form");
+        if (!PushEvaluationProfileSchemaCatalog.CURRENT.equals(
+            form.schemaVersion()
+        )) {
+            throw new IllegalArgumentException(
+                "Draft updates require the current profile schema"
+            );
+        }
         long expectedRevision = revision(ifMatch);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
+        return authorize(projectId, PROFILE_EDIT)
             .flatMap(identity -> drafts.updateDraft(
                 new UpdateDraftCommand(
                     projectId,
@@ -215,7 +240,7 @@ public final class PushProfileDraftService {
             draftId,
             expectedRevision
         );
-        return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
+        return authorize(projectId, PROFILE_EDIT)
             .flatMap(identity -> requireDraft(projectId, draftId)
                 .flatMap(draft -> validationIssues(
                     projectId,
@@ -301,7 +326,7 @@ public final class PushProfileDraftService {
             draftId,
             expectedRevision
         );
-        return authorize(projectId, PUSH_QUALITY_PROFILE_EDIT)
+        return authorize(projectId, PROFILE_EDIT)
             .flatMap(identity -> drafts.abandonDraft(
                 new AbandonDraftCommand(
                     projectId,
@@ -316,7 +341,7 @@ public final class PushProfileDraftService {
             .switchIfEmpty(conflictOrMissing(projectId, draftId));
     }
 
-    private Mono<RequestIdentity> authorize(
+    private Mono<PushActor> authorize(
         UUID projectId,
         String permission
     ) {
@@ -407,14 +432,30 @@ public final class PushProfileDraftService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null
-            && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null
+            && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         return "unknown";
+    }
+
+    private static ConfigurableProfileForm recommendedPresetForFamily(
+        UUID profileFamilyId
+    ) {
+        ConfigurableProfileForm preset = PushProfileCatalogContracts
+            .recommendedPreset();
+        return new ConfigurableProfileForm(
+            preset.schemaVersion(),
+            preset.name() + " · " + profileFamilyId,
+            preset.description(),
+            preset.preset(),
+            preset.evaluatorBindings(),
+            preset.scoreFormula(),
+            preset.decisionPolicy()
+        );
     }
 }

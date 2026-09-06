@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.evaluatorquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure
     .PostgresPushEvaluatorQualityCalculationRepository;
+import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure
+    .PostgresPushEvaluatorQualityReadRepository;
 import com.svedentsov.qa.pushquality.infrastructure
     .PushQualityMigrationTestSupport;
 import io.r2dbc.spi.ConnectionFactories;
@@ -63,6 +65,7 @@ class PostgresPushEvaluatorQualityComparisonCalculatorPostgresTest {
             .withUsername("qa").withPassword("qa");
 
     private static PushEvaluatorQualityComparisonCalculator calculator;
+    private static PushEvaluatorQualityReadPort reads;
     private static String evaluator;
     private static UUID evaluatorVersion;
     private static int evaluatorVersionNumber;
@@ -92,11 +95,13 @@ class PostgresPushEvaluatorQualityComparisonCalculatorPostgresTest {
                 + POSTGRES.getDatabaseName()
         );
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        DatabaseClient database = DatabaseClient.create(factory);
         var repository =
             new PostgresPushEvaluatorQualityCalculationRepository(
-                DatabaseClient.create(factory),
+                database,
                 new R2dbcTransactionManager(factory), mapper
             );
+        reads = new PostgresPushEvaluatorQualityReadRepository(database, mapper);
         calculator = new PushEvaluatorQualityComparisonCalculator(
             repository,
             new PushEvaluatorQualityStatistics(),
@@ -146,6 +151,23 @@ class PostgresPushEvaluatorQualityComparisonCalculatorPostgresTest {
             SELECT content_hash FROM push_evaluator_quality_comparisons
              WHERE id = '%s'
             """.formatted(COMPARISON))).matches("[0-9a-f]{64}");
+        var outcomes = reads.comparisonOutcome(
+            PROJECT, evaluator, COMPARISON
+        ).block();
+        assertThat(outcomes).isNotNull();
+        assertThat(outcomes.totalCount()).isEqualTo(2);
+        assertThat(outcomes.matchedCount()).isEqualTo(2);
+        assertThat(outcomes.excludedCount()).isZero();
+        assertThat(outcomes.regressedCount()).isZero();
+        assertThat(outcomes.improvedCount()).isZero();
+        assertThat(outcomes.unchangedCount()).isZero();
+        assertThat(text("""
+            SELECT pg_get_constraintdef(oid)
+              FROM pg_constraint
+             WHERE conname = 'ck_push_evaluator_quality_comparison_item_values'
+            """))
+            .contains("MISSING")
+            .contains("ERROR");
 
         Throwable mutation = catchThrowable(() -> execute("""
             UPDATE push_evaluator_quality_comparisons
@@ -539,16 +561,18 @@ class PostgresPushEvaluatorQualityComparisonCalculatorPostgresTest {
         String design
     ) throws SQLException {
         String designValue = design == null ? "NULL" : "'" + design + "'";
+        // This historical calculation fixture has no captured authority attestation.
+        // Match V802's historical UNKNOWN semantics, not an invented AI/human approval.
         statement.executeUpdate(("""
             INSERT INTO push_evaluator_quality_comparison_evidence_refs (
                 comparison_id, project_id, evaluator_code, source_type,
                 dataset_id, dataset_revision_id, population_fingerprint,
                 manifest_digest, sampling_design_digest, label_status,
                 labeled_count, target_count, remaining_count,
-                effective_sample_size, created_at
+                effective_sample_size, created_at, oracle_authority_model
             ) VALUES (
                 '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', %s,
-                'READY', 1, 1, 0, 1, '2026-08-30T12:00:00Z'
+                'READY', 1, 1, 0, 1, '2026-08-30T12:00:00Z', 'UNKNOWN'
             )
             """).formatted(
             COMPARISON, PROJECT, evaluator, source, dataset, revision,

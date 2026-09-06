@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /**
  * Keeps CSV uploads streaming and converts bounded XLSX uploads to the same
- * canonical CSV representation before encrypted storage and preflight.
+ * canonical CSV representation before PostgreSQL storage and preflight.
  */
 @Component
 public final class XlsxAwarePushUploadNormalizer

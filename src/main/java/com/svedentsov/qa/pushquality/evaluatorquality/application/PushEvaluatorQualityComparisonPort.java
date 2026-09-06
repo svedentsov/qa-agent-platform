@@ -8,13 +8,13 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.CostAttributionStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceRevisionRef;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -48,9 +48,8 @@ public interface PushEvaluatorQualityComparisonPort {
     }
 
     /**
-     * Typed identity for a manually selected run. A bare UUID is retained as
-     * the V1 UI compatibility form and means an operational audit run; stored
-     * preflights use the explicit kind-prefixed representation.
+     * Typed identity for a manually selected run. The wire selector is always
+     * an explicit current-kind prefix followed by a canonical UUID.
      */
     record ManualRunIdentity(ManualRunKind kind, UUID runId) {
         public ManualRunIdentity {
@@ -59,20 +58,29 @@ public interface PushEvaluatorQualityComparisonPort {
         }
 
         public static ManualRunIdentity parse(String selector) {
-            String value = Objects.requireNonNull(selector, "selector").trim();
+            String value = Objects.requireNonNull(selector, "selector");
             int separator = value.indexOf(':');
-            if (separator < 0) {
-                return new ManualRunIdentity(
-                    ManualRunKind.OPERATIONAL_RUN, UUID.fromString(value)
+            if (value.isBlank()
+                || !value.equals(value.trim())
+                || separator <= 0
+                || separator != value.lastIndexOf(':')
+                || separator == value.length() - 1) {
+                throw new IllegalArgumentException(
+                    "manual run selector must use an explicit kind prefix"
                 );
             }
-            String kindCode = value.substring(0, separator).trim()
-                .toUpperCase(Locale.ROOT);
-            ManualRunKind kind = "MANUAL_RUN".equals(kindCode)
-                ? ManualRunKind.OPERATIONAL_RUN
-                : ManualRunKind.valueOf(kindCode);
+            ManualRunKind kind = ManualRunKind.valueOf(
+                value.substring(0, separator)
+            );
+            String runIdValue = value.substring(separator + 1);
+            UUID runId = UUID.fromString(runIdValue);
+            if (!runId.toString().equals(runIdValue)) {
+                throw new IllegalArgumentException(
+                    "manual run selector must contain a canonical UUID"
+                );
+            }
             return new ManualRunIdentity(
-                kind, UUID.fromString(value.substring(separator + 1).trim())
+                kind, runId
             );
         }
 
@@ -123,6 +131,7 @@ public interface PushEvaluatorQualityComparisonPort {
         UUID datasetId,
         UUID revisionId,
         String purpose,
+        OracleAuthorityModel oracleAuthorityModel,
         int itemCount,
         String contentHash,
         boolean allAdjudicated,
@@ -260,6 +269,20 @@ public interface PushEvaluatorQualityComparisonPort {
     Mono<EvidenceResolution> findEvidence(
         UUID projectId,
         UUID revisionId
+    );
+
+    /**
+     * Confirms that a HELD_OUT revision belongs to this exact per-evaluator
+     * Golden lifecycle. A published release permits its anchor or an explicitly
+     * compatible successor; a pre-publication materialized candidate permits
+     * only its exact anchor and only while its projected CLEAN evidence is
+     * current. Legacy common revisions fail closed.
+     */
+    Mono<Boolean> isGoldenEvidenceCompatible(
+        UUID projectId,
+        UUID revisionId,
+        String evaluatorCode,
+        UUID evaluatorVersionId
     );
 
     Mono<Long> baselineHeadRevision(UUID projectId, String evaluatorCode);

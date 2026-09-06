@@ -59,7 +59,7 @@ class PushEvaluatorQualityStatisticsTest {
     }
 
     @Test
-    void confusionMetricsKeepAbstainMissingAndErrorsOutsideFalseNegatives() {
+    void qualityScoresExcludeMissingAndErrorsWhileTechnicalRatesKeepThem() {
         var observations = List.of(
             new BinaryObservation("1", true, PredictedClass.POSITIVE),
             new BinaryObservation("2", true, PredictedClass.NEGATIVE),
@@ -80,7 +80,7 @@ class PushEvaluatorQualityStatisticsTest {
         assertThat(matrix.abstained()).isEqualTo(1);
         assertThat(matrix.missing()).isEqualTo(1);
         assertThat(matrix.errors()).isEqualTo(1);
-        assertThat(metrics.get(MetricCode.ACCURACY).value()).isEqualTo(2.0 / 7.0);
+        assertThat(metrics.get(MetricCode.ACCURACY).value()).isEqualTo(2.0 / 5.0);
         assertThat(metrics.get(MetricCode.DECISION_COVERAGE).value())
             .isEqualTo(4.0 / 7.0);
         assertThat(metrics.get(MetricCode.ABSTAIN_RATE).value())
@@ -90,6 +90,59 @@ class PushEvaluatorQualityStatisticsTest {
         assertThat(metrics.get(MetricCode.FALSE_NEGATIVE_RATE).value())
             .isEqualTo(2.0 / 3.0);
         assertThat(metrics.get(MetricCode.F1).value()).isEqualTo(0.4);
+    }
+
+    @Test
+    void missingAndErrorsDoNotBecomeZeroScoresForEitherOracleClass() {
+        var observations = List.of(
+            new BinaryObservation("1", true, PredictedClass.POSITIVE),
+            new BinaryObservation("2", false, PredictedClass.NEGATIVE),
+            new BinaryObservation("3", true, PredictedClass.MISSING),
+            new BinaryObservation("4", true, PredictedClass.ERROR)
+        );
+
+        var metrics = statistics.binaryMetrics(
+            statistics.confusionMatrix(observations), 0.95
+        );
+
+        assertThat(metrics.get(MetricCode.ACCURACY).value()).isEqualTo(1.0);
+        assertThat(metrics.get(MetricCode.ACCURACY).denominator()).isEqualTo(2.0);
+        assertThat(metrics.get(MetricCode.RECALL).value()).isEqualTo(1.0);
+        assertThat(metrics.get(MetricCode.RECALL).denominator()).isEqualTo(1.0);
+        assertThat(metrics.get(MetricCode.COVERAGE).value()).isEqualTo(0.5);
+        assertThat(metrics.get(MetricCode.MISSING_RATE).value()).isEqualTo(0.25);
+        assertThat(metrics.get(MetricCode.ERROR_RATE).value()).isEqualTo(0.25);
+    }
+
+    @Test
+    void weightedQualityScoresAndSampleSizeExcludeMissingAndErrors() {
+        List<BinaryObservation> observations = List.of(
+            new BinaryObservation(
+                "1", true, PredictedClass.POSITIVE, 2.0, "A", "campaign-1"
+            ),
+            new BinaryObservation(
+                "2", true, PredictedClass.POSITIVE, 2.0, "A", "campaign-2"
+            ),
+            new BinaryObservation(
+                "3", true, PredictedClass.MISSING, 50.0, "B", "campaign-3"
+            ),
+            new BinaryObservation(
+                "4", true, PredictedClass.ERROR, 50.0, "B", "campaign-4"
+            )
+        );
+
+        var metrics = statistics.weightedBinaryMetrics(
+            observations, 0.95, 500, 73_119L, "a".repeat(64)
+        );
+
+        assertThat(metrics.get(MetricCode.ACCURACY).value()).isEqualTo(1.0);
+        assertThat(metrics.get(MetricCode.ACCURACY).denominator()).isEqualTo(4.0);
+        assertThat(metrics.get(MetricCode.ACCURACY).sampleSize()).isEqualTo(2);
+        assertThat(metrics.get(MetricCode.RECALL).value()).isEqualTo(1.0);
+        assertThat(metrics.get(MetricCode.COVERAGE).value()).isEqualTo(4.0 / 104.0);
+        assertThat(metrics.get(MetricCode.COVERAGE).sampleSize()).isEqualTo(4);
+        assertThat(metrics.get(MetricCode.MISSING_RATE).value()).isEqualTo(50.0 / 104.0);
+        assertThat(metrics.get(MetricCode.ERROR_RATE).value()).isEqualTo(50.0 / 104.0);
     }
 
     @Test

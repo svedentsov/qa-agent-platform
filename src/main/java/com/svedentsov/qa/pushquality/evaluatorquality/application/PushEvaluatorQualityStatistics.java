@@ -268,18 +268,24 @@ public final class PushEvaluatorQualityStatistics {
                     "duplicate itemKey: " + observation.itemKey()
                 );
             }
-            if (observation.oraclePositive()) oraclePositive++;
-            else oracleNegative++;
             switch (observation.prediction()) {
                 case POSITIVE -> {
+                    if (observation.oraclePositive()) oraclePositive++;
+                    else oracleNegative++;
                     if (observation.oraclePositive()) tp++;
                     else fp++;
                 }
                 case NEGATIVE -> {
+                    if (observation.oraclePositive()) oraclePositive++;
+                    else oracleNegative++;
                     if (observation.oraclePositive()) fn++;
                     else tn++;
                 }
-                case ABSTAIN -> abstained++;
+                case ABSTAIN -> {
+                    if (observation.oraclePositive()) oraclePositive++;
+                    else oracleNegative++;
+                    abstained++;
+                }
                 case MISSING -> missing++;
                 case ERROR -> errors++;
             }
@@ -307,7 +313,7 @@ public final class PushEvaluatorQualityStatistics {
         Map<MetricCode, MetricEstimateV2> result = new LinkedHashMap<>();
         result.put(MetricCode.ACCURACY, proportion(
             MetricCode.ACCURACY, MetricDirection.HIGHER_IS_BETTER,
-            matrix.correct(), matrix.eligible(), confidenceLevel
+            matrix.correct(), matrix.evaluated(), confidenceLevel
         ));
         result.put(MetricCode.PRECISION, proportion(
             MetricCode.PRECISION, MetricDirection.HIGHER_IS_BETTER,
@@ -544,6 +550,14 @@ public final class PushEvaluatorQualityStatistics {
             observations
         );
         double effectiveSampleSize = stratifiedPsuEffectiveSampleSize(strata);
+        List<BinaryObservation> qualityObservations = observations.stream()
+            .filter(observation -> qualityResultAvailable(
+                observation.prediction()
+            ))
+            .toList();
+        double qualityEffectiveSampleSize = stratifiedPsuEffectiveSampleSize(
+            clustersByStratum(qualityObservations)
+        );
         Map<MetricCode, double[]> values = new LinkedHashMap<>();
         Map<MetricCode, Integer> undefined = new LinkedHashMap<>();
         List<MetricCode> binaryRatioMetrics = binaryRatioMetrics(fBeta);
@@ -578,11 +592,16 @@ public final class PushEvaluatorQualityStatistics {
         for (MetricCode metric : binaryRatioMetrics) {
             Ratio pointRatio = ratio(metric, point, fBeta);
             MetricDirection direction = direction(metric);
+            boolean fullPopulation = usesFullTechnicalPopulation(metric);
+            int sampleSize = fullPopulation
+                ? observations.size() : qualityObservations.size();
+            double metricEffectiveSampleSize = fullPopulation
+                ? effectiveSampleSize : qualityEffectiveSampleSize;
             if (pointRatio.denominator == 0) {
                 result.put(metric, weightedUnavailable(
                     metric, direction, MetricStatus.UNDEFINED,
                     pointRatio.numerator, pointRatio.denominator,
-                    observations.size(), effectiveSampleSize, confidenceLevel,
+                    sampleSize, metricEffectiveSampleSize, confidenceLevel,
                     samplingDesignDigest, "ZERO_DENOMINATOR"
                 ));
                 continue;
@@ -593,7 +612,7 @@ public final class PushEvaluatorQualityStatistics {
                 result.put(metric, weightedUnavailable(
                     metric, direction, MetricStatus.INSUFFICIENT_EVIDENCE,
                     pointRatio.numerator, pointRatio.denominator,
-                    observations.size(), effectiveSampleSize, confidenceLevel,
+                    sampleSize, metricEffectiveSampleSize, confidenceLevel,
                     samplingDesignDigest,
                     "TOO_MANY_UNDEFINED_BOOTSTRAP_REPLICATIONS"
                 ));
@@ -607,7 +626,7 @@ public final class PushEvaluatorQualityStatistics {
                 result.put(metric, weightedUnavailable(
                     metric, direction, MetricStatus.INSUFFICIENT_EVIDENCE,
                     pointRatio.numerator, pointRatio.denominator,
-                    observations.size(), effectiveSampleSize, confidenceLevel,
+                    sampleSize, metricEffectiveSampleSize, confidenceLevel,
                     samplingDesignDigest,
                     "NO_DEFINED_BOOTSTRAP_REPLICATIONS"
                 ));
@@ -620,8 +639,8 @@ public final class PushEvaluatorQualityStatistics {
                 pointRatio.numerator / pointRatio.denominator,
                 pointRatio.numerator,
                 pointRatio.denominator,
-                observations.size(),
-                effectiveSampleSize,
+                sampleSize,
+                metricEffectiveSampleSize,
                 confidenceLevel,
                 new ConfidenceInterval(
                     percentile(defined, tail),
@@ -681,14 +700,14 @@ public final class PushEvaluatorQualityStatistics {
         if (denominator == 0) {
             return MetricEstimateV2.undefined(
                 metric, MetricDirection.HIGHER_IS_BETTER,
-                numerator, denominator, matrix.eligible(), confidenceLevel,
+                numerator, denominator, matrix.evaluated(), confidenceLevel,
                 "ZERO_POSITIVE_PREDICTIONS_AND_ORACLE"
             );
         }
         double value = numerator / denominator;
         return MetricEstimateV2.defined(
             metric, MetricDirection.HIGHER_IS_BETTER, value, numerator,
-            denominator, matrix.eligible(), confidenceLevel,
+            denominator, matrix.evaluated(), confidenceLevel,
             ConfidenceInterval.unavailable("PAIRED_BOOTSTRAP_REQUIRED")
         );
     }
@@ -1467,7 +1486,7 @@ public final class PushEvaluatorQualityStatistics {
     ) {
         return switch (metric) {
             case ACCURACY -> new Ratio(
-                cells.truePositive + cells.trueNegative, cells.totalWeight
+                cells.truePositive + cells.trueNegative, cells.evaluated()
             );
             case PRECISION -> new Ratio(
                 cells.truePositive, cells.truePositive + cells.falsePositive
@@ -1529,6 +1548,19 @@ public final class PushEvaluatorQualityStatistics {
     private static boolean isBinaryRatioMetric(MetricCode metric) {
         return BASE_BINARY_RATIO_METRICS.contains(metric)
             || metric == MetricCode.F_BETA;
+    }
+
+    private static boolean usesFullTechnicalPopulation(MetricCode metric) {
+        return switch (metric) {
+            case COVERAGE, DECISION_COVERAGE, ABSTAIN_RATE,
+                 ERROR_RATE, MISSING_RATE -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean qualityResultAvailable(PredictedClass prediction) {
+        return prediction != PredictedClass.MISSING
+            && prediction != PredictedClass.ERROR;
     }
 
     private static void requireBeta(double beta) {
@@ -1634,8 +1666,11 @@ public final class PushEvaluatorQualityStatistics {
             double weight
         ) {
             totalWeight += weight;
-            if (oraclePositiveValue) oraclePositive += weight;
-            else oracleNegative += weight;
+            if (prediction != PredictedClass.MISSING
+                && prediction != PredictedClass.ERROR) {
+                if (oraclePositiveValue) oraclePositive += weight;
+                else oracleNegative += weight;
+            }
             switch (prediction) {
                 case POSITIVE -> {
                     if (oraclePositiveValue) truePositive += weight;

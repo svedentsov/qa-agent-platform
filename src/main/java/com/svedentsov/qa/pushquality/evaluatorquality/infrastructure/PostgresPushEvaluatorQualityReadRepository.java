@@ -8,6 +8,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.OracleAuthorityModel;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -333,6 +334,106 @@ public class PostgresPushEvaluatorQualityReadRepository
     }
 
     @Override
+    public Mono<ComparisonOutcomeView> comparisonOutcome(
+        UUID projectId,
+        String evaluatorCode,
+        UUID comparisonId
+    ) {
+        return database.sql("""
+                WITH item_counts AS (
+                    SELECT count(*) AS total_count,
+                           count(*) FILTER (WHERE
+                               (baseline_outcome IS NULL
+                                   AND candidate_outcome NOT IN ('MISSING', 'ERROR'))
+                               OR (baseline_outcome IS NOT NULL
+                                   AND baseline_outcome NOT IN ('MISSING', 'ERROR')
+                                   AND candidate_outcome NOT IN ('MISSING', 'ERROR'))
+                           ) AS matched_count,
+                           count(*) FILTER (WHERE
+                               candidate_outcome IN ('MISSING', 'ERROR')
+                               OR baseline_outcome IN ('MISSING', 'ERROR')
+                           ) AS excluded_count,
+                           count(*) FILTER (
+                               WHERE transition_code = 'REGRESSED'
+                           ) AS regressed_count,
+                           count(*) FILTER (
+                               WHERE transition_code = 'IMPROVED'
+                           ) AS improved_count,
+                           count(*) FILTER (WHERE transition_code IN (
+                               'STAYED_CORRECT', 'STAYED_INCORRECT'
+                           )) AS unchanged_count,
+                           count(*) FILTER (WHERE
+                               candidate_outcome = 'MISSING'
+                               OR baseline_outcome = 'MISSING'
+                           ) AS missing_count,
+                           count(*) FILTER (WHERE
+                               candidate_outcome = 'ERROR'
+                               OR baseline_outcome = 'ERROR'
+                           ) AS error_count
+                      FROM push_evaluator_quality_comparison_items
+                     WHERE comparison_id = :comparisonId
+                       AND project_id = :projectId
+                       AND evaluator_code = :evaluatorCode
+                ), selected_observations AS (
+                    SELECT baseline_observation_id AS observation_id
+                      FROM push_evaluator_quality_comparison_slices
+                     WHERE comparison_id = :comparisonId
+                       AND project_id = :projectId
+                       AND evaluator_code = :evaluatorCode
+                       AND baseline_observation_id IS NOT NULL
+                    UNION
+                    SELECT candidate_observation_id AS observation_id
+                      FROM push_evaluator_quality_comparison_slices
+                     WHERE comparison_id = :comparisonId
+                       AND project_id = :projectId
+                       AND evaluator_code = :evaluatorCode
+                ), usage_counts AS (
+                    SELECT count(usage.id) AS usage_count,
+                           count(usage.id) FILTER (WHERE
+                               usage.attributed_cost IS NULL
+                               OR usage.currency IS NULL
+                           ) AS incomplete_count,
+                           count(DISTINCT usage.currency) AS currency_count,
+                           sum(usage.attributed_cost) AS attributed_cost,
+                           min(usage.currency) AS currency
+                      FROM selected_observations selected
+                 LEFT JOIN push_evaluator_quality_usage_facts usage
+                        ON usage.observation_id = selected.observation_id
+                       AND usage.project_id = :projectId
+                       AND usage.evaluator_code = :evaluatorCode
+                )
+                SELECT item_counts.*,
+                       CASE WHEN usage_count > 0
+                                  AND incomplete_count = 0
+                                  AND currency_count = 1
+                            THEN attributed_cost ELSE NULL END
+                           AS attributed_cost,
+                       CASE WHEN usage_count > 0
+                                  AND incomplete_count = 0
+                                  AND currency_count = 1
+                            THEN currency ELSE NULL END AS currency
+                  FROM item_counts CROSS JOIN usage_counts
+                """)
+            .bind("comparisonId", comparisonId)
+            .bind("projectId", projectId)
+            .bind("evaluatorCode", evaluatorCode)
+            .map((row, ignored) -> new ComparisonOutcomeView(
+                Math.toIntExact(required(row, "total_count", Long.class)),
+                Math.toIntExact(required(row, "matched_count", Long.class)),
+                Math.toIntExact(required(row, "excluded_count", Long.class)),
+                Math.toIntExact(required(row, "regressed_count", Long.class)),
+                Math.toIntExact(required(row, "improved_count", Long.class)),
+                Math.toIntExact(required(row, "unchanged_count", Long.class)),
+                Math.toIntExact(required(row, "missing_count", Long.class)),
+                Math.toIntExact(required(row, "error_count", Long.class)),
+                decimal(row, "attributed_cost") == null
+                    ? null : decimal(row, "attributed_cost").doubleValue(),
+                row.get("currency", String.class)
+            ))
+            .one();
+    }
+
+    @Override
     public Flux<EvidenceView> listEvidence(
         UUID projectId,
         String evaluatorCode,
@@ -340,6 +441,7 @@ public class PostgresPushEvaluatorQualityReadRepository
     ) {
         return database.sql("""
                 SELECT comparison_id, source_type, dataset_id, dataset_revision_id,
+                       oracle_authority_model,
                        population_fingerprint, manifest_digest,
                        sampling_design_digest, label_status, labeled_count,
                        target_count, remaining_count, effective_sample_size
@@ -355,6 +457,9 @@ public class PostgresPushEvaluatorQualityReadRepository
             .map((row, ignored) -> new EvidenceView(
                 required(row, "comparison_id", UUID.class),
                 EvidenceSource.valueOf(required(row, "source_type", String.class)),
+                OracleAuthorityModel.valueOf(required(
+                    row, "oracle_authority_model", String.class
+                )),
                 required(row, "dataset_id", UUID.class),
                 required(row, "dataset_revision_id", UUID.class),
                 required(row, "population_fingerprint", String.class),
@@ -377,6 +482,7 @@ public class PostgresPushEvaluatorQualityReadRepository
     ) {
         return database.sql("""
                 SELECT evidence.comparison_id, evidence.source_type,
+                       evidence.oracle_authority_model,
                        evidence.dataset_id, evidence.dataset_revision_id,
                        evidence.population_fingerprint,
                        evidence.manifest_digest,
@@ -400,6 +506,9 @@ public class PostgresPushEvaluatorQualityReadRepository
             .map((row, ignored) -> new EvidenceView(
                 required(row, "comparison_id", UUID.class),
                 EvidenceSource.valueOf(required(row, "source_type", String.class)),
+                OracleAuthorityModel.valueOf(required(
+                    row, "oracle_authority_model", String.class
+                )),
                 required(row, "dataset_id", UUID.class),
                 required(row, "dataset_revision_id", UUID.class),
                 required(row, "population_fingerprint", String.class),
@@ -427,12 +536,15 @@ public class PostgresPushEvaluatorQualityReadRepository
         String filter = itemFilter(filterCode);
         String predicate = filter == null ? "" : filter.startsWith("T:")
             ? " AND item.transition_code = :filterCode"
-            : " AND item.classification_code = :filterCode";
+            : filter.startsWith("O:")
+                ? " AND (item.baseline_outcome = :filterCode"
+                    + " OR item.candidate_outcome = :filterCode)"
+                : " AND item.classification_code = :filterCode";
         var query = database.sql("""
                 SELECT item.id, item.source_type,
                        candidate_run.operational_run_id AS source_run_id,
                        candidate_source.id AS source_row_id,
-                       candidate_source.latest_row_evaluation_id AS row_evaluation_id,
+                       candidate_source.initial_row_evaluation_id AS row_evaluation_id,
                        item.revision_item_id,
                        revision_item.ordinal, item.oracle_outcome,
                        item.baseline_outcome, item.candidate_outcome,
@@ -461,14 +573,14 @@ public class PostgresPushEvaluatorQualityReadRepository
                    AND candidate_run.project_id = item.project_id
                    AND candidate_run.dataset_id = slice.dataset_id
                    AND candidate_run.dataset_revision_id = item.dataset_revision_id
-                  JOIN push_evaluation_rows candidate_source
+             LEFT JOIN push_evaluation_rows candidate_source
                     ON candidate_source.project_id = item.project_id
                    AND candidate_source.run_id = candidate_run.operational_run_id
                    AND candidate_source.row_number = revision_item.ordinal
              LEFT JOIN push_quality_dataset_test_run_items baseline
                     ON baseline.run_id = slice.baseline_test_run_id
                    AND baseline.revision_item_id = item.revision_item_id
-                  JOIN push_quality_dataset_test_run_items candidate
+             LEFT JOIN push_quality_dataset_test_run_items candidate
                     ON candidate.run_id = slice.candidate_test_run_id
                    AND candidate.revision_item_id = item.revision_item_id
                  WHERE item.comparison_id = :comparisonId
@@ -499,7 +611,10 @@ public class PostgresPushEvaluatorQualityReadRepository
         String filter = itemFilter(filterCode);
         String predicate = filter == null ? "" : filter.startsWith("T:")
             ? " AND transition_code = :filterCode"
-            : " AND classification_code = :filterCode";
+            : filter.startsWith("O:")
+                ? " AND (baseline_outcome = :filterCode"
+                    + " OR candidate_outcome = :filterCode)"
+                : " AND classification_code = :filterCode";
         var query = database.sql("""
                 SELECT count(*) AS item_count
                   FROM push_evaluator_quality_comparison_items
@@ -571,8 +686,8 @@ public class PostgresPushEvaluatorQualityReadRepository
         return new ItemView(
             required(row, "id", UUID.class),
             EvidenceSource.valueOf(required(row, "source_type", String.class)),
-            required(row, "source_run_id", UUID.class),
-            required(row, "source_row_id", UUID.class),
+            row.get("source_run_id", UUID.class),
+            row.get("source_row_id", UUID.class),
             row.get("row_evaluation_id", UUID.class),
             required(row, "revision_item_id", UUID.class),
             required(row, "ordinal", Integer.class),
@@ -588,7 +703,7 @@ public class PostgresPushEvaluatorQualityReadRepository
             tree(row.get("baseline_prediction", String.class)),
             tree(row.get("candidate_prediction", String.class)),
             row.get("baseline_status", String.class),
-            required(row, "candidate_status", String.class),
+            row.get("candidate_status", String.class),
             row.get("baseline_error_code", String.class),
             row.get("candidate_error_code", String.class),
             required(row, "sample_weight", BigDecimal.class).doubleValue()
@@ -628,8 +743,9 @@ public class PostgresPushEvaluatorQualityReadRepository
                 "T:STAYED_CORRECT";
             case "UNCHANGED_INCORRECT", "STAYED_INCORRECT" ->
                 "T:STAYED_INCORRECT";
+            case "MISSING", "ERROR" -> "O:" + code;
             case "TRUE_POSITIVE", "FALSE_POSITIVE", "TRUE_NEGATIVE",
-                 "FALSE_NEGATIVE", "ABSTAINED", "MISSING", "ERROR" ->
+                 "FALSE_NEGATIVE", "ABSTAINED" ->
                 "C:" + code;
             default -> throw new IllegalArgumentException(
                 "Unsupported evaluator quality item filter"

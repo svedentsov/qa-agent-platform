@@ -430,12 +430,13 @@ class PostgresPushEvaluatorQualityObservationProjectorPostgresTest {
         statement.executeUpdate(("""
             INSERT INTO push_evaluator_quality_comparison_evidence_refs (
                 comparison_id, project_id, evaluator_code, source_type,
-                dataset_id, dataset_revision_id, population_fingerprint,
+                dataset_id, dataset_revision_id, oracle_authority_model,
+                population_fingerprint,
                 manifest_digest, sampling_design_digest, label_status,
                 labeled_count, target_count, remaining_count,
                 effective_sample_size, created_at
             ) VALUES (
-                '%s', '%s', '%s', 'GOLDEN', '%s', '%s', '%s', '%s', NULL,
+                '%s', '%s', '%s', 'GOLDEN', '%s', '%s', 'UNKNOWN', '%s', '%s', NULL,
                 'READY', 1, 1, 0, 1, '2026-08-30T12:00:00Z'
             )
             """).formatted(

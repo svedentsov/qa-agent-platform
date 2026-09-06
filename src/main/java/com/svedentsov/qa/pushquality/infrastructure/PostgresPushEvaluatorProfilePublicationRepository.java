@@ -103,6 +103,28 @@ public class PostgresPushEvaluatorProfilePublicationRepository
     }
 
     @Override
+    public Mono<StoredPublication> findPublished(
+        UUID projectId,
+        UUID profileId,
+        long profileVersion
+    ) {
+        return database.sql(publicationSelect() + """
+                JOIN push_evaluation_profile_version_bindings binding
+                   ON binding.project_id = publication.project_id
+                  AND binding.profile_id = publication.profile_id
+                WHERE publication.project_id = :projectId
+                  AND publication.profile_id = :profileId
+                  AND publication.profile_version = :profileVersion
+                  AND binding.availability_status = 'PUBLISHED'
+                """)
+            .bind("projectId", projectId)
+            .bind("profileId", profileId)
+            .bind("profileVersion", profileVersion)
+            .map((row, metadata) -> stored(row))
+            .one();
+    }
+
+    @Override
     public Mono<StoredPublication> findById(
         UUID projectId,
         UUID publicationId

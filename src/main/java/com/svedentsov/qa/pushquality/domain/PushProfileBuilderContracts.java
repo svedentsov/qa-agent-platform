@@ -92,14 +92,6 @@ public final class PushProfileBuilderContracts {
         WARNING
     }
 
-    public record ContentAllowances(
-        boolean emojiAllowed,
-        boolean discountsAllowed,
-        boolean freeDeliveryAllowed,
-        boolean limitedUrgencyAllowed
-    ) implements StrictJsonInput {
-    }
-
     public record DecisionPolicy(
         Map<CheckType, Integer> weights,
         int rowThreshold,
@@ -120,7 +112,6 @@ public final class PushProfileBuilderContracts {
         String name,
         String description,
         PresetCode presetCode,
-        ContentAllowances allowances,
         Map<CheckType, Strictness> checkStrictness,
         DecisionPolicy decision
     ) implements StrictJsonInput {
@@ -135,7 +126,6 @@ public final class PushProfileBuilderContracts {
             name = text(name, "name", 160);
             description = text(description, "description", 1_000);
             presetCode = Objects.requireNonNull(presetCode, "presetCode");
-            allowances = Objects.requireNonNull(allowances, "allowances");
             checkStrictness = enumMap(
                 checkStrictness,
                 "checkStrictness"

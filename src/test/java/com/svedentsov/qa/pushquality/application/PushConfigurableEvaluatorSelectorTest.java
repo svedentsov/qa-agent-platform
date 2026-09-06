@@ -61,6 +61,15 @@ class PushConfigurableEvaluatorSelectorTest {
             new PushConfigurableEvaluatorSelector();
 
     @Test
+    void savedMaterialAndPublicationUseOneExactSelector() {
+        var exact = publication(List.of(binding("CHECK_FACTS", "FACTS", 1)));
+        var material = new PushEvaluatorExecutionMaterial(PushEvaluatorExecutionMaterial.VERSION, exact.projectId(), exact.bindings(),
+            com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage.materialized(exact.bindings(), "a".repeat(64)));
+        var references = PushEvaluatorProjectReferenceResolver.ResolvedReferences.empty();
+        assertThat(selector.selectMaterial(material, content(), references)).isEqualTo(selector.select(exact, content(), references));
+    }
+
+    @Test
     void usesOpenCodesAndStoredCategoryWithoutBackendMapping() {
         List<EvaluatorBinding> bindings = List.of(
                 binding("CHECK_FACTS", "FACTS", 1),
@@ -479,6 +488,8 @@ class PushConfigurableEvaluatorSelectorTest {
         );
         var unavailable = new EvaluatorReferenceMaterial(
                 ReferenceType.BRAND_DICTIONARY,
+                null,
+                null,
                 EvaluatorReferenceSource.PROJECT,
                 versionId.toString(),
                 "0".repeat(64),
@@ -679,6 +690,35 @@ class PushConfigurableEvaluatorSelectorTest {
         assertThat(available.calls()).hasSize(1);
     }
 
+    @Test
+    void missingRequiredTitleCannotCreateACallEvenWhenDescriptionHasEvidence() {
+        var selection = selector.select(publication(List.of(binding("CHECK_TITLE", "GENERAL", 1))),
+            new SemanticContentItem("row-1", "d".repeat(64), " \t", "Описание", List.of(), List.of()));
+
+        assertThat(selection.applicabilityFor("CHECK_TITLE")).isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.expectations()).isEmpty();
+        assertThat(selection.calls()).isEmpty();
+    }
+
+    @Test
+    void applicableOptionalInputsWithoutEvidenceCannotCreateACall() {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        RuntimeConfiguration optionalContext = new RuntimeConfiguration(
+            defaults.configurationVersion(), defaults.mechanism(),
+            List.of(new InputVariable("context", InputSource.CAMPAIGN_CONTEXT, false)),
+            defaults.output(), defaults.failureAction(),
+            null,
+            null
+        );
+        var selection = selector.select(publication(List.of(binding("CHECK_CONTEXT", "GENERAL", 1, optionalContext))),
+            new SemanticContentItem("row-1", "d".repeat(64), "", "", List.of(), List.of(), "Факты"));
+
+        assertThat(selection.applicabilityFor("CHECK_CONTEXT")).isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(selection.expectations()).singleElement().satisfies(expectation ->
+            assertThat(expectation.callable()).isFalse());
+        assertThat(selection.calls()).isEmpty();
+    }
+
     private static Publication publication(List<EvaluatorBinding> bindings) {
         return new Publication(
                 com.svedentsov.qa.pushquality.domain
@@ -761,7 +801,9 @@ class PushConfigurableEvaluatorSelectorTest {
                         Set.of("COMPLIANT", "VIOLATION"),
                         true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
     }
 
@@ -894,7 +936,9 @@ class PushConfigurableEvaluatorSelectorTest {
                 )
             ),
             defaults.output(),
-            defaults.failureAction()
+            defaults.failureAction(),
+            null,
+            null
         );
     }
 
@@ -912,7 +956,9 @@ class PushConfigurableEvaluatorSelectorTest {
                 )
             ),
             defaults.output(),
-            defaults.failureAction()
+            defaults.failureAction(),
+            null,
+            null
         );
     }
 
@@ -940,7 +986,9 @@ class PushConfigurableEvaluatorSelectorTest {
                         )
                 ),
                 defaults.output(),
-                defaults.failureAction()
+                defaults.failureAction(),
+                null,
+                null
         );
     }
 
@@ -950,6 +998,8 @@ class PushConfigurableEvaluatorSelectorTest {
     ) {
         return new EvaluatorReferenceMaterial(
                 type,
+                null,
+                null,
                 EvaluatorReferenceSource.PROJECT,
                 versionId.toString(),
                 "e".repeat(64),
@@ -976,6 +1026,8 @@ class PushConfigurableEvaluatorSelectorTest {
     ) {
         return new EvaluatorReferenceMaterial(
                 type,
+                null,
+                null,
                 EvaluatorReferenceSource.PROJECT,
                 versionId.toString(),
                 "e".repeat(64),

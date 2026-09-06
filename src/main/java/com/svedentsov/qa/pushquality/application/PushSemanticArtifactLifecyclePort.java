@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /**
  * Database-owned lifecycle for private semantic artifacts. Reservation always
- * precedes the filesystem write; metadata publication and availability are one
+ * precedes PostgreSQL payload publication; metadata publication and availability are one
  * transaction, while cleanup requires an immutable fencing token.
  */
 public interface PushSemanticArtifactLifecyclePort {

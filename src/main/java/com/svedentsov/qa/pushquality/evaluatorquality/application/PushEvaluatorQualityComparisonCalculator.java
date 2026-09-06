@@ -66,6 +66,7 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -91,8 +92,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class PushEvaluatorQualityComparisonCalculator {
 
     static final String CALCULATION_VERSION =
-        "push-evaluator-quality-comparison-calculator-v1";
+        "push-evaluator-quality-comparison-calculator-v2";
     private static final int MAX_ACTIONS_PER_POLL = 16;
+    private static final Duration DEFAULT_POLL_TIMEOUT = Duration.ofSeconds(30);
     private static final Logger LOGGER = LoggerFactory.getLogger(
         PushEvaluatorQualityComparisonCalculator.class
     );
@@ -119,6 +121,7 @@ public final class PushEvaluatorQualityComparisonCalculator {
     private final PushEvaluatorQualityCanonicalizer canonicalizer;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final Duration pollTimeout;
     private final AtomicBoolean polling = new AtomicBoolean();
 
     @Autowired
@@ -144,6 +147,18 @@ public final class PushEvaluatorQualityComparisonCalculator {
         ObjectMapper mapper,
         Clock clock
     ) {
+        this(calculation, statistics, recommendations, canonicalizer, mapper, clock, DEFAULT_POLL_TIMEOUT);
+    }
+
+    PushEvaluatorQualityComparisonCalculator(
+        PushEvaluatorQualityCalculationPort calculation,
+        PushEvaluatorQualityStatistics statistics,
+        PushEvaluatorQualityRecommendationService recommendations,
+        PushEvaluatorQualityCanonicalizer canonicalizer,
+        ObjectMapper mapper,
+        Clock clock,
+        Duration pollTimeout
+    ) {
         this.calculation = Objects.requireNonNull(calculation, "calculation");
         this.statistics = Objects.requireNonNull(statistics, "statistics");
         this.recommendations = Objects.requireNonNull(
@@ -154,6 +169,10 @@ public final class PushEvaluatorQualityComparisonCalculator {
         );
         this.mapper = Objects.requireNonNull(mapper, "mapper");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.pollTimeout = Objects.requireNonNull(pollTimeout, "pollTimeout");
+        if (pollTimeout.isZero() || pollTimeout.isNegative()) {
+            throw new IllegalArgumentException("comparison poll timeout must be positive");
+        }
     }
 
     @Scheduled(
@@ -161,16 +180,22 @@ public final class PushEvaluatorQualityComparisonCalculator {
         initialDelayString = "${app.pushquality.evaluator-quality.calculator-initial-delay:PT5S}"
     )
     Mono<Void> poll() {
-        return Mono.defer(() -> {
-            if (!polling.compareAndSet(false, true)) return Mono.empty();
-            return processAvailable()
+        // Spring re-subscribes to this same publisher. Acquire/release per subscription,
+        // including synchronous assembly errors, cancellation and an empty poll.
+        return Mono.using(() -> polling.compareAndSet(false, true), acquired -> {
+            if (!acquired) return Mono.empty();
+            return Mono.defer(this::processAvailable)
+                // Outside processOne's business-failure handler: cancellation of a read
+                // or an uncertain store commit must not mark the comparison FAILED.
+                // The next poll re-reads durable state; repository revision/CAS and
+                // transaction boundaries still decide whether a projection can commit.
+                .timeout(pollTimeout)
                 .doOnError(error -> LOGGER.warn(
                     "Evaluator quality comparison calculator poll failed",
                     error
                 ))
-                .onErrorResume(ignored -> Mono.empty())
-                .doFinally(ignored -> polling.set(false));
-        });
+                .onErrorResume(ignored -> Mono.empty());
+        }, acquired -> { if (acquired) polling.set(false); }, true);
     }
 
     public Mono<Void> processAvailable() {
@@ -349,7 +374,8 @@ public final class PushEvaluatorQualityComparisonCalculator {
                     ));
                 }
                 String transition = transition(
-                    baselineCorrect, candidateCorrect
+                    baselineCorrect, candidateCorrect,
+                    baselinePrediction, candidatePrediction
                 );
                 Map<String, Object> refs = new LinkedHashMap<>();
                 refs.put("revisionItemId", raw.revisionItemId());
@@ -409,7 +435,8 @@ public final class PushEvaluatorQualityComparisonCalculator {
                 != candidate.eligibleRows()) {
                 comparable = false;
             }
-            if (baseline != null && sourcePairs.size() != baseline.eligibleRows()) {
+            if (baseline != null
+                && sourceCandidateRows.size() != baseline.eligibleRows()) {
                 comparable = false;
             }
         }
@@ -636,8 +663,17 @@ public final class PushEvaluatorQualityComparisonCalculator {
             && candidateMetric.status() == MetricStatus.DEFINED
             && baselineMetric.status() == MetricStatus.DEFINED
             && PAIRED_METRICS.contains(metric)) {
+            List<PairedBinaryObservation> metricPairs =
+                qualityScoreMetric(metric)
+                    ? pairs.stream().filter(pair ->
+                        qualityResultAvailable(pair.baselinePrediction())
+                            && qualityResultAvailable(
+                                pair.candidatePrediction()
+                            )
+                    ).toList()
+                    : pairs;
             BootstrapDifference bootstrap = statistics.pairedMetricBootstrap(
-                pairs, metric,
+                metricPairs, metric,
                 policy.statisticalPolicy().bootstrapReplications(),
                 policy.statisticalPolicy().confidenceLevel(),
                 seed ^ source.ordinal() ^ metric.ordinal(),
@@ -1186,13 +1222,32 @@ public final class PushEvaluatorQualityComparisonCalculator {
 
     private static String transition(
         Boolean baselineCorrect,
-        boolean candidateCorrect
+        boolean candidateCorrect,
+        PredictedClass baselinePrediction,
+        PredictedClass candidatePrediction
     ) {
         if (baselineCorrect == null) return null;
+        if (baselinePrediction == PredictedClass.ERROR
+            || candidatePrediction == PredictedClass.ERROR) return "ERROR";
+        if (baselinePrediction == PredictedClass.MISSING
+            || candidatePrediction == PredictedClass.MISSING) return "MISSING";
         if (baselineCorrect && candidateCorrect) return "STAYED_CORRECT";
         if (baselineCorrect) return "REGRESSED";
         if (candidateCorrect) return "IMPROVED";
         return "STAYED_INCORRECT";
+    }
+
+    private static boolean qualityResultAvailable(PredictedClass prediction) {
+        return prediction != PredictedClass.MISSING
+            && prediction != PredictedClass.ERROR;
+    }
+
+    private static boolean qualityScoreMetric(MetricCode metric) {
+        return switch (metric) {
+            case COVERAGE, DECISION_COVERAGE, ABSTAIN_RATE,
+                 ERROR_RATE, MISSING_RATE -> false;
+            default -> true;
+        };
     }
 
     private static String classification(

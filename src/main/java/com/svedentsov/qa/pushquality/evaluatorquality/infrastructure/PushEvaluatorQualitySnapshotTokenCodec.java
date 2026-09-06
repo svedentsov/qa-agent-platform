@@ -3,20 +3,21 @@ package com.svedentsov.qa.pushquality.evaluatorquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualitySnapshotTokenPort;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Objects;
 
-/** AES-GCM codec: token payloads are both opaque and tamper evident. */
+/**
+ * Signed plaintext token codec. Payloads are versioned and inspectable while
+ * HMAC preserves type separation and tamper evidence without encryption.
+ */
 @Component
 public final class PushEvaluatorQualitySnapshotTokenCodec
     implements PushEvaluatorQualitySnapshotTokenPort {
@@ -27,39 +28,32 @@ public final class PushEvaluatorQualitySnapshotTokenCodec
     private static final byte[] CURSOR_AAD =
         "push-evaluator-quality-cursor-v1\0"
             .getBytes(StandardCharsets.US_ASCII);
-    private static final int IV_BYTES = 12;
-    private static final int GCM_TAG_BITS = 128;
+    private static final byte[] TOKEN_MAGIC = {'P', 'Q', 'S', 'T', 2};
+    private static final int SIGNATURE_BYTES = 32;
 
     private final PushQualityStorageProperties storage;
     private final ObjectMapper mapper;
-    private final SecureRandom random;
 
-    @Autowired
     public PushEvaluatorQualitySnapshotTokenCodec(
         PushQualityStorageProperties storage,
         ObjectMapper mapper
     ) {
-        this(storage, mapper, new SecureRandom());
-    }
-
-    PushEvaluatorQualitySnapshotTokenCodec(
-        PushQualityStorageProperties storage,
-        ObjectMapper mapper,
-        SecureRandom random
-    ) {
         this.storage = Objects.requireNonNull(storage, "storage");
         this.mapper = Objects.requireNonNull(mapper, "mapper");
-        this.random = Objects.requireNonNull(random, "random");
     }
 
     @Override
     public String encode(SnapshotToken token) {
-        return encrypt(token, SNAPSHOT_AAD);
+        return sign(token, SNAPSHOT_AAD);
     }
 
     @Override
     public SnapshotToken decode(String rawToken) {
-        SnapshotToken value = decrypt(rawToken, SNAPSHOT_AAD, SnapshotToken.class);
+        SnapshotToken value = verify(
+            rawToken,
+            SNAPSHOT_AAD,
+            SnapshotToken.class
+        );
         if (!VERSION.equals(value.version())) {
             throw invalid(null);
         }
@@ -68,12 +62,16 @@ public final class PushEvaluatorQualitySnapshotTokenCodec
 
     @Override
     public String encodeCursor(CursorToken cursor) {
-        return encrypt(cursor, CURSOR_AAD);
+        return sign(cursor, CURSOR_AAD);
     }
 
     @Override
     public CursorToken decodeCursor(String rawCursor) {
-        CursorToken value = decrypt(rawCursor, CURSOR_AAD, CursorToken.class);
+        CursorToken value = verify(
+            rawCursor,
+            CURSOR_AAD,
+            CursorToken.class
+        );
         if (!VERSION.equals(value.version()) || value.offset() < 0) {
             throw invalid(null);
         }
@@ -92,22 +90,21 @@ public final class PushEvaluatorQualitySnapshotTokenCodec
         }
     }
 
-    private String encrypt(Object value, byte[] aad) {
+    private String sign(Object value, byte[] domain) {
         try {
-            byte[] iv = new byte[IV_BYTES];
-            random.nextBytes(iv);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(
-                Cipher.ENCRYPT_MODE,
-                new SecretKeySpec(storage.requireEncryptionKey(), "AES"),
-                new GCMParameterSpec(GCM_TAG_BITS, iv)
+            byte[] payload = mapper.writeValueAsBytes(value);
+            ByteBuffer unsigned = ByteBuffer.allocate(
+                TOKEN_MAGIC.length + Integer.BYTES + payload.length
             );
-            cipher.updateAAD(aad);
-            byte[] encrypted = cipher.doFinal(mapper.writeValueAsBytes(value));
-            byte[] payload = new byte[iv.length + encrypted.length];
-            System.arraycopy(iv, 0, payload, 0, iv.length);
-            System.arraycopy(encrypted, 0, payload, iv.length, encrypted.length);
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(payload);
+            unsigned.put(TOKEN_MAGIC).putInt(payload.length).put(payload);
+            byte[] signed = unsigned.array();
+            byte[] signature = signature(domain, signed);
+            ByteBuffer token = ByteBuffer.allocate(
+                signed.length + signature.length
+            );
+            token.put(signed).put(signature);
+            return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(token.array());
         } catch (Exception error) {
             throw new IllegalStateException(
                 "Could not create evaluator quality snapshot token", error
@@ -115,27 +112,62 @@ public final class PushEvaluatorQualitySnapshotTokenCodec
         }
     }
 
-    private <T> T decrypt(String raw, byte[] aad, Class<T> type) {
+    private <T> T verify(String raw, byte[] domain, Class<T> type) {
         try {
-            byte[] payload = Base64.getUrlDecoder().decode(requiredToken(raw));
-            if (payload.length <= IV_BYTES + 16) throw invalid(null);
-            byte[] iv = java.util.Arrays.copyOfRange(payload, 0, IV_BYTES);
-            byte[] encrypted = java.util.Arrays.copyOfRange(
-                payload, IV_BYTES, payload.length
+            byte[] token = Base64.getUrlDecoder().decode(
+                requiredToken(raw)
             );
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                new SecretKeySpec(storage.requireEncryptionKey(), "AES"),
-                new GCMParameterSpec(GCM_TAG_BITS, iv)
+            int minimum = TOKEN_MAGIC.length + Integer.BYTES
+                + SIGNATURE_BYTES + 2;
+            if (token.length < minimum) {
+                throw invalid(null);
+            }
+            int unsignedBytes = token.length - SIGNATURE_BYTES;
+            byte[] unsigned = java.util.Arrays.copyOfRange(
+                token,
+                0,
+                unsignedBytes
             );
-            cipher.updateAAD(aad);
-            return mapper.readValue(cipher.doFinal(encrypted), type);
+            byte[] suppliedSignature = java.util.Arrays.copyOfRange(
+                token,
+                unsignedBytes,
+                token.length
+            );
+            if (!MessageDigest.isEqual(
+                suppliedSignature,
+                signature(domain, unsigned)
+            )) {
+                throw invalid(null);
+            }
+            ByteBuffer envelope = ByteBuffer.wrap(unsigned);
+            byte[] magic = new byte[TOKEN_MAGIC.length];
+            envelope.get(magic);
+            if (!MessageDigest.isEqual(TOKEN_MAGIC, magic)) {
+                throw invalid(null);
+            }
+            int payloadBytes = envelope.getInt();
+            if (payloadBytes < 2 || payloadBytes != envelope.remaining()) {
+                throw invalid(null);
+            }
+            byte[] payload = new byte[payloadBytes];
+            envelope.get(payload);
+            return mapper.readValue(payload, type);
         } catch (IllegalArgumentException error) {
             throw error;
         } catch (Exception error) {
             throw invalid(error);
         }
+    }
+
+    private byte[] signature(byte[] domain, byte[] unsigned)
+        throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(
+            storage.integritySigningKey(),
+            "HmacSHA256"
+        ));
+        mac.update(domain);
+        return mac.doFinal(unsigned);
     }
 
     private static String requiredToken(String value) {

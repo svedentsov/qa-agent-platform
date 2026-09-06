@@ -49,14 +49,19 @@ class PostgresPushEvaluatorUsageAttributionAdapterPostgresTest {
     private static PostgresPushEvaluatorUsageAttributionAdapter adapter;
 
     @BeforeAll
-    static void prepare() throws SQLException {
+    static void prepare() throws Exception {
         POSTGRES.start();
         try (Connection connection = connection();
              Statement statement = connection.createStatement()) {
             statement.execute("""
                 CREATE TABLE push_evaluation_runs (
                     id UUID PRIMARY KEY, project_id UUID NOT NULL,
-                    profile_id UUID NOT NULL, profile_version INTEGER NOT NULL
+                    profile_id UUID NOT NULL, profile_version INTEGER NOT NULL,
+                    evaluator_test_run_id UUID,config_fingerprint TEXT,input_snapshot_json JSONB
+                );
+                CREATE TABLE push_evaluator_test_runs (
+                    id UUID PRIMARY KEY,project_id UUID NOT NULL,item_count INTEGER,execution_material JSONB,
+                    dependency_snapshot JSONB,dependency_fingerprint TEXT
                 );
                 CREATE TABLE push_evaluator_profile_publications (
                     project_id UUID NOT NULL, profile_id UUID NOT NULL,
@@ -112,6 +117,12 @@ class PostgresPushEvaluatorUsageAttributionAdapterPostgresTest {
                     )
                 );
                 """);
+            // Actual V783 view over this profile-only scoped baseline. Trigger
+            // upgrades and diagnostic branch are exercised on the full schema.
+            String bindingMigration=java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/resources/db/migration/V783__Bind_diagnostic_semantic_attempts_to_exact_material.sql"));
+            statement.execute(bindingMigration.substring(0,bindingMigration.indexOf("-- Rebind only")));
+            statement.execute("ALTER TABLE push_evaluator_test_runs ADD COLUMN status TEXT");
         }
         String r2dbcUrl = "r2dbc:postgresql://" + POSTGRES.getUsername()
             + ":" + POSTGRES.getPassword() + "@" + POSTGRES.getHost()
@@ -195,6 +206,17 @@ class PostgresPushEvaluatorUsageAttributionAdapterPostgresTest {
             """)).isEqualTo(
             "NOT_CONFIGURED|OLLAMA|quality-model|USD"
         );
+    }
+
+    @Test
+    void cancellationAccountingCannotBorrowProfileAuthorityEvenForAnExistingAttribution() throws SQLException {
+        assertThatThrownBy(()->adapter.recordCancelledDiagnosticCall(command(VERSION,28)).block())
+            .isInstanceOf(IllegalStateException.class).hasMessageContaining("authority is invalid");
+        assertThat(count()).isZero();
+        adapter.recordExactCall(command(VERSION,28)).block();
+        assertThatThrownBy(()->adapter.recordCancelledDiagnosticCall(command(VERSION,28)).block())
+            .isInstanceOf(IllegalStateException.class).hasMessageContaining("authority is invalid");
+        assertThat(count()).isOne();
     }
 
     @Test

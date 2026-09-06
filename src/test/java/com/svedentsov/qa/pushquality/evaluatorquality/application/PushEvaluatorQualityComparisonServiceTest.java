@@ -3,27 +3,10 @@ package com.svedentsov.qa.pushquality.evaluatorquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.EvidenceResolution;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.CostEstimateStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ManualRunIdentity;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.ManualRunKind;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.PolicyResolution;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.PreflightRequest;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.RateCardResolution;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyService.PolicyDraft;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.BaselineMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonPurpose;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.CostAttributionStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricThreshold;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.RiskMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.StatisticalPolicy;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TechnicalPolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -33,17 +16,13 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushEvaluatorQualityComparisonServiceTest {
 
@@ -85,10 +64,7 @@ class PushEvaluatorQualityComparisonServiceTest {
         PushProjectScopeAuthorizer projects = mock(PushProjectScopeAuthorizer.class);
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         port = mock(PushEvaluatorQualityComparisonPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "qa-lead-id", List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT.toString()), List.of()
-        );
+        PushActor identity = new PushActor("qa-lead-id", Optional.of("qa-lead"), PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
 
@@ -104,6 +80,9 @@ class PushEvaluatorQualityComparisonServiceTest {
             .thenReturn(Mono.just(golden("CLEAN")));
         when(port.findEvidence(PROJECT, PRODUCTION_REVISION))
             .thenReturn(Mono.just(production(4.0)));
+        when(port.isGoldenEvidenceCompatible(
+            PROJECT, GOLDEN_REVISION, EVALUATOR, CANDIDATE_ID
+        )).thenReturn(Mono.just(true));
         when(port.findBaseline(
             PROJECT, EVALUATOR, BaselineMode.PREVIOUS_APPROVED, null
         )).thenReturn(Mono.just(baseline));
@@ -168,7 +147,7 @@ class PushEvaluatorQualityComparisonServiceTest {
     }
 
     @Test
-    void manualOperationalSelectorBecomesTypedAndResolvesOneDatasetRun() {
+    void manualOperationalSelectorMustAlreadyBeTypedAndResolvesOneDatasetRun() {
         ManualRunIdentity identity = new ManualRunIdentity(
             ManualRunKind.OPERATIONAL_RUN, OPERATIONAL_RUN
         );
@@ -180,7 +159,7 @@ class PushEvaluatorQualityComparisonServiceTest {
         )).thenReturn(Mono.just(deterministicCard()));
         PreflightRequest request = new PreflightRequest(
             ComparisonType.PAIR, ComparisonPurpose.EXPLORATORY,
-            BaselineMode.MANUAL_RUN, OPERATIONAL_RUN.toString(),
+            BaselineMode.MANUAL_RUN, identity.selector(),
             CANDIDATE_ID, POLICY, GOLDEN_REVISION, PRODUCTION_REVISION
         );
 
@@ -191,6 +170,16 @@ class PushEvaluatorQualityComparisonServiceTest {
 
         verify(port).findBaseline(
             PROJECT, EVALUATOR, BaselineMode.MANUAL_RUN, identity
+        );
+    }
+
+    @Test
+    void manualRunSelectorRejectsRetiredBareAndAliasForms() {
+        assertThrows(IllegalArgumentException.class, () ->
+            ManualRunIdentity.parse(OPERATIONAL_RUN.toString())
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+            ManualRunIdentity.parse("MANUAL_RUN:" + OPERATIONAL_RUN)
         );
     }
 
@@ -215,6 +204,10 @@ class PushEvaluatorQualityComparisonServiceTest {
                     .isEqualTo(3.0);
                 assertThat(preflight.evidence().get(1).remainingCount())
                     .isEqualTo(1);
+                assertThat(preflight.evidence())
+                    .allSatisfy(evidence -> assertThat(
+                        evidence.revision().oracleAuthorityModel()
+                    ).isEqualTo(OracleAuthorityModel.HUMAN_INDEPENDENT));
             })
             .verifyComplete();
     }
@@ -240,6 +233,29 @@ class PushEvaluatorQualityComparisonServiceTest {
     }
 
     @Test
+    void goldenRevisionForAnotherEvaluatorOrVersionFailsClosed() {
+        when(port.isGoldenEvidenceCompatible(
+            PROJECT, GOLDEN_REVISION, EVALUATOR, CANDIDATE_ID
+        )).thenReturn(Mono.just(false));
+        when(port.findRateCard(
+            PROJECT, PUBLICATION, EVALUATOR, CANDIDATE_ID, NOW
+        )).thenReturn(Mono.just(deterministicCard()));
+
+        StepVerifier.create(service.preflight(PROJECT, EVALUATOR, pairRequest()))
+            .assertNext(preflight -> {
+                assertThat(preflight.eligible()).isFalse();
+                assertThat(preflight.reasonCodes()).contains(
+                    "GOLDEN_REVISION_NOT_PUBLISHED_FOR_EVALUATOR_VERSION"
+                );
+                assertThat(preflight.evidence().getFirst().labelStatus())
+                    .isEqualTo("BLOCKED");
+                assertThat(preflight.evidence().getFirst().labeledCount())
+                    .isZero();
+            })
+            .verifyComplete();
+    }
+
+    @Test
     void manualRunCannotMasqueradeAsApprovalBaseline() {
         ManualRunIdentity identity = new ManualRunIdentity(
             ManualRunKind.OPERATIONAL_RUN, OPERATIONAL_RUN
@@ -252,7 +268,7 @@ class PushEvaluatorQualityComparisonServiceTest {
         )).thenReturn(Mono.just(deterministicCard()));
         PreflightRequest request = new PreflightRequest(
             ComparisonType.PAIR, ComparisonPurpose.APPROVAL,
-            BaselineMode.MANUAL_RUN, OPERATIONAL_RUN.toString(),
+            BaselineMode.MANUAL_RUN, identity.selector(),
             CANDIDATE_ID, POLICY, GOLDEN_REVISION, PRODUCTION_REVISION
         );
 
@@ -261,6 +277,52 @@ class PushEvaluatorQualityComparisonServiceTest {
                 assertThat(preflight.eligible()).isFalse();
                 assertThat(preflight.reasonCodes()).contains(
                     "MANUAL_RUN_REPLAY_ON_SHARED_REVISIONS"
+                );
+            })
+            .verifyComplete();
+    }
+
+    @Test
+    void savedVersionCanBeComparedOnSharedEvidenceAsExploratoryOnly() {
+        when(port.findVersion(EVALUATOR, BASELINE_ID))
+            .thenReturn(Mono.just(baseline));
+        when(port.findRateCard(
+            PROJECT, PUBLICATION, EVALUATOR, CANDIDATE_ID, NOW
+        )).thenReturn(Mono.just(deterministicCard()));
+        PreflightRequest request = new PreflightRequest(
+            ComparisonType.PAIR, ComparisonPurpose.EXPLORATORY,
+            BaselineMode.SAVED_VERSION, BASELINE_ID.toString(),
+            CANDIDATE_ID, POLICY, GOLDEN_REVISION, PRODUCTION_REVISION
+        );
+
+        StepVerifier.create(service.preflight(PROJECT, EVALUATOR, request))
+            .assertNext(preflight -> {
+                assertThat(preflight.eligible()).isTrue();
+                assertThat(preflight.baseline()).isEqualTo(baseline);
+                assertThat(preflight.request().baselineMode())
+                    .isEqualTo(BaselineMode.SAVED_VERSION);
+            })
+            .verifyComplete();
+    }
+
+    @Test
+    void savedVersionCannotMasqueradeAsApprovalBaseline() {
+        when(port.findVersion(EVALUATOR, BASELINE_ID))
+            .thenReturn(Mono.just(baseline));
+        when(port.findRateCard(
+            PROJECT, PUBLICATION, EVALUATOR, CANDIDATE_ID, NOW
+        )).thenReturn(Mono.just(deterministicCard()));
+        PreflightRequest request = new PreflightRequest(
+            ComparisonType.PAIR, ComparisonPurpose.APPROVAL,
+            BaselineMode.SAVED_VERSION, BASELINE_ID.toString(),
+            CANDIDATE_ID, POLICY, GOLDEN_REVISION, PRODUCTION_REVISION
+        );
+
+        StepVerifier.create(service.preflight(PROJECT, EVALUATOR, request))
+            .assertNext(preflight -> {
+                assertThat(preflight.eligible()).isFalse();
+                assertThat(preflight.reasonCodes()).contains(
+                    "SAVED_VERSION_COMPARISON_EXPLORATORY_ONLY"
                 );
             })
             .verifyComplete();
@@ -304,7 +366,8 @@ class PushEvaluatorQualityComparisonServiceTest {
 
     private static EvidenceResolution golden(String contaminationStatus) {
         return new EvidenceResolution(
-            UUID.randomUUID(), GOLDEN_REVISION, "HELD_OUT", 4, HASH, true,
+            UUID.randomUUID(), GOLDEN_REVISION, "HELD_OUT",
+            OracleAuthorityModel.HUMAN_INDEPENDENT, 4, HASH, true,
             null, null, null, null, null, null, null,
             null, null, null, null, null, contaminationStatus
         );
@@ -313,7 +376,8 @@ class PushEvaluatorQualityComparisonServiceTest {
     private static EvidenceResolution production(double ess) {
         return new EvidenceResolution(
             UUID.randomUUID(), PRODUCTION_REVISION,
-            "PRODUCTION_MONITORING", 4, "d".repeat(64), true,
+            "PRODUCTION_MONITORING", OracleAuthorityModel.HUMAN_INDEPENDENT,
+            4, "d".repeat(64), true,
             UUID.randomUUID(), "PUBLISHED", "e".repeat(64), "f".repeat(64),
             4, 4, 0, ess, UUID.randomUUID(), "READY",
             "1".repeat(64), "1".repeat(64), "UNKNOWN"
@@ -323,7 +387,8 @@ class PushEvaluatorQualityComparisonServiceTest {
     private static EvidenceResolution productionWithoutPilot() {
         return new EvidenceResolution(
             UUID.randomUUID(), PRODUCTION_REVISION,
-            "PRODUCTION_MONITORING", 4, "d".repeat(64), true,
+            "PRODUCTION_MONITORING", OracleAuthorityModel.HUMAN_INDEPENDENT,
+            4, "d".repeat(64), true,
             UUID.randomUUID(), "PUBLISHED", "e".repeat(64), "f".repeat(64),
             4, 4, 0, 4.0, null, null, null, null, "UNKNOWN"
         );

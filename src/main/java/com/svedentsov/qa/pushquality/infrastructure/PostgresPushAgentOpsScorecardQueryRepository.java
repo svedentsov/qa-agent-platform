@@ -113,6 +113,7 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                   ) related_alert ON TRUE
                  WHERE scorecard.project_id = :projectId
                    AND scorecard.run_id = :runId
+                   AND public.push_quality_execution_scope_v1(run.project_id,run.id) = 'PRODUCTION'
                    AND scorecard.model_version_id =
                        :modelVersionId
                    AND scorecard.agent_name = :agentName

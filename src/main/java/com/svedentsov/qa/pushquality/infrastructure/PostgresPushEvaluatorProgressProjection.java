@@ -78,7 +78,31 @@ public class PostgresPushEvaluatorProgressProjection
            AND evaluation.source_row_id = source_row.id
            AND source_row.project_id = evaluation.project_id
            AND source_row.run_id = evaluation.source_run_id
+           AND evaluation.execution_kind
+               IS DISTINCT FROM 'EVALUATOR_RERUN'
            AND evaluation.status IN ('EVALUATING', 'COMPLETED')
+           AND (evaluation.command_reason IS DISTINCT FROM 'EVALUATOR_TEST_DIAGNOSTIC' OR evaluation.status = 'EVALUATING')
+        """;
+
+    private static final String VERIFIED_RERUN_ANCHOR_SQL = """
+        SELECT EXISTS (
+            SELECT 1
+              FROM push_row_evaluations evaluation
+              JOIN push_evaluator_rerun_targets target
+                ON target.id = evaluation.id
+               AND target.project_id = evaluation.project_id
+               AND target.source_run_id = evaluation.source_run_id
+               AND target.source_row_id = evaluation.source_row_id
+              JOIN push_evaluator_rerun_operations operation
+                ON operation.id = target.operation_id
+               AND operation.project_id = target.project_id
+               AND operation.source_run_id = target.source_run_id
+             WHERE evaluation.id = :rowEvaluationId
+               AND evaluation.project_id = :projectId
+               AND evaluation.source_run_id = :runId
+               AND evaluation.execution_kind = 'EVALUATOR_RERUN'
+               AND operation.evaluator_code = :evaluatorCode
+        ) AS verified_rerun_anchor
         """;
 
     private final DatabaseClient database;
@@ -149,11 +173,26 @@ public class PostgresPushEvaluatorProgressProjection
             .bind("resultJson", json(result))
             .fetch()
             .rowsUpdated()
-            .flatMap(updated -> updated == 1
-                ? Mono.empty()
-                : Mono.error(new IllegalStateException(
-                    "Evaluator progress projection target is unavailable"
-                )));
+            .flatMap(updated -> {
+                if (updated == 1) {
+                    return Mono.empty();
+                }
+                return database.sql(VERIFIED_RERUN_ANCHOR_SQL)
+                    .bind("projectId", projectId)
+                    .bind("runId", runId)
+                    .bind("rowEvaluationId", rowEvaluationId)
+                    .bind("evaluatorCode", evaluatorCode)
+                    .map((row, metadata) -> Boolean.TRUE.equals(
+                        row.get("verified_rerun_anchor", Boolean.class)
+                    ))
+                    .one()
+                    .defaultIfEmpty(false)
+                    .flatMap(verified -> verified
+                        ? Mono.empty()
+                        : Mono.error(new IllegalStateException(
+                            "Evaluator progress projection target is unavailable"
+                        )));
+            });
     }
 
     private ObjectNode numericResult(

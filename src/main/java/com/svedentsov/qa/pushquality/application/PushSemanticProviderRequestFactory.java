@@ -5,8 +5,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFacto
 import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-import com.svedentsov.qa.shared.llm.LlmProvider;
-import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -34,21 +32,9 @@ public final class PushSemanticProviderRequestFactory {
     public SecuredRequest create(
         UUID stageAttemptId,
         SemanticTaskInput taskInput,
-        ProfileTaskInstruction profileInstruction
-    ) {
-        return create(
-            stageAttemptId,
-            taskInput,
-            profileInstruction,
-            1
-        );
-    }
-
-    public SecuredRequest create(
-        UUID stageAttemptId,
-        SemanticTaskInput taskInput,
         ProfileTaskInstruction profileInstruction,
-        int attemptNumber
+        int attemptNumber,
+        PushSemanticResolvedInferenceManifest.Manifest frozenInference
     ) {
         PromptEnvelope prompt = prompts.create(
             Objects.requireNonNull(stageAttemptId, "stageAttemptId"),
@@ -57,29 +43,36 @@ public final class PushSemanticProviderRequestFactory {
             attemptNumber
         );
         SemanticTaskType taskType = taskInput.taskType();
-        var modelConfiguration = Objects.requireNonNull(
-            profileInstruction,
-            "profileInstruction"
-        ).modelConfiguration();
-        LlmRequestOptions proposed = new LlmRequestOptions(
-            LlmProvider.OLLAMA,
-            PushSemanticTaskRuntimePolicy.PINNED_MODEL,
+        var inference = requireFrozenInference(taskType, frozenInference);
+        PushSemanticLlmRequestOptions proposed = new PushSemanticLlmRequestOptions(
+            inference.provider(),
+            inference.modelName(),
             true,
             false,
-            PushSemanticTaskRuntimePolicy.outputTokens(
-                taskType, modelConfiguration
-            ),
+            inference.maxOutputTokens(),
             prompt.responseFormat(),
             List.of(),
             null,
             List.of(),
             null,
             false,
-            PushSemanticTaskRuntimePolicy.runtimeOptions(
-                taskType, modelConfiguration
-            )
+            inference.options()
         );
-        return security.validate(prompt, proposed);
+        return security.validate(prompt, proposed, inference);
+    }
+
+    private static PushSemanticResolvedInferenceManifest.Manifest
+    requireFrozenInference(
+        SemanticTaskType taskType,
+        PushSemanticResolvedInferenceManifest.Manifest inference
+    ) {
+        var exact = Objects.requireNonNull(inference, "frozenInference");
+        if (exact.taskType() != taskType) {
+            throw new IllegalArgumentException(
+                "Frozen inference belongs to another semantic task"
+            );
+        }
+        return exact;
     }
 
     boolean canReconstructExactRequest(

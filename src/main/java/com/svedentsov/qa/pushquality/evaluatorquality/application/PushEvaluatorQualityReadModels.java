@@ -53,6 +53,7 @@ public final class PushEvaluatorQualityReadModels {
 
     public record EvidenceRevision(
         String source,
+        String oracleAuthorityModel,
         UUID revisionId,
         UUID manifestId,
         String populationFingerprint,
@@ -289,12 +290,30 @@ public final class PushEvaluatorQualityReadModels {
         }
     }
 
+    public record ComparisonOutcomeSummary(
+        int totalCount,
+        int matchedCount,
+        int excludedCount,
+        int regressedCount,
+        int improvedCount,
+        int unchangedCount,
+        int missingCount,
+        int errorCount,
+        long durationMs,
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        Double attributedCost,
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        String currency
+    ) {
+    }
+
     public record Comparison(
         long readModelVersion,
         Instant asOf,
         String evaluatorCode,
         String evaluatorName,
         ComparisonSummary summary,
+        ComparisonOutcomeSummary outcomes,
         List<ComparisonSlice> evidence,
         Capabilities capabilities,
         List<String> reasonCodes,

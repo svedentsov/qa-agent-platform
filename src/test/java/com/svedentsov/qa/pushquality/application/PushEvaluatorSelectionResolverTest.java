@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +56,27 @@ class PushEvaluatorSelectionResolverTest {
         assertThat(resolution.strictnessByRule()).isEmpty();
     }
 
+    @Test
+    void omitsDisabledEvaluatorFromDispatchWithoutMutatingItsSelection() {
+        EvaluatorSelection enabled = selection("CHECK_A", "version-a");
+        EvaluatorSelection disabled = new EvaluatorSelection(
+                "CHECK_B",
+                UUID.nameUUIDFromBytes(
+                        "version-b".getBytes(StandardCharsets.UTF_8)
+                ),
+                Map.of(),
+                Map.of(),
+                false
+        );
+        ConfigurableProfileForm form = form(List.of(enabled, disabled));
+
+        var resolution = PushEvaluatorSelectionResolver.resolve(form);
+
+        assertThat(resolution.ruleCodes()).containsExactly("CHECK_A");
+        assertThat(resolution.strictnessByRule()).containsOnlyKeys("CHECK_A");
+        assertThat(form.evaluatorBindings()).containsExactly(enabled, disabled);
+    }
+
     private static ConfigurableProfileForm form(
             List<EvaluatorSelection> selections
     ) {
@@ -65,7 +87,6 @@ class PushEvaluatorSelectionResolverTest {
                 source.name(),
                 source.description(),
                 source.preset(),
-                source.allowances(),
                 selections
         );
     }
@@ -78,7 +99,10 @@ class PushEvaluatorSelectionResolverTest {
                 code,
                 UUID.nameUUIDFromBytes(
                         versionSeed.getBytes(StandardCharsets.UTF_8)
-                )
+                ),
+                Map.of(),
+                Map.of(),
+                true
         );
     }
 }

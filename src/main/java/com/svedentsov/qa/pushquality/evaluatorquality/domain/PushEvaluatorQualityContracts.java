@@ -25,6 +25,12 @@ public final class PushEvaluatorQualityContracts {
 
     public enum EvidenceSource { GOLDEN, PRODUCTION }
 
+    public enum OracleAuthorityModel {
+        HUMAN_INDEPENDENT,
+        AI_OPERATED,
+        UNKNOWN
+    }
+
     public enum TaskType { BINARY, MULTICLASS, SCORE, HYBRID }
 
     public enum RiskMode { BALANCED, FN_SENSITIVE, FP_SENSITIVE }
@@ -81,6 +87,7 @@ public final class PushEvaluatorQualityContracts {
         PREVIOUS_APPROVED,
         GOLDEN_VERSION,
         MANUAL_RUN,
+        SAVED_VERSION,
         NONE
     }
 
@@ -535,6 +542,7 @@ public final class PushEvaluatorQualityContracts {
 
     public record EvidenceRevisionRef(
         EvidenceSource source,
+        OracleAuthorityModel oracleAuthorityModel,
         UUID datasetId,
         UUID datasetRevisionId,
         String populationFingerprint,
@@ -543,6 +551,7 @@ public final class PushEvaluatorQualityContracts {
     ) {
         public EvidenceRevisionRef {
             Objects.requireNonNull(source, "source");
+            Objects.requireNonNull(oracleAuthorityModel, "oracleAuthorityModel");
             Objects.requireNonNull(datasetId, "datasetId");
             Objects.requireNonNull(datasetRevisionId, "datasetRevisionId");
             populationFingerprint = requireSha256(

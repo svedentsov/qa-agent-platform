@@ -126,6 +126,43 @@ public final class PushEvaluatorPromptLintValidator {
             ));
             return List.copyOf(issues);
         }
+        // Validate only an explicitly labelled reason column: example input may
+        // intentionally contain a bad phrase, and prose may prohibit that phrase.
+        int reasonColumn = -1;
+        int lineOffset = 0;
+        for (String line : value.split("\n", -1)) {
+            if (!line.strip().startsWith("|")) {
+                reasonColumn = -1;
+                lineOffset += line.length() + 1;
+                continue;
+            }
+            String[] cells = line.split("\\|", -1);
+            boolean header = false;
+            for (int column = 1; column < cells.length; column++) {
+                String label = cells[column].strip();
+                if (label.equalsIgnoreCase("reason") || label.equalsIgnoreCase("Обоснование")) {
+                    reasonColumn = column;
+                    header = true;
+                    break;
+                }
+            }
+            if (!header && reasonColumn > 0 && reasonColumn < cells.length
+                && !cells[reasonColumn].strip().matches(":?-{3,}:?")
+                && !PushEvaluatorReasonLanguagePolicy.isUseful(
+                    PushEvaluatorReasonLanguagePolicy.normalize(cells[reasonColumn].strip()))) {
+                int cellOffset = lineOffset;
+                for (int column = 0; column < reasonColumn; column++) cellOffset += cells[column].length() + 1;
+                issues.add(issue(
+                    IssueSeverity.ERROR,
+                    "PROMPT_EXAMPLE_REASON_NOT_USEFUL",
+                    value,
+                    cellOffset,
+                    "Обоснование примера отклоняется контрактом результата.",
+                    "Опишите конкретный признак примера и его связь с оценкой вместо общей фразы."
+                ));
+            }
+            lineOffset += line.length() + 1;
+        }
         int utf8Bytes = value.getBytes(StandardCharsets.UTF_8).length;
         if (utf8Bytes > MAX_PROMPT_UTF8_BYTES) {
             issues.add(issue(

@@ -4,38 +4,21 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
-import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
 import com.svedentsov.qa.pushquality.application.PushSemanticDeterministicSignalEnricher.DeterministicEvidenceHint;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
-import com.svedentsov.qa.pushquality.domain.PushCampaignContextContracts;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ToneVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.VerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
-import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_UTF8_BYTES;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ENVELOPE_VERSION;
@@ -50,12 +33,41 @@ public final class PushSemanticPromptEnvelopeFactory {
 
     private static final int MAX_MESSAGE_BYTES = 131_072;
     private static final int MAX_PROMPT_MESSAGES_BYTES = 131_072;
-    private static final int MAX_INDEXED_FIELD_CODE_POINTS = 4_096;
-    private static final int MAX_PHRASE_WINDOWS = 96;
-    private static final int MAX_PHRASE_WINDOW_SEGMENTS = 7;
-    private static final int MAX_PHRASE_WINDOW_CODE_POINTS = 160;
     private static final String MESSAGE_TYPE =
         "SERVER_WRAPPED_UNTRUSTED_TASK_DATA";
+    private static final String NUMERIC_OUTPUT_CONTRACT_PREFIX = """
+
+
+        Формат ответа является машинно-проверяемым требованием сериализации и
+        не добавляет и не меняет критерии проверки. Оценивайте элементы только
+        по исходной авторской инструкции. Верните только
+        предусмотренный JSON без пояснений вне JSON. Для каждого результата
+        сохраните поля `reason`, `evidence`, `score` именно в этом порядке.
+        Массив `evidence` должен состоять из объектов с полями `field`,
+        `quote`, `occurrence`; поле `quote` должно быть точной цитатой.
+        Поле `reason` должно быть полезным русским объяснением в одном или
+        двух предложениях минимум из трёх русских слов с конечным знаком
+        препинания. Коэффициентный префикс вида `M=...` допустим перед
+        русским объяснением, но не заменяет его.
+        """;
+    private static final String NOVELTY_NUMERIC_OUTPUT_ORDER = """
+
+
+        Для результатов `TOV_MESSAGE_NOVELTY` при обязательных доказательствах
+        используйте порядок JSON-полей `reason`, `score`, `evidence`: сначала
+        сериализуйте `reason`, затем рассчитанный `score`, затем `evidence`.
+        При `score < 1` добавьте от 1 до 4 объектов `evidence` с точными
+        цитатами из видимого входа; при `score = 1` массив `evidence` может
+        быть пустым. Это требование сериализации и не меняет критерии проверки
+        или рассчитанную оценку.
+        """;
+    private static final String NUMERIC_RETRY_LEAD = """
+
+
+        Это новая независимая попытка после отклонения предыдущего формата.
+        Примените те же исходные критерии к входным данным; верните ответ,
+        соответствующий контракту.
+        """;
     private static final ObjectMapper CANONICAL_JSON =
         JsonMapper.builder()
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
@@ -133,13 +145,11 @@ public final class PushSemanticPromptEnvelopeFactory {
         List<SemanticContentField> evidenceFields = evidenceFields(
             requiredInput
         );
-        String systemMessage = requiredInput
-            instanceof ConfigurableEvaluatorTaskInput evaluator
-            ? PushEvaluatorReferencePromptRenderer.renderInstruction(
-                requiredInstruction.rawInstruction(),
-                evaluator
-            )
-            : requiredInstruction.rawInstruction();
+        String systemMessage = systemMessage(
+            requiredInput,
+            requiredInstruction,
+            attemptNumber
+        );
         int systemBytes = systemMessage.getBytes(StandardCharsets.UTF_8).length;
         int userBytes = userMessage.getBytes(StandardCharsets.UTF_8).length;
         if (systemBytes > MAX_MESSAGE_BYTES
@@ -180,8 +190,8 @@ public final class PushSemanticPromptEnvelopeFactory {
     ) {
         return input instanceof ConfigurableEvaluatorTaskInput evaluator
             ? PushConfigurableEvaluatorEvidenceFields.requireDeclared(
-                evaluator.runtimeConfiguration()
-            )
+            evaluator.runtimeConfiguration()
+        )
             : List.of();
     }
 
@@ -326,13 +336,11 @@ public final class PushSemanticPromptEnvelopeFactory {
             canonicalInput,
             expectedSchema
         );
-        String expectedSystemMessage = canonicalInput
-            instanceof ConfigurableEvaluatorTaskInput evaluator
-            ? PushEvaluatorReferencePromptRenderer.renderInstruction(
-                instruction.rawInstruction(),
-                evaluator
-            )
-            : instruction.rawInstruction();
+        String expectedSystemMessage = systemMessage(
+            canonicalInput,
+            instruction,
+            envelope.attemptNumber()
+        );
         String promptBindingDigest = instruction.promptDigest();
         String expectedInputDigest = expectedPlanning.inputDigest();
         int systemBytes = expectedSystemMessage.getBytes(
@@ -410,6 +418,89 @@ public final class PushSemanticPromptEnvelopeFactory {
         return value;
     }
 
+    private static String systemMessage(
+        SemanticTaskInput input,
+        ProfileTaskInstruction instruction,
+        int attemptNumber
+    ) {
+        String authored = input instanceof ConfigurableEvaluatorTaskInput
+            ? PushEvaluatorReferencePromptRenderer.renderInstruction(
+            instruction.rawInstruction(),
+            (ConfigurableEvaluatorTaskInput) input
+        )
+            : instruction.rawInstruction();
+        if (!(input instanceof ConfigurableEvaluatorTaskInput evaluator)
+            || !evaluator.runtimeConfiguration().output().numeric()) {
+            return authored;
+        }
+        String evidenceContract = evaluator.runtimeConfiguration()
+            .output()
+            .evidenceRequired()
+            ? "При `score < 1` массив `evidence` должен содержать объекты "
+              + "с точными цитатами из видимого входа; пустой массив "
+              + "`evidence` запрещён."
+            : "Заполняйте `evidence` только объектами с точными цитатами "
+              + "из видимого входа.\n";
+        return authored
+            + (attemptNumber >= 2 ? NUMERIC_RETRY_LEAD : "")
+            + numericOutputContract(evaluator)
+            + evidenceContract
+            + numericFormulaSerializationContract(evaluator);
+    }
+
+    private static String numericOutputContract(
+        ConfigurableEvaluatorTaskInput evaluator
+    ) {
+        boolean novelty = evaluator.items().stream()
+            .anyMatch(item -> "TOV_MESSAGE_NOVELTY".equals(
+                item.ruleCode().name()
+            ));
+        var output = evaluator.runtimeConfiguration().output();
+        return output.evidenceRequired()
+            && output.scoreScale().continuous()
+            && novelty
+            ? NUMERIC_OUTPUT_CONTRACT_PREFIX.replace(
+            "сохраните поля `reason`, `evidence`, `score` именно в этом порядке.",
+            "сохраните поля `reason`, `score`, `evidence` именно в этом порядке."
+        ) + NOVELTY_NUMERIC_OUTPUT_ORDER
+            : NUMERIC_OUTPUT_CONTRACT_PREFIX;
+    }
+
+    private static String numericFormulaSerializationContract(
+        ConfigurableEvaluatorTaskInput evaluator
+    ) {
+        boolean formatFit = evaluator.items().stream()
+            .anyMatch(item -> "TOV_FORMAT_FIT".equals(item.ruleCode().name()));
+        boolean partCoherence = evaluator.items().stream()
+            .anyMatch(item -> "TOV_PART_COHERENCE".equals(item.ruleCode().name()));
+        StringBuilder contract = new StringBuilder();
+        if (formatFit) {
+            contract.append("""
+
+
+                Для `TOV_FORMAT_FIT` сериализуйте в `reason` уже рассчитанные
+                значения `связность`, `условия`, `понятность`, `пригодность`
+                и `итоговая оценка`; итоговая оценка — среднее по формуле
+                `(связность + условия + понятность + пригодность) / 4`, с не
+                более чем четырьмя знаками после запятой и округлением
+                HALF_UP. Используйте форму `Оценка формата: связность — n,
+                условия — n, понятность — n, пригодность — n, итоговая
+                оценка — n`.
+                """);
+        }
+        if (partCoherence) {
+            contract.append("""
+
+
+                Для `TOV_PART_COHERENCE` сериализуйте в `reason` уже
+                рассчитанные значения `M`, `N`, `R` и итоговую оценку по
+                формуле `(M+N+R)/3`. Используйте форму `M=n; N=n; R=n;
+                (M+N+R)/3 = n` и затем русское объяснение.
+                """);
+        }
+        return contract.toString();
+    }
+
     private static Map<String, Object> taskData(
         SemanticTaskInput input
     ) {
@@ -449,86 +540,7 @@ public final class PushSemanticPromptEnvelopeFactory {
         com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
             .RuntimeConfiguration configuration
     ) {
-        return item -> {
-            Map<String, Object> value = new LinkedHashMap<>();
-            configuration.inputs().forEach(input -> {
-                switch (input.source()) {
-                    case TITLE -> putOptionalText(
-                        value,
-                        input,
-                        item.content().title()
-                    );
-                    case DESCRIPTION -> putOptionalText(
-                        value,
-                        input,
-                        item.content().description()
-                    );
-                    case INSIGHT_TITLE -> putOptionalText(
-                        value,
-                        input,
-                        item.content().insightTitle()
-                    );
-                    case INSIGHT_DESCRIPTION -> putOptionalText(
-                        value,
-                        input,
-                        item.content().insightDescription()
-                    );
-                    case CAMPAIGN_CONTEXT -> putCampaignContext(
-                        value,
-                        input,
-                        item.content().campaignContext()
-                    );
-                    case PROJECT_REFERENCE -> {
-                        // Reference contents are rendered below as bounded
-                        // Markdown tables. Provider lineage still retains the
-                        // immutable source/version/digest metadata, but the
-                        // model must not receive that transport boilerplate.
-                    }
-                }
-            });
-            return Map.copyOf(value);
-        };
-    }
-
-    private static void putOptionalText(
-        Map<String, Object> target,
-        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-            .InputVariable input,
-        String source
-    ) {
-        if (source == null || source.isBlank()) {
-            if (input.required()) {
-                throw new IllegalArgumentException(
-                    "Required evaluator input is missing: " + input.name()
-                );
-            }
-            return;
-        }
-        target.put(input.name(), source);
-    }
-
-    private static void putCampaignContext(
-        Map<String, Object> target,
-        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-            .InputVariable input,
-        String campaignContext
-    ) {
-        if (campaignContext == null) {
-            if (input.required()) {
-                throw new IllegalArgumentException(
-                    "Required evaluator input is missing: " + input.name()
-                );
-            }
-            return;
-        }
-        String projected = input.inputSchemaVersion() == null
-            ? campaignContext
-            : PushCampaignContextContracts.canonicalize(
-                input.inputSchemaVersion(),
-                input.requiredJsonPointers(),
-                campaignContext
-            );
-        target.put(input.name(), projected);
+        return item -> PushEvaluatorInputResolver.canonicalUserData(configuration, item.content());
     }
 
     private static Map<String, Object> item(
@@ -546,12 +558,10 @@ public final class PushSemanticPromptEnvelopeFactory {
         value.put("description", item.description());
         value.put("evidenceIndex", Map.of(
             "description", evidenceIndex(
-                taskType,
                 SemanticContentField.DESCRIPTION,
                 item.description()
             ),
             "title", evidenceIndex(
-                taskType,
                 SemanticContentField.TITLE,
                 item.title()
             )
@@ -635,13 +645,9 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> evidenceIndex(
-        SemanticTaskType taskType,
         SemanticContentField field,
         String source
     ) {
-        if (taskType != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
-            return legacyEvidenceIndex(source);
-        }
         PushSemanticEvidenceIndex.FieldIndex index =
             PushSemanticEvidenceIndex.index(field, source);
         Map<String, Object> value = new LinkedHashMap<>();
@@ -661,127 +667,6 @@ public final class PushSemanticPromptEnvelopeFactory {
         return value;
     }
 
-    private static Map<String, Object> legacyEvidenceIndex(String source) {
-        int codePointLength = source.codePointCount(0, source.length());
-        boolean complete = codePointLength
-            <= MAX_INDEXED_FIELD_CODE_POINTS;
-        List<Map<String, Object>> segments = complete
-            ? legacyEvidenceSegments(source, codePointLength)
-            : List.of();
-        LegacyPhraseWindowIndex phraseWindows = complete
-            ? legacyEvidencePhraseWindows(source, segments)
-            : new LegacyPhraseWindowIndex(List.of(), false);
-        Map<String, Object> value = new LinkedHashMap<>();
-        value.put("codePointLength", codePointLength);
-        value.put("complete", complete);
-        value.put("phraseWindows", phraseWindows.windows());
-        value.put(
-            "phraseWindowsComplete",
-            phraseWindows.complete()
-        );
-        value.put("segments", segments);
-        return value;
-    }
-
-    private static LegacyPhraseWindowIndex legacyEvidencePhraseWindows(
-        String source,
-        List<Map<String, Object>> segments
-    ) {
-        List<Map<String, Object>> windows = new java.util.ArrayList<>();
-        for (int start = 0; start < segments.size(); start++) {
-            String first = (String) segments.get(start).get("excerpt");
-            if (first.isEmpty()
-                || legacyCodePointClass(first.codePointAt(0)) != 1) {
-                continue;
-            }
-            int maximumEnd = Math.min(
-                segments.size() - 1,
-                start + MAX_PHRASE_WINDOW_SEGMENTS - 1
-            );
-            for (int end = start + 1; end <= maximumEnd; end++) {
-                String last = (String) segments.get(end).get("excerpt");
-                if (last.isEmpty()
-                    || legacyCodePointClass(last.codePointAt(0)) == 0) {
-                    continue;
-                }
-                int startCodePoint = (int) segments.get(start)
-                    .get("startCodePoint");
-                int endCodePoint = (int) segments.get(end)
-                    .get("endCodePoint");
-                if (endCodePoint - startCodePoint
-                    > MAX_PHRASE_WINDOW_CODE_POINTS) {
-                    break;
-                }
-                windows.add(legacyEvidenceSegment(
-                    source,
-                    startCodePoint,
-                    endCodePoint
-                ));
-                if (windows.size() == MAX_PHRASE_WINDOWS) {
-                    return new LegacyPhraseWindowIndex(windows, false);
-                }
-            }
-        }
-        return new LegacyPhraseWindowIndex(windows, true);
-    }
-
-    private static List<Map<String, Object>> legacyEvidenceSegments(
-        String source,
-        int codePointLength
-    ) {
-        if (codePointLength == 0) {
-            return List.of();
-        }
-        List<Map<String, Object>> result = new java.util.ArrayList<>();
-        int segmentStart = 0;
-        int previousClass = legacyCodePointClass(source.codePointAt(0));
-        for (int offset = 1; offset < codePointLength; offset++) {
-            int utf16Offset = source.offsetByCodePoints(0, offset);
-            int currentClass = legacyCodePointClass(
-                source.codePointAt(utf16Offset)
-            );
-            if (currentClass != previousClass) {
-                result.add(legacyEvidenceSegment(
-                    source,
-                    segmentStart,
-                    offset
-                ));
-                segmentStart = offset;
-                previousClass = currentClass;
-            }
-        }
-        result.add(legacyEvidenceSegment(
-            source,
-            segmentStart,
-            codePointLength
-        ));
-        return List.copyOf(result);
-    }
-
-    private static Map<String, Object> legacyEvidenceSegment(
-        String source,
-        int startCodePoint,
-        int endCodePoint
-    ) {
-        int start = source.offsetByCodePoints(0, startCodePoint);
-        int end = source.offsetByCodePoints(0, endCodePoint);
-        Map<String, Object> value = new LinkedHashMap<>();
-        value.put("endCodePoint", endCodePoint);
-        value.put("excerpt", source.substring(start, end));
-        value.put("startCodePoint", startCodePoint);
-        return value;
-    }
-
-    private static int legacyCodePointClass(int codePoint) {
-        if (Character.isWhitespace(codePoint)) {
-            return 0;
-        }
-        if (Character.isLetterOrDigit(codePoint)) {
-            return 1;
-        }
-        return 2;
-    }
-
     private static List<Object> evidenceWindow(
         EvidenceSpan window
     ) {
@@ -790,16 +675,6 @@ public final class PushSemanticPromptEnvelopeFactory {
             window.endCodePoint(),
             window.excerpt()
         );
-    }
-
-    private record LegacyPhraseWindowIndex(
-        List<Map<String, Object>> windows,
-        boolean complete
-    ) {
-
-        private LegacyPhraseWindowIndex {
-            windows = List.copyOf(windows);
-        }
     }
 
     private static Map<String, Object> candidate(
@@ -1066,7 +941,7 @@ public final class PushSemanticPromptEnvelopeFactory {
             return attemptNumber;
         }
 
-        public JsonSchemaResponseFormat responseFormat() {
+        public PushSemanticResponseFormat responseFormat() {
             return responseSchema.responseFormat();
         }
 
@@ -1143,8 +1018,8 @@ public final class PushSemanticPromptEnvelopeFactory {
                 "evaluator-set:"
             ) || versionBinding.startsWith("evaluator-version:")
                 || versionBinding.startsWith(
-                    "global-evaluator-version:"
-                );
+                "global-evaluator-version:"
+            );
             if (promptDigest == null
                 || !promptDigest.matches("[0-9a-f]{64}")
                 || (!promptDigest.equals(exactDigest)

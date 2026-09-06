@@ -216,6 +216,8 @@ public final class PushOperationalMetricCatalog {
             SEMANTIC_BUDGET_EXHAUSTIONS_TOTAL,
             "exhaustions",
             tags("budget_type", values(
+                "PROJECT_CONFIGURATION", "PROJECT_CALLS", "PROJECT_TOKENS",
+                "DIAGNOSTIC_CALLS", "DIAGNOSTIC_TOKENS",
                 "ROW_CALLS", "ROW_TOKENS", "RUN_CALLS", "RUN_TOKENS",
                 "QUEUE_CONCURRENCY", "VERIFIER_CALLS",
                 "WALL_TIME", "CIRCUIT_OPEN",
