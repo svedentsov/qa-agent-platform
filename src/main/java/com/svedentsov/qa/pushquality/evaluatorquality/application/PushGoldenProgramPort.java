@@ -6,6 +6,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public interface PushGoldenProgramPort {
@@ -71,7 +72,8 @@ public interface PushGoldenProgramPort {
         UUID latestProgramId,
         String latestProgramStatus,
         Integer latestProgramSourceItems,
-        Instant latestProgramUpdatedAt
+        Instant latestProgramUpdatedAt,
+        int activeGoldenDatasetCount
     ) {
     }
 
@@ -108,10 +110,35 @@ public interface PushGoldenProgramPort {
         int minimumSliceSize,
         double minimumAgreementAlpha,
         double maximumAgreementCiHalfWidth,
+        String workflowModel,
         List<DraftEvaluatorPlan> evaluatorPlans
     ) {
         public CreateDraft {
+            if (!"PER_EVALUATOR_V1".equals(workflowModel)) {
+                throw new IllegalArgumentException(
+                    "Unsupported Golden workflow model"
+                );
+            }
             evaluatorPlans = List.copyOf(evaluatorPlans);
+        }
+
+    }
+
+    record CreateSuccessorDraft(
+        CreateDraft successor,
+        UUID predecessorProgramId,
+        long expectedPredecessorRevision
+    ) {
+        public CreateSuccessorDraft {
+            Objects.requireNonNull(successor, "successor");
+            Objects.requireNonNull(
+                predecessorProgramId, "predecessorProgramId"
+            );
+            if (expectedPredecessorRevision < 1) {
+                throw new IllegalArgumentException(
+                    "expectedPredecessorRevision must be positive"
+                );
+            }
         }
     }
 
@@ -137,40 +164,6 @@ public interface PushGoldenProgramPort {
         }
     }
 
-    record StartLabeling(
-        UUID eventId,
-        UUID projectId,
-        UUID programId,
-        long expectedProgramRevision,
-        String actorId,
-        UUID actorUserId,
-        String idempotencyKeyHash,
-        String requestFingerprint,
-        UUID correlationId,
-        Instant occurredAt
-    ) {
-    }
-
-    record LabelingProgram(
-        UUID id,
-        UUID projectId,
-        String status,
-        int evaluatorPlanCount,
-        int annotationBatchCount,
-        int sourceItemCount,
-        int annotationUnitCount,
-        long aggregateRevision,
-        Instant updatedAt,
-        boolean idempotentReplay
-    ) {
-        public LabelingProgram replayed() {
-            return new LabelingProgram(
-                id, projectId, status, evaluatorPlanCount,
-                annotationBatchCount, sourceItemCount, annotationUnitCount,
-                aggregateRevision, updatedAt, true
-            );
-        }
-    }
 
     record RegistryParticipant(
         UUID id,
@@ -319,6 +312,8 @@ public interface PushGoldenProgramPort {
 
     Mono<DraftProgram> createDraft(CreateDraft command);
 
+    Mono<DraftProgram> createSuccessorDraft(CreateSuccessorDraft command);
+
     Mono<ParticipantConfiguration> assignParticipants(
         AssignParticipants command
     );
@@ -328,6 +323,4 @@ public interface PushGoldenProgramPort {
     );
 
     Mono<RegistryProgram> freezeRegistry(FreezeRegistry command);
-
-    Mono<LabelingProgram> startLabeling(StartLabeling command);
 }

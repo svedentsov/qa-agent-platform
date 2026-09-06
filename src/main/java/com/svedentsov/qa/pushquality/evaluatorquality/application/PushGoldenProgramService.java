@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -15,27 +15,16 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_GOLDEN_CURATE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNAUTHORIZED;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.*;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public final class PushGoldenProgramService {
+
+    private static final String ACTIVE_DATASET_REPLACEMENT_BLOCKER =
+        "GOLDEN_ACTIVE_DATASET_REPLACEMENT_REQUIRED";
 
     private static final SamplePolicy DEFAULT_SAMPLE_POLICY = new SamplePolicy(
         120, 60, 600, 60, 60, 20, 0.80, 0.05
@@ -212,16 +201,79 @@ public final class PushGoldenProgramService {
                 .thenReturn(identity))
             .flatMap(identity -> load(projectId, profilePublicationId)
                 .flatMap(context -> {
-                    if (!context.preflight().draftBlockers().isEmpty()) {
+                    if (hasNonReplayableDraftBlockers(
+                        context.preflight().draftBlockers()
+                    )) {
                         return Mono.error(new PushQualityFailure(
                             CONFLICT, "GOLDEN_DRAFT_PREFLIGHT_BLOCKED"
                         ));
                     }
                     return programs.createDraft(command(
-                        projectId, context, identity, key, correlationId
+                        projectId, context, identity, key, correlationId,
+                        null, 0
                     )).switchIfEmpty(Mono.error(new PushQualityFailure(
                         CONFLICT,
                         "GOLDEN_DRAFT_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
+                    )));
+                }));
+    }
+
+    public Mono<PushGoldenProgramPort.DraftProgram> createSuccessorDraft(
+        UUID projectId,
+        UUID predecessorProgramId,
+        long expectedPredecessorRevision,
+        UUID profilePublicationId,
+        String idempotencyKey,
+        UUID correlationId
+    ) {
+        if (predecessorProgramId == null) {
+            return Mono.error(new PushQualityFailure(
+                NOT_FOUND, "GOLDEN_PREDECESSOR_PROGRAM_NOT_FOUND"
+            ));
+        }
+        if (expectedPredecessorRevision < 1) {
+            return Mono.error(new PushQualityFailure(
+                BAD_REQUEST, "GOLDEN_PREDECESSOR_REVISION_INVALID"
+            ));
+        }
+        if (profilePublicationId == null) {
+            return Mono.error(new PushQualityFailure(
+                NOT_FOUND, "GOLDEN_PROFILE_PUBLICATION_NOT_FOUND"
+            ));
+        }
+        String key = idempotencyKey(idempotencyKey);
+        return projects.requireProjectAccess(projectId)
+            .flatMap(identity -> permissions.require(PUSH_QUALITY_GOLDEN_CURATE)
+                .thenReturn(identity))
+            .flatMap(identity -> load(projectId, profilePublicationId)
+                .flatMap(context -> {
+                    if (hasNonReplayableDraftBlockers(
+                        context.preflight().draftBlockers()
+                    )) {
+                        return Mono.error(new PushQualityFailure(
+                            CONFLICT, "GOLDEN_DRAFT_PREFLIGHT_BLOCKED"
+                        ));
+                    }
+                    if (!hasActiveDatasetReplacementBlocker(
+                        context.preflight().draftBlockers()
+                    )) {
+                        return Mono.error(new PushQualityFailure(
+                            CONFLICT,
+                            "GOLDEN_SUCCESSOR_PREDECESSOR_NOT_ACTIVE"
+                        ));
+                    }
+                    PushGoldenProgramPort.CreateDraft successor = command(
+                        projectId, context, identity, key, correlationId,
+                        predecessorProgramId, expectedPredecessorRevision
+                    );
+                    return programs.createSuccessorDraft(
+                        new PushGoldenProgramPort.CreateSuccessorDraft(
+                            successor, predecessorProgramId,
+                            expectedPredecessorRevision
+                        )
+                    ).switchIfEmpty(Mono.error(new PushQualityFailure(
+                        CONFLICT,
+                        "GOLDEN_SUCCESSOR_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
                     )));
                 }));
     }
@@ -253,10 +305,10 @@ public final class PushGoldenProgramService {
                         ))
                         .map(value -> new PushGoldenProgramPort
                             .RegistryParticipant(
-                                UUID.randomUUID(), value.membershipId(),
-                                value.userId(), value.role(),
-                                value.assignmentReason().trim()
-                            ))
+                            UUID.randomUUID(), value.membershipId(),
+                            value.userId(), value.role(),
+                            value.assignmentReason().trim()
+                        ))
                         .toList();
                 Map<String, Object> request = new LinkedHashMap<>();
                 request.put("schemaVersion",
@@ -315,9 +367,9 @@ public final class PushGoldenProgramService {
                         ))
                         .map(value -> new PushGoldenProgramPort
                             .RegistryRiskDecision(
-                                value.evaluatorCode(), value.qaRiskMode(),
-                                value.rationale().trim()
-                            ))
+                            value.evaluatorCode(), value.qaRiskMode(),
+                            value.rationale().trim()
+                        ))
                         .toList();
                 Map<String, Object> request = new LinkedHashMap<>();
                 request.put("schemaVersion",
@@ -390,52 +442,6 @@ public final class PushGoldenProgramService {
             });
     }
 
-    public Mono<PushGoldenProgramPort.LabelingProgram> startLabeling(
-        UUID projectId,
-        UUID programId,
-        long expectedProgramRevision,
-        String idempotencyKey,
-        UUID correlationId
-    ) {
-        if (programId == null) {
-            return Mono.error(new PushQualityFailure(
-                NOT_FOUND, "GOLDEN_PROGRAM_NOT_FOUND"
-            ));
-        }
-        if (expectedProgramRevision < 1) {
-            return Mono.error(new PushQualityFailure(
-                BAD_REQUEST, "GOLDEN_PROGRAM_REVISION_INVALID"
-            ));
-        }
-        String key = idempotencyKey(idempotencyKey);
-        return projects.requireProjectAccess(projectId)
-            .flatMap(identity -> permissions.require(PUSH_QUALITY_GOLDEN_CURATE)
-                .thenReturn(identity))
-            .flatMap(identity -> {
-                String actor = actor(identity);
-                Map<String, Object> request = Map.of(
-                    "schemaVersion", "push-quality-golden-labeling-start-v1",
-                    "projectId", projectId,
-                    "programId", programId,
-                    "expectedProgramRevision", expectedProgramRevision
-                );
-                return programs.startLabeling(
-                    new PushGoldenProgramPort.StartLabeling(
-                        UUID.randomUUID(), projectId, programId,
-                        expectedProgramRevision, actor,
-                        actorUserId(identity),
-                        PushEvaluatorQualityPolicyService.sha256Text(key),
-                        canonicalizer.sha256(request),
-                        correlationId == null ? UUID.randomUUID()
-                            : correlationId,
-                        clock.instant()
-                    )
-                ).switchIfEmpty(Mono.error(new PushQualityFailure(
-                    CONFLICT,
-                    "GOLDEN_LABELING_START_CONFLICT_OR_IDEMPOTENCY_MISMATCH"
-                )));
-            });
-    }
 
     private Mono<GoldenContext> load(
         UUID projectId,
@@ -467,8 +473,10 @@ public final class PushGoldenProgramService {
         List<EvaluatorPreflight> evaluators = candidates.stream()
             .map(candidate -> evaluator(profile, candidate))
             .toList();
-        List<Blocker> draftBlockers = draftBlockers(evaluators, participants);
-        List<Blocker> blockers = blockers(draftBlockers, evidence);
+        List<Blocker> draftBlockers = draftBlockers(evaluators, evidence);
+        List<Blocker> blockers = blockers(
+            draftBlockers, participants, evidence
+        );
         return new GoldenPreflight(
             blockers.isEmpty() ? "READY_TO_CREATE" : "BLOCKED",
             draftBlockers.isEmpty() ? "READY_TO_CREATE" : "BLOCKED",
@@ -492,8 +500,8 @@ public final class PushGoldenProgramService {
         boolean exact = candidate.productionVersionId() != null
             && candidate.profileBinding() != null
             && candidate.productionVersionId().toString().equals(
-                candidate.profileBinding().path("evaluatorVersionId").asText()
-            );
+            candidate.profileBinding().path("evaluatorVersionId").asText()
+        );
         return new EvaluatorPreflight(
             candidate.evaluatorCode(), candidate.label(), candidate.familyCode(),
             candidate.currentVersionId(), candidate.currentVersionNumber(),
@@ -510,7 +518,7 @@ public final class PushGoldenProgramService {
 
     private static List<Blocker> draftBlockers(
         List<EvaluatorPreflight> evaluators,
-        PushGoldenProgramPort.ParticipantReadiness participants
+        PushGoldenProgramPort.ExistingEvidence evidence
     ) {
         List<Blocker> blockers = new ArrayList<>();
         if (evaluators.isEmpty()) {
@@ -538,6 +546,38 @@ public final class PushGoldenProgramService {
                 value -> !value.publishedPolicyAvailable()
             ).map(EvaluatorPreflight::evaluatorCode).toList()
         );
+        if (evidence.activeGoldenDatasetCount() > 0) {
+            blockers.add(new Blocker(
+                ACTIVE_DATASET_REPLACEMENT_BLOCKER,
+                "Для проверок уже существуют активные Golden-наборы. "
+                    + "Повторите исходную идемпотентную команду либо "
+                    + "используйте отдельную атомарную операцию замены.",
+                List.of()
+            ));
+        }
+        return List.copyOf(blockers);
+    }
+
+    private static boolean hasNonReplayableDraftBlockers(
+        List<Blocker> blockers
+    ) {
+        return blockers.stream().anyMatch(blocker ->
+            !ACTIVE_DATASET_REPLACEMENT_BLOCKER.equals(blocker.code())
+        );
+    }
+
+    private static boolean hasActiveDatasetReplacementBlocker(
+        List<Blocker> blockers
+    ) {
+        return blockers.stream().anyMatch(blocker ->
+            ACTIVE_DATASET_REPLACEMENT_BLOCKER.equals(blocker.code())
+        );
+    }
+
+    private static List<Blocker> participantBlockers(
+        PushGoldenProgramPort.ParticipantReadiness participants
+    ) {
+        List<Blocker> blockers = new ArrayList<>();
         if (participants.activeHumanMembers() < 5) {
             blockers.add(new Blocker(
                 "FIVE_DISTINCT_HUMANS_REQUIRED",
@@ -591,13 +631,15 @@ public final class PushGoldenProgramService {
 
     private static List<Blocker> blockers(
         List<Blocker> draftBlockers,
+        PushGoldenProgramPort.ParticipantReadiness participants,
         PushGoldenProgramPort.ExistingEvidence evidence
     ) {
         List<Blocker> blockers = new ArrayList<>(draftBlockers);
+        blockers.addAll(participantBlockers(participants));
         if (evidence.latestProgramId() == null
             || !Set.of(
-                "CORPUS_FROZEN", "LABELING", "READY_TO_PUBLISH", "PUBLISHED"
-            ).contains(evidence.latestProgramStatus())) {
+            "CORPUS_FROZEN", "LABELING", "READY_TO_PUBLISH", "PUBLISHED"
+        ).contains(evidence.latestProgramStatus())) {
             blockers.add(new Blocker(
                 "INDEPENDENT_GOLDEN_CORPUS_REQUIRED",
                 "Новый независимый корпус ещё не создан и не проверен на пересечения.",
@@ -610,9 +652,11 @@ public final class PushGoldenProgramService {
     private PushGoldenProgramPort.CreateDraft command(
         UUID projectId,
         GoldenContext context,
-        RequestIdentity identity,
+        PushActor identity,
         String idempotencyKey,
-        UUID correlationId
+        UUID correlationId,
+        UUID predecessorProgramId,
+        long expectedPredecessorRevision
     ) {
         String actor = actor(identity);
         Instant now = clock.instant();
@@ -636,7 +680,8 @@ public final class PushGoldenProgramService {
         String activeCatalogDigest = context.preflight().activeCatalogDigest();
         String requestFingerprint = canonicalizer.sha256(
             requestFingerprint(projectId, context.profile(),
-                activeCatalogDigest, plans)
+                activeCatalogDigest, plans, predecessorProgramId,
+                expectedPredecessorRevision)
         );
         return new PushGoldenProgramPort.CreateDraft(
             UUID.randomUUID(), UUID.randomUUID(), projectId,
@@ -648,7 +693,8 @@ public final class PushGoldenProgramService {
             DEFAULT_SAMPLE_POLICY.minimumOracleNegative(),
             DEFAULT_SAMPLE_POLICY.minimumSliceSize(),
             DEFAULT_SAMPLE_POLICY.minimumAgreementAlpha(),
-            DEFAULT_SAMPLE_POLICY.maximumAgreementCiHalfWidth(), plans
+            DEFAULT_SAMPLE_POLICY.maximumAgreementCiHalfWidth(),
+            "PER_EVALUATOR_V1", plans
         );
     }
 
@@ -656,7 +702,9 @@ public final class PushGoldenProgramService {
         UUID projectId,
         PushGoldenProgramPort.ProfilePublication profile,
         String activeCatalogDigest,
-        List<PushGoldenProgramPort.DraftEvaluatorPlan> plans
+        List<PushGoldenProgramPort.DraftEvaluatorPlan> plans,
+        UUID predecessorProgramId,
+        long expectedPredecessorRevision
     ) {
         List<Map<String, Object>> evaluatorPlans = plans.stream()
             .map(plan -> {
@@ -675,7 +723,8 @@ public final class PushGoldenProgramService {
                 return Map.copyOf(value);
             }).toList();
         Map<String, Object> value = new LinkedHashMap<>();
-        value.put("schemaVersion", "push-quality-golden-draft-command-v1");
+        value.put("schemaVersion", "push-quality-golden-draft-command-v2");
+        value.put("workflowModel", "PER_EVALUATOR_V1");
         value.put("projectId", projectId);
         value.put("profilePublicationId", profile.id());
         value.put("profileId", profile.profileId());
@@ -684,6 +733,12 @@ public final class PushGoldenProgramService {
         value.put("activeCatalogDigest", activeCatalogDigest);
         value.put("samplePolicy", DEFAULT_SAMPLE_POLICY);
         value.put("evaluatorPlans", evaluatorPlans);
+        if (predecessorProgramId != null) {
+            value.put("predecessorProgramId", predecessorProgramId);
+            value.put(
+                "expectedPredecessorRevision", expectedPredecessorRevision
+            );
+        }
         return Map.copyOf(value);
     }
 
@@ -782,14 +837,14 @@ public final class PushGoldenProgramService {
         return result;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 UNAUTHORIZED, "TRUSTED_GOLDEN_CURATOR_REQUIRED"
             );
         }
         String value = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
                 UNAUTHORIZED, "TRUSTED_GOLDEN_CURATOR_REQUIRED"
@@ -798,7 +853,7 @@ public final class PushGoldenProgramService {
         return value.trim();
     }
 
-    private static UUID actorUserId(RequestIdentity identity) {
+    private static UUID actorUserId(PushActor identity) {
         String value = actor(identity);
         try {
             return UUID.fromString(value);

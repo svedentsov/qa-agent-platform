@@ -41,19 +41,24 @@ public final class PushGoldenOverlapFingerprint {
         NormalizedContent left,
         NormalizedContent right
     ) {
-        Set<String> first = features(left);
-        Set<String> second = features(right);
+        return similarity(features(left), features(right));
+    }
+
+    static double similarity(Set<String> first, Set<String> second) {
         if (first.equals(second)) {
             return 1.0;
         }
         if (first.isEmpty() || second.isEmpty()) {
             return 0.0;
         }
-        Set<String> intersection = new HashSet<>(first);
-        intersection.retainAll(second);
-        Set<String> union = new HashSet<>(first);
-        union.addAll(second);
-        return (double) intersection.size() / union.size();
+        Set<String> smaller = first.size() <= second.size() ? first : second;
+        Set<String> larger = smaller == first ? second : first;
+        int intersection = 0;
+        for (String feature : smaller) {
+            if (larger.contains(feature)) intersection++;
+        }
+        return (double) intersection
+            / (first.size() + second.size() - intersection);
     }
 
     static String normalize(String value) {
@@ -89,7 +94,7 @@ public final class PushGoldenOverlapFingerprint {
             + ":" + normalized;
     }
 
-    private static Set<String> features(NormalizedContent content) {
+    static Set<String> features(NormalizedContent content) {
         List<String> tokens = new ArrayList<>();
         appendTokens(tokens, content.title());
         appendTokens(tokens, content.description());
