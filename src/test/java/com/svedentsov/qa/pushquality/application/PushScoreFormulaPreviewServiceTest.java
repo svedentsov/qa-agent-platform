@@ -1,25 +1,22 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .DisplayBand;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .DisplayRoundingMode;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .EvaluatorWeight;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .MissingResultPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .Reducer;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .RoundingPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreGroup;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.scoring.PushSoftScoringPort;
+
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .ScenarioEvaluatorCell;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .ScenarioExecutionState;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .ScenarioSignals;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
+    .Severity;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
+    .Verdict;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.*;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -30,17 +27,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-    .PUSH_QUALITY_PROFILE_EDIT;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes
+    .PROFILE_EDIT;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.DECISION_POLICY_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_ENGINE_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.FORMULA_SNAPSHOT_VERSION;
+
 import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_ENGINE_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION;
+    .PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PushScoreFormulaPreviewServiceTest {
@@ -56,83 +59,256 @@ class PushScoreFormulaPreviewServiceTest {
     );
 
     private PushProjectScopeAuthorizer authorizer;
-    private PermissionDecisionService permissions;
+    private PushPermissionPort permissions;
     private PushProfilePublicationCompiler compiler;
+    private PushDecisionPolicyScenarioEvaluator scenarioEvaluator;
     private PushScoreFormulaPreviewService service;
 
     @BeforeEach
     void setUp() {
         authorizer = mock(PushProjectScopeAuthorizer.class);
-        permissions = mock(PermissionDecisionService.class);
+        permissions = mock(PushPermissionPort.class);
         compiler = mock(PushProfilePublicationCompiler.class);
+        scenarioEvaluator = mock(PushDecisionPolicyScenarioEvaluator.class);
         service = new PushScoreFormulaPreviewService(
             authorizer,
             permissions,
-            compiler
+            compiler,
+            scenarioEvaluator
         );
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(
-            Mono.just(RequestIdentity.authenticated(
-                "user@example.test",
-                "user-id",
-                List.of(),
-                List.of(PUSH_QUALITY_PROFILE_EDIT),
-                List.of(PROJECT_ID.toString()),
-                List.of()
-            ))
+            Mono.just(new com.svedentsov.qa.pushquality.application.port.identity.PushActor("user-id", java.util.Optional.ofNullable("user@example.test"), com.svedentsov.qa.pushquality.application.port.identity.PushActor.TrustLevel.AUTHENTICATED))
         );
-        when(permissions.require(PUSH_QUALITY_PROFILE_EDIT))
+        when(permissions.require(PROFILE_EDIT))
             .thenReturn(Mono.empty());
     }
 
     @Test
-    void returnsExactDigestGroupAndEvaluatorContributions() {
+    void typedScenarioDistinguishesRealZeroNaAndAdvisoryInputs() {
         ScoreFormulaDefinition definition = definition();
-        ScoreFormulaSnapshot snapshot = new ScoreFormulaSnapshot(
-            FORMULA_SNAPSHOT_VERSION,
-            FORMULA_ENGINE_VERSION,
-            definition,
-            "a".repeat(64)
+        ScoreDecisionPolicy policy = policy();
+        when(compiler.compileScoreFormula(definition)).thenReturn(
+            new ScoreFormulaSnapshot(
+                FORMULA_SNAPSHOT_VERSION,
+                FORMULA_ENGINE_VERSION,
+                definition,
+                "a".repeat(64)
+            )
         );
-        when(compiler.compileScoreFormula(definition)).thenReturn(snapshot);
+        when(compiler.compileDecisionPolicy(policy)).thenReturn(
+            new ScoreDecisionPolicySnapshot(
+                DECISION_POLICY_SNAPSHOT_VERSION,
+                policy,
+                "b".repeat(64)
+            )
+        );
+        var realScenarioEvaluator = new PushDecisionPolicyScenarioEvaluator(
+            new PushEvaluationAggregator(mock(PushSoftScoringPort.class))
+        );
+        var typedService = new PushScoreFormulaPreviewService(
+            authorizer,
+            permissions,
+            compiler,
+            realScenarioEvaluator
+        );
+        UUID advisoryZero = UUID.fromString(
+            "20000000-0000-0000-0000-000000000003"
+        );
+        UUID advisoryNa = UUID.fromString(
+            "20000000-0000-0000-0000-000000000004"
+        );
 
-        StepVerifier.create(service.preview(
+        StepVerifier.create(typedService.preview(
                 PROJECT_ID,
                 definition,
-                Map.of(
-                    "CHECK_A", BigDecimal.ONE,
-                    "CHECK_B", new BigDecimal("0.25")
+                null,
+                policy,
+                List.of(
+                    new ScenarioEvaluatorCell(
+                        "CHECK_A", VERSION_A,
+                        ScenarioExecutionState.COMPLETED,
+                        BigDecimal.ZERO
+                    ),
+                    new ScenarioEvaluatorCell(
+                        "CHECK_B", VERSION_B,
+                        ScenarioExecutionState.NOT_APPLICABLE,
+                        null
+                    ),
+                    new ScenarioEvaluatorCell(
+                        "CHECK_ADVISORY_ZERO", advisoryZero,
+                        ScenarioExecutionState.COMPLETED,
+                        BigDecimal.ZERO
+                    ),
+                    new ScenarioEvaluatorCell(
+                        "CHECK_ADVISORY_NA", advisoryNa,
+                        ScenarioExecutionState.NOT_APPLICABLE,
+                        null
+                    )
+                ),
+                ScenarioSignals.none()
+            ))
+            .assertNext(result -> {
+                assertThat(result.score()).isEqualByComparingTo("0");
+                assertThat(result.coverage()).isEqualByComparingTo("1");
+                assertThat(result.scoreState().name()).isEqualTo("COMPLETE");
+                assertThat(result.finalVerdict()).isEqualTo(Verdict.REVIEW);
+                assertThat(result.decisionPolicyVersion())
+                    .isEqualTo(DECISION_POLICY_SCHEMA_VERSION);
+                assertThat(result.decisionPolicyDigest())
+                    .isEqualTo("b".repeat(64));
+                assertThat(result.decisionPolicyOutcome()
+                    .policySnapshotVersion())
+                    .isEqualTo(DECISION_POLICY_SNAPSHOT_VERSION);
+                assertThat(result.evaluators())
+                    .filteredOn(value -> value.evaluatorCode()
+                        .equals("CHECK_ADVISORY_ZERO"))
+                    .singleElement()
+                    .satisfies(value -> {
+                        assertThat(value.rawScore())
+                            .isEqualByComparingTo("0");
+                        assertThat(value.effectiveWeight()).isNull();
+                        assertThat(value.weightedContribution()).isNull();
+                    });
+                assertThat(result.evaluators())
+                    .filteredOn(value -> value.evaluatorCode()
+                        .equals("CHECK_ADVISORY_NA"))
+                    .singleElement()
+                    .satisfies(value -> {
+                        assertThat(value.rawScore()).isNull();
+                        assertThat(value.applicability())
+                            .isEqualTo("NOT_APPLICABLE");
+                        assertThat(value.executionStatus())
+                            .isEqualTo("NOT_CALLED");
+                    });
+            })
+            .verifyComplete();
+    }
+
+    @Test
+    void fullyNaScenarioIsUnavailableAndOnlyHardGateCanBlock() {
+        ScoreFormulaDefinition definition = definition();
+        ScoreDecisionPolicy policy = policy();
+        when(compiler.compileScoreFormula(definition)).thenReturn(
+            new ScoreFormulaSnapshot(
+                FORMULA_SNAPSHOT_VERSION,
+                FORMULA_ENGINE_VERSION,
+                definition,
+                "a".repeat(64)
+            )
+        );
+        when(compiler.compileDecisionPolicy(policy)).thenReturn(
+            new ScoreDecisionPolicySnapshot(
+                DECISION_POLICY_SNAPSHOT_VERSION,
+                policy,
+                "b".repeat(64)
+            )
+        );
+        var typedService = new PushScoreFormulaPreviewService(
+            authorizer,
+            permissions,
+            compiler,
+            new PushDecisionPolicyScenarioEvaluator(
+                new PushEvaluationAggregator(
+                    mock(PushSoftScoringPort.class)
+                )
+            )
+        );
+        List<ScenarioEvaluatorCell> cells = List.of(
+            new ScenarioEvaluatorCell(
+                "CHECK_A", VERSION_A,
+                ScenarioExecutionState.NOT_APPLICABLE,
+                null
+            ),
+            new ScenarioEvaluatorCell(
+                "CHECK_B", VERSION_B,
+                ScenarioExecutionState.NOT_APPLICABLE,
+                null
+            )
+        );
+
+        StepVerifier.create(typedService.preview(
+                PROJECT_ID,
+                definition,
+                null,
+                policy,
+                cells,
+                new ScenarioSignals(
+                    false, false, Severity.CRITICAL, true
                 )
             ))
             .assertNext(result -> {
-                assertThat(result.formulaDigest()).isEqualTo("a".repeat(64));
-                assertThat(result.score()).isEqualByComparingTo("0.625");
-                assertThat(result.displayScore()).isEqualByComparingTo("62.5");
-                assertThat(result.groups()).singleElement().satisfies(group -> {
-                    assertThat(group.score()).isEqualByComparingTo("0.625");
-                    assertThat(group.weightedContribution())
-                        .isEqualByComparingTo("0.625");
-                });
-                assertThat(result.evaluators())
-                    .extracting(value -> value.weightedContribution())
-                    .containsExactly(
-                        new BigDecimal("0.5"),
-                        new BigDecimal("0.125")
-                    );
+                assertThat(result.score()).isNull();
+                assertThat(result.groups()).singleElement()
+                    .satisfies(group -> assertThat(group.score()).isNull());
+                assertThat(result.scoreState().name())
+                    .isEqualTo("UNAVAILABLE");
+                assertThat(result.finalVerdict()).isEqualTo(Verdict.BLOCK);
+                assertThat(result.decisionPolicyOutcome().policyVerdict())
+                    .isEqualTo(Verdict.REVIEW);
+                assertThat(result.reasonCodes())
+                    .contains("DETERMINISTIC_CRITICAL_HARD_GATE");
             })
             .verifyComplete();
+    }
 
-        verify(authorizer).requireProjectAccess(PROJECT_ID);
-        verify(permissions).require(PUSH_QUALITY_PROFILE_EDIT);
+    @Test
+    void policyAwarePreviewRejectsLegacyScoreMap() {
+        assertThatThrownBy(() -> service.preview(
+            PROJECT_ID,
+            definition(),
+            Map.of("CHECK_A", BigDecimal.ONE),
+            policy(),
+            null,
+            null
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("use typed scenario inputs");
+    }
+
+    private static ScoreDecisionPolicy policy() {
+        return new ScoreDecisionPolicy(
+            DECISION_POLICY_SCHEMA_VERSION,
+            List.of(
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.REVIEW,
+                    BigDecimal.ZERO,
+                    new BigDecimal("0.65"),
+                    null
+                ),
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.WARN,
+                    new BigDecimal("0.65"),
+                    new BigDecimal("0.80"),
+                    null
+                ),
+                new RowVerdictBand(
+                    ScoreDecisionVerdict.PASS,
+                    new BigDecimal("0.80"),
+                    null,
+                    BigDecimal.ONE
+                )
+            ),
+            List.of(),
+            ReviewAction.REVIEW,
+            new BatchDecisionPolicy(
+                true,
+                Verdict.REVIEW,
+                Verdict.REVIEW,
+                BigDecimal.ZERO,
+                Verdict.REVIEW
+            ),
+            HARD_GATE_POLICY_VERSION,
+            List.of()
+        );
     }
 
     static ScoreFormulaDefinition definition() {
         return new ScoreFormulaDefinition(
             FORMULA_SCHEMA_VERSION,
             Reducer.WEIGHTED_MEAN,
-            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0, GroupAggregation.AVERAGE, true, true)),
             List.of(
-                new EvaluatorWeight("CHECK_A", VERSION_A, "QUALITY", 50),
-                new EvaluatorWeight("CHECK_B", VERSION_B, "QUALITY", 50)
+                new EvaluatorWeight("CHECK_A", VERSION_A, "QUALITY", 50, EvaluatorAggregation.AVERAGE, true, true),
+                new EvaluatorWeight("CHECK_B", VERSION_B, "QUALITY", 50, EvaluatorAggregation.AVERAGE, true, true)
             ),
             MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
             BigDecimal.ONE,
@@ -152,7 +328,8 @@ class PushScoreFormulaPreviewServiceTest {
                     "quality-good"
                 )
             ),
-            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1)
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1),
+            List.of()
         );
     }
 }

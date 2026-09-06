@@ -17,6 +17,8 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.Reso
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ScoreBinding;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicy;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicySnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
@@ -47,6 +49,8 @@ import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_ENGINE_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SNAPSHOT_VERSION;
 
 /**
  * Produces one canonical raw-text-free profile publication snapshot.
@@ -433,6 +437,9 @@ public final class PushProfilePublicationCompiler {
         if (snapshot.score().scoreFormula() != null) {
             value.put("scoreFormula", snapshot.score().scoreFormula());
         }
+        if (snapshot.score().decisionPolicy() != null) {
+            value.put("decisionPolicy", snapshot.score().decisionPolicy());
+        }
         if (snapshot.semanticClustering() != null) {
             value.put(
                 "semanticClustering",
@@ -505,6 +512,22 @@ public final class PushProfilePublicationCompiler {
             ScoreFormulaSnapshot formula = compileScoreFormula(
                 draft.form().scoreFormula()
             );
+            ScoreDecisionPolicy decisionPolicyDefinition =
+                draft.form().decisionPolicy();
+            if (decisionPolicyDefinition == null) {
+                throw new PushQualityFailure(
+                    PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                    "PROFILE_DECISION_POLICY_REQUIRED"
+                );
+            }
+            decisionPolicyDefinition.validateAgainst(
+                draft.form().scoreFormula(),
+                draft.form().evaluatorBindings().stream()
+                    .map(EvaluatorSelection::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet())
+            );
+            ScoreDecisionPolicySnapshot decisionPolicy =
+                compileDecisionPolicy(decisionPolicyDefinition);
             String formulaDigest = formula.formulaDigest();
             Map<String, Integer> weights = draft.form().scoreFormula()
                 .evaluatorWeights().stream()
@@ -522,13 +545,14 @@ public final class PushProfilePublicationCompiler {
                 formulaDigest,
                 FORMULA_ENGINE_VERSION,
                 "WEIGHTED_GROUP_MEAN",
-                FORMULA_SNAPSHOT_VERSION,
-                formulaDigest,
+                DECISION_POLICY_SCHEMA_VERSION,
+                decisionPolicy.policyDigest(),
                 weights,
                 ADVISORY_ROW_THRESHOLD,
                 ADVISORY_BATCH_THRESHOLD,
                 ADVISORY_REACTION,
-                formula
+                formula,
+                decisionPolicy
             );
         }
         Map<String, Integer> weights = draft.form().evaluatorBindings()
@@ -569,6 +593,24 @@ public final class PushProfilePublicationCompiler {
         return new ScoreFormulaSnapshot(
             FORMULA_SNAPSHOT_VERSION,
             FORMULA_ENGINE_VERSION,
+            required,
+            digest(required)
+        );
+    }
+
+    /**
+     * Compiles an immutable profile-owned decision policy using the same
+     * canonical JSON authority as formula and publication fingerprints.
+     */
+    public ScoreDecisionPolicySnapshot compileDecisionPolicy(
+        ScoreDecisionPolicy definition
+    ) {
+        ScoreDecisionPolicy required = Objects.requireNonNull(
+            definition,
+            "definition"
+        );
+        return new ScoreDecisionPolicySnapshot(
+            DECISION_POLICY_SNAPSHOT_VERSION,
             required,
             digest(required)
         );

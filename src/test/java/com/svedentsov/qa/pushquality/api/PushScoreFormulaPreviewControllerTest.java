@@ -1,28 +1,25 @@
 package com.svedentsov.qa.pushquality.api;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.application.PushScoreFormulaPreviewService;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .DisplayBand;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .DisplayRoundingMode;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .EvaluatorWeight;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .FormulaPreviewEvaluator;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .FormulaPreviewGroup;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .MissingResultPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .Reducer;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .RoundingPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaPreview;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreGroup;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .ScenarioExecutionState;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayBand;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.DisplayRoundingMode;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorAggregation;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.EvaluatorWeight;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.GroupAggregation;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.FormulaPreviewEvaluator;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.FormulaPreviewGroup;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.MissingResultPolicy;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.Reducer;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.RoundingPolicy;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreFormulaDefinition;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaPreview;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreGroup;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -32,16 +29,19 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_ENGINE_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_PREVIEW_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric
+    .PushScoreFormulaContracts.FORMULA_ENGINE_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric
+    .PushScoreSnapshotContracts.FORMULA_PREVIEW_VERSION;
+import static com.svedentsov.qa.pushquality.domain.numeric
+    .PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushScoreFormulaPreviewControllerTest {
 
@@ -63,6 +63,7 @@ class PushScoreFormulaPreviewControllerTest {
             new BigDecimal("0.625"),
             new BigDecimal("62.5"),
             "GOOD",
+            Map.of(),
             List.of(new FormulaPreviewGroup(
                 "QUALITY",
                 "Quality",
@@ -97,7 +98,14 @@ class PushScoreFormulaPreviewControllerTest {
         PushScoreFormulaPreviewService service = mock(
             PushScoreFormulaPreviewService.class
         );
-        when(service.preview(PROJECT_ID, definition, scores))
+        when(service.preview(
+            PROJECT_ID,
+            definition,
+            scores,
+            null,
+            null,
+            null
+        ))
             .thenReturn(Mono.just(preview));
         WebTestClient client = WebTestClient.bindToController(
             new PushScoreFormulaPreviewController(service)
@@ -120,7 +128,63 @@ class PushScoreFormulaPreviewControllerTest {
             .jsonPath("$.evaluators[1].weightedContribution")
             .isEqualTo(0.125);
 
-        verify(service).preview(PROJECT_ID, definition, scores);
+        verify(service).preview(
+            PROJECT_ID,
+            definition,
+            scores,
+            null,
+            null,
+            null
+        );
+    }
+
+    @Test
+    void previewScenarioDtosRejectUnknownJsonAndUnevidencedHardGate() {
+        ObjectMapper mapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build()
+            .findAndRegisterModules();
+        var cell = new PushScoreFormulaPreviewController
+            .PreviewScenarioEvaluatorCell(
+                "CHECK_A",
+                null,
+                ScenarioExecutionState.COMPLETED,
+                BigDecimal.ONE
+            );
+        var signals = new PushScoreFormulaPreviewController
+            .PreviewScenarioSignals(false, false, null, false, false);
+        var scenario = new PushScoreFormulaPreviewController
+            .PreviewScoreScenario(List.of(cell), signals);
+        List<Object> strictDtos = List.of(
+            new PushScoreFormulaPreviewController.PreviewScoreFormulaRequest(
+                definition(),
+                Map.of("CHECK_A", BigDecimal.ONE)
+            ),
+            cell,
+            signals,
+            scenario
+        );
+
+        for (Object dto : strictDtos) {
+            ObjectNode json = mapper.valueToTree(dto);
+            json.put("unsupportedSafetyOverride", true);
+            assertThatThrownBy(() -> mapper.treeToValue(
+                json,
+                dto.getClass()
+            )).as(dto.getClass().getSimpleName())
+                .hasMessageContaining("unsupportedSafetyOverride");
+        }
+
+        assertThatThrownBy(() -> new PushScoreFormulaPreviewController
+            .PreviewScenarioSignals(
+                false,
+                false,
+                com.svedentsov.qa.pushquality.domain
+                    .PushDeterministicRuleContracts.Severity.CRITICAL,
+                true,
+                false
+            )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("evidencePresent");
     }
 
     private static ScoreFormulaDefinition definition() {
@@ -133,10 +197,10 @@ class PushScoreFormulaPreviewControllerTest {
         return new ScoreFormulaDefinition(
             FORMULA_SCHEMA_VERSION,
             Reducer.WEIGHTED_MEAN,
-            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0, GroupAggregation.AVERAGE, true, true)),
             List.of(
-                new EvaluatorWeight("CHECK_A", versionA, "QUALITY", 50),
-                new EvaluatorWeight("CHECK_B", versionB, "QUALITY", 50)
+                new EvaluatorWeight("CHECK_A", versionA, "QUALITY", 50, EvaluatorAggregation.AVERAGE, true, true),
+                new EvaluatorWeight("CHECK_B", versionB, "QUALITY", 50, EvaluatorAggregation.AVERAGE, true, true)
             ),
             MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
             BigDecimal.ONE,
@@ -150,7 +214,8 @@ class PushScoreFormulaPreviewControllerTest {
                     BigDecimal.ONE, "quality-good"
                 )
             ),
-            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1)
+            new RoundingPolicy(DisplayRoundingMode.HALF_UP, 1),
+            List.of()
         );
     }
 }

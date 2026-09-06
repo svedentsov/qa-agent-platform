@@ -16,6 +16,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
@@ -24,7 +26,7 @@ import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.P
  * Immutable profile publication, history and runtime binding contracts.
  *
  * <p>Raw prompt text is deliberately absent from the publication snapshot.
- * It is resolved from its immutable encrypted version only after a separate
+ * It is resolved from its immutable database version only after a separate
  * permission check.</p>
  */
 public final class PushProfilePublicationContracts {
@@ -94,7 +96,9 @@ public final class PushProfilePublicationContracts {
         int batchThreshold,
         String reaction,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        PushNumericScoringContracts.ScoreFormulaSnapshot scoreFormula
+        PushScoreSnapshotContracts.ScoreFormulaSnapshot scoreFormula,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot decisionPolicy
     ) {
 
         public ScoreBinding(
@@ -120,6 +124,39 @@ public final class PushProfilePublicationContracts {
                 rowThreshold,
                 batchThreshold,
                 reaction,
+                null,
+                null
+            );
+        }
+
+        /**
+         * Historical score binding shape retained for append-only snapshots.
+         */
+        public ScoreBinding(
+            String definitionVersion,
+            String definitionDigest,
+            String reducerVersion,
+            String formulaCode,
+            String scorePolicyVersion,
+            String scorePolicyDigest,
+            Map<String, Integer> weights,
+            int rowThreshold,
+            int batchThreshold,
+            String reaction,
+            PushScoreSnapshotContracts.ScoreFormulaSnapshot scoreFormula
+        ) {
+            this(
+                definitionVersion,
+                definitionDigest,
+                reducerVersion,
+                formulaCode,
+                scorePolicyVersion,
+                scorePolicyDigest,
+                weights,
+                rowThreshold,
+                batchThreshold,
+                reaction,
+                scoreFormula,
                 null
             );
         }
@@ -164,7 +201,7 @@ public final class PushProfilePublicationContracts {
                 value == null || value < 1 || value > 100)
                 || !copy.keySet().equals(scoreFormula.definition()
                     .evaluatorWeights().stream()
-                    .map(PushNumericScoringContracts.EvaluatorWeight
+                    .map(PushScoreFormulaContracts.EvaluatorWeight
                         ::evaluatorCode)
                     .collect(java.util.stream.Collectors.toSet())));
             if (copy.isEmpty() || invalidLegacyWeights
@@ -183,6 +220,32 @@ public final class PushProfilePublicationContracts {
             if (!"SHOW".equals(reaction)) {
                 throw new IllegalArgumentException(
                     "Profile rollout reaction must be SHOW"
+                );
+            }
+            if (decisionPolicy != null && scoreFormula == null) {
+                throw new IllegalArgumentException(
+                    "Decision policy requires a numeric score formula"
+                );
+            }
+            if (scoreFormula != null && (
+                !definitionVersion.equals(
+                    scoreFormula.definition().schemaVersion()
+                )
+                || !definitionDigest.equals(scoreFormula.formulaDigest())
+                || !reducerVersion.equals(scoreFormula.engineVersion())
+            )) {
+                throw new IllegalArgumentException(
+                    "Score binding formula lineage mismatch"
+                );
+            }
+            if (decisionPolicy != null && (
+                !scorePolicyVersion.equals(
+                    decisionPolicy.definition().schemaVersion()
+                )
+                || !scorePolicyDigest.equals(decisionPolicy.policyDigest())
+            )) {
+                throw new IllegalArgumentException(
+                    "Score binding decision policy lineage mismatch"
                 );
             }
             weights = Map.copyOf(copy);
@@ -347,17 +410,40 @@ public final class PushProfilePublicationContracts {
     ) {
 
         public PublicationSnapshot {
+            form = Objects.requireNonNull(form, "form");
             if (!SNAPSHOT_VERSION.equals(snapshotVersion)
                 || !FORM_SCHEMA_VERSION.equals(formSchemaVersion)
-                || !PROFILE_SCHEMA_VERSION.equals(profileSchemaVersion)) {
+                || !PushEvaluationProfileSchemaCatalog.managed(
+                    profileSchemaVersion
+                )
+                || !profileSchemaVersion.equals(form.schemaVersion())) {
                 throw new IllegalArgumentException(
                     "Profile publication schema is invalid"
                 );
             }
-            form = Objects.requireNonNull(form, "form");
             formFingerprint = hash(formFingerprint, "formFingerprint");
             policy = Objects.requireNonNull(policy, "policy");
             score = Objects.requireNonNull(score, "score");
+            boolean formHasFormula = form.scoreFormula() != null;
+            boolean scoreHasFormula = score.scoreFormula() != null;
+            if (formHasFormula != scoreHasFormula
+                || formHasFormula && !form.scoreFormula().equals(
+                    score.scoreFormula().definition()
+                )) {
+                throw new IllegalArgumentException(
+                    "Publication formula snapshot must match the form"
+                );
+            }
+            boolean formHasDecisionPolicy = form.decisionPolicy() != null;
+            boolean scoreHasDecisionPolicy = score.decisionPolicy() != null;
+            if (formHasDecisionPolicy != scoreHasDecisionPolicy
+                || formHasDecisionPolicy && !form.decisionPolicy().equals(
+                    score.decisionPolicy().definition()
+                )) {
+                throw new IllegalArgumentException(
+                    "Publication decision policy snapshot must match the form"
+                );
+            }
             resolvedEvaluators = List.copyOf(Objects.requireNonNull(
                 resolvedEvaluators,
                 "resolvedEvaluators"
@@ -373,7 +459,7 @@ public final class PushProfilePublicationContracts {
                     "Publication evaluator version lineage is invalid"
                 );
             }
-            Map<String, UUID> selectedVersions = form.evaluatorBindings()
+            Map<String, UUID> selectedVersions = form.enabledEvaluatorBindings()
                 .stream()
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(
                     PushProfileCatalogContracts.EvaluatorSelection
@@ -695,6 +781,35 @@ public final class PushProfilePublicationContracts {
             if (reasonCode != null) {
                 reasonCode = machineCode(reasonCode, "reasonCode");
             }
+            idempotencyKeyHash = hash(
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
+            );
+            requestFingerprint = hash(
+                requestFingerprint,
+                "requestFingerprint"
+            );
+            actorId = bounded(actorId, "actorId", 255);
+            Objects.requireNonNull(occurredAt, "occurredAt");
+        }
+    }
+
+    /**
+     * Hides one profile family from the working catalog while retaining all
+     * immutable drafts, versions and lifecycle evidence.
+     */
+    public record RemoveFamilyCommand(
+        UUID projectId,
+        UUID profileFamilyId,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
+    ) {
+
+        public RemoveFamilyCommand {
+            Objects.requireNonNull(projectId, "projectId");
+            Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             idempotencyKeyHash = hash(
                 idempotencyKeyHash,
                 "idempotencyKeyHash"
