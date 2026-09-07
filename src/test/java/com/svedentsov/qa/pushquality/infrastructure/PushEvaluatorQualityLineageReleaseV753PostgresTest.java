@@ -539,7 +539,31 @@ class PushEvaluatorQualityLineageReleaseV753PostgresTest {
 
     @Test
     void adapterReservesAndRecordsRealSharedConfigurableCallFromPublication()
-        throws SQLException {
+        throws Exception {
+        verifySharedConfigurableCall(false);
+    }
+
+    static void verifyCurrentHeadSharedConfigurableCall() throws Exception {
+        try {
+            prepare();
+            Flyway head = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration").load();
+            PushQualityMigrationTestSupport.migrateAllPending(head);
+            PushQualityMigrationTestSupport.assertRepeatIsNoOp(head);
+            new PushEvaluatorQualityLineageReleaseV753PostgresTest().verifySharedConfigurableCall(true);
+        } finally {
+            stop();
+        }
+    }
+
+    private void verifySharedConfigurableCall(boolean currentHead) throws Exception {
+        // Explicit V755 baseline + additive V788 compatibility; not a full-head runtime claim.
+        if (!currentHead) {
+            String subjectMigration=java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/resources/db/migration/V788__Persist_exact_evaluator_attempt_subjects_and_results.sql"));
+            withStatement(statement -> statement.execute(subjectMigration));
+        }
         PostgresPushEvaluatorUsageAttributionAdapter usage =
             new PostgresPushEvaluatorUsageAttributionAdapter(
                 DatabaseClient.create(ConnectionFactories.get(r2dbcUrl())),
@@ -556,12 +580,26 @@ class PushEvaluatorQualityLineageReleaseV753PostgresTest {
             "requires complete pre-call evaluator membership"
         );
 
-        usage.reserveSharedCall(command).block();
+        reactor.core.publisher.Flux.range(0, 16)
+            .flatMap(index -> usage.reserveSharedCall(command), 16)
+            .then().block(java.time.Duration.ofSeconds(30));
         usage.reserveSharedCall(new SharedCommand(
             PROJECT, OPERATIONAL_RUN, OPERATIONAL_BATCH,
             SHARED_ADAPTER_ATTEMPT,
             List.of(allocationVersionTwo.code(), versionOne.code())
         )).block();
+
+        var subjectDatabase=DatabaseClient.create(ConnectionFactories.get(r2dbcUrl()));
+        var subjects=new PostgresPushEvaluatorAttemptLineageAdapter(subjectDatabase,
+            new com.fasterxml.jackson.databind.ObjectMapper(),
+            new org.springframework.r2dbc.connection.R2dbcTransactionManager(subjectDatabase.getConnectionFactory()));
+        var subjectCommand=new com.svedentsov.qa.pushquality.application.PushEvaluatorAttemptLineagePort.Reservation(
+            PROJECT,OPERATIONAL_RUN,OPERATIONAL_BATCH,SHARED_ADAPTER_ATTEMPT,List.of(
+                new com.svedentsov.qa.pushquality.application.PushEvaluatorAttemptLineagePort.Subject(
+                    OPERATIONAL_EVALUATION,versionOne.code(),"first-member",hash(950)),
+                new com.svedentsov.qa.pushquality.application.PushEvaluatorAttemptLineagePort.Subject(
+                    OPERATIONAL_EVALUATION,allocationVersionTwo.code(),"second-member",hash(950))));
+        subjects.reserve(subjectCommand).block();
 
         assertThat(booleanScalar("""
             SELECT count(*) = 2
@@ -605,8 +643,17 @@ class PushEvaluatorQualityLineageReleaseV753PostgresTest {
             statement.executeUpdate(sharedConfigurableExchangeSql())
         );
 
-        var stored = usage.recordSharedCall(command).block();
+        var concurrentWrites = reactor.core.publisher.Flux.range(0, 16)
+            .flatMap(index -> usage.recordSharedCall(command), 16)
+            .collectList().block(java.time.Duration.ofSeconds(30));
+        assertThat(concurrentWrites).hasSize(16);
+        assertThat(concurrentWrites.stream().filter(value -> value.disposition() == WriteDisposition.STORED).count())
+            .as("one physical shared call is accounted once across concurrent writers").isEqualTo(1);
+        assertThat(concurrentWrites.stream().filter(value -> value.disposition() == WriteDisposition.REPLAYED).count())
+            .isEqualTo(15);
+        var stored = concurrentWrites.stream().filter(value -> value.disposition() == WriteDisposition.STORED).findFirst().orElseThrow();
         var replayed = usage.recordSharedCall(command).block();
+        subjects.reserve(subjectCommand).block();
         assertThat(stored).isNotNull();
         assertThat(stored.disposition()).isEqualTo(WriteDisposition.STORED);
         assertThat(stored.tokenUsageConfirmed()).isTrue();
@@ -644,6 +691,39 @@ class PushEvaluatorQualityLineageReleaseV753PostgresTest {
             ATTRIBUTION_RATE_CARD, ATTRIBUTION_PROVIDER,
             ATTRIBUTION_MODEL, SHARED_ADAPTER_ATTEMPT
         ))).isTrue();
+        assertThat(booleanScalar("""
+            SELECT count(DISTINCT exchange.attempt_id)=1
+                AND sum(exchange.input_tokens*member.allocation_fraction)=max(exchange.input_tokens)
+                AND sum(exchange.output_tokens*member.allocation_fraction)=max(exchange.output_tokens)
+                AND min(jsonb_array_length(subjects.subjects_json))=2
+            FROM push_semantic_llm_exchanges exchange
+            JOIN push_evaluator_quality_attempt_members member ON member.project_id=exchange.project_id
+                AND member.run_id=exchange.run_id AND member.attempt_id=exchange.attempt_id
+            JOIN push_evaluator_quality_attempt_subjects subjects ON subjects.project_id=exchange.project_id
+                AND subjects.run_id=exchange.run_id AND subjects.attempt_id=exchange.attempt_id
+            WHERE exchange.attempt_id='%s'
+            """.formatted(SHARED_ADAPTER_ATTEMPT))).isTrue();
+        if (currentHead) {
+            var history = new PostgresPushEvaluatorExecutionHistoryRepository(subjectDatabase,
+                new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
+            var first = history.findAttemptLineage(PROJECT, OPERATIONAL_RUN, versionOne.id())
+                .filter(value -> value.attemptId().equals(SHARED_ADAPTER_ATTEMPT)).collectList().block();
+            var second = history.findAttemptLineage(PROJECT, OPERATIONAL_RUN, allocationVersionTwo.id())
+                .filter(value -> value.attemptId().equals(SHARED_ADAPTER_ATTEMPT)).collectList().block();
+            assertThat(first).singleElement().satisfies(value -> {
+                assertThat(value.members()).extracting(member -> member.evaluatorVersionId())
+                    .containsExactlyInAnyOrder(versionOne.id(), allocationVersionTwo.id());
+                assertThat(value.subjects()).extracting(subject -> subject.itemRef())
+                    .containsExactlyInAnyOrder("first-member", "second-member");
+                assertThat(value.subjects()).allSatisfy(subject ->
+                    assertThat(subject.rowEvaluationId()).isEqualTo(OPERATIONAL_EVALUATION));
+                assertThat(value.rowResultLineageStatus()).isEqualTo("SUBJECTS_RECORDED");
+                assertThat(value.stageResultId()).isNull();
+            });
+            assertThat(second).isEqualTo(first);
+            assertThat(history.findAttemptLineage(UUID.randomUUID(), OPERATIONAL_RUN, versionOne.id())
+                .collectList().block()).isEmpty();
+        }
     }
 
     @Test

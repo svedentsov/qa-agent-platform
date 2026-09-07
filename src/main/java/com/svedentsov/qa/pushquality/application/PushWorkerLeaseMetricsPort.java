@@ -9,29 +9,26 @@ import java.util.Objects;
  */
 public interface PushWorkerLeaseMetricsPort {
 
-    default void observeQueue(
+    void observeQueue(
         WorkerKind worker,
         QueueSnapshot snapshot
-    ) {
-    }
+    );
 
-    default void recordLeaseEvent(
+    void recordLeaseEvent(
         WorkerKind worker,
         LeaseEvent event
-    ) {
-    }
-
-    static PushWorkerLeaseMetricsPort noop() {
-        return new PushWorkerLeaseMetricsPort() {
-        };
-    }
+    );
 
     enum WorkerKind {
         EVALUATION,
         ROW,
         EXPORT,
+        DATASET_EXPORT,
+        DATASET_EXPORT_RETENTION,
         RETENTION,
-        PUBLICATION
+        PUBLICATION,
+        EVALUATOR_TEST,
+        EVALUATOR_RERUN
     }
 
     enum LeaseEvent {
@@ -39,7 +36,8 @@ public interface PushWorkerLeaseMetricsPort {
         LOST,
         RENEW_ERROR,
         CLEANUP_TIMEOUT,
-        CANCELLED
+        CANCELLED,
+        RETRY_EXHAUSTED
     }
 
     record QueueSnapshot(
