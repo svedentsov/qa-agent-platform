@@ -24,7 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Sole agent-write adapter. It stores an encrypted typed output and bounded
+ * Sole agent-write adapter. It stores an typed output in PostgreSQL and bounded
  * immutable metadata; it has no dependency on the finding-write port.
  */
 @Component
@@ -39,6 +39,7 @@ public final class PrivatePushSemanticStageResultAdapter
     private final PushSemanticArtifactLifecyclePort lifecycle;
     private final PushSemanticPrivatePayloadCodec codec;
     private final PushEvaluatorProgressProjectionPort progress;
+    private final PushEvaluatorAttemptLineagePort lineage;
     private final Clock clock;
 
     @Autowired
@@ -47,32 +48,10 @@ public final class PrivatePushSemanticStageResultAdapter
         PushSemanticPrivateArtifactPort artifacts,
         PushSemanticArtifactLifecyclePort lifecycle,
         PushSemanticPrivatePayloadCodec codec,
-        PushEvaluatorProgressProjectionPort progress
+        PushEvaluatorProgressProjectionPort progress,
+        PushEvaluatorAttemptLineagePort lineage
     ) {
-        this(
-            metadata,
-            artifacts,
-            lifecycle,
-            codec,
-            progress,
-            Clock.systemUTC()
-        );
-    }
-
-    PrivatePushSemanticStageResultAdapter(
-        PushSemanticBatchMetadataPort metadata,
-        PushSemanticPrivateArtifactPort artifacts,
-        PushSemanticArtifactLifecyclePort lifecycle,
-        PushSemanticPrivatePayloadCodec codec
-    ) {
-        this(
-            metadata,
-            artifacts,
-            lifecycle,
-            codec,
-            PushEvaluatorProgressProjectionPort.noOp(),
-            Clock.systemUTC()
-        );
+        this(metadata, artifacts, lifecycle, codec, progress, lineage, Clock.systemUTC());
     }
 
     PrivatePushSemanticStageResultAdapter(
@@ -81,6 +60,7 @@ public final class PrivatePushSemanticStageResultAdapter
         PushSemanticArtifactLifecyclePort lifecycle,
         PushSemanticPrivatePayloadCodec codec,
         PushEvaluatorProgressProjectionPort progress,
+        PushEvaluatorAttemptLineagePort lineage,
         Clock clock
     ) {
         this.metadata = Objects.requireNonNull(metadata, "metadata");
@@ -88,6 +68,7 @@ public final class PrivatePushSemanticStageResultAdapter
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.progress = Objects.requireNonNull(progress, "progress");
+        this.lineage = Objects.requireNonNull(lineage, "lineage");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -187,7 +168,8 @@ public final class PrivatePushSemanticStageResultAdapter
             ))
                 : Mono.error(new IllegalStateException(
                 "semantic stage-result replay binding mismatch"
-            )));
+            )))
+            .flatMap(result -> lineage.record(write).thenReturn(result));
     }
 
     private Mono<StageResultWriteResult> storeAndCommit(
@@ -200,7 +182,7 @@ public final class PrivatePushSemanticStageResultAdapter
             new AtomicReference<>();
         return artifacts.store(reservation.coordinate(), payload)
             .doOnNext(storedReference::set)
-            .flatMap(stored -> lifecycle.commitStageResult(
+            .flatMap(stored -> lineage.publishWithMembership(write, lifecycle.commitStageResult(
                 reservation,
                 new PersistedSemanticStageResult(
                     write.access().projectId(),
@@ -219,7 +201,7 @@ public final class PrivatePushSemanticStageResultAdapter
                     stored,
                     write.createdAt()
                 )
-            ))
+            )))
             .map(result -> new StageResultWriteResult(
                 result.stageResultId(),
                 result.outputFingerprint(),

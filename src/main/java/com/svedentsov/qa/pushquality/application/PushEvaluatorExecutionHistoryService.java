@@ -1,23 +1,18 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryPort.ExecutionQuery;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionDetail;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionSummary;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorAttemptResultContracts.ExecutionAttemptResult;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.*;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.LLM_TRACE_READ;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_READ;
 import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.evaluatorCode;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.CONTRACT_VERSION;
 
@@ -33,12 +28,12 @@ public final class PushEvaluatorExecutionHistoryService {
     );
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushEvaluatorExecutionHistoryPort history;
 
     public PushEvaluatorExecutionHistoryService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushEvaluatorExecutionHistoryPort history
     ) {
         this.projectAuthorizer = Objects.requireNonNull(
@@ -96,7 +91,7 @@ public final class PushEvaluatorExecutionHistoryService {
         String code = code(evaluatorCode);
         Objects.requireNonNull(runId, "runId");
         return authorize(projectId)
-            .then(permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
+            .then(permissions.require(LLM_TRACE_READ))
             .then(Mono.defer(() -> history.find(projectId, code, runId)))
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.NOT_FOUND,
@@ -125,10 +120,82 @@ public final class PushEvaluatorExecutionHistoryService {
                 )));
     }
 
+    public Mono<ExecutionResults> results(
+        UUID projectId,
+        String evaluatorCode,
+        UUID runId
+    ) {
+        String code = code(evaluatorCode);
+        Objects.requireNonNull(runId, "runId");
+        return authorize(projectId)
+            .then(Mono.defer(() -> history.find(projectId, code, runId)))
+            .filter(execution -> projectId.equals(execution.projectId())
+                && code.equals(execution.evaluatorCode())
+                && runId.equals(execution.runId()))
+            .switchIfEmpty(Mono.error(executionNotFound()))
+            .flatMap(execution -> history.findRows(projectId, code, runId)
+                .map(row -> {
+                    var result = row.result();
+                    if (result.hasNonNull("evaluatorCode")
+                        && !code.equals(result.path("evaluatorCode").asText())
+                        || result.hasNonNull("evaluatorVersionId")
+                        && !execution.evaluatorVersionId().toString().equals(
+                        result.path("evaluatorVersionId").asText())) {
+                        throw executionNotFound();
+                    }
+                    return ExecutionResultRow.from(row);
+                })
+                .collectList()
+                .zipWith(history.findAttemptLineage(
+                    projectId, runId, execution.evaluatorVersionId()
+                ).map(attempt -> {
+                    if (attempt.members().stream().noneMatch(member ->
+                        execution.evaluatorVersionId().equals(member.evaluatorVersionId()))
+                        || attempt.subjects().stream().anyMatch(subject ->
+                        execution.evaluatorVersionId().equals(subject.evaluatorVersionId())
+                            != code.equals(subject.evaluatorCode()))) {
+                        throw executionNotFound();
+                    }
+                    return attempt;
+                }).collectList())
+                .map(content -> new ExecutionResults(
+                    CONTRACT_VERSION,
+                    ExecutionResultsSummary.from(execution),
+                    content.getT1(),
+                    content.getT2()
+                )));
+    }
+
+    public Mono<ExecutionAttemptResult> attemptResult(UUID projectId, String evaluatorCode, UUID runId,
+                                                      UUID attemptId, String itemRef) {
+        String code = code(evaluatorCode);
+        Objects.requireNonNull(runId, "runId");
+        Objects.requireNonNull(attemptId, "attemptId");
+        if (itemRef == null || !itemRef.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            return badRequest("PUSH_EVALUATOR_ATTEMPT_MEMBER_INVALID");
+        }
+        return authorize(projectId).then(Mono.defer(() -> history.find(projectId, code, runId)))
+            .filter(execution -> projectId.equals(execution.projectId()) && runId.equals(execution.runId())
+                && code.equals(execution.evaluatorCode()))
+            .switchIfEmpty(Mono.error(executionNotFound()))
+            .flatMap(execution -> history.findAttemptResult(projectId, code, runId, execution.evaluatorVersionId(), attemptId, itemRef)
+                .filter(result -> projectId.equals(result.projectId()) && code.equals(result.evaluatorCode())
+                    && execution.evaluatorVersionId().equals(result.evaluatorVersionId()) && runId.equals(result.runId())
+                    && attemptId.equals(result.attemptId()) && itemRef.equals(result.subject().itemRef()))
+                .switchIfEmpty(Mono.error(executionNotFound())));
+    }
+
+    private static PushQualityFailure executionNotFound() {
+        return new PushQualityFailure(
+            PushQualityFailure.FailureKind.NOT_FOUND,
+            "PUSH_EVALUATOR_EXECUTION_NOT_FOUND"
+        );
+    }
+
     private Mono<Void> authorize(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return projectAuthorizer.requireProjectAccess(projectId)
-            .then(permissions.require(PUSH_QUALITY_PROFILE_READ));
+            .then(permissions.require(PROFILE_READ));
     }
 
     private static ExecutionPage page(

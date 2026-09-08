@@ -6,6 +6,14 @@ import com.svedentsov.qa.pushquality.application
         .PushConfigurableEvaluatorSelector.FamilyExpectation;
 import com.svedentsov.qa.pushquality.application
         .PushConfigurableEvaluatorSelector.Selection;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticBatchService.CreateSemanticBatchCommand;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticStagePlanner.PlannedCall;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticStagePlanner.StagePlan;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticPlanningBudget.BudgetSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
@@ -72,6 +80,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -202,7 +211,9 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 ConfigurableEvaluatorTaskInput(
                 applicableRule.family(),
                 "evaluator-version-1",
-                List.of(item(applicableRule))
+                List.of(item(applicableRule)),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         );
         Selection mixed = new Selection(
                 EvaluationApplicability.APPLICABLE,
@@ -347,7 +358,7 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 scoreResult.evidence().getFirst()
             );
             assertThat(envelope.scoreScaleVersion())
-                .isEqualTo(ScoreScale.VERSION);
+                .isEqualTo(ScoreScale.LEGACY_VERSION);
             assertThat(envelope.scoreContribution()).isNull();
             assertThat(envelope.penaltyContribution()).isNull();
             assertThat(envelope.applicability())
@@ -385,6 +396,187 @@ class PushEvaluatorResultEnvelopeProjectorTest {
         assertThat(invalid.score()).isNull();
         assertThat(invalid.executionStatus())
             .isEqualTo(EvaluatorExecutionStatus.INVALID_RESPONSE);
+        assertThat(timedOut.safeSummaryCode())
+                .isEqualTo("EVALUATOR_EXECUTION_TIMED_OUT");
+        assertThat(invalid.safeSummaryCode())
+                .isEqualTo("EVALUATOR_OUTPUT_INVALID");
+    }
+
+    @Test
+    void preservesExactFailureCodeForEveryMemberOfASharedCall() {
+        EvaluatorBinding first = binding(
+                "CHECK_SHARED_TITLE",
+                "GENERAL"
+        );
+        EvaluatorBinding second = binding(
+                "CHECK_SHARED_DESCRIPTION",
+                "GENERAL"
+        );
+        List<EvaluatorRuleCode> rules = List.of(rule(first), rule(second));
+        String failureCode = "SEMANTIC_REF_EVALUATOR_REASON_COEFFICIENTS_MISSING";
+
+        List<EvaluatorResultEnvelope> result =
+                PushEvaluatorResultEnvelopeProjector.project(
+                        profile(publication(List.of(first, second))),
+                        selection(rules),
+                        failedExecution(rules, failureCode)
+                );
+
+        assertThat(result).hasSize(2);
+        assertThat(result).extracting(
+                        EvaluatorResultEnvelope::status
+                ).containsExactly(
+                        EvaluatorResultStatus.FAILED,
+                        EvaluatorResultStatus.FAILED
+                );
+        assertThat(result).extracting(
+                        EvaluatorResultEnvelope::safeSummaryCode
+                ).containsExactly(failureCode, failureCode);
+        assertThat(result).extracting(
+                        EvaluatorResultEnvelope::executionStatus
+                ).containsExactly(
+                        EvaluatorExecutionStatus.INVALID_RESPONSE,
+                        EvaluatorExecutionStatus.INVALID_RESPONSE
+                );
+    }
+
+    @Test
+    void preservesExactFailureCodeWhenReceiptUsesSecondAttemptIdentity() {
+        EvaluatorBinding first = binding(
+                "CHECK_RETRY_TITLE",
+                "GENERAL"
+        );
+        EvaluatorBinding second = binding(
+                "CHECK_RETRY_DESCRIPTION",
+                "GENERAL"
+        );
+        List<EvaluatorRuleCode> rules = List.of(rule(first), rule(second));
+        String failureCode = "SEMANTIC_REF_EVALUATOR_REASON_SENTENCE_FORM_REJECTED";
+
+        List<EvaluatorResultEnvelope> result =
+                PushEvaluatorResultEnvelopeProjector.project(
+                        profile(publication(List.of(first, second))),
+                        selection(rules),
+                        failedExecution(
+                                rules,
+                                failureCode,
+                                ReceiptIdentity.SECOND_ATTEMPT
+                        )
+                );
+
+        assertThat(result).extracting(
+                        EvaluatorResultEnvelope::safeSummaryCode
+                ).containsExactly(failureCode, failureCode);
+    }
+
+    @Test
+    void leavesGenericFailureCodeWhenReceiptHasForeignExecutionIdentity() {
+        EvaluatorBinding first = binding(
+                "CHECK_FOREIGN_TITLE",
+                "GENERAL"
+        );
+        EvaluatorBinding second = binding(
+                "CHECK_FOREIGN_DESCRIPTION",
+                "GENERAL"
+        );
+        List<EvaluatorRuleCode> rules = List.of(rule(first), rule(second));
+        String failureCode = "SEMANTIC_REF_EVALUATOR_REASON_SENTENCE_FORM_REJECTED";
+
+        List<EvaluatorResultEnvelope> result =
+                PushEvaluatorResultEnvelopeProjector.project(
+                        profile(publication(List.of(first, second))),
+                        selection(rules),
+                        failedExecution(
+                                rules,
+                                failureCode,
+                                ReceiptIdentity.FOREIGN
+                        )
+                );
+
+        assertThat(result).extracting(
+                        EvaluatorResultEnvelope::safeSummaryCode
+                ).containsExactly(
+                        "EVALUATOR_OUTPUT_INVALID",
+                        "EVALUATOR_OUTPUT_INVALID"
+                );
+    }
+
+    @Test
+    void reusesAnExactSavedEvaluatorResultWithoutChangingItsScore() {
+        EvaluatorBinding binding = binding(
+            "CHECK_TITLE_LENGTH",
+            "CONTENT_LENGTH"
+        );
+        EvaluatorRuleCode rule = rule(binding);
+        EvaluatorResultEnvelope saved =
+            PushEvaluatorResultEnvelopeProjector.project(
+                profile(publication(List.of(binding))),
+                selection(List.of(rule)),
+                execution(
+                    List.of(rule),
+                    List.of(completed(rule, EvaluatorOutcome.COMPLIANT))
+                )
+            ).getFirst();
+
+        List<EvaluatorResultEnvelope> reused =
+            PushEvaluatorResultEnvelopeProjector.projectReused(
+                profile(publication(List.of(binding))),
+                selection(List.of(rule)),
+                List.of(saved),
+                "ADVISORY"
+            );
+
+        assertThat(reused).singleElement().satisfies(result -> {
+            assertThat(result.status())
+                .isEqualTo(EvaluatorResultStatus.COMPLETED);
+            assertThat(result.score()).isEqualByComparingTo("100.000");
+            assertThat(result.decisionAuthority()).isEqualTo("ADVISORY");
+            assertThat(result.executionStatus())
+                .isEqualTo(EvaluatorExecutionStatus.COMPLETED);
+        });
+    }
+
+    @Test
+    void neverCallsForAConfiguredEvaluatorThatHasNoSavedExactResult() {
+        EvaluatorBinding first = binding(
+            "CHECK_TITLE_LENGTH",
+            "CONTENT_LENGTH"
+        );
+        EvaluatorBinding second = binding(
+            "CHECK_SUBTITLE_LENGTH",
+            "CONTENT_LENGTH"
+        );
+        List<EvaluatorRuleCode> rules = List.of(rule(first), rule(second));
+        List<EvaluatorResultEnvelope> saved =
+            PushEvaluatorResultEnvelopeProjector.project(
+                profile(publication(List.of(first))),
+                selection(List.of(rules.getFirst())),
+                execution(
+                    List.of(rules.getFirst()),
+                    List.of(completed(
+                        rules.getFirst(),
+                        EvaluatorOutcome.COMPLIANT
+                    ))
+                )
+            );
+
+        List<EvaluatorResultEnvelope> reused =
+            PushEvaluatorResultEnvelopeProjector.projectReused(
+                profile(publication(List.of(first, second))),
+                selection(rules),
+                saved,
+                "DECISION_ELIGIBLE"
+            );
+
+        assertThat(reused).extracting(EvaluatorResultEnvelope::status)
+            .containsExactly(
+                EvaluatorResultStatus.COMPLETED,
+                EvaluatorResultStatus.UNAVAILABLE
+            );
+        assertThat(reused.get(1).safeSummaryCode())
+            .isEqualTo("EVALUATOR_RESULT_NOT_AVAILABLE_FOR_PROFILE");
+        assertThat(reused.get(1).executionStatus())
+            .isEqualTo(EvaluatorExecutionStatus.NOT_CALLED);
     }
 
     private static EvaluatorBinding binding(String code, String family) {
@@ -435,8 +627,9 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 Set.of(),
                 false,
                 new ScoreScale(
-                    ScoreScale.VERSION,
+                    ScoreScale.LEGACY_VERSION,
                     ScoreDirection.HIGHER_IS_BETTER,
+                    null,
                     values,
                     List.of(
                         new ScoreAnchor(values.get(0), "Low", "Criterion is not met"),
@@ -445,7 +638,9 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                     )
                 )
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
     }
 
@@ -474,7 +669,9 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 .map(rule -> new ConfigurableEvaluatorTaskInput(
                         family,
                         "evaluator-version-1",
-                        List.of(item(rule))
+                        List.of(item(rule)),
+                        null,
+                        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                 ))
                 .toList();
         return new Selection(
@@ -591,5 +788,112 @@ class PushEvaluatorResultEnvelopeProjectorTest {
             null,
             List.of()
         );
+    }
+
+    private static EvaluationResult failedExecution(
+            List<EvaluatorRuleCode> rules,
+            String failureCode
+    ) {
+        return failedExecution(
+                rules,
+                failureCode,
+                ReceiptIdentity.ORIGINAL
+        );
+    }
+
+    private static EvaluationResult failedExecution(
+            List<EvaluatorRuleCode> rules,
+            String failureCode,
+            ReceiptIdentity receiptIdentity
+    ) {
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        EvaluatorRuleGroup.GENERAL,
+                        "evaluator-set:" + "a".repeat(64),
+                        rules.stream().map(
+                                PushEvaluatorResultEnvelopeProjectorTest::item
+                        ).toList(),
+                        null,
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorPromptContracts
+                                .RuntimeConfiguration.DEFAULT_LLM
+                );
+        UUID executionId = UUID.randomUUID();
+        CreateSemanticBatchCommand command = mock(
+                CreateSemanticBatchCommand.class
+        );
+        when(command.taskInput()).thenReturn(input);
+        PlannedCall call = mock(PlannedCall.class);
+        when(call.plannedCallId()).thenReturn(executionId);
+        when(call.sequence()).thenReturn(1);
+        when(call.taskType()).thenReturn(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        when(call.batchCommand()).thenReturn(command);
+        StagePlan plan = new StagePlan(
+                PushSemanticStagePlanner.VERSION,
+                List.of(call),
+                List.of(),
+                new BudgetSnapshot(1, 1, 1, 1)
+        );
+        PushSemanticBatchAccess access = mock(PushSemanticBatchAccess.class);
+        when(access.semanticBatchId()).thenReturn(UUID.randomUUID());
+        when(access.taskType()).thenReturn(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        UUID receiptExecutionId = switch (receiptIdentity) {
+            case ORIGINAL -> executionId;
+            case SECOND_ATTEMPT -> PushStableIds.forFact(
+                    executionId,
+                    PushSemanticRetryPolicy.VERSION,
+                    "2"
+            );
+            case FOREIGN -> UUID.randomUUID();
+        };
+        PushSemanticStageReceipt receipt = new PushSemanticStageReceipt(
+                receiptExecutionId,
+                access.semanticBatchId(),
+                call.taskType(),
+                access,
+                PushSemanticStageReceipt.Status.FAILED,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0,
+                false,
+                false,
+                0,
+                0,
+                null,
+                null,
+                null,
+                null,
+                failureCode,
+                false
+        );
+        SemanticFamilyObservation failed = new SemanticFamilyObservation(
+                EvaluatorRuleGroup.GENERAL,
+                rules,
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorScoringContracts
+                        .SemanticFamilyStatus.INVALID_OUTPUT,
+                null
+        );
+        return new EvaluationResult(
+                new SemanticEvaluation(
+                        SemanticAuthority.DECISION_ELIGIBLE,
+                        List.of(failed)
+                ),
+                plan,
+                List.of(receipt)
+        );
+    }
+
+    private enum ReceiptIdentity {
+        ORIGINAL,
+        SECOND_ATTEMPT,
+        FOREIGN
     }
 }

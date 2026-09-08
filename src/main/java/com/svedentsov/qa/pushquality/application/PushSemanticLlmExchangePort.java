@@ -13,17 +13,33 @@ public interface PushSemanticLlmExchangePort {
 
     Mono<Void> record(Exchange exchange);
 
+    Mono<Void> recordCacheReuse(CacheReuse reuse);
+
+    record CacheReuse(UUID projectId, UUID runId, UUID semanticBatchId, UUID attemptId,
+        UUID sourceExecutionId, UUID sourceAttemptId, String evaluationFingerprint) {
+        public CacheReuse {
+            Objects.requireNonNull(projectId);
+            Objects.requireNonNull(runId);
+            Objects.requireNonNull(semanticBatchId);
+            Objects.requireNonNull(attemptId);
+            Objects.requireNonNull(sourceExecutionId);
+            Objects.requireNonNull(sourceAttemptId);
+            if (attemptId.equals(sourceAttemptId) || evaluationFingerprint == null
+                || !evaluationFingerprint.matches("[a-f0-9]{64}")) {
+                throw new IllegalArgumentException("Invalid cache reuse lineage");
+            }
+        }
+    }
+
     /**
      * Reads one exact append-only exchange within its full project scope.
      */
-    default Mono<Exchange> find(
+    Mono<Exchange> find(
         UUID projectId,
         UUID runId,
         UUID semanticBatchId,
         UUID attemptId
-    ) {
-        return Mono.empty();
-    }
+    );
 
     static String visibleRequest(SecuredRequest request) {
         SecuredRequest required = Objects.requireNonNull(request, "request");
@@ -51,7 +67,11 @@ public interface PushSemanticLlmExchangePort {
         Long inputProcessingNanos,
         Long outputProcessingNanos,
         Long providerTotalDurationNanos,
-        Long providerLoadDurationNanos
+        Long providerLoadDurationNanos,
+        PushSemanticResolvedInferenceManifest.Manifest inferenceManifest,
+        PushSemanticTransportSnapshot transportSnapshot,
+        PushSemanticRuntimeContractReceipt runtimeReceipt,
+        PushSemanticGuardedResponseReceipt guardedResponseReceipt
     ) {
         public Exchange {
             Objects.requireNonNull(attemptId, "attemptId");
@@ -68,6 +88,11 @@ public interface PushSemanticLlmExchangePort {
             }
             modelName = required(modelName, "modelName", 160);
             promptVersion = required(promptVersion, "promptVersion", 160);
+            if (inferenceManifest != null
+                && (!inferenceManifest.taskType().name().equals(taskType)
+                    || !inferenceManifest.modelName().equals(modelName))) {
+                throw new IllegalArgumentException("inference snapshot binding is invalid");
+            }
             requestText = required(requestText, "requestText", 1_048_576);
             if ((responseText == null) == (unavailableReason == null)) {
                 throw new IllegalArgumentException(
@@ -86,6 +111,18 @@ public interface PushSemanticLlmExchangePort {
                 throw new IllegalArgumentException(
                     "unavailableReason is invalid"
                 );
+            }
+            if (guardedResponseReceipt != null
+                && (!guardedResponseReceipt.taskType().name().equals(taskType)
+                    || !guardedResponseReceipt.matchesOutput(responseText))) {
+                throw new IllegalArgumentException("guarded response receipt binding is invalid");
+            }
+            if (guardedResponseReceipt != null
+                && (tokenUsageConfirmed && (!Objects.equals(inputTokens, guardedResponseReceipt.inputTokens())
+                    || !Objects.equals(outputTokens, guardedResponseReceipt.outputTokens()))
+                    || providerTotalDurationNanos != null
+                    && !providerTotalDurationNanos.equals(guardedResponseReceipt.totalDurationNanos()))) {
+                throw new IllegalArgumentException("guarded response receipt telemetry binding is invalid");
             }
             if (tokenUsageConfirmed
                 != (inputTokens != null && outputTokens != null)
@@ -120,76 +157,6 @@ public interface PushSemanticLlmExchangePort {
             }
         }
 
-        public Exchange(
-            UUID attemptId,
-            UUID projectId,
-            UUID runId,
-            UUID semanticBatchId,
-            String taskType,
-            String modelName,
-            String promptVersion,
-            String requestText,
-            String responseText,
-            String unavailableReason
-        ) {
-            this(
-                attemptId,
-                projectId,
-                runId,
-                semanticBatchId,
-                taskType,
-                null,
-                modelName,
-                promptVersion,
-                requestText,
-                responseText,
-                unavailableReason,
-                false,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-            );
-        }
-
-        public Exchange(
-            UUID attemptId,
-            UUID projectId,
-            UUID runId,
-            UUID semanticBatchId,
-            String taskType,
-            String modelName,
-            String promptVersion,
-            String requestText,
-            String responseText,
-            String unavailableReason,
-            Long inputProcessingNanos,
-            Long outputProcessingNanos
-        ) {
-            this(
-                attemptId,
-                projectId,
-                runId,
-                semanticBatchId,
-                taskType,
-                null,
-                modelName,
-                promptVersion,
-                requestText,
-                responseText,
-                unavailableReason,
-                false,
-                null,
-                null,
-                inputProcessingNanos,
-                outputProcessingNanos,
-                null,
-                null
-            );
-        }
-
         private static String required(
             String value,
             String field,
@@ -201,9 +168,5 @@ public interface PushSemanticLlmExchangePort {
             }
             return value;
         }
-    }
-
-    static PushSemanticLlmExchangePort noOp() {
-        return exchange -> Mono.empty();
     }
 }

@@ -15,12 +15,16 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Configur
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorScoreResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushStableIds;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Projects every exact evaluator version into one explicit result envelope.
@@ -45,14 +49,139 @@ final class PushEvaluatorResultEnvelopeProjector {
         if (profile == null || profile.evaluatorPublication() == null) {
             return List.of();
         }
-        Map<String, MaterializedRule> configurable =
-            configurableResults(execution);
+        return projectBindings(profile.evaluatorPublication().bindings(),selection,execution);
+    }
+
+    /** Same canonical envelopes for an exact saved version, without a fake publication. */
+    static List<EvaluatorResultEnvelope> projectMaterial(PushEvaluatorExecutionMaterial material,Selection selection,EvaluationResult execution) {
+        return projectBindings(java.util.Objects.requireNonNull(material).bindings(),selection,execution);
+    }
+
+    /**
+     * Rebinds persisted evaluator outputs to a new profile without invoking
+     * the execution service. Only an exact evaluator identity and output
+     * schema can be reused. A newly selected or changed evaluator is emitted
+     * as unavailable, which keeps the rescore fail-closed and model-free.
+     */
+    static List<EvaluatorResultEnvelope> projectReused(
+        ProfileRuntimeSnapshot profile,
+        Selection selection,
+        List<EvaluatorResultEnvelope> savedResults,
+        String decisionAuthority
+    ) {
+        if (profile == null || profile.evaluatorPublication() == null) {
+            return List.of();
+        }
+        Objects.requireNonNull(decisionAuthority, "decisionAuthority");
+        Map<String, EvaluatorResultEnvelope> savedByCode =
+            new LinkedHashMap<>();
+        for (EvaluatorResultEnvelope saved : List.copyOf(
+            savedResults == null ? List.of() : savedResults
+        )) {
+            if (savedByCode.put(saved.evaluatorCode(), saved) != null) {
+                throw new IllegalArgumentException(
+                    "saved evaluator results must be unique per code"
+                );
+            }
+        }
         List<EvaluatorResultEnvelope> raw = profile.evaluatorPublication()
-            .bindings().stream()
+            .bindings()
+            .stream()
+            .map(binding -> reused(
+                binding,
+                selection,
+                savedByCode.get(binding.evaluatorCode()),
+                decisionAuthority
+            ))
+            .toList();
+        return withEqualContributions(raw);
+    }
+
+    private static EvaluatorResultEnvelope reused(
+        EvaluatorBinding binding,
+        Selection selection,
+        EvaluatorResultEnvelope saved,
+        String decisionAuthority
+    ) {
+        if (selection == null || !selection.enabledRuleCodes().contains(
+            binding.evaluatorCode()
+        )) {
+            return unavailable(
+                binding,
+                "EVALUATOR_SELECTION_MISMATCH"
+            );
+        }
+        if (selection.applicabilityFor(binding.evaluatorCode())
+            == EvaluationApplicability.NOT_APPLICABLE) {
+            return skipped(binding, "EVALUATOR_NOT_APPLICABLE");
+        }
+        if (saved == null || !sameEvaluator(binding, saved)
+            || !saved.applicable()
+            || saved.status() == EvaluatorResultStatus.SKIPPED) {
+            return unavailable(
+                binding,
+                "EVALUATOR_RESULT_NOT_AVAILABLE_FOR_PROFILE"
+            );
+        }
+        return new EvaluatorResultEnvelope(
+            binding.evaluatorCode(),
+            binding.evaluatorVersionId(),
+            binding.evaluatorVersion(),
+            binding.definitionDigest(),
+            binding.familyCode(),
+            binding.taskType(),
+            saved.status(),
+            true,
+            saved.resultSchemaVersion(),
+            saved.outcomeCode(),
+            saved.safeSummaryCode(),
+            saved.score(),
+            null,
+            null,
+            decisionAuthority,
+            saved.rawScore(),
+            saved.reason(),
+            saved.evidence(),
+            saved.scoreScaleVersion(),
+            EvaluatorApplicability.APPLICABLE,
+            saved.executionStatus(),
+            null,
+            null,
+            null,
+            null
+        );
+    }
+
+    private static boolean sameEvaluator(
+        EvaluatorBinding binding,
+        EvaluatorResultEnvelope saved
+    ) {
+        String expectedSchema = binding.executionConfiguration().output()
+            .numeric()
+            ? EvaluatorResultEnvelope.NUMERIC_RESULT_SCHEMA_VERSION
+            : EvaluatorResultEnvelope.RESULT_SCHEMA_VERSION;
+        return binding.evaluatorCode().equals(saved.evaluatorCode())
+            && binding.evaluatorVersionId().equals(saved.evaluatorVersionId())
+            && binding.evaluatorVersion() == saved.evaluatorVersion()
+            && binding.definitionDigest().equals(saved.definitionDigest())
+            && binding.familyCode().equals(saved.familyCode())
+            && binding.taskType() == saved.taskType()
+            && expectedSchema.equals(saved.resultSchemaVersion());
+    }
+
+    private static List<EvaluatorResultEnvelope> projectBindings(
+        List<EvaluatorBinding> bindings,
+        Selection selection,
+        EvaluationResult execution
+    ) {
+        Map<String, MaterializedRule> configurable = configurableResults(execution);
+        Map<String, String> exactFailureCodes = exactFailureCodes(execution);
+        List<EvaluatorResultEnvelope> raw = bindings.stream()
             .map(binding -> configurable(
                 binding,
                 selection,
                 execution,
+                exactFailureCodes,
                 configurable.get(binding.evaluatorCode())
             ))
             .toList();
@@ -63,6 +192,7 @@ final class PushEvaluatorResultEnvelopeProjector {
         EvaluatorBinding binding,
         Selection selection,
         EvaluationResult execution,
+        Map<String, String> exactFailureCodes,
         MaterializedRule materialized
     ) {
         if (selection == null || execution == null) {
@@ -86,20 +216,32 @@ final class PushEvaluatorResultEnvelopeProjector {
             );
         }
         if (materialized.status() != SemanticFamilyStatus.COMPLETED) {
+            String exactFailureCode = exactFailureCodes.get(
+                binding.evaluatorCode()
+            );
             return switch (materialized.status()) {
                 case TIMED_OUT -> failed(
                     binding,
-                    "EVALUATOR_EXECUTION_TIMED_OUT",
+                    fallback(
+                        exactFailureCode,
+                        "EVALUATOR_EXECUTION_TIMED_OUT"
+                    ),
                     EvaluatorExecutionStatus.TIMED_OUT
                 );
                 case INVALID_OUTPUT -> failed(
                     binding,
-                    "EVALUATOR_OUTPUT_INVALID",
+                    fallback(
+                        exactFailureCode,
+                        "EVALUATOR_OUTPUT_INVALID"
+                    ),
                     EvaluatorExecutionStatus.INVALID_RESPONSE
                 );
                 case FAILED -> failed(
                     binding,
-                    "EVALUATOR_EXECUTION_FAILED",
+                    fallback(
+                        exactFailureCode,
+                        "EVALUATOR_EXECUTION_FAILED"
+                    ),
                     EvaluatorExecutionStatus.MODEL_ERROR
                 );
                 case NOT_CALLED -> unavailable(
@@ -217,6 +359,92 @@ final class PushEvaluatorResultEnvelopeProjector {
             ));
         });
         return Map.copyOf(results);
+    }
+
+    /**
+     * Execution collects one receipt per planned call with concatMap, so the
+     * ordinal is the logical call identity.  Exact execution identity is
+     * still checked, including the deterministic chain of retry IDs, before a
+     * bounded receipt code can be attributed to any evaluator member.
+     */
+    private static Map<String, String> exactFailureCodes(
+        EvaluationResult execution
+    ) {
+        if (execution == null || execution.plan() == null
+            || execution.plan().calls().size()
+            != execution.receipts().size()) {
+            return Map.of();
+        }
+        List<PushSemanticStagePlanner.PlannedCall> calls =
+            execution.plan().calls();
+        List<PushSemanticStageReceipt> receipts = execution.receipts();
+        Map<String, String> result = new LinkedHashMap<>();
+        for (int index = 0; index < calls.size(); index++) {
+            PushSemanticStagePlanner.PlannedCall call = calls.get(index);
+            PushSemanticStageReceipt receipt = receipts.get(index);
+            if (!sameLogicalCall(call, receipt)) {
+                return Map.of();
+            }
+            if (receipt.status() != PushSemanticStageReceipt.Status.FAILED) {
+                continue;
+            }
+            String failureCode = receipt.failureCode();
+            if (!boundedMachineCode(failureCode)
+                || call.batchCommand() == null
+                || !(call.batchCommand().taskInput()
+                instanceof ConfigurableEvaluatorTaskInput input)) {
+                continue;
+            }
+            for (var item : input.items()) {
+                String evaluatorCode = item.ruleCode().name();
+                String previous = result.putIfAbsent(
+                    evaluatorCode,
+                    failureCode
+                );
+                if (previous != null) {
+                    return Map.of();
+                }
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static boolean sameLogicalCall(
+        PushSemanticStagePlanner.PlannedCall call,
+        PushSemanticStageReceipt receipt
+    ) {
+        if (call == null || receipt == null
+            || call.plannedCallId() == null
+            || receipt.semanticExecutionId() == null
+            || call.taskType() == null
+            || receipt.taskType() != call.taskType()) {
+            return false;
+        }
+        UUID candidate = call.plannedCallId();
+        if (candidate.equals(receipt.semanticExecutionId())) {
+            return true;
+        }
+        for (int attempt = 2;
+             attempt <= PushSemanticRetryPolicy.MAX_ATTEMPTS;
+             attempt++) {
+            candidate = PushStableIds.forFact(
+                candidate,
+                PushSemanticRetryPolicy.VERSION,
+                Integer.toString(attempt)
+            );
+            if (candidate.equals(receipt.semanticExecutionId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean boundedMachineCode(String value) {
+        return value != null && value.matches("[A-Z][A-Z0-9_]{0,79}");
+    }
+
+    private static String fallback(String exact, String generic) {
+        return boundedMachineCode(exact) ? exact : generic;
     }
 
     private static EvaluatorResultEnvelope skipped(
@@ -420,7 +648,17 @@ final class PushEvaluatorResultEnvelopeProjector {
                 result.score(),
                 contribution,
                 penalty,
-                result.decisionAuthority()
+                result.decisionAuthority(),
+                result.rawScore(),
+                result.reason(),
+                result.evidence(),
+                result.scoreScaleVersion(),
+                result.applicability(),
+                result.executionStatus(),
+                result.scoreGroupId(),
+                result.configuredFormulaWeight(),
+                result.effectiveFormulaWeight(),
+                result.weightedFormulaContribution()
             );
         }).toList();
     }

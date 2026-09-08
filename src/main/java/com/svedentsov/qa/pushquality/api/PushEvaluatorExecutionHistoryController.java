@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.api;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryService;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionDetail;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionResults;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorAttemptResultContracts.ExecutionAttemptResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
@@ -88,6 +90,27 @@ public class PushEvaluatorExecutionHistoryController {
         @PathVariable UUID runId
     ) {
         return service.detail(projectId, evaluatorCode, runId)
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(value));
+    }
+
+    @Operation(operationId = "getPushEvaluatorAttemptResult")
+    @GetMapping(value = "/{runId}/attempts/{attemptId}/members/{memberId}/result", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Mono<ResponseEntity<ExecutionAttemptResult>> attemptResult(@PathVariable UUID projectId,
+        @PathVariable String evaluatorCode, @PathVariable UUID runId, @PathVariable UUID attemptId, @PathVariable String memberId) {
+        return service.attemptResult(projectId,evaluatorCode,runId,attemptId,memberId)
+            .map(value -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value));
+    }
+
+    @Operation(operationId = "getPushEvaluatorExecutionResults")
+    @GetMapping(value = "/{runId}/results", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Mono<ResponseEntity<ExecutionResults>> results(
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode,
+        @PathVariable UUID runId
+    ) {
+        return service.results(projectId, evaluatorCode, runId)
             .map(value -> ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(value));

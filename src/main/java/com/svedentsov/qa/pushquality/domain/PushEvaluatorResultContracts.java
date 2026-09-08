@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .EvaluatorContribution;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.EvaluatorContribution;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
     .EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
@@ -95,52 +94,6 @@ public final class PushEvaluatorResultContracts {
         public static final String NUMERIC_RESULT_SCHEMA_VERSION =
             "push-evaluator-result-envelope-v2";
 
-        public EvaluatorResultEnvelope(
-            String evaluatorCode,
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            String definitionDigest,
-            String familyCode,
-            SemanticTaskType taskType,
-            EvaluatorResultStatus status,
-            boolean applicable,
-            String resultSchemaVersion,
-            String outcomeCode,
-            String safeSummaryCode,
-            BigDecimal score,
-            BigDecimal scoreContribution,
-            BigDecimal penaltyContribution,
-            String decisionAuthority
-        ) {
-            this(
-                evaluatorCode,
-                evaluatorVersionId,
-                evaluatorVersion,
-                definitionDigest,
-                familyCode,
-                taskType,
-                status,
-                applicable,
-                resultSchemaVersion,
-                outcomeCode,
-                safeSummaryCode,
-                score,
-                scoreContribution,
-                penaltyContribution,
-                decisionAuthority,
-                null,
-                null,
-                List.of(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-            );
-        }
-
         public EvaluatorResultEnvelope {
             evaluatorCode = evaluatorCode(evaluatorCode);
             Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
@@ -158,20 +111,20 @@ public final class PushEvaluatorResultContracts {
                     "evaluator applicability does not match status"
                 );
             }
-            applicability = applicability == null
-                ? (applicable
-                ? EvaluatorApplicability.APPLICABLE
-                : EvaluatorApplicability.NOT_APPLICABLE)
-                : applicability;
+            applicability = Objects.requireNonNull(
+                applicability,
+                "applicability"
+            );
             if ((applicability == EvaluatorApplicability.APPLICABLE)
                 != applicable) {
                 throw new IllegalArgumentException(
                     "explicit evaluator applicability does not match legacy projection"
                 );
             }
-            executionStatus = executionStatus == null
-                ? legacyExecutionStatus(status)
-                : executionStatus;
+            executionStatus = Objects.requireNonNull(
+                executionStatus,
+                "executionStatus"
+            );
             if (executionStatus == EvaluatorExecutionStatus.COMPLETED
                 && status != EvaluatorResultStatus.COMPLETED
                 && status != EvaluatorResultStatus.ABSTAINED) {
@@ -267,6 +220,10 @@ public final class PushEvaluatorResultContracts {
                 }
                 if (scoreGroupId != null) {
                     scoreGroupId = machineCode(scoreGroupId, "scoreGroupId");
+                }
+                if (scoreGroupId != null || configuredFormulaWeight != null
+                    || effectiveFormulaWeight != null
+                    || weightedFormulaContribution != null) {
                     configuredFormulaWeight = formulaFraction(
                         configuredFormulaWeight,
                         "configuredFormulaWeight"
@@ -287,12 +244,6 @@ public final class PushEvaluatorResultContracts {
                             "numeric formula contribution is incomplete"
                         );
                     }
-                } else if (configuredFormulaWeight != null
-                    || effectiveFormulaWeight != null
-                    || weightedFormulaContribution != null) {
-                    throw new IllegalArgumentException(
-                        "numeric formula weights require a score group"
-                    );
                 }
             } else if (rawScore != null || reason != null
                 || !evidence.isEmpty() || scoreScaleVersion != null
@@ -349,18 +300,6 @@ public final class PushEvaluatorResultContracts {
                 contribution.effectiveWeight(),
                 contribution.weightedContribution()
             );
-        }
-
-        private static EvaluatorExecutionStatus legacyExecutionStatus(
-            EvaluatorResultStatus value
-        ) {
-            return switch (value) {
-                case COMPLETED, ABSTAINED ->
-                    EvaluatorExecutionStatus.COMPLETED;
-                case SKIPPED, UNAVAILABLE ->
-                    EvaluatorExecutionStatus.NOT_CALLED;
-                case FAILED -> EvaluatorExecutionStatus.MODEL_ERROR;
-            };
         }
 
         private static String evaluatorCode(String value) {

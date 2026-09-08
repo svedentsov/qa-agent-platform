@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Fail-closed public projection of persisted evaluator result envelopes.
  */
-final class PushEvaluatorResultExportProjection {
+public final class PushEvaluatorResultExportProjection {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_RESULTS = 1_000;
@@ -77,7 +77,8 @@ final class PushEvaluatorResultExportProjection {
         }
     }
 
-    private static ObjectNode project(JsonNode source) {
+    /** Reusable allowlist for public normalized results, never raw trace data. */
+    public static ObjectNode project(JsonNode source) {
         if (!source.isObject()) {
             throw new IllegalArgumentException(
                 "Evaluator export result must be an object"

@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.LlmExchange;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionAttemptLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorAttemptResultContracts.ExecutionAttemptResult;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -40,6 +42,16 @@ public interface PushEvaluatorExecutionHistoryPort {
         UUID runId
     );
 
+    Flux<ExecutionAttemptLineage> findAttemptLineage(
+        UUID projectId,
+        UUID runId,
+        UUID evaluatorVersionId
+    );
+
+    /** Lazy immutable value read; the requested evaluator must belong to the exact shared attempt. */
+    Mono<ExecutionAttemptResult> findAttemptResult(UUID projectId, String evaluatorCode, UUID runId,
+        UUID evaluatorVersionId, UUID attemptId, String itemRef);
+
     record ExecutionQuery(
         UUID projectId,
         String evaluatorCode,
@@ -52,8 +64,15 @@ public interface PushEvaluatorExecutionHistoryPort {
         Instant to,
         Instant cursorStartedAt,
         UUID cursorRunId,
-        int limit
+        int limit,
+        UUID evaluatorVersionId
     ) {
+        public ExecutionQuery(UUID projectId, String evaluatorCode, Integer evaluatorVersion, String status,
+            String runScope, UUID profileId, UUID runId, Instant from, Instant to, Instant cursorStartedAt,
+            UUID cursorRunId, int limit) {
+            this(projectId, evaluatorCode, evaluatorVersion, status, runScope, profileId, runId, from, to,
+                cursorStartedAt, cursorRunId, limit, null);
+        }
     }
 
     record FleetExecutionQuery(

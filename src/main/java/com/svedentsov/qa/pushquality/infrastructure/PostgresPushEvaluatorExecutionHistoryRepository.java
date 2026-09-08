@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryPort;
 import com.svedentsov.qa.pushquality.application.PushPackagedEvaluatorRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorAttemptResultContracts.AttemptResultValues;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorAttemptResultContracts.ExecutionAttemptResult;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain
     .PushEvaluatorQualityContracts.CostAttributionStatus;
 import io.r2dbc.postgresql.codec.Json;
@@ -280,6 +282,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                     ON row_evaluation.project_id = run.project_id
                    AND row_evaluation.source_run_id = run.id
                    AND row_evaluation.id = attempt.row_evaluation_id
+                   AND row_evaluation.execution_kind
+                       IS DISTINCT FROM 'EVALUATOR_RERUN'
                   JOIN push_evaluator_quality_attempt_members member
                     ON member.project_id = attempt.project_id
                    AND member.run_id = attempt.run_id
@@ -304,6 +308,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                     ON row_evaluation.project_id = run.project_id
                    AND row_evaluation.source_run_id = run.id
                    AND row_evaluation.id = attempt.row_evaluation_id
+                   AND row_evaluation.execution_kind
+                       IS DISTINCT FROM 'EVALUATOR_RERUN'
                   JOIN push_evaluator_quality_attempt_members member
                     ON member.project_id = attempt.project_id
                    AND member.run_id = attempt.run_id
@@ -427,6 +433,12 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                                          ELSE NULL::numeric
                                      END AS attributed_cost
                                 FROM push_semantic_stage_attempts attempt
+                                JOIN push_row_evaluations row_evaluation
+                                  ON row_evaluation.project_id = attempt.project_id
+                                 AND row_evaluation.source_run_id = attempt.run_id
+                                 AND row_evaluation.id = attempt.row_evaluation_id
+                                 AND row_evaluation.execution_kind
+                                     IS DISTINCT FROM 'EVALUATOR_RERUN'
                                 JOIN push_evaluator_quality_attempt_members
                                      member
                                   ON member.project_id = attempt.project_id
@@ -480,6 +492,16 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                        count(attribution.attempt_id)
                            AS attributed_attempt_count
                   FROM push_evaluator_quality_attempt_members member
+                  JOIN push_semantic_stage_attempts attempt
+                    ON attempt.project_id = member.project_id
+                   AND attempt.run_id = member.run_id
+                   AND attempt.id = member.attempt_id
+                  JOIN push_row_evaluations row_evaluation
+                    ON row_evaluation.project_id = attempt.project_id
+                   AND row_evaluation.source_run_id = attempt.run_id
+                   AND row_evaluation.id = attempt.row_evaluation_id
+                   AND row_evaluation.execution_kind
+                       IS DISTINCT FROM 'EVALUATOR_RERUN'
              LEFT JOIN push_evaluator_quality_attempt_attributions
                        attribution
                     ON attribution.project_id = member.project_id
@@ -503,6 +525,16 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                               AND member.attempt_id = target.attempt_id
                        )), 0) AS member_count
                   FROM push_evaluator_quality_attempt_members target
+                  JOIN push_semantic_stage_attempts attempt
+                    ON attempt.project_id = target.project_id
+                   AND attempt.run_id = target.run_id
+                   AND attempt.id = target.attempt_id
+                  JOIN push_row_evaluations row_evaluation
+                    ON row_evaluation.project_id = attempt.project_id
+                   AND row_evaluation.source_run_id = attempt.run_id
+                   AND row_evaluation.id = attempt.row_evaluation_id
+                   AND row_evaluation.execution_kind
+                       IS DISTINCT FROM 'EVALUATOR_RERUN'
                  WHERE target.project_id = run.project_id
                    AND target.run_id = run.id
                    AND target.evaluator_version_id
@@ -636,6 +668,8 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
           JOIN push_row_evaluations row_evaluation
             ON row_evaluation.project_id = run.project_id
            AND row_evaluation.source_run_id = run.id
+           AND row_evaluation.execution_kind
+               IS DISTINCT FROM 'EVALUATOR_RERUN'
           JOIN push_semantic_stage_attempts attempt
             ON attempt.row_evaluation_id = row_evaluation.id
           LEFT JOIN push_evaluator_quality_attempt_attributions attribution
@@ -658,6 +692,106 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
                OR attribution.attempt_id IS NOT NULL
            )
          ORDER BY attempt.started_at, attempt.id
+        """;
+
+    private static final String SELECT_ATTEMPT_LINEAGE = """
+        SELECT attempt.id AS attempt_id,
+               attempt.status,
+               attempt.semantic_task_type,
+               attempt.started_at,
+               attempt.completed_at,
+               jsonb_agg(jsonb_build_object(
+                   'evaluatorVersionId', member.evaluator_version_id
+               ) ORDER BY member.evaluator_version_id) AS members,
+               COALESCE(subject_projection.items, '[]'::jsonb) AS subjects,
+               result.stage_result_id
+          FROM push_evaluator_quality_attempt_members target
+          JOIN push_evaluation_runs run
+            ON run.project_id = target.project_id
+           AND run.id = target.run_id
+          JOIN push_semantic_stage_attempts attempt
+            ON attempt.project_id = target.project_id
+           AND attempt.run_id = target.run_id
+           AND attempt.id = target.attempt_id
+          JOIN push_row_evaluations row_evaluation
+            ON row_evaluation.project_id = attempt.project_id
+           AND row_evaluation.source_run_id = attempt.run_id
+           AND row_evaluation.id = attempt.row_evaluation_id
+           AND row_evaluation.execution_kind
+               IS DISTINCT FROM 'EVALUATOR_RERUN'
+          JOIN push_evaluator_quality_attempt_members member
+            ON member.project_id = target.project_id
+           AND member.run_id = target.run_id
+           AND member.attempt_id = target.attempt_id
+          LEFT JOIN push_evaluator_quality_attempt_subjects manifest
+            ON manifest.project_id = target.project_id
+           AND manifest.run_id = target.run_id
+           AND manifest.attempt_id = target.attempt_id
+           AND manifest.semantic_batch_id = attempt.semantic_batch_id
+          LEFT JOIN push_evaluator_quality_attempt_results result
+            ON result.project_id = manifest.project_id
+           AND result.run_id = manifest.run_id
+           AND result.attempt_id = manifest.attempt_id
+           AND result.members_json = manifest.subjects_json
+          LEFT JOIN LATERAL (
+                SELECT jsonb_agg(jsonb_build_object(
+                    'rowEvaluationId', subject ->> 'rowEvaluationId',
+                    'rowId', subject ->> 'rowId',
+                    'rowNumber', subject -> 'rowNumber',
+                    'evaluatorCode', subject ->> 'evaluatorCode',
+                    'evaluatorVersionId', subject ->> 'evaluatorVersionId',
+                    'itemRef', subject ->> 'itemRef',
+                    'sourceState', COALESCE(source.source_state, 'DELETED')
+                ) ORDER BY subject ->> 'itemRef' COLLATE "C") AS items
+                  FROM jsonb_array_elements(manifest.subjects_json) subject
+                  LEFT JOIN push_evaluation_rows source
+                    ON source.project_id = target.project_id
+                   AND source.run_id = target.run_id
+                   AND source.id = (subject ->> 'rowId')::uuid
+          ) subject_projection ON TRUE
+         WHERE target.project_id = :projectId
+           AND target.run_id = :runId
+           AND target.evaluator_version_id = :evaluatorVersionId
+           AND run.deleted_at IS NULL
+         GROUP BY attempt.id, attempt.status, attempt.semantic_task_type,
+                  attempt.started_at, attempt.completed_at,
+                  subject_projection.items, result.stage_result_id
+         ORDER BY attempt.started_at, attempt.id
+        """;
+
+    private static final String SELECT_ATTEMPT_RESULT = """
+        SELECT attempt.status, binding.stage_result_id,
+               jsonb_build_object('rowEvaluationId',subject->>'rowEvaluationId','rowId',subject->>'rowId',
+                   'rowNumber',subject->'rowNumber','evaluatorCode',subject->>'evaluatorCode',
+                   'evaluatorVersionId',subject->>'evaluatorVersionId','itemRef',subject->>'itemRef',
+                   'sourceState',COALESCE(source.source_state,'DELETED')) AS subject,
+               saved.value->'value' AS result_values
+        FROM public.push_evaluator_quality_attempt_members target
+        JOIN public.push_evaluator_template_versions version ON version.id=target.evaluator_version_id
+            AND version.evaluator_code=:evaluatorCode
+        JOIN public.push_evaluation_runs run ON run.project_id=target.project_id AND run.id=target.run_id
+            AND run.deleted_at IS NULL
+        JOIN public.push_semantic_stage_attempts attempt ON attempt.project_id=target.project_id
+            AND attempt.run_id=target.run_id AND attempt.id=target.attempt_id
+        JOIN public.push_row_evaluations row_evaluation
+            ON row_evaluation.project_id=attempt.project_id
+            AND row_evaluation.source_run_id=attempt.run_id
+            AND row_evaluation.id=attempt.row_evaluation_id
+            AND row_evaluation.execution_kind IS DISTINCT FROM 'EVALUATOR_RERUN'
+        JOIN public.push_evaluator_quality_attempt_subjects manifest ON manifest.project_id=target.project_id
+            AND manifest.run_id=target.run_id AND manifest.attempt_id=target.attempt_id
+            AND manifest.semantic_batch_id=attempt.semantic_batch_id
+        CROSS JOIN LATERAL jsonb_array_elements(manifest.subjects_json) subject
+        LEFT JOIN public.push_evaluation_rows source ON source.project_id=target.project_id AND source.run_id=target.run_id
+            AND source.id=(subject->>'rowId')::uuid
+        LEFT JOIN public.push_evaluator_quality_attempt_results binding ON binding.project_id=target.project_id
+            AND binding.run_id=target.run_id AND binding.attempt_id=target.attempt_id AND binding.members_json=manifest.subjects_json
+        LEFT JOIN public.push_evaluator_quality_attempt_result_values snapshot ON snapshot.project_id=binding.project_id
+            AND snapshot.run_id=binding.run_id AND snapshot.attempt_id=binding.attempt_id AND snapshot.stage_result_id=binding.stage_result_id
+        LEFT JOIN LATERAL jsonb_array_elements(snapshot.values_json) saved(value)
+            ON saved.value->>'itemRef'=subject->>'itemRef' AND saved.value->>'evaluatorCode'=subject->>'evaluatorCode'
+        WHERE target.project_id=:projectId AND target.run_id=:runId AND target.attempt_id=:attemptId
+            AND target.evaluator_version_id=:evaluatorVersionId AND subject->>'itemRef'=:itemRef
         """;
 
     private final DatabaseClient database;
@@ -697,6 +831,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             sql.append(" AND run.status = :status");
         }
         appendRunScope(sql, "run", query.runScope());
+        if (query.evaluatorVersionId() != null) {
+            sql.append(" AND evaluator.evaluator_version_id = :evaluatorVersionId");
+        }
         if (query.profileId() != null) {
             sql.append(" AND run.profile_id = :profileId");
         }
@@ -727,6 +864,9 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             .bind("queryLimit", query.limit());
         if (query.evaluatorVersion() != null) {
             statement = statement.bind("evaluatorVersion", query.evaluatorVersion());
+        }
+        if (query.evaluatorVersionId() != null) {
+            statement = statement.bind("evaluatorVersionId", query.evaluatorVersionId());
         }
         if (query.status() != null) {
             statement = statement.bind("status", query.status());
@@ -880,6 +1020,39 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
             .all();
     }
 
+    @Override
+    public Flux<ExecutionAttemptLineage> findAttemptLineage(
+        UUID projectId,
+        UUID runId,
+        UUID evaluatorVersionId
+    ) {
+        return database.sql(SELECT_ATTEMPT_LINEAGE)
+            .bind("projectId", projectId)
+            .bind("runId", runId)
+            .bind("evaluatorVersionId", evaluatorVersionId)
+            .map((row, ignored) -> {
+                var subjects = objectMapper.convertValue(json(row, "subjects"),
+                    new TypeReference<List<com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorExecutionContracts.ExecutionAttemptSubject>>() { });
+                UUID resultId = row.get("stage_result_id", UUID.class);
+                String status = text(row, "status");
+                String lineageStatus = subjects.isEmpty() ? "UNAVAILABLE"
+                    : resultId == null ? "SUBJECTS_RECORDED" : "RESULTS_RECORDED";
+                String reason = subjects.isEmpty() ? "ROW_RESULT_MEMBERS_NOT_PERSISTED"
+                    : resultId != null ? null : List.of("QUEUED", "RUNNING").contains(status)
+                        ? "RESULT_PENDING" : "RESULT_NOT_PRODUCED";
+                return new ExecutionAttemptLineage(
+                    uuid(row, "attempt_id"), status,
+                    text(row, "semantic_task_type"), instant(row, "started_at"),
+                    optionalInstant(row, "completed_at"),
+                    objectMapper.convertValue(json(row, "members"),
+                        new TypeReference<List<ExecutionAttemptMember>>() { }),
+                    lineageStatus, reason, subjects, resultId
+                );
+            })
+            .all();
+    }
+
     private ExecutionRow executionRow(Row row) {
         return new ExecutionRow(
             uuid(row, "row_id"),
@@ -991,6 +1164,30 @@ public class PostgresPushEvaluatorExecutionHistoryRepository
         return new UsageAttributionSummary(
             CostAttributionStatus.PARTIAL, null, lineage
         );
+    }
+
+    @Override
+    public Mono<ExecutionAttemptResult> findAttemptResult(UUID projectId, String evaluatorCode, UUID runId,
+        UUID evaluatorVersionId, UUID attemptId, String itemRef) {
+        return database.sql(SELECT_ATTEMPT_RESULT).bind("projectId",projectId).bind("evaluatorCode",evaluatorCode)
+            .bind("runId",runId).bind("evaluatorVersionId",evaluatorVersionId).bind("attemptId",attemptId).bind("itemRef",itemRef)
+            .map((row, ignored) -> {
+                var subject = objectMapper.convertValue(json(row,"subject"),ExecutionAttemptSubject.class);
+                var values = row.get("result_values",Json.class) == null ? null
+                    : objectMapper.convertValue(json(row,"result_values"),AttemptResultValues.class);
+                UUID resultId = row.get("stage_result_id",UUID.class);
+                String status = text(row,"status");
+                String state = values != null ? "AVAILABLE" : resultId != null ? "UNAVAILABLE"
+                    : List.of("QUEUED","RUNNING").contains(status) ? "PENDING" : "NOT_PRODUCED";
+                String reason = switch (state) {
+                    case "AVAILABLE" -> null;
+                    case "UNAVAILABLE" -> "RESULT_VALUES_NOT_PERSISTED";
+                    case "PENDING" -> "RESULT_PENDING";
+                    default -> "RESULT_NOT_PRODUCED";
+                };
+                return new ExecutionAttemptResult(com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.CONTRACT_VERSION,
+                    projectId,evaluatorCode,evaluatorVersionId,runId,attemptId,status,subject,resultId,state,reason,values);
+            }).one();
     }
 
     private com.fasterxml.jackson.databind.JsonNode json(
