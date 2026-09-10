@@ -52,6 +52,21 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
              LEFT JOIN push_quality_dataset_items i
                     ON i.dataset_id = d.id AND i.project_id = d.project_id
                  WHERE d.project_id = :projectId
+                   AND NOT EXISTS (
+                       SELECT 1 FROM push_quality_golden_datasets golden
+                        WHERE golden.id = d.id AND golden.project_id = d.project_id
+                          AND golden.program_id IS DISTINCT FROM (
+                              SELECT program.id FROM push_quality_golden_programs program
+                               WHERE program.project_id = d.project_id
+                                 AND program.status <> 'CANCELLED'
+                                 AND EXISTS (
+                                     SELECT 1 FROM push_quality_golden_datasets current_golden
+                                      WHERE current_golden.program_id = program.id
+                                        AND current_golden.project_id = program.project_id
+                                 )
+                               ORDER BY program.updated_at DESC, program.id DESC LIMIT 1
+                          )
+                   )
               GROUP BY d.id
               ORDER BY d.updated_at DESC, d.id
                 """)
@@ -107,7 +122,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
 
     @Override
     public Mono<Dataset> updateDataset(UpdateDatasetCommand command) {
-        return database.sql("""
+        Mono<Dataset> update = database.sql("""
                 UPDATE push_quality_datasets d
                    SET name = :name, description = :description, status = :status,
                        revision = revision + 1, updated_by = :actor, updated_at = :now
@@ -133,6 +148,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .map((row, metadata) -> dataset(row))
             .one()
             .onErrorMap(DuplicateKeyException.class, error -> new IllegalStateException("PUSH_DATASET_NAME_CONFLICT", error));
+        return transactions.transactional(lockDataset(command.projectId(), command.datasetId()).then(update));
     }
 
     @Override
@@ -162,13 +178,13 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
                 INSERT INTO push_quality_dataset_items (
                     id, project_id, dataset_id, item_name, push_title, push_body,
                     user_id, insight_title, insight_description, subject_group_key,
-                    locale, platform, campaign_type, overall_verdict,
+                    locale, platform, campaign_type, campaign_context, overall_verdict,
                     evaluator_expectations, label_status, lifecycle, revision,
                     created_by, created_at, updated_by, updated_at
                 ) VALUES (
                     :id, :projectId, :datasetId, :itemName, :pushTitle, :pushBody,
                     :userId, :insightTitle, :insightDescription, :subjectGroupKey,
-                    :locale, :platform, :campaignType, :overallVerdict,
+                    :locale, :platform, :campaignType, :campaignContext, :overallVerdict,
                     :expectations, :labelStatus, 'ACTIVE', 1,
                     :actor, :now, :actor, :now
                 )
@@ -188,6 +204,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .bind("labelStatus", command.labelStatus().name())
             .bind("actor", command.actor())
             .bind("now", timestamp(command.now()));
+        insert = bindNullable(insert,"campaignContext",command.input().campaignContext(),String.class);
         insert = bindNullable(
             insert,
             "userId",
@@ -212,10 +229,10 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             command.input().subjectGroupKey(),
             String.class
         );
-        Mono<DatasetItem> operation = insert
+        Mono<DatasetItem> operation = lockDataset(command.projectId(), command.datasetId()).then(insert
             .map((row, metadata) -> item(row))
             .one()
-            .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item));
+            .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item)));
         return transactions.transactional(operation);
     }
 
@@ -228,7 +245,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
                        insight_title = :insightTitle,
                        insight_description = :insightDescription,
                        subject_group_key = :subjectGroupKey,
-                       locale = :locale, platform = :platform, campaign_type = :campaignType,
+                       locale = :locale, platform = :platform, campaign_type = :campaignType, campaign_context = :campaignContext,
                        overall_verdict = :overallVerdict,
                        evaluator_expectations = :expectations,
                        label_status = :labelStatus, lifecycle = :lifecycle,
@@ -253,6 +270,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .bind("datasetId", command.datasetId())
             .bind("itemId", command.itemId())
             .bind("expectedRevision", command.expectedRevision());
+        update = bindNullable(update,"campaignContext",command.input().campaignContext(),String.class);
         update = bindNullable(
             update,
             "userId",
@@ -277,10 +295,10 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             command.input().subjectGroupKey(),
             String.class
         );
-        Mono<DatasetItem> operation = update
+        Mono<DatasetItem> operation = lockDataset(command.projectId(), command.datasetId()).then(update
             .map((row, metadata) -> item(row))
             .one()
-            .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item));
+            .flatMap(item -> bumpDataset(command.projectId(), command.datasetId(), command.actor(), command.now()).thenReturn(item)));
         return transactions.transactional(operation);
     }
 
@@ -421,6 +439,19 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
             .switchIfEmpty(Mono.error(new IllegalStateException("PUSH_DATASET_ARCHIVED")));
     }
 
+    /**
+     * Serializes every working-head mutation with immutable revision creation for
+     * the same project-scoped dataset. The lock is transaction-scoped and never
+     * stores dataset values outside PostgreSQL.
+     */
+    private Mono<Void> lockDataset(UUID projectId, UUID datasetId) {
+        return database.sql("""
+                SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))
+                """)
+            .bind("scope", projectId + ":" + datasetId)
+            .then();
+    }
+
     private static String itemSelect(String where) {
         return """
             SELECT i.*, i.evaluator_expectations::text AS expectations_text
@@ -455,7 +486,7 @@ public class PostgresPushDatasetRepository implements PushDatasetPort {
                 row.get("user_id", String.class),
                 row.get("insight_title", String.class),
                 row.get("insight_description", String.class),
-                row.get("subject_group_key", String.class)
+                row.get("subject_group_key", String.class),null,null,row.get("campaign_context",String.class)
             ),
             oracle, true,
             LabelStatus.valueOf(required(row, "label_status", String.class)),

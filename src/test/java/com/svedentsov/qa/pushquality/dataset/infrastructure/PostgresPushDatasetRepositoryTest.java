@@ -43,6 +43,18 @@ class PostgresPushDatasetRepositoryTest {
             statement.execute("CREATE TABLE test_case_projects (id UUID PRIMARY KEY)");
             statement.execute("INSERT INTO test_case_projects(id) VALUES ('%s'), ('%s')"
                 .formatted(PROJECT_ID, OTHER_PROJECT_ID));
+            statement.execute("""
+                CREATE TABLE push_quality_golden_programs (
+                    id UUID PRIMARY KEY, project_id UUID NOT NULL,
+                    status TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL
+                )
+                """);
+            statement.execute("""
+                CREATE TABLE push_quality_golden_datasets (
+                    id UUID PRIMARY KEY, project_id UUID NOT NULL,
+                    program_id UUID NOT NULL
+                )
+                """);
             statement.execute(Files.readString(Path.of(
                 "src/main/resources/db/migration/V613__Create_push_quality_datasets.sql"
             )));
@@ -64,6 +76,9 @@ class PostgresPushDatasetRepositoryTest {
                     "COMMENT ON COLUMN push_evaluation_rows.user_id"
                 )
             ));
+            statement.execute(Files.readString(Path.of(
+                "src/main/resources/db/migration/V798__Preserve_dataset_campaign_context.sql"
+            )));
         }
         ConnectionFactory factory = ConnectionFactories.get(
             "r2dbc:postgresql://" + POSTGRES.getUsername() + ":" + POSTGRES.getPassword()

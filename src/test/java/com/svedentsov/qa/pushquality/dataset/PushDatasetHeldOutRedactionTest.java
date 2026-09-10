@@ -19,8 +19,9 @@ class PushDatasetHeldOutRedactionTest {
     @Test
     void removesPredictionsAndErrorsButKeepsSafeProgressFields() {
         UUID itemId = UUID.randomUUID();
+        UUID operationalRowId = UUID.randomUUID();
         TestRunItem item = new TestRunItem(
-            itemId, 1, "Hidden oracle item",
+            itemId, operationalRowId, 1, "Hidden oracle item",
             new PushInput("Title", "Body", "ru-RU", "IOS", "SERVICE"),
             ItemStatus.FAILED,
             Map.of("READABILITY", new Prediction(
@@ -39,6 +40,7 @@ class PushDatasetHeldOutRedactionTest {
         TestRunItem redacted = item.redact();
 
         assertThat(redacted.itemId()).isEqualTo(itemId);
+        assertThat(redacted.operationalRowId()).isNull();
         assertThat(redacted.input()).isEqualTo(item.input());
         assertThat(redacted.status()).isEqualTo(ItemStatus.FAILED);
         assertThat(redacted.predictions()).isEmpty();

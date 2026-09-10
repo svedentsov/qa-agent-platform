@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.dataset.domain;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -17,9 +19,9 @@ public final class PushDatasetContracts {
         PRODUCTION_MONITORING,
         SCREENING
     }
-    public enum DatasetStatus { ACTIVE, ARCHIVED }
+    public enum DatasetStatus { ACTIVE, ARCHIVED, DELETED }
     public enum LabelStatus { UNLABELED, LABELED, REVIEWED, ADJUDICATED }
-    public enum ItemLifecycle { ACTIVE, ARCHIVED }
+    public enum ItemLifecycle { ACTIVE, ARCHIVED, DELETED }
     public enum Decision { PASS, WARN, REVIEW, BLOCK, ABSTAIN }
 
     public record Dataset(
@@ -48,8 +50,16 @@ public final class PushDatasetContracts {
         String insightDescription,
         String subjectGroupKey,
         UUID sourceRunId,
-        String encryptedArtifactLocator
+        String artifactLocator,
+        String campaignContext
     ) {
+
+        public PushInput(String title, String body, String locale, String platform, String campaignType,
+            String id, String insightTitle, String insightDescription, String subjectGroupKey,
+            UUID sourceRunId, String artifactLocator) {
+            this(title,body,locale,platform,campaignType,id,insightTitle,insightDescription,subjectGroupKey,
+                sourceRunId,artifactLocator,null);
+        }
 
         public PushInput(
             String title,
@@ -96,10 +106,10 @@ public final class PushDatasetContracts {
                 && !insightDescription.isBlank();
         }
 
-        public boolean hasEncryptedScreeningSource() {
+        public boolean hasScreeningSource() {
             return sourceRunId != null
-                && encryptedArtifactLocator != null
-                && !encryptedArtifactLocator.isBlank();
+                && artifactLocator != null
+                && !artifactLocator.isBlank();
         }
 
         @Override
@@ -108,7 +118,7 @@ public final class PushDatasetContracts {
                 + locale + ", platform=" + platform + ", campaignType="
                 + campaignType + ", id=" + id + ", insight=[REDACTED], "
                 + "sourceRunId=" + sourceRunId
-                + ", encryptedArtifactLocator=[PRIVATE_ARTIFACT]]";
+                + ", artifactLocator=[PRIVATE_ARTIFACT]]";
         }
     }
 
@@ -121,6 +131,14 @@ public final class PushDatasetContracts {
         public EvaluatorExpectation {
             findingCodes = findingCodes == null ? List.of() : List.copyOf(findingCodes);
         }
+
+        /** Oracle v1 never carries raw expected evidence or trace payloads. */
+        @JsonAnySetter
+        public void rejectUnknownJsonProperty(String propertyName, Object ignored) {
+            throw new IllegalArgumentException(
+                "Unknown evaluator expectation property is not allowed: " + propertyName
+            );
+        }
     }
 
     public record Oracle(
@@ -131,6 +149,14 @@ public final class PushDatasetContracts {
             evaluatorExpectations = evaluatorExpectations == null
                 ? Map.of()
                 : Map.copyOf(evaluatorExpectations);
+        }
+
+        /** Keep the oracle contract closed rather than silently dropping new fields. */
+        @JsonAnySetter
+        public void rejectUnknownJsonProperty(String propertyName, Object ignored) {
+            throw new IllegalArgumentException(
+                "Unknown dataset oracle property is not allowed: " + propertyName
+            );
         }
     }
 
@@ -156,6 +182,43 @@ public final class PushDatasetContracts {
         }
     }
 
+    /**
+     * Public dataset-value input.  Dataset metadata such as recipient identity,
+     * locale, platform and campaign context is deliberately not part of this
+     * contract; it is resolved by the selected evaluator/runtime.
+     */
+    public record DatasetInput(
+        String title,
+        String body,
+        String insightTitle,
+        String insightDescription
+    ) {
+        /** Keep the application-wide permissive mapper from accepting retired API fields. */
+        @JsonAnySetter
+        public void rejectUnknownJsonProperty(String propertyName, Object ignored) {
+            throw new IllegalArgumentException(
+                "Unknown dataset input property is not allowed: " + propertyName
+            );
+        }
+    }
+
+    /** Public response projection that never exposes retired dataset fields. */
+    public record DatasetItemResponse(
+        UUID id,
+        UUID projectId,
+        UUID datasetId,
+        String name,
+        DatasetInput input,
+        Oracle oracle,
+        boolean oracleVisible,
+        LabelStatus labelStatus,
+        ItemLifecycle lifecycle,
+        long revision,
+        Instant createdAt,
+        Instant updatedAt
+    ) {
+    }
+
     public record CreateDatasetRequest(
         String name,
         String description,
@@ -172,18 +235,30 @@ public final class PushDatasetContracts {
 
     public record CreateItemRequest(
         String name,
-        PushInput input,
+        DatasetInput input,
         Oracle oracle,
         LabelStatus labelStatus
     ) {
+        @JsonAnySetter
+        public void rejectUnknownJsonProperty(String propertyName, Object ignored) {
+            throw new IllegalArgumentException(
+                "Unknown dataset item property is not allowed: " + propertyName
+            );
+        }
     }
 
     public record UpdateItemRequest(
         String name,
-        PushInput input,
+        DatasetInput input,
         Oracle oracle,
         LabelStatus labelStatus,
         ItemLifecycle lifecycle
     ) {
+        @JsonAnySetter
+        public void rejectUnknownJsonProperty(String propertyName, Object ignored) {
+            throw new IllegalArgumentException(
+                "Unknown dataset item property is not allowed: " + propertyName
+            );
+        }
     }
 }

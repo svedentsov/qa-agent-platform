@@ -1,9 +1,16 @@
 package com.svedentsov.qa.pushquality.dataset.api;
 
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunService;
+import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunExchangeService;
+import com.svedentsov.qa.pushquality.dataset.application.PushDatasetMutationService;
+import com.svedentsov.qa.pushquality.dataset.application.PushDatasetEtag;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetContracts.DatasetInput;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetContracts.PushInput;
 import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.*;
-import org.springframework.http.HttpHeaders;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticExchange;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -17,32 +24,43 @@ import java.util.UUID;
 public final class PushDatasetTestRunController {
 
     private final PushDatasetTestRunService service;
+    private final PushDatasetTestRunExchangeService exchanges;
+    private final PushDatasetMutationService mutations;
 
-    public PushDatasetTestRunController(PushDatasetTestRunService service) {
-        this.service = service;
-    }
-
-    @PostMapping("/datasets/{datasetId}/revisions")
-    public Mono<ResponseEntity<DatasetRevision>> createRevision(
-        @PathVariable UUID projectId,
-        @PathVariable UUID datasetId,
-        @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch
+    public PushDatasetTestRunController(
+        PushDatasetTestRunService service,
+        PushDatasetTestRunExchangeService exchanges,
+        PushDatasetMutationService mutations
     ) {
-        return service.createRevision(projectId, datasetId, ifMatch)
-            .map(revision -> ResponseEntity.status(HttpStatus.CREATED)
-                .location(URI.create(
-                    "/api/v1/projects/%s/push-quality/datasets/%s/revisions/%s"
-                        .formatted(projectId, datasetId, revision.id())
-                ))
-                .body(revision));
+        this.service = service;
+        this.exchanges = exchanges;
+        this.mutations = mutations;
     }
 
-    @GetMapping("/datasets/{datasetId}/revisions")
-    public Flux<DatasetRevision> listRevisions(
+    @GetMapping("/datasets/{datasetId}/test-revisions")
+    public Flux<DatasetRevision> listTestRevisions(
         @PathVariable UUID projectId,
         @PathVariable UUID datasetId
     ) {
         return service.listRevisions(projectId, datasetId);
+    }
+
+    @PostMapping("/datasets/{datasetId}/test-revisions")
+    public Mono<ResponseEntity<DatasetRevision>> freezeReadyRevision(
+        @PathVariable UUID projectId,
+        @PathVariable UUID datasetId,
+        @RequestHeader("If-Match") String ifMatch,
+        @RequestHeader("Idempotency-Key") String idempotencyKey
+    ) {
+        return mutations.createReadyManifestRevision(
+                projectId, datasetId, idempotencyKey, ifMatch
+            )
+            .map(revision -> ResponseEntity.status(HttpStatus.CREATED)
+                .location(revisionLocation(
+                    projectId, datasetId, revision.id()
+                ))
+                .eTag(PushDatasetEtag.forRevision(revision.datasetRevision()))
+                .body(revision));
     }
 
     @GetMapping("/datasets/{datasetId}/revisions/{revisionId}")
@@ -83,6 +101,55 @@ public final class PushDatasetTestRunController {
                 .body(run));
     }
 
+    @PostMapping("/datasets/{datasetId}/test-runs:exact-single-evaluator")
+    public Mono<ResponseEntity<TestRun>> launchExactSingleEvaluator(
+        @PathVariable UUID projectId,
+        @PathVariable UUID datasetId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @RequestBody ExactSingleEvaluatorLaunchRequest request
+    ) {
+        return service.launchExactSingleEvaluator(
+                projectId, datasetId, idempotencyKey, request
+            )
+            .map(run -> ResponseEntity.status(HttpStatus.ACCEPTED)
+                .location(runLocation(projectId, run.id()))
+                .eTag(runEtag(run.revision()))
+                .body(run));
+    }
+
+    @PostMapping("/datasets/{datasetId}/golden-working-evaluations")
+    public Mono<ResponseEntity<GoldenWorkingEvaluation>>
+    launchGoldenWorkingEvaluation(
+        @PathVariable UUID projectId,
+        @PathVariable UUID datasetId,
+        @RequestHeader("If-Match") String ifMatch,
+        @RequestHeader("Idempotency-Key") String idempotencyKey
+    ) {
+        return service.launchGoldenWorkingEvaluation(
+                projectId, datasetId, ifMatch, idempotencyKey
+            )
+            .map(receipt -> ResponseEntity.status(HttpStatus.ACCEPTED)
+                .location(runLocation(projectId, receipt.testRun().id()))
+                .eTag(runEtag(receipt.testRun().revision()))
+                .body(receipt));
+    }
+
+    @PostMapping("/datasets/{datasetId}/test-runs:exact-single-evaluator:resumable")
+    public Mono<ResponseEntity<TestRun>> launchIndependentControlExactSingleEvaluator(
+        @PathVariable UUID projectId,
+        @PathVariable UUID datasetId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @RequestBody ExactSingleEvaluatorLaunchRequest request
+    ) {
+        return service.launchIndependentControlExactSingleEvaluator(
+                projectId, datasetId, idempotencyKey, request
+            )
+            .map(run -> ResponseEntity.status(HttpStatus.ACCEPTED)
+                .location(runLocation(projectId, run.id()))
+                .eTag(runEtag(run.revision()))
+                .body(run));
+    }
+
     @GetMapping("/datasets/{datasetId}/test-runs")
     public Flux<TestRun> listRuns(
         @PathVariable UUID projectId,
@@ -102,11 +169,29 @@ public final class PushDatasetTestRunController {
     }
 
     @GetMapping("/dataset-test-runs/{runId}/items")
-    public Flux<TestRunItem> listRunItems(
+    public Flux<TestRunItemResponse> listRunItems(
         @PathVariable UUID projectId,
         @PathVariable UUID runId
     ) {
-        return service.listRunItems(projectId, runId);
+        return service.listRunItems(projectId, runId)
+            .map(PushDatasetTestRunController::itemResponseBody);
+    }
+
+    @GetMapping(
+        value = "/dataset-test-runs/{runId}/items/{itemId}"
+            + "/evaluators/{evaluatorCode}/exchange",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<SemanticExchange>> exchange(
+        @PathVariable UUID projectId,
+        @PathVariable UUID runId,
+        @PathVariable UUID itemId,
+        @PathVariable String evaluatorCode
+    ) {
+        return exchanges.exchange(projectId, runId, itemId, evaluatorCode)
+            .map(body -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(body));
     }
 
     @PostMapping("/dataset-test-runs/{runId}/retry")
@@ -155,11 +240,32 @@ public final class PushDatasetTestRunController {
         );
     }
 
+    private static URI revisionLocation(
+        UUID projectId, UUID datasetId, UUID revisionId
+    ) {
+        return URI.create(
+            "/api/v1/projects/%s/push-quality/datasets/%s/revisions/%s"
+                .formatted(projectId, datasetId, revisionId)
+        );
+    }
+
     private static String runEtag(long revision) {
         return "\"push-dataset-test-run-%d\"".formatted(revision);
     }
 
     private static String suiteEtag(long revision) {
         return "\"push-dataset-test-suite-%d\"".formatted(revision);
+    }
+
+    static TestRunItemResponse itemResponseBody(TestRunItem item) {
+        PushInput input = item.input();
+        DatasetInput publicInput = input == null ? null : new DatasetInput(
+            input.title(), input.body(), input.insightTitle(), input.insightDescription()
+        );
+        return new TestRunItemResponse(
+            item.itemId(), item.operationalRowId(), item.ordinal(), item.name(), publicInput,
+            item.status(), item.predictions(), item.quality(), item.errorCode(),
+            item.detailsRedacted(), item.startedAt(), item.completedAt()
+        );
     }
 }

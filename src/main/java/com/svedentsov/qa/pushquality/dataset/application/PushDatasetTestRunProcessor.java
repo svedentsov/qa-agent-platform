@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -17,40 +16,49 @@ import java.util.stream.Collectors;
 @Service
 public final class PushDatasetTestRunProcessor {
 
-    private static final Duration PREPARATION_TIMEOUT = Duration.ofMinutes(5);
+    private static final int MAX_ACTIVE_RUN_SCAN = 64;
     private final PushDatasetTestRunPort runs;
     private final PushDatasetQualityCalculator calculator;
     private final Clock clock;
+    private final PushDatasetTestRunService provisioning;
 
-    public PushDatasetTestRunProcessor(
-        PushDatasetTestRunPort runs,
-        PushDatasetQualityCalculator calculator,
-        Clock clock
-    ) {
+    public PushDatasetTestRunProcessor(PushDatasetTestRunPort runs, PushDatasetQualityCalculator calculator,
+        Clock clock, PushDatasetTestRunService provisioning) {
         this.runs = Objects.requireNonNull(runs, "runs");
         this.calculator = Objects.requireNonNull(calculator, "calculator");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.provisioning = Objects.requireNonNull(provisioning, "provisioning");
     }
 
     public Mono<Boolean> processNext() {
-        return runs.findActiveRuns(1).next()
-            .flatMap(this::process)
+        return runs.findActiveRuns(MAX_ACTIVE_RUN_SCAN)
+            .concatMap(this::process)
+            .filter(Boolean::booleanValue)
+            .next()
             .defaultIfEmpty(false);
     }
 
     Mono<Boolean> process(TestRun run) {
         if (run.status() == RunStatus.PREPARING) {
-            if (run.updatedAt().plus(PREPARATION_TIMEOUT).isAfter(clock.instant())) {
-                return Mono.just(false);
-            }
-            return runs.failRun(
-                    run.projectId(), run.id(), run.revision(),
-                    "PUSH_DATASET_TEST_RUN_PREPARATION_TIMED_OUT",
-                    clock.instant()
-                )
-                .flatMap(this::refreshSuite)
-                .thenReturn(true);
+            return runs.loadRunPlan(run.projectId(), run.id()).defaultIfEmpty(Map.of()).flatMap(plan ->
+                "push-dataset-provisioning-v1".equals(plan.get("provisioningVersion"))
+                    ? provisioning.recoverProvisioning(run).map(resumed -> resumed.status() != RunStatus.PREPARING)
+                        .onErrorReturn(false)
+                    : failUnsupportedPreparation(run));
         }
+        return processStarted(run);
+    }
+
+    private Mono<Boolean> failUnsupportedPreparation(TestRun run) {
+        return runs.failRun(
+                run.projectId(), run.id(), run.revision(),
+                "PUSH_DATASET_PROVISIONING_CONTRACT_UNSUPPORTED", clock.instant()
+            )
+            .flatMap(this::refreshSuite)
+            .thenReturn(true);
+    }
+
+    private Mono<Boolean> processStarted(TestRun run) {
         if (run.operationalRunId() == null) {
             return runs.failRun(
                     run.projectId(), run.id(), run.revision(),
@@ -63,12 +71,13 @@ public final class PushDatasetTestRunProcessor {
             .flatMap(operational -> terminal(operational.status())
                 ? finalizeRun(run, operational)
                 : Mono.just(false))
-            .switchIfEmpty(runs.failRun(
-                    run.projectId(), run.id(), run.revision(),
-                    "PUSH_DATASET_OPERATIONAL_RUN_NOT_FOUND", clock.instant()
-                )
-                .flatMap(this::refreshSuite)
-                .thenReturn(true));
+            .switchIfEmpty(Mono.defer(() -> runs.failRun(
+                        run.projectId(), run.id(), run.revision(),
+                        "PUSH_DATASET_OPERATIONAL_RUN_NOT_FOUND",
+                        clock.instant()
+                    )
+                    .flatMap(this::refreshSuite)
+                    .thenReturn(true)));
     }
 
     private Mono<Boolean> finalizeRun(
@@ -87,15 +96,22 @@ public final class PushDatasetTestRunProcessor {
                     ))
                     .orElse(null);
                 if (exactFailure != null) {
+                    // Missing output after a technical audit failure is a consequence,
+                    // not the primary cause. Keep the exact-output gate closed while
+                    // exposing the server's original failure in the common dataset UI.
+                    String failureCode = "PUSH_DATASET_EXACT_EVALUATOR_OUTPUT_MISSING".equals(exactFailure)
+                        && "FAILED".equals(operational.status())
+                        && operational.failureCode() != null && !operational.failureCode().isBlank()
+                        ? operational.failureCode() : exactFailure;
                     return runs.failRun(
                             run.projectId(), run.id(), run.revision(),
-                            exactFailure, clock.instant()
+                            failureCode, clock.instant()
                         )
                         .flatMap(this::refreshSuite)
                         .thenReturn(true);
                 }
                 return complete(
-                    run, operational, parts.getT1(), parts.getT2()
+                    run, operational, parts.getT1(), parts.getT2(), exact
                 );
             });
     }
@@ -103,21 +119,16 @@ public final class PushDatasetTestRunProcessor {
     private Mono<Optional<ExactEvaluatorBinding>> optionalExactBinding(
         TestRun run
     ) {
-        return Mono.defer(() -> {
-            Mono<ExactEvaluatorBinding> binding = runs.findExactBinding(
-                run.projectId(), run.id()
-            );
-            // Compatibility for isolated legacy mocks that predate the
-            // additive exact-binding port method.
-            return binding == null ? Mono.empty() : binding;
-        }).map(Optional::of).defaultIfEmpty(Optional.empty());
+        return Mono.defer(() -> runs.findExactBinding(run.projectId(), run.id()))
+            .map(Optional::of).defaultIfEmpty(Optional.empty());
     }
 
     private Mono<Boolean> complete(
         TestRun run,
         OperationalRunSnapshot operational,
         List<RevisionItemSnapshot> snapshots,
-        List<OperationalItemResult> results
+        List<OperationalItemResult> results,
+        Optional<ExactEvaluatorBinding> exact
     ) {
         Map<UUID, OperationalItemResult> byItem = results.stream()
             .collect(Collectors.toMap(
@@ -162,7 +173,14 @@ public final class PushDatasetTestRunProcessor {
                     : result.evaluators().stream()
                         .filter(candidate -> code.equals(candidate.evaluatorCode()))
                         .findFirst().orElse(null);
-                Prediction prediction = prediction(snapshot.itemId(), output);
+                String exactSystemVerdict = result != null
+                    && exact.filter(binding ->
+                        code.equals(binding.evaluatorCode())
+                    ).isPresent()
+                    ? result.systemVerdict() : null;
+                Prediction prediction = prediction(
+                    snapshot.itemId(), output, exactSystemVerdict
+                );
                 predictions.get(code).add(prediction);
                 itemPredictions.put(code, prediction);
                 itemQuality.put(code, calculator.calculate(
@@ -225,26 +243,40 @@ public final class PushDatasetTestRunProcessor {
         }).toList();
     }
 
-    private static Prediction prediction(UUID itemId, EvaluatorOutput output) {
+    private static Prediction prediction(
+        UUID itemId,
+        EvaluatorOutput output,
+        String exactSystemVerdict
+    ) {
         if (output == null) {
             return new Prediction(itemId, Decision.ABSTAIN, null, List.of());
         }
-        Decision decision = decision(output);
+        Decision decision = decision(output, exactSystemVerdict);
         return new Prediction(
             itemId, decision, output.score(), output.findingCodes()
         );
     }
 
-    private static Decision decision(EvaluatorOutput output) {
+    private static Decision decision(
+        EvaluatorOutput output,
+        String exactSystemVerdict
+    ) {
         if (!"COMPLETED".equals(output.status())) {
             return Decision.ABSTAIN;
         }
         if (output.outcomeCode() == null) {
             // Numeric-v2 results intentionally have no fabricated categorical
-            // verdict. Score-range quality remains authoritative.
-            return Decision.ABSTAIN;
+            // verdict in generic runs. The strict single-evaluator endpoint
+            // owns an exact isolated runtime, so its computed row verdict is
+            // valid categorical control evidence for that one evaluator.
+            return exactSystemVerdict == null
+                ? Decision.ABSTAIN : decision(exactSystemVerdict);
         }
-        return switch (output.outcomeCode()) {
+        return decision(output.outcomeCode());
+    }
+
+    private static Decision decision(String outcomeCode) {
+        return switch (outcomeCode) {
             case "PASS", "COMPLIANT", "GOOD", "NOT_APPLICABLE" -> Decision.PASS;
             case "WARN", "NEAR_MISS" -> Decision.WARN;
             case "REVIEW", "MISSING_CONTEXT" -> Decision.REVIEW;

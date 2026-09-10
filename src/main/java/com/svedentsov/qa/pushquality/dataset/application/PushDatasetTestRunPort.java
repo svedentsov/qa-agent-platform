@@ -9,10 +9,35 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit;
 
 public interface PushDatasetTestRunPort {
 
+    record GoldenWorkingTarget(
+        UUID programId,
+        UUID profilePublicationId,
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersionNumber,
+        long goldenAggregateRevision
+    ) {
+    }
+
+    Mono<GoldenWorkingTarget> findGoldenWorkingTarget(
+        UUID projectId,
+        UUID datasetId
+    );
+
     Mono<DatasetRevision> createRevision(CreateRevisionCommand command);
+
+    /**
+     * Freeze the exact current ready-manifest item versions, including their
+     * full temporal input and oracle payloads, into one immutable revision.
+     */
+    Mono<DatasetRevision> createReadyManifestRevision(
+        CreateReadyManifestRevisionCommand command
+    );
 
     Mono<DatasetRevision> attestContamination(
         ContaminationAttestationCommand command
@@ -28,7 +53,25 @@ public interface PushDatasetTestRunPort {
 
     Flux<RevisionItemSnapshot> loadRevisionItems(UUID revisionId);
 
+    Mono<Boolean> hasIndependentControlIsolation(UUID projectId, UUID datasetId,
+        UUID revisionId, String contentHash, UUID profilePublicationId,
+        String evaluatorCode, UUID evaluatorVersionId,
+        int evaluatorVersionNumber, String bindingSha256);
+
     Mono<TestRun> createRun(CreateRunCommand command);
+
+    Mono<TestRun> findRunByKey(UUID projectId, String actor, String keyHash);
+
+    Mono<Provisioning> reserveProvisioning(UUID projectId, UUID runId, String sourceHash);
+
+    Mono<Provisioning> findProvisioning(UUID projectId, UUID runId);
+
+    <T> Mono<T> withProvisioningFence(UUID projectId, UUID runId, Function<Provisioning, Mono<T>> work);
+
+    Mono<Provisioning> advanceProvisioning(Provisioning owner, String nextPhase, StartCommit start);
+
+    record Provisioning(UUID projectId, UUID runId, UUID operationalRunId, String sourceHash,
+        String startKey, String phase, long ownerEpoch, StartCommit start) { }
 
     Mono<Void> createExactBinding(ExactEvaluatorBinding binding);
 
@@ -40,7 +83,27 @@ public interface PushDatasetTestRunPort {
 
     Mono<Map<String, Object>> loadRunPlan(UUID projectId, UUID runId);
 
+    /** Requires an existing native owner and immutable proof that the previous control never dispatched. */
+    Mono<NativeControlRecovery> requireNativeControlRecovery(UUID projectId, UUID controlId);
+
+    record NativeControlRecovery(UUID previousRunId, UUID revisionId, String proofHash) { }
+
     Flux<TestRunItem> listRunItems(UUID projectId, UUID runId);
+
+    /**
+     * Exact persisted Golden evaluator lineage for one dataset item. The
+     * repository must return no value for a missing or non-Golden lineage and
+     * must fail closed when more than one persisted attempt matches.
+     */
+    Mono<GoldenEvaluatorTraceBinding> findGoldenEvaluatorTraceBinding(
+        UUID projectId,
+        UUID runId,
+        UUID itemId,
+        String evaluatorCode
+    );
+
+    /** Bind immutable test provenance before the operational draft can be queued. */
+    Mono<Void> bindOperationalDraft(UUID projectId, UUID runId, long expectedRevision, UUID operationalRunId);
 
     Mono<TestRun> attachOperationalRun(
         UUID projectId,
@@ -91,6 +154,16 @@ public interface PushDatasetTestRunPort {
         UUID datasetId,
         long expectedDatasetRevision,
         String contentSha256,
+        String actor,
+        Instant now
+    ) {
+    }
+
+    record CreateReadyManifestRevisionCommand(
+        UUID id,
+        UUID projectId,
+        UUID datasetId,
+        long expectedDatasetRevision,
         String actor,
         Instant now
     ) {
@@ -183,6 +256,20 @@ public interface PushDatasetTestRunPort {
         public OperationalItemResult {
             evaluators = evaluators == null ? List.of() : List.copyOf(evaluators);
         }
+    }
+
+    record GoldenEvaluatorTraceBinding(
+        UUID projectId,
+        UUID testRunId,
+        UUID itemId,
+        UUID operationalRunId,
+        UUID operationalRowId,
+        UUID rowEvaluationId,
+        UUID stageAttemptId,
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersionNumber
+    ) {
     }
 
     record CompletedItem(
