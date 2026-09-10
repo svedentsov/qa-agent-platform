@@ -1,0 +1,64 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Push evaluator clone", "version": "1.0.0" },
+  "paths": {
+    "/api/v1/push-evaluators/{sourceCode}/versions/{sourceVersionId}/clone": {
+      "post": {
+        "operationId": "cloneGlobalPushEvaluatorVersion",
+        "description": "Creates one new DRAFT identity and version 1 atomically from the exact saved source. Admin control-plane PUSH_QUALITY_PROMPT_EDIT is required. Runtime content and model are copied; production labels, activation, profile bindings and approvals are not inherited. An actor-scoped idempotency key replays the original provenance; a changed request returns 409.",
+        "parameters": [
+          { "name": "sourceCode", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" } },
+          { "name": "sourceVersionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 200 } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CloneRequest" } } } },
+        "responses": {
+          "201": { "description": "Created or idempotently replayed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CloneSource" } } } },
+          "400": { "description": "Invalid request, unknown field, same evaluator code or missing key" },
+          "403": { "description": "Global catalog mutation is not permitted" },
+          "404": { "description": "The exact source code/version pair does not exist" },
+          "409": { "description": "Target code exists or the idempotency key was reused with another request" },
+          "422": { "description": "The saved source cannot be compiled for a new identity under the current version contract" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/clone-source": {
+      "get": {
+        "operationId": "getPushEvaluatorCloneSource",
+        "description": "Returns immutable creation provenance after project-access and PROFILE_READ checks; source is null for a non-cloned evaluator.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "evaluatorCode", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Source provenance", "content": { "application/json": { "schema": { "type": "object", "required": ["source"], "properties": { "source": { "nullable": true, "allOf": [{ "$ref": "#/components/schemas/CloneSource" }] } } } } } },
+          "403": { "description": "Project or profile read is not permitted" },
+          "404": { "description": "Evaluator not found" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CloneRequest": {
+        "type": "object", "additionalProperties": false, "required": ["evaluatorCode", "label", "description"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,119}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "CloneSource": {
+        "type": "object", "required": ["evaluatorCode", "versionId", "sourceEvaluatorCode", "sourceVersionId", "sourceVersion", "sourceContentDigest", "sourcePromptDigest", "createdBy", "createdAt"],
+        "properties": {
+          "evaluatorCode": { "type": "string" }, "versionId": { "type": "string", "format": "uuid" },
+          "sourceEvaluatorCode": { "type": "string" }, "sourceVersionId": { "type": "string", "format": "uuid" },
+          "sourceVersion": { "type": "integer", "minimum": 1 },
+          "sourceContentDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "sourcePromptDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "createdBy": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
