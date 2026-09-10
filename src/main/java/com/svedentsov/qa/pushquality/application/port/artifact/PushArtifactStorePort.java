@@ -24,13 +24,37 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Owner-specific port for encrypted Push Quality artifacts.
+ * Project-scoped PostgreSQL storage for Push Quality payloads.
  *
  * <p>Shared artifact value objects remain in {@code PushEvaluationPorts}; this
  * vertical role is the only behavioral artifact-store boundary used by
  * application callers and adapters.</p>
  */
 public interface PushArtifactStorePort {
+
+    /** Versioned private intake envelope, distinct from the independent Golden corpus. */
+    Mono<StoredArtifact> storeGoldenExecutionCandidate(
+        UUID projectId,
+        UUID goldenDatasetId,
+        UUID candidateId,
+        byte[] envelope
+    );
+
+    Mono<byte[]> readGoldenExecutionCandidate(
+        UUID projectId,
+        UUID goldenDatasetId,
+        UUID candidateId,
+        String locator
+    );
+
+    /** Only for an unreferenced, caller-owned candidate artifact after confirmed rollback/deduplication.
+     * Never compensate an uncertain database commit by deleting its artifact. */
+    Mono<Void> deleteUnreferencedGoldenExecutionCandidate(
+        UUID projectId,
+        UUID goldenDatasetId,
+        UUID candidateId,
+        String locator
+    );
 
     Mono<StoredArtifact> storeSource(
         UUID projectId,
@@ -52,15 +76,18 @@ public interface PushArtifactStorePort {
 
     Mono<Void> deleteSource(UUID projectId, UUID runId);
 
-    default Mono<StoredArtifact> cloneSource(
+    /** Publish complete bytes once in PostgreSQL, or verify the exact existing value. */
+    Mono<StoredArtifact> storeExactSource(
+        UUID projectId,
+        UUID runId,
+        byte[] content
+    );
+
+    Mono<StoredArtifact> cloneSource(
         UUID projectId,
         UUID sourceRunId,
         UUID targetRunId
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Source artifact cloning is not supported"
-        ));
-    }
+    );
 
     Mono<StoredArtifact> storeNormalizedRow(
         UUID projectId,
@@ -119,7 +146,7 @@ public interface PushArtifactStorePort {
         ArtifactOrphanCutoff cutoff
     );
 
-    Mono<Boolean> deleteEmptyRunDirectories(
+    Mono<Boolean> isRunStorageEmpty(
         ArtifactRunCoordinate run,
         DatabaseCleanupConfirmation confirmation
     );
@@ -130,47 +157,90 @@ public interface PushArtifactStorePort {
         UUID rowId
     );
 
-    default Mono<NormalizedContent> readContentRevision(
+    Mono<NormalizedContent> readContentRevision(
         UUID projectId,
         UUID runId,
-        String encryptedArtifactLocator
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Content revision reads are not supported"
-        ));
-    }
+        String artifactLocator
+    );
 
-    default Mono<StoredArtifact> storeGoldenSource(
+    Mono<StoredArtifact> storeGoldenDatasetImport(
         UUID projectId,
-        UUID programId,
+        UUID goldenDatasetId,
+        UUID importId,
+        byte[] plaintext
+    );
+
+    Mono<byte[]> readGoldenDatasetImport(
+        UUID projectId,
+        UUID goldenDatasetId,
+        UUID importId,
+        String artifactLocator
+    );
+
+    /**
+     * Stores one bounded raw CSV body in the dedicated PostgreSQL import
+     * staging relation.  Implementations must never spool it to the filesystem.
+     */
+    Mono<StoredArtifact> storeDatasetImportStagingSource(
+        UUID projectId,
+        UUID datasetId,
+        UUID importJobId,
+        byte[] content,
+        Instant expiresAt
+    );
+
+    Mono<byte[]> readDatasetImportStagingSource(
+        UUID projectId,
+        UUID datasetId,
+        UUID importJobId
+    );
+
+    /** Stores the bounded, protected, payload-free validation report in PostgreSQL. */
+    Mono<StoredArtifact> storeDatasetImportFailureReport(
+        UUID projectId,
+        UUID datasetId,
+        UUID importJobId,
+        byte[] content,
+        Instant expiresAt
+    );
+
+    Mono<byte[]> readDatasetImportFailureReport(
+        UUID projectId,
+        UUID datasetId,
+        UUID importJobId
+    );
+
+    /**
+     * Stores one completed bounded dataset export in PostgreSQL only.  The
+     * corresponding durable job controls authorization and retention.
+     */
+    Mono<StoredArtifact> storeDatasetExportArtifact(
+        UUID projectId,
+        UUID datasetId,
+        UUID exportJobId,
+        byte[] content,
+        Instant expiresAt
+    );
+
+    Mono<byte[]> readDatasetExportArtifact(
+        UUID projectId,
+        UUID datasetId,
+        UUID exportJobId
+    );
+
+    Mono<StoredArtifact> storeGoldenDatasetSource(
+        UUID projectId,
+        UUID goldenDatasetId,
         UUID sourceItemId,
         NormalizedContent content
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Golden source storage is not supported"
-        ));
-    }
+    );
 
-    default Mono<NormalizedContent> readGoldenSource(
+    Mono<NormalizedContent> readGoldenDatasetSource(
         UUID projectId,
-        UUID programId,
+        UUID goldenDatasetId,
         UUID sourceItemId,
-        String encryptedArtifactLocator
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Golden source reads are not supported"
-        ));
-    }
-
-    default Mono<Void> deleteGoldenSource(
-        UUID projectId,
-        UUID programId,
-        UUID sourceItemId
-    ) {
-        return Mono.error(new UnsupportedOperationException(
-            "Golden source cleanup is not supported"
-        ));
-    }
+        String artifactLocator
+    );
 
     Mono<StoredArtifact> writeExport(
         UUID projectId,
