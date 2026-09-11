@@ -174,14 +174,14 @@ final class TestDataSafetyPolicy {
             || value.storedAt().isBefore(validation.validatedAt())) {
             throw failure(TestDataFailureCode.STORAGE_MISMATCH, "Квитанция хранения не совпадает с набором или сроком");
         }
-        if (value.encryptionStatus() == CheckStatus.UNKNOWN
+        if (value.integrityStatus() == CheckStatus.UNKNOWN
             || value.accessPolicyStatus() == CheckStatus.UNKNOWN
-            || value.encryptionStatus() == CheckStatus.NOT_EVALUATED
+            || value.integrityStatus() == CheckStatus.NOT_EVALUATED
             || value.accessPolicyStatus() == CheckStatus.NOT_EVALUATED) {
-            throw failure(TestDataFailureCode.STORAGE_UNKNOWN, "Шифрование или доступ к хранилищу не подтверждены");
+            throw failure(TestDataFailureCode.STORAGE_UNKNOWN, "Целостность или доступ к хранилищу не подтверждены");
         }
-        if (!value.encryptionStatus().passed() || !value.accessPolicyStatus().passed()) {
-            throw failure(TestDataFailureCode.STORAGE_MISMATCH, "Хранилище не прошло проверку шифрования или доступа");
+        if (!value.integrityStatus().passed() || !value.accessPolicyStatus().passed()) {
+            throw failure(TestDataFailureCode.STORAGE_MISMATCH, "Хранилище не прошло проверку целостности или доступа");
         }
     }
 

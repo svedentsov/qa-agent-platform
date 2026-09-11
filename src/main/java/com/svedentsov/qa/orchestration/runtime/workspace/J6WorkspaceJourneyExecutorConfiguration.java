@@ -294,7 +294,7 @@ final class J6ProvisionExecutor extends AbstractJ6Executor {
     private final TestDataJourneyService service;
 
     J6ProvisionExecutor(J6WorkspaceArtifactSupport support, TestDataJourneyService service) {
-        super(support, TEST_DATA_PROVISION, "j6-postgres-encrypted-provision-v1");
+        super(support, TEST_DATA_PROVISION, "j6-postgres-provision-v2");
         this.service = Objects.requireNonNull(service, "service");
     }
 
@@ -317,7 +317,7 @@ final class J6ProvisionExecutor extends AbstractJ6Executor {
                                     parent.plan(), Optional.empty(), support.requester(command),
                                     "j6-provision-" + command.runId(), requestedAt);
                             return service.provision(provision).map(created -> result(command,
-                                    "Синтетические данные созданы, отдельно проверены и сохранены в PostgreSQL в зашифрованном виде.",
+                                    "Синтетические данные созданы, отдельно проверены и сохранены в PostgreSQL без шифрования.",
                                     support.artifacts("j6.provision-receipt", new J6ProvisionArtifact(
                                             "j6-provision-receipt-v1", parent, created))));
                         }));
@@ -392,7 +392,7 @@ final class J6CleanupExecutor extends AbstractJ6Executor {
                 parent.provision().storage().retentionJobId(), support.requester(command),
                 "j6-cleanup-" + command.runId(), requestedAt);
         return service.cleanup(cleanup).map(cleaned -> result(command,
-                "Зашифрованные строки, привязки и разрешения удалены; отсутствие остатков проверено.",
+                "Строки, привязки и разрешения удалены; отсутствие остатков проверено.",
                 support.artifacts("j6.cleanup-receipt", new J6CleanupArtifact(
                         "j6-cleanup-receipt-v1", parent, cleaned))));
     }

@@ -51,7 +51,6 @@ class SecurityDefinerPrivilegePostgresTest {
             "public.complete_workspace_defect_journey_command(uuid,uuid,character)",
             "public.append_workspace_regression_ci_receipt(uuid,uuid,uuid,character varying,character varying,character varying,character varying,character varying,integer,character,character,character varying,character varying,character,character,character,character,character,character,character varying,integer,character,character varying,timestamp with time zone,timestamp with time zone,timestamp with time zone,character,character,text)",
             "public.create_local_j3_platform_defect(uuid,character varying,character,uuid,character varying,uuid,uuid,character,character varying,character,character,character,character varying,character varying,text,text,timestamp with time zone)",
-            "public.append_j4_local_browser_receipt(character varying,uuid,uuid,uuid,uuid,uuid,character varying,character,text,character,text,character,timestamp with time zone)",
             "public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)",
             "public.prepare_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,uuid,uuid,character varying,text,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)",
             "public.confirm_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,timestamp with time zone)",
@@ -64,7 +63,9 @@ class SecurityDefinerPrivilegePostgresTest {
             "public.promote_push_evaluation_batch(uuid)",
             RATE_CARD_ROTATION_SIGNATURE,
             "public.reserve_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[])",
-            "public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)"
+            "public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)",
+            "public.lock_native_golden_review_packet_v836(uuid,uuid,uuid,text,uuid,bigint,uuid)",
+            "public.validate_golden_source_intent_observation_v870()"
     );
 
     private static final List<String> RETENTION_ALLOWLIST = List.of(
@@ -163,7 +164,7 @@ class SecurityDefinerPrivilegePostgresTest {
             assertThat(text(statement, """
                     SELECT version FROM flyway_schema_history
                      WHERE success ORDER BY installed_rank DESC LIMIT 1
-                    """)).isEqualTo("754");
+                    """)).isEqualTo("879");
         }
     }
 
@@ -171,10 +172,10 @@ class SecurityDefinerPrivilegePostgresTest {
     void cleanHistoryHasExactEffectiveSecurityDefinerAllowlists() throws SQLException {
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
-            assertThat(existingSignatures(statement, RUNTIME_ALLOWLIST)).isEqualTo(18);
+            assertThat(existingSignatures(statement, RUNTIME_ALLOWLIST)).isEqualTo(19);
             assertThat(existingSignatures(statement, RETENTION_ALLOWLIST)).isEqualTo(2);
 
-            assertThat(executableSecurityDefiners(statement, "qa_runtime")).isEqualTo(18);
+            assertThat(executableSecurityDefiners(statement, "qa_runtime")).isEqualTo(19);
             assertThat(executableSecurityDefiners(statement, "qa_audit_retention_operator"))
                     .isEqualTo(2);
             assertThat(executableSecurityDefiners(statement, "qa_audit_query")).isZero();

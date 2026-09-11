@@ -155,11 +155,11 @@ class TestDataSafetyPolicyBoundaryTest {
             value -> when(value.storageClass()).thenReturn(StorageClass.QUARANTINE),
             value -> when(value.retentionExpiresAt()).thenReturn(plan.envelope().retentionExpiresAt().minusSeconds(1)),
             value -> when(value.storedAt()).thenReturn(validation.validatedAt().minusNanos(1)),
-            value -> when(value.encryptionStatus()).thenReturn(CheckStatus.UNKNOWN),
+            value -> when(value.integrityStatus()).thenReturn(CheckStatus.UNKNOWN),
             value -> when(value.accessPolicyStatus()).thenReturn(CheckStatus.UNKNOWN),
-            value -> when(value.encryptionStatus()).thenReturn(CheckStatus.NOT_EVALUATED),
+            value -> when(value.integrityStatus()).thenReturn(CheckStatus.NOT_EVALUATED),
             value -> when(value.accessPolicyStatus()).thenReturn(CheckStatus.NOT_EVALUATED),
-            value -> when(value.encryptionStatus()).thenReturn(CheckStatus.FAILED),
+            value -> when(value.integrityStatus()).thenReturn(CheckStatus.FAILED),
             value -> when(value.accessPolicyStatus()).thenReturn(CheckStatus.FAILED)
         )) {
             StorageClaim changed = view(base, StorageClaim.class);

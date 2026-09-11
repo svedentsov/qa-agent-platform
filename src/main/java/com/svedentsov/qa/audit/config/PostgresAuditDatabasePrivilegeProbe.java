@@ -8,7 +8,7 @@ import reactor.core.publisher.Mono;
 @Component
 public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabasePrivilegeProbe {
 
-    static final String VALIDATION_SQL = """
+    public static final String VALIDATION_SQL = """
             WITH protected_roles(role_name) AS (
                 VALUES
                     ('qa_runtime'),
@@ -22,7 +22,6 @@ public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabaseP
                     ('qa_runtime', 'public.complete_workspace_defect_journey_command(uuid,uuid,character)'),
                     ('qa_runtime', 'public.append_workspace_regression_ci_receipt(uuid,uuid,uuid,character varying,character varying,character varying,character varying,character varying,integer,character,character,character varying,character varying,character,character,character,character,character,character,character varying,integer,character,character varying,timestamp with time zone,timestamp with time zone,timestamp with time zone,character,character,text)'),
                     ('qa_runtime', 'public.create_local_j3_platform_defect(uuid,character varying,character,uuid,character varying,uuid,uuid,character,character varying,character,character,character,character varying,character varying,text,text,timestamp with time zone)'),
-                    ('qa_runtime', 'public.append_j4_local_browser_receipt(character varying,uuid,uuid,uuid,uuid,uuid,character varying,character,text,character,text,character,timestamp with time zone)'),
                     ('qa_runtime', 'public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)'),
                     ('qa_runtime', 'public.prepare_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,uuid,uuid,character varying,text,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)'),
                     ('qa_runtime', 'public.confirm_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,timestamp with time zone)'),
@@ -36,6 +35,8 @@ public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabaseP
                     ('qa_runtime', 'public.rotate_push_evaluator_quality_rate_card(uuid,character varying,character varying,character,numeric,numeric,numeric,numeric,timestamp with time zone,character,character varying,timestamp with time zone)'),
                     ('qa_runtime', 'public.reserve_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[])'),
                     ('qa_runtime', 'public.record_push_evaluator_quality_shared_call_v753(uuid,uuid,uuid,uuid,text[],character)'),
+                    ('qa_runtime', 'public.lock_native_golden_review_packet_v836(uuid,uuid,uuid,text,uuid,bigint,uuid)'),
+                    ('qa_runtime', 'public.validate_golden_source_intent_observation_v870()'),
                     ('qa_audit_retention_operator', 'public.audit_retention_prepare_manifest(text,integer,text,interval)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_apply_manifest(uuid,text,integer,text)')
             ),

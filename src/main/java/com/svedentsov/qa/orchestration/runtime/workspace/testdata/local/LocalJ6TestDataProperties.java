@@ -8,15 +8,11 @@ import java.util.Objects;
 /**
  * Настройки явно включаемого локального контура J6.
  *
- * <p>Ключ не имеет значения по умолчанию: при включённом контуре он должен
- * поступить из секрета процесса, а не из файла настроек или базы данных.</p>
+ * <p>Содержимое хранится только в PostgreSQL, без прикладного шифрования и ключей.</p>
  */
 @ConfigurationProperties("qa.orchestration.j6.local")
 public record LocalJ6TestDataProperties(
         boolean enabled,
-        String encryptionKey,
-        Integer encryptionKeyVersion,
-        String encryptionKeyId,
         Integer maximumRows,
         Duration maximumRetention,
         Duration policyValidity,
@@ -27,13 +23,6 @@ public record LocalJ6TestDataProperties(
         if (!enabled) {
             throw new IllegalArgumentException("J6_LOCAL_CONFIGURATION_MUST_BE_EXPLICITLY_ENABLED");
         }
-        encryptionKey = requiredSecret(encryptionKey);
-        encryptionKeyVersion = encryptionKeyVersion == null ? 1 : encryptionKeyVersion;
-        if (encryptionKeyVersion < 1) {
-            throw new IllegalArgumentException("J6_LOCAL_ENCRYPTION_KEY_VERSION_INVALID");
-        }
-        encryptionKeyId = token(encryptionKeyId == null
-                ? "j6-local-v1" : encryptionKeyId, "encryptionKeyId", 160);
         maximumRows = maximumRows == null ? 10_000 : maximumRows;
         if (maximumRows < 1 || maximumRows > 10_000) {
             throw new IllegalArgumentException("J6_LOCAL_MAXIMUM_ROWS_INVALID");
@@ -51,18 +40,6 @@ public record LocalJ6TestDataProperties(
 
     public long maximumRetentionSeconds() {
         return maximumRetention.getSeconds();
-    }
-
-    private static String requiredSecret(String value) {
-        String result = Objects.requireNonNull(value,
-                "qa.orchestration.j6.local.encryption-key").strip();
-        if (result.length() < 32 || result.length() > 512
-                || result.equalsIgnoreCase("change-me")
-                || result.equalsIgnoreCase("password")
-                || result.chars().anyMatch(Character::isWhitespace)) {
-            throw new IllegalArgumentException("J6_LOCAL_ENCRYPTION_KEY_INVALID");
-        }
-        return result;
     }
 
     private static Duration bounded(

@@ -30,7 +30,7 @@ public final class J6TestDataContextService {
     private static final long SAFE_FALLBACK_RETENTION_SECONDS = 7 * 24 * 3_600L;
     private static final String ENVIRONMENT_CLASS = "LOCAL_SYNTHETIC_ISOLATED";
     private static final String STORAGE_DESCRIPTION =
-            "Синтетические строки шифруются внешним ключом, выдаются только выбранному тесту и удаляются с проверкой остатков.";
+            "Синтетические строки хранятся в PostgreSQL без шифрования, выдаются только выбранному тесту и удаляются с проверкой остатков.";
 
     private final J6TestDataContextRepository repository;
     private final SecurityContextAccessor securityContext;
@@ -62,26 +62,23 @@ public final class J6TestDataContextService {
         if (configured == null || control == null) {
             return Mono.just(unavailablePolicy(exactScope.workspaceId(), configured,
                     "Для локального J6 задайте SPRING_PROFILES_ACTIVE=local, "
-                            + "QA_ORCHESTRATION_J6_LOCAL_ENABLED=true и секрет "
-                            + "QA_ORCHESTRATION_J6_LOCAL_ENCRYPTION_KEY."));
+                            + "QA_ORCHESTRATION_J6_LOCAL_ENABLED=true."));
         }
         return database.sql("""
                         SELECT EXISTS (
-                            SELECT 1 FROM agent_j6_local_encryption_keys
-                            WHERE key_version = :keyVersion AND key_id = :keyId AND active
-                        ) AND EXISTS (
-                            SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto'
+                            SELECT 1 FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'agent_j6_local_datasets'
+                              AND column_name = 'payload_utf8' AND data_type = 'bytea'
                         ) AS ready
                         """)
-                .bind("keyVersion", configured.encryptionKeyVersion())
-                .bind("keyId", configured.encryptionKeyId())
                 .map((row, metadata) -> Boolean.TRUE.equals(row.get("ready", Boolean.class)))
                 .one()
                 .defaultIfEmpty(false)
                 .map(ready -> ready
                         ? availablePolicy(exactScope.workspaceId(), configured)
                         : unavailablePolicy(exactScope.workspaceId(), configured,
-                        "Версия внешнего ключа J6 не зарегистрирована в базе или недоступно шифрование."))
+                        "Хранилище J6 в PostgreSQL не подготовлено."))
                 .onErrorReturn(unavailablePolicy(exactScope.workspaceId(), configured,
                         "Хранилище J6 не прошло проверку готовности."));
     }

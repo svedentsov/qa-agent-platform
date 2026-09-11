@@ -52,7 +52,7 @@ class AuditDefaultConfigurationContractTest {
                 .contains("target: spring.r2dbc.password")
                 .contains("target: spring.flyway.password")
                 .contains("target: app.integrations.neo4j.password")
-                .contains("APP_AUDIT_EXPORT_ARTIFACT_ROOT=/app/audit-exports")
+                .doesNotContain("APP_AUDIT_EXPORT_ARTIFACT_ROOT", "APP_AUDIT_EXPORT_ENCRYPTION_KEY")
                 .contains("SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-production}")
                 .contains("APP_SECURITY_IAM_AUDIT_ACCESS_OWNER=${APP_SECURITY_IAM_AUDIT_ACCESS_OWNER:-}")
                 .contains("APP_SECURITY_IAM_AUDIT_PII_OWNER=${APP_SECURITY_IAM_AUDIT_PII_OWNER:-}")

@@ -88,7 +88,7 @@ public final class TestDataContracts {
 
     public enum StorageClass {
         EPHEMERAL_TEST,
-        ENCRYPTED_TEST,
+        DATABASE_TEST,
         QUARANTINE,
         UNKNOWN
     }
@@ -654,7 +654,7 @@ public final class TestDataContracts {
         String contentHash,
         StorageClass storageClass,
         String storageHandleHash,
-        CheckStatus encryptionStatus,
+        CheckStatus integrityStatus,
         CheckStatus accessPolicyStatus,
         String retentionJobId,
         Instant retentionExpiresAt,
@@ -667,7 +667,7 @@ public final class TestDataContracts {
             contentHash = sha256(contentHash, "contentHash");
             storageClass = Objects.requireNonNull(storageClass, "storageClass");
             storageHandleHash = sha256(storageHandleHash, "storageHandleHash");
-            encryptionStatus = Objects.requireNonNull(encryptionStatus, "encryptionStatus");
+            integrityStatus = Objects.requireNonNull(integrityStatus, "integrityStatus");
             accessPolicyStatus = Objects.requireNonNull(accessPolicyStatus, "accessPolicyStatus");
             retentionJobId = token(retentionJobId, "retentionJobId");
             retentionExpiresAt = instant(retentionExpiresAt, "retentionExpiresAt");

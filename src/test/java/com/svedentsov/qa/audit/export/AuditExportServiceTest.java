@@ -156,9 +156,8 @@ class AuditExportServiceTest {
         AuditExportArtifactStore artifacts = mock(AuditExportArtifactStore.class);
         AuditExportAuditTrail trail = mock(AuditExportAuditTrail.class);
         AuditExportMetrics metrics = mock(AuditExportMetrics.class);
-        byte[] key = enabled ? new byte[32] : new byte[0];
         AuditExportProperties properties = new AuditExportProperties(
-                enabled, Path.of("build/test-audit-export"), key, 100, 100_000, 100,
+                enabled, 100, 100_000, 100,
                 Duration.ofMinutes(15), Duration.ofMinutes(2)
         );
         SecureRandom random = new SecureRandom() {

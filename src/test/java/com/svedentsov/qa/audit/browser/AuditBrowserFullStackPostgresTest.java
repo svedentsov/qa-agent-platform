@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
-import com.microsoft.playwright.Download;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
@@ -49,7 +48,7 @@ import com.svedentsov.qa.audit.export.AuditExportRowSource;
 import com.svedentsov.qa.audit.export.AuditExportSerializer;
 import com.svedentsov.qa.audit.export.AuditExportService;
 import com.svedentsov.qa.audit.export.AuditExportUnitOfWork;
-import com.svedentsov.qa.audit.export.EncryptedFilesystemAuditExportArtifactStore;
+import com.svedentsov.qa.audit.export.PostgresAuditExportArtifactStore;
 import com.svedentsov.qa.audit.export.PostgresAuditExportJobRepository;
 import com.svedentsov.qa.audit.infrastructure.AuditOutboxRepository;
 import com.svedentsov.qa.audit.infrastructure.PostgresAuditEventStore;
@@ -115,16 +114,12 @@ import reactor.core.publisher.Mono;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -184,11 +179,6 @@ class AuditBrowserFullStackPostgresTest {
     private static final AtomicBoolean AUTHENTICATION_IS_RECENT = new AtomicBoolean(false);
     private static final AtomicReference<ExclusiveLocalhost8080TestLease> SERVER_LEASE =
             new AtomicReference<>();
-    private static final Path BUILD_ROOT = Path.of("build").toAbsolutePath().normalize();
-    private static final Path EXPORT_ROOT = BUILD_ROOT
-            .resolve("test-runtime-artifacts/audit-browser-export-" + UUID.randomUUID())
-            .normalize();
-    private static final String EXPORT_KEY = Base64.getEncoder().encodeToString(new byte[32]);
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("qa_agent_platform_audit_browser")
             .withUsername("qa")
@@ -225,34 +215,21 @@ class AuditBrowserFullStackPostgresTest {
     }
 
     @BeforeEach
-    void requireStaleLoginAndEmptyArtifactDirectory() throws Exception {
+    void requireStaleLoginAndExactTarget() {
         AUTHENTICATION_IS_RECENT.set(false);
-        Files.createDirectories(EXPORT_ROOT);
         assertThat(port).isEqualTo(8080);
         assertThat(environment.getProperty("server.address")).isEqualTo("localhost");
         assertThat(TARGET_BASE_URL).isEqualTo("http://localhost:8080");
     }
 
     @AfterAll
-    static void stopPostgresAndRemoveEncryptedArtifacts() throws Exception {
+    static void stopPostgres() {
         POSTGRES.stop();
-        assertThat(EXPORT_ROOT.startsWith(BUILD_ROOT)).isTrue();
-        if (Files.exists(EXPORT_ROOT)) {
-            try (var paths = Files.walk(EXPORT_ROOT)) {
-                paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (Exception exception) {
-                        throw new IllegalStateException("Unable to remove Audit browser test artifact", exception);
-                    }
-                });
-            }
-        }
     }
 
     @Test
     @Timeout(value = 4, unit = TimeUnit.MINUTES)
-    void realBrowserCoversLoginRestrictedRevealAndEncryptedExportWithoutForbiddenCorpus(
+    void realBrowserCoversLoginRestrictedRevealAndDatabaseExportWithoutForbiddenCorpus(
             CapturedOutput capturedOutput
     ) throws Exception {
         String forbiddenCorpus = "FORBIDDEN_BROWSER_SECRET_" + UUID.randomUUID();
@@ -270,7 +247,7 @@ class AuditBrowserFullStackPostgresTest {
                      .setTimeout(60_000));
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setBaseURL(baseUrl)
-                     .setAcceptDownloads(true)
+                     .setAcceptDownloads(false)
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK))) {
             context.setDefaultTimeout(30_000);
             context.setDefaultNavigationTimeout(60_000);
@@ -366,10 +343,14 @@ class AuditBrowserFullStackPostgresTest {
             Locator downloadReauthentication = page.locator("[role=dialog]:has(input[type=password])");
             downloadReauthentication.waitFor();
             downloadReauthentication.locator("input[type=password]").fill(PASSWORD);
-            Download download = page.waitForDownload(
+            // Exercise the real UI request, but keep its response in RAM. Native
+            // browser downloads are disabled so the harness never writes payload files.
+            Response downloadResponse = page.waitForResponse(
+                    response -> requestIs(response, "GET", "/api/v1/audit/exports/" + exportJobId + "/download"),
                     () -> downloadReauthentication.locator("button[type=submit]").click()
             );
-            String exportedCsv = Files.readString(download.path(), StandardCharsets.UTF_8);
+            assertThat(downloadResponse.status()).isEqualTo(200);
+            String exportedCsv = new String(downloadResponse.body(), StandardCharsets.UTF_8);
             assertThat(exportedCsv)
                     .contains(seed.event().eventId().toString(), "auth.login.failed")
                     .doesNotContain(forbiddenCorpus);
@@ -717,8 +698,7 @@ class AuditBrowserFullStackPostgresTest {
                         "app.audit.query.database.url=" + queryR2dbcUrl(),
                         "app.audit.query.database.username=qa_audit_query",
                         "app.audit.query.database.password=" + QUERY_PASSWORD,
-                        "app.audit.export.artifact-root=" + EXPORT_ROOT.toString().replace('\\', '/'),
-                        "app.audit.export.encryption-key=" + EXPORT_KEY
+                        "app.audit.export.enabled=true"
                 );
             } catch (RuntimeException | Error exception) {
                 releaseServerLease();
@@ -778,6 +758,16 @@ class AuditBrowserFullStackPostgresTest {
             flyway.baseline();
             flyway.migrate();
             flyway.validate();
+            try (Connection connection = POSTGRES.createConnection("");
+                 Statement statement = connection.createStatement();
+                 var migration = AuditBrowserFullStackPostgresTest.class.getResourceAsStream(
+                     "/db/migration/V827__Store_system_audit_exports_in_postgresql.sql")) {
+                connection.setAutoCommit(false);
+                statement.execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
+                connection.commit();
+            } catch (Exception exception) {
+                throw new IllegalStateException("Unable to prepare Audit database artifact storage", exception);
+            }
         }
     }
 
@@ -848,7 +838,7 @@ class AuditBrowserFullStackPostgresTest {
             AuditExportProperties.class,
             PostgresAuditExportJobRepository.class,
             AuditExportRowSource.class,
-            EncryptedFilesystemAuditExportArtifactStore.class,
+            PostgresAuditExportArtifactStore.class,
             AuditExportAuditTrail.class,
             AuditExportMetrics.class,
             AuditExportUnitOfWork.class,

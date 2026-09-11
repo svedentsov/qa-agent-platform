@@ -92,14 +92,14 @@ final class TestDataJourneyFixture {
                 DataSourceClass.PRODUCTION_REAL),
             List.of(DataSensitivity.PUBLIC, DataSensitivity.INTERNAL, DataSensitivity.CONFIDENTIAL,
                 DataSensitivity.PERSONAL, DataSensitivity.SPECIAL_CATEGORY, DataSensitivity.SECRET),
-            List.of(StorageClass.EPHEMERAL_TEST, StorageClass.ENCRYPTED_TEST, StorageClass.QUARANTINE),
+            List.of(StorageClass.EPHEMERAL_TEST, StorageClass.DATABASE_TEST, StorageClass.QUARANTINE),
             10_000, 86_400, 0.80, true, false, true, maskingHash,
             BASE.minusSeconds(60), BASE.plusSeconds(86_400), hash("policy-receipt"));
         return new PreparePlanCommand(
             planId, UUID.randomUUID(), UUID.randomUUID(), commandScope, "Данные для проверки оплаты",
             strategy, sourceClass, sensitivity,
             sourceClass.realData() ? hash("source-snapshot") : ZERO_SHA256,
-            hash("schema"), hash("constraints"), 100, "seed-416", StorageClass.ENCRYPTED_TEST,
+            hash("schema"), hash("constraints"), 100, "seed-416", StorageClass.DATABASE_TEST,
             MutationMode.READ_ONLY, 3_600, policy, REQUESTER, idempotencyKey, BASE);
     }
 

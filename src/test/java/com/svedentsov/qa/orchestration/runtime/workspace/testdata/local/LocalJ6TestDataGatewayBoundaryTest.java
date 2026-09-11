@@ -49,7 +49,7 @@ class LocalJ6TestDataGatewayBoundaryTest {
                 mock(ReactiveTransactionManager.class),
                 mapper,
                 new LocalJ6TestDataProperties(
-                        true, "test-only-external-j6-key-0123456789", 1, "j6-local-v1", 10_000,
+                        true, 10_000,
                         Duration.ofDays(7), Duration.ofHours(6), "j6-local-isolated", "Local J6 store")
         );
     }
@@ -202,7 +202,7 @@ class LocalJ6TestDataGatewayBoundaryTest {
                 CheckStatus.PASSED, CheckStatus.PASSED, CheckStatus.PASSED, 0, 0, 1, 1.0,
                 "validator", HASH, NOW.plusSeconds(1), HASH);
         StorageClaim storage = new StorageClaim(
-                dataset, HASH, HASH, StorageClass.ENCRYPTED_TEST, HASH, CheckStatus.PASSED, CheckStatus.PASSED,
+                dataset, HASH, HASH, StorageClass.DATABASE_TEST, HASH, CheckStatus.PASSED, CheckStatus.PASSED,
                 "retention-job", NOW.plusSeconds(3600), NOW.plusSeconds(2), HASH);
         BindingClaim binding = new BindingClaim(
                 UUID.randomUUID(), dataset, HASH, HASH, 1, CheckStatus.PASSED, "binder", NOW.plusSeconds(3), HASH);
@@ -254,7 +254,7 @@ class LocalJ6TestDataGatewayBoundaryTest {
     @Test
     void constructorAndRequiredTextRejectMissingDependenciesBlankAndOversizedValues() {
         LocalJ6TestDataProperties properties = new LocalJ6TestDataProperties(
-                true, "test-only-external-j6-key-0123456789", null, null, null,
+                true, null,
                 null, null, null, null);
         assertThat(properties.maximumRows()).isEqualTo(10_000);
         assertThatThrownBy(() -> new PostgresLocalJ6TestDataGateway(
@@ -325,7 +325,7 @@ class LocalJ6TestDataGatewayBoundaryTest {
         return new DataSchemaContext(
                 DATA_SCHEMA_VERSION, "boundary-schema", 1, HASH, HASH, "0".repeat(64), fields,
                 "Boundary coverage", TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-                DataSensitivity.PERSONAL, 2, "seed-boundary", StorageClass.ENCRYPTED_TEST,
+                DataSensitivity.PERSONAL, 2, "seed-boundary", StorageClass.DATABASE_TEST,
                 MutationMode.CREATE_ISOLATED, 3600,
                 List.of(new BindingSpec("TC-1", "j6-local-isolated", "dataset", HASH)), NOW);
     }
@@ -345,13 +345,13 @@ class LocalJ6TestDataGatewayBoundaryTest {
         when(schema.mutationMode()).thenReturn(MutationMode.CREATE_ISOLATED);
         when(schema.requestedRows()).thenReturn(100L);
         when(schema.sensitivity()).thenReturn(DataSensitivity.PERSONAL);
-        when(schema.storageClass()).thenReturn(StorageClass.ENCRYPTED_TEST);
+        when(schema.storageClass()).thenReturn(StorageClass.DATABASE_TEST);
         when(schema.retentionSeconds()).thenReturn(3_600L);
         PrivacyPolicyClaim policy = mock(PrivacyPolicyClaim.class);
         when(policy.allowedStrategies()).thenReturn(List.of(TestDataStrategy.SYNTHETIC));
         when(policy.allowedSources()).thenReturn(List.of(DataSourceClass.NONE, DataSourceClass.GENERATED));
         when(policy.allowedSensitivities()).thenReturn(List.of(DataSensitivity.PERSONAL));
-        when(policy.allowedStorageClasses()).thenReturn(List.of(StorageClass.ENCRYPTED_TEST));
+        when(policy.allowedStorageClasses()).thenReturn(List.of(StorageClass.DATABASE_TEST));
         when(policy.maxRows()).thenReturn(10_000L);
         when(policy.maxRetentionSeconds()).thenReturn(86_400L);
         when(policy.validFrom()).thenReturn(NOW.minusSeconds(1));

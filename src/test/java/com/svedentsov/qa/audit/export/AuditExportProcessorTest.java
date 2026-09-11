@@ -88,7 +88,7 @@ class AuditExportProcessorTest {
     }
 
     private static AuditExportProperties properties() {
-        return new AuditExportProperties(true, Path.of("build/export-processor"), new byte[32],
+        return new AuditExportProperties(true,
                 100, 100_000, 100, Duration.ofMinutes(15), Duration.ofMinutes(2));
     }
 

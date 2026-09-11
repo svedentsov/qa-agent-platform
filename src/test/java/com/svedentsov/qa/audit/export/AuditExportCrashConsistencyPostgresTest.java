@@ -114,7 +114,7 @@ class AuditExportCrashConsistencyPostgresTest {
         );
         failingTrail = new AuditExportAuditTrail(failingWriter, contexts);
         properties = new AuditExportProperties(
-                true, Path.of("build/audit-export-consistency"), new byte[32],
+                true,
                 100, 100_000, 100, Duration.ofMinutes(15), Duration.ofMinutes(2)
         );
     }

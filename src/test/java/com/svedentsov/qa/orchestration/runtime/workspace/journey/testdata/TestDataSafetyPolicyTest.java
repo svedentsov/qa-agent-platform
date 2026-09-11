@@ -18,7 +18,7 @@ class TestDataSafetyPolicyTest {
     @Test
     void approvalRequirementFailsClosedForRealMaskedSubsetAndMutationPlans() {
         PreparePlanCommand synthetic = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
 
         assertThat(safety.requiresApproval(synthetic)).isFalse();
         assertThat(safety.requiresApproval(withSource(synthetic, DataSourceClass.NON_PRODUCTION_REAL))).isTrue();
@@ -34,9 +34,9 @@ class TestDataSafetyPolicyTest {
     @Test
     void acceptsAllowedSyntheticMaskedAndSubsetPlans() {
         PreparePlanCommand synthetic = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand masked = command(TestDataStrategy.MASKED, DataSourceClass.NON_PRODUCTION_REAL,
-            DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand subset = command(TestDataStrategy.SUBSET, DataSourceClass.NON_PRODUCTION_REAL,
             DataSensitivity.INTERNAL, StorageClass.EPHEMERAL_TEST, MutationMode.READ_ONLY);
 
@@ -48,7 +48,7 @@ class TestDataSafetyPolicyTest {
     @Test
     void rejectsUnknownRejectedAndOutOfWindowPrivacyPolicyProofs() {
         PreparePlanCommand command = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         ReceiptVerification verified = verifiedFor(command);
 
         assertFailure(() -> safety.requireAllowed(command, withVerdict(verified, VerificationVerdict.UNKNOWN)),
@@ -66,7 +66,7 @@ class TestDataSafetyPolicyTest {
     @Test
     void rejectsEveryPolicyDimensionAndBoundIndependently() {
         PreparePlanCommand base = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         ReceiptVerification verified = verifiedFor(base);
 
         assertForbidden(withPolicy(base, withAllowedStrategies(base.policyClaim(), List.of(TestDataStrategy.MASKED))), verified);
@@ -82,7 +82,7 @@ class TestDataSafetyPolicyTest {
     @Test
     void rejectsUnknownClassificationEvenWhenPolicyListsIt() {
         PreparePlanCommand base = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PrivacyPolicyClaim broad = new PrivacyPolicyClaim(
             base.policyClaim().policyId(), base.policyClaim().policyVersion(), base.policyClaim().policyHash(),
             List.of(TestDataStrategy.values()), List.of(DataSourceClass.values()),
@@ -101,18 +101,18 @@ class TestDataSafetyPolicyTest {
     @Test
     void rejectsForbiddenProductionReadAndSourceMutation() {
         PreparePlanCommand production = command(TestDataStrategy.MASKED, DataSourceClass.PRODUCTION_REAL,
-            DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand mutation = command(TestDataStrategy.MASKED, DataSourceClass.NON_PRODUCTION_REAL,
-            DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST, MutationMode.UPDATE_SOURCE);
+            DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST, MutationMode.UPDATE_SOURCE);
         production = withPolicy(production,
             policy(production.policyClaim(), false, false, true, production.policyClaim().maskingPolicyHash()));
         mutation = withPolicy(mutation,
             policy(mutation.policyClaim(), true, false, true, mutation.policyClaim().maskingPolicyHash()));
         ReceiptVerification productionProof = verifiedFor(command(TestDataStrategy.MASKED,
-            DataSourceClass.PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST,
+            DataSourceClass.PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST,
             MutationMode.READ_ONLY));
         ReceiptVerification mutationProof = verifiedFor(command(TestDataStrategy.MASKED,
-            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST,
+            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST,
             MutationMode.READ_ONLY));
 
         PreparePlanCommand finalProduction = production;
@@ -124,36 +124,36 @@ class TestDataSafetyPolicyTest {
     @Test
     void enforcesStrategySpecificSourceAndMaskingRules() {
         PreparePlanCommand syntheticReal = command(TestDataStrategy.SYNTHETIC, DataSourceClass.NON_PRODUCTION_REAL,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand syntheticMutation = command(TestDataStrategy.SYNTHETIC, DataSourceClass.GENERATED,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.UPDATE_SOURCE);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.UPDATE_SOURCE);
         syntheticMutation = withPolicy(syntheticMutation,
             policy(syntheticMutation.policyClaim(), true, true, true, syntheticMutation.policyClaim().maskingPolicyHash()));
         PreparePlanCommand maskedGenerated = command(TestDataStrategy.MASKED, DataSourceClass.GENERATED,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand maskedWithoutPolicy = command(TestDataStrategy.MASKED, DataSourceClass.NON_PRODUCTION_REAL,
-            DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         maskedWithoutPolicy = withPolicy(maskedWithoutPolicy,
             policy(maskedWithoutPolicy.policyClaim(), true, false, true, ""));
         PreparePlanCommand subsetGenerated = command(TestDataStrategy.SUBSET, DataSourceClass.GENERATED,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
         PreparePlanCommand subsetSensitive = command(TestDataStrategy.SUBSET, DataSourceClass.NON_PRODUCTION_REAL,
-            DataSensitivity.CONFIDENTIAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY);
+            DataSensitivity.CONFIDENTIAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY);
 
         ReceiptVerification syntheticProof = verifiedFor(command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY));
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY));
         ReceiptVerification maskedProof = verifiedFor(command(TestDataStrategy.MASKED,
-            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.ENCRYPTED_TEST,
+            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.PERSONAL, StorageClass.DATABASE_TEST,
             MutationMode.READ_ONLY));
         ReceiptVerification subsetProof = verifiedFor(command(TestDataStrategy.SUBSET,
-            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST,
+            DataSourceClass.NON_PRODUCTION_REAL, DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST,
             MutationMode.READ_ONLY));
 
         assertFailure(() -> safety.requireAllowed(syntheticReal, syntheticProof),
             TestDataFailureCode.SOURCE_FORBIDDEN);
         PreparePlanCommand finalSyntheticMutation = syntheticMutation;
         assertFailure(() -> safety.requireAllowed(finalSyntheticMutation, verifiedFor(command(TestDataStrategy.SYNTHETIC,
-            DataSourceClass.GENERATED, DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY))),
+            DataSourceClass.GENERATED, DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY))),
             TestDataFailureCode.SOURCE_FORBIDDEN);
         assertFailure(() -> safety.requireAllowed(maskedGenerated, maskedProof),
             TestDataFailureCode.INVALID_PLAN);
@@ -169,7 +169,7 @@ class TestDataSafetyPolicyTest {
     @Test
     void selectsProvisionApprovalOperationFromMutationMode() {
         TestDataPlan readOnly = plan(command(TestDataStrategy.SYNTHETIC, DataSourceClass.NONE,
-            DataSensitivity.INTERNAL, StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY));
+            DataSensitivity.INTERNAL, StorageClass.DATABASE_TEST, MutationMode.READ_ONLY));
         TestDataPlan mutation = new TestDataPlan(
             readOnly.envelope(), readOnly.journeyId(), readOnly.purpose(), readOnly.sourceSnapshotHash(),
             readOnly.schemaHash(), readOnly.constraintsHash(), readOnly.requestedRows(), readOnly.deterministicSeed(),

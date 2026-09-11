@@ -36,12 +36,13 @@ class AuditDatabasePrivilegeProbeContractTest {
     }
 
     @Test
-    void startupProbeUsesTheEighteenRuntimeAndTwoRetentionExactSignatures() {
+    void startupProbeUsesTheNineteenRuntimeAndTwoRetentionExactSignatures() {
         String sql = PostgresAuditDatabasePrivilegeProbe.VALIDATION_SQL;
 
-        assertThat(occurrences(sql, "('qa_runtime', 'public.")).isEqualTo(18);
+        assertThat(occurrences(sql, "('qa_runtime', 'public.")).isEqualTo(19);
         assertThat(occurrences(sql, "('qa_audit_retention_operator', 'public.")).isEqualTo(2);
         assertThat(sql)
+                .contains("lock_native_golden_review_packet_v836(uuid,uuid,uuid,text,uuid,bigint,uuid)")
                 .contains("prepare_agent_chat_issue_defect_preview")
                 .contains("confirm_agent_chat_issue_defect_preview")
                 .contains(

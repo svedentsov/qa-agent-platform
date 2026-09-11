@@ -229,7 +229,108 @@ class AgentRuntimeMigrationGateTest {
             assertSuccessfulMigration(connection, "435", "Register manual knowledge pages as canonical sources");
             assertSuccessfulMigration(connection, "438", "Repair manual knowledge page source runtime execute");
             assertSuccessfulMigration(connection, "439", "Allow terminal turn message deletion");
-            assertLatestSuccessfulMigration(connection, "754");
+            assertSuccessfulMigration(
+                connection,
+                "812",
+                "Create push evaluator llm settings"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "869",
+                "Store agent runtime artifacts in postgresql"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "870",
+                "Add golden source intent fidelity"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "871",
+                "Add native golden source preparation"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "872",
+                "Add golden independent control successors"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "873",
+                "Remove j4 from j7 release contract"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "874",
+                "Fence project id references for safe project deletion"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "875",
+                "Fix independent control successor guard"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "876",
+                "Retire j4 runtime paths"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "877",
+                "Remove j4 from workspace merge readiness"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "878",
+                "Align release snapshot binding to five sources"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "879",
+                "Reconcile golden source intent function privileges"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "880",
+                "Grant runtime project usage probe privileges"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "881",
+                "Create rag evaluation golden records"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "882",
+                "Require project scope for new rag audit records"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "883",
+                "Add reviewer feedback advisory evaluators"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "884",
+                "Seed project permissions and backfill existing roles"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "885",
+                "Canonicalize project name uniqueness"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "886",
+                "Remove profile release policy selection"
+            );
+            assertSuccessfulMigration(
+                connection,
+                "888",
+                "Seed push quality dataset permissions and backfill roles"
+            );
+            assertLatestSuccessfulMigration(connection, "888");
+            assertProjectNameUniquenessIndex(connection);
             assertThat(publicTables(connection)).contains(
                     "orchestration_integrity_audit_runs",
                     "orchestration_integrity_audit_findings",
@@ -249,8 +350,12 @@ class AgentRuntimeMigrationGateTest {
                     "agent_runtime_evidence_assessments",
                     "agent_runtime_evidence_claims",
                     "agent_runtime_contradiction_receipts",
-                    "agent_context_packet_consumptions"
+                    "agent_context_packet_consumptions",
+                    "rag_evaluation_golden_records",
+                    "rag_audit_log",
+                    "feedback_log"
             );
+            assertRagProjectOwnershipSchema(connection);
             assertThat(columns(connection, "agent_source_ingestion_outbox"))
                     .contains("event_type", "event_schema_version");
             assertAssistantEventJournalIsAppendOnly(connection);
@@ -267,6 +372,8 @@ class AgentRuntimeMigrationGateTest {
             assertSignedContextPacketDurabilitySchema(connection);
             assertContextPacketConsumptionSchema(connection);
             assertJ1OperationalSchema(connection);
+            assertJ4RuntimeRetirementSchema(connection);
+            assertReleaseSnapshotBindingSchema(connection);
             assertRuntimeHashFramingRepairs(connection);
             assertChatDeletionCascadeSchema(connection);
             assertSourceRegistryTriggersEnforceTransitionsAndImmutability(connection);
@@ -359,6 +466,72 @@ class AgentRuntimeMigrationGateTest {
         );
     }
 
+    private void assertJ4RuntimeRetirementSchema(Connection connection) throws SQLException {
+        assertThat(userTriggers(connection, "agent_task_workspace_merge_readiness_decisions"))
+                .containsEntry("trg_workspace_merge_readiness_no_j4_v876", "O");
+        for (String table : Set.of(
+                "agent_exploratory_plans",
+                "agent_exploratory_runs",
+                "agent_exploratory_findings",
+                "agent_exploratory_human_reviews",
+                "agent_j4_local_browser_receipts",
+                "agent_j4_exploration_context_captures",
+                "agent_exploratory_review_pauses",
+                "agent_exploratory_finding_review_decisions"
+        )) {
+            assertThat(userTriggers(connection, table))
+                    .containsEntry("trg_j4_history_row_fence_v876", "O")
+                    .containsEntry("trg_j4_history_truncate_fence_v876", "O");
+        }
+
+        try (Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery("""
+                SELECT procedure.proname
+                FROM pg_proc procedure
+                JOIN pg_namespace namespace ON namespace.oid = procedure.pronamespace
+                WHERE namespace.nspname = 'public'
+                  AND procedure.proname IN (
+                      'append_agent_exploratory_plan',
+                      'append_agent_exploratory_run',
+                      'append_agent_exploratory_findings',
+                      'append_agent_exploratory_human_review',
+                      'append_j4_local_browser_receipt',
+                      'create_agent_j4_exploration_context_capture',
+                      'register_agent_exploratory_review_pause',
+                      'wait_agent_exploratory_finding_review',
+                      'decide_agent_exploratory_finding_review'
+                  )
+                """)) {
+            Set<String> retiredWriteFunctions = new TreeSet<>();
+            while (result.next()) {
+                retiredWriteFunctions.add(result.getString(1));
+            }
+            assertThat(retiredWriteFunctions).isEmpty();
+        }
+
+        assertThat(functionDefinition(connection, "assess_workspace_merge_readiness")
+                .toLowerCase(java.util.Locale.ROOT))
+                .doesNotContain("j4_exploratory_ui");
+    }
+
+    private void assertReleaseSnapshotBindingSchema(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT constraint_row.convalidated, pg_get_constraintdef(constraint_row.oid)
+                FROM pg_constraint constraint_row
+                JOIN pg_class relation ON relation.oid = constraint_row.conrelid
+                JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+                WHERE namespace.nspname = 'public'
+                  AND relation.relname = 'agent_release_evidence_snapshots'
+                  AND constraint_row.conname = 'chk_agent_release_snapshot_binding_v878'
+                """)) {
+            try (ResultSet result = statement.executeQuery()) {
+                assertThat(result.next()).isTrue();
+                assertThat(result.getBoolean(1)).isFalse();
+                assertThat(result.getString(2)).contains("= 5");
+                assertThat(result.next()).isFalse();
+            }
+        }
+    }
+
     private void assertChatDeletionCascadeSchema(Connection connection) throws SQLException {
         assertThat(foreignKeys(connection, "turn_journal_heads"))
                 .containsEntry(
@@ -388,6 +561,49 @@ class AgentRuntimeMigrationGateTest {
                         "fk_agent_turn_outbox_commit",
                         "FOREIGN KEY (branch_id, turn_id) REFERENCES agent_turn_commits(branch_id, turn_id) ON DELETE CASCADE"
                 );
+    }
+
+    private void assertRagProjectOwnershipSchema(Connection connection) throws SQLException {
+        assertThat(columns(connection, "rag_audit_log")).contains("project_id");
+        assertThat(columns(connection, "feedback_log")).contains("project_id");
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT conname
+                  FROM pg_constraint
+                 WHERE conname IN ('fk_rag_audit_log_project', 'fk_feedback_log_project')
+                """)) {
+            try (ResultSet result = statement.executeQuery()) {
+                Set<String> names = new java.util.HashSet<>();
+                while (result.next()) {
+                    names.add(result.getString(1));
+                }
+                assertThat(names).containsExactlyInAnyOrder(
+                        "fk_rag_audit_log_project",
+                        "fk_feedback_log_project"
+                );
+            }
+        }
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT tgname
+                  FROM pg_trigger
+                 WHERE NOT tgisinternal
+                   AND tgname IN (
+                       'trg_rag_audit_log_project_required',
+                       'trg_feedback_log_project_required'
+                   )
+                """)) {
+            try (ResultSet result = statement.executeQuery()) {
+                Set<String> names = new java.util.HashSet<>();
+                while (result.next()) {
+                    names.add(result.getString(1));
+                }
+                assertThat(names).containsExactlyInAnyOrder(
+                        "trg_rag_audit_log_project_required",
+                        "trg_feedback_log_project_required"
+                );
+            }
+        }
     }
 
     private void assertSuccessfulMigration(
@@ -424,6 +640,25 @@ class AgentRuntimeMigrationGateTest {
                         .as("the migration gate must explicitly cover the repository's latest schema")
                         .isEqualTo(expectedVersion);
                 assertThat(result.getBoolean("success")).isTrue();
+                assertThat(result.next()).isFalse();
+            }
+        }
+    }
+
+    private void assertProjectNameUniquenessIndex(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT indexdef
+                  FROM pg_indexes
+                 WHERE schemaname = 'public'
+                   AND tablename = 'test_case_projects'
+                   AND indexname = 'uq_test_case_projects_normalized_name'
+                """)) {
+            try (ResultSet result = statement.executeQuery()) {
+                assertThat(result.next()).as("canonical project-name index exists").isTrue();
+                assertThat(result.getString("indexdef"))
+                        .containsIgnoringCase("UNIQUE INDEX")
+                        .containsIgnoringCase("lower")
+                        .containsIgnoringCase("btrim");
                 assertThat(result.next()).isFalse();
             }
         }

@@ -123,7 +123,7 @@ class J6TestDataContextServiceBoundaryTest {
 
     private LocalJ6TestDataProperties properties() {
         return new LocalJ6TestDataProperties(
-            true, "k".repeat(32), 2, "key-v2", 321,
+            true, 321,
             Duration.ofDays(2), Duration.ofHours(3), "j6-test", "J6 Test Storage");
     }
 

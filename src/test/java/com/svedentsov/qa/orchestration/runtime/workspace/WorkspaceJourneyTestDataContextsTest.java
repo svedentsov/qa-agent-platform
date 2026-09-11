@@ -42,7 +42,7 @@ class WorkspaceJourneyTestDataContextsTest {
                 List.of(new DataField("name", FieldType.STRING, true, false, 64)),
                 "Безопасная синтетика", TestDataStrategy.SYNTHETIC,
                 DataSourceClass.UNKNOWN, DataSensitivity.INTERNAL, 10, "seed-1",
-                StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY, 600,
+                StorageClass.DATABASE_TEST, MutationMode.READ_ONLY, 600,
                 List.of(new BindingSpec("TC-1", "local-test", "users", HASH)), NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("J6_DATA_SCHEMA_CLASSIFICATION_UNKNOWN");
@@ -58,7 +58,7 @@ class WorkspaceJourneyTestDataContextsTest {
                 List.of(new DataField("name", FieldType.STRING, true, sensitiveField, 64)),
                 "Безопасная синтетика", TestDataStrategy.SYNTHETIC,
                 DataSourceClass.NONE, sensitivity, 10, "seed-1",
-                StorageClass.ENCRYPTED_TEST, MutationMode.READ_ONLY, 600,
+                StorageClass.DATABASE_TEST, MutationMode.READ_ONLY, 600,
                 List.of(new BindingSpec("TC-1", "local-test", "users", HASH)), NOW);
     }
 }

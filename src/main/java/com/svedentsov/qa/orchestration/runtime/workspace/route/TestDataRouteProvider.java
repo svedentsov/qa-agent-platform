@@ -30,7 +30,7 @@ public final class TestDataRouteProvider implements WorkspaceRouteProvider {
             "Проверенная схема, политика приватности, способ получения, объём и срок хранения");
         RequiredEvidence provision = evidence(
             "j6.provision-receipt",
-            "Манифест фактически созданного, проверенного и зашифрованного набора без строк данных");
+            "Манифест созданного и проверенного набора в PostgreSQL без строк данных");
         RequiredEvidence issuance = evidence(
             "j6.issuance-receipt",
             "Точная привязка к тестам и ограниченная по времени выдача");
@@ -50,7 +50,7 @@ public final class TestDataRouteProvider implements WorkspaceRouteProvider {
             step("test-data-provision", "test-data-plan", "test-data-safe-provisioner",
                 AgentTaskWorkspaceRouteRole.WORKER,
                 "Подготовить и проверить набор",
-                "Создаёт данные в карантине, независимо проверяет схему и приватность и сохраняет только в шифрованном виде.",
+                "Создаёт данные в карантине, независимо проверяет схему и приватность и сохраняет в PostgreSQL без шифрования.",
                 TEST_DATA_PROVISION, provision),
             step("test-data-issue", "test-data-provision", "test-data-restricted-issuer",
                 AgentTaskWorkspaceRouteRole.WORKER,

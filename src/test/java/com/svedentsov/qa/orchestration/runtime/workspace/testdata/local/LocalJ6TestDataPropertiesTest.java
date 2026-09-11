@@ -10,28 +10,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class LocalJ6TestDataPropertiesTest {
 
     @Test
-    void hasNoFallbackForTheEncryptionSecret() {
-        assertThatThrownBy(() -> properties(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("encryption-key");
-        assertThatThrownBy(() -> properties("change-me"))
+    void stillRequiresExplicitEnablement() {
+        assertThatThrownBy(() -> new LocalJ6TestDataProperties(false, null, null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("J6_LOCAL_ENCRYPTION_KEY_INVALID");
+                .hasMessage("J6_LOCAL_CONFIGURATION_MUST_BE_EXPLICITLY_ENABLED");
     }
 
     @Test
-    void acceptsAnExplicitExternalSecretAndKeepsOnlyPublicKeyCoordinates() {
-        LocalJ6TestDataProperties properties = properties(
-                "A9mL2pQ7sT4vW8yZ1bC5dF0hJ3kN6rU9");
-
-        assertThat(properties.encryptionKeyVersion()).isEqualTo(1);
-        assertThat(properties.encryptionKeyId()).isEqualTo("j6-local-v1");
+    void worksWithoutAnyKeyAndRetainsLimits() {
+        LocalJ6TestDataProperties properties =
+                new LocalJ6TestDataProperties(true, null, null, null, null, null);
+        assertThat(LocalJ6TestDataProperties.class.getRecordComponents())
+                .noneMatch(field -> field.getName().toLowerCase().contains("encrypt"));
         assertThat(properties.maximumRows()).isEqualTo(10_000);
         assertThat(properties.maximumRetention()).isEqualTo(Duration.ofDays(7));
     }
 
-    private LocalJ6TestDataProperties properties(String key) {
-        return new LocalJ6TestDataProperties(
-                true, key, null, null, null, null, null, null, null);
-    }
 }

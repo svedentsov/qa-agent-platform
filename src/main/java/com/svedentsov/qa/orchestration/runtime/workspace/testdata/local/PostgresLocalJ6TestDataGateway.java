@@ -52,7 +52,7 @@ import static com.svedentsov.qa.orchestration.runtime.workspace.journey.testdata
 /**
  * Явно включаемый локальный контур J6 для синтетики.
  *
- * <p>Строки живут только в зашифрованном PostgreSQL-объекте. Каждый внешний эффект и
+ * <p>Строки живут только в PostgreSQL без прикладного шифрования. Каждый внешний эффект и
  * его квитанция завершаются одной транзакцией; повтор читает точный сохранённый claim.
  * Реальные источники намеренно отклоняются, пока не подключён отдельный проверенный шлюз.</p>
  */
@@ -411,7 +411,7 @@ public final class PostgresLocalJ6TestDataGateway implements
                     String payloadJson = json(payload);
                     if (payloadJson.getBytes(StandardCharsets.UTF_8).length > MAX_PAYLOAD_BYTES) {
                         return Mono.error(failure(TestDataFailureCode.INVALID_PLAN,
-                                "J6_LOCAL_ENCRYPTED_PAYLOAD_LIMIT_EXCEEDED"));
+                                "J6_LOCAL_PAYLOAD_LIMIT_EXCEEDED"));
                     }
                     String contentHash = hashing.hashCanonical(payload);
                     String manifestHash = hashing.hashCanonical(Map.of(
@@ -443,19 +443,14 @@ public final class PostgresLocalJ6TestDataGateway implements
                                     dataset_id, plan_id, workspace_id, tenant_id, project_id, session_id,
                                     schema_hash, constraints_hash, source_snapshot_hash, content_hash,
                                     manifest_hash, row_count, deterministic_seed_hash,
-                                    quarantine_handle_hash, encryption_key_version, encrypted_payload,
+                                    quarantine_handle_hash, payload_utf8,
                                     state, created_at
                                 ) SELECT
                                     :datasetId, :planId, :workspaceId, :tenantId, :projectId, :sessionId,
                                     :schemaHash, :constraintsHash, :sourceSnapshotHash, :contentHash,
-                                    :manifestHash, :rowCount, :seedHash, :handleHash, key.key_version,
-                                    pgp_sym_encrypt(:payloadJson, :encryptionKey,
-                                        'cipher-algo=aes256, compress-algo=1'),
+                                    :manifestHash, :rowCount, :seedHash, :handleHash,
+                                    convert_to(:payloadJson, 'UTF8'),
                                     'QUARANTINED', :createdAt
-                                FROM agent_j6_local_encryption_keys key
-                                WHERE key.key_version = :keyVersion
-                                  AND key.key_id = :keyId
-                                  AND key.active
                                 """)
                                 .bind("datasetId", request.datasetId())
                                 .bind("planId", request.planId())
@@ -472,15 +467,12 @@ public final class PostgresLocalJ6TestDataGateway implements
                                 .bind("seedHash", hashing.sha256(request.deterministicSeed()))
                                 .bind("handleHash", handleHash)
                                 .bind("payloadJson", payloadJson)
-                                .bind("encryptionKey", properties.encryptionKey())
-                                .bind("keyVersion", properties.encryptionKeyVersion())
-                                .bind("keyId", properties.encryptionKeyId())
                                 .bind("createdAt", producedAt)
                                 .fetch().rowsUpdated()
                                 .flatMap(inserted -> inserted == 1
                                         ? Mono.just(claim)
                                         : Mono.error(failure(TestDataFailureCode.STORAGE_UNAVAILABLE,
-                                        "J6_EXTERNAL_ENCRYPTION_KEY_NOT_REGISTERED")));
+                                        "J6_DATASET_INSERT_FAILED")));
                     });
                 });
     }
@@ -521,7 +513,8 @@ public final class PostgresLocalJ6TestDataGateway implements
         return Mono.zip(
                         readRuntimeSpecification(request.planId()),
                         readDataset(request.datasetId(), true),
-                        requireVerificationHash(request.validationReceiptHash()).thenReturn(Boolean.TRUE))
+                        requireVerificationHash(request.validationReceiptHash()).thenReturn(Boolean.TRUE),
+                        readDatasetWithPayload(request.datasetId(), request.planId(), request.scope()))
                 .flatMap(tuple -> {
                     RuntimeSpecification spec = tuple.getT1();
                     StoredDataset dataset = tuple.getT2();
@@ -1432,11 +1425,8 @@ public final class PostgresLocalJ6TestDataGateway implements
         return databaseClient.sql("""
                 SELECT dataset.dataset_id, dataset.manifest_hash, dataset.content_hash,
                        dataset.row_count,
-                       pgp_sym_decrypt(dataset.encrypted_payload, :encryptionKey) AS payload_json
+                       convert_from(dataset.payload_utf8, 'UTF8') AS payload_json
                 FROM agent_j6_local_datasets dataset
-                JOIN agent_j6_local_encryption_keys key
-                  ON key.key_version = dataset.encryption_key_version
-                 AND key.key_id = :keyId AND key.active
                 WHERE dataset.dataset_id = :datasetId
                   AND dataset.plan_id = :planId
                   AND dataset.workspace_id = :workspaceId
@@ -1444,7 +1434,7 @@ public final class PostgresLocalJ6TestDataGateway implements
                   AND dataset.project_id = :projectId
                   AND dataset.session_id = :sessionId
                   AND dataset.state IN ('QUARANTINED', 'STORED', 'ISSUED')
-                  AND dataset.encrypted_payload IS NOT NULL
+                  AND dataset.payload_utf8 IS NOT NULL
                 """)
                 .bind("datasetId", datasetId)
                 .bind("planId", planId)
@@ -1452,11 +1442,12 @@ public final class PostgresLocalJ6TestDataGateway implements
                 .bind("tenantId", scope.tenantId())
                 .bind("projectId", scope.projectId())
                 .bind("sessionId", scope.sessionId())
-                .bind("encryptionKey", properties.encryptionKey())
-                .bind("keyId", properties.encryptionKeyId())
                 .map((row, metadata) -> {
                     String payloadJson = row.get("payload_json", String.class);
-                    JsonNode payload = readTree(payloadJson, "J6_ENCRYPTED_PAYLOAD_INVALID");
+                    JsonNode payload = readTree(payloadJson, "J6_PAYLOAD_INVALID");
+                    if (!hashing.hashCanonical(payload).equals(row.get("content_hash", String.class))) {
+                        throw failure(TestDataFailureCode.STORAGE_MISMATCH, "J6_PAYLOAD_HASH_MISMATCH");
+                    }
                     return new DatasetPayload(
                             Objects.requireNonNull(row.get("dataset_id", UUID.class)),
                             required(row.get("manifest_hash", String.class), "manifestHash", 64),
@@ -1464,7 +1455,7 @@ public final class PostgresLocalJ6TestDataGateway implements
                             number(row.get("row_count")), payload);
                 }).one()
                 .switchIfEmpty(Mono.error(failure(TestDataFailureCode.STORAGE_UNAVAILABLE,
-                        "J6_ENCRYPTED_DATASET_MISSING")));
+                        "J6_DATASET_MISSING")));
     }
 
     private Mono<StoredDataset> readDataset(UUID datasetId, boolean forUpdate) {
