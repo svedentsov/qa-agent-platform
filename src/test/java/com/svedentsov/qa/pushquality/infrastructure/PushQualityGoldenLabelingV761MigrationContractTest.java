@@ -117,7 +117,7 @@ class PushQualityGoldenLabelingV761MigrationContractTest {
     }
 
     @Test
-    void materializesOneImmutableHeldOutReleaseBeforeSeparateQaDecision()
+    void historicalReleaseDdlDoesNotExposeRetiredProgramReleaseApi()
         throws IOException {
         String ddl = Files.readString(MIGRATION);
         JsonNode specification = new ObjectMapper().readTree(
@@ -147,15 +147,12 @@ class PushQualityGoldenLabelingV761MigrationContractTest {
             .contains("Golden release dataset is immutable after materialization")
             .contains("participant.participant_role = 'QA_LEAD'")
             .contains("evidence.contamination_status = 'CLEAN'");
-        assertThat(materialize.path("operationId").asText())
-            .isEqualTo("materializePushQualityGoldenReleaseCandidateV1");
-        assertThat(status.path("operationId").asText())
-            .isEqualTo("getPushQualityGoldenReleaseStatusV1");
-        assertThat(decision.path("operationId").asText())
-            .isEqualTo("decidePushQualityGoldenReleaseCandidateV1");
+        assertThat(materialize.isMissingNode()).isTrue();
+        assertThat(status.isMissingNode()).isTrue();
+        assertThat(decision.isMissingNode()).isTrue();
         assertThat(generated)
-            .contains("export type PushQualityGoldenReleaseCandidateV1")
-            .contains("export type PushQualityGoldenReleaseStatusV1")
-            .contains("export type PushQualityGoldenReleaseDecisionV1");
+            .doesNotContain("export type PushQualityGoldenReleaseCandidateV1")
+            .doesNotContain("export type PushQualityGoldenReleaseStatusV1")
+            .doesNotContain("export type PushQualityGoldenReleaseDecisionV1");
     }
 }
