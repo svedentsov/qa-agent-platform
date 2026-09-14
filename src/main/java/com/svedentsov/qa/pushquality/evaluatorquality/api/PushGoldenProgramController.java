@@ -74,26 +74,26 @@ public final class PushGoldenProgramController {
                 projectId, request.profilePublicationId(),
                 idempotencyKey, correlationId
             )))
-            .map(value -> {
-                String location = "/api/v1/projects/" + projectId
-                    + "/push-quality/golden-programs/" + value.id();
-                return ResponseEntity
-                    .status(value.idempotentReplay()
-                        ? HttpStatus.OK : HttpStatus.CREATED)
-                    .location(URI.create(location))
-                    .cacheControl(CacheControl.noStore())
-                    .eTag(Long.toString(value.aggregateRevision()))
-                    .body(new GoldenDraftV1(
-                        value.id(), value.projectId(),
-                        value.profilePublicationId(), value.status(),
-                        value.evaluatorPlanCount(),
-                        value.activeCatalogDigest(),
-                        value.executionPlanDigest(),
-                        value.requestFingerprint(),
-                        value.aggregateRevision(), value.createdAt(),
-                        value.idempotentReplay(), location
-                    ));
-            });
+            .map(value -> draftResponse(projectId, value));
+    }
+
+    @PostMapping("/{programId}/successor")
+    public Mono<ResponseEntity<GoldenDraftV1>> createSuccessorDraft(
+        @PathVariable UUID projectId,
+        @PathVariable UUID programId,
+        @RequestHeader("If-Match") String ifMatch,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @RequestHeader(value = "X-Correlation-Id", required = false)
+        UUID correlationId,
+        @RequestBody CreateGoldenDraftRequestV1 request
+    ) {
+        long expectedRevision = revision(ifMatch);
+        return capabilities.requireCommandsEnabled(projectId)
+            .then(Mono.defer(() -> programs.createSuccessorDraft(
+                projectId, programId, expectedRevision,
+                request.profilePublicationId(), idempotencyKey, correlationId
+            )))
+            .map(value -> draftResponse(projectId, value));
     }
 
     @PostMapping("/{programId}/participants")
@@ -197,38 +197,6 @@ public final class PushGoldenProgramController {
                 )));
     }
 
-    @PostMapping("/{programId}/labeling/start")
-    public Mono<ResponseEntity<GoldenLabelingV1>> startLabeling(
-        @PathVariable UUID projectId,
-        @PathVariable UUID programId,
-        @RequestHeader("If-Match") String ifMatch,
-        @RequestHeader("Idempotency-Key") String idempotencyKey,
-        @RequestHeader(value = "X-Correlation-Id", required = false)
-        UUID correlationId
-    ) {
-        return capabilities.requireCommandsEnabled(projectId)
-            .then(Mono.defer(() -> programs.startLabeling(
-                projectId, programId, revision(ifMatch),
-                idempotencyKey, correlationId
-            )))
-            .map(value -> {
-                String location = "/api/v1/projects/" + projectId
-                    + "/push-quality/golden-programs/" + value.id();
-                return ResponseEntity
-                    .status(value.idempotentReplay()
-                        ? HttpStatus.OK : HttpStatus.CREATED)
-                    .location(URI.create(location))
-                    .cacheControl(CacheControl.noStore())
-                    .eTag(Long.toString(value.aggregateRevision()))
-                    .body(new GoldenLabelingV1(
-                        value.id(), value.projectId(), value.status(),
-                        value.evaluatorPlanCount(),
-                        value.annotationBatchCount(), value.sourceItemCount(),
-                        value.annotationUnitCount(), value.aggregateRevision(),
-                        value.updatedAt(), value.idempotentReplay(), location
-                    ));
-            });
-    }
 
     private static long revision(String value) {
         if (value == null || value.isBlank()) {
@@ -256,6 +224,31 @@ public final class PushGoldenProgramController {
                 BAD_REQUEST, "IF_MATCH_REVISION_INVALID"
             );
         }
+    }
+
+    private static ResponseEntity<GoldenDraftV1> draftResponse(
+        UUID projectId,
+        com.svedentsov.qa.pushquality.evaluatorquality.application
+            .PushGoldenProgramPort.DraftProgram value
+    ) {
+        String location = "/api/v1/projects/" + projectId
+            + "/push-quality/golden-programs/" + value.id();
+        return ResponseEntity
+            .status(value.idempotentReplay()
+                ? HttpStatus.OK : HttpStatus.CREATED)
+            .location(URI.create(location))
+            .cacheControl(CacheControl.noStore())
+            .eTag(Long.toString(value.aggregateRevision()))
+            .body(new GoldenDraftV1(
+                value.id(), value.projectId(),
+                value.profilePublicationId(), value.status(),
+                value.evaluatorPlanCount(),
+                value.activeCatalogDigest(),
+                value.executionPlanDigest(),
+                value.requestFingerprint(),
+                value.aggregateRevision(), value.createdAt(),
+                value.idempotentReplay(), location
+            ));
     }
 
     public record CreateGoldenDraftRequestV1(UUID profilePublicationId) {
@@ -323,20 +316,6 @@ public final class PushGoldenProgramController {
     ) {
     }
 
-    public record GoldenLabelingV1(
-        UUID id,
-        UUID projectId,
-        String status,
-        int evaluatorPlanCount,
-        int annotationBatchCount,
-        int sourceItemCount,
-        int annotationUnitCount,
-        long aggregateRevision,
-        Instant updatedAt,
-        boolean idempotentReplay,
-        String location
-    ) {
-    }
 
     public record GoldenParticipantConfigurationV1(
         UUID id,

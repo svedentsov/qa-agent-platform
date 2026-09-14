@@ -77,7 +77,7 @@ class PushGoldenProgramControllerTest {
                 0, 0, 0, 0, 0, false, false
             ),
             new PushGoldenProgramPort.ExistingEvidence(
-                0, 0, 0, null, null, null, null
+                0, 0, 0, null, null, null, null, 0
             ),
             List.of(),
             List.of(new PushGoldenProgramService.Blocker(
@@ -162,6 +162,57 @@ class PushGoldenProgramControllerTest {
     }
 
     @Test
+    void createsSuccessorBehindCommandGateWithExactPredecessorRevision() {
+        UUID projectId = UUID.fromString(
+            "75810000-0000-4000-8000-000000000011"
+        );
+        UUID predecessorId = UUID.fromString(
+            "75810000-0000-4000-8000-000000000012"
+        );
+        UUID publicationId = UUID.fromString(
+            "75810000-0000-4000-8000-000000000013"
+        );
+        UUID successorId = UUID.fromString(
+            "75810000-0000-4000-8000-000000000014"
+        );
+        Instant now = Instant.parse("2026-09-09T00:20:00Z");
+        PushGoldenProgramService service = mock(PushGoldenProgramService.class);
+        PushEvaluatorQualityCapabilitiesService capabilities =
+            mock(PushEvaluatorQualityCapabilitiesService.class);
+        when(capabilities.requireCommandsEnabled(projectId))
+            .thenReturn(Mono.empty());
+        when(service.createSuccessorDraft(
+            projectId, predecessorId, 9, publicationId,
+            "golden-successor-key-0001", null
+        )).thenReturn(Mono.just(new PushGoldenProgramPort.DraftProgram(
+            successorId, projectId, publicationId, "DRAFT", 60,
+            "a".repeat(64), "b".repeat(64), "c".repeat(64),
+            1, now, false
+        )));
+        PushGoldenProgramController controller =
+            new PushGoldenProgramController(service, capabilities);
+
+        var response = controller.createSuccessorDraft(
+            projectId, predecessorId, "\"9\"",
+            "golden-successor-key-0001", null,
+            new PushGoldenProgramController.CreateGoldenDraftRequestV1(
+                publicationId
+            )
+        ).block();
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"1\"");
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().id()).isEqualTo(successorId);
+        verify(capabilities).requireCommandsEnabled(projectId);
+        verify(service).createSuccessorDraft(
+            projectId, predecessorId, 9, publicationId,
+            "golden-successor-key-0001", null
+        );
+    }
+
+    @Test
     void disabledCommandGateNeverCallsDraftService() {
         UUID projectId = UUID.randomUUID();
         PushGoldenProgramService service = mock(PushGoldenProgramService.class);
@@ -182,48 +233,4 @@ class PushGoldenProgramControllerTest {
         verifyNoInteractions(service);
     }
 
-    @Test
-    void startsLabelingOnlyBehindCommandGateAndReturnsCreated() {
-        UUID projectId = UUID.fromString(
-            "76110000-0000-4000-8000-000000000001"
-        );
-        UUID programId = UUID.fromString(
-            "76110000-0000-4000-8000-000000000002"
-        );
-        Instant now = Instant.parse("2026-09-01T00:10:00Z");
-        PushGoldenProgramService service = mock(PushGoldenProgramService.class);
-        PushEvaluatorQualityCapabilitiesService capabilities =
-            mock(PushEvaluatorQualityCapabilitiesService.class);
-        when(capabilities.requireCommandsEnabled(projectId))
-            .thenReturn(Mono.empty());
-        when(service.startLabeling(
-            projectId, programId, 3, "golden-labeling-key-0001", null
-        )).thenReturn(Mono.just(new PushGoldenProgramPort.LabelingProgram(
-            programId, projectId, "LABELING", 56, 56,
-            120, 6_720, 4, now, false
-        )));
-        PushGoldenProgramController controller =
-            new PushGoldenProgramController(service, capabilities);
-
-        var response = controller.startLabeling(
-            projectId, programId, "\"3\"",
-            "golden-labeling-key-0001", null
-        ).block();
-
-        assertThat(response).isNotNull();
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
-        assertThat(response.getHeaders().getETag()).isEqualTo("\"4\"");
-        assertThat(response.getHeaders().getLocation()).hasToString(
-            "/api/v1/projects/" + projectId
-                + "/push-quality/golden-programs/" + programId
-        );
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().annotationBatchCount()).isEqualTo(56);
-        assertThat(response.getBody().annotationUnitCount()).isEqualTo(6_720);
-        verify(capabilities).requireCommandsEnabled(projectId);
-        verify(service).startLabeling(
-            projectId, programId, 3, "golden-labeling-key-0001", null
-        );
-    }
 }
