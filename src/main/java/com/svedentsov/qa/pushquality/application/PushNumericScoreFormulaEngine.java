@@ -11,9 +11,13 @@ import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .EvaluatorContribution;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
+    .EvaluatorAggregation;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .EvaluatorWeight;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .GroupScore;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
+    .GroupAggregation;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
     .MissingResultPolicy;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
@@ -47,6 +51,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+
 import static com.svedentsov.qa.pushquality.domain
     .PushNumericScoringContracts.AUDIT_SCORE_SNAPSHOT_VERSION;
 import static com.svedentsov.qa.pushquality.domain
@@ -55,8 +60,8 @@ import static com.svedentsov.qa.pushquality.domain
     .PushNumericScoringContracts.ROW_SCORE_SNAPSHOT_VERSION;
 
 /**
- * Deterministic two-level weighted mean. It never manufactures a score for a
- * missing, invalid or failed evaluator result.
+ * Deterministic two-level group aggregation. It never manufactures a score
+ * for a missing, invalid or failed evaluator result.
  */
 public final class PushNumericScoreFormulaEngine {
 
@@ -158,10 +163,17 @@ public final class PushNumericScoreFormulaEngine {
             .filter(result -> weights.containsKey(result.evaluatorCode()))
             .toList();
         Map<String, List<EvaluatorResultEnvelope>> byGroup = new HashMap<>();
-        formulaResults.forEach(result -> byGroup.computeIfAbsent(
-            weights.get(result.evaluatorCode()).groupId(),
-            ignored -> new ArrayList<>()
-        ).add(result));
+        formulaResults.stream()
+            .filter(result -> isEffectiveParticipant(
+                formula,
+                weights.get(result.evaluatorCode())
+            ))
+            .filter(result -> weights.get(result.evaluatorCode()).groupId()
+                != null)
+            .forEach(result -> byGroup.computeIfAbsent(
+                weights.get(result.evaluatorCode()).groupId(),
+                ignored -> new ArrayList<>()
+            ).add(result));
 
         List<GroupCalculation> groupCalculations = formula.definition().groups()
             .stream()
@@ -180,8 +192,10 @@ public final class PushNumericScoreFormulaEngine {
         BigDecimal notApplicableWeight = BigDecimal.ZERO;
         for (EvaluatorResultEnvelope result : formulaResults) {
             EvaluatorWeight binding = weights.get(result.evaluatorCode());
-            ScoreGroup group = group(formula, binding.groupId());
-            BigDecimal configured = configuredWeight(group, binding);
+            if (!isEffectiveParticipant(formula, binding)) {
+                continue;
+            }
+            BigDecimal configured = configuredWeight(formula, binding);
             if (result.applicability()
                 == EvaluatorApplicability.NOT_APPLICABLE) {
                 notApplicableWeight = notApplicableWeight.add(configured);
@@ -201,19 +215,39 @@ public final class PushNumericScoreFormulaEngine {
         boolean suppressScore = incomplete
             && formula.definition().missingResultPolicy()
             == MissingResultPolicy.NO_SCORE_IF_INCOMPLETE;
-        BigDecimal effectiveScoreWeight = groupCalculations.stream()
+        BigDecimal groupedEffectiveWeight = groupCalculations.stream()
             .filter(calculation -> calculation.score() != null)
             .map(calculation -> percent(calculation.group().weight()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal standaloneEffectiveWeight = formula.definition()
+            .evaluatorWeights().stream()
+            .filter(binding -> binding.groupId() == null
+                && isEffectiveParticipant(formula, binding))
+            .map(binding -> byCode.get(binding.evaluatorCode()))
+            .filter(PushNumericScoreFormulaEngine::scored)
+            .map(result -> percent(weights.get(result.evaluatorCode()).weight()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal effectiveScoreWeight = groupedEffectiveWeight.add(
+            standaloneEffectiveWeight
+        );
+        BigDecimal groupedNumerator = groupCalculations.stream()
+            .filter(calculation -> calculation.score() != null)
+            .map(calculation -> percent(calculation.group().weight())
+                .multiply(calculation.score()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal standaloneNumerator = formula.definition()
+            .evaluatorWeights().stream()
+            .filter(binding -> binding.groupId() == null
+                && isEffectiveParticipant(formula, binding))
+            .map(binding -> byCode.get(binding.evaluatorCode()))
+            .filter(PushNumericScoreFormulaEngine::scored)
+            .map(result -> percent(weights.get(result.evaluatorCode()).weight())
+                .multiply(result.rawScore()))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal score = suppressScore || effectiveScoreWeight.signum() == 0
             ? null
             : divide(
-                groupCalculations.stream()
-                    .filter(calculation -> calculation.score() != null)
-                    .map(calculation -> percent(
-                        calculation.group().weight()
-                    ).multiply(calculation.score()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add),
+                groupedNumerator.add(standaloneNumerator),
                 effectiveScoreWeight
             );
         ScoreState state = state(
@@ -326,6 +360,11 @@ public final class PushNumericScoreFormulaEngine {
             }
             validateRowSnapshot(formula, row.scoreSnapshot());
         }
+        if (formula.definition().evaluatorWeights().stream()
+            .anyMatch(weight -> weight.aggregation()
+                != EvaluatorAggregation.AVERAGE)) {
+            return calculateAuditWithEvaluatorAggregation(formula, rows);
+        }
 
         BigDecimal rowCount = BigDecimal.valueOf(rows.size());
         BigDecimal applicable = BigDecimal.ZERO;
@@ -409,6 +448,374 @@ public final class PushNumericScoreFormulaEngine {
             unavailableRows,
             auditGroups(formula, rows, rowCount)
         );
+    }
+
+    /**
+     * Reduces each evaluator across the planned audit rows before applying
+     * the existing group aggregation. The default AVERAGE path above is kept
+     * byte-for-byte compatible with legacy row snapshots; this branch is
+     * needed only when a profile explicitly selects a non-average aggregation
+     * for a check.
+     */
+    private static AuditScoreSnapshot calculateAuditWithEvaluatorAggregation(
+        ScoreFormulaSnapshot formula,
+        List<AuditRowScore> rows
+    ) {
+        BigDecimal rowCount = BigDecimal.valueOf(rows.size());
+        BigDecimal applicable = BigDecimal.ZERO;
+        BigDecimal completed = BigDecimal.ZERO;
+        BigDecimal failed = BigDecimal.ZERO;
+        BigDecimal notApplicable = BigDecimal.ZERO;
+        int scoredRows = 0;
+        int incompleteRows = 0;
+        int unavailableRows = 0;
+        for (AuditRowScore row : rows) {
+            RowScoreSnapshot snapshot = row.scoreSnapshot();
+            if (snapshot == null) {
+                applicable = applicable.add(BigDecimal.ONE);
+                failed = failed.add(BigDecimal.ONE);
+                incompleteRows++;
+                unavailableRows++;
+                continue;
+            }
+            applicable = applicable.add(snapshot.applicableWeight());
+            completed = completed.add(snapshot.completedWeight());
+            failed = failed.add(snapshot.failedWeight());
+            notApplicable = notApplicable.add(snapshot.notApplicableWeight());
+            if (snapshot.score() != null) {
+                scoredRows++;
+            }
+            if (snapshot.state() != ScoreState.COMPLETE) {
+                incompleteRows++;
+            }
+            if (snapshot.state() == ScoreState.UNAVAILABLE) {
+                unavailableRows++;
+            }
+        }
+
+        BigDecimal coverage = applicable.signum() == 0
+            ? null
+            : divide(completed, applicable);
+        boolean suppressScore = failed.signum() > 0
+            && formula.definition().missingResultPolicy()
+            == MissingResultPolicy.NO_SCORE_IF_INCOMPLETE;
+        AuditAggregationResult aggregation = aggregateAuditByEvaluator(
+            formula,
+            rows,
+            rowCount
+        );
+        BigDecimal score = suppressScore || aggregation.score() == null
+            ? null
+            : aggregation.score();
+        ScoreState state = state(
+            applicable,
+            completed,
+            coverage,
+            formula.definition().minimumCoverage(),
+            suppressScore
+        );
+        BigDecimal displayScore = score == null
+            ? null
+            : score.multiply(ONE_HUNDRED).setScale(
+                formula.definition().roundingPolicy().displayScale(),
+                formula.definition().roundingPolicy().javaMode()
+            );
+        String bandCode = state == ScoreState.COMPLETE && score != null
+            ? band(formula, score).bandCode()
+            : null;
+
+        return new AuditScoreSnapshot(
+            AUDIT_SCORE_SNAPSHOT_VERSION,
+            FORMULA_ENGINE_VERSION,
+            formula.formulaDigest(),
+            state,
+            canonical(score),
+            canonical(coverage),
+            BigDecimal.ONE,
+            canonical(divide(applicable, rowCount)),
+            canonical(divide(completed, rowCount)),
+            canonical(divide(failed, rowCount)),
+            canonical(divide(notApplicable, rowCount)),
+            displayScore,
+            bandCode,
+            rows.size(),
+            scoredRows,
+            incompleteRows,
+            unavailableRows,
+            aggregation.groups()
+        );
+    }
+
+    private static AuditAggregationResult aggregateAuditByEvaluator(
+        ScoreFormulaSnapshot formula,
+        List<AuditRowScore> rows,
+        BigDecimal rowCount
+    ) {
+        Map<String, AuditEvaluatorAccumulator> accumulators =
+            new LinkedHashMap<>();
+        formula.definition().evaluatorWeights().forEach(binding -> {
+            if (accumulators.put(
+                binding.evaluatorCode(),
+                new AuditEvaluatorAccumulator(
+                    binding,
+                    isEffectiveParticipant(formula, binding)
+                )
+            ) != null) {
+                throw new IllegalArgumentException(
+                    "formula contains duplicate evaluator binding"
+                );
+            }
+        });
+        Map<String, Set<java.util.UUID>> scoredRowsByGroup = new HashMap<>();
+
+        for (AuditRowScore row : rows) {
+            RowScoreSnapshot snapshot = row.scoreSnapshot();
+            if (snapshot == null) {
+                accumulators.values().forEach(
+                    AuditEvaluatorAccumulator::addMissingRow
+                );
+                continue;
+            }
+            Map<String, EvaluatorContribution> contributions =
+                indexAuditContributions(snapshot);
+            for (EvaluatorWeight binding : formula.definition()
+                .evaluatorWeights()) {
+                EvaluatorContribution contribution = contributions.get(
+                    binding.evaluatorCode()
+                );
+                if (contribution == null) {
+                    throw new IllegalArgumentException(
+                        "evaluator aggregation requires every evaluator contribution"
+                    );
+                }
+                if (!binding.evaluatorVersionId().equals(
+                    contribution.evaluatorVersionId()
+                ) || !Objects.equals(
+                    binding.groupId(),
+                    contribution.groupId()
+                )) {
+                    throw new IllegalArgumentException(
+                        "evaluator contribution does not match audit formula"
+                    );
+                }
+                accumulators.get(binding.evaluatorCode()).add(contribution);
+                if (isEffectiveParticipant(formula, binding)
+                    && scored(contribution)) {
+                    if (binding.groupId() != null) {
+                        scoredRowsByGroup.computeIfAbsent(
+                            binding.groupId(),
+                            ignored -> new HashSet<>()
+                        ).add(row.rowId());
+                    }
+                }
+            }
+        }
+
+        Map<String, AuditEvaluatorAggregate> evaluatorAggregates =
+            accumulators.entrySet().stream().collect(
+                java.util.stream.Collectors.toMap(
+                    Map.Entry::getKey,
+                    entry -> entry.getValue().snapshot(),
+                    (left, right) -> left,
+                    LinkedHashMap::new
+                )
+            );
+        List<AuditGroupScore> groups = formula.definition().groups().stream()
+            .sorted(Comparator.comparingInt(ScoreGroup::order))
+            .map(group -> auditGroupByEvaluator(
+                formula,
+                group,
+                evaluatorAggregates,
+                scoredRowsByGroup.getOrDefault(group.groupId(), Set.of()),
+                rowCount
+            ))
+            .toList();
+        List<AuditGroupScore> scoredGroups = groups.stream()
+            .filter(group -> group.score() != null)
+            .toList();
+        List<AuditEvaluatorAggregate> scoredStandalone = evaluatorAggregates
+            .values().stream()
+            .filter(value -> value.binding().groupId() == null)
+            .filter(value -> isEffectiveParticipant(
+                formula,
+                value.binding()
+            ))
+            .filter(value -> value.score() != null)
+            .filter(value -> formula.definition().missingResultPolicy()
+                != MissingResultPolicy.NO_SCORE_IF_INCOMPLETE
+                || value.failedWeight().signum() == 0)
+            .toList();
+        BigDecimal effectiveWeight = scoredGroups.stream()
+            .map(group -> percent(group.configuredWeight()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        effectiveWeight = effectiveWeight.add(scoredStandalone.stream()
+            .map(value -> percent(value.binding().weight()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal score = effectiveWeight.signum() == 0
+            ? null
+            : divide(
+                scoredGroups.stream()
+                    .map(group -> percent(group.configuredWeight())
+                        .multiply(group.score()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .add(scoredStandalone.stream()
+                        .map(value -> percent(value.binding().weight())
+                            .multiply(value.score()))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)),
+                effectiveWeight
+            );
+        return new AuditAggregationResult(canonical(score), groups);
+    }
+
+    private static AuditGroupScore auditGroupByEvaluator(
+        ScoreFormulaSnapshot formula,
+        ScoreGroup group,
+        Map<String, AuditEvaluatorAggregate> evaluatorAggregates,
+        Set<java.util.UUID> scoredRows,
+        BigDecimal rowCount
+    ) {
+        if (!Boolean.TRUE.equals(group.participatesInCalculation())) {
+            return new AuditGroupScore(
+                group.groupId(),
+                group.weight(),
+                null,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                0
+            );
+        }
+        List<AuditEvaluatorAggregate> members = evaluatorAggregates.values()
+            .stream()
+            .filter(member -> Objects.equals(
+                member.binding().groupId(),
+                group.groupId()
+            ))
+            .filter(member -> Boolean.TRUE.equals(
+                member.binding().participatesInCalculation()
+            ))
+            .toList();
+        BigDecimal applicable = members.stream()
+            .map(AuditEvaluatorAggregate::applicableWeight)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal completed = members.stream()
+            .map(AuditEvaluatorAggregate::completedWeight)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal failed = members.stream()
+            .map(AuditEvaluatorAggregate::failedWeight)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal notApplicable = members.stream()
+            .map(AuditEvaluatorAggregate::notApplicableWeight)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal coverage = applicable.signum() == 0
+            ? null
+            : divide(completed, applicable);
+        BigDecimal groupScore = aggregateEvaluatorScores(group, members);
+        boolean suppress = failed.signum() > 0
+            && formula.definition().missingResultPolicy()
+            == MissingResultPolicy.NO_SCORE_IF_INCOMPLETE;
+        if (suppress) {
+            groupScore = null;
+        }
+        int scoredRowCount = groupScore == null ? 0 : scoredRows.size();
+        return new AuditGroupScore(
+            group.groupId(),
+            group.weight(),
+            canonical(groupScore),
+            canonical(coverage),
+            canonical(divide(applicable, rowCount)),
+            canonical(divide(completed, rowCount)),
+            canonical(divide(failed, rowCount)),
+            canonical(divide(notApplicable, rowCount)),
+            scoredRowCount
+        );
+    }
+
+    private static BigDecimal aggregateEvaluatorScores(
+        ScoreGroup group,
+        List<AuditEvaluatorAggregate> members
+    ) {
+        List<AuditEvaluatorAggregate> scored = members.stream()
+            .filter(member -> member.score() != null)
+            .toList();
+        if (scored.isEmpty()) {
+            return null;
+        }
+        return switch (group.aggregation()) {
+            case MAXIMUM -> scored.stream()
+                .map(AuditEvaluatorAggregate::score)
+                .max(BigDecimal::compareTo)
+                .orElseThrow();
+            case AVERAGE -> {
+                BigDecimal numerator = scored.stream()
+                    .map(member -> percent(member.binding().weight())
+                        .multiply(member.score()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal denominator = scored.stream()
+                    .map(member -> percent(member.binding().weight()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                yield divide(numerator, denominator);
+            }
+            case MINIMUM -> scored.stream()
+                .map(AuditEvaluatorAggregate::score)
+                .min(BigDecimal::compareTo)
+                .orElseThrow();
+            case P50 -> percentile(
+                scored.stream().map(AuditEvaluatorAggregate::score).toList(),
+                0.50
+            );
+            case P95 -> percentile(
+                scored.stream().map(AuditEvaluatorAggregate::score).toList(),
+                0.95
+            );
+            case P99 -> percentile(
+                scored.stream().map(AuditEvaluatorAggregate::score).toList(),
+                0.99
+            );
+        };
+    }
+
+    /** Uses the project's nearest-rank convention for P50/P95/P99. */
+    private static BigDecimal percentile(
+        List<BigDecimal> values,
+        double percentile
+    ) {
+        List<BigDecimal> sorted = values.stream()
+            .sorted()
+            .toList();
+        int nearestRank = (int) Math.ceil(percentile * sorted.size());
+        int index = Math.max(
+            0,
+            Math.min(sorted.size() - 1, nearestRank - 1)
+        );
+        return sorted.get(index);
+    }
+
+    private static Map<String, EvaluatorContribution> indexAuditContributions(
+        RowScoreSnapshot snapshot
+    ) {
+        Map<String, EvaluatorContribution> indexed = new LinkedHashMap<>();
+        for (EvaluatorContribution contribution : snapshot
+            .evaluatorContributions()) {
+            if (indexed.put(
+                contribution.evaluatorCode(),
+                contribution
+            ) != null) {
+                throw new IllegalArgumentException(
+                    "audit snapshot repeats an evaluator contribution"
+                );
+            }
+        }
+        return indexed;
+    }
+
+    private static boolean scored(EvaluatorContribution contribution) {
+        return contribution.applicability() == EvaluatorApplicability.APPLICABLE
+            && contribution.executionStatus()
+            == EvaluatorExecutionStatus.COMPLETED
+            && contribution.rawScore() != null;
     }
 
     private static List<AuditGroupScore> auditGroups(
@@ -503,13 +910,30 @@ public final class PushNumericScoreFormulaEngine {
         Map<String, EvaluatorWeight> weights,
         MissingResultPolicy policy
     ) {
+        if (!Boolean.TRUE.equals(group.participatesInCalculation())) {
+            return new GroupCalculation(
+                group,
+                null,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                Set.of()
+            );
+        }
         BigDecimal applicable = BigDecimal.ZERO;
         BigDecimal completed = BigDecimal.ZERO;
         BigDecimal notApplicable = BigDecimal.ZERO;
         BigDecimal numerator = BigDecimal.ZERO;
+        Map<String, BigDecimal> scoredScores = new LinkedHashMap<>();
         for (EvaluatorResultEnvelope result : results) {
+            EvaluatorWeight binding = weights.get(result.evaluatorCode());
+            if (!Boolean.TRUE.equals(binding.participatesInCalculation())) {
+                continue;
+            }
             BigDecimal configured = percent(
-                weights.get(result.evaluatorCode()).weight()
+                binding.weight()
             );
             if (result.applicability()
                 == EvaluatorApplicability.NOT_APPLICABLE) {
@@ -521,6 +945,7 @@ public final class PushNumericScoreFormulaEngine {
                     numerator = numerator.add(
                         configured.multiply(result.rawScore())
                     );
+                    scoredScores.put(result.evaluatorCode(), result.rawScore());
                 }
             }
         }
@@ -528,11 +953,17 @@ public final class PushNumericScoreFormulaEngine {
         BigDecimal coverage = applicable.signum() == 0
             ? null
             : divide(completed, applicable);
-        BigDecimal score = completed.signum() == 0
+        AggregatedGroupScore aggregated = aggregateGroupScore(
+            group,
+            numerator,
+            completed,
+            scoredScores
+        );
+        BigDecimal score = aggregated.score() == null
             || policy == MissingResultPolicy.NO_SCORE_IF_INCOMPLETE
             && failed.signum() > 0
             ? null
-            : divide(numerator, completed);
+            : aggregated.score();
         return new GroupCalculation(
             group,
             canonical(score),
@@ -540,8 +971,39 @@ public final class PushNumericScoreFormulaEngine {
             canonical(applicable),
             canonical(completed),
             canonical(failed),
-            canonical(notApplicable)
+            canonical(notApplicable),
+            aggregated.contributors()
         );
+    }
+
+    private static AggregatedGroupScore aggregateGroupScore(
+        ScoreGroup group,
+        BigDecimal numerator,
+        BigDecimal completed,
+        Map<String, BigDecimal> scoredScores
+    ) {
+        if (scoredScores.isEmpty()) {
+            return new AggregatedGroupScore(null, Set.of());
+        }
+        BigDecimal score = switch (group.aggregation()) {
+            case MAXIMUM -> scoredScores.values().stream()
+                .max(BigDecimal::compareTo)
+                .orElseThrow();
+            case AVERAGE -> divide(numerator, completed);
+            case MINIMUM -> scoredScores.values().stream()
+                .min(BigDecimal::compareTo)
+                .orElseThrow();
+            case P50 -> percentile(scoredScores.values().stream().toList(), 0.50);
+            case P95 -> percentile(scoredScores.values().stream().toList(), 0.95);
+            case P99 -> percentile(scoredScores.values().stream().toList(), 0.99);
+        };
+        Set<String> contributors = group.aggregation() == GroupAggregation.AVERAGE
+            ? Set.copyOf(scoredScores.keySet())
+            : scoredScores.entrySet().stream()
+                .filter(entry -> entry.getValue().compareTo(score) == 0)
+                .map(Map.Entry::getKey)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return new AggregatedGroupScore(canonical(score), contributors);
     }
 
     private static List<EvaluatorContribution> contributions(
@@ -558,23 +1020,48 @@ public final class PushNumericScoreFormulaEngine {
         ));
         return results.stream().map(result -> {
             EvaluatorWeight binding = weights.get(result.evaluatorCode());
-            ScoreGroup group = group(formula, binding.groupId());
-            BigDecimal configured = configuredWeight(group, binding);
+            BigDecimal configured = configuredWeight(formula, binding);
             BigDecimal effective = null;
             BigDecimal weighted = null;
-            if (scored(result) && effectiveScoreWeight.signum() > 0) {
+            boolean participates = isEffectiveParticipant(formula, binding);
+            if (participates && binding.groupId() == null) {
+                if (scored(result) && effectiveScoreWeight.signum() > 0) {
+                    effective = divide(
+                        configured,
+                        effectiveScoreWeight
+                    );
+                    effective = canonical(effective);
+                    weighted = canonical(effective.multiply(result.rawScore()));
+                }
+            } else if (participates && scored(result)
+                && effectiveScoreWeight.signum() > 0) {
+                ScoreGroup group = group(formula, binding.groupId());
                 GroupCalculation calculation = calculations.get(
                     binding.groupId()
                 );
                 if (calculation.score() != null
-                    && calculation.completedWeight().signum() > 0) {
+                    && calculation.completedWeight().signum() > 0
+                    && calculation.scoreContributors().contains(
+                        result.evaluatorCode()
+                    )) {
                     effective = divide(
                         percent(group.weight()),
                         effectiveScoreWeight
-                    ).multiply(divide(
-                        percent(binding.weight()),
-                        calculation.completedWeight()
-                    ));
+                    );
+                    if (group.aggregation() == GroupAggregation.AVERAGE) {
+                        effective = effective.multiply(divide(
+                            percent(binding.weight()),
+                            calculation.completedWeight()
+                        ));
+                    } else {
+                        effective = effective.divide(
+                            BigDecimal.valueOf(
+                                calculation.scoreContributors().size()
+                            ),
+                            INTERNAL_SCALE,
+                            RoundingMode.HALF_UP
+                        );
+                    }
                     effective = canonical(effective);
                     weighted = canonical(effective.multiply(result.rawScore()));
                 }
@@ -588,7 +1075,8 @@ public final class PushNumericScoreFormulaEngine {
                 canonical(configured),
                 effective,
                 result.rawScore(),
-                weighted
+                weighted,
+                participates
             );
         }).toList();
     }
@@ -664,8 +1152,9 @@ public final class PushNumericScoreFormulaEngine {
                 );
             }
         });
-        // Selected evaluators outside the formula are advisory: they execute
-        // and remain visible, but do not affect score or formula coverage.
+        // The low-level engine evaluates exactly the supplied formula. A
+        // selected evaluator may be a standalone top-level participant and
+        // therefore deliberately has no group id.
     }
 
     private static ScoreGroup group(
@@ -688,10 +1177,26 @@ public final class PushNumericScoreFormulaEngine {
     }
 
     private static BigDecimal configuredWeight(
-        ScoreGroup group,
+        ScoreFormulaSnapshot formula,
         EvaluatorWeight evaluator
     ) {
-        return percent(group.weight()).multiply(percent(evaluator.weight()));
+        if (evaluator.groupId() == null) {
+            return percent(evaluator.weight());
+        }
+        return percent(group(formula, evaluator.groupId()).weight())
+            .multiply(percent(evaluator.weight()));
+    }
+
+    private static boolean isEffectiveParticipant(
+        ScoreFormulaSnapshot formula,
+        EvaluatorWeight evaluator
+    ) {
+        if (!Boolean.TRUE.equals(evaluator.participatesInCalculation())) {
+            return false;
+        }
+        return evaluator.groupId() == null
+            || Boolean.TRUE.equals(group(formula, evaluator.groupId())
+                .participatesInCalculation());
     }
 
     private static BigDecimal percent(int value) {
@@ -734,7 +1239,8 @@ public final class PushNumericScoreFormulaEngine {
         BigDecimal applicableWeight,
         BigDecimal completedWeight,
         BigDecimal failedWeight,
-        BigDecimal notApplicableWeight
+        BigDecimal notApplicableWeight,
+        Set<String> scoreContributors
     ) {
 
         private GroupScore snapshot() {
@@ -747,6 +1253,101 @@ public final class PushNumericScoreFormulaEngine {
                 completedWeight,
                 failedWeight,
                 notApplicableWeight
+            );
+        }
+    }
+
+    private record AggregatedGroupScore(
+        BigDecimal score,
+        Set<String> contributors
+    ) {
+    }
+
+    private record AuditAggregationResult(
+        BigDecimal score,
+        List<AuditGroupScore> groups
+    ) {
+    }
+
+    private record AuditEvaluatorAggregate(
+        EvaluatorWeight binding,
+        BigDecimal score,
+        BigDecimal applicableWeight,
+        BigDecimal completedWeight,
+        BigDecimal failedWeight,
+        BigDecimal notApplicableWeight
+    ) {
+    }
+
+    private static final class AuditEvaluatorAccumulator {
+
+        private final EvaluatorWeight binding;
+        private final boolean participatesInCalculation;
+        private BigDecimal applicableWeight = BigDecimal.ZERO;
+        private BigDecimal completedWeight = BigDecimal.ZERO;
+        private BigDecimal notApplicableWeight = BigDecimal.ZERO;
+        private final List<BigDecimal> scores = new ArrayList<>();
+
+        private AuditEvaluatorAccumulator(
+            EvaluatorWeight binding,
+            boolean participatesInCalculation
+        ) {
+            this.binding = binding;
+            this.participatesInCalculation = participatesInCalculation;
+        }
+
+        private void addMissingRow() {
+            if (!participatesInCalculation) {
+                return;
+            }
+            applicableWeight = applicableWeight.add(
+                percent(binding.weight())
+            );
+        }
+
+        private void add(EvaluatorContribution contribution) {
+            if (!participatesInCalculation) {
+                return;
+            }
+            BigDecimal configured = percent(binding.weight());
+            if (contribution.applicability()
+                == EvaluatorApplicability.NOT_APPLICABLE) {
+                notApplicableWeight = notApplicableWeight.add(configured);
+                return;
+            }
+            applicableWeight = applicableWeight.add(configured);
+            if (scored(contribution)) {
+                completedWeight = completedWeight.add(configured);
+                scores.add(contribution.rawScore());
+            }
+        }
+
+        private AuditEvaluatorAggregate snapshot() {
+            BigDecimal score = scores.isEmpty()
+                ? null
+                : switch (binding.aggregation()) {
+                    case MAXIMUM -> scores.stream()
+                        .max(BigDecimal::compareTo)
+                        .orElseThrow();
+                    case AVERAGE -> divide(
+                        scores.stream()
+                            .reduce(BigDecimal.ZERO, BigDecimal::add),
+                        BigDecimal.valueOf(scores.size())
+                    );
+                    case MINIMUM -> scores.stream()
+                        .min(BigDecimal::compareTo)
+                        .orElseThrow();
+                    case P50 -> percentile(scores, 0.50);
+                    case P95 -> percentile(scores, 0.95);
+                    case P99 -> percentile(scores, 0.99);
+                };
+            return new AuditEvaluatorAggregate(
+                binding,
+                canonical(score),
+                canonical(applicableWeight),
+                canonical(completedWeight),
+                canonical(applicableWeight.subtract(completedWeight)),
+                canonical(notApplicableWeight)
             );
         }
     }

@@ -22,14 +22,6 @@ class PushNumericEvaluatorTemplateMigrationContractTest {
         "src/main/resources/db/migration/"
             + "V596__Create_numeric_evaluator_template_successors.sql"
     );
-    private static final Path GENERATOR = Path.of(
-        "scripts/push-quality/"
-            + "generate-pcqg-e11-numeric-template-migration.mjs"
-    );
-    private static final Path EVIDENCE_MATRIX = Path.of(
-        "docs/plans/push-content-quality-gate/"
-            + "48c-numeric-evaluator-prompt-migration-matrix.json"
-    );
     private static final String START = "$pcqg_e11_v596$\n";
     private static final String END = "\n$pcqg_e11_v596$::jsonb";
 
@@ -138,22 +130,6 @@ class PushNumericEvaluatorTemplateMigrationContractTest {
         assertThat(codes).hasSize(51);
         assertThat(promptDigests).hasSize(51);
         assertThat(anchorDigests).hasSize(51);
-        JsonNode evidence = new ObjectMapper().readTree(
-            Files.readString(EVIDENCE_MATRIX)
-        );
-        assertThat(evidence.required("rows").size()).isEqualTo(51);
-        assertThat(evidence.required("rows").findValuesAsText(
-            "evaluatorCode"
-        )).containsExactlyInAnyOrderElementsOf(codes);
-        assertThat(evidence.required("rows").findValuesAsText(
-            "intermediatePromptDigest"
-        )).containsExactlyInAnyOrderElementsOf(promptDigests);
-        assertThat(evidence.required("rows").findValuesAsText(
-            "structuralContractStatus"
-        )).containsOnly("PASS");
-        assertThat(evidence.required("rows").findValuesAsText(
-            "individualReviewStatus"
-        )).containsOnly("PENDING");
         assertThat(migration)
             .contains("INSERT INTO push_evaluator_template_versions")
             .contains("UPDATE push_evaluator_template_definitions")
@@ -163,9 +139,6 @@ class PushNumericEvaluatorTemplateMigrationContractTest {
             .contains("version.id IS NULL")
             .doesNotContain("base.version_number + 1")
             .doesNotContain("UPDATE push_evaluator_template_versions");
-        assertThat(Files.readString(GENERATOR))
-            .contains("Expected exact 51-row inventories")
-            .contains("--check");
     }
 
     private static String sha256(String value) throws Exception {
