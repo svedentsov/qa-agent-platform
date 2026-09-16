@@ -1,0 +1,31 @@
+.panel { display: grid; gap: 12px; padding: 24px; border-bottom: 1px solid hsl(var(--border-subtle)); color: hsl(var(--foreground)); min-width: 0; font-size: 12px; }
+.heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.heading h2, .panel h3, .panel p { margin: 0; }
+.heading h2 { font-size: 14px; line-height: 1.4; font-weight: 600; }
+.panel h3 { font-size: 13px; margin-bottom: 8px; font-weight: 600; }
+.notice { color: hsl(var(--muted-foreground)); max-width: 75ch; line-height: 1.6; }
+.fields { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(155px, 1fr)); gap: 12px; align-items: start; }
+.fields > * { min-width: 0; }
+.paging, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.paging { margin-top: 8px; }
+.result { display: grid; gap: 16px; border-top: 1px solid hsl(var(--border-subtle)); padding-top: 16px; }
+.ledger { display: grid; grid-template-columns: minmax(155px, 1fr) minmax(0, 2fr); gap: 8px 16px; margin: 0; max-width: 800px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.ledger dt { color: hsl(var(--muted-foreground)); }
+.ledger dd { margin: 0; overflow-wrap: anywhere; }
+.details { line-height: 1.5; }
+.details summary { cursor: pointer; text-underline-offset: 3px; }
+.details summary:hover { text-decoration: underline; }
+.details .ledger { margin-top: 12px; }
+.details code { font-size: inherit; }
+.warning { line-height: 1.5; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.panel :is(input, summary, h2):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
+.panel ::selection { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+@media (max-width: 700px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .ledger { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .panel { padding: 16px; --button-height: 44px; }
+  .panel button, .details summary { min-height: 44px; }
+  .details summary { padding-block: 10px; }
+  .ledger dd { margin-bottom: 8px; }
+}

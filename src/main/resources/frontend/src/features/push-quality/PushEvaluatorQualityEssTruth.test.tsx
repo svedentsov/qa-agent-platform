@@ -36,7 +36,7 @@ describe('evaluator-quality ESS presentation', () => {
       />,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Eligibility' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Готовность к сравнению' })).toBeTruthy();
     const labels = screen.getAllByText('ESS по дизайну (PSU)');
     expect(labels).toHaveLength(2);
     expect(labels[0]?.getAttribute('title')).toBe(

@@ -1,0 +1,38 @@
+.form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.copy {
+  margin: 0;
+  color: hsl(var(--foreground));
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.provenance {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.provenance {
+  margin: 10px 0 0;
+}
+
+.openLink,
+.provenance a {
+  color: hsl(var(--primary));
+  text-underline-offset: 3px;
+}
+
+.openLink:focus-visible,
+.provenance a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  border-radius: 4px;
+}

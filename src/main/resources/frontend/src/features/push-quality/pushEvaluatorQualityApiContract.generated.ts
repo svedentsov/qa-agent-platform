@@ -52,6 +52,7 @@ export type PushQualityGoldenExistingEvidenceV1 = {
   "latestProgramStatus"?: string | null;
   "latestProgramSourceItems"?: number | null;
   "latestProgramUpdatedAt"?: string | null;
+  "activeGoldenDatasetCount": number;
 };
 
 export type PushQualityGoldenSamplePolicyV1 = {
@@ -238,194 +239,6 @@ export type PushQualityGoldenRegistryV1 = {
   "idempotentReplay": boolean;
 };
 
-export type PushQualityGoldenLabelingV1 = {
-  "id": string;
-  "projectId": string;
-  "status": "LABELING";
-  "evaluatorPlanCount": number;
-  "annotationBatchCount": number;
-  "sourceItemCount": number;
-  "annotationUnitCount": number;
-  "aggregateRevision": number;
-  "updatedAt": string;
-  "idempotentReplay": boolean;
-  "location": string;
-};
-
-export type PushQualityGoldenReadinessV1 = {
-  "programId": string;
-  "projectId": string;
-  "status": "LABELING" | "READY_TO_PUBLISH";
-  "evaluatorCount": number;
-  "readyCount": number;
-  "insufficientCount": number;
-  "currentTarget": number;
-  "nextTarget"?: number | null;
-  "recommendation": "READY_TO_PUBLISH" | "EXPAND_BY_60" | "NEW_CORPUS_REQUIRED" | "MAXIMUM_REACHED";
-  "aggregateRevision": number;
-  "assessedAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenWaveExpansionV1 = {
-  "programId": string;
-  "projectId": string;
-  "status": "LABELING";
-  "evaluatorCount": number;
-  "previousTarget": number;
-  "expandedTarget": number;
-  "addedUnits": number;
-  "aggregateRevision": number;
-  "expandedAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenReleaseCandidateV1 = {
-  "candidateId": string;
-  "programId": string;
-  "projectId": string;
-  "datasetId": string;
-  "revisionId": string;
-  "status": "PENDING_QA_DECISION" | "APPROVED" | "REJECTED";
-  "itemCount": number;
-  "evaluatorCount": number;
-  "revisionContentHash": string;
-  "releaseHash": string;
-  "programRevision": number;
-  "materializedAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenReleaseStatusV1 = {
-  "programId": string;
-  "projectId": string;
-  "status": "DRAFT" | "REGISTRY_FROZEN" | "CORPUS_FROZEN" | "LABELING" | "READY_TO_PUBLISH" | "PUBLISHED" | "CANCELLED";
-  "aggregateRevision": number;
-  "evaluatorCount": number;
-  "participantCount": number;
-  "riskDecisionCount": number;
-  "sourceItemCount": number;
-  "pendingNearDuplicateCount": number;
-  "overlapStatus": "PENDING" | "PASS" | "FAIL";
-  "contaminationStatus": "UNKNOWN" | "CLEAN" | "CONTAMINATED";
-  "contaminationAttestationId"?: string | null;
-  "contaminationAttestationStatus"?: "CLEAN" | "CONTAMINATED" | null;
-  "selectedItemCount": number;
-  "systemRecommendation"?: "READY_TO_PUBLISH" | "EXPAND_BY_60" | "NEW_CORPUS_REQUIRED" | "MAXIMUM_REACHED" | null;
-  "candidateId"?: string | null;
-  "datasetId"?: string | null;
-  "revisionId"?: string | null;
-  "releaseHash"?: string | null;
-  "qaLeadVerdict"?: "APPROVED" | "REJECTED" | null;
-  "decidedAt"?: string | null;
-};
-
-export type PushQualityGoldenReleaseDecisionCommandV1 = {
-  "verdict": "APPROVED" | "REJECTED";
-  "rationale": string;
-};
-
-export type PushQualityGoldenReleaseDecisionV1 = {
-  "decisionId": string;
-  "candidateId": string;
-  "programId": string;
-  "projectId": string;
-  "datasetId": string;
-  "revisionId": string;
-  "verdict": "APPROVED" | "REJECTED";
-  "systemRecommendation": "READY_TO_PUBLISH";
-  "status": "PUBLISHED" | "CANCELLED";
-  "releaseHash": string;
-  "programRevision": number;
-  "decidedAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenCorpusImportV1 = {
-  "id": string;
-  "programId": string;
-  "projectId": string;
-  "status": "IMPORTED" | "NEAR_REVIEW_REQUIRED";
-  "artifactSha256": string;
-  "rowCount": number;
-  "eligibleCount": number;
-  "pendingNearSourceCount": number;
-  "nearCandidateCount": number;
-  "importManifestHash": string;
-  "programRevision": number;
-  "importedAt": string;
-  "idempotentReplay": boolean;
-  "location": string;
-};
-
-export type AttestPushQualityGoldenCorpusRequestV1 = {
-  "targetStatus": "CLEAN" | "CONTAMINATED";
-  "reasonCode"?: string | null;
-  "rationale": string;
-  "evidence": {
-  [key: string]: unknown;
-};
-};
-
-export type PushQualityGoldenCorpusAttestationV1 = {
-  "id": string;
-  "programId": string;
-  "projectId": string;
-  "eventSequence": number;
-  "targetStatus": "CLEAN" | "CONTAMINATED";
-  "reasonCode"?: string | null;
-  "evidenceHash": string;
-  "programRevision": number;
-  "occurredAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenFrozenCorpusV1 = {
-  "programId": string;
-  "projectId": string;
-  "status": "CORPUS_FROZEN";
-  "sourceManifestHash": string;
-  "sourceItemCount": number;
-  "contaminationStatus": "CLEAN";
-  "contaminationAttestationId": string;
-  "programRevision": number;
-  "frozenAt": string;
-  "idempotentReplay": boolean;
-};
-
-export type PushQualityGoldenOverlapCandidateV1 = {
-  "id": string;
-  "programId": string;
-  "sourceItemId": string;
-  "sourceOrdinal": number;
-  "sourceKey": string;
-  "candidateScope": "WORK_SYSTEM" | "EXISTING_DATASET" | "PRODUCTION_RUN" | "OTHER_GOLDEN_CORPUS" | "IMPORT_CORPUS";
-  "candidateKey": string;
-  "candidateHash": string;
-  "similarity": number;
-  "status": "PENDING" | "REVIEWED";
-  "revision": number;
-  "createdAt": string;
-};
-
-export type ReviewPushQualityGoldenOverlapCandidateRequestV1 = {
-  "decision": "ACCEPT_NOT_DUPLICATE" | "EXCLUDE_DUPLICATE";
-  "rationale": string;
-};
-
-export type PushQualityGoldenOverlapDecisionV1 = {
-  "candidateId": string;
-  "sourceItemId": string;
-  "decision": "ACCEPT_NOT_DUPLICATE" | "EXCLUDE_DUPLICATE";
-  "sourceEligibilityStatus": "ELIGIBLE" | "EXCLUDED" | "NEAR_REVIEW";
-  "remainingCandidatesForSource": number;
-  "remainingSourcesForProgram": number;
-  "candidateRevision": number;
-  "programRevision": number;
-  "reviewedAt": string;
-  "idempotentReplay": boolean;
-};
-
 export type PushQualityGoldenPreflightV1 = {
   "status": "BLOCKED" | "READY_TO_CREATE";
   "draftStatus": "BLOCKED" | "READY_TO_CREATE";
@@ -441,6 +254,505 @@ export type PushQualityGoldenPreflightV1 = {
   "evaluators": Array<PushQualityGoldenEvaluatorPreflightV1>;
   "blockers": Array<PushQualityGoldenBlockerV1>;
   "draftBlockers": Array<PushQualityGoldenBlockerV1>;
+};
+
+export type StartPushQualityGoldenPipelineRunRequestV1 = {
+  "programId": string;
+};
+
+export type PushQualityGoldenPipelineStageV1 = "REGISTRY" | "AUTHORITY" | "REFERENCES" | "SOURCE" | "IMPORT" | "CORPUS" | "ANNOTATION" | "READINESS" | "MATERIALIZE" | "CONTROL" | "DECISION" | "MANIFEST" | "COMPLETE";
+
+export type PushQualityGoldenPipelineRunStatusV1 = "RUNNING" | "COMPLETED" | "COMPLETED_WITH_REJECTIONS" | "FAILED" | "CANCELLED";
+
+export type PushQualityGoldenPipelineDatasetProgressV1 = {
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "stage": PushQualityGoldenPipelineStageV1;
+  "status": "PENDING" | "RUNNING" | "COMPLETED" | "BLOCKED" | "FAILED";
+  "completedCount": number;
+  "requiredCount": number;
+  "failureCode": string | null;
+  "revision": number;
+  "updatedAt": string;
+};
+
+export type PushQualityGoldenPipelineRunV1 = {
+  "id": string;
+  "projectId": string;
+  "programId": string;
+  "configurationFingerprint": string;
+  "stage": PushQualityGoldenPipelineStageV1;
+  "status": PushQualityGoldenPipelineRunStatusV1;
+  "completedCount": number;
+  "requiredCount": number;
+  "sourceItemCount": number;
+  "packetCount": number;
+  "currentEvaluatorCode": string | null;
+  "failureCode": string | null;
+  "workerId": string;
+  "fenceGeneration": number;
+  "leaseUntil": string;
+  "heartbeatAt": string;
+  "revision": number;
+  "startedAt": string;
+  "updatedAt": string;
+  "completedAt": string | null;
+  "datasets": Array<PushQualityGoldenPipelineDatasetProgressV1>;
+};
+
+export type PushQualityGoldenPipelineRunHistoryV1 = {
+  "runs": Array<PushQualityGoldenPipelineRunV1>;
+};
+
+export type PushQualityGoldenDatasetProgressV1 = {
+  "projectId": string;
+  "programId": string;
+  "published": number;
+  "ready": number;
+  "blocked": number;
+  "inProgress": number;
+  "total": number;
+  "allPublished": boolean;
+  "stage": "NOT_STARTED" | "UNKNOWN" | "REGISTRY" | "AUTHORITY" | "REFERENCES" | "SOURCE" | "IMPORT" | "CORPUS" | "ANNOTATION" | "READINESS" | "MATERIALIZE" | "CONTROL" | "DECISION" | "MANIFEST" | "COMPLETE";
+  "runStatus": "NOT_STARTED" | "RUNNING" | "FAILED" | "CANCELLED" | "COMPLETED" | "COMPLETED_WITH_REJECTIONS";
+  "stageCompleted": number;
+  "stageRequired": number;
+  "sourceItemCount": number;
+  "requiredSourceItemCount": number;
+  "annotationUnitCount": number;
+  "reviewVoteCount": number;
+  "oracleCount": number;
+  "readinessDatasetCount": number;
+  "releaseCandidateCount": number;
+  "completedControlCount": number;
+  "failedControlCount": number;
+  "publishedRevisionCount": number;
+  "currentEvaluatorCode": string | null;
+  "startedAt": string;
+  "updatedAt": string;
+  "activityFresh": boolean;
+  "staleAfterSeconds": number;
+  "failureCode": string | null;
+};
+
+export type PushQualityGoldenDatasetV1 = {
+  "id": string;
+  "programId": string;
+  "evaluatorPlanId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "anchorEvaluatorVersionId": string;
+  "anchorEvaluatorVersionNumber": number;
+  "oracleContractHash": string;
+  "compatibilityPolicyHash": string;
+  "authorityModel": "HUMAN_INDEPENDENT" | "AI_OPERATED";
+  "authorityManifestHash"?: string | null;
+  "status": "DRAFT" | "REGISTRY_FROZEN" | "CORPUS_IMPORTED" | "CORPUS_FROZEN" | "LABELING" | "INSUFFICIENT_EVIDENCE" | "READY_TO_PUBLISH" | "PUBLISHED" | "BLOCKED" | "CANCELLED" | "SUPERSEDED";
+  "sourceCutoffAt": string | null;
+  "participantCount": number;
+  "sourceItemCount": number;
+  "currentWaveNumber": number;
+  "requiredTarget": number;
+  "maximumTarget": number;
+  "labeledCount": number;
+  "overlapStatus": "PENDING" | "PASS" | "FAIL";
+  "pendingOverlapCount": number;
+  "readinessHash"?: string | null;
+  "contaminationStatus": "UNKNOWN" | "CLEAN" | "CONTAMINATED";
+  "materializedDatasetId"?: string | null;
+  "materializedRevisionId"?: string | null;
+  "publishedDatasetId"?: string | null;
+  "publishedRevisionId"?: string | null;
+  "publishedReleaseHash"?: string | null;
+  "aggregateRevision": number;
+  "updatedAt": string;
+};
+
+export type PushQualityGoldenDatasetValueV1 = {
+  "id": string;
+  "ordinal": number;
+  "sourceKey": string;
+  "title": string;
+  "body": string;
+  "insightTitle"?: string | null;
+  "insightDescription"?: string | null;
+  "sliceCodes": Array<string>;
+  "eligibilityStatus": "PENDING" | "NEAR_REVIEW" | "ELIGIBLE" | "EXCLUDED";
+  "exclusionReason"?: string | null;
+  "revision": number;
+  "sourceCreatedAt": string;
+  "updatedAt": string;
+};
+
+export type PushQualityGoldenDatasetValuePageV1 = {
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "offset": number;
+  "limit": number;
+  "total": number;
+  "nextOffset": number | null;
+  "items": Array<PushQualityGoldenDatasetValueV1>;
+};
+
+export type PushQualityGoldenDatasetRegistryV1 = {
+  "progress": PushQualityGoldenDatasetProgressV1;
+  "datasets": Array<PushQualityGoldenDatasetV1>;
+};
+
+export type PushQualityGoldenDatasetTransportEntryV1 = {
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "expectedRevision": number;
+  "filename": string;
+  "artifactSha256": string;
+  "sourceCreatedAt": string;
+};
+
+export type PushQualityGoldenDatasetTransportManifestV1 = {
+  "schemaVersion": "push-quality-golden-dataset-transport-v1";
+  "entries": Array<PushQualityGoldenDatasetTransportEntryV1>;
+};
+
+export type PushQualityGoldenDatasetTransportEntryResultV1 = {
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "filename": string;
+  "artifactSha256": string;
+  "status": "IMPORTED" | "FAILED";
+  "importId": string | null;
+  "rowCount": number;
+  "importManifestHash": string | null;
+  "datasetRevision": number;
+  "errorCode": string | null;
+  "idempotentReplay": boolean;
+};
+
+export type PushQualityGoldenDatasetTransportResultV1 = {
+  "projectId": string;
+  "programId": string;
+  "manifestVersion": "push-quality-golden-dataset-transport-v1";
+  "envelopeHash": string;
+  "entryCount": number;
+  "importedCount": number;
+  "failedCount": number;
+  "entries": Array<PushQualityGoldenDatasetTransportEntryResultV1>;
+  "processedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type PushQualityGoldenDatasetParticipantAssignmentV1 = {
+  "membershipId": string;
+  "userId": string;
+  "role": "REVIEWER_A" | "REVIEWER_B" | "ADJUDICATOR" | "QA_LEAD";
+  "assignmentReason": string;
+};
+
+export type PushQualityGoldenAiPrincipalProfileV1 = {
+  "role": "CURATOR" | "REVIEWER_A" | "REVIEWER_B" | "ADJUDICATOR" | "QA_LEAD";
+  "provider": string;
+  "model": string;
+  "agentProfileHash": string;
+  "instructionText": string;
+};
+
+export type PushQualityGoldenAiExecutionV1 = {
+  "receiptId": string;
+  "principalGrantId": string;
+  "traceId": string;
+  "inputHash": string;
+  "attestationStrength": "DECLARED" | "RUNTIME_VERIFIED";
+};
+
+export type ConfigureAiOperatedPushQualityGoldenAuthorityRequestV1 = {
+  "machineReviewConfirmed": boolean;
+  "rationale": string;
+  "principals": Array<PushQualityGoldenAiPrincipalProfileV1>;
+};
+
+export type PushQualityGoldenAiPrincipalV1 = {
+  "principalUserId": string;
+  "principalGrantId": string;
+  "workflowRole": "CURATOR" | "REVIEWER_A" | "REVIEWER_B" | "ADJUDICATOR" | "QA_LEAD";
+  "provider": string;
+  "model": string;
+  "agentProfileHash": string;
+  "instructionHash": string;
+};
+
+export type PushQualityGoldenAiAuthorityConfigurationV1 = {
+  "projectId": string;
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "authorityModel": "AI_OPERATED";
+  "authorityManifestHash": string;
+  "principals": Array<PushQualityGoldenAiPrincipalV1>;
+  "status": "REGISTRY_FROZEN";
+  "participantCount": number;
+  "sourceCutoffAt": string;
+  "aggregateRevision": number;
+  "configuredAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type PushQualityGoldenDatasetFreezeRegistryRequestV1 = {
+  "participants": Array<PushQualityGoldenDatasetParticipantAssignmentV1>;
+};
+
+export type PushQualityGoldenDatasetFrozenRegistryV1 = {
+  "goldenDatasetId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "status": "REGISTRY_FROZEN";
+  "participantCount": number;
+  "registryHash": string;
+  "authorityModel": "HUMAN_INDEPENDENT" | "AI_OPERATED";
+  "authorityManifestHash"?: string | null;
+  "sourceCutoffAt": string;
+  "aggregateRevision": number;
+  "updatedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type PushQualityGoldenDatasetCorpusImportV1 = {
+  "id": string;
+  "goldenDatasetId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "status": "CORPUS_IMPORTED";
+  "artifactSha256": string;
+  "rowCount": number;
+  "eligibleCount": number;
+  "pendingNearSourceCount": number;
+  "nearCandidateCount": number;
+  "importManifestHash": string;
+  "aggregateRevision": number;
+  "importedAt": string;
+  "idempotentReplay": boolean;
+  "location": string;
+};
+
+export type PushQualityGoldenDatasetOverlapCandidateV1 = {
+  "id": string;
+  "goldenDatasetId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "sourceItemId": string;
+  "sourceOrdinal": number;
+  "sourceKey": string;
+  "matchKind": "NEAR";
+  "candidateScope": "WORK_SYSTEM" | "EXISTING_DATASET" | "PRODUCTION_RUN" | "LEGACY_GOLDEN" | "OTHER_GOLDEN_DATASET" | "IMPORT_ARTIFACT";
+  "candidateKey": string;
+  "candidateHash": string;
+  "similarity": number;
+  "status": "PENDING" | "REVIEWED";
+  "revision": number;
+  "createdAt": string;
+};
+
+export type ReviewPushQualityGoldenDatasetOverlapCandidateRequestV1 = {
+  "decision": "ACCEPT_NOT_DUPLICATE" | "EXCLUDE_DUPLICATE";
+  "rationale": string;
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenDatasetOverlapDecisionV1 = {
+  "candidateId": string;
+  "goldenDatasetId": string;
+  "sourceItemId": string;
+  "evaluatorCode": string;
+  "decision": "ACCEPT_NOT_DUPLICATE" | "EXCLUDE_DUPLICATE";
+  "sourceEligibilityStatus": "NEAR_REVIEW" | "ELIGIBLE" | "EXCLUDED";
+  "remainingCandidatesForSource": number;
+  "remainingCandidatesForDataset": number;
+  "candidateRevision": number;
+  "datasetRevision": number;
+  "reviewedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type AttestPushQualityGoldenDatasetCorpusRequestV1 = {
+  "targetStatus": "CLEAN" | "CONTAMINATED";
+  "reasonCode": string;
+  "rationale": string;
+  "evidence": {
+  [key: string]: unknown;
+};
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenDatasetCorpusAttestationV1 = {
+  "id": string;
+  "goldenDatasetId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "eventSequence": number;
+  "targetStatus": "CLEAN" | "CONTAMINATED";
+  "reasonCode": string;
+  "evidenceHash": string;
+  "aggregateRevision": number;
+  "occurredAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type PushQualityGoldenDatasetFrozenCorpusV1 = {
+  "goldenDatasetId": string;
+  "projectId": string;
+  "evaluatorCode": string;
+  "status": "CORPUS_FROZEN";
+  "sourceManifestHash": string;
+  "sourceItemCount": number;
+  "contaminationStatus": "CLEAN";
+  "contaminationAttestationId": string;
+  "aggregateRevision": number;
+  "frozenAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type StartPushQualityGoldenDatasetWaveRequestV1 = {
+  "targetSize": 60 | 120;
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenEvaluatorDatasetPageV1 = {
+  "datasets": Array<PushQualityGoldenDatasetV1>;
+  "nextAfterId": string | null;
+};
+
+export type StartPushQualityGoldenRegressionWaveRequestV1 = {
+  "candidateIds": Array<string>;
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type FinalizePushQualityGoldenRegressionWaveRequestV1 = {
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenRegressionRevisionV1 = {
+  "waveId": string;
+  "datasetId": string;
+  "revisionId": string;
+  "contentHash": string;
+  "replay": boolean;
+};
+
+export type PushQualityGoldenDatasetWaveV1 = {
+  "id": string;
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "waveNumber": number;
+  "status": "LABELING" | "ADJUDICATING" | "READY" | "INSUFFICIENT_EVIDENCE";
+  "sourcePurpose": "INDEPENDENT_SOURCE" | "EXECUTION_REGRESSION";
+  "targetSize": number;
+  "selectedSize": number;
+  "adjudicatedSize": number;
+  "selectionHash": string;
+  "waveRevision": number;
+  "datasetRevision": number;
+  "createdAt": string;
+  "updatedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type ClaimPushQualityGoldenDatasetAssignmentRequestV1 = {
+  "stage": "REVIEW" | "ADJUDICATION";
+  "aiPrincipalGrantId"?: string;
+};
+
+export type PushQualityGoldenDatasetPrimaryVoteV1 = {
+  "role": "REVIEWER_A" | "REVIEWER_B";
+  "label": "PASS" | "FAIL";
+  "rationale": string;
+  "submittedAt": string;
+};
+
+export type PushQualityGoldenDatasetAssignmentV1 = {
+  "assignmentId": string;
+  "unitId": string;
+  "waveId": string;
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "role": "REVIEWER_A" | "REVIEWER_B" | "ADJUDICATOR";
+  "assignmentRevision": number;
+  "leaseToken": string;
+  "leaseExpiresAt": string;
+  "inputPreview": string;
+  "rubric": string;
+  "stage": "ASSIGNED" | "DISAGREEMENT";
+  "primaryVotes": Array<PushQualityGoldenDatasetPrimaryVoteV1>;
+  "completedByActor": number;
+  "totalInDataset": number;
+  "blind": boolean;
+};
+
+export type SubmitPushQualityGoldenDatasetVoteRequestV1 = {
+  "label": "PASS" | "FAIL";
+  "rationale": string;
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenDatasetVoteV1 = {
+  "voteId": string;
+  "unitId": string;
+  "waveId": string;
+  "goldenDatasetId": string;
+  "evaluatorCode": string;
+  "role": "REVIEWER_A" | "REVIEWER_B" | "ADJUDICATOR";
+  "label": "PASS" | "FAIL";
+  "unitState": "CLAIMED" | "DISAGREEMENT" | "ADJUDICATED";
+  "waveStatus": "LABELING" | "ADJUDICATING";
+  "waveRevision": number;
+  "submittedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type AssessPushQualityGoldenDatasetReadinessRequestV1 = {
+  "waveRevision": number;
+  "aiExecution"?: PushQualityGoldenAiExecutionV1;
+};
+
+export type PushQualityGoldenDatasetReadinessV1 = {
+  "assessmentId": string;
+  "goldenDatasetId": string;
+  "waveId": string;
+  "evaluatorCode": string;
+  "assessmentSequence": number;
+  "status": "READY" | "INSUFFICIENT_EVIDENCE";
+  "labeledCount": number;
+  "oraclePositiveCount": number;
+  "oracleNegativeCount": number;
+  "minimumSliceCount": number;
+  "agreementAlpha": number | null;
+  "agreementAlphaLower": number | null;
+  "agreementCiHalfWidth": number | null;
+  "reasonCodes": Array<string>;
+  "readinessHash": string;
+  "datasetStatus": "READY_TO_PUBLISH" | "INSUFFICIENT_EVIDENCE";
+  "datasetRevision": number;
+  "waveRevision": number;
+  "assessedAt": string;
+  "idempotentReplay": boolean;
+};
+
+export type AttestPushQualityGoldenControlIsolationRequestV1 = {
+  "controlDatasetId": string;
+  "controlRevisionId": string;
+};
+
+export type PushQualityGoldenControlIsolationReceiptV1 = {
+  "id": string;
+  "projectId": string;
+  "goldenDatasetId": string;
+  "candidateId": string;
+  "controlDatasetId": string;
+  "controlRevisionId": string;
+  "controlContentHash": string;
+  "bindingHash": string;
+  "referenceScopeHash": string;
+  "evidenceHash": string;
+  "requestHash": string;
+  "status": "CLEAN";
+  "auditedAt": string;
+  "idempotentReplay": boolean;
 };
 
 export type PushEvaluatorQualityMetricStatusV1 = "DEFINED" | "UNDEFINED" | "UNAVAILABLE" | "INSUFFICIENT_EVIDENCE";
@@ -459,7 +771,7 @@ export type PushEvaluatorQualityComparisonTypeV1 = "PAIR" | "INITIAL_BASELINE";
 
 export type PushEvaluatorQualityComparisonPurposeV1 = "APPROVAL" | "EXPLORATORY";
 
-export type PushEvaluatorQualityBaselineModeV1 = "PREVIOUS_APPROVED" | "GOLDEN_VERSION" | "MANUAL_RUN" | "NONE";
+export type PushEvaluatorQualityBaselineModeV1 = "PREVIOUS_APPROVED" | "GOLDEN_VERSION" | "MANUAL_RUN" | "SAVED_VERSION" | "NONE";
 
 export type PushEvaluatorQualityHumanVerdictV1 = "APPROVE" | "REJECT" | "NEEDS_MORE_EVIDENCE" | "OVERRIDE_APPROVE" | "OVERRIDE_REJECT" | "REVOKE";
 
@@ -595,6 +907,7 @@ export type PushEvaluatorQualityVersionRefV1 = {
 
 export type PushEvaluatorQualityEvidenceRevisionV1 = {
   "source": PushEvaluatorQualitySourceV1;
+  "oracleAuthorityModel": "HUMAN_INDEPENDENT" | "AI_OPERATED" | "UNKNOWN";
   "revisionId": string;
   "manifestId": string;
   "populationFingerprint": string;
@@ -636,6 +949,20 @@ export type PushEvaluatorQualityComparisonSliceV1 = {
   "comparabilityReasonCode"?: string | null;
 };
 
+export type PushEvaluatorQualityComparisonOutcomeSummaryV1 = {
+  "totalCount": number;
+  "matchedCount": number;
+  "excludedCount": number;
+  "regressedCount": number;
+  "improvedCount": number;
+  "unchangedCount": number;
+  "missingCount": number;
+  "errorCount": number;
+  "durationMs": number;
+  "attributedCost": number | null;
+  "currency": string | null;
+};
+
 export type PushEvaluatorQualityDecisionV1 = {
   "verdict": PushEvaluatorQualityHumanVerdictV1;
   "rationale": string;
@@ -667,6 +994,7 @@ export type PushEvaluatorQualityComparisonV1 = {
   "evaluatorCode": string;
   "evaluatorName": string;
   "summary": PushEvaluatorQualityComparisonSummaryV1;
+  "outcomes": PushEvaluatorQualityComparisonOutcomeSummaryV1;
   "evidence": Array<PushEvaluatorQualityComparisonSliceV1>;
   "capabilities": PushEvaluatorQualityCapabilitiesV1;
   "reasonCodes": Array<string>;
@@ -799,8 +1127,8 @@ export type PushEvaluatorQualityFullEvidenceItemV1 = {
   "evidenceKind": "FULL_ORACLE_EVIDENCE";
   "itemId": string;
   "source": PushEvaluatorQualitySourceV1;
-  "sourceRunId": string;
-  "sourceRowId": string;
+  "sourceRunId": string | null;
+  "sourceRowId": string | null;
   "rowEvaluationId": string | null;
   "sourceRunHref": string | null;
   "evidenceHref": string | null;
@@ -818,8 +1146,8 @@ export type PushEvaluatorQualityRedactedEvidenceItemV1 = {
   "evidenceKind": "REDACTED_OPERATIONAL_EVIDENCE";
   "itemId": string;
   "source": PushEvaluatorQualitySourceV1;
-  "sourceRunId": string;
-  "sourceRowId": string;
+  "sourceRunId": string | null;
+  "sourceRowId": string | null;
   "rowEvaluationId": string | null;
   "sourceRunHref": string | null;
   "evidenceHref": string | null;
@@ -924,7 +1252,6 @@ export type PushQualityAnnotationBatchV1 = {
   "batchId": string;
   "evaluatorCode": string;
   "source": PushEvaluatorQualitySourceV1;
-  "goldenProgramId": string | null;
   "status": PushQualityAnnotationBatchStatusV1;
   "targetCount": number;
   "completedCount": number;
@@ -1138,6 +1465,10 @@ export const PUSH_EVALUATOR_QUALITY_V1_OPERATIONS = {
     "method": "POST",
     "path": "/api/v1/projects/{projectId}/push-quality/golden-programs"
   },
+  "createPushQualityGoldenProgramSuccessorV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/successor"
+  },
   "getPushQualityGoldenProgramPreflightV1": {
     "method": "GET",
     "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/preflight"
@@ -1165,50 +1496,6 @@ export const PUSH_EVALUATOR_QUALITY_V1_OPERATIONS = {
   "freezePushQualityGoldenRegistryV1": {
     "method": "POST",
     "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/registry/freeze"
-  },
-  "startPushQualityGoldenProgramLabelingV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/labeling/start"
-  },
-  "assessPushQualityGoldenReadinessV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/readiness/assess"
-  },
-  "expandPushQualityGoldenLabelingWaveV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/labeling/expand"
-  },
-  "materializePushQualityGoldenReleaseCandidateV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-candidates"
-  },
-  "getPushQualityGoldenReleaseStatusV1": {
-    "method": "GET",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-status"
-  },
-  "decidePushQualityGoldenReleaseCandidateV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/release-candidates/{candidateId}/decision"
-  },
-  "importPushQualityGoldenCorpusV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus-imports"
-  },
-  "attestPushQualityGoldenCorpusV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus-attestations"
-  },
-  "freezePushQualityGoldenCorpusV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/corpus/freeze"
-  },
-  "listPushQualityGoldenOverlapCandidatesV1": {
-    "method": "GET",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/overlap-candidates"
-  },
-  "reviewPushQualityGoldenOverlapCandidateV1": {
-    "method": "POST",
-    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/overlap-candidates/{candidateId}/decision"
   },
   "listPushEvaluatorQualityAnnotationPilotsV1": {
     "method": "GET",
@@ -1257,6 +1544,114 @@ export const PUSH_EVALUATOR_QUALITY_V1_OPERATIONS = {
   "adjudicatePushQualityAnnotationUnitV1": {
     "method": "POST",
     "path": "/api/v1/projects/{projectId}/push-quality/annotation-units/{annotationUnitId}/adjudication"
+  },
+  "startPushQualityGoldenPipelineRunV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-pipeline-runs"
+  },
+  "getCurrentPushQualityGoldenPipelineRunV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-pipeline-runs/current"
+  },
+  "listPushQualityGoldenPipelineRunHistoryV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-pipeline-runs/history"
+  },
+  "getPushQualityGoldenPipelineRunV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-pipeline-runs/{runId}"
+  },
+  "listPushQualityGoldenDatasetsV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets"
+  },
+  "getPushQualityGoldenDatasetV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}"
+  },
+  "listPushQualityGoldenDatasetValuesV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/items"
+  },
+  "configureAiOperatedPushQualityGoldenDatasetV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/authority/ai:configure-and-freeze"
+  },
+  "freezePushQualityGoldenDatasetRegistryV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/registry:freeze"
+  },
+  "importPushQualityGoldenDatasetCorpusV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/corpus-imports"
+  },
+  "listPushQualityGoldenDatasetOverlapCandidatesV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/overlap-candidates"
+  },
+  "attestPushQualityGoldenDatasetCorpusV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/corpus-attestations"
+  },
+  "freezePushQualityGoldenDatasetCorpusV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/corpus/freeze"
+  },
+  "listPushQualityGoldenEvaluatorDatasetsV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/by-evaluator/{evaluatorCode}"
+  },
+  "startPushQualityGoldenRegressionWaveV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/regression-waves"
+  },
+  "getPushQualityGoldenRegressionWaveV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/regression-waves/{waveId}"
+  },
+  "getPushQualityGoldenRegressionRevisionV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/regression-waves/{waveId}/revision"
+  },
+  "finalizePushQualityGoldenRegressionWaveV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/regression-waves/{waveId}:finalize"
+  },
+  "getCurrentPushQualityGoldenDatasetWaveV1": {
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/labeling-waves/current"
+  },
+  "startPushQualityGoldenDatasetWaveV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/labeling-waves"
+  },
+  "claimPushQualityGoldenDatasetAssignmentV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/annotation-assignments:claim"
+  },
+  "submitPushQualityGoldenDatasetVoteV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/annotation-units/{unitId}/votes"
+  },
+  "adjudicatePushQualityGoldenDatasetUnitV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/annotation-units/{unitId}/adjudication"
+  },
+  "assessPushQualityGoldenDatasetReadinessV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/labeling-waves/{waveId}/readiness-assessments"
+  },
+  "reviewPushQualityGoldenDatasetOverlapCandidateV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/overlap-candidates/{candidateId}/decision"
+  },
+  "attestPushQualityGoldenControlIsolationV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-datasets/{goldenDatasetId}/release-candidates/{candidateId}/control-isolation"
+  },
+  "importPushQualityGoldenDatasetTransportEnvelopeV1": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-quality/golden-programs/{programId}/dataset-import-envelope"
   }
 } as const;
 

@@ -1,0 +1,16 @@
+.disclosure, .reader { display: grid; min-width: 0; gap: 12px; }
+.disclosure { margin-top: 20px; }
+.disclosure > button, .reader > button { justify-self: start; min-height: 32px; }
+.note { margin: 0; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 4px 0 0; font-size: 13px; }
+.facts > div { min-width: 0; }
+.facts dt { color: hsl(var(--muted-foreground)); }
+.facts dd { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.details { min-width: 0; font-size: 13px; }
+.details summary { display: list-item; min-height: 44px; padding-block: 12px; cursor: pointer; }
+.details summary:focus-visible, .details pre:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.details pre { max-height: 320px; margin: 12px 0 0; padding: 12px; border: 1px solid hsl(var(--border-subtle)); border-radius: 6px; background: hsl(var(--surface-subtle)); overflow: auto; font: 12px/1.5 var(--font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .disclosure > button, .reader > button { min-height: 44px; white-space: normal; text-align: left; }
+}

@@ -1,0 +1,12 @@
+.timeline { min-width: 0; margin-block-start: 24px; }
+.timeline h3 { margin: 0 0 8px; font-size: 14px; line-height: 20px; }
+.timeline > p { max-width: 72ch; font-size: 13px; line-height: 20px; color: hsl(var(--muted-foreground)); }
+.events { list-style: none; margin: 16px 0; padding: 0; }
+.events > li { padding-block: 12px; border-top: 1px solid hsl(var(--border-subtle)); }
+.events summary { cursor: pointer; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.events summary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.changes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 16px 0; }
+.changes > div { min-width: 0; }
+.changes dt { font-size: 12px; line-height: 18px; color: hsl(var(--muted-foreground)); }
+.changes dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 22px; }
+@media (max-width: 760px) { .changes { grid-template-columns: minmax(0, 1fr); } }

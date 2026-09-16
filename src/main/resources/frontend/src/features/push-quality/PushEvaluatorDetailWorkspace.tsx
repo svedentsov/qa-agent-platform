@@ -54,13 +54,14 @@ export interface PushEvaluatorDetailWorkspaceProps {
   evaluatorCode: string;
   runtime: PushEvaluatorQualityRuntime;
   client: PushEvaluatorQualityClient;
+  embedded?: boolean;
 }
 
 const baselineModeFromSearch = (
   search: string,
 ): PushEvaluatorQualityBaselineModeV1 => {
   const value = new URLSearchParams(search).get('draftBaselineMode');
-  return ['PREVIOUS_APPROVED', 'GOLDEN_VERSION', 'MANUAL_RUN', 'NONE'].includes(value ?? '')
+  return ['PREVIOUS_APPROVED', 'GOLDEN_VERSION', 'MANUAL_RUN', 'SAVED_VERSION', 'NONE'].includes(value ?? '')
     ? value as PushEvaluatorQualityBaselineModeV1
     : 'PREVIOUS_APPROVED';
 };
@@ -102,7 +103,7 @@ const compactDigest = (value: string): string => `${value.slice(0, 8)}…${value
 
 export const PushEvaluatorDetailWorkspace: React.FC<
 PushEvaluatorDetailWorkspaceProps
-> = ({ client, evaluatorCode, runtime }) => {
+> = ({ client, evaluatorCode, runtime, embedded = false }) => {
   const { navigate, pathname, replace, search } = useRouter();
   const parameters = useMemo(() => new URLSearchParams(search), [search]);
   const requestedProjectId = parameters.get('projectId') ?? '';
@@ -187,7 +188,9 @@ PushEvaluatorDetailWorkspaceProps
       const golden = evidenceRevisions.find(item => item.source === 'GOLDEN');
       const production = evidenceRevisions.find(item => item.source === 'PRODUCTION');
       if (!golden || !production) {
-        throw new Error('Для preflight нужны обе evidence revision: Golden и Production.');
+        throw new Error(
+          'Для предварительной проверки нужны версии эталонных и рабочих данных.',
+        );
       }
       const baselineId = effectiveBaselineMode === 'NONE'
         ? null : selectedBaseline?.selectorId ?? null;
@@ -216,7 +219,7 @@ PushEvaluatorDetailWorkspaceProps
 
   const createComparison = useMutation({
     mutationFn: async () => {
-      if (!preflight.data) throw new Error('Сначала выполните preflight.');
+      if (!preflight.data) throw new Error('Сначала выполните предварительную проверку.');
       const fingerprint = preflight.data.preflightId;
       if (createAttempt.current?.fingerprint !== fingerprint) {
         createAttempt.current = {
@@ -265,13 +268,14 @@ PushEvaluatorDetailWorkspaceProps
   matrixParameters.set('evaluator', evaluatorCode);
   const catalogParameters = new URLSearchParams({ projectId, peek: evaluatorCode });
 
+  const Shell = embedded ? React.Fragment : PushQualitySectionShell;
+  const shellProps = embedded ? {} : {
+    activeSection: 'evaluators' as const, layout: 'detail-first' as const,
+    title: 'Качество проверки', projectId, onProjectChange: changeProject,
+  };
   return (
-    <PushQualitySectionShell
-      activeSection="evaluators"
-      layout="detail-first"
-      title="Качество проверки"
-      projectId={projectId}
-      onProjectChange={changeProject}
+    <Shell
+      {...shellProps as React.ComponentProps<typeof PushQualitySectionShell>}
     >
       <div className={styles.page} data-push-evaluator-quality-detail>
         {runtime.fixtureMode && (
@@ -286,7 +290,7 @@ PushEvaluatorDetailWorkspaceProps
           <PushPageState
             kind="loading"
             title="Загружаем качество проверки"
-            description="Собираем operational и truth-based динамику."
+            description="Собираем операционную динамику и качество по эталонным данным."
           />
         )}
         {evaluatorQuery.isError && (
@@ -295,7 +299,7 @@ PushEvaluatorDetailWorkspaceProps
             title="Качество проверки недоступно"
             description={errorText(
               evaluatorQuery.error,
-              'Не удалось загрузить evaluator quality detail.',
+              'Не удалось загрузить сведения о качестве проверки.',
             )}
             actionLabel="Повторить"
             onAction={() => void evaluatorQuery.refetch()}
@@ -304,7 +308,7 @@ PushEvaluatorDetailWorkspaceProps
 
         {detail && (
           <>
-            <header className={styles.identity}>
+            {!embedded && <header className={styles.identity}>
               <PushQualityNavigationLink
                 className={styles.backLink}
                 href={`/ai-agent-testing/push-quality/check-matrix?${matrixParameters}`}
@@ -326,18 +330,18 @@ PushEvaluatorDetailWorkspaceProps
                     <PushStatusBadge tone="success">Одобрена v{detail.approvedVersion.version}</PushStatusBadge>
                   )}
                   {detail.goldenVersion && (
-                    <PushStatusBadge tone="informative">Golden v{detail.goldenVersion.version}</PushStatusBadge>
+                    <PushStatusBadge tone="informative">Эталонная v{detail.goldenVersion.version}</PushStatusBadge>
                   )}
                 </div>
               </div>
               <dl className={styles.identityFacts}>
-                <div><dt>Текущий artifact</dt><dd><code>{compactDigest(detail.currentVersion.artifactDigest)}</code></dd></div>
-                <div><dt>Последний snapshot</dt><dd>{formatPushEvaluatorQualityDateTime(detail.asOf)}</dd></div>
-                <div><dt>Read model</dt><dd>v{detail.readModelVersion}</dd></div>
+                <div><dt>Текущий артефакт</dt><dd><code>{compactDigest(detail.currentVersion.artifactDigest)}</code></dd></div>
+                <div><dt>Последний снимок</dt><dd>{formatPushEvaluatorQualityDateTime(detail.asOf)}</dd></div>
+                <div><dt>Версия представления</dt><dd>v{detail.readModelVersion}</dd></div>
               </dl>
-            </header>
+            </header>}
 
-            <nav className={styles.tabs} aria-label="Разделы проверки" role="tablist">
+            {!embedded && <nav className={styles.tabs} aria-label="Разделы проверки" role="tablist">
               {([
                 ['quality', 'Качество'],
                 ['definition', 'Определение'],
@@ -353,7 +357,7 @@ PushEvaluatorDetailWorkspaceProps
                   {label}
                 </PushSemanticButton>
               ))}
-            </nav>
+            </nav>}
 
             {tab === 'quality' && (
               <div className={styles.qualityLayout}>
@@ -371,12 +375,12 @@ PushEvaluatorDetailWorkspaceProps
                     <div className={styles.sectionHeading}>
                       <div>
                         <h2 id="comparison-history-title">История сравнений</h2>
-                        <p>Каждая строка — immutable comparison, пригодный для решения и ссылки.</p>
+                        <p>Каждая строка — неизменяемое сравнение, пригодное для решения и ссылки.</p>
                       </div>
                     </div>
                     {detail.comparisons.length === 0 ? (
                       <p className={styles.emptyHistory}>
-                        Сравнений ещё нет. Подготовьте первый baseline в панели справа.
+                        Сравнений ещё нет. Подготовьте первую базовую версию в панели справа.
                       </p>
                     ) : (
                       <div className={styles.historyTableScroll}>
@@ -413,7 +417,7 @@ PushEvaluatorDetailWorkspaceProps
                                     <PushQualityNavigationLink
                                       className={styles.openComparison}
                                       href={href}
-                                      aria-label={`Открыть comparison ${comparison.comparisonId}`}
+                                      aria-label={`Открыть сравнение ${comparison.comparisonId}`}
                                     >
                                       <ExternalLink size={14} aria-hidden="true" />
                                     </PushQualityNavigationLink>
@@ -437,11 +441,11 @@ PushEvaluatorDetailWorkspaceProps
                   preflight={preflight.data ?? null}
                   preflightPending={preflight.isPending}
                   preflightError={preflight.isError
-                    ? errorText(preflight.error, 'Preflight завершился ошибкой.')
+                    ? errorText(preflight.error, 'Предварительная проверка завершилась ошибкой.')
                     : ''}
                   createPending={createComparison.isPending}
                   createError={createComparison.isError
-                    ? errorText(createComparison.error, 'Comparison не создан.')
+                    ? errorText(createComparison.error, 'Сравнение не создано.')
                     : ''}
                   onBaselineChange={(mode, selectorId) => replaceParameters({
                     draftBaselineMode: mode,
@@ -462,14 +466,14 @@ PushEvaluatorDetailWorkspaceProps
               <section className={styles.singleTab} aria-labelledby="definition-tab-title">
                 <h2 id="definition-tab-title">Определение проверки</h2>
                 <p>
-                  Ранний quality-контур не копирует definition. Канонический редактор
-                  и version diff остаются в каталоге проверок.
+                  Этот экран не копирует определение проверки. Канонический редактор
+                  и сравнение версий остаются в каталоге проверок.
                 </p>
                 <dl className={styles.definitionFacts}>
                   <div><dt>Код</dt><dd><code>{detail.evaluatorCode}</code></dd></div>
-                  <div><dt>Family</dt><dd>{detail.familyCode}</dd></div>
+                  <div><dt>Семейство</dt><dd>{detail.familyCode}</dd></div>
                   <div><dt>Текущая версия</dt><dd>{detail.currentVersion.label}</dd></div>
-                  <div><dt>Artifact digest</dt><dd><code>{detail.currentVersion.artifactDigest}</code></dd></div>
+                  <div><dt>Контрольная сумма артефакта</dt><dd><code>{detail.currentVersion.artifactDigest}</code></dd></div>
                 </dl>
                 <PushButton
                   as="a"
@@ -477,7 +481,7 @@ PushEvaluatorDetailWorkspaceProps
                   href={`/ai-agent-testing/push-quality/evaluators?${catalogParameters}`}
                   icon={<ExternalLink />}
                 >
-                  Открыть definition в каталоге
+                  Открыть определение в каталоге
                 </PushButton>
               </section>
             )}
@@ -487,7 +491,7 @@ PushEvaluatorDetailWorkspaceProps
                 <h2 id="versions-tab-title">Версии, доступные для гипотез</h2>
                 <p>
                   Выбор версии сам по себе ничего не запускает. Точная версия
-                  закрепляется только в preflight и immutable comparison.
+                  закрепляется только при предварительной проверке и в неизменяемом сравнении.
                 </p>
                 <div className={styles.versionList}>
                   {[
@@ -510,7 +514,7 @@ PushEvaluatorDetailWorkspaceProps
           </>
         )}
       </div>
-    </PushQualitySectionShell>
+    </Shell>
   );
 };
 

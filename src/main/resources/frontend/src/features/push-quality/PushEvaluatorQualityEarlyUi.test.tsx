@@ -60,15 +60,13 @@ afterEach(() => {
 });
 
 describe('push evaluator quality early UI', () => {
-  it('shows only queues owned by the selected Golden program', async () => {
-    const goldenProgramId = '75730000-0000-4000-8000-000000000099';
+  it('lists production annotation queues without program-wide Golden filtering', async () => {
     const client = new ContractFixtureClient('normal-pair');
     vi.spyOn(client, 'listAnnotationBatches').mockResolvedValue({
       items: [{
         batchId: PUSH_EVALUATOR_QUALITY_FIXTURE_BATCH_ID,
         evaluatorCode: PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE,
-        source: 'GOLDEN',
-        goldenProgramId,
+        source: 'PRODUCTION',
         status: 'LABELING',
         targetCount: 120,
         completedCount: 14,
@@ -79,7 +77,6 @@ describe('push evaluator quality early UI', () => {
         batchId: '75730000-0000-4000-8000-000000000098',
         evaluatorCode: 'TOV_NOT_THIS_PROGRAM',
         source: 'PRODUCTION',
-        goldenProgramId: null,
         status: 'LABELING',
         targetCount: 200,
         completedCount: 20,
@@ -91,8 +88,7 @@ describe('push evaluator quality early UI', () => {
       hasMore: false,
     });
     window.history.replaceState({}, '',
-      `/ai-agent-testing/push-quality/annotation-batches?projectId=${PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID}`
-      + `&goldenProgramId=${goldenProgramId}`,
+      `/ai-agent-testing/push-quality/annotation-batches?projectId=${PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID}`,
     );
 
     renderPushQualityTest(
@@ -100,12 +96,17 @@ describe('push evaluator quality early UI', () => {
     );
 
     expect(await screen.findByRole('heading', {
-      name: 'Golden-разметка всех LLM-проверок',
+      name: 'Разметка качества проверок',
     })).toBeTruthy();
     expect(screen.getByText(PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE)).toBeTruthy();
-    expect(screen.queryByText('TOV_NOT_THIS_PROGRAM')).toBeNull();
-    const link = screen.getByRole('link', { name: 'Открыть мою очередь' });
-    expect(link.getAttribute('href')).toContain(`goldenProgramId=${goldenProgramId}`);
+    expect(screen.getByText('TOV_NOT_THIS_PROGRAM')).toBeTruthy();
+    const links = screen.getAllByRole('link', {
+      name: 'Открыть мою очередь',
+    });
+    expect(links).toHaveLength(2);
+    links.forEach((link) => {
+      expect(link.getAttribute('href')).not.toContain('goldenProgramId');
+    });
   });
 
   it('selects an operational Matrix cell without confusing it with comparisonId', async () => {
@@ -211,9 +212,11 @@ describe('push evaluator quality early UI', () => {
     expect(await screen.findByRole('heading', { name: 'Сопоставимая динамика' })).toBeTruthy();
     expect((await screen.findAllByRole('heading', { name: /Сегмент \d+/ })).length)
       .toBeGreaterThanOrEqual(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Выполнить preflight' }));
-    expect(await screen.findByRole('heading', { name: 'Результат preflight' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Создать comparison' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Выполнить предварительную проверку' }));
+    expect(await screen.findByRole('heading', {
+      name: 'Результат предварительной проверки',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Создать сравнение' }));
     await waitFor(() => expect(window.location.pathname).toContain(
       `/quality-comparisons/${PUSH_EVALUATOR_QUALITY_FIXTURE_COMPARISON_ID}`,
     ));
@@ -255,7 +258,21 @@ describe('push evaluator quality early UI', () => {
       />,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Eligibility' })).toBeTruthy();
+    const outcomes = await screen.findByRole('heading', {
+      name: 'Итог на общих данных',
+    }).then(heading => heading.closest('section'));
+    if (!outcomes) throw new Error('Outcome summary missing');
+    expect(within(outcomes).getByText('Сопоставлено')).toBeTruthy();
+    expect(within(outcomes).getByText('80')).toBeTruthy();
+    expect(within(outcomes).getByText('Регрессии')).toBeTruthy();
+    expect(within(outcomes).getByText('Улучшения')).toBeTruthy();
+    expect(within(outcomes).getByText('Исключено')).toBeTruthy();
+    expect(within(outcomes).getByText(/Пропуски 3 · ошибки 1/)).toBeTruthy();
+    expect(within(outcomes).getByText('1 мин 24 с')).toBeTruthy();
+    expect(within(outcomes).getByText(/0,1845 USD/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Готовность к сравнению' })).toBeTruthy();
+    expect(screen.getByText('ИИ · управляемая эталонная оценка')).toBeTruthy();
+    expect(screen.getByText('Человек · независимая разметка')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Строки и причины' })).toBeTruthy();
     const decision = screen.getByRole('heading', {
       name: 'Решение проверяющего',
@@ -268,7 +285,7 @@ describe('push evaluator quality early UI', () => {
       target: { value: 'Доказательства сопоставимы, hard gates пройдены.' },
     });
     fireEvent.click(within(decision).getByRole('button', { name: 'Зафиксировать вердикт' }));
-    expect(await screen.findByText(/Event 99999999 записан/)).toBeTruthy();
+    expect(await screen.findByText(/Событие 99999999 записано/)).toBeTruthy();
     expect(screen.getByText('Решение записано, список обновляется')).toBeTruthy();
     await waitFor(() => {
       expect(screen.queryByText('Решение записано, список обновляется')).toBeNull();
@@ -291,13 +308,79 @@ describe('push evaluator quality early UI', () => {
       />,
     );
 
-    const baseline = await screen.findByLabelText('Baseline');
+    const baseline = await screen.findByLabelText('Базовая версия');
     fireEvent.change(baseline, {
-      target: { value: 'MANUAL_RUN:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02' },
+      target: {
+        value: 'MANUAL_RUN:OPERATIONAL_RUN:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02',
+      },
     });
-    expect(await screen.findByText('Нужен approval replay')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Выполнить preflight' }));
-    expect(await screen.findByText('MANUAL_RUN_REPLAY_ON_SHARED_REVISIONS')).toBeTruthy();
+    expect(await screen.findByText('Нужен повтор запуска для решения о выпуске')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Выполнить предварительную проверку' }));
+    expect(await screen.findByText('Нужен повтор запуска обеих версий на одних данных')).toBeTruthy();
+  });
+
+  it('restores an exact saved-version comparison intent from the versions diff URL', async () => {
+    const baselineVersionId = '22222222-2222-4222-8222-222222222221';
+    const candidateVersionId = '22222222-2222-4222-8222-222222222222';
+    window.history.replaceState({}, '',
+      `/ai-agent-testing/push-quality/evaluators/${PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE}`
+      + `?projectId=${PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID}`
+      + '&tab=quality&draftPurpose=EXPLORATORY&draftBaselineMode=SAVED_VERSION'
+      + `&draftBaselineSelectorId=${baselineVersionId}&draftCandidateVersionId=${candidateVersionId}`,
+    );
+    const client = new ContractFixtureClient('normal-pair');
+    const preflight = vi.spyOn(client, 'preflightComparison');
+    renderPushQualityTest(
+      <PushEvaluatorDetailWorkspace
+        evaluatorCode={PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE}
+        runtime={runtime}
+        client={client}
+      />,
+    );
+
+    expect(await screen.findByLabelText('Базовая версия')).toHaveProperty(
+      'value', `SAVED_VERSION:${baselineVersionId}`,
+    );
+    expect(screen.getByLabelText('Кандидат')).toHaveProperty('value', candidateVersionId);
+    expect(screen.getByLabelText('Назначение')).toHaveProperty('value', 'EXPLORATORY');
+    expect(screen.getByText('Обе версии будут запущены на общих данных')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Выполнить предварительную проверку' }));
+    await waitFor(() => expect(preflight).toHaveBeenCalled());
+    expect(preflight.mock.calls[0][1]).toMatchObject({
+      type: 'PAIR', purpose: 'EXPLORATORY', baselineMode: 'SAVED_VERSION',
+      baselineId: baselineVersionId, candidateVersionId,
+    });
+  });
+
+  it('keeps an exploratory result outside the release-decision workflow', async () => {
+    const client = new ContractFixtureClient('normal-pair');
+    const query = {
+      projectId: PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID,
+      evaluatorCode: PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE,
+      comparisonId: PUSH_EVALUATOR_QUALITY_FIXTURE_COMPARISON_ID,
+    };
+    const comparison = await client.getComparison(query);
+    vi.spyOn(client, 'getComparison').mockResolvedValue({
+      ...comparison,
+      summary: { ...comparison.summary, purpose: 'EXPLORATORY' },
+      capabilities: { ...comparison.capabilities, canDecide: false, canOverride: false },
+    });
+    window.history.replaceState({}, '',
+      `/ai-agent-testing/push-quality/evaluators/${PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE}`
+      + `/quality-comparisons/${PUSH_EVALUATOR_QUALITY_FIXTURE_COMPARISON_ID}`
+      + `?projectId=${PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID}`,
+    );
+    renderPushQualityTest(
+      <PushEvaluatorQualityComparisonWorkspace
+        evaluatorCode={PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE}
+        comparisonId={PUSH_EVALUATOR_QUALITY_FIXTURE_COMPARISON_ID}
+        runtime={runtime}
+        client={client}
+      />,
+    );
+
+    expect(await screen.findByText('Исследовательское сравнение')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Решение проверяющего' })).toBeNull();
   });
 
   it('removes approval verdicts from hard-block comparisons', async () => {
@@ -341,10 +424,10 @@ describe('push evaluator quality early UI', () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Выполнить preflight' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Создать comparison' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Выполнить предварительную проверку' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Создать сравнение' }));
     expect(await screen.findByText('Connection closed after commit.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Создать comparison' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Создать сравнение' }));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
     expect(createSpy.mock.calls[0][2].idempotencyKey)
       .toBe(createSpy.mock.calls[1][2].idempotencyKey);

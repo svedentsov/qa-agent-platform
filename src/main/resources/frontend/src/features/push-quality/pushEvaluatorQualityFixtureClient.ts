@@ -170,14 +170,18 @@ export class ContractFixtureClient implements PushEvaluatorQualityClient {
     options?: PushEvaluatorQualityRequestOptions,
   ) {
     this.assertReadable('evaluator');
+    const approvalOnlySavedVersion = request.baselineMode === 'SAVED_VERSION'
+      && request.purpose === 'APPROVAL';
     return this.settle({
       ...this.bundle.preflight,
       type: request.type,
       purpose: request.purpose,
-      reasonCodes: request.baselineMode === 'MANUAL_RUN'
-        && request.purpose === 'APPROVAL'
-        ? ['MANUAL_RUN_REPLAY_ON_SHARED_REVISIONS', ...this.bundle.preflight.reasonCodes]
-        : this.bundle.preflight.reasonCodes,
+      eligible: approvalOnlySavedVersion ? false : this.bundle.preflight.eligible,
+      reasonCodes: approvalOnlySavedVersion
+        ? ['SAVED_VERSION_COMPARISON_EXPLORATORY_ONLY']
+        : request.baselineMode === 'MANUAL_RUN' && request.purpose === 'APPROVAL'
+          ? ['MANUAL_RUN_REPLAY_ON_SHARED_REVISIONS', ...this.bundle.preflight.reasonCodes]
+          : this.bundle.preflight.reasonCodes,
     }, options);
   }
 

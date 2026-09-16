@@ -160,7 +160,7 @@ export const PushEvaluatorTimeline: React.FC<PushEvaluatorTimelineProps> = ({
         <section className={styles.lane} aria-labelledby="truth-timeline-title">
           <header>
             <h3 id="truth-timeline-title">Качество по разметке</h3>
-            <span>Golden + production</span>
+            <span>Эталонные данные + рабочая версия</span>
           </header>
           {truthSegments.length === 0 ? (
             <p className={styles.empty}>Approval-grade сравнений ещё нет.</p>
