@@ -3,7 +3,24 @@ export type PushDatasetRouteMatch =
   | { kind: 'dataset'; datasetId: string }
   | { kind: 'item'; datasetId: string; itemId: string };
 
+export type PushDatasetRouteState = {
+  query?: string;
+  revision?: string;
+};
+
 const ROOT = '/ai-agent-testing/push-quality/datasets';
+
+const routeSearch = (
+  projectId: string,
+  state?: PushDatasetRouteState,
+): string => {
+  const parameters = [
+    projectId ? `projectId=${encodeURIComponent(projectId)}` : '',
+    state?.query ? `q=${encodeURIComponent(state.query)}` : '',
+    state?.revision ? `revision=${encodeURIComponent(state.revision)}` : '',
+  ].filter(Boolean);
+  return parameters.length ? `?${parameters.join('&')}` : '';
+};
 
 const decoded = (value: string): string | null => {
   try {
@@ -20,6 +37,7 @@ export const matchPushDatasetRoute = (
   if (pathname === ROOT || pathname === `${ROOT}/`) {
     return { kind: 'catalog' };
   }
+  if (pathname === `${ROOT}/golden` || pathname === `${ROOT}/golden/`) return null;
 
   const itemMatch = pathname.match(
     /^\/ai-agent-testing\/push-quality\/datasets\/([^/]+)\/items\/([^/]+)\/?$/,
@@ -43,25 +61,28 @@ export const matchPushDatasetRoute = (
   return null;
 };
 
-export const pushDatasetCatalogHref = (projectId: string): string => (
-  `${ROOT}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`
+export const pushDatasetCatalogHref = (
+  projectId: string,
+  state?: PushDatasetRouteState,
+): string => (
+  `${ROOT}${routeSearch(projectId, state)}`
 );
 
 export const pushDatasetHref = (
   projectId: string,
   datasetId: string,
+  state?: PushDatasetRouteState,
 ): string => (
-  `${ROOT}/${encodeURIComponent(datasetId)}${
-    projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
-  }`
+  `${ROOT}/${encodeURIComponent(datasetId)}${routeSearch(projectId, state)}`
 );
 
 export const pushDatasetItemHref = (
   projectId: string,
   datasetId: string,
   itemId: string,
+  state?: PushDatasetRouteState,
 ): string => (
   `${ROOT}/${encodeURIComponent(datasetId)}/items/${encodeURIComponent(itemId)}${
-    projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
+    routeSearch(projectId, state)
   }`
 );

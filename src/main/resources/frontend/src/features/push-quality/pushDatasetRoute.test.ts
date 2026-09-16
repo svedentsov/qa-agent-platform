@@ -25,6 +25,12 @@ describe('pushDatasetRoute', () => {
 
   it('rejects malformed and unrelated paths', () => {
     expect(matchPushDatasetRoute(
+      '/ai-agent-testing/push-quality/datasets/golden',
+    )).toBeNull();
+    expect(matchPushDatasetRoute(
+      '/ai-agent-testing/push-quality/datasets/golden/',
+    )).toBeNull();
+    expect(matchPushDatasetRoute(
       '/ai-agent-testing/push-quality/datasets/%E0%A4%A',
     )).toBeNull();
     expect(matchPushDatasetRoute(
@@ -42,6 +48,12 @@ describe('pushDatasetRoute', () => {
     );
     expect(pushDatasetItemHref('project 1', 'set/1', 'item 1')).toBe(
       '/ai-agent-testing/push-quality/datasets/set%2F1/items/item%201?projectId=project%201',
+    );
+    expect(pushDatasetHref('project 1', 'set/1', {
+      query: 'TOV_LETTER_YO',
+      revision: '17',
+    })).toBe(
+      '/ai-agent-testing/push-quality/datasets/set%2F1?projectId=project%201&q=TOV_LETTER_YO&revision=17',
     );
   });
 });

@@ -32,10 +32,15 @@ import {
   formatPushEvaluatorQualityDateTime,
   formatPushEvaluatorQualityMetric,
   PUSH_EVALUATOR_QUALITY_METRIC_LABELS,
+  pushEvaluatorQualityCostStatusLabel,
+  pushEvaluatorQualityEvidenceSourceLabel,
   pushEvaluatorQualityHumanVerdictLabel,
+  pushEvaluatorQualityOracleAuthorityLabel,
+  pushEvaluatorQualityReasonLabel,
   pushEvaluatorQualityRecommendationLabel,
   pushEvaluatorQualityRecommendationTone,
   pushEvaluatorQualityStatusLabel,
+  pushEvaluatorQualityTechnicalGateStatusLabel,
 } from './pushEvaluatorQualityPresentation';
 import { pushEvaluatorQualityKeys } from './pushEvaluatorQualityQueryKeys';
 import type { PushEvaluatorQualityRuntime } from './pushEvaluatorQualityRuntime';
@@ -107,12 +112,33 @@ const formatDesignEffectiveSampleSize = (value: number | null | undefined): stri
     : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value)
 );
 
+const formatOutcomeDuration = (milliseconds: number): string => {
+  if (milliseconds < 1_000) return `${milliseconds} мс`;
+  const seconds = Math.round(milliseconds / 1_000);
+  if (seconds < 60) return `${seconds} с`;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return remainder === 0 ? `${minutes} мин` : `${minutes} мин ${remainder} с`;
+};
+
+const formatAttributedCost = (
+  value: number | null | undefined,
+  currency: string | null | undefined,
+): string => (
+  value == null || !Number.isFinite(value) || !currency
+    ? 'Нет точной оценки'
+    : `${new Intl.NumberFormat('ru-RU', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    }).format(value)} ${currency}`
+);
+
 const transitionLabel = (value: PushEvaluatorQualityTransitionV1): string => ({
-  TRUE_POSITIVE: 'True positive',
-  FALSE_POSITIVE: 'False positive',
-  TRUE_NEGATIVE: 'True negative',
-  FALSE_NEGATIVE: 'False negative',
-  ABSTAINED: 'Abstain',
+  TRUE_POSITIVE: 'Истинно-положительный',
+  FALSE_POSITIVE: 'Ложноположительный',
+  TRUE_NEGATIVE: 'Истинно-отрицательный',
+  FALSE_NEGATIVE: 'Ложноотрицательный',
+  ABSTAINED: 'Без решения',
   REGRESSION: 'Регрессия',
   IMPROVEMENT: 'Улучшение',
   UNCHANGED_CORRECT: 'Верно в обеих',
@@ -198,10 +224,10 @@ PushEvaluatorQualityComparisonWorkspaceProps
       verdict: PushEvaluatorQualityHumanVerdictV1;
       rationale: string;
     }) => {
-      if (!comparison.data) throw new Error('Comparison ещё не загружен.');
+      if (!comparison.data) throw new Error('Сравнение ещё не загружено.');
       if (!comparison.data.summary.recommendation
         || !comparison.data.summary.contentHash) {
-        throw new Error('Recommendation snapshot ещё не готов к решению.');
+        throw new Error('Снимок рекомендации ещё не готов к решению.');
       }
       const fingerprint = [
         comparison.data.summary.contentHash,
@@ -226,7 +252,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
       decisionAttempt.current = null;
       setExpectedReadModelVersion(result.expectedReadModelVersion);
       setCommittedMessage(
-        `Event ${result.eventId.slice(0, 8)} записан. Список обновляется до read model v${result.expectedReadModelVersion}.`,
+        `Событие ${result.eventId.slice(0, 8)} записано. Список обновляется до версии представления v${result.expectedReadModelVersion}.`,
       );
       await comparison.refetch();
     },
@@ -240,7 +266,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
     onSuccess: async (receipt) => {
       cancelAttempt.current = null;
       setCommittedMessage(
-        `Отмена принята: ${receipt.slotsChanged} незавершённых slots остановлено.`,
+        `Отмена принята: остановлено незавершённых заданий — ${receipt.slotsChanged}.`,
       );
       await comparison.refetch();
     },
@@ -254,7 +280,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
     onSuccess: async (receipt) => {
       retryAttempt.current = null;
       setCommittedMessage(
-        `Retry принят: ${receipt.completedSlotsReused} завершённых slots переиспользовано.`,
+        `Повтор принят: переиспользовано завершённых заданий — ${receipt.completedSlotsReused}.`,
       );
       await comparison.refetch();
     },
@@ -320,15 +346,15 @@ PushEvaluatorQualityComparisonWorkspaceProps
         {comparison.isPending && (
           <PushPageState
             kind="loading"
-            title="Загружаем comparison"
-            description="Проверяем lineage, eligibility и доказательства."
+            title="Загружаем сравнение"
+            description="Проверяем происхождение, готовность и доказательства."
           />
         )}
         {comparison.isError && (
           <PushPageState
             kind="error"
-            title="Comparison недоступен"
-            description={errorText(comparison.error, 'Не удалось загрузить comparison.')}
+            title="Сравнение недоступно"
+            description={errorText(comparison.error, 'Не удалось загрузить сравнение.')}
             actionLabel="Повторить"
             onAction={() => void comparison.refetch()}
           />
@@ -347,11 +373,13 @@ PushEvaluatorQualityComparisonWorkspaceProps
               <div className={styles.titleRow}>
                 <div>
                   <h1>
-                    {detail.summary.type === 'PAIR' ? 'Сравнение версий' : 'Первый baseline'}
+                    {detail.summary.type === 'PAIR' ? 'Сравнение версий' : 'Первая базовая версия'}
                   </h1>
                   <p>
                     <code>{detail.summary.comparisonId}</code>
-                    <span>{detail.summary.purpose === 'APPROVAL' ? 'Approval' : 'Exploratory'}</span>
+                    <span>{detail.summary.purpose === 'APPROVAL'
+                      ? 'Для решения о выпуске'
+                      : 'Исследовательское'}</span>
                   </p>
                 </div>
                 <div className={styles.statuses}>
@@ -391,17 +419,17 @@ PushEvaluatorQualityComparisonWorkspaceProps
                         disabled={retryComparison.isPending}
                         onClick={() => retryComparison.mutate()}
                       >
-                        {retryComparison.isPending ? 'Повторяем…' : 'Повторить failed slots'}
+                        {retryComparison.isPending ? 'Повторяем…' : 'Повторить задания с ошибкой'}
                       </PushButton>
                     )}
                 </div>
               </div>
               <dl className={styles.lineageStrip}>
-                <div><dt>Baseline</dt><dd>{detail.summary.baseline?.label ?? 'Нет'}</dd></div>
-                <div><dt>Candidate</dt><dd>{detail.summary.candidate.label}</dd></div>
-                <div><dt>Policy</dt><dd><code>{detail.summary.policyVersionId.slice(0, 8)}</code></dd></div>
-                <div><dt>Content hash</dt><dd><code>{detail.summary.contentHash}</code></dd></div>
-                <div><dt>Snapshot</dt><dd>{formatPushEvaluatorQualityDateTime(detail.asOf)}</dd></div>
+                <div><dt>Базовая версия</dt><dd>{detail.summary.baseline?.label ?? 'Нет'}</dd></div>
+                <div><dt>Проверяемая версия</dt><dd>{detail.summary.candidate.label}</dd></div>
+                <div><dt>Политика</dt><dd><code>{detail.summary.policyVersionId.slice(0, 8)}</code></dd></div>
+                <div><dt>Контрольная сумма содержимого</dt><dd><code>{detail.summary.contentHash}</code></dd></div>
+                <div><dt>Снимок</dt><dd>{formatPushEvaluatorQualityDateTime(detail.asOf)}</dd></div>
               </dl>
             </header>
 
@@ -411,14 +439,14 @@ PushEvaluatorQualityComparisonWorkspaceProps
                 className={styles.projectionBanner}
                 title="Решение записано, список обновляется"
               >
-                Committed event уже является источником истины; read model ещё догоняет.
+                Записанное событие уже является источником истины; представление данных ещё обновляется.
               </PushFeedbackBanner>
             )}
             {(cancelComparison.isError || retryComparison.isError) && (
-              <PushFeedbackBanner intent="error" title="Lifecycle command не выполнена">
+              <PushFeedbackBanner intent="error" title="Команда управления не выполнена">
                 {errorText(
                   cancelComparison.error ?? retryComparison.error,
-                  'Не удалось изменить lifecycle comparison.',
+                  'Не удалось изменить состояние сравнения.',
                 )}
               </PushFeedbackBanner>
             )}
@@ -429,11 +457,78 @@ PushEvaluatorQualityComparisonWorkspaceProps
             )}
 
             <main>
+              <section className={styles.section} aria-labelledby="outcome-summary-title">
+                <div className={styles.sectionHeading}>
+                  <div>
+                    <h2 id="outcome-summary-title">Итог на общих данных</h2>
+                    <p>
+                      Пропуски и ошибки не превращаются в нулевую оценку:
+                      они исключены из изменения качества и показаны отдельно.
+                    </p>
+                  </div>
+                  <span className={styles.costState}>
+                    Всего строк: {detail.outcomes.totalCount}
+                  </span>
+                </div>
+                {detail.outcomes.totalCount === 0 ? (
+                  <PushFeedbackBanner
+                    intent={detail.summary.status === 'READY' ? 'warning' : 'info'}
+                    title={detail.summary.status === 'READY'
+                      ? 'Недостаточно данных'
+                      : 'Результат формируется'}
+                  >
+                    {detail.summary.status === 'READY'
+                      ? 'В сравнении нет ни одной строки, поэтому качество не рассчитано.'
+                      : 'Итоги появятся после выполнения и обработки общих версий данных и идентификаторов строк.'}
+                  </PushFeedbackBanner>
+                ) : (
+                  <dl className={styles.outcomeGrid}>
+                    <div>
+                      <dt>{detail.summary.type === 'PAIR' ? 'Сопоставлено' : 'Обработано'}</dt>
+                      <dd>{detail.outcomes.matchedCount}</dd>
+                    </div>
+                    {detail.summary.type === 'PAIR' && <>
+                      <div data-outcome="regression">
+                        <dt>Регрессии</dt>
+                        <dd>{detail.outcomes.regressedCount}</dd>
+                      </div>
+                      <div data-outcome="improvement">
+                        <dt>Улучшения</dt>
+                        <dd>{detail.outcomes.improvedCount}</dd>
+                      </div>
+                      <div>
+                        <dt>Без изменений</dt>
+                        <dd>{detail.outcomes.unchangedCount}</dd>
+                      </div>
+                    </>}
+                    <div data-outcome="excluded">
+                      <dt>Исключено</dt>
+                      <dd>{detail.outcomes.excludedCount}</dd>
+                      <small>
+                        Пропуски {detail.outcomes.missingCount}
+                        {' · '}ошибки {detail.outcomes.errorCount}
+                      </small>
+                    </div>
+                    <div>
+                      <dt>Время</dt>
+                      <dd>{formatOutcomeDuration(detail.outcomes.durationMs)}</dd>
+                    </div>
+                    <div>
+                      <dt>Учтённая стоимость</dt>
+                      <dd>{formatAttributedCost(
+                        detail.outcomes.attributedCost,
+                        detail.outcomes.currency,
+                      )}</dd>
+                    </div>
+                  </dl>
+                )}
+              </section>
+
               <section className={styles.section} aria-labelledby="eligibility-title">
                 <div className={styles.sectionHeading}>
                   <div>
-                    <h2 id="eligibility-title">Eligibility</h2>
-                    <p>Сопоставимость, достаточность разметки и hard technical gates.</p>
+                    <h2 id="eligibility-title">Готовность к сравнению</h2>
+                    <p>Сопоставимость, достаточность разметки и обязательные технические проверки.</p>
                   </div>
                   <PushStatusBadge tone={detail.reasonCodes.length === 0 ? 'success'
                     : ['INCOMPARABLE', 'LABEL_QUALITY_BLOCKED', 'TECHNICAL_BLOCKED'].includes(detail.summary.recommendation) ? 'danger'
@@ -445,16 +540,22 @@ PushEvaluatorQualityComparisonWorkspaceProps
                   {detail.evidence.map(source => (
                     <article key={source.source} className={styles.sourceEligibility}>
                       <header>
-                        <h3>{source.source === 'GOLDEN' ? 'Golden evidence' : 'Production evidence'}</h3>
+                        <h3>Доказательства: {pushEvaluatorQualityEvidenceSourceLabel(source.source).toLocaleLowerCase('ru-RU')}</h3>
                         <PushStatusBadge tone={source.comparable ? 'success' : 'danger'}>
                           {source.comparable ? 'Сопоставимо' : 'Несопоставимо'}
                         </PushStatusBadge>
                       </header>
                       <dl>
-                        <div><dt>Revision</dt><dd><code>{source.revision.revisionId}</code></dd></div>
-                        <div><dt>Population</dt><dd><code>{source.revision.populationFingerprint}</code></dd></div>
-                        <div><dt>Sampling</dt><dd><code>{source.revision.samplingFingerprint}</code></dd></div>
-                        <div><dt>Labels</dt><dd>{source.revision.labeledCount}/{source.revision.targetCount}</dd></div>
+                        <div><dt>Версия данных</dt><dd><code>{source.revision.revisionId}</code></dd></div>
+                        <div><dt>Отпечаток состава</dt><dd><code>{source.revision.populationFingerprint}</code></dd></div>
+                        <div><dt>Отпечаток выборки</dt><dd><code>{source.revision.samplingFingerprint}</code></dd></div>
+                        <div>
+                          <dt>Источник эталонной оценки</dt>
+                          <dd>{pushEvaluatorQualityOracleAuthorityLabel(
+                            source.revision.oracleAuthorityModel,
+                          )}</dd>
+                        </div>
+                        <div><dt>Размечено</dt><dd>{source.revision.labeledCount}/{source.revision.targetCount}</dd></div>
                         <div>
                           <dt title="Эффективное число первичных единиц выборки с учётом страт и весов">
                             ESS по дизайну (PSU)
@@ -469,7 +570,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                             <PushStatusBadge tone={gate.status === 'PASS' ? 'success'
                               : gate.status === 'BLOCK' ? 'danger'
                                 : gate.status === 'WARN' ? 'warning' : 'neutral'}>
-                              {gate.status}
+                              {pushEvaluatorQualityTechnicalGateStatusLabel(gate.status)}
                             </PushStatusBadge>
                           </li>
                         ))}
@@ -479,7 +580,9 @@ PushEvaluatorQualityComparisonWorkspaceProps
                 </div>
                 {detail.reasonCodes.length > 0 && (
                   <ul className={styles.reasonCodes} aria-label="Причины рекомендации">
-                    {detail.reasonCodes.map(reason => <li key={reason}>{reason}</li>)}
+                    {detail.reasonCodes.map(reason => (
+                      <li key={reason} title={reason}>{pushEvaluatorQualityReasonLabel(reason)}</li>
+                    ))}
                   </ul>
                 )}
               </section>
@@ -487,10 +590,12 @@ PushEvaluatorQualityComparisonWorkspaceProps
               <section className={styles.section} aria-labelledby="evidence-title">
                 <div className={styles.sectionHeading}>
                   <div>
-                    <h2 id="evidence-title">Evidence</h2>
+                    <h2 id="evidence-title">Доказательства</h2>
                     <p>Качество и техническое здоровье показаны по каждому источнику отдельно.</p>
                   </div>
-                  <span className={styles.costState}>Cost: {detail.costStatus}</span>
+                  <span className={styles.costState}>
+                    Стоимость: {pushEvaluatorQualityCostStatusLabel(detail.costStatus)}
+                  </span>
                 </div>
                 <div className={styles.evidenceTables}>
                   {detail.evidence.map(source => (
@@ -498,17 +603,17 @@ PushEvaluatorQualityComparisonWorkspaceProps
                       key={source.source}
                       className={styles.metricTableScroll}
                       role="region"
-                      aria-label={`${source.source === 'GOLDEN' ? 'Golden' : 'Production'} metrics`}
+                      aria-label={`Метрики: ${pushEvaluatorQualityEvidenceSourceLabel(source.source).toLocaleLowerCase('ru-RU')}`}
                       tabIndex={0}
                     >
                       <table>
-                        <caption>{source.source === 'GOLDEN' ? 'Golden' : 'Production'}</caption>
+                        <caption>{pushEvaluatorQualityEvidenceSourceLabel(source.source)}</caption>
                         <thead>
                           <tr>
                             <th>Метрика</th>
-                            <th>Baseline</th>
-                            <th>Candidate</th>
-                            <th>Delta</th>
+                            <th>Базовая версия</th>
+                            <th>Проверяемая версия</th>
+                            <th>Изменение</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -541,7 +646,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                   <div className={styles.sectionHeading}>
                     <div>
                       <h2 id="rows-title">Строки и причины</h2>
-                      <p>FP/FN, переходы, пропуски и ошибки с учётом oracle capability.</p>
+                      <p>Ложноположительные и ложноотрицательные ответы, переходы, пропуски и ошибки с учётом прав доступа.</p>
                     </div>
                   </div>
                   <div className={styles.rowActions}>
@@ -552,8 +657,8 @@ PushEvaluatorQualityComparisonWorkspaceProps
                         onChange={(_, data) => replaceParameters({ transition: data.value || null })}
                       >
                         <option value="">Все</option>
-                        <option value="FALSE_POSITIVE">False positive</option>
-                        <option value="FALSE_NEGATIVE">False negative</option>
+                        <option value="FALSE_POSITIVE">Ложноположительный</option>
+                        <option value="FALSE_NEGATIVE">Ложноотрицательный</option>
                         <option value="REGRESSION">Регрессия</option>
                         <option value="IMPROVEMENT">Улучшение</option>
                         <option value="MISSING">Пропуск</option>
@@ -561,7 +666,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                       </PushSelect>
                     </PushField> : (
                       <span className={styles.costState}>
-                        Oracle-классы скрыты политикой доступа
+                        Эталонные классы скрыты политикой доступа
                       </span>
                     )}
                     <PushButton
@@ -580,7 +685,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                 {items.isError && (
                   <PushFeedbackBanner intent="error" title="Строки временно недоступны">
                     <div className={styles.inlineError}>
-                      <span>{errorText(items.error, 'Не удалось загрузить evidence rows.')}</span>
+                      <span>{errorText(items.error, 'Не удалось загрузить строки доказательств.')}</span>
                       <PushButton
                         appearance="transparent"
                         icon={<RefreshCw />}
@@ -598,7 +703,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                   <div
                     className={styles.rowsTableScroll}
                     role="region"
-                    aria-label="Evidence rows"
+                    aria-label="Строки доказательств"
                     tabIndex={0}
                   >
                     <table>
@@ -607,9 +712,9 @@ PushEvaluatorQualityComparisonWorkspaceProps
                           <th>Источник</th>
                           <th>Строка</th>
                           {canViewOracleRows && <th>Переход</th>}
-                          {canViewOracleRows && <th>Oracle</th>}
-                          {canViewOracleRows && <th>Baseline</th>}
-                          <th>Candidate</th>
+                          {canViewOracleRows && <th>Эталон</th>}
+                          {canViewOracleRows && <th>Базовая версия</th>}
+                          <th>Проверяемая версия</th>
                           <th>Причина</th>
                         </tr>
                       </thead>
@@ -624,17 +729,17 @@ PushEvaluatorQualityComparisonWorkspaceProps
                                   aria-label={`Показать источник ${item.sourceRunId} в тестовом контуре`}
                                   onClick={() => setFixtureEvidenceItemId(item.itemId)}
                                 >
-                                  {item.source}
+                                  {pushEvaluatorQualityEvidenceSourceLabel(item.source)}
                                 </PushButton>
                               ) : item.sourceRunHref ? (
                                 <PushQualityNavigationLink
                                   className={styles.evidenceLink}
                                   href={item.sourceRunHref}
-                                  aria-label={`Открыть source run ${item.sourceRunId}`}
+                                  aria-label={`Открыть исходный запуск ${item.sourceRunId}`}
                                 >
-                                  {item.source}
+                                  {pushEvaluatorQualityEvidenceSourceLabel(item.source)}
                                 </PushQualityNavigationLink>
-                              ) : item.source}
+                              ) : pushEvaluatorQualityEvidenceSourceLabel(item.source)}
                             </td>
                             <td>
                               {runtime.fixtureMode ? (
@@ -650,7 +755,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                                 <PushQualityNavigationLink
                                   className={styles.evidenceLink}
                                   href={item.evidenceHref}
-                                  aria-label={`Открыть evidence строки ${item.sourceRowId}`}
+                                  aria-label={`Открыть доказательство строки ${item.sourceRowId}`}
                                 >
                                   {item.inputPreview}
                                 </PushQualityNavigationLink>
@@ -710,7 +815,7 @@ PushEvaluatorQualityComparisonWorkspaceProps
                     <dl className={styles.fixtureEvidenceGrid}>
                       <div>
                         <dt>Источник</dt>
-                        <dd>{selectedFixtureEvidence.source}</dd>
+                        <dd>{pushEvaluatorQualityEvidenceSourceLabel(selectedFixtureEvidence.source)}</dd>
                       </div>
                       <div>
                         <dt>Запуск</dt>
@@ -735,13 +840,13 @@ PushEvaluatorQualityComparisonWorkspaceProps
                             <dd>{selectedFixtureEvidence.expected}</dd>
                           </div>
                           <div>
-                            <dt>Baseline</dt>
+                            <dt>Базовая версия</dt>
                             <dd>{selectedFixtureEvidence.baselineOutput ?? 'Нет'}</dd>
                           </div>
                         </>
                       )}
                       <div>
-                        <dt>Candidate</dt>
+                        <dt>Проверяемая версия</dt>
                         <dd>{selectedFixtureEvidence.candidateOutput}</dd>
                       </div>
                     </dl>
@@ -764,6 +869,18 @@ PushEvaluatorQualityComparisonWorkspaceProps
               </section>
 
               {detail.summary.status === 'READY'
+                && detail.summary.purpose === 'EXPLORATORY' && (
+                <PushFeedbackBanner
+                  intent="info"
+                  title="Исследовательское сравнение"
+                >
+                  Результаты доступны для анализа, но не изменяют одобренную базовую версию
+                  и не принимают релизный вердикт.
+                </PushFeedbackBanner>
+              )}
+
+              {detail.summary.status === 'READY'
+                && detail.summary.purpose === 'APPROVAL'
                 && detail.summary.recommendation
                 && detail.summary.contentHash && (
                 <PushEvaluatorDecisionPanel

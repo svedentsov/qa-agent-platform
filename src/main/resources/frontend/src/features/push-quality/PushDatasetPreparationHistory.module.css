@@ -1,0 +1,73 @@
+.history,
+.detail,
+.errors {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history {
+  margin-block-start: 24px;
+}
+
+.heading,
+.pagination {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading h2,
+.heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.heading p {
+  max-width: 72ch;
+  margin: 4px 0 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.facts > div,
+.heading > div {
+  min-width: 0;
+}
+
+.facts dt {
+  color: hsl(var(--muted-foreground));
+}
+
+.facts dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.openCall,
+.pagination {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  padding-block: 16px;
+  border-block-start: 1px solid hsl(var(--border));
+}
+
+@media (max-width: 767px) {
+  .history button {
+    min-height: 44px;
+  }
+}

@@ -13,6 +13,11 @@ import {
   PushStatusBadge,
 } from './PushQualityPlatformUi';
 import styles from './PushEvaluatorQualityComparisonPanel.module.css';
+import {
+  pushEvaluatorQualityEvidenceSourceLabel,
+  pushEvaluatorQualityOracleAuthorityLabel,
+  pushEvaluatorQualityReasonLabel,
+} from './pushEvaluatorQualityPresentation';
 
 export interface PushEvaluatorQualityComparisonPanelProps {
   detail: PushEvaluatorQualityDetailV1;
@@ -63,12 +68,13 @@ PushEvaluatorQualityComparisonPanelProps
   const selectedBaseline = detail.baselineOptions.find(option => (
     option.mode === baselineMode && option.selectorId === baselineSelectorId
   )) ?? detail.baselineOptions.find(option => option.mode === baselineMode);
+  const savedVersionBaseline = selectedBaseline?.mode === 'SAVED_VERSION';
   return (
   <aside className={styles.panel} aria-labelledby="comparison-builder-title">
     <header>
       <h2 id="comparison-builder-title">Новое сравнение</h2>
       <p>
-        Сначала проверьте точные версии, обе ревизии evidence и ожидаемые
+        Сначала проверьте точные версии, обе версии доказательств и ожидаемые
         ресурсы. Запуск начинается только по отдельной команде.
       </p>
     </header>
@@ -80,11 +86,11 @@ PushEvaluatorQualityComparisonPanelProps
             data.value as PushEvaluatorQualityComparisonPurposeV1,
           )}
         >
-          <option value="APPROVAL">Approval-grade comparison</option>
-          <option value="EXPLORATORY">Exploratory hypothesis</option>
+          <option value="APPROVAL">Сравнение для решения о выпуске</option>
+          <option value="EXPLORATORY">Исследовательская гипотеза</option>
         </PushSelect>
       </PushField>
-      <PushField label="Baseline">
+      <PushField label="Базовая версия">
         <PushSelect
           value={selectedBaseline
             ? `${selectedBaseline.mode}:${selectedBaseline.selectorId}` : ''}
@@ -101,7 +107,7 @@ PushEvaluatorQualityComparisonPanelProps
               value={`${option.mode}:${option.selectorId}`}
             >
               {option.label}
-              {option.replayRequired ? ' · нужен replay' : ''}
+              {option.replayRequired ? ' · нужен повтор запуска' : ''}
             </option>
           ))}
         </PushSelect>
@@ -109,13 +115,21 @@ PushEvaluatorQualityComparisonPanelProps
       {selectedBaseline?.replayRequired && (
         <PushFeedbackBanner
           intent="warning"
-          title={purpose === 'APPROVAL'
-            ? 'Нужен approval replay'
-            : 'Manual run — только гипотеза'}
+          title={savedVersionBaseline
+            ? purpose === 'APPROVAL'
+              ? 'Сохранённая версия — только для исследования'
+              : 'Обе версии будут запущены на общих данных'
+            : purpose === 'APPROVAL'
+              ? 'Нужен повтор запуска для решения о выпуске'
+              : 'Ручной запуск — только гипотеза'}
         >
-          {purpose === 'APPROVAL'
-            ? 'Preflight подготовит replay baseline и candidate на одних Golden и Production revision. Исходный operational run не станет approval evidence.'
-            : 'Exploratory comparison не меняет approved baseline. Для решения переключите назначение на Approval-grade comparison и выполните replay preflight.'}
+          {savedVersionBaseline
+            ? purpose === 'APPROVAL'
+              ? 'Выберите «Исследовательская гипотеза». Произвольная сохранённая версия не становится одобренной базовой версией.'
+              : 'Базовая и проверяемая версии выполняются заново на одних эталонных и рабочих данных. Результат не меняет одобренную базовую версию.'
+            : purpose === 'APPROVAL'
+              ? 'Предварительная проверка подготовит повтор базовой и проверяемой версий на одних эталонных и рабочих данных. Исходный операционный запуск не станет доказательством для выпуска.'
+              : 'Исследовательское сравнение не меняет одобренную базовую версию. Для принятия решения выберите назначение «Сравнение для решения о выпуске» и выполните предварительную проверку.'}
         </PushFeedbackBanner>
       )}
       <PushField label="Кандидат">
@@ -130,7 +144,7 @@ PushEvaluatorQualityComparisonPanelProps
           ))}
         </PushSelect>
       </PushField>
-      <PushField label="Policy">
+      <PushField label="Политика">
         <PushSelect
           value={policyVersionId}
           onChange={(_, data) => onPolicyVersionChange(data.value)}
@@ -147,12 +161,12 @@ PushEvaluatorQualityComparisonPanelProps
         disabled={preflightPending || !candidateVersionId || !policyVersionId}
         onClick={onPreflight}
       >
-        {preflightPending ? 'Проверяем…' : 'Выполнить preflight'}
+        {preflightPending ? 'Проверяем…' : 'Выполнить предварительную проверку'}
       </PushButton>
     </div>
 
     {preflightError && (
-      <PushFeedbackBanner intent="error" title="Preflight не выполнен">
+      <PushFeedbackBanner intent="error" title="Предварительная проверка не выполнена">
         {preflightError}
       </PushFeedbackBanner>
     )}
@@ -160,14 +174,14 @@ PushEvaluatorQualityComparisonPanelProps
     {preflight && (
       <section className={styles.preflight} aria-labelledby="preflight-result-title">
         <div className={styles.preflightHeading}>
-          <h3 id="preflight-result-title">Результат preflight</h3>
+          <h3 id="preflight-result-title">Результат предварительной проверки</h3>
           <PushStatusBadge tone={preflight.eligible ? 'success' : 'danger'}>
             {preflight.eligible ? 'Можно запускать' : 'Запуск заблокирован'}
           </PushStatusBadge>
         </div>
         <dl className={styles.lineage}>
           <div>
-            <dt>Baseline</dt>
+            <dt>Базовая версия</dt>
             <dd>{preflight.baseline?.label ?? 'Отсутствует'}</dd>
           </div>
           <div>
@@ -175,15 +189,18 @@ PushEvaluatorQualityComparisonPanelProps
             <dd>{preflight.candidate.label}</dd>
           </div>
           <div>
-            <dt>Policy</dt>
+            <dt>Политика</dt>
             <dd>{preflight.policy.label}</dd>
           </div>
           {preflight.evidence.map(evidence => (
             <div key={evidence.source}>
-              <dt>{evidence.source === 'GOLDEN' ? 'Golden revision' : 'Production revision'}</dt>
+              <dt>{pushEvaluatorQualityEvidenceSourceLabel(evidence.source)} · версия</dt>
               <dd>
                 <code>{compactId(evidence.revisionId)}</code>
-                {' · '}{evidence.labeledCount}/{evidence.targetCount} labels
+                {' · '}{evidence.labeledCount}/{evidence.targetCount} размечено
+                {' · '}{pushEvaluatorQualityOracleAuthorityLabel(
+                  evidence.oracleAuthorityModel,
+                )}
               </dd>
             </div>
           ))}
@@ -192,13 +209,15 @@ PushEvaluatorQualityComparisonPanelProps
             <dd>{preflight.estimatedRuns}</dd>
           </div>
           <div>
-            <dt>Ожидаемые tokens</dt>
+            <dt>Ожидаемые токены</dt>
             <dd>{new Intl.NumberFormat('ru-RU').format(preflight.estimatedTokens)}</dd>
           </div>
         </dl>
         {preflight.reasonCodes.length > 0 && (
-          <ul className={styles.reasons} aria-label="Причины preflight">
-            {preflight.reasonCodes.map(reason => <li key={reason}>{reason}</li>)}
+          <ul className={styles.reasons} aria-label="Причины результата предварительной проверки">
+            {preflight.reasonCodes.map(reason => (
+              <li key={reason} title={reason}>{pushEvaluatorQualityReasonLabel(reason)}</li>
+            ))}
           </ul>
         )}
         {createError && (
@@ -211,10 +230,10 @@ PushEvaluatorQualityComparisonPanelProps
           disabled={!preflight.eligible || createPending}
           onClick={onCreate}
         >
-          {createPending ? 'Создаём comparison…' : 'Создать comparison'}
+          {createPending ? 'Создаём сравнение…' : 'Создать сравнение'}
         </PushButton>
         <p className={styles.mutationNote}>
-          Изменение URL, Back, Forward и refresh не запускают работу.
+          Изменение URL, кнопки «Назад» и «Вперёд» и обновление страницы не запускают работу.
         </p>
       </section>
     )}
