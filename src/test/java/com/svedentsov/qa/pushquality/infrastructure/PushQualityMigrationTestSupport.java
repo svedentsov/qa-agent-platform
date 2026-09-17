@@ -10,6 +10,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,32 +24,53 @@ public final class PushQualityMigrationTestSupport {
             Statement statement,
             String truncateSql
     ) throws SQLException {
-        statement.execute("""
-                ALTER TABLE push_evaluator_quality_attempt_members
-                    DISABLE TRIGGER
-                    trg_push_evaluator_quality_attempt_member_no_truncate
-                """);
-        statement.execute("""
-                ALTER TABLE push_evaluator_quality_attempt_attributions
-                    DISABLE TRIGGER
-                    trg_push_evaluator_quality_attempt_attribution_no_truncate
-                """);
+        // Only fixture reset may bypass these specific TRUNCATE guards. Older
+        // migration targets may not contain V788/V789; preserve disabled guards.
+        List<String> guards = new ArrayList<>();
+        try (var rows = statement.executeQuery("""
+                SELECT format('%I.%I', n.nspname, c.relname) AS relation,
+                       quote_ident(t.tgname) AS guard
+                  FROM pg_trigger t
+                  JOIN pg_class c ON c.oid = t.tgrelid
+                  JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'public' AND t.tgenabled = 'O'
+                   AND t.tgname IN (
+                       'trg_push_evaluator_quality_attempt_member_no_truncate',
+                       'trg_push_evaluator_quality_attempt_attribution_no_truncate',
+                       'trg_push_evaluator_attempt_subjects_no_truncate',
+                       'trg_push_evaluator_attempt_results_no_truncate',
+                       'trg_push_evaluator_attempt_values_no_truncate',
+                       'trg_push_control_admission_repair_no_truncate',
+                       'trg_native_control_execution_recovery_no_truncate_v849',
+                       'no_truncate_recorded_call',
+                       'no_truncate_preparation',
+                       'no_truncate_provenance')
+                 ORDER BY c.relname, t.tgname
+                """)) {
+            while (rows.next()) {
+                guards.add(rows.getString("relation") + " DISABLE TRIGGER "
+                        + rows.getString("guard"));
+            }
+        }
+        List<String> disabled = new ArrayList<>();
         try {
+            for (String guard : guards) {
+                statement.execute("ALTER TABLE " + guard);
+                disabled.add(guard);
+            }
             statement.execute(truncateSql);
         } finally {
-            try {
-                statement.execute("""
-                        ALTER TABLE push_evaluator_quality_attempt_attributions
-                            ENABLE TRIGGER
-                            trg_push_evaluator_quality_attempt_attribution_no_truncate
-                        """);
-            } finally {
-                statement.execute("""
-                        ALTER TABLE push_evaluator_quality_attempt_members
-                            ENABLE TRIGGER
-                            trg_push_evaluator_quality_attempt_member_no_truncate
-                        """);
+            SQLException restoreFailure = null;
+            for (String guard : disabled) {
+                try {
+                    statement.execute("ALTER TABLE "
+                            + guard.replace(" DISABLE TRIGGER ", " ENABLE TRIGGER "));
+                } catch (SQLException failure) {
+                    if (restoreFailure == null) restoreFailure = failure;
+                    else restoreFailure.addSuppressed(failure);
+                }
             }
+            if (restoreFailure != null) throw restoreFailure;
         }
     }
 
@@ -58,9 +81,15 @@ public final class PushQualityMigrationTestSupport {
                 .as("the selected migration path must contain pending changes")
                 .isPositive();
 
-        if (MigrationVersion.LATEST.equals(
-                flyway.getConfiguration().getTarget()
-        ) && Arrays.stream(pendingMigrations).anyMatch(info ->
+        MigrationVersion target = flyway.getConfiguration().getTarget();
+        boolean targetIncludesExternalPublicationHistory =
+                target == null
+                        || MigrationVersion.LATEST.equals(target)
+                        || target.compareTo(
+                                MigrationVersion.fromVersion("656")
+                        ) >= 0;
+        if (targetIncludesExternalPublicationHistory
+                && Arrays.stream(pendingMigrations).anyMatch(info ->
                 MigrationVersion.fromVersion("638").equals(
                         info.getVersion()
                 ))) {
@@ -97,11 +126,14 @@ public final class PushQualityMigrationTestSupport {
         });
 
         executed += migrateTo(flyway, "656");
-        withStatement(flyway, statement ->
-                PushQualityMigrationPostgresTest
-                        .insertExternallyCompactedUserBenefitVersion(
-                                statement
-                        ));
+        withStatement(flyway, statement -> {
+            PushQualityMigrationPostgresTest
+                    .insertExternallyCompactedUserBenefitVersion(
+                            statement
+                    );
+            createJ6PlaintextCutoverBaseline(statement);
+            createAuditExportDatabaseCutoverBaseline(statement);
+        });
 
         MigrateResult result = flyway.migrate();
         executed += result.migrationsExecuted;
@@ -112,6 +144,105 @@ public final class PushQualityMigrationTestSupport {
                 .as("Flyway must execute every dynamically discovered migration")
                 .isEqualTo(pending);
         return executed;
+    }
+
+    private static void createJ6PlaintextCutoverBaseline(Statement statement)
+            throws SQLException {
+        // V466 modular Push tests baseline all older application migrations.
+        // Recreate only the pre-V466 J6 relations required by the later
+        // plaintext cutover; values are deliberately absent.
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_verified_test_data_specs (
+                    plan_id UUID PRIMARY KEY
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_test_data_lifecycle_documents (
+                    document_id UUID PRIMARY KEY
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_local_operation_reservations (
+                    operation_id UUID PRIMARY KEY
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_local_encryption_keys (
+                    key_version INTEGER PRIMARY KEY
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_local_datasets (
+                    dataset_id UUID PRIMARY KEY,
+                    plan_id UUID,
+                    workspace_id UUID,
+                    tenant_id VARCHAR(120),
+                    project_id UUID,
+                    session_id UUID,
+                    schema_hash CHAR(64),
+                    constraints_hash CHAR(64),
+                    source_snapshot_hash CHAR(64),
+                    content_hash CHAR(64),
+                    manifest_hash CHAR(64),
+                    row_count BIGINT,
+                    deterministic_seed_hash CHAR(64),
+                    quarantine_handle_hash CHAR(64),
+                    encryption_key_version INTEGER,
+                    encrypted_payload BYTEA,
+                    state VARCHAR(32),
+                    retention_expires_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ,
+                    cleaned_at TIMESTAMPTZ,
+                    cleanup_reason VARCHAR(32)
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_local_dataset_bindings (
+                    binding_id UUID PRIMARY KEY,
+                    dataset_id UUID
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_local_access_grants (
+                    grant_id UUID PRIMARY KEY,
+                    dataset_id UUID
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_cleanup_authorizations (
+                    approval_id UUID PRIMARY KEY,
+                    dataset_id UUID,
+                    action_hash CHAR(64),
+                    approved_at TIMESTAMPTZ,
+                    expires_at TIMESTAMPTZ,
+                    used_at TIMESTAMPTZ
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_j6_cleanup_queue (
+                    retention_job_id VARCHAR(160) PRIMARY KEY,
+                    dataset_id UUID,
+                    state VARCHAR(24),
+                    attempt_count INTEGER,
+                    last_error_code VARCHAR(160),
+                    cleaned_at TIMESTAMPTZ
+                )
+                """);
+    }
+
+    private static void createAuditExportDatabaseCutoverBaseline(
+            Statement statement
+    ) throws SQLException {
+        // The V466 Push-only baseline also predates the audit-export module in
+        // this fixture. V827 needs only the recorded job identity and the
+        // legacy artifact state to prove that an empty cutover is safe.
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS audit_export_jobs (
+                    job_id UUID PRIMARY KEY,
+                    artifact_ref VARCHAR(80),
+                    artifact_cleaned_at TIMESTAMPTZ
+                )
+                """);
     }
 
     private static int migrateTo(Flyway source, String target) {
@@ -215,6 +346,65 @@ public final class PushQualityMigrationTestSupport {
                         REFERENCES iam_permissions(id) ON DELETE RESTRICT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                     PRIMARY KEY (permission_id, required_permission_id)
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_roles (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    code VARCHAR(64) NOT NULL,
+                    name VARCHAR(160) NOT NULL,
+                    description TEXT,
+                    is_system BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_editable BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+                    security_version BIGINT NOT NULL DEFAULT 1,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    version BIGINT NOT NULL DEFAULT 0,
+                    CONSTRAINT uq_iam_roles_code UNIQUE (code),
+                    CONSTRAINT ck_iam_roles_code CHECK (
+                        code ~ '^[A-Z][A-Z0-9_]{1,63}$'
+                    ),
+                    CONSTRAINT ck_iam_roles_name_not_blank CHECK (
+                        btrim(name) <> ''
+                    ),
+                    CONSTRAINT ck_iam_roles_security_version CHECK (
+                        security_version > 0
+                    ),
+                    CONSTRAINT ck_iam_roles_version CHECK (version >= 0),
+                    CONSTRAINT ck_iam_roles_archived_default CHECK (
+                        NOT (is_archived AND is_default)
+                    )
+                )
+                """);
+        statement.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uq_iam_roles_single_default
+                    ON iam_roles (is_default)
+                    WHERE is_default AND NOT is_archived
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_user_roles (
+                    user_id UUID NOT NULL
+                        REFERENCES iam_users(id) ON DELETE RESTRICT,
+                    role_id UUID NOT NULL
+                        REFERENCES iam_roles(id) ON DELETE RESTRICT,
+                    assigned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    assigned_by UUID,
+                    reason VARCHAR(500),
+                    PRIMARY KEY (user_id, role_id)
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_user_permissions (
+                    user_id UUID NOT NULL
+                        REFERENCES iam_users(id) ON DELETE RESTRICT,
+                    permission_id UUID NOT NULL
+                        REFERENCES iam_permissions(id) ON DELETE RESTRICT,
+                    assigned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    assigned_by UUID,
+                    reason VARCHAR(500),
+                    PRIMARY KEY (user_id, permission_id)
                 )
                 """);
         statement.execute("""

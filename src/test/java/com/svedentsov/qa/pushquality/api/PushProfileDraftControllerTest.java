@@ -83,7 +83,7 @@ class PushProfileDraftControllerTest {
                 .expectBody()
                 .jsonPath("$.projectId").isEqualTo(PROJECT_ID.toString())
                 .jsonPath("$.form.schemaVersion")
-                .isEqualTo("push-evaluation-profile-v1")
+                .isEqualTo("push-evaluation-profile-v2")
                 .jsonPath("$.form.evaluations").doesNotExist()
                 .jsonPath("$.form.evaluatorBindings.length()")
                 .isEqualTo(0)
@@ -188,6 +188,47 @@ class PushProfileDraftControllerTest {
         );
     }
 
+    @Test
+    void reopensAbandonedDraftWithLocationEtagAndNoStore() {
+        ProfileDraft draft = draft(DraftStatus.DRAFT);
+        when(service.reopenAbandonedDraft(
+                PROJECT_ID,
+                FAMILY_ID,
+                "reopen-key"
+        )).thenReturn(Mono.just(draft));
+
+        client.post()
+                .uri("/api/v1/projects/{projectId}"
+                                + "/push-evaluation-profile-families/"
+                                + "{familyId}/drafts",
+                        PROJECT_ID,
+                        FAMILY_ID)
+                .header("Idempotency-Key", "reopen-key")
+                .exchange()
+                .expectStatus().isCreated()
+                .expectHeader().valueEquals(HttpHeaders.ETAG, ETAG)
+                .expectHeader().valueEquals(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .expectHeader().valueEquals(
+                        HttpHeaders.LOCATION,
+                        "/api/v1/projects/" + PROJECT_ID
+                                + "/push-evaluation-profile-drafts/"
+                                + DRAFT_ID
+                )
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("DRAFT")
+                .jsonPath("$.profileFamilyId")
+                .isEqualTo(FAMILY_ID.toString());
+
+        verify(service).reopenAbandonedDraft(
+                PROJECT_ID,
+                FAMILY_ID,
+                "reopen-key"
+        );
+    }
+
     private static String draftUri() {
         return "/api/v1/projects/{projectId}"
                 + "/push-evaluation-profile-drafts/{draftId}";
@@ -199,6 +240,8 @@ class PushProfileDraftControllerTest {
                 DRAFT_ID,
                 PROJECT_ID,
                 FAMILY_ID,
+                null,
+                null,
                 status,
                 1,
                 PushProfileCatalogContracts.recommendedPreset(),

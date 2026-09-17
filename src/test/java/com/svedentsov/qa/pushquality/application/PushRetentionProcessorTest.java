@@ -30,7 +30,7 @@ import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ClaimedWork;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ResourceCoordinates;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.WorkPhase;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.WorkType;
-import com.svedentsov.qa.pushquality.infrastructure.EncryptedFilesystemPushQualityArtifactStore;
+import com.svedentsov.qa.pushquality.infrastructure.InMemoryPushArtifactStore;
 import com.svedentsov.qa.pushquality.infrastructure.PushMetricCardinalityGuard;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
@@ -117,7 +117,7 @@ class PushRetentionProcessorTest {
                         guard,
                         Clock.fixed(NOW, ZoneOffset.UTC)
                 ),
-                PushQualitySafeTelemetry.noop()
+                PushQualityPortTestDoubles.telemetry()
         );
     }
 
@@ -171,7 +171,7 @@ class PushRetentionProcessorTest {
                 NOW,
                 Duration.ofMinutes(2)
         )).thenReturn(Mono.just(true));
-        when(artifacts.deleteEmptyRunDirectories(any(), any()))
+        when(artifacts.isRunStorageEmpty(any(), any()))
                 .thenReturn(Mono.just(true));
         when(retention.finalizeClaimedDeletion(work, NOW))
                 .thenReturn(Mono.just(true));
@@ -190,11 +190,6 @@ class PushRetentionProcessorTest {
         order.verify(artifacts).deleteSourceArtifact(
                 any(),
                 eq(SourceArtifactKind.COMMITTED_SOURCE),
-                any()
-        );
-        order.verify(artifacts).deleteSourceArtifact(
-                any(),
-                eq(SourceArtifactKind.UPLOAD_PARTIAL),
                 any()
         );
         order.verify(retention).finalizeClaimedDeletion(work, NOW);
@@ -412,7 +407,7 @@ class PushRetentionProcessorTest {
                 NOW,
                 Duration.ofMinutes(2)
         )).thenReturn(Mono.just(true));
-        when(artifacts.deleteEmptyRunDirectories(any(), any()))
+        when(artifacts.isRunStorageEmpty(any(), any()))
                 .thenReturn(Mono.just(false));
         when(retention.finalizeClaimedDeletion(work, NOW))
                 .thenReturn(Mono.just(true));
@@ -575,7 +570,7 @@ class PushRetentionProcessorTest {
                         ),
                         new SourceArtifactCandidate(
                                 orphanRun,
-                                SourceArtifactKind.UPLOAD_PARTIAL,
+                                SourceArtifactKind.COMMITTED_SOURCE,
                                 NOW.minus(Duration.ofDays(2))
                         ),
                         new StagedLeaseArtifactCandidate(
@@ -603,7 +598,7 @@ class PushRetentionProcessorTest {
         )).thenReturn(Mono.just(false));
         when(artifacts.deleteSourceArtifact(
                 eq(orphanRun),
-                eq(SourceArtifactKind.UPLOAD_PARTIAL),
+                eq(SourceArtifactKind.COMMITTED_SOURCE),
                 any(DatabaseCleanupConfirmation.class)
         )).thenReturn(Mono.empty());
         when(artifacts.deleteNormalizedArtifactPage(
@@ -611,7 +606,7 @@ class PushRetentionProcessorTest {
                 eq(500),
                 any(DatabaseCleanupConfirmation.class)
         )).thenReturn(Mono.just(new ArtifactCleanupPage(1, true)));
-        when(artifacts.deleteEmptyRunDirectories(
+        when(artifacts.isRunStorageEmpty(
                 eq(orphanRun),
                 any(DatabaseCleanupConfirmation.class)
         )).thenReturn(Mono.just(true));
@@ -620,7 +615,7 @@ class PushRetentionProcessorTest {
                 eq(500),
                 any(DatabaseCleanupConfirmation.class)
         )).thenReturn(Mono.just(new ArtifactCleanupPage(1, true)));
-        when(artifacts.deleteEmptyRunDirectories(
+        when(artifacts.isRunStorageEmpty(
                 eq(liveRun),
                 any(DatabaseCleanupConfirmation.class)
         )).thenReturn(Mono.just(false));
@@ -664,40 +659,19 @@ class PushRetentionProcessorTest {
                 "10000000-0000-0000-0000-000000000001"
         );
         List<UUID> validRunIds = new ArrayList<>(501);
-        List<Path> validSources = new ArrayList<>(501);
         Instant stale = NOW.minus(Duration.ofDays(2));
+        var realArtifacts = new InMemoryPushArtifactStore(Clock.fixed(stale, ZoneOffset.UTC));
         for (int index = 1; index <= 501; index++) {
             UUID runId = UUID.fromString(
                     "00000000-0000-0000-0000-%012d".formatted(index)
             );
             validRunIds.add(runId);
-            Path source = tempDir.resolve(projectId.toString())
-                    .resolve(runId.toString())
-                    .resolve("source.pqga");
-            Files.createDirectories(source.getParent());
-            Files.write(source, new byte[]{1});
-            Files.setLastModifiedTime(source, FileTime.from(stale));
-            validSources.add(source);
+            realArtifacts.storeExactSource(projectId, runId, new byte[]{1}).block();
         }
         UUID orphanRunId = UUID.fromString(
                 "ffffffff-ffff-ffff-ffff-ffffffffffff"
         );
-        Path orphanSource = tempDir.resolve(projectId.toString())
-                .resolve(orphanRunId.toString())
-                .resolve("source.pqga");
-        Files.createDirectories(orphanSource.getParent());
-        Files.write(orphanSource, new byte[]{2});
-        Files.setLastModifiedTime(orphanSource, FileTime.from(stale));
-
-        byte[] key = new byte[32];
-        java.util.Arrays.fill(key, (byte) 7);
-        var realArtifacts =
-                new EncryptedFilesystemPushQualityArtifactStore(
-                        new PushQualityStorageProperties(
-                                tempDir.toString(),
-                                Base64.getEncoder().encodeToString(key)
-                        )
-                );
+        realArtifacts.storeExactSource(projectId, orphanRunId, new byte[]{2}).block();
         var cursorAfterFirstPage = new ArtifactOrphanCursor(
                 projectId + "/" + validRunIds.get(499) + "/0"
         );
@@ -732,7 +706,9 @@ class PushRetentionProcessorTest {
                 realArtifacts,
                 semanticLifecycle,
                 semanticArtifacts,
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                PushQualityPortTestDoubles.metrics(),
+                PushQualityPortTestDoubles.telemetry()
         );
 
         assertThat(fairProcessor.scavengeOrphans(
@@ -740,8 +716,8 @@ class PushRetentionProcessorTest {
                 500,
                 500
         ).block()).isZero();
-        assertThat(validSources).allMatch(Files::exists);
-        assertThat(orphanSource).isRegularFile();
+        assertThat(validRunIds).allMatch(id -> realArtifacts.containsSource(projectId, id));
+        assertThat(realArtifacts.containsSource(projectId, orphanRunId)).isTrue();
         verify(retention, times(500)).runExists(
                 eq(projectId),
                 any(UUID.class)
@@ -752,8 +728,8 @@ class PushRetentionProcessorTest {
                 500,
                 500
         ).block()).isOne();
-        assertThat(validSources).allMatch(Files::exists);
-        assertThat(orphanSource).doesNotExist();
+        assertThat(validRunIds).allMatch(id -> realArtifacts.containsSource(projectId, id));
+        assertThat(realArtifacts.containsSource(projectId, orphanRunId)).isFalse();
         verify(retention, times(502)).runExists(
                 eq(projectId),
                 any(UUID.class)

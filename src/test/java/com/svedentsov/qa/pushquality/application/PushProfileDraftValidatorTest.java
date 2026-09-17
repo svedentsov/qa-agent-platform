@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +29,10 @@ class PushProfileDraftValidatorTest {
         ConfigurableProfileForm form = withBindings(List.of(
                 new EvaluatorSelection(
                         "LANGUAGE_RELATION_EVALUATE",
-                        id("language-version")
+                        id("language-version"),
+                        Map.of(),
+                        Map.of(),
+                        true
                 )
         ));
 
@@ -63,10 +67,16 @@ class PushProfileDraftValidatorTest {
     @Test
     void exactEvaluatorVersionParticipatesInTheProfileFingerprint() {
         ConfigurableProfileForm first = withBindings(List.of(
-                new EvaluatorSelection("CUSTOM_CHECK", id("version-one"))
+                new EvaluatorSelection(
+                        "CUSTOM_CHECK", id("version-one"),
+                        Map.of(), Map.of(), true
+                )
         ));
         ConfigurableProfileForm second = withBindings(List.of(
-                new EvaluatorSelection("CUSTOM_CHECK", id("version-two"))
+                new EvaluatorSelection(
+                        "CUSTOM_CHECK", id("version-two"),
+                        Map.of(), Map.of(), true
+                )
         ));
 
         assertThat(validator.fingerprint(first))
@@ -83,7 +93,6 @@ class PushProfileDraftValidatorTest {
                 source.name(),
                 source.description(),
                 source.preset(),
-                source.allowances(),
                 bindings
         );
     }

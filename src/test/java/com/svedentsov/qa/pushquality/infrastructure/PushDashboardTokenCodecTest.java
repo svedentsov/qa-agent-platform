@@ -19,10 +19,7 @@ class PushDashboardTokenCodecTest {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 17);
         var codec = new PushDashboardTokenCodec(
-                new PushQualityStorageProperties(
-                        ".",
-                        Base64.getEncoder().encodeToString(key)
-                )
+                new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789")
         );
         SnapshotIdentity identity = new SnapshotIdentity(
                 UUID.randomUUID(),

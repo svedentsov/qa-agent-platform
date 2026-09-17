@@ -112,6 +112,12 @@ class PushDomainSharedPrimitivesArchitectureTest {
         String metricsPort = read(APPLICATION.resolve(
                 "PushQualityMetricsPort.java"
         ));
+        String telemetryPort = read(APPLICATION.resolve(
+                "PushQualityTelemetryPort.java"
+        ));
+        String runRepository = read(INFRASTRUCTURE.resolve(
+                "PostgresPushEvaluationRunRepository.java"
+        ));
         String semanticCache = read(APPLICATION.resolve(
                 "PushSemanticCacheService.java"
         ));
@@ -143,7 +149,18 @@ class PushDomainSharedPrimitivesArchitectureTest {
         assertThat(publicationPort).doesNotContain(
                 "default Mono<PushWorkerLeaseMetricsPort.QueueSnapshot>"
         );
-        assertThat(metricsPort).doesNotContain("observeQueueDepth(");
+        assertThat(metricsPort).doesNotContain(
+                "observeQueueDepth(",
+                "default void",
+                "noop()"
+        );
+        assertThat(telemetryPort).doesNotContain(
+                "default <T>",
+                "noop()"
+        );
+        assertThat(runRepository)
+                .contains("PushQualityMetricsPort metrics")
+                .doesNotContain("PushQualityOperationalMetrics metrics");
         assertThat(semanticCache)
                 .contains("Instant authoritativeRetentionDeadline")
                 .doesNotContain(
@@ -154,7 +171,7 @@ class PushDomainSharedPrimitivesArchitectureTest {
                 "ApacheCommonsPushCsvParser.java"
         ))).contains("implements PushCsvParserPort");
         assertThat(read(INFRASTRUCTURE.resolve(
-                "EncryptedFilesystemPushQualityArtifactStore.java"
+                "PostgresPushDatasetRunArtifactStore.java"
         ))).contains("implements PushArtifactStorePort");
         assertThat(read(INFRASTRUCTURE.resolve(
                 "PostgresPushEvaluationRepository.java"
@@ -167,14 +184,37 @@ class PushDomainSharedPrimitivesArchitectureTest {
     @Test
     void productionCallersUseNarrowEvaluationAndAuditRoles()
             throws IOException {
-        assertThat(read(APPLICATION.resolve(
-                "PushEvaluationApplicationService.java"
-        ))).contains(
+        String uploadOwner = read(APPLICATION.resolve(
+                "run/PushEvaluationUploadService.java"
+        ));
+        String startOwner = read(APPLICATION.resolve(
+                "run/PushEvaluationStartService.java"
+        ));
+        String rescoreOwner = read(APPLICATION.resolve(
+                "run/PushEvaluationRescoreService.java"
+        ));
+        assertThat(uploadOwner).contains(
                 "PushArtifactStorePort artifactStore",
                 "PushCsvParserPort csvParser",
                 "PushRunRepositoryPort repository",
                 "PushRunAuditPort audit"
         );
+        assertThat(startOwner)
+                .contains("PushRunRepositoryPort repository")
+                .doesNotContain(
+                        "PushArtifactStorePort artifactStore",
+                        "PushCsvParserPort csvParser",
+                        "PushRunAuditPort audit"
+                );
+        assertThat(rescoreOwner)
+                .contains(
+                        "PushArtifactStorePort artifactStore",
+                        "PushRunRepositoryPort repository"
+                )
+                .doesNotContain(
+                        "PushCsvParserPort csvParser",
+                        "PushRunAuditPort audit"
+                );
         assertThat(read(APPLICATION.resolve(
                 "PushEvaluationExportService.java"
         ))).contains("PushExportAuditPort audit");
@@ -220,12 +260,12 @@ class PushDomainSharedPrimitivesArchitectureTest {
         assertThat(textBlocks(row))
                 .as("49 typed SQL statements including cancellation fencing")
                 .isEqualTo(49);
-        // The thirtieth typed SQL statement is countPartialEvaluations: it
-        // explicitly counts PARTIAL/ABSTAINED/FAILED evaluator outcomes for
-        // the batch verdict instead of hiding that state in another query.
+        // loadReusableSemanticResults is an explicit typed read of immutable
+        // completed-run results; countPartialEvaluations keeps PARTIAL,
+        // ABSTAINED and FAILED evaluator outcomes visible to the batch verdict.
         assertThat(textBlocks(evaluation))
-                .as("30 audited typed SQL statements, including partial outcomes")
-                .isEqualTo(30);
+                .as("31 audited typed SQL statements, including reusable and partial outcomes")
+                .isEqualTo(31);
         assertThat(occurrences(row, "liveLeaseStatement(\"\"\""))
                 .isEqualTo(matches(LIVE_LEASE, row));
         assertThat(occurrences(evaluation, "liveLeaseStatement(\"\"\""))

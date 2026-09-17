@@ -1,16 +1,21 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure;
+import com.svedentsov.qa.pushquality.application.PushUploadSource;
 import com.svedentsov.qa.pushquality.application
         .PushAuditTransportVersionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService
-        .SourceCsvDownload;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationRescoreService;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationStartService;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationUploadService;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationUploadService.SourceCsvDownload;
+import com.svedentsov.qa.pushquality.api.PushRunApiContracts.RescoreEvaluationRequest;
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService.CreatedExport;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService.DownloadExport;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService.GeneratedExport;
 import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorResultsQueryService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import com.svedentsov.qa.pushquality.application.PushRowDetailService;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationService;
@@ -87,13 +92,12 @@ import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
+import reactor.test.StepVerifier;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -136,7 +140,9 @@ class PushEvaluationControllerTest {
             "70000000-0000-0000-0000-000000000006"
     );
 
-    private PushEvaluationApplicationService service;
+    private PushEvaluationUploadService uploads;
+    private PushEvaluationStartService starts;
+    private PushEvaluationRescoreService rescores;
     private PushAuditTransportVersionService versions;
     private PushEvaluationLifecycleService lifecycle;
     private PushEvaluationExportService exports;
@@ -150,7 +156,9 @@ class PushEvaluationControllerTest {
 
     @BeforeEach
     void setUp() {
-        service = mock(PushEvaluationApplicationService.class);
+        uploads = mock(PushEvaluationUploadService.class);
+        starts = mock(PushEvaluationStartService.class);
+        rescores = mock(PushEvaluationRescoreService.class);
         versions = mock(PushAuditTransportVersionService.class);
         lifecycle = mock(PushEvaluationLifecycleService.class);
         exports = mock(PushEvaluationExportService.class);
@@ -198,7 +206,7 @@ class PushEvaluationControllerTest {
         when(versions.profiles(any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(1));
         client = WebTestClient.bindToController(
-                new PushRunController(service, lifecycle, versions),
+                new PushRunController(uploads, starts, rescores, lifecycle, versions),
                 new PushRowController(
                         versions,
                         lifecycle,
@@ -206,6 +214,7 @@ class PushEvaluationControllerTest {
                         filterParser,
                         rowDetails,
                         rowSummaries,
+                        new PushEvaluatorResultsQueryService(lifecycle, rowSummaries),
                         rowEvaluations,
                         correctedRuns
                 ),
@@ -302,8 +311,8 @@ class PushEvaluationControllerTest {
 
     @Test
     void listsOnlyProjectOptionsAlreadyAuthorizedByTheApplication() {
-        when(service.listAccessibleProjects()).thenReturn(Flux.just(
-                new PushEvaluationApplicationService.ProjectOption(
+        when(uploads.listAccessibleProjects()).thenReturn(Flux.just(
+                new PushEvaluationUploadService.ProjectOption(
                         PROJECT_ID,
                         "Mobile campaigns"
                 )
@@ -319,12 +328,12 @@ class PushEvaluationControllerTest {
                 .jsonPath("$[0].name")
                 .isEqualTo("Mobile campaigns");
 
-        verify(service).listAccessibleProjects();
+        verify(uploads).listAccessibleProjects();
     }
 
     @Test
     void listsProjectScopedPublishedProfilesForTheUploadForm() {
-        when(service.listConfigurableProfiles(PROJECT_ID)).thenReturn(Flux.just(
+        when(starts.listConfigurableProfiles(PROJECT_ID)).thenReturn(Flux.just(
                 new EvaluationProfileOption(
                         PROFILE_ID,
                         PROFILE_FAMILY_ID,
@@ -357,14 +366,14 @@ class PushEvaluationControllerTest {
                 .jsonPath("$[0].aiMode")
                 .isEqualTo("DECISION");
 
-        verify(service).listConfigurableProfiles(PROJECT_ID);
+        verify(starts).listConfigurableProfiles(PROJECT_ID);
     }
 
     @Test
     void downloadsThePreviouslyUploadedSourceCsvWithoutCaching() {
         byte[] csv = "user_id,title,description\nu-1,Hello,World\n"
                 .getBytes(StandardCharsets.UTF_8);
-        when(service.downloadSource(eq(RUN_ID), any())).thenReturn(
+        when(uploads.downloadSource(eq(RUN_ID), any())).thenReturn(
                 Mono.just(new SourceCsvDownload(
                         "push-quality-source-" + RUN_ID + ".csv",
                         Flux.just(
@@ -405,7 +414,7 @@ class PushEvaluationControllerTest {
                 .expectBody(byte[].class)
                 .isEqualTo(csv);
 
-        verify(service).downloadSource(eq(RUN_ID), any());
+        verify(uploads).downloadSource(eq(RUN_ID), any());
     }
 
     @Test
@@ -455,7 +464,9 @@ class PushEvaluationControllerTest {
                                 createdAt,
                                 createdAt.plusSeconds(1),
                                 createdAt.plusSeconds(10),
-                                createdAt.plusSeconds(10)
+                                createdAt.plusSeconds(10),
+                                "Push quality audit",
+                                "History fixture description"
                         ))
                 )));
 
@@ -626,24 +637,17 @@ class PushEvaluationControllerTest {
     @Test
     void uploadReturnsCreatedDraftAndNeverClaimsEvaluationStarted() {
         Run draft = run(RunStatus.UPLOADED, null, 0, null);
-        when(service.upload(eq(PROJECT_ID), any())).thenReturn(Mono.just(draft));
+        when(uploads.upload(eq(PROJECT_ID), any())).thenReturn(Mono.just(draft));
         when(lifecycle.status(RUN_ID)).thenReturn(Mono.just(
                 statusProjection(RunStatus.UPLOADED, null)
         ));
-        MultipartBodyBuilder parts = new MultipartBodyBuilder();
-        parts.part("file", new ByteArrayResource(
-                "user_id,title,description\nu-1,Hello,World\n".getBytes(StandardCharsets.UTF_8)
-        ) {
-            @Override
-            public String getFilename() {
-                return "pushes.csv";
-            }
-        }).contentType(MediaType.parseMediaType("text/csv"));
-
         client.post()
                 .uri("/api/v1/projects/{projectId}/push-evaluations", PROJECT_ID)
-                .contentType(MediaType.MULTIPART_FORM_DATA)
-                .bodyValue(parts.build())
+                .contentType(MediaType.TEXT_PLAIN)
+                .header(PushRunController.FILENAME_HEADER, "pushes.csv")
+                .bodyValue(
+                        "user_id,title,description\nu-1,Hello,World\n"
+                )
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().valueEquals("ETag", "\"push-draft-0\"")
@@ -662,6 +666,95 @@ class PushEvaluationControllerTest {
                 .isEqualTo("2026-07-29T05:20:00Z")
                 .jsonPath("$.preflight.totalRows").isEqualTo(1)
                 .jsonPath("$.preflight.previewRows[0].title").isEqualTo("Hello");
+
+        ArgumentCaptor<PushUploadSource> source =
+                ArgumentCaptor.forClass(PushUploadSource.class);
+        verify(uploads).upload(eq(PROJECT_ID), source.capture());
+        assertThat(source.getValue().filename()).isEqualTo("pushes.csv");
+    }
+
+    @Test
+    void sourceReplacementReturnsSameRunWithUpdatedDraftEtag() {
+        Run replacement = run(RunStatus.UPLOADED, null, 1, null);
+        when(uploads.replaceSource(
+                eq(RUN_ID),
+                eq("\"push-draft-0\""),
+                any()
+        )).thenReturn(Mono.just(replacement));
+        when(lifecycle.status(RUN_ID)).thenReturn(Mono.just(
+                statusProjection(
+                        RunStatus.UPLOADED,
+                        null,
+                        SourceState.AVAILABLE,
+                        null,
+                        1,
+                        "replacement.csv"
+                )
+        ));
+
+        client.put()
+                .uri("/api/v1/push-evaluations/{runId}/source", RUN_ID)
+                .contentType(MediaType.TEXT_PLAIN)
+                .header(org.springframework.http.HttpHeaders.IF_MATCH, "\"push-draft-0\"")
+                .header(PushRunController.FILENAME_HEADER, "replacement.csv")
+                .bodyValue(syntheticCsv())
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("ETag", "\"push-draft-1\"")
+                .expectBody()
+                .jsonPath("$.runId").isEqualTo(RUN_ID.toString())
+                .jsonPath("$.status").isEqualTo("UPLOADED")
+                .jsonPath("$.evaluationStarted").isEqualTo(false)
+                .jsonPath("$.sourceFilename").isEqualTo("replacement.csv");
+
+        ArgumentCaptor<PushUploadSource> source =
+                ArgumentCaptor.forClass(PushUploadSource.class);
+        verify(uploads).replaceSource(
+                eq(RUN_ID),
+                eq("\"push-draft-0\""),
+                source.capture()
+        );
+        assertThat(source.getValue().filename()).isEqualTo("replacement.csv");
+    }
+
+    @Test
+    void rejectsMultipartBeforeApplicationService() {
+        client.post()
+                .uri("/api/v1/projects/{projectId}/push-evaluations", PROJECT_ID)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .bodyValue("multipart is no longer accepted")
+                .exchange()
+                .expectStatus().isEqualTo(415);
+        verify(uploads, never()).upload(eq(PROJECT_ID), any());
+    }
+
+    @Test
+    void rejectsMissingOrOversizedBodyBeforeApplicationService() {
+        PushRunController controller = new PushRunController(
+                uploads, starts, rescores, lifecycle, versions
+        );
+        StepVerifier.create(controller.upload(
+                        PROJECT_ID,
+                        "pushes.csv",
+                        Flux.empty()
+                ))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(PushQualityFailure.class))
+                .verify();
+
+        byte[] oversized = new byte[PushRunController.MAX_UPLOAD_BYTES + 1];
+        StepVerifier.create(controller.upload(
+                        PROJECT_ID,
+                        "pushes.csv",
+                        Flux.just(
+                                DefaultDataBufferFactory.sharedInstance
+                                        .wrap(oversized)
+                        )
+                ))
+                .expectError(com.svedentsov.qa.shared.exception
+                        .PayloadTooLargeException.class)
+                .verify();
+        verify(uploads, never()).upload(eq(PROJECT_ID), any());
     }
 
     @Test
@@ -673,7 +766,7 @@ class PushEvaluationControllerTest {
                 1,
                 "d".repeat(64)
         );
-        when(service.startWithConfigurableProfile(
+        when(starts.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -716,7 +809,7 @@ class PushEvaluationControllerTest {
                 Instant.parse("2026-07-28T05:35:00Z"),
                 "TRANSIENT_PROVIDER_FAILURE"
         );
-        when(service.startWithConfigurableProfile(
+        when(starts.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -757,7 +850,7 @@ class PushEvaluationControllerTest {
                 2,
                 "d".repeat(64)
         );
-        when(service.startWithConfigurableProfile(
+        when(starts.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -814,7 +907,7 @@ class PushEvaluationControllerTest {
                 0,
                 null
         ).preflight();
-        when(service.loadDraftPreview(RUN_ID)).thenReturn(Mono.just(preflight));
+        when(uploads.loadDraftPreview(RUN_ID)).thenReturn(Mono.just(preflight));
 
         client.get()
                 .uri(
@@ -831,7 +924,7 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.previewRows[0].title").isEqualTo("Hello")
                 .jsonPath("$.previewRows[0].description").isEqualTo("World");
 
-        verify(service).loadDraftPreview(RUN_ID);
+        verify(uploads).loadDraftPreview(RUN_ID);
     }
 
     @Test
@@ -888,15 +981,19 @@ class PushEvaluationControllerTest {
                 page
         );
         when(metricQueries.rows(
-                eq(RUN_ID),
-                isNull(),
-                any(),
-                eq(0),
-                eq(20)
+                 eq(RUN_ID),
+                 isNull(),
+                 any(),
+                 eq("TOV_TITLE_LENGTH"),
+                 eq(0),
+                 eq(20)
         )).thenReturn(Mono.just(snapshot));
 
         client.get()
-                .uri("/api/v1/push-evaluations/{runId}/rows", RUN_ID)
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/push-evaluations/{runId}/rows")
+                        .queryParam("evaluatorCode", "TOV_TITLE_LENGTH")
+                        .build(RUN_ID))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -977,19 +1074,26 @@ class PushEvaluationControllerTest {
                         72,
                         java.math.BigDecimal.valueOf(96.5),
                         81,
-                        java.math.BigDecimal.valueOf(97.5)
+                        java.math.BigDecimal.valueOf(97.5),
+                        null
                 ))
+        );
+        List<AllEvaluatorRowsSortOrder> singleSortOrder = List.of(
+                new AllEvaluatorRowsSortOrder(
+                        AllEvaluatorRowsSortField.ROW_NUMBER,
+                        false
+                )
         );
         when(lifecycle.allEvaluatorRows(
                 eq(RUN_ID),
                 eq("заголовок"),
-                eq("TOV_TITLE_LENGTH"),
-                eq(EvaluatorRowStatus.COMPLETED),
+                eq(List.of("TOV_TITLE_LENGTH")),
+                eq(List.of()),
+                eq(List.of(EvaluatorRowStatus.COMPLETED)),
                 eq(new java.math.BigDecimal("80")),
                 eq(new java.math.BigDecimal("90")),
-                eq(AllEvaluatorRowsSortField.ROW_NUMBER),
-                eq(false),
-                eq(List.of()),
+                eq(singleSortOrder),
+                eq(Map.of()),
                 eq(0),
                 eq(20)
         )).thenReturn(Mono.just(page));
@@ -1016,10 +1120,11 @@ class PushEvaluationControllerTest {
                         .path("/api/v1/push-evaluations/{runId}"
                                 + "/evaluator-results/rows")
                         .queryParam("query", "заголовок")
-                        .queryParam("evaluatorCode", "TOV_TITLE_LENGTH")
-                        .queryParam("status", "COMPLETED")
+                        .queryParam("evaluatorCodes", "TOV_TITLE_LENGTH")
+                        .queryParam("statuses", "COMPLETED")
                         .queryParam("minimumScore", "80")
                         .queryParam("maximumScore", "90")
+                        .queryParam("sortOrder", "ROW_NUMBER:ASC")
                         .build(RUN_ID))
                 .exchange()
                 .expectStatus().isOk()
@@ -1149,6 +1254,7 @@ class PushEvaluationControllerTest {
                         )
                         .queryParam("statuses", "COMPLETED")
                         .queryParam("statuses", "FAILED")
+                        .queryParam("sortOrder", "ROW_NUMBER:ASC")
                         .build(RUN_ID))
                 .exchange()
                 .expectStatus().isOk()
@@ -1322,7 +1428,8 @@ class PushEvaluationControllerTest {
                 0,
                 List.of()
         );
-        when(lifecycle.rows(RUN_ID, 0, 25)).thenReturn(Mono.just(page));
+        when(lifecycle.rows(RUN_ID, null, 0, 25))
+                .thenReturn(Mono.just(page));
         client.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/v1/push-evaluations/{runId}/rows")
@@ -1336,7 +1443,7 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.totalItems").isEqualTo(0)
                 .jsonPath("$.items").isEmpty();
 
-        verify(lifecycle).rows(RUN_ID, 0, 25);
+        verify(lifecycle).rows(RUN_ID, null, 0, 25);
     }
 
     @Test
@@ -1496,12 +1603,14 @@ class PushEvaluationControllerTest {
                 RunType.FULL_RESCORE,
                 1,
                 "b".repeat(64),
-                "c".repeat(64)
+                "c".repeat(64),
+                null
         );
         StatusProjection projection = new StatusProjection(
                 childRunId,
                 PROJECT_ID,
                 "a".repeat(64),
+                null,
                 SourceState.AVAILABLE,
                 startedAt.plusSeconds(86_400),
                 child.preflight(),
@@ -1531,9 +1640,17 @@ class PushEvaluationControllerTest {
                         null
                 ),
                 List.of(),
-                startedAt
+                startedAt,
+                null,
+                "Rescore audit",
+                null
         );
-        when(service.rescore(RUN_ID, "rescore-key"))
+        when(rescores.rescore(
+                RUN_ID,
+                PROFILE_ID,
+                3,
+                "rescore-key"
+        ))
                 .thenReturn(Mono.just(child));
         when(lifecycle.status(childRunId))
                 .thenReturn(Mono.just(projection));
@@ -1544,6 +1661,8 @@ class PushEvaluationControllerTest {
                         RUN_ID
                 )
                 .header("Idempotency-Key", "rescore-key")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new RescoreEvaluationRequest(PROFILE_ID, 3))
                 .exchange()
                 .expectStatus().isAccepted()
                 .expectHeader().location(
@@ -1557,7 +1676,7 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.status").isEqualTo("VALIDATING")
                 .jsonPath("$.allowedActions[0]").isEqualTo("CANCEL");
 
-        verify(service).rescore(RUN_ID, "rescore-key");
+        verify(rescores).rescore(RUN_ID, PROFILE_ID, 3, "rescore-key");
         verify(lifecycle).status(childRunId);
     }
 
@@ -2067,11 +2186,28 @@ class PushEvaluationControllerTest {
                 startedAt == null ? uploadedAt : startedAt,
                 null,
                 null,
+                null,
+                null,
                 RunType.INITIAL,
                 version,
                 configFingerprint,
-                startedAt == null ? null : "e".repeat(64)
+                startedAt == null ? null : "e".repeat(64),
+                null
         );
+    }
+
+    @Test
+    void failedTechnicalRunOffersContinuationButExpiredSourceDoesNot() {
+        var job = new JobDiagnostic(JobStatus.FAILED, 0, 5,
+            Instant.parse("2026-07-28T05:30:00Z"), "DETERMINISTIC_EVALUATION_FAILED");
+        when(lifecycle.status(RUN_ID)).thenReturn(Mono.just(statusProjection(
+            RunStatus.FAILED, Instant.parse("2026-07-28T05:25:00Z"), SourceState.AVAILABLE, job)));
+        client.get().uri("/api/v1/push-evaluations/{runId}", RUN_ID).exchange()
+            .expectStatus().isOk().expectBody().jsonPath("$.allowedActions[0]").isEqualTo("RETRY");
+        when(lifecycle.status(RUN_ID)).thenReturn(Mono.just(statusProjection(
+            RunStatus.FAILED, Instant.parse("2026-07-28T05:25:00Z"), SourceState.EXPIRED, job)));
+        client.get().uri("/api/v1/push-evaluations/{runId}", RUN_ID).exchange()
+            .expectStatus().isOk().expectBody().jsonPath("$.allowedActions").isEmpty();
     }
 
     private static StatusProjection statusProjection(
@@ -2092,11 +2228,46 @@ class PushEvaluationControllerTest {
             SourceState sourceState,
             JobDiagnostic job
     ) {
+        return statusProjection(
+                status,
+                startedAt,
+                sourceState,
+                job,
+                startedAt == null ? 0 : 1
+        );
+    }
+
+    private static StatusProjection statusProjection(
+            RunStatus status,
+            Instant startedAt,
+            SourceState sourceState,
+            JobDiagnostic job,
+            long version
+    ) {
+        return statusProjection(
+                status,
+                startedAt,
+                sourceState,
+                job,
+                version,
+                null
+        );
+    }
+
+    private static StatusProjection statusProjection(
+            RunStatus status,
+            Instant startedAt,
+            SourceState sourceState,
+            JobDiagnostic job,
+            long version,
+            String sourceFilename
+    ) {
         Instant uploadedAt = Instant.parse("2026-07-28T05:20:00Z");
         return new StatusProjection(
                 RUN_ID,
                 PROJECT_ID,
                 "a".repeat(64),
+                sourceFilename,
                 sourceState,
                 sourceState == SourceState.AVAILABLE
                         ? uploadedAt.plusSeconds(86_400)
@@ -2122,18 +2293,21 @@ class PushEvaluationControllerTest {
                 RunType.INITIAL,
                 null,
                 null,
-                startedAt == null ? 0 : 1,
+                version,
                 uploadedAt,
                 uploadedAt,
                 startedAt,
                 startedAt == null ? uploadedAt : startedAt,
-                status == RunStatus.CANCELLED
+                status == RunStatus.CANCELLED || status == RunStatus.FAILED
                         ? Instant.parse("2026-07-28T05:30:00Z")
                         : null,
-                null,
+                status == RunStatus.FAILED && job != null ? job.failureCode() : null,
                 job,
                 List.of(),
-                Instant.parse("2026-07-28T05:30:00Z")
+                Instant.parse("2026-07-28T05:30:00Z"),
+                null,
+                "Test audit",
+                null
         );
     }
 
@@ -2155,6 +2329,13 @@ class PushEvaluationControllerTest {
                   "campaignContext": null
                 }
                 """.formatted(PROFILE_ID, PROVIDER_ID);
+    }
+
+    private static String syntheticCsv() {
+        String rowId = UUID.randomUUID().toString();
+        return "id,insight_title,insight_description,push_title,push_text\n"
+                + String.join(",", List.of(rowId, rowId, rowId, rowId, rowId))
+                + "\n";
     }
 
     private static ExportJob exportJob(

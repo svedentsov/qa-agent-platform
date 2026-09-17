@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushExportPorts
         .ExportRepository;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
@@ -9,7 +10,7 @@ import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRunContext
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import com.svedentsov.qa.pushquality.infrastructure.ApacheCommonsPushCsvParser;
 import com.svedentsov.qa.pushquality.infrastructure
-        .EncryptedFilesystemPushQualityArtifactStore;
+        .InMemoryPushArtifactStore;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -93,7 +94,8 @@ class PushReactiveStreamingArchitectureTest {
 
         StepVerifier.create(parser.rows(
                                 Flux.just(DefaultDataBufferFactory
-                                        .sharedInstance.wrap(csv))
+                                        .sharedInstance.wrap(csv)),
+                                ColumnMapping.canonical()
                         )
                         .publishOn(Schedulers.parallel(), 1))
                 .expectNext(new CsvRow(
@@ -116,7 +118,7 @@ class PushReactiveStreamingArchitectureTest {
     }
 
     @Test
-    void reactiveEncryptedExportPipelineIsBlockHoundClean() {
+    void reactiveMemoryExportPipelineIsBlockHoundClean() {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
         UUID artifactId = UUID.randomUUID();
@@ -173,15 +175,10 @@ class PushReactiveStreamingArchitectureTest {
                 .verifyComplete();
     }
 
-    private EncryptedFilesystemPushQualityArtifactStore artifactStore() {
+    private InMemoryPushArtifactStore artifactStore() {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 31);
-        return new EncryptedFilesystemPushQualityArtifactStore(
-                new PushQualityStorageProperties(
-                        temporary.toString(),
-                        Base64.getEncoder().encodeToString(key)
-                )
-        );
+        return new InMemoryPushArtifactStore();
     }
 
     private static ExportRow row(UUID runId) {

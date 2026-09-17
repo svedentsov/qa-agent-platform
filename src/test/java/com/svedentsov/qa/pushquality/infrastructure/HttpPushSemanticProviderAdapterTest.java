@@ -15,6 +15,8 @@ import com.svedentsov.qa.pushquality.application
 import com.svedentsov.qa.pushquality.application
         .PushSemanticProviderRequestFactory;
 import com.svedentsov.qa.pushquality.application
+        .PushSemanticResolvedInferenceManifest;
+import com.svedentsov.qa.pushquality.application
         .PushSemanticRubricRegistry;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticTaskContractRegistry;
@@ -64,7 +66,13 @@ class HttpPushSemanticProviderAdapterTest {
             var secured = securedRequest();
 
             assertThat(adapter.providerName()).isEqualTo("OLLAMA");
+            var transport = adapter.transportSnapshot();
+            assertThat(transport.configurationVersion()).isEqualTo(PushSemanticProviderConfiguration.TRANSPORT_VERSION);
+            assertThat(transport.responseTimeoutNanos()).isEqualTo(Duration.ofSeconds(2).toNanos());
+            assertThat(transport.connectTimeoutMillis()).isEqualTo(PushSemanticProviderConfiguration.CONNECT_TIMEOUT_MILLIS);
+            assertThat(transport.maxResponseBytes()).isEqualTo(262_144);
             String actual = adapter.execute(secured).block();
+            assertThat(adapter.transportSnapshot()).isSameAs(transport);
 
             assertThat(actual).isEqualTo(rawEnvelope);
             JsonNode request = JSON.readTree(captured.get());
@@ -211,6 +219,23 @@ class HttpPushSemanticProviderAdapterTest {
         PushSemanticPromptEnvelopeFactory prompts =
                 new PushSemanticPromptEnvelopeFactory(contracts);
         String storedPrompt = "Exact stored claim evaluator prompt.";
+        ContentTaskInput input = new ContentTaskInput(
+                SemanticTaskType.CLAIM_EXTRACT,
+                List.of(new SemanticContentItem(
+                        "item-1",
+                        "a".repeat(64),
+                        "private-title-sentinel",
+                        "private-description-sentinel",
+                        List.of()
+                ))
+        );
+        var instruction = new PushSemanticPromptEnvelopeFactory
+                .ProfileTaskInstruction(
+                SemanticTaskType.CLAIM_EXTRACT,
+                "evaluator-version:10000000-0000-4000-8000-000000000001:1",
+                storedPrompt,
+                sha256(storedPrompt)
+        );
         return new PushSemanticProviderRequestFactory(
                 prompts,
                 new PushSemanticLlmRequestSecurityGuard(
@@ -221,22 +246,12 @@ class HttpPushSemanticProviderAdapterTest {
                 UUID.fromString(
                         "10000000-0000-4000-8000-000000000001"
                 ),
-                new ContentTaskInput(
-                        SemanticTaskType.CLAIM_EXTRACT,
-                        List.of(new SemanticContentItem(
-                                "item-1",
-                                "a".repeat(64),
-                                "private-title-sentinel",
-                                "private-description-sentinel",
-                                List.of()
-                        ))
-                ),
-                new PushSemanticPromptEnvelopeFactory
-                        .ProfileTaskInstruction(
-                        SemanticTaskType.CLAIM_EXTRACT,
-                        "evaluator-version:10000000-0000-4000-8000-000000000001:1",
-                        storedPrompt,
-                        sha256(storedPrompt)
+                input,
+                instruction,
+                1,
+                PushSemanticResolvedInferenceManifest.resolve(
+                        input.taskType(),
+                        instruction.modelConfiguration()
                 )
         );
     }

@@ -18,10 +18,7 @@ class PushRecipientIdentityHasherTest {
     void isStableWithinProjectAndSeparatedAcrossProjects() {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 3);
-        var hasher = new PushRecipientIdentityHasher(new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        ));
+        var hasher = new PushRecipientIdentityHasher(new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789"));
         UUID firstProject = UUID.randomUUID();
         UUID secondProject = UUID.randomUUID();
 
@@ -37,10 +34,7 @@ class PushRecipientIdentityHasherTest {
     void hashesExactUtf8IdentifierBytesWithoutUnicodeNormalization() {
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 7);
-        var hasher = new PushRecipientIdentityHasher(new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        ));
+        var hasher = new PushRecipientIdentityHasher(new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789"));
         UUID projectId = UUID.randomUUID();
 
         String composed = hasher.hash(projectId, "caf\u00e9");

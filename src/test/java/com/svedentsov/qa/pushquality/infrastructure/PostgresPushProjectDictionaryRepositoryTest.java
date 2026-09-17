@@ -99,10 +99,14 @@ class PostgresPushProjectDictionaryRepositoryTest {
                     "V529__Create_tone_of_voice_project_references.sql"
             );
             convertHistoricalTablesToGenericSchema(statement);
+            apply(
+                    connection,
+                    "V811__Rename_push_dictionary_plaintext_payload.sql"
+            );
             statement.execute("""
                     INSERT INTO push_project_dictionary_versions (
                         id, project_id, dictionary_type, version, status,
-                        entries_ciphertext, entries_plaintext_sha256,
+                        entries_payload, entries_plaintext_sha256,
                         entries_plaintext_bytes, content_digest,
                         published_by, published_at
                     ) VALUES (
@@ -113,7 +117,7 @@ class PostgresPushProjectDictionaryRepositoryTest {
                     );
                     INSERT INTO push_project_dictionary_drafts (
                         id, project_id, dictionary_type, base_version_id,
-                        status, revision, entries_ciphertext,
+                        status, revision, entries_payload,
                         entries_plaintext_sha256, entries_plaintext_bytes,
                         content_digest, idempotency_key_hash,
                         request_fingerprint, created_by, created_at,
@@ -180,14 +184,7 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 new PostgresPushProjectDictionaryRepository(
                         DatabaseClient.create(connectionFactory),
                         new ObjectMapper().findAndRegisterModules(),
-                        new PushProjectDictionaryCipher(
-                                new PushQualityStorageProperties(
-                                        "./build/test-project-dictionaries",
-                                        Base64.getEncoder().encodeToString(
-                                                new byte[32]
-                                        )
-                                )
-                        ),
+                        new PushProjectDictionaryCodec(),
                         new R2dbcTransactionManager(connectionFactory)
                 );
     }
@@ -366,13 +363,13 @@ class PostgresPushProjectDictionaryRepositoryTest {
                 INSERT INTO push_project_dictionary_versions (
                     id, project_id, dictionary_type,
                     display_name, description, version, status,
-                    entries_ciphertext, entries_plaintext_sha256,
+                    entries_payload, entries_plaintext_sha256,
                     entries_plaintext_bytes, content_digest,
                     published_by, published_at
                 )
                 SELECT '%s', project_id, dictionary_type,
                        display_name, description, version + 1,
-                       status, entries_ciphertext,
+                       status, entries_payload,
                        entries_plaintext_sha256, entries_plaintext_bytes,
                        content_digest, published_by, published_at
                   FROM push_project_dictionary_versions
@@ -392,8 +389,16 @@ class PostgresPushProjectDictionaryRepositoryTest {
                   FROM push_project_dictionary_versions version_row
                  WHERE id = '%s'
                 """.formatted(version.id())))
-                .doesNotContain("старое 2", "новое 2")
-                .contains("entries_ciphertext");
+                .contains("entries_payload");
+        assertThat(singleText("""
+                SELECT convert_from(
+                    substring(entries_payload FROM 78),
+                    'UTF8'
+                )
+                  FROM push_project_dictionary_versions
+                 WHERE id = '%s'
+                """.formatted(version.id())))
+                .contains("старое 2", "новое 2");
 
         assertThatThrownBy(() -> execute("""
                 UPDATE push_project_dictionary_versions

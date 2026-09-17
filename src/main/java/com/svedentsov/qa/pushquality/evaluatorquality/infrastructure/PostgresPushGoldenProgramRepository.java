@@ -6,6 +6,7 @@ import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenProg
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcJsonCodec;
 import io.r2dbc.spi.Row;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.ReactiveTransactionManager;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
@@ -391,7 +393,7 @@ public class PostgresPushGoldenProgramRepository
                        )::INTEGER AS held_out_revisions,
                        (
                            SELECT count(*)
-                             FROM push_quality_dataset_revisions revision
+                             FROM push_evaluator_quality_dataset_revision_evidence revision
                             WHERE revision.project_id = :projectId
                               AND revision.purpose = 'HELD_OUT'
                               AND revision.contamination_status = 'CLEAN'
@@ -411,6 +413,25 @@ public class PostgresPushGoldenProgramRepository
                               AND revision.purpose = 'HELD_OUT'
                               AND item.label_status = 'ADJUDICATED'
                        )::INTEGER AS evaluator_codes_with_held_out_oracle,
+                       (
+                           SELECT count(*)
+                             FROM push_quality_golden_datasets dataset
+                             JOIN push_evaluator_profile_publications publication
+                               ON publication.id = :publicationId
+                              AND publication.project_id = :projectId
+                            WHERE dataset.project_id = :projectId
+                              AND dataset.status NOT IN (
+                                  'CANCELLED', 'SUPERSEDED'
+                              )
+                              AND EXISTS (
+                                  SELECT 1
+                                    FROM jsonb_array_elements(
+                                        publication.evaluator_bindings_json
+                                    ) binding(value)
+                                   WHERE binding.value ->> 'evaluatorCode' =
+                                         dataset.evaluator_code
+                              )
+                       )::INTEGER AS active_golden_dataset_count,
                        program.id AS latest_program_id,
                        program.status AS latest_program_status,
                        program.source_item_count AS latest_program_source_items,
@@ -435,7 +456,8 @@ public class PostgresPushGoldenProgramRepository
                 row.get("latest_program_id", UUID.class),
                 row.get("latest_program_status", String.class),
                 nullableNumber(row, "latest_program_source_items"),
-                instantNullable(row, "latest_program_updated_at")
+                instantNullable(row, "latest_program_updated_at"),
+                number(row, "active_golden_dataset_count")
             )).one();
     }
 
@@ -461,9 +483,361 @@ public class PostgresPushGoldenProgramRepository
                         return Mono.just(value.replayed());
                     }
                     return validateDraftSnapshot(command)
+                        .then(assertNoActiveDatasetCollisions(command))
                         .then(insertDraft(command));
                 })
+        )).onErrorMap(
+            DataIntegrityViolationException.class,
+            ignored -> new PushQualityFailure(
+                CONFLICT, "GOLDEN_DRAFT_CONSTRAINT_CONFLICT"
+            )
+        );
+    }
+
+    @Override
+    public Mono<DraftProgram> createSuccessorDraft(
+        CreateSuccessorDraft command
+    ) {
+        Objects.requireNonNull(command, "command");
+        CreateDraft successor = command.successor();
+        return transactions.transactional(Mono.defer(() ->
+            lockCommand(successor)
+                .then(findDraft(successor))
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty())
+                .flatMap(existing -> {
+                    if (existing.isPresent()) {
+                        DraftProgram value = existing.get();
+                        if (!value.requestFingerprint().equals(
+                            successor.requestFingerprint()
+                        )) {
+                            return Mono.error(new PushQualityFailure(
+                                CONFLICT,
+                                "GOLDEN_DRAFT_IDEMPOTENCY_KEY_REUSED"
+                            ));
+                        }
+                        return Mono.just(value.replayed());
+                    }
+                    return validateDraftSnapshot(successor)
+                        .then(retirePredecessor(command))
+                        .then(insertDraft(successor));
+                })
+        )).onErrorMap(
+            DataIntegrityViolationException.class,
+            ignored -> new PushQualityFailure(
+                CONFLICT, "GOLDEN_SUCCESSOR_CONSTRAINT_CONFLICT"
+            )
+        );
+    }
+
+    private record LockedPredecessor(
+        String status,
+        long aggregateRevision,
+        String activeCatalogDigest,
+        UUID profilePublicationId,
+        String workflowModel
+    ) {
+    }
+
+    private record LockedActiveDataset(
+        UUID id,
+        UUID programId,
+        String evaluatorCode,
+        String status,
+        long aggregateRevision
+    ) {
+    }
+
+    private Mono<Void> retirePredecessor(CreateSuccessorDraft command) {
+        CreateDraft successor = command.successor();
+        return lockPredecessor(command)
+            .flatMap(predecessor -> validatePredecessor(
+                command, predecessor
+            ))
+            .then(lockActiveDatasets(successor.projectId()).collectList())
+            .flatMap(datasets -> validateReplacementDatasets(
+                command, datasets
+            ).then(assertNoActiveAnnotationWaves(command))
+                .thenMany(Flux.fromIterable(datasets)
+                    .concatMap(dataset -> retireDataset(command, dataset)))
+                .then(retireProgram(command)));
+    }
+
+    private Mono<LockedPredecessor> lockPredecessor(
+        CreateSuccessorDraft command
+    ) {
+        return database.sql("""
+                SELECT status, aggregate_revision, active_catalog_digest,
+                       profile_publication_id, workflow_model
+                  FROM push_quality_golden_programs
+                 WHERE id = :programId
+                   AND project_id = :projectId
+                   FOR UPDATE
+                """)
+            .bind("programId", command.predecessorProgramId())
+            .bind("projectId", command.successor().projectId())
+            .map((row, ignored) -> new LockedPredecessor(
+                required(row, "status", String.class),
+                required(row, "aggregate_revision", Long.class),
+                required(row, "active_catalog_digest", String.class),
+                required(row, "profile_publication_id", UUID.class),
+                required(row, "workflow_model", String.class)
+            )).one()
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                CONFLICT, "GOLDEN_SUCCESSOR_PREDECESSOR_NOT_FOUND"
+            )));
+    }
+
+    private static Mono<Void> validatePredecessor(
+        CreateSuccessorDraft command,
+        LockedPredecessor predecessor
+    ) {
+        CreateDraft successor = command.successor();
+        boolean valid = predecessor.aggregateRevision()
+                == command.expectedPredecessorRevision()
+            && "DRAFT".equals(predecessor.status())
+            && "PER_EVALUATOR_V1".equals(predecessor.workflowModel())
+            && predecessor.activeCatalogDigest().equals(
+                successor.activeCatalogDigest()
+            )
+            && predecessor.profilePublicationId().equals(
+                successor.profile().id()
+            );
+        return valid ? Mono.empty() : Mono.error(new PushQualityFailure(
+            CONFLICT, "GOLDEN_SUCCESSOR_PREDECESSOR_CONFLICT"
         ));
+    }
+
+    private Flux<LockedActiveDataset> lockActiveDatasets(UUID projectId) {
+        return database.sql("""
+                SELECT id, program_id, evaluator_code, status,
+                       aggregate_revision
+                  FROM push_quality_golden_datasets
+                 WHERE project_id = :projectId
+                   AND status NOT IN ('CANCELLED', 'SUPERSEDED')
+                 ORDER BY evaluator_code, id
+                   FOR UPDATE
+                """)
+            .bind("projectId", projectId)
+            .map((row, ignored) -> new LockedActiveDataset(
+                required(row, "id", UUID.class),
+                required(row, "program_id", UUID.class),
+                required(row, "evaluator_code", String.class),
+                required(row, "status", String.class),
+                required(row, "aggregate_revision", Long.class)
+            )).all();
+    }
+
+    private static Mono<Void> validateReplacementDatasets(
+        CreateSuccessorDraft command,
+        List<LockedActiveDataset> datasets
+    ) {
+        Set<String> expectedCodes = command.successor().evaluatorPlans().stream()
+            .map(DraftEvaluatorPlan::evaluatorCode)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        Set<String> actualCodes = datasets.stream()
+            .map(LockedActiveDataset::evaluatorCode)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        boolean published = datasets.stream().anyMatch(dataset ->
+            "PUBLISHED".equals(dataset.status())
+        );
+        if (published) {
+            return Mono.error(new PushQualityFailure(
+                CONFLICT,
+                "GOLDEN_SUCCESSOR_PUBLISHED_PREDECESSOR_IMMUTABLE"
+            ));
+        }
+        Set<String> cancellable = Set.of(
+            "DRAFT", "REGISTRY_FROZEN", "CORPUS_IMPORTED", "CORPUS_FROZEN",
+            "LABELING", "INSUFFICIENT_EVIDENCE", "READY_TO_PUBLISH", "BLOCKED"
+        );
+        boolean exact = datasets.size() == expectedCodes.size()
+            && actualCodes.equals(expectedCodes)
+            && datasets.stream().allMatch(dataset ->
+                command.predecessorProgramId().equals(dataset.programId())
+                    && cancellable.contains(dataset.status())
+            );
+        return exact ? Mono.empty() : Mono.error(new PushQualityFailure(
+            CONFLICT, "GOLDEN_SUCCESSOR_ACTIVE_DATASET_SET_MISMATCH"
+        ));
+    }
+
+    private Mono<Void> assertNoActiveAnnotationWaves(
+        CreateSuccessorDraft command
+    ) {
+        return database.sql("""
+                SELECT count(*)::INTEGER AS active_wave_count
+                  FROM push_quality_golden_dataset_waves wave
+                  JOIN push_quality_golden_datasets dataset
+                    ON dataset.id = wave.golden_dataset_id
+                   AND dataset.project_id = wave.project_id
+                 WHERE dataset.project_id = :projectId
+                   AND dataset.program_id = :programId
+                   AND wave.status IN ('DRAFT', 'LABELING', 'ADJUDICATING')
+                """)
+            .bind("projectId", command.successor().projectId())
+            .bind("programId", command.predecessorProgramId())
+            .map((row, ignored) -> number(row, "active_wave_count"))
+            .one()
+            .flatMap(count -> count == 0
+                ? Mono.empty()
+                : Mono.error(new PushQualityFailure(
+                    CONFLICT, "GOLDEN_SUCCESSOR_ACTIVE_ANNOTATION_EXISTS"
+                )));
+    }
+
+    private Mono<Void> retireDataset(
+        CreateSuccessorDraft command,
+        LockedActiveDataset dataset
+    ) {
+        CreateDraft successor = command.successor();
+        return database.sql("""
+                UPDATE push_quality_golden_datasets
+                   SET status = 'CANCELLED',
+                       aggregate_revision = aggregate_revision + 1,
+                       updated_by = :actorId,
+                       updated_at = :occurredAt
+                 WHERE id = :datasetId
+                   AND project_id = :projectId
+                   AND program_id = :programId
+                   AND status = :expectedStatus
+                   AND aggregate_revision = :expectedRevision
+                """)
+            .bind("actorId", successor.actorId())
+            .bind("occurredAt", at(successor.occurredAt()))
+            .bind("datasetId", dataset.id())
+            .bind("projectId", successor.projectId())
+            .bind("programId", command.predecessorProgramId())
+            .bind("expectedStatus", dataset.status())
+            .bind("expectedRevision", dataset.aggregateRevision())
+            .fetch().rowsUpdated()
+            .flatMap(updated -> exactCount(
+                updated, 1, "Golden predecessor dataset was not retired"
+            ))
+            .then(insertDatasetRetirementEvent(command, dataset));
+    }
+
+    private Mono<Void> insertDatasetRetirementEvent(
+        CreateSuccessorDraft command,
+        LockedActiveDataset dataset
+    ) {
+        CreateDraft successor = command.successor();
+        return database.sql("""
+                WITH snapshot(value) AS (
+                    SELECT jsonb_build_object(
+                        'schemaVersion',
+                            'push-quality-golden-dataset-event-v1',
+                        'eventType', 'GOLDEN_DATASET_REPLACED_BY_SUCCESSOR',
+                        'goldenDatasetId', :datasetId::TEXT,
+                        'evaluatorCode', :evaluatorCode,
+                        'previousStatus', :previousStatus,
+                        'successorProgramId', :successorProgramId::TEXT
+                    )
+                )
+                INSERT INTO push_quality_golden_dataset_events (
+                    id, golden_dataset_id, project_id, evaluator_code,
+                    aggregate_revision, event_type, from_status, to_status,
+                    event_snapshot, event_hash, actor_id,
+                    correlation_id, occurred_at
+                )
+                SELECT :eventId, :datasetId, :projectId, :evaluatorCode,
+                       :aggregateRevision,
+                       'GOLDEN_DATASET_REPLACED_BY_SUCCESSOR',
+                       :previousStatus, 'CANCELLED', snapshot.value,
+                       encode(digest(convert_to(
+                           snapshot.value::TEXT, 'UTF8'
+                       ), 'sha256'), 'hex'),
+                       :actorId, :correlationId, :occurredAt
+                  FROM snapshot
+                """)
+            .bind("eventId", UUID.randomUUID())
+            .bind("datasetId", dataset.id())
+            .bind("projectId", successor.projectId())
+            .bind("evaluatorCode", dataset.evaluatorCode())
+            .bind("aggregateRevision", dataset.aggregateRevision() + 1)
+            .bind("previousStatus", dataset.status())
+            .bind("successorProgramId", successor.id())
+            .bind("actorId", successor.actorId())
+            .bind("correlationId", successor.correlationId())
+            .bind("occurredAt", at(successor.occurredAt()))
+            .fetch().rowsUpdated()
+            .flatMap(inserted -> exactCount(
+                inserted, 1,
+                "Golden predecessor dataset retirement event was not recorded"
+            )).then();
+    }
+
+    private Mono<Void> retireProgram(CreateSuccessorDraft command) {
+        CreateDraft successor = command.successor();
+        return database.sql("""
+                UPDATE push_quality_golden_programs
+                   SET status = 'CANCELLED',
+                       aggregate_revision = aggregate_revision + 1,
+                       updated_by = :actorId,
+                       updated_at = :occurredAt
+                 WHERE id = :programId
+                   AND project_id = :projectId
+                   AND status = 'DRAFT'
+                   AND aggregate_revision = :expectedRevision
+                """)
+            .bind("actorId", successor.actorId())
+            .bind("occurredAt", at(successor.occurredAt()))
+            .bind("programId", command.predecessorProgramId())
+            .bind("projectId", successor.projectId())
+            .bind("expectedRevision", command.expectedPredecessorRevision())
+            .fetch().rowsUpdated()
+            .flatMap(updated -> exactCount(
+                updated, 1, "Golden predecessor program was not retired"
+            ))
+            .then(insertProgramRetirementEvent(command));
+    }
+
+    private Mono<Void> insertProgramRetirementEvent(
+        CreateSuccessorDraft command
+    ) {
+        CreateDraft successor = command.successor();
+        return database.sql("""
+                WITH snapshot(value) AS (
+                    SELECT jsonb_build_object(
+                        'schemaVersion',
+                            'push-quality-golden-program-event-v1',
+                        'eventType', 'PROGRAM_REPLACED_BY_SUCCESSOR',
+                        'predecessorProgramId', :programId::TEXT,
+                        'successorProgramId', :successorProgramId::TEXT,
+                        'activeCatalogDigest', :activeCatalogDigest
+                    )
+                )
+                INSERT INTO push_quality_golden_program_events (
+                    id, program_id, project_id, aggregate_revision,
+                    event_type, from_status, to_status,
+                    event_snapshot, event_hash, actor_id,
+                    correlation_id, occurred_at
+                )
+                SELECT :eventId, :programId, :projectId,
+                       :aggregateRevision,
+                       'PROGRAM_REPLACED_BY_SUCCESSOR', 'DRAFT', 'CANCELLED',
+                       snapshot.value,
+                       encode(digest(convert_to(
+                           snapshot.value::TEXT, 'UTF8'
+                       ), 'sha256'), 'hex'),
+                       :actorId, :correlationId, :occurredAt
+                  FROM snapshot
+                """)
+            .bind("eventId", UUID.randomUUID())
+            .bind("programId", command.predecessorProgramId())
+            .bind("successorProgramId", successor.id())
+            .bind("projectId", successor.projectId())
+            .bind("aggregateRevision",
+                command.expectedPredecessorRevision() + 1)
+            .bind("activeCatalogDigest", successor.activeCatalogDigest())
+            .bind("actorId", successor.actorId())
+            .bind("correlationId", successor.correlationId())
+            .bind("occurredAt", at(successor.occurredAt()))
+            .fetch().rowsUpdated()
+            .flatMap(inserted -> exactCount(
+                inserted, 1,
+                "Golden predecessor program retirement event was not recorded"
+            )).then();
     }
 
     @Override
@@ -523,26 +897,6 @@ public class PostgresPushGoldenProgramRepository
         ));
     }
 
-    @Override
-    public Mono<LabelingProgram> startLabeling(StartLabeling command) {
-        Objects.requireNonNull(command, "command");
-        return transactions.transactional(Mono.defer(() ->
-            lockLabelingCommand(command)
-                .then(findLabelingReceipt(command))
-                .map(Optional::of)
-                .defaultIfEmpty(Optional.empty())
-                .flatMap(receipt -> receipt.isPresent()
-                    ? replayLabeling(command, receipt.get())
-                    : startLabelingOnce(command))
-        ));
-    }
-
-    private record LabelingReceipt(
-        UUID resourceId,
-        String requestHash,
-        JsonNode response
-    ) {
-    }
 
     private record RegistryReceipt(
         UUID resourceId,
@@ -1437,606 +1791,6 @@ public class PostgresPushGoldenProgramRepository
         return Map.copyOf(response);
     }
 
-    private record LockedLabelingSnapshot(
-        String status,
-        long aggregateRevision,
-        int expectedEvaluatorCount,
-        int sourceItemCount,
-        int initialTarget,
-        int minimumRequiredTarget,
-        int maximumRequiredTarget,
-        boolean sourceManifestAvailable,
-        boolean sourceManifestHashAvailable,
-        String overlapStatus,
-        int exactOverlapCount,
-        int normalizedOverlapCount,
-        int pendingNearDuplicateCount,
-        String contaminationStatus,
-        boolean contaminationEvidenceAvailable,
-        int planCount,
-        int plannedUnboundPlanCount,
-        int existingBatchCount,
-        int eligibleSourceCount,
-        int pendingSourceCount,
-        int pendingOverlapCandidateCount,
-        int activeParticipantCount,
-        int activeParticipantRoleCount,
-        int invalidParticipantCount,
-        int curatorParticipantCount,
-        int curatorEvaluatorAuthorCount
-    ) {
-    }
-
-    private Mono<LabelingProgram> startLabelingOnce(StartLabeling command) {
-        return lockLabelingSnapshot(command)
-            .filter(snapshot -> validLabelingSnapshot(command, snapshot))
-            .flatMap(snapshot -> insertGoldenBatches(command)
-                .flatMap(inserted -> exactCount(
-                    inserted, snapshot.expectedEvaluatorCount(),
-                    "Golden annotation batch snapshot is incomplete"
-                ))
-                .then(insertGoldenUnits(command))
-                .flatMap(inserted -> exactCount(
-                    inserted,
-                    (long) snapshot.expectedEvaluatorCount()
-                        * snapshot.initialTarget(),
-                    "Golden annotation unit snapshot is incomplete"
-                ))
-                .then(updateGoldenPlans(command))
-                .flatMap(updated -> exactCount(
-                    updated, snapshot.expectedEvaluatorCount(),
-                    "Golden evaluator plan binding is incomplete"
-                ))
-                .then(insertLabelingEvent(command, snapshot))
-                .flatMap(inserted -> exactCount(
-                    inserted, 1, "Golden labeling event was not recorded"
-                ))
-                .then(updateGoldenProgram(command))
-                .flatMap(updated -> exactCount(
-                    updated, 1, "Golden program labeling transition conflicted"
-                ))
-                .then(findLabelingProgram(
-                    command.projectId(), command.programId()
-                ))
-                .flatMap(result -> insertLabelingReceipt(command, result)
-                    .thenReturn(result))
-            );
-    }
-
-    private Mono<LabelingProgram> replayLabeling(
-        StartLabeling command,
-        LabelingReceipt receipt
-    ) {
-        if (!receipt.resourceId().equals(command.programId())
-            || !receipt.requestHash().equals(command.requestFingerprint())) {
-            return Mono.error(new PushQualityFailure(
-                CONFLICT, "GOLDEN_LABELING_START_IDEMPOTENCY_KEY_REUSED"
-            ));
-        }
-        JsonNode value = receipt.response();
-        return Mono.just(new LabelingProgram(
-            UUID.fromString(value.path("id").asText()),
-            UUID.fromString(value.path("projectId").asText()),
-            value.path("status").asText(),
-            value.path("evaluatorPlanCount").asInt(),
-            value.path("annotationBatchCount").asInt(),
-            value.path("sourceItemCount").asInt(),
-            value.path("annotationUnitCount").asInt(),
-            value.path("aggregateRevision").asLong(),
-            Instant.parse(value.path("updatedAt").asText()),
-            true
-        ));
-    }
-
-    private Mono<Void> lockLabelingCommand(StartLabeling command) {
-        return database.sql("""
-                SELECT pg_advisory_xact_lock(hashtextextended(
-                    'push-quality-golden-labeling:' || :projectId::TEXT || ':'
-                    || :actorId || ':' || :idempotencyKeyHash,
-                    761
-                ))
-                """)
-            .bind("projectId", command.projectId())
-            .bind("actorId", command.actorId())
-            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
-            .fetch().rowsUpdated().then();
-    }
-
-    private Mono<LabelingReceipt> findLabelingReceipt(
-        StartLabeling command
-    ) {
-        return database.sql("""
-                SELECT resource_id, request_hash, response_json
-                  FROM push_evaluator_quality_command_receipts
-                 WHERE project_id = :projectId
-                   AND actor_id = :actorId
-                   AND command_type = 'GOLDEN_LABELING_START'
-                   AND idempotency_key_hash = :idempotencyKeyHash
-                """)
-            .bind("projectId", command.projectId())
-            .bind("actorId", command.actorId())
-            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
-            .map((row, ignored) -> new LabelingReceipt(
-                required(row, "resource_id", UUID.class),
-                required(row, "request_hash", String.class),
-                json.read(row.get("response_json"), "response_json")
-            )).one();
-    }
-
-    private Mono<LockedLabelingSnapshot> lockLabelingSnapshot(
-        StartLabeling command
-    ) {
-        return database.sql("""
-                SELECT program.status, program.aggregate_revision,
-                       program.expected_evaluator_count,
-                       COALESCE(program.source_item_count, 0)
-                           AS source_item_count,
-                       program.initial_target_per_evaluator,
-                       (SELECT min(plan.required_target)::INTEGER
-                          FROM push_quality_golden_evaluator_plans plan
-                         WHERE plan.program_id = program.id
-                           AND plan.project_id = program.project_id
-                       ) AS minimum_required_target,
-                       (SELECT max(plan.required_target)::INTEGER
-                          FROM push_quality_golden_evaluator_plans plan
-                         WHERE plan.program_id = program.id
-                           AND plan.project_id = program.project_id
-                       ) AS maximum_required_target,
-                       program.source_manifest IS NOT NULL
-                           AS source_manifest_available,
-                       program.source_manifest_hash IS NOT NULL
-                           AS source_manifest_hash_available,
-                       program.overlap_status, program.exact_overlap_count,
-                       program.normalized_overlap_count,
-                       program.pending_near_duplicate_count,
-                       program.contamination_status,
-                       program.contamination_evidence IS NOT NULL
-                           AS contamination_evidence_available,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_evaluator_plans plan
-                         WHERE plan.program_id = program.id
-                           AND plan.project_id = program.project_id
-                       ) AS plan_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_evaluator_plans plan
-                         WHERE plan.program_id = program.id
-                           AND plan.project_id = program.project_id
-                           AND plan.status = 'PLANNED'
-                           AND plan.annotation_batch_id IS NULL
-                           AND plan.policy_version_id IS NOT NULL
-                       ) AS planned_unbound_plan_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_annotation_batches batch
-                         WHERE batch.golden_program_id = program.id
-                           AND batch.project_id = program.project_id
-                       ) AS existing_batch_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_source_items source
-                         WHERE source.program_id = program.id
-                           AND source.project_id = program.project_id
-                           AND source.eligibility_status = 'ELIGIBLE'
-                       ) AS eligible_source_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_source_items source
-                         WHERE source.program_id = program.id
-                           AND source.project_id = program.project_id
-                           AND source.eligibility_status IN (
-                               'PENDING', 'NEAR_REVIEW'
-                           )
-                       ) AS pending_source_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_overlap_candidates candidate
-                         WHERE candidate.program_id = program.id
-                           AND candidate.project_id = program.project_id
-                           AND candidate.status = 'PENDING'
-                           AND candidate.decision IS NULL
-                       ) AS pending_overlap_candidate_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_program_participants participant
-                          JOIN project_memberships membership
-                            ON membership.id = participant.membership_id
-                           AND membership.project_id = participant.project_id
-                           AND membership.user_id = participant.participant_user_id
-                           AND membership.revoked_at IS NULL
-                         WHERE participant.program_id = program.id
-                           AND participant.project_id = program.project_id
-                           AND participant.revoked_at IS NULL
-                       ) AS active_participant_count,
-                       (SELECT count(DISTINCT participant.participant_role)::INTEGER
-                          FROM push_quality_golden_program_participants participant
-                          JOIN project_memberships membership
-                            ON membership.id = participant.membership_id
-                           AND membership.project_id = participant.project_id
-                           AND membership.user_id = participant.participant_user_id
-                           AND membership.revoked_at IS NULL
-                         WHERE participant.program_id = program.id
-                           AND participant.project_id = program.project_id
-                           AND participant.revoked_at IS NULL
-                       ) AS active_participant_role_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_golden_program_participants participant
-                     LEFT JOIN project_memberships membership
-                            ON membership.id = participant.membership_id
-                           AND membership.project_id = participant.project_id
-                           AND membership.user_id = participant.participant_user_id
-                           AND membership.revoked_at IS NULL
-                         WHERE participant.program_id = program.id
-                           AND participant.project_id = program.project_id
-                           AND participant.revoked_at IS NULL
-                           AND (
-                               membership.id IS NULL
-                               OR NOT push_quality_golden_role_allowed_v758(
-                                   participant.participant_user_id,
-                                   participant.participant_role
-                               )
-                           )
-                       ) AS invalid_participant_count
-                       ,(SELECT count(*)::INTEGER
-                          FROM push_quality_golden_program_participants participant
-                         WHERE participant.program_id = program.id
-                           AND participant.project_id = program.project_id
-                           AND participant.revoked_at IS NULL
-                           AND participant.participant_user_id = :actorUserId
-                       ) AS curator_participant_count
-                       ,(SELECT count(*)::INTEGER
-                          FROM push_quality_golden_evaluator_plans plan
-                          JOIN push_evaluator_template_versions version
-                            ON version.id = plan.evaluator_version_id
-                           AND version.evaluator_code = plan.evaluator_code
-                          JOIN iam_users curator
-                            ON curator.id = :actorUserId
-                         WHERE plan.program_id = program.id
-                           AND plan.project_id = program.project_id
-                           AND version.created_by IN (
-                               curator.id::TEXT, curator.username
-                           )
-                       ) AS curator_evaluator_author_count
-                  FROM push_quality_golden_programs program
-                 WHERE program.id = :programId
-                   AND program.project_id = :projectId
-                   FOR UPDATE OF program
-                """)
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .bind("actorUserId", command.actorUserId())
-            .map((row, ignored) -> new LockedLabelingSnapshot(
-                required(row, "status", String.class),
-                required(row, "aggregate_revision", Long.class),
-                number(row, "expected_evaluator_count"),
-                number(row, "source_item_count"),
-                number(row, "initial_target_per_evaluator"),
-                number(row, "minimum_required_target"),
-                number(row, "maximum_required_target"),
-                Boolean.TRUE.equals(row.get(
-                    "source_manifest_available", Boolean.class
-                )),
-                Boolean.TRUE.equals(row.get(
-                    "source_manifest_hash_available", Boolean.class
-                )),
-                required(row, "overlap_status", String.class),
-                number(row, "exact_overlap_count"),
-                number(row, "normalized_overlap_count"),
-                number(row, "pending_near_duplicate_count"),
-                required(row, "contamination_status", String.class),
-                Boolean.TRUE.equals(row.get(
-                    "contamination_evidence_available", Boolean.class
-                )),
-                number(row, "plan_count"),
-                number(row, "planned_unbound_plan_count"),
-                number(row, "existing_batch_count"),
-                number(row, "eligible_source_count"),
-                number(row, "pending_source_count"),
-                number(row, "pending_overlap_candidate_count"),
-                number(row, "active_participant_count"),
-                number(row, "active_participant_role_count"),
-                number(row, "invalid_participant_count"),
-                number(row, "curator_participant_count"),
-                number(row, "curator_evaluator_author_count")
-            )).one();
-    }
-
-    private static boolean validLabelingSnapshot(
-        StartLabeling command,
-        LockedLabelingSnapshot snapshot
-    ) {
-        return "CORPUS_FROZEN".equals(snapshot.status())
-            && snapshot.aggregateRevision() == command.expectedProgramRevision()
-            && snapshot.expectedEvaluatorCount() > 0
-            && snapshot.sourceItemCount() >= snapshot.initialTarget()
-            && snapshot.minimumRequiredTarget() == snapshot.initialTarget()
-            && snapshot.maximumRequiredTarget() == snapshot.initialTarget()
-            && snapshot.sourceManifestAvailable()
-            && snapshot.sourceManifestHashAvailable()
-            && "PASS".equals(snapshot.overlapStatus())
-            && snapshot.exactOverlapCount() == 0
-            && snapshot.normalizedOverlapCount() == 0
-            && snapshot.pendingNearDuplicateCount() == 0
-            && "CLEAN".equals(snapshot.contaminationStatus())
-            && snapshot.contaminationEvidenceAvailable()
-            && snapshot.planCount() == snapshot.expectedEvaluatorCount()
-            && snapshot.plannedUnboundPlanCount()
-                == snapshot.expectedEvaluatorCount()
-            && snapshot.existingBatchCount() == 0
-            && snapshot.eligibleSourceCount() == snapshot.sourceItemCount()
-            && snapshot.pendingSourceCount() == 0
-            && snapshot.pendingOverlapCandidateCount() == 0
-            && snapshot.activeParticipantCount() == 4
-            && snapshot.activeParticipantRoleCount() == 4
-            && snapshot.invalidParticipantCount() == 0
-            && snapshot.curatorParticipantCount() == 0
-            && snapshot.curatorEvaluatorAuthorCount() == 0;
-    }
-
-    private Mono<Long> insertGoldenBatches(StartLabeling command) {
-        return database.sql("""
-                INSERT INTO push_quality_annotation_batches (
-                    id, project_id, evaluator_code, policy_version_id,
-                    source_type, status, sampling_frame_snapshot,
-                    sampling_frame_hash, selected_sample_manifest,
-                    selected_sample_hash, sampling_design_digest,
-                    sampling_seed, target_size, selected_size,
-                    adjudicated_size, remaining_labels,
-                    retention_policy_version, raw_content_retention_until,
-                    retention_hold_active, aggregate_revision,
-                    created_by, created_at, updated_at,
-                    golden_program_id, golden_evaluator_plan_id
-                )
-                SELECT md5('push-quality-golden-labeling-batch-v1:'
-                           || plan.id::TEXT)::UUID,
-                       plan.project_id, plan.evaluator_code,
-                       plan.policy_version_id, 'GOLDEN_HELD_OUT', 'LABELING',
-                       program.source_manifest, program.source_manifest_hash,
-                       push_quality_golden_sample_snapshot_v761(
-                           program.id, program.project_id,
-                           plan.required_target
-                       ),
-                       push_quality_golden_sample_hash_v761(
-                           program.id, program.project_id,
-                           plan.required_target
-                       ),
-                       push_quality_golden_sampling_design_hash_v761(
-                           program.id, program.project_id, plan.id,
-                           plan.required_target
-                       ),
-                       NULL, plan.required_target,
-                       plan.required_target, 0,
-                       plan.required_target,
-                       'push-quality-golden-held-out-retention-v1',
-                       NULL, TRUE, 1, :actorId, :occurredAt, :occurredAt,
-                       program.id, plan.id
-                  FROM push_quality_golden_programs program
-                  JOIN push_quality_golden_evaluator_plans plan
-                    ON plan.program_id = program.id
-                   AND plan.project_id = program.project_id
-                 WHERE program.id = :programId
-                   AND program.project_id = :projectId
-                   AND program.status = 'CORPUS_FROZEN'
-                   AND plan.status = 'PLANNED'
-                   AND plan.annotation_batch_id IS NULL
-                """)
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", at(command.occurredAt()))
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .fetch().rowsUpdated();
-    }
-
-    private Mono<Long> insertGoldenUnits(StartLabeling command) {
-        return database.sql("""
-                WITH ranked_source AS MATERIALIZED (
-                    SELECT source.*,
-                           row_number() OVER (
-                               ORDER BY source.ordinal, source.id
-                           ) AS wave_ordinal
-                      FROM push_quality_golden_source_items source
-                     WHERE source.program_id = :programId
-                       AND source.project_id = :projectId
-                       AND source.eligibility_status = 'ELIGIBLE'
-                )
-                INSERT INTO push_quality_annotation_units (
-                    id, batch_id, project_id, evaluator_code,
-                    golden_program_id, golden_source_item_id,
-                    ordinal, frozen_input_hash, stratum,
-                    inclusion_probability, sampling_unit_id, cluster_id,
-                    sampling_stage, assignment_state, created_at
-                )
-                SELECT md5('push-quality-golden-labeling-unit-v1:'
-                           || plan.id::TEXT || ':' || source.id::TEXT)::UUID,
-                       md5('push-quality-golden-labeling-batch-v1:'
-                           || plan.id::TEXT)::UUID,
-                       plan.project_id, plan.evaluator_code,
-                       plan.program_id, source.id, source.ordinal,
-                       source.content_sha256, source.slice_codes ->> 0,
-                       1.0, source.id::TEXT, source.id::TEXT,
-                       1, 'AVAILABLE', :occurredAt
-                  FROM push_quality_golden_evaluator_plans plan
-                  JOIN ranked_source source
-                    ON source.program_id = plan.program_id
-                   AND source.project_id = plan.project_id
-                   AND source.wave_ordinal <= plan.required_target
-                 WHERE plan.program_id = :programId
-                   AND plan.project_id = :projectId
-                   AND plan.status = 'PLANNED'
-                """)
-            .bind("occurredAt", at(command.occurredAt()))
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .fetch().rowsUpdated();
-    }
-
-    private Mono<Long> updateGoldenPlans(StartLabeling command) {
-        return database.sql("""
-                UPDATE push_quality_golden_evaluator_plans plan
-                   SET status = 'LABELING',
-                       annotation_batch_id = md5(
-                           'push-quality-golden-labeling-batch-v1:'
-                           || plan.id::TEXT
-                       )::UUID,
-                       aggregate_revision = plan.aggregate_revision + 1,
-                       updated_by = :actorId, updated_at = :occurredAt
-                 WHERE plan.program_id = :programId
-                   AND plan.project_id = :projectId
-                   AND plan.status = 'PLANNED'
-                   AND plan.annotation_batch_id IS NULL
-                """)
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", at(command.occurredAt()))
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .fetch().rowsUpdated();
-    }
-
-    private Mono<Long> insertLabelingEvent(
-        StartLabeling command,
-        LockedLabelingSnapshot snapshot
-    ) {
-        return database.sql("""
-                WITH event_snapshot(value) AS (
-                    SELECT jsonb_build_object(
-                        'schemaVersion',
-                            'push-quality-golden-program-event-v1',
-                        'eventType', 'PROGRAM_LABELING_STARTED',
-                        'programId', :programId::TEXT,
-                        'projectId', :projectId::TEXT,
-                        'evaluatorPlanCount', :evaluatorPlanCount,
-                        'sourceItemCount', :sourceItemCount,
-                        'selectedWaveSize', :selectedWaveSize,
-                        'annotationUnitCount',
-                            :evaluatorPlanCount * :selectedWaveSize,
-                        'requestFingerprint', :requestFingerprint
-                        ,'curatorUserId', :actorUserId::TEXT
-                    )
-                )
-                INSERT INTO push_quality_golden_program_events (
-                    id, program_id, project_id, aggregate_revision,
-                    event_type, from_status, to_status,
-                    event_snapshot, event_hash, actor_id,
-                    correlation_id, occurred_at
-                )
-                SELECT :eventId, :programId, :projectId,
-                       :nextRevision, 'PROGRAM_LABELING_STARTED',
-                       'CORPUS_FROZEN', 'LABELING', event_snapshot.value,
-                       encode(digest(convert_to(
-                           event_snapshot.value::TEXT, 'UTF8'
-                       ), 'sha256'), 'hex'),
-                       :actorId, :correlationId, :occurredAt
-                  FROM event_snapshot
-                """)
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .bind("evaluatorPlanCount", snapshot.expectedEvaluatorCount())
-            .bind("sourceItemCount", snapshot.sourceItemCount())
-            .bind("selectedWaveSize", snapshot.initialTarget())
-            .bind("requestFingerprint", command.requestFingerprint())
-            .bind("actorUserId", command.actorUserId())
-            .bind("eventId", command.eventId())
-            .bind("nextRevision", snapshot.aggregateRevision() + 1)
-            .bind("actorId", command.actorId())
-            .bind("correlationId", command.correlationId())
-            .bind("occurredAt", at(command.occurredAt()))
-            .fetch().rowsUpdated();
-    }
-
-    private Mono<Long> updateGoldenProgram(StartLabeling command) {
-        return database.sql("""
-                UPDATE push_quality_golden_programs
-                   SET status = 'LABELING',
-                       aggregate_revision = aggregate_revision + 1,
-                       updated_by = :actorId, updated_at = :occurredAt
-                 WHERE id = :programId
-                   AND project_id = :projectId
-                   AND status = 'CORPUS_FROZEN'
-                   AND aggregate_revision = :expectedRevision
-                """)
-            .bind("actorId", command.actorId())
-            .bind("occurredAt", at(command.occurredAt()))
-            .bind("programId", command.programId())
-            .bind("projectId", command.projectId())
-            .bind("expectedRevision", command.expectedProgramRevision())
-            .fetch().rowsUpdated();
-    }
-
-    private Mono<LabelingProgram> findLabelingProgram(
-        UUID projectId,
-        UUID programId
-    ) {
-        return database.sql("""
-                SELECT program.id, program.project_id, program.status,
-                       program.expected_evaluator_count,
-                       program.source_item_count,
-                       program.aggregate_revision, program.updated_at,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_annotation_batches batch
-                         WHERE batch.golden_program_id = program.id
-                           AND batch.project_id = program.project_id
-                       ) AS annotation_batch_count,
-                       (SELECT count(*)::INTEGER
-                          FROM push_quality_annotation_units unit
-                          JOIN push_quality_annotation_batches batch
-                            ON batch.id = unit.batch_id
-                           AND batch.project_id = unit.project_id
-                           AND batch.evaluator_code = unit.evaluator_code
-                         WHERE batch.golden_program_id = program.id
-                           AND batch.project_id = program.project_id
-                       ) AS annotation_unit_count
-                  FROM push_quality_golden_programs program
-                 WHERE program.id = :programId
-                   AND program.project_id = :projectId
-                """)
-            .bind("programId", programId)
-            .bind("projectId", projectId)
-            .map((row, ignored) -> new LabelingProgram(
-                required(row, "id", UUID.class),
-                required(row, "project_id", UUID.class),
-                required(row, "status", String.class),
-                number(row, "expected_evaluator_count"),
-                number(row, "annotation_batch_count"),
-                number(row, "source_item_count"),
-                number(row, "annotation_unit_count"),
-                required(row, "aggregate_revision", Long.class),
-                instant(row, "updated_at"), false
-            )).one();
-    }
-
-    private Mono<Void> insertLabelingReceipt(
-        StartLabeling command,
-        LabelingProgram result
-    ) {
-        Map<String, Object> response = Map.of(
-            "id", result.id(),
-            "projectId", result.projectId(),
-            "status", result.status(),
-            "evaluatorPlanCount", result.evaluatorPlanCount(),
-            "annotationBatchCount", result.annotationBatchCount(),
-            "sourceItemCount", result.sourceItemCount(),
-            "annotationUnitCount", result.annotationUnitCount(),
-            "aggregateRevision", result.aggregateRevision(),
-            "updatedAt", result.updatedAt().toString(),
-            "idempotentReplay", false
-        );
-        return database.sql("""
-                INSERT INTO push_evaluator_quality_command_receipts (
-                    id, project_id, actor_id, command_type,
-                    idempotency_key_hash, request_hash, resource_id,
-                    response_json, correlation_id, created_at
-                ) VALUES (
-                    :id, :projectId, :actorId,
-                    'GOLDEN_LABELING_START', :idempotencyKeyHash,
-                    :requestHash, :resourceId, CAST(:responseJson AS JSONB),
-                    :correlationId, :createdAt
-                )
-                """)
-            .bind("id", UUID.randomUUID())
-            .bind("projectId", command.projectId())
-            .bind("actorId", command.actorId())
-            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
-            .bind("requestHash", command.requestFingerprint())
-            .bind("resourceId", result.id())
-            .bind("responseJson", json.write(response, "labelingReceipt"))
-            .bind("correlationId", command.correlationId())
-            .bind("createdAt", at(command.occurredAt()))
-            .fetch().rowsUpdated().then();
-    }
 
     private static Mono<Long> exactCount(
         long actual,
@@ -2079,8 +1833,7 @@ public class PostgresPushGoldenProgramRepository
                    AND current_version.runtime_configuration_json
                        ->> 'mechanism' = 'LLM'
                  ORDER BY definition.evaluator_code
-                   FOR KEY SHARE OF definition, current_version,
-                       production, policy
+                   FOR KEY SHARE OF definition, policy
                 """)
             .bind("projectId", command.projectId())
             .map((row, ignored) -> new LockedCandidate(
@@ -2091,9 +1844,8 @@ public class PostgresPushGoldenProgramRepository
                 required(row, "prompt_digest", String.class),
                 required(row, "policy_version_id", UUID.class)
             )).all().collectList();
-        return Mono.zip(catalog, participantReadiness(command.projectId()))
-            .flatMap(parts -> snapshotMatches(command, parts.getT1())
-                && participantPrerequisitesMatch(parts.getT2())
+        return catalog
+            .flatMap(candidates -> snapshotMatches(command, candidates)
                 ? Mono.empty()
                 : Mono.error(new PushQualityFailure(
                     CONFLICT, "GOLDEN_DRAFT_SNAPSHOT_DRIFT"
@@ -2130,30 +1882,54 @@ public class PostgresPushGoldenProgramRepository
         return true;
     }
 
-    private static boolean participantPrerequisitesMatch(
-        ParticipantReadiness value
-    ) {
-        return value.activeHumanMembers() >= 5
-            && value.annotators() >= 2
-            && value.adjudicators() >= 1
-            && value.qaLeads() >= 1
-            && value.goldenCurators() >= 1
-            && value.distinctWorkflowTeamAvailable()
-            && value.independentCuratorAvailable();
-    }
-
     private Mono<Void> lockCommand(CreateDraft command) {
         return database.sql("""
                 SELECT pg_advisory_xact_lock(hashtextextended(
-                    'push-quality-golden-draft:' || :projectId::TEXT || ':'
-                    || :actorId || ':' || :idempotencyKeyHash,
-                    758
-                ))
+                           'push-quality-golden-draft-project:'
+                           || :projectId::TEXT, 758
+                       )),
+                       pg_advisory_xact_lock(hashtextextended(
+                           'push-quality-golden-draft:'
+                           || :projectId::TEXT || ':' || :actorId || ':'
+                           || :idempotencyKeyHash, 758
+                       ))
                 """)
             .bind("projectId", command.projectId())
             .bind("actorId", command.actorId())
             .bind("idempotencyKeyHash", command.idempotencyKeyHash())
             .fetch().rowsUpdated().then();
+    }
+
+    private Mono<Void> assertNoActiveDatasetCollisions(CreateDraft command) {
+        List<String> evaluatorCodes = command.evaluatorPlans().stream()
+            .map(DraftEvaluatorPlan::evaluatorCode)
+            .sorted()
+            .toList();
+        return database.sql("""
+                WITH requested(evaluator_code) AS (
+                    SELECT jsonb_array_elements_text(
+                        CAST(:evaluatorCodes AS JSONB)
+                    )
+                )
+                SELECT count(*)::INTEGER AS collision_count
+                  FROM push_quality_golden_datasets dataset
+                  JOIN requested
+                    ON requested.evaluator_code = dataset.evaluator_code
+                 WHERE dataset.project_id = :projectId
+                   AND dataset.status NOT IN ('CANCELLED', 'SUPERSEDED')
+                """)
+            .bind("evaluatorCodes", json.write(
+                evaluatorCodes, "evaluatorCodes"
+            ))
+            .bind("projectId", command.projectId())
+            .map((row, ignored) -> number(row, "collision_count"))
+            .one()
+            .flatMap(count -> count == 0
+                ? Mono.empty()
+                : Mono.error(new PushQualityFailure(
+                    CONFLICT,
+                    "GOLDEN_ACTIVE_DATASET_REPLACEMENT_REQUIRED"
+                )));
     }
 
     private Mono<DraftProgram> findDraft(CreateDraft command) {
@@ -2198,7 +1974,14 @@ public class PostgresPushGoldenProgramRepository
                     CONFLICT, "GOLDEN_DRAFT_INSERT_CONFLICT"
                 )))
             .thenMany(Flux.fromIterable(command.evaluatorPlans())
-                .concatMap(plan -> insertPlan(command, plan)))
+                .concatMap(plan -> insertPlan(command, plan)
+                    .flatMap(inserted -> {
+                        if (inserted != 1L) {
+                            return Mono.just(inserted);
+                        }
+                        return insertIndependentDataset(command, plan)
+                            .thenReturn(inserted);
+                    })))
             .reduce(0L, Long::sum)
             .flatMap(inserted -> inserted == command.evaluatorPlans().size()
                 ? insertEvent(command)
@@ -2221,6 +2004,7 @@ public class PostgresPushGoldenProgramRepository
                     minimum_oracle_negative, minimum_slice_size,
                     minimum_agreement_alpha,
                     maximum_agreement_ci_half_width,
+                    workflow_model,
                     idempotency_key_hash, request_fingerprint,
                     aggregate_revision, created_by, created_at,
                     updated_by, updated_at
@@ -2232,6 +2016,7 @@ public class PostgresPushGoldenProgramRepository
                     :minimumOraclePositive, :minimumOracleNegative,
                     :minimumSliceSize, :minimumAgreementAlpha,
                     :maximumAgreementCiHalfWidth,
+                    :workflowModel,
                     :idempotencyKeyHash, :requestFingerprint,
                     1, :actorId, :occurredAt, :actorId, :occurredAt
                 )
@@ -2254,6 +2039,7 @@ public class PostgresPushGoldenProgramRepository
                 BigDecimal.valueOf(command.minimumAgreementAlpha()))
             .bind("maximumAgreementCiHalfWidth",
                 BigDecimal.valueOf(command.maximumAgreementCiHalfWidth()))
+            .bind("workflowModel", command.workflowModel())
             .bind("idempotencyKeyHash", command.idempotencyKeyHash())
             .bind("requestFingerprint", command.requestFingerprint())
             .bind("actorId", command.actorId())
@@ -2310,6 +2096,155 @@ public class PostgresPushGoldenProgramRepository
             .fetch().rowsUpdated();
     }
 
+    private Mono<Void> insertIndependentDataset(
+        CreateDraft command,
+        DraftEvaluatorPlan plan
+    ) {
+        UUID datasetId = UUID.randomUUID();
+        return database.sql("""
+                WITH contracts AS (
+                    SELECT jsonb_build_object(
+                               'schemaVersion',
+                                   'push-quality-golden-oracle-contract-v1',
+                               'evaluatorCode', :evaluatorCode,
+                               'anchorEvaluatorVersionId',
+                                   :evaluatorVersionId::TEXT,
+                               'anchorEvaluatorVersionNumber',
+                                   :evaluatorVersionNumber,
+                               'expectationCardinality', 1,
+                               'allowedLabels',
+                                   jsonb_build_array('PASS', 'FAIL')
+                           ) AS oracle_contract,
+                           jsonb_build_object(
+                               'schemaVersion',
+                                   'push-quality-golden-compatibility-policy-v1',
+                               'evaluatorCode', :evaluatorCode,
+                               'anchorEvaluatorVersionId',
+                                   :evaluatorVersionId::TEXT,
+                               'defaultVerdict', 'INCOMPATIBLE',
+                               'requiredEvidence', jsonb_build_array(
+                                   'ORACLE_SCHEMA_EQUAL',
+                                   'LABEL_SEMANTICS_EQUAL',
+                                   'QA_LEAD_APPROVED'
+                               )
+                           ) AS compatibility_policy
+                )
+                INSERT INTO push_quality_golden_datasets (
+                    id, program_id, evaluator_plan_id, project_id,
+                    evaluator_code, anchor_evaluator_version_id,
+                    anchor_evaluator_version_number,
+                    oracle_contract_schema_version,
+                    oracle_contract, oracle_contract_hash,
+                    compatibility_policy_schema_version,
+                    compatibility_policy, compatibility_policy_hash,
+                    status, required_target, maximum_target,
+                    aggregate_revision, request_fingerprint,
+                    idempotency_key_hash, created_by, created_at,
+                    updated_by, updated_at
+                )
+                SELECT :datasetId, :programId, :planId, :projectId,
+                       :evaluatorCode, :evaluatorVersionId,
+                       :evaluatorVersionNumber,
+                       'push-quality-golden-oracle-contract-v1',
+                       contracts.oracle_contract,
+                       encode(digest(convert_to(
+                           contracts.oracle_contract::TEXT, 'UTF8'
+                       ), 'sha256'), 'hex'),
+                       'push-quality-golden-compatibility-policy-v1',
+                       contracts.compatibility_policy,
+                       encode(digest(convert_to(
+                           contracts.compatibility_policy::TEXT, 'UTF8'
+                       ), 'sha256'), 'hex'),
+                       'DRAFT', :requiredTarget, :maximumTarget, 1,
+                       encode(digest(convert_to(
+                           :requestFingerprint || ':' || :evaluatorCode,
+                           'UTF8'
+                       ), 'sha256'), 'hex'),
+                       encode(digest(convert_to(
+                           :idempotencyKeyHash || ':' || :evaluatorCode,
+                           'UTF8'
+                       ), 'sha256'), 'hex'),
+                       :actorId, :occurredAt, :actorId, :occurredAt
+                  FROM contracts
+                """)
+            .bind("datasetId", datasetId)
+            .bind("programId", command.id())
+            .bind("planId", plan.id())
+            .bind("projectId", command.projectId())
+            .bind("evaluatorCode", plan.evaluatorCode())
+            .bind("evaluatorVersionId", plan.evaluatorVersionId())
+            .bind("evaluatorVersionNumber", plan.evaluatorVersionNumber())
+            .bind("requiredTarget", plan.requiredTarget())
+            .bind("maximumTarget", plan.maximumTarget())
+            .bind("requestFingerprint", command.requestFingerprint())
+            .bind("idempotencyKeyHash", command.idempotencyKeyHash())
+            .bind("actorId", command.actorId())
+            .bind("occurredAt", at(command.occurredAt()))
+            .fetch().rowsUpdated()
+            .flatMap(inserted -> exactCount(
+                inserted, 1,
+                "Independent Golden dataset was not created"
+            ))
+            .then(insertIndependentDatasetEvent(
+                command, plan, datasetId
+            ));
+    }
+
+    private Mono<Void> insertIndependentDatasetEvent(
+        CreateDraft command,
+        DraftEvaluatorPlan plan,
+        UUID datasetId
+    ) {
+        return database.sql("""
+                WITH snapshot(value) AS (
+                    SELECT jsonb_build_object(
+                        'schemaVersion',
+                            'push-quality-golden-dataset-event-v1',
+                        'eventType', 'GOLDEN_DATASET_DRAFT_CREATED',
+                        'goldenDatasetId', :datasetId::TEXT,
+                        'programId', :programId::TEXT,
+                        'projectId', :projectId::TEXT,
+                        'evaluatorCode', :evaluatorCode,
+                        'anchorEvaluatorVersionId',
+                            :evaluatorVersionId::TEXT,
+                        'requiredTarget', :requiredTarget,
+                        'maximumTarget', :maximumTarget
+                    )
+                )
+                INSERT INTO push_quality_golden_dataset_events (
+                    id, golden_dataset_id, project_id, evaluator_code,
+                    aggregate_revision, event_type, from_status, to_status,
+                    event_snapshot, event_hash, actor_id,
+                    correlation_id, occurred_at
+                )
+                SELECT :eventId, :datasetId, :projectId, :evaluatorCode,
+                       1, 'GOLDEN_DATASET_DRAFT_CREATED', NULL, 'DRAFT',
+                       snapshot.value,
+                       encode(digest(convert_to(
+                           snapshot.value::TEXT, 'UTF8'
+                       ), 'sha256'), 'hex'),
+                       :actorId, :correlationId, :occurredAt
+                  FROM snapshot
+                """)
+            .bind("eventId", UUID.randomUUID())
+            .bind("datasetId", datasetId)
+            .bind("programId", command.id())
+            .bind("projectId", command.projectId())
+            .bind("evaluatorCode", plan.evaluatorCode())
+            .bind("evaluatorVersionId", plan.evaluatorVersionId())
+            .bind("requiredTarget", plan.requiredTarget())
+            .bind("maximumTarget", plan.maximumTarget())
+            .bind("actorId", command.actorId())
+            .bind("correlationId", command.correlationId())
+            .bind("occurredAt", at(command.occurredAt()))
+            .fetch().rowsUpdated()
+            .flatMap(inserted -> exactCount(
+                inserted, 1,
+                "Independent Golden dataset event was not recorded"
+            ))
+            .then();
+    }
+
     private Mono<Long> insertEvent(CreateDraft command) {
         return database.sql("""
                 WITH snapshot(value) AS (
@@ -2323,6 +2258,7 @@ public class PostgresPushGoldenProgramRepository
                         'profileVersion', :profileVersion,
                         'executionPlanDigest', :executionPlanDigest,
                         'activeCatalogDigest', :activeCatalogDigest,
+                        'workflowModel', :workflowModel,
                         'evaluatorPlanCount', :evaluatorPlanCount,
                         'requestFingerprint', :requestFingerprint
                     )
@@ -2350,6 +2286,7 @@ public class PostgresPushGoldenProgramRepository
             .bind("executionPlanDigest",
                 command.profile().executionPlanDigest())
             .bind("activeCatalogDigest", command.activeCatalogDigest())
+            .bind("workflowModel", command.workflowModel())
             .bind("evaluatorPlanCount", command.evaluatorPlans().size())
             .bind("requestFingerprint", command.requestFingerprint())
             .bind("actorId", command.actorId())

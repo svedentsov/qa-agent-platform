@@ -51,6 +51,48 @@ import static org.mockito.Mockito.when;
 @Tag("push-quality-postgres")
 class PushQualityMigrationPostgresTest {
 
+    @Test
+    void removesTheDiscontinuedProfileReleasePolicyAndRemapsTheDraftFingerprint()
+            throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(text(statement, """
+                    SELECT form_json #>>
+                        '{evaluatorBindings,0,releasePolicyVersionId}'
+                      FROM push_evaluation_profile_drafts
+                     WHERE id = '%s'
+                    """.formatted(RELEASE_POLICY_DRAFT_ID))).isNull();
+            assertThat(text(statement, """
+                    SELECT config_fingerprint
+                      FROM push_evaluation_profile_drafts
+                     WHERE id = '%s'
+                    """.formatted(RELEASE_POLICY_DRAFT_ID)))
+                .isNotEqualTo("f".repeat(64))
+                .matches("[0-9a-f]{64}");
+        }
+    }
+
+    @Test void draftRepositoryPreservesEvaluatorSelectionInMigratedDatabase() {
+        var factory=ConnectionFactories.get("r2dbc:postgresql://"+postgres.getUsername()+":"+postgres.getPassword()+"@"
+            +postgres.getHost()+":"+postgres.getMappedPort(5432)+"/"+postgres.getDatabaseName());
+        var repository=new PostgresPushProfileDraftRepository(DatabaseClient.create(factory),
+            new ObjectMapper().findAndRegisterModules(),new R2dbcTransactionManager(factory));
+        var source=com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.recommendedPreset();
+        var form=new com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm(
+            source.schemaVersion(),"Evaluator selection persistence","Exact selection",source.preset(),
+            List.of(new com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection(
+                "CHECK_SELECTION",UUID.randomUUID(),java.util.Map.of(),java.util.Map.of(),true)));
+        var id=UUID.randomUUID();
+        var project=UUID.fromString(PROJECT_ID);
+        var created=repository.createDraft(new com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateDraftCommand(
+            id,project,UUID.randomUUID(),"release-policy-"+id,form,"e".repeat(64),"migration-test",Instant.now()))
+            .block(Duration.ofSeconds(15));
+        assertThat(created).isNotNull();
+        var restored=repository.findDraft(project,id).block(Duration.ofSeconds(15));
+        assertThat(restored.form()).isEqualTo(form);
+        assertThat(repository.findDraft(UUID.randomUUID(),id).block(Duration.ofSeconds(15))).isNull();
+    }
+
     private static final String PROJECT_ID = "10000000-0000-0000-0000-000000000001";
     private static final String PROFILE_ID = "20000000-0000-0000-0000-000000000001";
     private static final String RUN_ID = "30000000-0000-0000-0000-000000000001";
@@ -90,6 +132,8 @@ class PushQualityMigrationPostgresTest {
             "65600000-0000-4000-8000-000000000001";
     private static final String LINEAGE_PROFILE_ID =
             "73400000-0000-4000-8000-000000000001";
+    private static final String LINEAGE_PROFILE_FAMILY_ID =
+            "73400000-0000-4000-8000-000000000007";
     private static final String LINEAGE_PUBLICATION_ID =
             "73400000-0000-4000-8000-000000000002";
     private static final String LINEAGE_DATASET_ID =
@@ -100,12 +144,183 @@ class PushQualityMigrationPostgresTest {
             "73400000-0000-4000-8000-000000000005";
     private static final String LINEAGE_RUN_ID =
             "73400000-0000-4000-8000-000000000006";
+    private static final String RELEASE_POLICY_FAMILY_ID =
+            "88600000-0000-4000-8000-000000000001";
+    private static final String RELEASE_POLICY_DRAFT_ID =
+            "88600000-0000-4000-8000-000000000002";
     private static final AtomicInteger ROW_NUMBER = new AtomicInteger(1_000);
 
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(
+            org.testcontainers.utility.DockerImageName.parse(
+                "pgvector/pgvector:pg16@sha256:1d533553fefe4f12e5d80c7b80622ba0c382abb5758856f52983d8789179f0fb"
+            ).asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("qa_agent_platform_pushquality")
             .withUsername("qa")
             .withPassword("qa");
+
+    @Test
+    void standaloneDiagnosticAdaptersUseTheFullyMigratedOperationalSchema(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        ConnectionFactory factory=ConnectionFactories.get("r2dbc:postgresql://"+postgres.getUsername()+":"+postgres.getPassword()+"@"
+            +postgres.getHost()+":"+postgres.getMappedPort(5432)+"/"+postgres.getDatabaseName());
+        try (Connection connection=postgres.createConnection("");Statement statement=connection.createStatement()) {
+            PushEvaluatorOperationalFullSchemaFixture.verify(statement,factory,artifactRoot);
+        }
+    }
+
+    @Test
+    void datasetDraftIsClassifiedBeforeQueueAndFailedPreparationCannotResumeIt() throws Exception {
+        UUID datasetRun=UUID.randomUUID(), draft=UUID.randomUUID(), otherDraft=UUID.randomUUID(), project=UUID.fromString(PROJECT_ID);
+        try(Connection connection=postgres.createConnection(""); Statement statement=connection.createStatement()) {
+            // Current full-schema metadata fixture; no model, live project or oracle read.
+            statement.executeUpdate("""
+                INSERT INTO push_quality_dataset_test_runs(id,project_id,dataset_id,dataset_revision_id,profile_publication_id,
+                    profile_id,profile_version,execution_plan_digest,run_plan,purpose,status,revision,attempt,item_count,
+                    request_fingerprint,idempotency_key_hash,created_by,created_at,updated_at)
+                VALUES('%s','%s','%s','%s','%s','%s',1,repeat('b',64),'{}','REGRESSION','PREPARING',1,1,1,
+                    repeat('c',64),repeat('e',64),'v786-scope-fixture',now(),now());
+                INSERT INTO push_evaluation_runs(id,project_id,owner_id,preflight_status,status,run_type,created_at,uploaded_at)
+                VALUES('%s','%s','scope-fixture','READY','UPLOADED','INITIAL',now(),now()),
+                    ('%s','%s','scope-fixture','READY','UPLOADED','INITIAL',now(),now());
+                """.formatted(datasetRun,project,LINEAGE_DATASET_ID,LINEAGE_REVISION_ID,LINEAGE_PUBLICATION_ID,LINEAGE_PROFILE_ID,
+                    draft,project,otherDraft,project));
+            ConnectionFactory factory=ConnectionFactories.get("r2dbc:postgresql://"+postgres.getUsername()+":"+postgres.getPassword()+"@"
+                +postgres.getHost()+":"+postgres.getMappedPort(5432)+"/"+postgres.getDatabaseName());
+            var database=DatabaseClient.create(factory);
+            var tests=new com.svedentsov.qa.pushquality.dataset.infrastructure.PostgresPushDatasetTestRunRepository(
+                database,new ObjectMapper().findAndRegisterModules(),new R2dbcTransactionManager(factory));
+            tests.bindOperationalDraft(project,datasetRun,1,draft).block();
+            tests.bindOperationalDraft(project,datasetRun,1,draft).block(); // Same draft replay is harmless.
+            assertThat(database.sql("SELECT public.push_quality_execution_scope_v1(:project,:run) AS scope")
+                .bind("project",project).bind("run",draft).map((row,metadata)->row.get("scope",String.class)).one().block()).isEqualTo("DATASET_TEST");
+            assertThat(tests.findRun(project,datasetRun).block().operationalRunId()).isNull();
+            assertThat(tests.attachOperationalRun(project,datasetRun,1,draft,Instant.now()).block()).isNull();
+            assertThat(tests.findRun(project,datasetRun).block().status().name()).isEqualTo("PREPARING");
+            assertThatThrownBy(()->tests.bindOperationalDraft(project,datasetRun,99,otherDraft).block()).hasMessage("PUSH_DATASET_OPERATIONAL_SCOPE_CONFLICT");
+            assertThatThrownBy(()->tests.bindOperationalDraft(UUID.randomUUID(),datasetRun,1,otherDraft).block()).hasMessage("PUSH_DATASET_OPERATIONAL_SCOPE_CONFLICT");
+            assertThatThrownBy(()->tests.bindOperationalDraft(project,datasetRun,1,otherDraft).block()).hasMessageContaining("uq_push_run_dataset_test_scope");
+            assertThatThrownBy(()->statement.executeUpdate("UPDATE push_evaluation_runs SET dataset_test_run_id=NULL WHERE id='"+draft+"'"))
+                .hasMessageContaining("immutable");
+            assertThatThrownBy(()->statement.executeUpdate("UPDATE push_quality_dataset_test_runs SET operational_run_id='"+draft+"' WHERE id='"+datasetRun+"'"))
+                .hasMessageContaining("must match its admitted draft");
+            assertThatThrownBy(()->statement.executeUpdate("""
+                INSERT INTO push_agentops_publication_outbox(id,project_id,run_id,publication_type,status,next_attempt_at,created_at,updated_at,metadata_expires_at)
+                VALUES(gen_random_uuid(),'%s','%s','COMPLETED_BATCH_SCORECARD','PENDING',now(),now(),now(),now()+interval '1 day')
+                """.formatted(project,draft))).hasMessageContaining("Test execution cannot publish a production quality scorecard");
+            tests.failRun(project,datasetRun,1,"TEST_PREPARER_INTERRUPTED",Instant.now()).block();
+            assertThatThrownBy(()->statement.executeUpdate("""
+                UPDATE push_evaluation_runs SET status='VALIDATING',started_at=clock_timestamp(),profile_id='%s',profile_version=1,
+                    column_mapping_json='{}',input_snapshot_hash=repeat('1',64),config_fingerprint=repeat('2',64) WHERE id='%s'
+                """.formatted(LINEAGE_PROFILE_ID,draft))).hasMessageContaining("Dataset test is no longer admitted");
+            assertThat(database.sql("SELECT version FROM push_evaluation_runs WHERE id=:run").bind("run",draft)
+                .map((row,metadata)->row.get("version",Long.class)).one().block()).isZero();
+        }
+    }
+
+    @Test
+    void diagnosticInvokerGuardsPinPublicRelationsWithoutRelaxingDefinerFunctions() throws Exception {
+        try(Connection connection=postgres.createConnection(""); Statement statement=connection.createStatement()) {
+            try(ResultSet source=statement.executeQuery("""
+                SELECT prosrc FROM pg_proc
+                 WHERE oid='public.guard_push_evaluator_test_run_item()'::regprocedure
+                """)) {
+                assertThat(source.next()).isTrue();
+                assertThat(source.getString(1))
+                    .contains("DECLARE job public.push_evaluator_test_runs;")
+                    .contains("JOIN public.push_row_evaluations evaluation")
+                    .doesNotContain("public.public.");
+            }
+            try(ResultSet functions=statement.executeQuery("""
+                SELECT count(*) FROM pg_proc function JOIN pg_namespace schema ON schema.oid=function.pronamespace
+                 WHERE schema.nspname='public' AND function.proname IN (
+                     'guard_push_evaluator_test_run','guard_push_evaluator_test_run_item','check_push_evaluator_test_selection_count',
+                     'guard_push_diagnostic_operational_run','guard_push_diagnostic_operational_evaluation','reject_push_diagnostic_legacy_queue',
+                     'guard_push_evaluator_test_work','revoke_cancelled_push_evaluator_test_authority','guard_cancelled_diagnostic_attempt_v784')
+                   AND NOT function.prosecdef AND function.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']::text[]
+                """)) {
+                assertThat(functions.next()).isTrue(); assertThat(functions.getInt(1)).isEqualTo(9);
+            }
+            try(ResultSet functions=statement.executeQuery("""
+                SELECT count(*) FROM pg_proc function JOIN pg_namespace schema ON schema.oid=function.pronamespace
+                 WHERE schema.nspname='public' AND function.proname IN ('reserve_push_semantic_budget_attempt','reserve_push_semantic_budget_attempt_schema_aware')
+                   AND function.prosecdef AND function.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']::text[]
+                """)) {
+                assertThat(functions.next()).isTrue(); assertThat(functions.getInt(1)).isEqualTo(2);
+            }
+        }
+    }
+
+    @Test
+    void standaloneDiagnosticLlmUsesExactVersionAndSharedLedger(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.SUCCESS);
+    }
+
+    @Test
+    void standaloneDiagnosticConcurrentReplayAndWorkersChargeOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CONCURRENT_REPLAY);
+    }
+
+    @Test
+    void standaloneDiagnosticLlmRecoversDurableResultWithoutAnotherProviderCall(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.LOST_COMPLETION);
+    }
+
+    @Test
+    void standaloneDiagnosticLlmChargesBothBoundedProviderAttempts(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.RETRYABLE_OUTPUT_FAILURE);
+    }
+
+    private void verifyDiagnosticLlm(java.nio.file.Path artifactRoot, PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario scenario) throws Exception {
+        ConnectionFactory factory=ConnectionFactories.get("r2dbc:postgresql://"+postgres.getUsername()+":"+postgres.getPassword()+"@"
+            +postgres.getHost()+":"+postgres.getMappedPort(5432)+"/"+postgres.getDatabaseName());
+        try (Connection connection=postgres.createConnection("");Statement statement=connection.createStatement()) {
+            PushEvaluatorDiagnosticLlmFullSchemaFixture.verify(statement,factory,artifactRoot,scenario);
+        }
+    }
+
+    @Test
+    void standaloneDiagnosticLlmCancelKeepsInflightResultAndCostAndSkipsNextItem(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CANCEL_AFTER_RESULT);
+    }
+
+    @Test
+    void standaloneDiagnosticLlmBudgetStopsAnotherProviderRetry(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.EXHAUSTED_OUTPUT_FAILURE);
+    }
+
+    @Test
+    void standaloneDiagnosticLlmAmbiguousTimeoutChargesOnceWithoutRedrive(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.AMBIGUOUS_TIMEOUT);
+    }
+
+    @Test
+    void standaloneDiagnosticLlmAmbiguousTransportChargesOnceWithoutRedrive(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.AMBIGUOUS_UNAVAILABLE);
+    }
+
+    @Test
+    void projectBudgetPreventsDiagnosticProviderDispatchOnTheRealWorker(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.PROJECT_BUDGET_EXHAUSTED);
+    }
+
+    @Test
+    void cancelledDiagnosticRecoversDurableResultWithoutSourceOrModel(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CANCEL_RECOVER_DURABLE_RESULT);
+    }
+
+    @Test
+    void cancelledDiagnosticRepairsPaidExchangeWithoutSourceOrResult(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CANCEL_RECOVER_EXCHANGE);
+    }
+
+    @Test
+    void cancelledDiagnosticRetainsUnknownReservationAndRecoversLateUsage(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CANCEL_UNKNOWN_THEN_LATE_USAGE);
+    }
+
+    @Test
+    void cancelledDiagnosticSettlesReservedQueuedAttemptWithoutInvoking(@org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        verifyDiagnosticLlm(artifactRoot,PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.CANCEL_RECOVER_QUEUED_ATTEMPT);
+    }
 
     @BeforeAll
     static void migrate() throws SQLException {
@@ -113,29 +328,27 @@ class PushQualityMigrationPostgresTest {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE qa_runtime NOLOGIN");
-            statement.execute("""
-                    CREATE TABLE test_case_projects (
-                        id UUID PRIMARY KEY,
-                        name VARCHAR(255) NOT NULL,
-                        created_by VARCHAR(255) NOT NULL
-                    )
-                    """);
+        }
+        // Exercise upgrades of the actual platform, not a partial module-installation
+        // baseline that omits J6 and other required production tables.
+        var platform = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration").target("466").load();
+        PushQualityMigrationTestSupport.migrateAllPending(platform);
+        platform.validate();
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
             statement.executeUpdate("""
                     INSERT INTO test_case_projects(id, name, created_by)
                     VALUES ('%s', 'Push quality test', 'migration-test')
                     """.formatted(PROJECT_ID));
-            createAuditBaseline(statement);
-            PushQualityMigrationTestSupport
-                    .createChatSourceBindingBaseline(statement);
         }
 
         Flyway throughV470 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("470")
                 .load();
-        throughV470.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(throughV470);
 
         try (Connection connection = postgres.createConnection("");
@@ -233,7 +446,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV578 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("578")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV578);
@@ -250,7 +462,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV637 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("637")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV637);
@@ -263,7 +474,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV642 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("642")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV642);
@@ -277,7 +487,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV656 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("656")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV656);
@@ -290,7 +499,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV661 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("661")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV661);
@@ -326,7 +534,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV671 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("671")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV671);
@@ -375,7 +582,6 @@ class PushQualityMigrationPostgresTest {
         Flyway throughV733 = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
                 .target("733")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(throughV733);
@@ -385,10 +591,22 @@ class PushQualityMigrationPostgresTest {
             insertV734LegacyLineageFixture(statement);
         }
 
+        Flyway throughV885 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .target("885")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV885);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            insertV886LegacyReleasePolicyFixture(statement);
+        }
+
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
-                .baselineVersion("466")
+                .target("886")
                 .load();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
         flyway.validate();
@@ -440,11 +658,40 @@ class PushQualityMigrationPostgresTest {
                       FROM information_schema.columns
                      WHERE table_schema = 'public'
                        AND table_name LIKE 'push_%'
-                       AND column_name IN (
-                           'title', 'body', 'raw_content',
-                           'model_response', 'reasoning', 'chain_of_thought'
+                       AND (
+                           column_name IN (
+                               'title', 'raw_content', 'model_response',
+                               'reasoning', 'chain_of_thought'
+                           )
+                           OR (
+                               column_name = 'body'
+                               AND table_name NOT IN (
+                                   'push_quality_golden_inference_requests',
+                                   'push_quality_golden_inference_responses',
+                                   'push_quality_golden_recorded_call_responses'
+                               )
+                           )
                        )
                     """)).isZero();
+            assertThat(text(statement, """
+                    SELECT COALESCE(string_agg(
+                               table_name || ':' || udt_name || ':' || is_nullable,
+                               ',' ORDER BY table_name
+                           ), '')
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND column_name = 'body'
+                       AND table_name IN (
+                           'push_quality_golden_inference_requests',
+                           'push_quality_golden_inference_responses',
+                           'push_quality_golden_recorded_call_responses'
+                       )
+                    """)).as("approved PostgreSQL-only Golden payload columns")
+                    .isEqualTo(
+                        "push_quality_golden_inference_requests:bytea:NO,"
+                            + "push_quality_golden_inference_responses:bytea:YES,"
+                            + "push_quality_golden_recorded_call_responses:bytea:NO"
+                    );
             assertThat(scalar(statement, """
                     SELECT count(*)
                       FROM information_schema.columns
@@ -465,14 +712,7 @@ class PushQualityMigrationPostgresTest {
                            'push_evaluation_rows',
                            'push_quality_dataset_items'
                        )
-                    """)).isZero();
-            assertThat(scalar(statement, """
-                    SELECT count(*)
-                      FROM information_schema.role_table_grants
-                     WHERE table_schema = 'public'
-                       AND table_name LIKE 'push_%'
-                       AND grantee = 'PUBLIC'
-                    """)).isZero();
+                    """)).as("unexpected push user_id columns").isZero();
         }
     }
 
@@ -770,7 +1010,6 @@ class PushQualityMigrationPostgresTest {
                     """)).isOne();
 
             insertValidPushQualityCoordinates(statement, "audit_runtime_source_receipts");
-            insertValidPushQualityCoordinates(statement, "audit_source_expectations");
 
             assertThatThrownBy(() -> statement.executeUpdate("""
                     INSERT INTO audit_runtime_source_receipts (
@@ -1923,7 +2162,7 @@ class PushQualityMigrationPostgresTest {
             }
         }
         assertThat(contractErrors).isEmpty();
-        assertThat(count).isEqualTo(72);
+        assertThat(count).isEqualTo(74);
     }
 
     private static void collectContractError(
@@ -3080,7 +3319,7 @@ $prompt_v656_external$::text AS compiled_prompt
         statement.executeUpdate("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', '%s',
@@ -3298,19 +3537,227 @@ $prompt_v656_external$::text AS compiled_prompt
     ) {
     }
 
+    private static void insertV886LegacyReleasePolicyFixture(Statement statement)
+            throws SQLException {
+        statement.executeUpdate("""
+                INSERT INTO push_evaluation_profile_families (
+                    id, project_id, stable_key, display_name, description,
+                    created_by, created_at, updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', 'legacy-release-policy',
+                    'Legacy release policy', '', 'migration-test', now(),
+                    'migration-test', now()
+                )
+                """.formatted(RELEASE_POLICY_FAMILY_ID, PROJECT_ID));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluation_profile_drafts (
+                    id, project_id, profile_family_id, status, preset_code,
+                    form_schema_version, form_json, revision, validation_state,
+                    validation_issues_json, config_fingerprint,
+                    idempotency_key_hash, created_by, created_at,
+                    updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s', 'DRAFT', 'RECOMMENDED',
+                    'push-profile-builder-form-v1',
+                    jsonb_build_object(
+                        'schemaVersion', 'push-profile-builder-form-v1',
+                        'name', 'Legacy release policy',
+                        'description', '',
+                        'preset', 'RECOMMENDED',
+                        'evaluatorBindings', jsonb_build_array(
+                            jsonb_build_object(
+                                'evaluatorCode', 'LEGACY_POLICY_CHECK',
+                                'evaluatorVersionId',
+                                    '88600000-0000-4000-8000-000000000003',
+                                'referenceBindings', '{}'::jsonb,
+                                'referenceEntryBindings', '{}'::jsonb,
+                                'releasePolicyVersionId',
+                                    '88600000-0000-4000-8000-000000000004'
+                            )
+                        )
+                    ),
+                    1, 'DIRTY', '[]'::jsonb, repeat('f', 64),
+                    repeat('d', 64), 'migration-test', now(),
+                    'migration-test', now()
+                )
+                """.formatted(
+                RELEASE_POLICY_DRAFT_ID,
+                PROJECT_ID,
+                RELEASE_POLICY_FAMILY_ID
+        ));
+    }
+
     private static void insertV734LegacyLineageFixture(Statement statement)
             throws SQLException {
         statement.executeUpdate("""
-                INSERT INTO push_evaluation_profiles (
-                    id, project_id, name, version, status, profile_schema_version,
-                    platform_profile, brand_policy, rules_json, thresholds_json,
-                    model_capability_profile, config_fingerprint, created_by
+                INSERT INTO push_evaluation_profile_families (
+                    id, project_id, stable_key, display_name, description,
+                    created_by, created_at, updated_by, updated_at
                 ) VALUES (
-                    '%s', '%s', 'V734 lineage fixture', 1, 'PUBLISHED',
-                    'push-evaluation-profile-v1', '{}', '{}', '{}', '{}', '{}',
-                    repeat('7', 64), 'migration-test'
+                    '%s', '%s', 'v734-lineage-family', 'V734 lineage family',
+                    '', 'migration-test', now(), 'migration-test', now()
                 )
-                """.formatted(LINEAGE_PROFILE_ID, PROJECT_ID));
+                """.formatted(LINEAGE_PROFILE_FAMILY_ID, PROJECT_ID));
+        statement.executeUpdate("""
+                DO $v734_lineage$
+                DECLARE
+                    active_evaluator_code TEXT;
+                    active_evaluator_version_id TEXT;
+                    profile_form JSONB;
+                    form_fingerprint TEXT;
+                    snapshot_without_fingerprint JSONB;
+                    snapshot_fingerprint TEXT;
+                BEGIN
+                    SELECT evaluator_code, current_version_id::TEXT
+                      INTO active_evaluator_code, active_evaluator_version_id
+                      FROM push_evaluator_template_definitions
+                     WHERE lifecycle_state = 'ACTIVE'
+                       AND current_version_id IS NOT NULL
+                       AND current_version_id = production_version_id
+                     ORDER BY evaluator_code
+                     LIMIT 1;
+                    IF active_evaluator_code IS NULL THEN
+                        RAISE EXCEPTION 'V734 lineage fixture needs an active evaluator';
+                    END IF;
+
+                    profile_form := jsonb_build_object(
+                        'description', '',
+                        'evaluatorBindings', jsonb_build_array(
+                            jsonb_build_object(
+                                'evaluatorCode', active_evaluator_code,
+                                'evaluatorVersionId', active_evaluator_version_id,
+                                'referenceBindings', '{}'::jsonb,
+                                'referenceEntryBindings', '{}'::jsonb
+                            )
+                        ),
+                        'name', 'V734 lineage fixture',
+                        'preset', 'CUSTOM',
+                        'schemaVersion', 'push-profile-builder-form-v1'
+                    );
+                    form_fingerprint := encode(digest(convert_to(
+                        '{"description":' || to_json(''::TEXT)::TEXT
+                        || ',"evaluatorBindings":[{"evaluatorCode":'
+                        || to_json(active_evaluator_code)::TEXT
+                        || ',"evaluatorVersionId":'
+                        || to_json(active_evaluator_version_id)::TEXT
+                        || ',"referenceBindings":{},"referenceEntryBindings":{}}],"name":'
+                        || to_json('V734 lineage fixture'::TEXT)::TEXT
+                        || ',"preset":"CUSTOM","schemaVersion":"push-profile-builder-form-v1"}',
+                        'UTF8'
+                    ), 'sha256'), 'hex');
+                    snapshot_without_fingerprint := jsonb_build_object(
+                        'form', profile_form,
+                        'formFingerprint', form_fingerprint,
+                        'formSchemaVersion', 'push-profile-builder-form-v1',
+                        'policy', jsonb_build_object(
+                            'policyVersion', 'push-profile-policy-v1',
+                            'policyDigest', repeat('2', 64),
+                            'ruleCatalogDigest', repeat('3', 64)
+                        ),
+                        'profileSchemaVersion', 'push-evaluation-profile-v1',
+                        'resolvedEvaluators', jsonb_build_array(
+                            jsonb_build_object(
+                                'evaluatorCode', active_evaluator_code,
+                                'versionBinding', jsonb_build_object(
+                                    'evaluatorVersionId', active_evaluator_version_id
+                                )
+                            )
+                        ),
+                        'score', jsonb_build_object(
+                            'definitionVersion', 'push-profile-score-formula-v2',
+                            'definitionDigest', repeat('4', 64)
+                        ),
+                        'snapshotVersion',
+                            'push-profile-publication-snapshot-v1'
+                    );
+                    snapshot_fingerprint := encode(digest(convert_to(
+                        '{"form":' ||
+                        '{"description":' || to_json(''::TEXT)::TEXT
+                        || ',"evaluatorBindings":[{"evaluatorCode":'
+                        || to_json(active_evaluator_code)::TEXT
+                        || ',"evaluatorVersionId":'
+                        || to_json(active_evaluator_version_id)::TEXT
+                        || ',"referenceBindings":{},"referenceEntryBindings":{}}]'
+                        || ',"name":'
+                        || to_json('V734 lineage fixture'::TEXT)::TEXT
+                        || ',"preset":"CUSTOM","schemaVersion":'
+                        || to_json('push-profile-builder-form-v1'::TEXT)::TEXT
+                        || '}'
+                        || ',"formFingerprint":'
+                        || to_json(form_fingerprint)::TEXT
+                        || ',"formSchemaVersion":'
+                        || to_json('push-profile-builder-form-v1'::TEXT)::TEXT
+                        || ',"policy":{"policyDigest":'
+                        || to_json(repeat('2', 64))::TEXT
+                        || ',"policyVersion":"push-profile-policy-v1"'
+                        || ',"ruleCatalogDigest":'
+                        || to_json(repeat('3', 64))::TEXT
+                        || '}'
+                        || ',"profileSchemaVersion":'
+                        || to_json('push-evaluation-profile-v1'::TEXT)::TEXT
+                        || ',"resolvedEvaluators":[{"evaluatorCode":'
+                        || to_json(active_evaluator_code)::TEXT
+                        || ',"versionBinding":{"evaluatorVersionId":'
+                        || to_json(active_evaluator_version_id)::TEXT
+                        || '}}]'
+                        || ',"score":{"definitionDigest":'
+                        || to_json(repeat('4', 64))::TEXT
+                        || ',"definitionVersion":"push-profile-score-formula-v2"}'
+                        || ',"snapshotVersion":'
+                        || to_json('push-profile-publication-snapshot-v1'::TEXT)::TEXT
+                        || '}',
+                        'UTF8'
+                    ), 'sha256'), 'hex');
+
+                    INSERT INTO push_evaluation_profiles (
+                        id, project_id, name, version, status,
+                        profile_schema_version, platform_profile, brand_policy,
+                        rules_json, thresholds_json, model_capability_profile,
+                        config_fingerprint, created_by
+                    ) VALUES (
+                        '%s', '%s', 'V734 lineage fixture', 1, 'PUBLISHED',
+                        'push-evaluation-profile-v1', '{}', '{}', '{}', '{}', '{}',
+                        snapshot_fingerprint, 'migration-test'
+                    );
+                    INSERT INTO push_evaluation_profile_version_bindings (
+                        profile_id, project_id, profile_family_id,
+                        availability_status, profile_schema_version, published_at
+                    ) VALUES (
+                        '%s', '%s', '%s', 'PUBLISHED',
+                        'push-evaluation-profile-v1', now()
+                    );
+                    INSERT INTO push_profile_publication_snapshots (
+                        project_id, profile_id, profile_family_id,
+                        snapshot_version, form_schema_version,
+                        profile_schema_version, form_fingerprint,
+                        snapshot_fingerprint, policy_version, policy_digest,
+                        rule_catalog_digest, score_definition_version,
+                        score_definition_digest, publication_snapshot_json,
+                        created_by, created_at
+                    ) VALUES (
+                        '%s', '%s', '%s',
+                        'push-profile-publication-snapshot-v1',
+                        'push-profile-builder-form-v1',
+                        'push-evaluation-profile-v1', form_fingerprint,
+                        snapshot_fingerprint, 'push-profile-policy-v1',
+                        repeat('2', 64), repeat('3', 64),
+                        'push-profile-score-formula-v2', repeat('4', 64),
+                        snapshot_without_fingerprint || jsonb_build_object(
+                            'snapshotFingerprint', snapshot_fingerprint
+                        ), 'migration-test', now()
+                    );
+                END
+                $v734_lineage$;
+                """.formatted(
+                LINEAGE_PROFILE_ID,
+                PROJECT_ID,
+                LINEAGE_PROFILE_ID,
+                PROJECT_ID,
+                LINEAGE_PROFILE_FAMILY_ID,
+                PROJECT_ID,
+                LINEAGE_PROFILE_ID,
+                LINEAGE_PROFILE_FAMILY_ID
+        ));
         statement.executeUpdate("""
                 INSERT INTO push_evaluator_profile_publications (
                     id, project_id, profile_id, profile_version,

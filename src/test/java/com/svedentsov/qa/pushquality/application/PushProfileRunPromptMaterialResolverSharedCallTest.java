@@ -51,18 +51,26 @@ class PushProfileRunPromptMaterialResolverSharedCallTest {
             PushEvaluatorPromptLineageCompiler.class
         );
         when(access.projectId()).thenReturn(projectId);
+        when(publication.projectId()).thenReturn(projectId);
         when(access.runId()).thenReturn(runId);
         when(access.taskType()).thenReturn(
             SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
         );
         when(access.configFingerprint()).thenReturn("4".repeat(64));
         when(batch.taskInput()).thenReturn(input);
-        when(runs.find(
+        PushRunPromptSource source = new PushRunPromptSource(
+            projectId,
+            runId,
+            "4".repeat(64),
+            publication,
+            null
+        );
+        when(runs.findSource(
             projectId,
             runId,
             SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
             "4".repeat(64)
-        )).thenReturn(Mono.just(publication));
+        )).thenReturn(Mono.just(source));
         when(compiler.resolveEvaluatorSet(projectId, publication, input))
             .thenReturn(Mono.error(new IllegalStateException(
                 "Shared evaluator prompt identity changed"

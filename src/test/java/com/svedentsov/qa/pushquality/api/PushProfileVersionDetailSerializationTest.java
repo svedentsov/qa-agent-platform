@@ -35,12 +35,6 @@ class PushProfileVersionDetailSerializationTest {
               "name":"Рекомендуемый профиль push-проверки",
               "description":"Общий профиль для последовательного запуска выбранных проверок.",
               "preset":"RECOMMENDED",
-              "allowances":{
-                "emojiAllowed":true,
-                "discountsAllowed":true,
-                "freeDeliveryAllowed":true,
-                "limitedUrgencyAllowed":false
-              },
               "evaluatorBindings":[
                 {"evaluatorCode":"TOV_TITLE_LENGTH","evaluatorVersionId":"8637d5fa-6bcd-4be5-9084-1295c515ff84"},
                 {"evaluatorCode":"TOV_FRIENDLY_TONE","evaluatorVersionId":"95cbd208-b7f1-453d-b454-c61e8becfbdc"}

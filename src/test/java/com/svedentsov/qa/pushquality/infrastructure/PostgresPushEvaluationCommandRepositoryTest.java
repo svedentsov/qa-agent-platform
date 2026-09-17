@@ -1,8 +1,9 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RunCommandResponse;
+import com.svedentsov.qa.pushquality.api.PushRunApiContracts.RunCommandResponse;
 import com.svedentsov.qa.pushquality.application.PushEvaluationCommandPort;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationCompiler;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CancelRun;
@@ -14,12 +15,19 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.Expir
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.RetryTechnicalFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
-import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.flywaydb.core.Flyway;
@@ -127,9 +135,10 @@ class PostgresPushEvaluationCommandRepositoryTest {
 
     private static PostgresPushEvaluationCommandRepository commands;
     private static PostgresPushEvaluationRunRepository runs;
+    private static Publication defaultPublication;
 
     @BeforeAll
-    static void prepareDatabase() throws SQLException {
+    static void prepareDatabase() throws Exception {
         postgres.start();
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -152,9 +161,26 @@ class PostgresPushEvaluationCommandRepositoryTest {
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
                 .baselineVersion("466")
+                // Isolated Push schema; unrelated later J7 migrations need the full platform baseline.
+                .target("872")
                 .load();
         flyway.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
+
+        for (String name : java.util.List.of(
+            "V912__Persist_profile_group_and_evaluator_activation.sql",
+            "V913__Allow_v3_profile_score_formula_publications.sql",
+            "V914__Allow_v2_profile_publication_snapshots.sql",
+            "V915__Align_semantic_budget_with_current_profile_schema.sql",
+            "V916__Resume_failed_push_batch_evaluation.sql",
+            "V917__Align_batch_resume_guard_with_current_row_schema.sql")) {
+            try (var migration = PostgresPushEvaluationCommandRepositoryTest.class.getResourceAsStream("/db/migration/" + name);
+                 Connection connection = postgres.createConnection("");
+                 Statement statement = connection.createStatement()) {
+                statement.execute(new String(java.util.Objects.requireNonNull(migration).readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
 
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -200,6 +226,11 @@ class PostgresPushEvaluationCommandRepositoryTest {
                         + "@" + postgres.getHost() + ":" + postgres.getMappedPort(5432)
                         + "/" + postgres.getDatabaseName()
         );
+        defaultPublication = standalonePublication(Instant.now());
+        new PostgresPushEvaluatorProfilePublicationRepository(
+                DatabaseClient.create(connectionFactory),
+                new ObjectMapper().findAndRegisterModules()
+        ).append(defaultPublication, "owner-1").block();
         R2dbcTransactionManager transactionManager =
                 new R2dbcTransactionManager(connectionFactory);
         commands = new PostgresPushEvaluationCommandRepository(
@@ -215,7 +246,13 @@ class PostgresPushEvaluationCommandRepositoryTest {
                 new ObjectMapper().findAndRegisterModules(),
                 audit,
                 new PushQualityAuditReceiptBoundary(
-                        AuditRuntimeSourceReceiptWriter.noopForIsolatedTests(),
+                        receipt -> reactor.core.publisher.Mono.empty(),
+                        transactionManager
+                ),
+                com.svedentsov.qa.pushquality.application.PushQualityPortTestDoubles.metrics(),
+                new PostgresPushProjectSemanticBudgetRepository(
+                        DatabaseClient.create(connectionFactory),
+                        new ObjectMapper().findAndRegisterModules(),
                         transactionManager
                 )
         );
@@ -755,6 +792,62 @@ class PostgresPushEvaluationCommandRepositoryTest {
     }
 
     @Test
+    void resumesFailedEvaluationWithoutResettingCheckpointAndReplaysCommand() throws SQLException {
+        UUID runId = UUID.randomUUID();
+        insertWorking(runId, UUID.randomUUID(), RunStatus.EVALUATING, "RETRY_WAIT", 7,
+            databaseClock().minusSeconds(60));
+        var row = insertActiveSemanticWork(runId, databaseClock().minusSeconds(30));
+        execute("UPDATE push_evaluation_rows SET row_number=8 WHERE run_id='" + runId + "'");
+        execute("UPDATE push_row_evaluations SET status='FAILED', semantic_state='FAILED', "
+            + "completed_at=clock_timestamp(), failure_code='DETERMINISTIC_EVALUATION_FAILED', version=version+1 "
+            + "WHERE id='" + row.rowEvaluationId() + "'");
+        execute("UPDATE push_evaluation_runs SET status='FAILED', completed_at=clock_timestamp(), "
+            + "failure_code='DETERMINISTIC_EVALUATION_FAILED' WHERE id='" + runId + "'");
+        execute("UPDATE push_evaluation_jobs SET status='FAILED', attempt_count=3 WHERE run_id='" + runId + "'");
+        execute("UPDATE push_evaluation_runs SET source_expires_at=completed_at + interval '7 days', "
+            + "metadata_expires_at=completed_at + interval '30 days' WHERE id='" + runId + "'");
+        var command = new RetryTechnicalFailure(PROJECT_ID, runId, "owner-1",
+            "USER_TECHNICAL_RETRY", "7".repeat(64), databaseClock());
+        var result = commands.retryTechnicalFailure(command).block();
+        assertThat(result.runStatus()).isEqualTo(RunStatus.EVALUATING);
+        assertThat(result.checkpointRowNumber()).isEqualTo(7);
+        assertThat(text("SELECT (source_expires_at IS NULL) || ':' || (metadata_expires_at IS NULL) "
+            + "FROM push_evaluation_runs WHERE id='" + runId + "'"))
+            .isEqualTo("true:true");
+        assertThat(text("SELECT status || ':' || semantic_state || ':' || (completed_at IS NULL) "
+            + "FROM push_row_evaluations WHERE id='" + row.rowEvaluationId() + "'"))
+            .isEqualTo("EVALUATING:RUNNING:true");
+        assertThat(text("SELECT status || ':' || processed_rows || ':' || (completed_at IS NULL) "
+            + "FROM push_evaluation_runs WHERE id='" + runId + "'"))
+            .isEqualTo("EVALUATING:7:true");
+        assertThat(text("SELECT status || ':' || attempt_count FROM push_evaluation_jobs WHERE run_id='" + runId + "'"))
+            .isEqualTo("QUEUED:0");
+        assertThat(commands.retryTechnicalFailure(command).block().disposition()).isEqualTo(Disposition.REPLAYED);
+        StepVerifier.create(commands.retryTechnicalFailure(new RetryTechnicalFailure(
+            PROJECT_ID, runId, "owner-1", "USER_TECHNICAL_RETRY", "8".repeat(64), databaseClock())))
+            .expectErrorMatches(error -> error.getMessage().contains("TECHNICAL_RETRY_NOT_AVAILABLE")).verify();
+    }
+
+    @Test
+    void continuationRejectsExpiredSourceAndNonTechnicalFailures() throws SQLException {
+        for (boolean expired : new boolean[]{true, false}) {
+            UUID runId = UUID.randomUUID();
+            insertWorking(runId, UUID.randomUUID(), RunStatus.EVALUATING, "RETRY_WAIT", 7,
+                databaseClock().minusSeconds(60));
+            execute("UPDATE push_evaluation_runs SET status='FAILED', completed_at=clock_timestamp(), "
+                + "failure_code='" + (expired ? "DETERMINISTIC_EVALUATION_FAILED" : "INVALID_INPUT") + "'"
+                + (expired ? ", retention_deadline=clock_timestamp()" : "") + " WHERE id='" + runId + "'");
+            execute("UPDATE push_evaluation_jobs SET status='FAILED' WHERE run_id='" + runId + "'");
+            StepVerifier.create(commands.retryTechnicalFailure(new RetryTechnicalFailure(PROJECT_ID, runId,
+                "owner-1", "USER_TECHNICAL_RETRY", "9".repeat(64), databaseClock())))
+                .expectError(ResponseStatusException.class).verify();
+            assertThat(text("SELECT status FROM push_evaluation_jobs WHERE run_id='" + runId + "'"))
+                .isEqualTo("FAILED");
+            assertThat(count("push_evaluation_run_commands", runId)).isZero();
+        }
+    }
+
+    @Test
     void startRejectsExactRetentionBoundaryAndResolvesValidManualMapping()
             throws SQLException {
         Instant deadline = databaseClock().minusMillis(100);
@@ -1045,7 +1138,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
         execute("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', '%s',
@@ -1261,12 +1354,71 @@ class PostgresPushEvaluationCommandRepositoryTest {
                 """.formatted(runId, runId));
     }
 
+    private static Publication standalonePublication(Instant publishedAt) {
+        EvaluatorBinding binding = new EvaluatorBinding(
+                "TOV_FRIENDLY_TONE",
+                "TONE_OF_VOICE",
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.fromString("72000000-0000-0000-0000-000000000004"),
+                1,
+                "a".repeat(64),
+                "evaluator-version:72000000-0000-0000-0000-000000000004:1",
+                "b".repeat(64),
+                new PushEvaluatorPromptContracts.RuntimeConfiguration(
+                    PushEvaluatorPromptContracts.RuntimeConfiguration.NUMERIC_VERSION,
+                    PushEvaluatorPromptContracts.ExecutionMechanism.LLM,
+                    PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                    PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_DETERMINISTIC.output(),
+                    PushEvaluatorPromptContracts.FailureAction.MARK_FAILED,
+                    null)
+        );
+        var bindings = java.util.List.of(binding);
+        PublishedProfile sourceProfile = new PublishedProfile(
+                PROFILE_ID,
+                PROJECT_ID,
+                PROFILE_FAMILY_ID,
+                1,
+                "PUBLISHED",
+                "push-evaluation-profile-v1",
+                "a".repeat(64),
+                "ADVISORY",
+                true,
+                null
+        );
+        RuntimeConfiguration runtime = RuntimeConfiguration.from(sourceProfile)
+                .withEvaluatorPromptLineage(
+                        EvaluatorPromptLineage.materialized(bindings, "c".repeat(64))
+                );
+        return new PushEvaluatorProfilePublicationCompiler().compileBindings(
+                PROJECT_ID,
+                PROFILE_ID,
+                1,
+                bindings,
+                runtime,
+                publishedAt
+        );
+    }
+
     private static StartCommit startCommit(
             UUID runId,
             Instant startedAt,
             ColumnMapping mapping,
             String idempotencyCharacter
     ) {
+        ProfileRuntimeSnapshot runtime = new ProfileRuntimeSnapshot(
+                "push-profile-run-lineage-v1",
+                PROFILE_ID,
+                PROFILE_FAMILY_ID,
+                1,
+                "push-evaluation-profile-v1",
+                "a".repeat(64),
+                "ADVISORY",
+                "ADVISORY",
+                startedAt,
+                null,
+                defaultPublication,
+                Map.of()
+        );
         return new StartCommit(
                 runId,
                 PROJECT_ID,
@@ -1281,7 +1433,8 @@ class PostgresPushEvaluationCommandRepositoryTest {
                                 java.util.List.of("push_title", "push_text"),
                                 java.util.List.of(),
                                 mapping
-                        )
+                        ),
+                        "profileRuntime", runtime
                 ),
                 "1".repeat(64),
                 "2".repeat(64),

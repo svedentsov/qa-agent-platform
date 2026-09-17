@@ -32,11 +32,11 @@ class PushDomainCompatibilitySurfaceTest {
             PushMetricContracts.class,
             "07545250ab9ef96690bb9234471f1b5de2c0185bea3c2553cf36212bef5f3eec",
             PushRowEvaluationContracts.class,
-            "b499875a6016f25bda526f2eeb7adc05a18214574b17f525f76f29d0e4616787",
+            "45fd01ebf7fb8513be542634c6b364c37a4329482ae04d7ae861e01d15e1608d",
             PushReferenceContracts.class,
             "35c2f5e6ebb9cac1845d4e4905278cf12dfacff9825d6556ba3f038beb3e9b34",
             PushEvaluationPorts.class,
-            "fe7c27d92bf4ffaf8938bc9ce664a359b7e53f8e25bf2229f17610b34487c786",
+            "18d2ab16b67e6df11c036d2d74825c56c0566ddccf620ccc41ce779fe343792c",
             PushQualityAuditPort.class,
             "31123493c7696617c681f8784dbf61df67f75d1d3d3e4e6cec63545c35b721b9"
     );

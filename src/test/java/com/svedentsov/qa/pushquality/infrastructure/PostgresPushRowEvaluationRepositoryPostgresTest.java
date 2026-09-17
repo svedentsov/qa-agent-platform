@@ -19,6 +19,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchSanitizer;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchVersions;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticResolvedInferenceManifest;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
         .StoredSemanticArtifact;
@@ -126,6 +128,10 @@ class PostgresPushRowEvaluationRepositoryPostgresTest {
                 )
                 .locations("classpath:db/migration")
                 .baselineVersion("466")
+                // This fixture contains only the Push Quality schema. The later J7
+                // release-contract migrations are covered by AgentRuntimeMigrationGate
+                // against a complete empty database.
+                .target("872")
                 .load();
         flyway.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
@@ -1103,7 +1109,11 @@ class PostgresPushRowEvaluationRepositoryPostgresTest {
                 "model-capability-v1",
                 "4".repeat(64),
                 PushSemanticBatchSanitizer.VERSION,
-                "content-only-v1"
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        null
+                )
         );
     }
 
@@ -1211,7 +1221,7 @@ class PostgresPushRowEvaluationRepositoryPostgresTest {
         execute("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', '%s',

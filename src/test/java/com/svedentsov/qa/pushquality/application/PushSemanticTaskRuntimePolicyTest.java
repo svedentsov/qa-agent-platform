@@ -1,10 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
+    .ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
+    .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushOllamaRuntimeOptions;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -16,40 +16,40 @@ class PushSemanticTaskRuntimePolicyTest {
     @Test
     void givesConfigurableEvaluatorsBoundedLowReasoningRuntime() {
         assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+            SemanticTaskType.LANGUAGE_RELATION_EVALUATE
         )).isEqualTo(2_048);
         assertThat(PushSemanticTaskRuntimePolicy.contextTokens(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+            SemanticTaskType.LANGUAGE_RELATION_EVALUATE
         )).isEqualTo(8_192);
         assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
         )).isEqualTo(8_192);
         assertThat(PushSemanticTaskRuntimePolicy.contextTokens(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
-        )).isEqualTo(24_576);
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        )).isEqualTo(32_768);
         assertThat(PushSemanticTaskRuntimePolicy.runtimeOptions(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
         ).reasoningLevel()).isEqualTo(
-                OllamaRuntimeOptions.ReasoningLevel.LOW
+            PushOllamaRuntimeOptions.ReasoningLevel.LOW
         );
         assertThat(PushSemanticTaskRuntimePolicy.runtimeOptions(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+            SemanticTaskType.LANGUAGE_RELATION_EVALUATE
         ).reasoningLevel()).isEqualTo(
-                OllamaRuntimeOptions.ReasoningLevel.LOW
+            PushOllamaRuntimeOptions.ReasoningLevel.LOW
         );
         ModelConfiguration configured = new ModelConfiguration(
-                new BigDecimal("0.2"),
-                2_048
+            new BigDecimal("0.2"),
+            2_048
         );
         assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                configured
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            configured
         )).isEqualTo(2_048);
         assertThat(PushSemanticTaskRuntimePolicy.runtimeOptions(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                configured
+            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+            configured
         ).reasoningLevel()).isEqualTo(
-                OllamaRuntimeOptions.ReasoningLevel.LOW
+            PushOllamaRuntimeOptions.ReasoningLevel.LOW
         );
     }
 }

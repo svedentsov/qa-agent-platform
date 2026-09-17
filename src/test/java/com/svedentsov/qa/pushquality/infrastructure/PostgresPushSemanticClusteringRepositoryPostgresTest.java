@@ -24,6 +24,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
         .NeighbourCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
+        .RowClusterAssignment;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
         .SemanticCluster;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
         .SemanticDuplicateAnalysis;
@@ -56,6 +58,8 @@ import java.util.UUID;
 import static com.svedentsov.qa.pushquality.domain
         .PushSemanticClusteringContracts.EMBEDDING_DIMENSIONS;
 import static com.svedentsov.qa.pushquality.domain
+        .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
+import static com.svedentsov.qa.pushquality.domain
         .PushSemanticDuplicateContracts.EXACT_COSINE_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -84,6 +88,9 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
     private static final UUID ACTIVE_RUN_ID = UUID.fromString(
             "62000000-0000-0000-0000-000000000004"
     );
+    private static final UUID SUBJECT_SCOPED_RUN_ID = UUID.fromString(
+            "62000000-0000-0000-0000-000000000006"
+    );
     private static final UUID PROFILE_ID = UUID.fromString(
             "62000000-0000-0000-0000-000000000005"
     );
@@ -101,6 +108,18 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
     );
     private static final UUID OTHER_PROJECT_ROW_ID = UUID.fromString(
             "63000000-0000-0000-0000-000000000005"
+    );
+    private static final UUID SUBJECT_A_ROW_ID = UUID.fromString(
+            "63000000-0000-0000-0000-000000000006"
+    );
+    private static final UUID SUBJECT_B_ROW_ID = UUID.fromString(
+            "63000000-0000-0000-0000-000000000007"
+    );
+    private static final UUID SUBJECT_A_CLUSTER_ID = UUID.fromString(
+            "64000000-0000-0000-0000-000000000001"
+    );
+    private static final UUID SUBJECT_B_CLUSTER_ID = UUID.fromString(
+            "64000000-0000-0000-0000-000000000002"
     );
     private static final String CONFIG_FINGERPRINT = "7".repeat(64);
     private static final String INPUT_FINGERPRINT = "6".repeat(64);
@@ -157,6 +176,10 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                 )
                 .locations("classpath:db/migration")
                 .baselineVersion("466")
+                // This fixture contains only the Push Quality schema. The later J7
+                // release-contract migrations are covered by AgentRuntimeMigrationGate
+                // against a complete empty database.
+                .target("872")
                 .load();
         flyway.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
@@ -390,6 +413,95 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                    AND embedding.retention_deadline =
                        run.source_expires_at
                 """.formatted(PROJECT_ID, ACTIVE_RUN_ID))).isOne();
+    }
+
+    @Test
+    void persistsSubjectScopedClustersWithSharedContentHash()
+            throws SQLException {
+        seedRun(PROJECT_ID, SUBJECT_SCOPED_RUN_ID, 2);
+        seedRow(
+                PROJECT_ID,
+                SUBJECT_SCOPED_RUN_ID,
+                SUBJECT_A_ROW_ID,
+                1,
+                HASH_A,
+                "a".repeat(64)
+        );
+        seedRow(
+                PROJECT_ID,
+                SUBJECT_SCOPED_RUN_ID,
+                SUBJECT_B_ROW_ID,
+                2,
+                HASH_A,
+                "b".repeat(64)
+        );
+        ClusteringStart start = start(PROJECT_ID, SUBJECT_SCOPED_RUN_ID, 2);
+        repository.start(start).block();
+
+        SemanticCluster subjectA = new SemanticCluster(
+                SUBJECT_A_CLUSTER_ID,
+                1,
+                1,
+                false,
+                List.of(HASH_A),
+                List.of(new SemanticRow(SUBJECT_A_ROW_ID, 1))
+        );
+        SemanticCluster subjectB = new SemanticCluster(
+                SUBJECT_B_CLUSTER_ID,
+                1,
+                1,
+                false,
+                List.of(HASH_A),
+                List.of(new SemanticRow(SUBJECT_B_ROW_ID, 2))
+        );
+        SemanticDuplicateAnalysis analysis = new SemanticDuplicateAnalysis(
+                ANALYSIS_VERSION,
+                clusteringProfile().candidateIndexVersion(),
+                clusteringProfile().embeddingVersion(),
+                clusteringProfile().thresholdVersion(),
+                EXACT_COSINE_VERSION,
+                CONFIG_FINGERPRINT,
+                INPUT_FINGERPRINT,
+                "5".repeat(64),
+                clusteringProfile().cosineThreshold(),
+                2,
+                2,
+                2,
+                0,
+                0,
+                1,
+                2.0,
+                List.of(subjectA, subjectB),
+                List.of(
+                        new RowClusterAssignment(
+                                SUBJECT_A_ROW_ID,
+                                1,
+                                SUBJECT_A_CLUSTER_ID,
+                                1,
+                                false
+                        ),
+                        new RowClusterAssignment(
+                                SUBJECT_B_ROW_ID,
+                                2,
+                                SUBJECT_B_CLUSTER_ID,
+                                1,
+                                false
+                        )
+                )
+        );
+
+        ClusteringReceipt receipt = repository.complete(start, analysis).block();
+
+        assertThat(receipt).isNotNull();
+        assertThat(receipt.status()).isEqualTo(ClusteringStatus.COMPLETED);
+        assertThat(receipt.clusteredRows()).isEqualTo(2);
+        assertThat(scalar("""
+                SELECT count(DISTINCT members_fingerprint)
+                  FROM push_evaluation_clusters
+                 WHERE project_id = '%s'
+                   AND run_id = '%s'
+                """.formatted(PROJECT_ID, SUBJECT_SCOPED_RUN_ID)))
+                .isEqualTo(2);
     }
 
     private static void persist(
@@ -718,6 +830,24 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
             int rowNumber,
             String contentHash
     ) throws SQLException {
+        seedRow(
+                projectId,
+                runId,
+                rowId,
+                rowNumber,
+                contentHash,
+                "a".repeat(64)
+        );
+    }
+
+    private static void seedRow(
+            UUID projectId,
+            UUID runId,
+            UUID rowId,
+            int rowNumber,
+            String contentHash,
+            String userIdHmac
+    ) throws SQLException {
         execute("""
                 INSERT INTO push_evaluation_rows (
                     id, project_id, run_id, row_number, origin_row_id,
@@ -725,7 +855,7 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                     created_at, updated_at
                 ) VALUES (
                     '%s', '%s', '%s', %d, gen_random_uuid(),
-                    repeat('a', 64), '%s', '{}'::jsonb,
+                    '%s', '%s', '{}'::jsonb,
                     clock_timestamp(), clock_timestamp()
                 )
                 """.formatted(
@@ -733,6 +863,7 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                 projectId,
                 runId,
                 rowNumber,
+                userIdHmac,
                 contentHash
         ));
     }

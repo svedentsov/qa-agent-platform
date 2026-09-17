@@ -7,6 +7,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
+        .ReusableSemanticResultSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
         .ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
@@ -223,6 +225,10 @@ class PushPersistenceUnitOfWorkFacadeTest {
                 .thenReturn(Mono.just(aggregationContext));
         when(contexts.loadCorpusRows(PROJECT_ID, RUN_ID))
                 .thenReturn(Mono.just(List.of(corpusRow)));
+        Map<Integer, ReusableSemanticResultSnapshot> reusableResults =
+                Map.of(1, mock(ReusableSemanticResultSnapshot.class));
+        when(contexts.loadReusableSemanticResults(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(reusableResults));
         when(completion.persistEvaluations(
                 job,
                 context,
@@ -252,6 +258,10 @@ class PushPersistenceUnitOfWorkFacadeTest {
                 PROJECT_ID,
                 RUN_ID
         ).block()).containsExactly(corpusRow);
+        assertThat(facade.loadReusableSemanticResults(
+                PROJECT_ID,
+                RUN_ID
+        ).block()).isSameAs(reusableResults);
         facade.persistEvaluations(
                 job,
                 context,

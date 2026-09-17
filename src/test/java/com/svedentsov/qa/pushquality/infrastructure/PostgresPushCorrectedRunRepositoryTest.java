@@ -147,6 +147,10 @@ public class PostgresPushCorrectedRunRepositoryTest {
                 )
                 .locations("classpath:db/migration")
                 .baselineVersion("466")
+                // This fixture contains only the Push Quality schema. The later J7
+                // release-contract migrations are covered by AgentRuntimeMigrationGate
+                // against a complete empty database.
+                .target("872")
                 .load();
         flyway.baseline();
         PushQualityMigrationTestSupport.migrateAllPending(flyway);
@@ -198,7 +202,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
         assertThat(source.contentRevisionId())
                 .isEqualTo(EDITED_CONTENT_ID);
         assertThat(source.contentHash()).isEqualTo(EDITED_CONTENT_HASH);
-        assertThat(source.encryptedArtifactLocator())
+        assertThat(source.artifactLocator())
                 .isEqualTo(EDITED_LOCATOR);
         assertThat(source.available()).isTrue();
 
@@ -479,7 +483,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
         assertThat(selected.rowNumber()).isEqualTo(17);
         assertThat(selected.userIdHmac()).isEqualTo(USER_ID_HMAC);
         assertThat(selected.contentHash()).isEqualTo(EDITED_CONTENT_HASH);
-        assertThat(selected.encryptedArtifactLocator())
+        assertThat(selected.artifactLocator())
                 .isEqualTo(expectedChildLocator);
     }
 
@@ -589,7 +593,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id,
                     parent_content_revision_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES
                 (

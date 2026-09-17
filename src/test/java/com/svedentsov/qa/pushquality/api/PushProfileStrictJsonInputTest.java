@@ -18,6 +18,7 @@ import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -34,12 +35,15 @@ class PushProfileStrictJsonInputTest {
                 .recommendedPreset();
         var form = new ConfigurableProfileForm(
                 source.schemaVersion(), source.name(), source.description(),
-                source.preset(), source.allowances(),
+                source.preset(),
                 List.of(new EvaluatorSelection(
                 "LANGUAGE_RELATION_EVALUATE",
                 java.util.UUID.fromString(
                         "10000000-0000-0000-0000-000000000001"
-                )
+                ),
+                Map.of(),
+                Map.of(),
+                true
         )));
         List<StrictCandidate> candidates = List.of(
                 candidate(new CreateRecommendedDraftRequest(
@@ -49,7 +53,6 @@ class PushProfileStrictJsonInputTest {
                 candidate(new PushProfileLifecycleController
                         .RetireProfileRequest("REPLACED")),
                 candidate(form),
-                candidate(form.allowances()),
                 candidate(form.evaluatorBindings().getFirst())
         );
 
@@ -64,6 +67,13 @@ class PushProfileStrictJsonInputTest {
                     .hasMessageContaining("unsupportedSafetyOverride")
                     .hasMessageNotContaining("must-not-be-accepted");
         }
+
+        ObjectNode removedField = mapper.valueToTree(form);
+        removedField.putObject("allowances");
+        assertThatThrownBy(() -> mapper.treeToValue(
+                removedField,
+                ConfigurableProfileForm.class
+        )).hasMessageContaining("allowances");
     }
 
     private static StrictCandidate candidate(Object value) {

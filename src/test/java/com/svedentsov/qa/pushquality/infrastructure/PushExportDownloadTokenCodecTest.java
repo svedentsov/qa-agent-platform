@@ -23,10 +23,7 @@ class PushExportDownloadTokenCodecTest {
         byte[] storageKey = new byte[32];
         java.util.Arrays.fill(storageKey, (byte) 23);
         var codec = new PushExportDownloadTokenCodec(
-                new PushQualityStorageProperties(
-                        temporary.toString(),
-                        Base64.getEncoder().encodeToString(storageKey)
-                )
+                new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789")
         );
         UUID projectId = UUID.randomUUID();
         String idempotencyHash = "a".repeat(64);

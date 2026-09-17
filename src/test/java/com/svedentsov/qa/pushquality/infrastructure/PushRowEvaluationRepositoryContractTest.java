@@ -308,7 +308,7 @@ class PushRowEvaluationRepositoryContractTest {
         assertThat(claim)
                 .contains("artifactCoordinate(")
                 .contains("work.contentRevisionId()")
-                .contains("work.encryptedArtifactLocator()")
+                .contains("work.artifactLocator()")
                 .doesNotContain(
                         "coordinate.artifactId().equals("
                 );

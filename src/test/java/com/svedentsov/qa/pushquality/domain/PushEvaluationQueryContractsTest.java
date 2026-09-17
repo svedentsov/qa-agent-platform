@@ -109,8 +109,8 @@ class PushEvaluationQueryContractsTest {
                         "content",
                         "contentHash",
                         "sourceArtifactUri",
-                        "artifactLocator",
                         "encryptedArtifactLocator",
+                        "artifactLocator",
                         "ownerId"
                 );
     }
@@ -142,6 +142,7 @@ class PushEvaluationQueryContractsTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 "a".repeat(64),
+                null,
                 sourceState,
                 retentionDeadline,
                 new Preflight(
@@ -174,7 +175,10 @@ class PushEvaluationQueryContractsTest {
                 null,
                 null,
                 List.of(),
-                NOW
+                NOW,
+                null,
+                "audit.csv",
+                null
         );
     }
 

@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStore
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
 import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenIsolationEvidence;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -17,7 +18,7 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import com.svedentsov.qa.pushquality.infrastructure.ApacheCommonsPushCsvParser;
-import com.svedentsov.qa.pushquality.infrastructure.EncryptedFilesystemPushQualityArtifactStore;
+import com.svedentsov.qa.pushquality.infrastructure.InMemoryPushArtifactStore;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
 import com.svedentsov.qa.pushquality.infrastructure.PushRecipientIdentityHasher;
 import org.junit.jupiter.api.Test;
@@ -60,11 +61,8 @@ class PushCsvIngestionServiceTest {
         UUID rootRunId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 11);
-        PushQualityStorageProperties properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        PushQualityStorageProperties properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var repository = new InMemoryIngestionRepository(new IngestionContext(
                 runId,
                 projectId,
@@ -160,11 +158,8 @@ class PushCsvIngestionServiceTest {
         UUID runId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 12);
-        PushQualityStorageProperties properties = new PushQualityStorageProperties(
-                tempDir.resolve("push-only").toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        PushQualityStorageProperties properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var parser = new ApacheCommonsPushCsvParser();
         byte[] csv = "push_title,push_text\nOffer,Body\n"
                 .getBytes(StandardCharsets.UTF_8);
@@ -220,11 +215,8 @@ class PushCsvIngestionServiceTest {
         UUID runId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 23);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var repository = new InMemoryIngestionRepository(context(projectId, runId, 2));
         IngestedRow committed = new IngestedRow(
                 UUID.randomUUID(),
@@ -380,13 +372,8 @@ class PushCsvIngestionServiceTest {
         UUID contentRevisionId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 31);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(
-                properties
-        );
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         NormalizedContent edited = new NormalizedContent(
                 "Edited title",
@@ -506,11 +493,8 @@ class PushCsvIngestionServiceTest {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
         byte[] key = new byte[32];
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var repository = new InMemoryIngestionRepository(context(projectId, runId, 1));
         var service = new PushCsvIngestionService(
                 artifacts,
@@ -549,11 +533,8 @@ class PushCsvIngestionServiceTest {
         UUID runId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 29);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var repository = new InMemoryIngestionRepository(
                 context(projectId, runId, 1),
                 new IllegalStateException("worker lease was lost")
@@ -674,6 +655,11 @@ class PushCsvIngestionServiceTest {
         }
 
         @Override
+        public Mono<Boolean> requiresIsolationEvidence(UUID projectId) {
+            return Mono.just(false);
+        }
+
+        @Override
         public Mono<Boolean> verifyPersistedCorrection(
                 IngestionContext ignored
         ) {
@@ -719,6 +705,22 @@ class PushCsvIngestionServiceTest {
                                 rows.putIfAbsent(row.rowId(), row));
                     }))
                     .then(artifacts.discardStaging());
+        }
+
+        @Override
+        public Mono<Void> persistRows(
+                ClaimedJob ignoredJob,
+                IngestionContext ignored,
+                List<IngestedRow> incoming,
+                IngestionArtifactBatch artifacts,
+                Map<UUID, PushGoldenIsolationEvidence> evidenceByRevision
+        ) {
+            if (evidenceByRevision == null || !evidenceByRevision.isEmpty()) {
+                return Mono.error(new IllegalStateException(
+                        "INGESTION_ISOLATION_CAPTURE_UNEXPECTED"
+                ));
+            }
+            return persistRows(ignoredJob, ignored, incoming, artifacts);
         }
 
         @Override

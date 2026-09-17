@@ -2,73 +2,43 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationCompiler;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptLineageCompiler;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort;
-import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
-import com.svedentsov.qa.pushquality.application.PushUploadSource;
+import com.svedentsov.qa.pushquality.application.*;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationStartService;
+import com.svedentsov.qa.pushquality.application.run.PushEvaluationUploadService;
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetPort;
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunService;
-import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.ExactSingleEvaluatorLaunchRequest;
 import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.EvaluatorVersionSelection;
+import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.ExactSingleEvaluatorLaunchRequest;
 import com.svedentsov.qa.pushquality.dataset.domain.PushDatasetTestRunContracts.RunStatus;
 import com.svedentsov.qa.pushquality.dataset.infrastructure.PostgresPushDatasetTestRunRepository;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileScorePolicy;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartRequest;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.Batch;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.BindScreeningRun;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.ClaimAssignment;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.CreateBatch;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.CreateCorrection;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.FrameUnit;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.FreezeFrame;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.MaterializedItem;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.PublishRevision;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.ScreeningSlotSpec;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.SelectedUnit;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.SelectSample;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.SubmitVote;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPilotPort.CreatePilot;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPilotPort.SlotSeed;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityComparisonPort;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityProjectionPort.ClaimedEvent;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityProjectionPort.ProjectionContext;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityProjectionPort.RawItem;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityStatistics;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityStatistics.BinaryObservation;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityStatistics.PredictedClass;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationService;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationBatchStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationPilotStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationRole;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonSide;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushQualityAnnotationRepository;
-import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushEvaluatorQualityProjectionRepository;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushEvaluatorQualityPilotRepository;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushEvaluatorQualityProjectionRepository;
+import com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushQualityAnnotationRepository;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.*;
 import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -76,11 +46,7 @@ import org.testcontainers.utility.DockerImageName;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -90,10 +56,7 @@ import java.util.UUID;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RUNTIME_CONFIGURATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -552,7 +515,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             "DECISION",
             new ProfileScorePolicy(
                 Map.of(EVALUATOR, 1, auxiliaryBinding.evaluatorCode(), 1),
-                50, 50, "SHOW", null
+                50, 50, "SHOW", null, null
             ),
             EvaluatorPromptLineage.materialized(baseBindings, hash(94199))
         );
@@ -606,8 +569,11 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
                     )
                 );
             });
-        PushEvaluationApplicationService operationalRuns = mock(
-            PushEvaluationApplicationService.class
+        PushEvaluationUploadService operationalUploads = mock(
+            PushEvaluationUploadService.class
+        );
+        PushEvaluationStartService operationalStarts = mock(
+            PushEvaluationStartService.class
         );
         PushGlobalEvaluatorPort evaluators = mock(
             PushGlobalEvaluatorPort.class
@@ -620,19 +586,47 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
         com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run started =
             mock(com.svedentsov.qa.pushquality.domain
                 .PushEvaluationContracts.Run.class);
-        when(draft.id()).thenReturn(RUN);
+        var replayDraft = new java.util.concurrent.atomic.AtomicReference<UUID>();
+        when(draft.id()).thenAnswer(ignored -> replayDraft.get());
         when(draft.etag()).thenReturn("\"push-draft-1\"");
-        when(started.id()).thenReturn(RUN);
-        when(operationalRuns.uploadForTrustedWorker(
-            eq(PROJECT), any(PushUploadSource.class),
+        when(started.id()).thenAnswer(ignored -> replayDraft.get());
+        when(operationalUploads.uploadExactForTrustedWorker(
+            eq(PROJECT), any(UUID.class), any(byte[].class),
             eq("push-evaluator-quality-comparison-worker-v1")
-        ))
-            .thenReturn(reactor.core.publisher.Mono.just(draft));
-        when(operationalRuns.startWithTrustedPublicationForWorker(
-            eq(RUN), eq("\"push-draft-1\""), anyString(),
-            any(StartRequest.class), any(),
+        )).thenAnswer(invocation -> {
+            UUID exactRunId = invocation.getArgument(1);
+            replayDraft.set(exactRunId);
+            return seedReplayDraft(database, exactRunId).thenReturn(draft);
+        });
+        when(operationalStarts.readForTrustedWorker(
+            eq(PROJECT), any(UUID.class),
             eq("push-evaluator-quality-comparison-worker-v1")
-        )).thenReturn(reactor.core.publisher.Mono.just(started));
+        )).thenReturn(Mono.just(draft));
+        when(operationalStarts.prepareStartForTrustedWorker(
+            eq(PROJECT), any(UUID.class), eq("\"push-draft-1\""),
+            anyString(), any(StartRequest.class), any(),
+            eq("push-evaluator-quality-comparison-worker-v1")
+        )).thenAnswer(invocation -> {
+            String startKey = invocation.getArgument(3);
+            com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication exactPublication =
+                invocation.getArgument(5);
+            return Mono.just(new com.svedentsov.qa.pushquality.domain
+                .PushEvaluationContracts.StartCommit(
+                invocation.getArgument(1), PROJECT,
+                "push-evaluator-quality-comparison-worker-v1", 1,
+                exactPublication.publication().profileId(),
+                Math.toIntExact(exactPublication.publication().profileVersion()),
+                Map.of(), hash(94206), hash(94207), uuid(202),
+                sha256(startKey), NOW.plusSeconds(4_003)
+            ));
+        });
+        when(operationalStarts.commitPreparedStartForTrustedWorker(
+            any(), eq("push-evaluator-quality-comparison-worker-v1")
+        )).thenAnswer(invocation -> {
+            com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit commit =
+                invocation.getArgument(0);
+            return startReplayDraft(database, commit.runId()).thenReturn(started);
+        });
 
         PushDatasetTestRunService service = new PushDatasetTestRunService(
             mock(PushProjectScopeAuthorizer.class),
@@ -642,13 +636,14 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             publications,
             evaluators,
             promptLineages,
-            operationalRuns,
+            operationalUploads,
+            operationalStarts,
             mock(PushArtifactStorePort.class),
             java.time.Clock.fixed(
                 NOW.plusSeconds(4_003).plusNanos(123),
                 java.time.ZoneOffset.UTC
             ),
-            mapper
+            mapper, mock(com.svedentsov.qa.pushquality.application.PushEvaluatorControlDependencyCapture.class)
         );
         var launched = service.launchExactSingleEvaluatorForQualityWorker(
             PROJECT,
@@ -804,11 +799,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             PermissionDecisionService.class
         );
         PushArtifactStorePort artifacts = mock(PushArtifactStorePort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "cross-layer-owner", "cross-layer-owner-id",
-            List.of("ROLE_QA_LEAD"), List.of(),
-            List.of(PROJECT.toString()), List.of()
-        );
+        com.svedentsov.qa.pushquality.application.port.identity.PushActor identity = new com.svedentsov.qa.pushquality.application.port.identity.PushActor("cross-layer-owner-id", java.util.Optional.ofNullable("cross-layer-owner"), com.svedentsov.qa.pushquality.application.port.identity.PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT))
             .thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
@@ -863,7 +854,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             "DECISION",
             new ProfileScorePolicy(
                 Map.of(EVALUATOR, 1, auxiliaryBinding.evaluatorCode(), 1),
-                50, 50, "SHOW", null
+                50, 50, "SHOW", null, null
             ),
             EvaluatorPromptLineage.materialized(baseBindings, hash(95_231))
         );
@@ -887,8 +878,11 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
                     exactBindings, hash(95_232)
                 ));
             });
-        PushEvaluationApplicationService operationalRuns = mock(
-            PushEvaluationApplicationService.class
+        PushEvaluationUploadService operationalUploads = mock(
+            PushEvaluationUploadService.class
+        );
+        PushEvaluationStartService operationalStarts = mock(
+            PushEvaluationStartService.class
         );
         PushGlobalEvaluatorPort evaluators = mock(PushGlobalEvaluatorPort.class);
         when(evaluators.findVersion(anyString(), any(UUID.class)))
@@ -899,30 +893,58 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
         com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run started =
             mock(com.svedentsov.qa.pushquality.domain
                 .PushEvaluationContracts.Run.class);
-        when(draft.id()).thenReturn(RUN);
+        var replayDraft = new java.util.concurrent.atomic.AtomicReference<UUID>();
+        when(draft.id()).thenAnswer(ignored -> replayDraft.get());
         when(draft.etag()).thenReturn("\"cross-layer-draft-1\"");
-        when(started.id()).thenReturn(RUN);
-        when(operationalRuns.uploadForTrustedWorker(
-            eq(PROJECT), any(PushUploadSource.class),
+        when(started.id()).thenAnswer(ignored -> replayDraft.get());
+        when(operationalUploads.uploadExactForTrustedWorker(
+            eq(PROJECT), any(UUID.class), any(byte[].class),
             eq("push-evaluator-quality-comparison-worker-v1")
-        ))
-            .thenReturn(Mono.just(draft));
-        when(operationalRuns.startWithTrustedPublicationForWorker(
-            eq(RUN), eq("\"cross-layer-draft-1\""), anyString(),
-            any(StartRequest.class), any(),
+        )).thenAnswer(invocation -> {
+            UUID exactRunId = invocation.getArgument(1);
+            replayDraft.set(exactRunId);
+            return seedReplayDraft(database, exactRunId).thenReturn(draft);
+        });
+        when(operationalStarts.readForTrustedWorker(
+            eq(PROJECT), any(UUID.class),
             eq("push-evaluator-quality-comparison-worker-v1")
-        )).thenReturn(Mono.just(started));
+        )).thenReturn(Mono.just(draft));
+        when(operationalStarts.prepareStartForTrustedWorker(
+            eq(PROJECT), any(UUID.class), eq("\"cross-layer-draft-1\""),
+            anyString(), any(StartRequest.class), any(),
+            eq("push-evaluator-quality-comparison-worker-v1")
+        )).thenAnswer(invocation -> {
+            String startKey = invocation.getArgument(3);
+            com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication exactPublication =
+                invocation.getArgument(5);
+            return Mono.just(new com.svedentsov.qa.pushquality.domain
+                .PushEvaluationContracts.StartCommit(
+                invocation.getArgument(1), PROJECT,
+                "push-evaluator-quality-comparison-worker-v1", 1,
+                exactPublication.publication().profileId(),
+                Math.toIntExact(exactPublication.publication().profileVersion()),
+                Map.of(), hash(95_233), hash(95_234), uuid(226),
+                sha256(startKey), workflowAt.plusSeconds(7)
+            ));
+        });
+        when(operationalStarts.commitPreparedStartForTrustedWorker(
+            any(), eq("push-evaluator-quality-comparison-worker-v1")
+        )).thenAnswer(invocation -> {
+            com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit commit =
+                invocation.getArgument(0);
+            return startReplayDraft(database, commit.runId()).thenReturn(started);
+        });
 
         PushDatasetTestRunService datasetReplay = new PushDatasetTestRunService(
             mock(PushProjectScopeAuthorizer.class),
             mock(PermissionDecisionService.class),
             mock(PushDatasetPort.class), runs, publications, evaluators,
-            promptLineages, operationalRuns,
+            promptLineages, operationalUploads, operationalStarts,
             artifacts,
             java.time.Clock.fixed(
                 workflowAt.plusSeconds(7), java.time.ZoneOffset.UTC
             ),
-            mapper
+            mapper, mock(com.svedentsov.qa.pushquality.application.PushEvaluatorControlDependencyCapture.class)
         );
         var launched = datasetReplay.launchExactSingleEvaluatorForQualityWorker(
             PROJECT, published.publishedDatasetId(),
@@ -1057,6 +1079,10 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
         Instant now,
         double inclusionProbability
     ) throws SQLException {
+        source = source.withContent(new NormalizedContent(
+            "Исходный заголовок screening",
+            "Исходное описание screening"
+        ));
         UUID screeningDatasetId = deterministicScreeningDatasetId(batchId);
         UUID screeningRevisionId = deterministicScreeningRevisionId(batchId);
         UUID screeningItemId = deterministicScreeningItemId(
@@ -1464,7 +1490,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
                         revision_item.input_snapshot ->> 'id' AS source_row_id,
                         revision_item.input_snapshot ->> 'sourceRunId' AS source_run_id,
                         revision_item.input_snapshot
-                            ->> 'encryptedArtifactLocator' AS artifact_locator,
+                            ->> 'artifactLocator' AS artifact_locator,
                         revision_item.oracle_snapshot -> 'evaluatorExpectations'
                             -> '%s' ->> 'decision' AS oracle_decision
                    FROM push_quality_datasets dataset
@@ -1484,19 +1510,19 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             assertThat(result.getObject("item_id", UUID.class)).isEqualTo(itemId)
                 .isNotEqualTo(source.sourceRowId());
             assertThat(result.getString("push_title"))
-                .isEqualTo("[SCREENING_CONTENT_REDACTED]");
+                .isEqualTo(source.content().title());
             assertThat(result.getString("push_body"))
-                .isEqualTo("[SCREENING_CONTENT_REDACTED]");
+                .isEqualTo(source.content().description());
             assertThat(result.getString("snapshot_title"))
-                .isEqualTo("[SCREENING_CONTENT_REDACTED]");
+                .isEqualTo(source.content().title());
             assertThat(result.getString("snapshot_body"))
-                .isEqualTo("[SCREENING_CONTENT_REDACTED]");
+                .isEqualTo(source.content().description());
             assertThat(result.getString("source_row_id"))
                 .isEqualTo(source.sourceRowId().toString());
             assertThat(result.getString("source_run_id"))
                 .isEqualTo(source.sourceRunId().toString());
             assertThat(result.getString("artifact_locator"))
-                .isEqualTo(source.encryptedArtifactLocator());
+                .isEqualTo(source.artifactLocator());
             assertThat(result.getString("oracle_decision")).isEqualTo("ABSTAIN");
             assertThat(result.next()).isFalse();
         }
@@ -1794,7 +1820,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             statement.executeUpdate("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '73900000-0000-0000-0000-000000000010',
@@ -1903,7 +1929,7 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
             statement.executeUpdate(("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 )
                 SELECT md5('annotation-load-revision-' || item)::uuid,
@@ -2045,6 +2071,38 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
         }
     }
 
+    private static Mono<Void> seedReplayDraft(DatabaseClient database, UUID id) {
+        return database.sql("""
+                INSERT INTO push_evaluation_runs (
+                    id, project_id, owner_id, source_state, preflight_status,
+                    preflight_summary_json, column_mapping_json, input_snapshot_json,
+                    profile_id, profile_version, status, progress, total_rows, processed_rows,
+                    partial_failure_count, decision_version, created_at, uploaded_at, updated_at,
+                    root_run_id, run_type, input_snapshot_hash, config_fingerprint, source_sha256,
+                    version, retention_deadline, source_expires_at, metadata_expires_at
+                ) SELECT :id, project_id, owner_id, source_state, preflight_status,
+                    preflight_summary_json, column_mapping_json, NULL,
+                    NULL, NULL, 'UPLOADED', 0, total_rows, 0,
+                    0, decision_version, created_at, uploaded_at, updated_at,
+                    :id, run_type, input_snapshot_hash, config_fingerprint, source_sha256,
+                    1, retention_deadline, NULL, NULL
+                  FROM push_evaluation_runs WHERE id=:source
+                """).bind("id", id).bind("source", RUN).fetch().rowsUpdated()
+            .doOnNext(updated -> assertThat(updated).isEqualTo(1L)).then();
+    }
+
+    private static Mono<Void> startReplayDraft(DatabaseClient database, UUID draftId) {
+        return database.sql("""
+                UPDATE push_evaluation_runs draft SET status='VALIDATING', started_at=now(),
+                    input_snapshot_json='{}'::jsonb, profile_id=test.profile_id,
+                    profile_version=test.profile_version
+                  FROM push_quality_dataset_test_runs test
+                 WHERE draft.id=:id AND test.id=draft.dataset_test_run_id
+                   AND test.project_id=draft.project_id AND draft.status='UPLOADED'
+                """).bind("id", draftId).fetch().rowsUpdated()
+            .doOnNext(updated -> assertThat(updated).isEqualTo(1L)).then();
+    }
+
     private static long count(String sql) throws SQLException {
         try (Connection connection = connection();
              Statement statement = connection.createStatement();
@@ -2084,6 +2142,18 @@ class PostgresPushQualityAnnotationRepositoryPostgresTest {
 
     private static String hash(int seed) {
         return String.format("%064x", seed);
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(
+                    value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                )
+            );
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private static Connection connection() throws SQLException {

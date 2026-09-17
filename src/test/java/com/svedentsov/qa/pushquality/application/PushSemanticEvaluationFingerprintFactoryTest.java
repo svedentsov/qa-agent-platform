@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushSemanticEvaluationFingerprintFactoryTest {
 
@@ -64,7 +65,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "3".repeat(64),
                         baselineInput
                 ),
-                baselineInput
+                baselineInput, instruction(baselineInput)
         );
 
         assertThat(baseline.projectId()).isEqualTo(PROJECT_ID);
@@ -115,7 +116,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "3".repeat(64),
                         baselineInput
                 ),
-                baselineInput
+                baselineInput, instruction(baselineInput)
         ).digest()).isNotEqualTo(baseline.digest());
         assertThat(factory.create(
                 access(
@@ -123,7 +124,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "5".repeat(64),
                         baselineInput
                 ),
-                baselineInput
+                baselineInput, instruction(baselineInput)
         ).digest()).isNotEqualTo(baseline.digest());
         ContentTaskInput changedInput = input(List.of("RULE_B"));
         assertThat(factory.create(
@@ -132,7 +133,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "3".repeat(64),
                         changedInput
                 ),
-                changedInput
+                changedInput, instruction(changedInput)
         ).digest()).isNotEqualTo(baseline.digest());
     }
 
@@ -153,7 +154,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "3".repeat(64),
                         simple
                 ),
-                simple
+                simple, instruction(simple)
         );
         var conciseFingerprint = factory.create(
                 access(
@@ -161,7 +162,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         "3".repeat(64),
                         concise
                 ),
-                concise
+                concise, instruction(concise)
         );
 
         assertThat(simpleFingerprint.components()).containsEntry(
@@ -170,11 +171,11 @@ class PushSemanticEvaluationFingerprintFactoryTest {
         );
         assertThat(simpleFingerprint.components()).containsEntry(
                 FingerprintComponent.MAX_OUTPUT_TOKENS,
-                "8192"
+                "4096"
         );
         assertThat(simpleFingerprint.components()).containsEntry(
                 FingerprintComponent.CONTEXT_WINDOW,
-                "24576"
+                "32768"
         );
         assertThat(conciseFingerprint.components()).containsEntry(
                 FingerprintComponent.OUTPUT_SCHEMA_DIGEST,
@@ -191,6 +192,49 @@ class PushSemanticEvaluationFingerprintFactoryTest {
         ));
         assertThat(simpleFingerprint.digest())
                 .isNotEqualTo(conciseFingerprint.digest());
+    }
+
+    @Test
+    void fingerprintsActualCallOptionsAndRejectsOtherInstructionIdentity() {
+        var factory = new PushSemanticEvaluationFingerprintFactory(CONTRACTS);
+        var input = toneOfVoiceInput(SIMPLE_LANGUAGE_RULE);
+        var baseline = instruction(input);
+        var configured = new PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction(
+            input.taskType(), baseline.versionBinding(), baseline.rawInstruction(), null,
+            baseline.promptDigest(), new com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+                .ModelConfiguration(new java.math.BigDecimal("0.35"), 1280));
+        var manifest = PushSemanticResolvedInferenceManifest.resolve(input.taskType(), configured.modelConfiguration());
+        var access = access("2".repeat(64), "3".repeat(64), input, manifest);
+        var baselineAccess = access(
+            "2".repeat(64),
+            "3".repeat(64),
+            input,
+            PushSemanticResolvedInferenceManifest.resolve(
+                input.taskType(),
+                baseline.modelConfiguration()
+            )
+        );
+        var result = factory.create(access, input, configured);
+        assertThat(result.components()).containsEntry(FingerprintComponent.TEMPERATURE, "0.35")
+            .containsEntry(FingerprintComponent.TOP_K, "1")
+            .containsEntry(FingerprintComponent.MAX_OUTPUT_TOKENS, "1280")
+            .containsEntry(FingerprintComponent.INFERENCE_MANIFEST_VERSION, manifest.manifestVersion())
+            .containsEntry(FingerprintComponent.INFERENCE_MANIFEST_DIGEST, manifest.manifestDigest())
+            .containsEntry(FingerprintComponent.RUNTIME_POLICY_VERSION, manifest.runtimePolicyVersion())
+            .containsEntry(FingerprintComponent.PROMPT_DIGEST, configured.promptDigest());
+        assertThat(result.digest()).isNotEqualTo(
+            factory.create(baselineAccess, input, baseline).digest()
+        );
+        assertThat(com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.FINGERPRINT_VERSION)
+            .isEqualTo("push-semantic-evaluation-fingerprint-v4");
+        var wrong = new PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction(input.taskType(),
+            "another-version", baseline.rawInstruction(), baseline.promptDigest());
+        assertThatThrownBy(() -> factory.create(access, input, wrong))
+            .hasMessageContaining("instruction binding is invalid");
+        assertThatThrownBy(() -> factory.create(access, input, instruction(input(List.of()))))
+            .hasMessageContaining("instruction task binding is invalid");
+        assertThatThrownBy(() -> factory.create(access, input(List.of()), baseline))
+            .hasMessageContaining("task binding is invalid");
     }
 
     private static ContentTaskInput input(List<String> signals) {
@@ -210,6 +254,23 @@ class PushSemanticEvaluationFingerprintFactoryTest {
             String configFingerprint,
             String modelFingerprint,
             SemanticTaskInput input
+    ) {
+        return access(
+            configFingerprint,
+            modelFingerprint,
+            input,
+            PushSemanticResolvedInferenceManifest.resolve(
+                input.taskType(),
+                instruction(input).modelConfiguration()
+            )
+        );
+    }
+
+    private static PushSemanticBatchAccess access(
+            String configFingerprint,
+            String modelFingerprint,
+            SemanticTaskInput input,
+            PushSemanticResolvedInferenceManifest.Manifest frozenInference
     ) {
         var contract = CONTRACTS.require(input.taskType());
         return new PushSemanticBatchAccess(
@@ -232,7 +293,7 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                                 == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
                                 ? "evaluator-set:" + "6".repeat(64)
                                 : "claim-extract-prompt-v1",
-                        "6".repeat(64),
+                        instruction(input).promptDigest(),
                         contract.rubric().rubricVersion(),
                         contract.rubric().rubricDigest(),
                         contract.outputSchema().outputContractVersion(),
@@ -240,7 +301,8 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         modelFingerprint,
                         PushSemanticBatchSanitizer.VERSION,
-                        "content-only-v1"
+                        "content-only-v1",
+                        frozenInference
                 ),
                 Instant.parse("2026-07-30T00:00:00Z"),
                 List.of(new PushSemanticBatchAccess.ExpectedReference(
@@ -249,6 +311,13 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         null
                 ))
         );
+    }
+
+    private static PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction instruction(SemanticTaskInput input) {
+        return new PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction(
+            input.taskType(), input instanceof ConfigurableEvaluatorTaskInput evaluator
+                ? evaluator.evaluatorVersion() : "claim-extract-prompt-v1",
+            "Evaluate this content.", PushSemanticPromptEnvelopeFactory.rawSha256("Evaluate this content."));
     }
 
     private static ConfigurableEvaluatorTaskInput toneOfVoiceInput(
@@ -272,7 +341,9 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         ruleCode,
                         content,
                         List.of(evidence)
-                ))
+                )),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         );
     }
 }

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +18,10 @@ class PushPersistenceDecompositionArchitectureTest {
     );
     private static final Path INFRASTRUCTURE = Path.of(
             "src/main/java/com/svedentsov/qa/pushquality/infrastructure"
+    );
+    private static final Path EVALUATOR_QUALITY_INFRASTRUCTURE = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/evaluatorquality",
+            "infrastructure"
     );
 
     @Test
@@ -127,6 +132,20 @@ class PushPersistenceDecompositionArchitectureTest {
                 .doesNotContain("EvaluationRepository repository;");
     }
 
+    @Test
+    void repositoryBeansRemainProxyableBySpring() throws IOException {
+        try (Stream<Path> sources = Files.list(
+                EVALUATOR_QUALITY_INFRASTRUCTURE
+        )) {
+            sources.filter(path -> path.toString().endsWith(".java"))
+                    .forEach(path -> assertThat(readNormalized(path))
+                            .as("repository bean %s", path.getFileName())
+                            .doesNotContain(
+                                    "@Repository\npublic final class"
+                            ));
+        }
+    }
+
     private static String read(String name) throws IOException {
         return Files.readString(INFRASTRUCTURE.resolve(name));
     }
@@ -150,5 +169,16 @@ class PushPersistenceDecompositionArchitectureTest {
             offset += token.length();
         }
         return count;
+    }
+
+    private static String readNormalized(Path path) {
+        try {
+            return Files.readString(path).replace("\r\n", "\n");
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Cannot read architecture source " + path,
+                    exception
+            );
+        }
     }
 }

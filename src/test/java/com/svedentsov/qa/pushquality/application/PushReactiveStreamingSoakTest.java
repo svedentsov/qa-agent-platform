@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.integration.platform.scoring.PushSoftScoringAdapter;
+
 import com.svedentsov.qa.agentops.domain.scoring.service.HardGateEvaluator;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricAggregationService;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricNormalizationService;
@@ -15,6 +17,7 @@ import com.svedentsov.qa.pushquality.application.port.evaluation
 import com.svedentsov.qa.pushquality.application.port.ingestion
         .PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
@@ -78,7 +81,7 @@ class PushReactiveStreamingSoakTest {
                 ));
 
         long parsed = new ApacheCommonsPushCsvParser()
-                .rows(input)
+                .rows(input, ColumnMapping.canonical())
                 .doOnNext(row -> {
                     if (row.rowNumber() % 10_000 == 0) {
                         peakHeap.accumulateAndGet(
@@ -124,6 +127,8 @@ class PushReactiveStreamingSoakTest {
         );
         when(repository.loadContext(projectId, runId))
                 .thenReturn(Mono.just(context));
+        when(repository.requiresIsolationEvidence(projectId))
+                .thenReturn(Mono.just(false));
         AtomicLong persisted = new AtomicLong();
         AtomicInteger maximumBatch = new AtomicInteger();
         long baselineHeap = usedHeapAfterGc();
@@ -219,14 +224,28 @@ class PushReactiveStreamingSoakTest {
                 .thenAnswer(ignored -> Mono.just(persisted.get()));
         when(repository.countPartialEvaluations(projectId, runId))
                 .thenReturn(Mono.just(0L));
+        PushEvaluationControlPort controls = mock(
+                PushEvaluationControlPort.class
+        );
+        when(controls.pauseRequested(any())).thenReturn(Mono.just(false));
+        PushReferenceSnapshotPort referenceSnapshots = mock(
+                PushReferenceSnapshotPort.class
+        );
+        when(referenceSnapshots.findBoundToRun(projectId, runId))
+                .thenReturn(Mono.empty());
         var service = new PushDeterministicEvaluationService(
                 artifacts,
                 parser,
                 repository,
+                repository,
+                repository,
+                controls,
                 (ignoredProject, rawRecipient) -> hash(rawRecipient),
                 new PushDeterministicRuleEngine(List.of()),
                 aggregator(),
-                mock(PushRowSemanticRuntimeService.class)
+                mock(PushRowSemanticRuntimeService.class),
+                referenceSnapshots,
+                new PushReferenceEvaluationEngine()
         );
         long started = System.nanoTime();
 

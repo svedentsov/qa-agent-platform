@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
@@ -14,17 +14,14 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_GOLDEN_CURATE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushGoldenProgramServiceTest {
 
@@ -54,10 +51,10 @@ class PushGoldenProgramServiceTest {
         projects = mock(PushProjectScopeAuthorizer.class);
         permissions = mock(PermissionDecisionService.class);
         port = mock(PushGoldenProgramPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "75700000-0000-4000-8000-000000000014",
-            List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT.toString()), List.of()
+        PushActor identity = new PushActor(
+            "75700000-0000-4000-8000-000000000014",
+            Optional.of("qa-lead"),
+            PushActor.TrustLevel.AUTHENTICATED
         );
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(PUSH_QUALITY_EVALUATION_READ))
@@ -113,7 +110,7 @@ class PushGoldenProgramServiceTest {
         ));
         when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
             new PushGoldenProgramPort.ExistingEvidence(
-                0, 0, 0, null, null, null, null
+                0, 0, 0, null, null, null, null, 0
             )
         ));
 
@@ -150,7 +147,10 @@ class PushGoldenProgramServiceTest {
                 );
                 assertThat(result.draftBlockers()).extracting(
                     PushGoldenProgramService.Blocker::code
-                ).doesNotContain("INDEPENDENT_GOLDEN_CORPUS_REQUIRED");
+                ).containsExactlyInAnyOrder(
+                    "PROFILE_EVALUATOR_VERSION_DRIFT",
+                    "GOLDEN_QUALITY_POLICY_MISSING"
+                );
                 assertThat(result.evaluators().getFirst()
                     .systemRiskRecommendation()).isEqualTo("BALANCED");
                 assertThat(result.evaluators().getFirst().plannedTargetItems())
@@ -180,7 +180,7 @@ class PushGoldenProgramServiceTest {
         ));
         when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
             new PushGoldenProgramPort.ExistingEvidence(
-                0, 0, 0, UUID.randomUUID(), "CORPUS_FROZEN", 120, NOW
+                0, 0, 0, UUID.randomUUID(), "CORPUS_FROZEN", 120, NOW, 0
             )
         ));
 
@@ -200,20 +200,7 @@ class PushGoldenProgramServiceTest {
     }
 
     @Test
-    void missingPublicationIsSafeNotFound() {
-        when(port.findPublication(PROJECT, PUBLICATION)).thenReturn(Mono.empty());
-
-        StepVerifier.create(service.preflight(PROJECT, PUBLICATION))
-            .expectErrorSatisfies(error -> {
-                assertThat(error).isInstanceOf(PushQualityFailure.class);
-                assertThat(((PushQualityFailure) error).code())
-                    .isEqualTo("GOLDEN_PROFILE_PUBLICATION_NOT_FOUND");
-            })
-            .verify();
-    }
-
-    @Test
-    void createsAtomicDraftWhenOnlyFutureCorpusRequirementRemains()
+    void reportsActiveGoldenDatasetsAsExplicitReplacementBlocker()
         throws Exception {
         when(port.findPublication(PROJECT, PUBLICATION))
             .thenReturn(Mono.just(profile()));
@@ -229,7 +216,56 @@ class PushGoldenProgramServiceTest {
         ));
         when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
             new PushGoldenProgramPort.ExistingEvidence(
-                0, 0, 0, null, null, null, null
+                0, 0, 0, UUID.randomUUID(), "DRAFT", 600, NOW, 1
+            )
+        ));
+
+        StepVerifier.create(service.preflight(PROJECT, PUBLICATION))
+            .assertNext(result -> {
+                assertThat(result.status()).isEqualTo("BLOCKED");
+                assertThat(result.draftStatus()).isEqualTo("BLOCKED");
+                assertThat(result.existingEvidence().activeGoldenDatasetCount())
+                    .isOne();
+                assertThat(result.draftBlockers()).extracting(
+                    PushGoldenProgramService.Blocker::code
+                ).containsExactly(
+                    "GOLDEN_ACTIVE_DATASET_REPLACEMENT_REQUIRED"
+                );
+            })
+            .verifyComplete();
+    }
+
+    @Test
+    void missingPublicationIsSafeNotFound() {
+        when(port.findPublication(PROJECT, PUBLICATION)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.preflight(PROJECT, PUBLICATION))
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(PushQualityFailure.class);
+                assertThat(((PushQualityFailure) error).code())
+                    .isEqualTo("GOLDEN_PROFILE_PUBLICATION_NOT_FOUND");
+            })
+            .verify();
+    }
+
+    @Test
+    void createsAtomicDraftBeforePeopleAndCorpusWhenTechnicalPreflightIsReady()
+        throws Exception {
+        when(port.findPublication(PROJECT, PUBLICATION))
+            .thenReturn(Mono.just(profile()));
+        when(port.listActiveLlmEvaluators(PROJECT, PUBLICATION))
+            .thenReturn(Flux.just(candidate(
+                "TOV_SENSITIVE_INFERENCE_DISCLOSURE", "PRIVACY",
+                VERSION, true
+            )));
+        when(port.participantReadiness(PROJECT)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ParticipantReadiness(
+                0, 0, 0, 0, 0, false, false
+            )
+        ));
+        when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ExistingEvidence(
+                0, 0, 0, null, null, null, null, 0
             )
         ));
         when(port.createDraft(any())).thenAnswer(invocation -> {
@@ -259,6 +295,8 @@ class PushGoldenProgramServiceTest {
             .isEqualTo("75700000-0000-4000-8000-000000000014");
         assertThat(command.getValue().idempotencyKeyHash()).hasSize(64);
         assertThat(command.getValue().correlationId()).isNotNull();
+        assertThat(command.getValue().workflowModel())
+            .isEqualTo("PER_EVALUATOR_V1");
         assertThat(command.getValue().evaluatorPlans()).singleElement()
             .satisfies(plan -> {
                 assertThat(plan.evaluatorCode())
@@ -273,14 +311,144 @@ class PushGoldenProgramServiceTest {
     }
 
     @Test
-    void rejectsDraftBeforeRepositoryWhenDistinctRoleTeamIsImpossible()
+    void letsRepositoryResolveIdempotentReplayDespiteActiveDatasetBlocker()
+        throws Exception {
+        when(port.findPublication(PROJECT, PUBLICATION))
+            .thenReturn(Mono.just(profile()));
+        when(port.listActiveLlmEvaluators(PROJECT, PUBLICATION))
+            .thenReturn(Flux.just(candidate(
+                "TOV_SENSITIVE_INFERENCE_DISCLOSURE", "PRIVACY",
+                VERSION, true
+            )));
+        when(port.participantReadiness(PROJECT)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ParticipantReadiness(
+                0, 0, 0, 0, 0, false, false
+            )
+        ));
+        when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ExistingEvidence(
+                0, 0, 0, UUID.randomUUID(), "DRAFT", 600, NOW, 1
+            )
+        ));
+        when(port.createDraft(any())).thenAnswer(invocation -> {
+            PushGoldenProgramPort.CreateDraft command = invocation.getArgument(0);
+            return Mono.just(new PushGoldenProgramPort.DraftProgram(
+                command.id(), command.projectId(), command.profile().id(),
+                "DRAFT", command.evaluatorPlans().size(),
+                command.activeCatalogDigest(),
+                command.profile().executionPlanDigest(),
+                command.requestFingerprint(), 1, command.occurredAt(), true
+            ));
+        });
+
+        StepVerifier.create(service.createDraft(
+                PROJECT, PUBLICATION, "golden-draft-replay-key-0001", null
+            )).assertNext(result -> assertThat(result.idempotentReplay()).isTrue())
+            .verifyComplete();
+
+        verify(port).createDraft(any());
+    }
+
+    @Test
+    void createsExplicitSuccessorOnlyForExactActivePredecessor()
+        throws Exception {
+        UUID predecessorId = UUID.fromString(
+            "75700000-0000-4000-8000-000000000031"
+        );
+        when(port.findPublication(PROJECT, PUBLICATION))
+            .thenReturn(Mono.just(profile()));
+        when(port.listActiveLlmEvaluators(PROJECT, PUBLICATION))
+            .thenReturn(Flux.just(candidate(
+                "TOV_SENSITIVE_INFERENCE_DISCLOSURE", "PRIVACY",
+                VERSION, true
+            )));
+        when(port.participantReadiness(PROJECT)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ParticipantReadiness(
+                0, 0, 0, 0, 0, false, false
+            )
+        ));
+        when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ExistingEvidence(
+                0, 0, 0, predecessorId, "DRAFT", 600, NOW, 1
+            )
+        ));
+        when(port.createSuccessorDraft(any())).thenAnswer(invocation -> {
+            PushGoldenProgramPort.CreateSuccessorDraft replacement =
+                invocation.getArgument(0);
+            PushGoldenProgramPort.CreateDraft successor = replacement.successor();
+            return Mono.just(new PushGoldenProgramPort.DraftProgram(
+                successor.id(), successor.projectId(), successor.profile().id(),
+                "DRAFT", successor.evaluatorPlans().size(),
+                successor.activeCatalogDigest(),
+                successor.profile().executionPlanDigest(),
+                successor.requestFingerprint(), 1,
+                successor.occurredAt(), false
+            ));
+        });
+
+        StepVerifier.create(service.createSuccessorDraft(
+            PROJECT, predecessorId, 7, PUBLICATION,
+            "golden-successor-key-0001", null
+        )).assertNext(result -> {
+            assertThat(result.status()).isEqualTo("DRAFT");
+            assertThat(result.idempotentReplay()).isFalse();
+        }).verifyComplete();
+
+        var capture = org.mockito.ArgumentCaptor.forClass(
+            PushGoldenProgramPort.CreateSuccessorDraft.class
+        );
+        verify(port).createSuccessorDraft(capture.capture());
+        assertThat(capture.getValue().predecessorProgramId())
+            .isEqualTo(predecessorId);
+        assertThat(capture.getValue().expectedPredecessorRevision())
+            .isEqualTo(7);
+        assertThat(capture.getValue().successor().requestFingerprint())
+            .hasSize(64);
+    }
+
+    @Test
+    void rejectsSuccessorWhenThereIsNoActivePredecessorDataset()
+        throws Exception {
+        UUID predecessorId = UUID.randomUUID();
+        when(port.findPublication(PROJECT, PUBLICATION))
+            .thenReturn(Mono.just(profile()));
+        when(port.listActiveLlmEvaluators(PROJECT, PUBLICATION))
+            .thenReturn(Flux.just(candidate(
+                "TOV_SENSITIVE_INFERENCE_DISCLOSURE", "PRIVACY",
+                VERSION, true
+            )));
+        when(port.participantReadiness(PROJECT)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ParticipantReadiness(
+                0, 0, 0, 0, 0, false, false
+            )
+        ));
+        when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
+            new PushGoldenProgramPort.ExistingEvidence(
+                0, 0, 0, null, null, null, null, 0
+            )
+        ));
+
+        StepVerifier.create(service.createSuccessorDraft(
+            PROJECT, predecessorId, 1, PUBLICATION,
+            "golden-successor-key-0002", null
+        )).expectErrorSatisfies(error -> {
+            assertThat(error).isInstanceOf(PushQualityFailure.class);
+            assertThat(((PushQualityFailure) error).code())
+                .isEqualTo("GOLDEN_SUCCESSOR_PREDECESSOR_NOT_ACTIVE");
+        }).verify();
+
+        verify(port, never()).createSuccessorDraft(any());
+    }
+
+    @Test
+    void rejectsDraftBeforeRepositoryWhenPublishedPolicyIsMissing()
         throws Exception {
         when(port.findPublication(PROJECT, PUBLICATION))
             .thenReturn(Mono.just(profile()));
         when(port.listActiveLlmEvaluators(PROJECT, PUBLICATION))
             .thenReturn(Flux.just(candidate(
                 "TOV_PERSONALIZATION_CONFIDENCE", "COMPOSITION",
-                VERSION, true
+                VERSION, false
             )));
         when(port.participantReadiness(PROJECT)).thenReturn(Mono.just(
             new PushGoldenProgramPort.ParticipantReadiness(
@@ -289,7 +457,7 @@ class PushGoldenProgramServiceTest {
         ));
         when(port.existingEvidence(PROJECT, PUBLICATION)).thenReturn(Mono.just(
             new PushGoldenProgramPort.ExistingEvidence(
-                0, 0, 0, null, null, null, null
+                0, 0, 0, null, null, null, null, 0
             )
         ));
 
@@ -304,59 +472,6 @@ class PushGoldenProgramServiceTest {
         verify(port, never()).createDraft(any());
     }
 
-    @Test
-    void startsLabelingWithExactRevisionAndCanonicalCommandIdentity() {
-        UUID programId = UUID.fromString(
-            "76100000-0000-4000-8000-000000000001"
-        );
-        when(port.startLabeling(any())).thenAnswer(invocation -> {
-            PushGoldenProgramPort.StartLabeling command =
-                invocation.getArgument(0);
-            return Mono.just(new PushGoldenProgramPort.LabelingProgram(
-                command.programId(), command.projectId(), "LABELING",
-                56, 56, 120, 6_720, 4,
-                command.occurredAt(), false
-            ));
-        });
-
-        StepVerifier.create(service.startLabeling(
-            PROJECT, programId, 3,
-            "golden-labeling-key-0001", null
-        )).assertNext(result -> {
-            assertThat(result.id()).isEqualTo(programId);
-            assertThat(result.status()).isEqualTo("LABELING");
-            assertThat(result.evaluatorPlanCount()).isEqualTo(56);
-            assertThat(result.annotationBatchCount()).isEqualTo(56);
-            assertThat(result.annotationUnitCount()).isEqualTo(6_720);
-            assertThat(result.aggregateRevision()).isEqualTo(4);
-        }).verifyComplete();
-
-        var command = org.mockito.ArgumentCaptor
-            .forClass(PushGoldenProgramPort.StartLabeling.class);
-        verify(port).startLabeling(command.capture());
-        assertThat(command.getValue().programId()).isEqualTo(programId);
-        assertThat(command.getValue().expectedProgramRevision()).isEqualTo(3);
-        assertThat(command.getValue().actorId())
-            .isEqualTo("75700000-0000-4000-8000-000000000014");
-        assertThat(command.getValue().idempotencyKeyHash()).hasSize(64);
-        assertThat(command.getValue().requestFingerprint()).hasSize(64);
-        assertThat(command.getValue().occurredAt()).isEqualTo(NOW);
-        verify(permissions).require(PUSH_QUALITY_GOLDEN_CURATE);
-    }
-
-    @Test
-    void rejectsInvalidLabelingRevisionBeforeRepository() {
-        StepVerifier.create(service.startLabeling(
-            PROJECT, UUID.randomUUID(), 0,
-            "golden-labeling-key-0002", null
-        )).expectErrorSatisfies(error -> {
-            assertThat(error).isInstanceOf(PushQualityFailure.class);
-            assertThat(((PushQualityFailure) error).code())
-                .isEqualTo("GOLDEN_PROGRAM_REVISION_INVALID");
-        }).verify();
-
-        verify(port, never()).startLabeling(any());
-    }
 
     private PushGoldenProgramPort.ProfilePublication profile()
         throws Exception {

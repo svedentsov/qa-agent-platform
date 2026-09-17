@@ -104,6 +104,23 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
     }
 
     @Test
+    void actualDiagnosticRunnerIsAbsentFromFullSchemaProductionScorecards(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path artifactRoot) throws Exception {
+        ConnectionFactory factory = ConnectionFactories.get(
+                "r2dbc:postgresql://" + POSTGRES.getUsername() + ":" + POSTGRES.getPassword() + "@"
+                        + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/" + POSTGRES.getDatabaseName());
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            PushEvaluatorDiagnosticLlmFullSchemaFixture.verify(statement, factory, artifactRoot,
+                    PushEvaluatorDiagnosticLlmFullSchemaFixture.Scenario.SUCCESS);
+            try (ResultSet runs = statement.executeQuery("SELECT project_id,id FROM push_evaluation_runs WHERE evaluator_test_run_id IS NOT NULL")) {
+                assertThat(runs.next()).isTrue();
+                assertThat(scorecardQuery.find(runs.getObject("project_id", UUID.class), runs.getObject("id", UUID.class)).block()).isNull();
+                assertThat(runs.next()).isFalse();
+            }
+        }
+    }
+
+    @Test
     void publishesCanonicalDecisionExactlyOnceWithSafeLineageAndAlert()
             throws SQLException {
         var readySnapshot = repository.queueSnapshot().block();
@@ -445,7 +462,7 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
             statement.executeUpdate("""
                     INSERT INTO push_content_revisions (
                         id, project_id, origin_row_id, content_hash,
-                        encrypted_artifact_locator, content_visibility,
+                        artifact_locator, content_visibility,
                         created_by, created_at, retention_deadline
                     ) VALUES (
                         '49100000-0000-0000-0000-000000000007',

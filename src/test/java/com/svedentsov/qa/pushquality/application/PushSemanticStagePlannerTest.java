@@ -19,6 +19,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.Evaluato
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -74,7 +76,7 @@ class PushSemanticStagePlannerTest {
         );
 
         var plan = planner.planConfigurableEvaluatorStages(
-                context(List.of("QUALITY_TITLE_LENGTH", "QUALITY_DESCRIPTION_LENGTH")),
+                context(List.of("QUALITY_TITLE_LENGTH", "QUALITY_DESCRIPTION_LENGTH"), title, description),
                 content,
                 List.of(description, title),
                 PushSemanticPlanningBudget.startAt(NOW),
@@ -96,7 +98,12 @@ class PushSemanticStagePlannerTest {
                                     call.batchCommand().taskInput();
                     assertThat(input.items()).hasSize(1);
                     assertThat(call.batchCommand().versions())
-                            .isEqualTo(versions());
+                            .satisfies(value -> {
+                                assertThat(value.withoutResolvedInferenceManifest())
+                                    .isEqualTo(versions());
+                                assertThat(value.resolvedInferenceManifest())
+                                    .isNotNull();
+                            });
                 });
         assertThat(plan.calls()).extracting(call ->
                         ((ConfigurableEvaluatorTaskInput)
@@ -180,7 +187,9 @@ class PushSemanticStagePlannerTest {
                                 )
                         )
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
                 content.itemRef(),
@@ -197,6 +206,8 @@ class PushSemanticStagePlannerTest {
                 )),
                 List.of(new EvaluatorReferenceMaterial(
                         ReferenceType.EDITORIAL_LEXICON,
+                        null,
+                        null,
                         EvaluatorReferenceSource.PROJECT,
                         referenceVersionId.toString(),
                         "e".repeat(64),
@@ -217,7 +228,7 @@ class PushSemanticStagePlannerTest {
                 );
 
         var plan = planner.planConfigurableEvaluatorStages(
-                context(List.of("TOV_CULTURAL_REFERENCE_FREQUENCY")),
+                context(List.of("TOV_CULTURAL_REFERENCE_FREQUENCY"), input),
                 content,
                 List.of(input),
                 PushSemanticPlanningBudget.startAt(NOW),
@@ -241,7 +252,7 @@ class PushSemanticStagePlannerTest {
 
         var projection = prompts.planningProjection(input);
         var estimate = planner.tokenEstimate(
-                context(List.of("QUALITY_TITLE_LENGTH")),
+                context(List.of("QUALITY_TITLE_LENGTH"), input),
                 input
         );
 
@@ -303,7 +314,9 @@ class PushSemanticStagePlannerTest {
                                         "row-description",
                                         "QUALITY_DESCRIPTION_LENGTH"
                                 )
-                        )
+                        ),
+                        null,
+                        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                 );
 
         assertThatThrownBy(() -> planner.planConfigurableEvaluatorStages(
@@ -344,7 +357,7 @@ class PushSemanticStagePlannerTest {
                 context(List.of(
                         "QUALITY_TITLE_LENGTH",
                         "QUALITY_DESCRIPTION_LENGTH"
-                )),
+                ), grouped),
                 content,
                 List.of(grouped),
                 PushSemanticPlanningBudget.startAt(NOW),
@@ -358,6 +371,9 @@ class PushSemanticStagePlannerTest {
             assertThat(planned.evaluatorVersion()).isEqualTo(
                     "evaluator-set:" + setDigest
             );
+            assertThat(call.maxOutputTokens()).isEqualTo(ModelConfiguration.DEFAULT.maxOutputTokens());
+            assertThat(plan.budgetSnapshot().runTokens()).isEqualTo(call.reservedTokens());
+            assertThat(plan.budgetSnapshot().runCalls()).isEqualTo(1);
             assertThat(planned.items()).extracting(item ->
                     item.ruleCode().name()).containsExactly(
                     "QUALITY_DESCRIPTION_LENGTH",
@@ -406,7 +422,197 @@ class PushSemanticStagePlannerTest {
         ).rejection()).isEqualTo(BudgetRejection.WALL_TIME_EXHAUSTED);
     }
 
-    private PlanningContext context(List<String> evaluatorCodes) {
+    @ParameterizedTest
+    @ValueSource(ints = {1024, 12288, 16384})
+    void reservesTheSameVersionOwnedLimitAsTheProviderRequest(int limit) {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7", "1".repeat(64));
+        var model = new ModelConfiguration(new BigDecimal("0.3"), limit);
+        var inference = PushSemanticResolvedInferenceManifest.resolve(input.taskType(), model);
+        var context = context(List.of("QUALITY_TITLE_LENGTH"), input)
+                .withResolvedInference(Map.of(input.evaluatorVersion(), inference));
+
+        var plan = planner.planConfigurableEvaluatorStages(context, content(),
+                List.of(input), PushSemanticPlanningBudget.startAt(NOW), NOW);
+
+        assertThat(plan.unprocessed()).isEmpty();
+        assertThat(planner.tokenEstimate(context, input).outputTokens()).isEqualTo(limit);
+        assertThat(plan.calls()).singleElement().satisfies(call -> {
+            assertThat(call.maxOutputTokens()).isEqualTo(inference.maxOutputTokens());
+            assertThat(call.reservedTokens()).isEqualTo((long) call.estimatedInputTokens() + limit);
+            assertThat(plan.budgetSnapshot().runTokens()).isEqualTo(call.reservedTokens());
+        });
+    }
+
+    @Test
+    void rejectsAReservationThatWouldFitOnlyWithTheOldDefaultOutputLimit() {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7", "1".repeat(64));
+        var inference = PushSemanticResolvedInferenceManifest.resolve(input.taskType(),
+                new ModelConfiguration(BigDecimal.ZERO, 12288));
+        var context = context(List.of("QUALITY_TITLE_LENGTH"), input)
+                .withResolvedInference(Map.of(input.evaluatorVersion(), inference));
+        var budget = PushSemanticPlanningBudget.forProfileRun(NOW, 1, 1);
+        long remaining = (long) planner.tokenEstimate(context, input).inputTokens()
+                + PushSemanticTaskRuntimePolicy.outputTokens(input.taskType());
+        int alreadySpent = Math.toIntExact(
+                PushSemanticPlanningBudget.runLimits(1, 1).tokens() - remaining);
+        assertThat(budget.tryReserve(input.taskType(), Set.of(content().itemRef()),
+                alreadySpent - 1, 1, NOW).accepted()).isTrue();
+        var before = budget.snapshot();
+
+        var plan = planner.planConfigurableEvaluatorStages(context, content(),
+                List.of(input), budget, NOW);
+
+        assertThat(plan.calls()).isEmpty();
+        assertThat(plan.unprocessed()).singleElement().satisfies(item ->
+                assertThat(item.reason()).isEqualTo(
+                        PushSemanticStagePlanner.PlanningRejection.RUN_TOKEN_BUDGET_EXHAUSTED));
+        assertThat(budget.snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void rejectsContextOverflowUsingTheVersionLimitBeforeReservingAnything() {
+        var content = new SemanticContentItem("row-1", "a".repeat(64),
+                "Short " + "word ".repeat(6400).trim(), "word ".repeat(5000).trim(), List.of());
+        var input = evaluator(content, "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7", "1".repeat(64));
+        var inference = PushSemanticResolvedInferenceManifest.resolve(input.taskType(),
+                new ModelConfiguration(BigDecimal.ZERO, 16384));
+        var context = context(List.of("QUALITY_TITLE_LENGTH"), input)
+                .withResolvedInference(Map.of(input.evaluatorVersion(), inference));
+        var estimate = planner.tokenEstimate(context, input);
+        int window = inference.options().numContextTokens();
+        assertThat(estimate.inputTokens() + PushSemanticTaskRuntimePolicy.outputTokens(input.taskType()))
+                .isLessThanOrEqualTo(window);
+        assertThat(estimate.totalTokens()).isGreaterThan(window);
+        var budget = PushSemanticPlanningBudget.startAt(NOW);
+        var before = budget.snapshot();
+
+        var plan = planner.planConfigurableEvaluatorStages(context, content,
+                List.of(input), budget, NOW);
+
+        assertThat(plan.calls()).isEmpty();
+        assertThat(plan.unprocessed()).singleElement().satisfies(item ->
+                assertThat(item.reason()).isEqualTo(
+                        PushSemanticStagePlanner.PlanningRejection.CONTEXT_LIMIT_EXCEEDED));
+        assertThat(budget.snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void missingWrongVersionOrWrongTaskManifestNeverFallsBackToDefaults() {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7", "1".repeat(64));
+        var exact = PushSemanticResolvedInferenceManifest.resolve(input.taskType(), ModelConfiguration.DEFAULT);
+        var wrongTask = PushSemanticResolvedInferenceManifest.resolve(
+                SemanticTaskType.CLAIM_EXTRACT, ModelConfiguration.DEFAULT);
+        for (Map<String, PushSemanticResolvedInferenceManifest.Manifest> inference : List.of(
+                Map.<String, PushSemanticResolvedInferenceManifest.Manifest>of(),
+                Map.of("evaluator-version-8", exact),
+                Map.of(input.evaluatorVersion(), wrongTask))) {
+            var context = context(List.of("QUALITY_TITLE_LENGTH"), input)
+                    .withResolvedInference(inference);
+            var budget = PushSemanticPlanningBudget.startAt(NOW);
+            var before = budget.snapshot();
+            assertThatThrownBy(() -> planner.planConfigurableEvaluatorStages(context,
+                    content(), List.of(input), budget, NOW))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Exact evaluator inference is unavailable for planning");
+            assertThat(budget.snapshot()).isEqualTo(before);
+        }
+    }
+
+    @Test
+    void plannedCallIdentityIncludesTheResolvedInferenceManifest() {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7", "1".repeat(64));
+        var low = context(List.of("QUALITY_TITLE_LENGTH"), input);
+        var high = low.withResolvedInference(Map.of(input.evaluatorVersion(),
+                PushSemanticResolvedInferenceManifest.resolve(input.taskType(),
+                        new ModelConfiguration(BigDecimal.ZERO, 12288))));
+        var baseline = planner.planConfigurableEvaluatorStages(low, content(),
+                List.of(input), PushSemanticPlanningBudget.startAt(NOW), NOW);
+        var changed = planner.planConfigurableEvaluatorStages(high, content(),
+                List.of(input), PushSemanticPlanningBudget.startAt(NOW), NOW);
+        var repeated = planner.planConfigurableEvaluatorStages(high, content(),
+                List.of(input), PushSemanticPlanningBudget.startAt(NOW), NOW);
+        assertThat(changed.calls().getFirst().plannedCallId())
+                .isNotEqualTo(baseline.calls().getFirst().plannedCallId())
+                .isEqualTo(repeated.calls().getFirst().plannedCallId());
+    }
+
+    @Test
+    void observedProfilePlansAnApplicableSubsetWithoutChangingFrozenModelPins() {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH", "evaluator-version-7", "1".repeat(64));
+        var exact = observed(ModelConfiguration.DEFAULT);
+        var other = observed(new ModelConfiguration(new BigDecimal("0.4"), 12288));
+        var frozen = Map.of(input.evaluatorVersion(), exact, "evaluator-version-11", other);
+        var context = observedContext(input, frozen, Map.of(input.evaluatorVersion(), exact),
+            PushProfileSemanticVersionPins.fingerprint(frozen));
+        var plan = planner.planConfigurableEvaluatorStages(context, content(), List.of(input),
+            PushSemanticPlanningBudget.startAt(NOW), NOW);
+        assertThat(plan.calls().size()).isEqualTo(1);
+        var pins = plan.calls().getFirst().batchCommand().versions();
+        assertThat(pins.resolvedInferenceManifest().manifestDigest()).isEqualTo(exact.manifestDigest());
+        assertThat(pins.modelCapabilityProfileVersion()).isEqualTo(exact.runtimeObservation().observationVersion());
+        assertThat(pins.modelFingerprint()).isEqualTo(exact.runtimeObservation().fingerprint());
+        assertThat(pins.resolvedFrom(context.taskVersions().get(input.taskType()))).isTrue();
+        assertThat(context.taskVersions().get(input.taskType()).modelFingerprint())
+            .isEqualTo(PushProfileSemanticVersionPins.fingerprint(frozen));
+    }
+
+    @Test
+    void observedProfileRejectsMissingChangedOrUnobservedFrozenModelsBeforeBudgetReservation() {
+        var input = evaluator(content(), "QUALITY_TITLE_LENGTH", "evaluator-version-7", "1".repeat(64));
+        var exact = observed(ModelConfiguration.DEFAULT);
+        var frozen = Map.of(input.evaluatorVersion(), exact);
+        var hash = PushProfileSemanticVersionPins.fingerprint(frozen);
+        var different = observed(new ModelConfiguration(new BigDecimal("0.5"), 12288));
+        var unobserved = Map.of(input.evaluatorVersion(), PushSemanticResolvedInferenceManifest.resolve(input.taskType(), ModelConfiguration.DEFAULT));
+        var contexts = List.of(
+            observedContext(input, Map.of(), frozen, hash),
+            observedContext(input, frozen, frozen, "0".repeat(64)),
+            observedContext(input, frozen, Map.of(input.evaluatorVersion(), different), hash),
+            observedContext(input, unobserved, unobserved, PushProfileSemanticVersionPins.fingerprint(unobserved)));
+        for (var context : contexts) {
+            var budget = PushSemanticPlanningBudget.startAt(NOW);
+            var before = budget.snapshot();
+            assertThatThrownBy(() -> planner.planConfigurableEvaluatorStages(context, content(), List.of(input), budget, NOW))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("semantic planner versions are not canonical");
+            assertThat(budget.snapshot()).isEqualTo(before);
+        }
+    }
+
+    private PlanningContext observedContext(ConfigurableEvaluatorTaskInput input,
+        Map<String, PushSemanticResolvedInferenceManifest.Manifest> frozen,
+        Map<String, PushSemanticResolvedInferenceManifest.Manifest> selected, String fingerprint) {
+        var base = context(List.of("QUALITY_TITLE_LENGTH", "QUALITY_DESCRIPTION_LENGTH"), input);
+        var version = versions();
+        var observed = new PushSemanticBatchVersions(version.evaluationProfileVersion(), version.promptVersion(),
+            version.promptDigest(), version.rubricVersion(), version.rubricDigest(), version.outputSchemaVersion(),
+            version.outputSchemaDigest(), PushProfileSemanticVersionPins.PROFILE_VERSION, fingerprint,
+            version.sanitizerVersion(), version.referenceSnapshotVersion(), null);
+        return new PlanningContext(base.projectId(), base.runId(), base.evaluationSubjectType(), base.evaluationSubjectId(),
+            base.configFingerprint(), Map.of(input.taskType(), observed), base.retentionDeadline(), base.evaluatorPlan(),
+            selected, null, frozen);
+    }
+
+    private static PushSemanticResolvedInferenceManifest.Manifest observed(ModelConfiguration configuration) {
+        var configured = PushSemanticResolvedInferenceManifest.resolve(SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE, configuration);
+        var observation = new PushSemanticResolvedInferenceManifest.RuntimeObservation(
+            PushSemanticResolvedInferenceManifest.RUNTIME_OBSERVATION_VERSION, "test-runtime-v1", configured.modelName(),
+            "d".repeat(64), "test-family", "20b", "Q4", 131072, Set.of("completion"), null);
+        return new PushSemanticResolvedInferenceManifest.Manifest(PushSemanticResolvedInferenceManifest.OBSERVED_VERSION,
+            configured.runtimePolicyVersion(), configured.taskType(), configured.provider(), configured.modelName(),
+            configured.modelSource(), configured.projectDefaultModelRevision(), configured.projectDefaultModelRevisionStatus(),
+            configured.maxOutputTokens(), configured.options(), configured.providerTimeoutPolicyMillis(),
+            configured.structuredOutputMode(), configured.toolsEnabled(), configured.streamEnabled(), observation, null);
+    }
+
+    private PlanningContext context(
+            List<String> evaluatorCodes,
+            ConfigurableEvaluatorTaskInput... inputs
+    ) {
         List<EvaluatorBinding> bindings = evaluatorCodes.stream()
                 .map(this::binding)
                 .toList();
@@ -421,7 +627,15 @@ class PushSemanticStagePlannerTest {
                         versions()
                 ),
                 NOW.plus(1, ChronoUnit.DAYS),
-                PushEvaluatorExecutionPlan.compileBindings(bindings)
+                PushEvaluatorExecutionPlan.compileBindings(bindings),
+                java.util.Arrays.stream(inputs).collect(java.util.stream.Collectors.toMap(
+                        ConfigurableEvaluatorTaskInput::evaluatorVersion,
+                        value -> PushSemanticResolvedInferenceManifest.resolve(
+                                value.taskType(), ModelConfiguration.DEFAULT
+                        )
+                )),
+                null,
+                Map.of()
         );
     }
 
@@ -456,7 +670,8 @@ class PushSemanticStagePlannerTest {
                 "gpt-oss-20b-local-v1",
                 "9".repeat(64),
                 PushSemanticBatchSanitizer.VERSION,
-                "project-references-v1"
+                "project-references-v1",
+                null
         );
     }
 

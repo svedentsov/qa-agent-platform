@@ -311,7 +311,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                     project_id UUID NOT NULL,
                     origin_row_id UUID NOT NULL,
                     content_hash VARCHAR(64) NOT NULL,
-                    encrypted_artifact_locator TEXT NOT NULL,
+                    artifact_locator TEXT NOT NULL,
                     content_visibility VARCHAR(24) NOT NULL,
                     retention_deadline TIMESTAMPTZ NOT NULL
                 )
@@ -439,7 +439,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         statement.executeUpdate("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', '%s',
@@ -522,7 +522,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         return """
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', '%s',

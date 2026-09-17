@@ -40,7 +40,9 @@ class PostgresPushRetentionRepositoryPostgresTest {
             "53000000-0000-0000-0000-000000000002"
     );
     private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16-alpine")
+            new PostgreSQLContainer<>(org.testcontainers.utility.DockerImageName.parse(
+                "pgvector/pgvector:pg16@sha256:1d533553fefe4f12e5d80c7b80622ba0c382abb5758856f52983d8789179f0fb"
+            ).asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName("qa_agent_platform_push_retention")
                     .withUsername("qa")
                     .withPassword("qa");
@@ -53,31 +55,19 @@ class PostgresPushRetentionRepositoryPostgresTest {
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE qa_runtime NOLOGIN");
-            statement.execute("""
-                    CREATE TABLE test_case_projects (
-                        id UUID PRIMARY KEY,
-                        name VARCHAR(255) NOT NULL,
-                        created_by VARCHAR(255) NOT NULL
-                    )
-                    """);
+        }
+        Flyway flyway = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration").load();
+        PushQualityMigrationTestSupport.migrateAllPending(flyway);
+        flyway.validate();
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
             statement.executeUpdate("""
                     INSERT INTO test_case_projects(id, name, created_by)
                     VALUES ('%s', 'Push retention test', 'retention-owner')
                     """.formatted(PROJECT_ID));
-            PushQualityMigrationTestSupport
-                    .createChatSourceBindingBaseline(statement);
         }
-        Flyway flyway = Flyway.configure()
-                .dataSource(
-                        POSTGRES.getJdbcUrl(),
-                        POSTGRES.getUsername(),
-                        POSTGRES.getPassword()
-                )
-                .locations("classpath:db/migration")
-                .baselineVersion("466")
-                .load();
-        flyway.baseline();
-        PushQualityMigrationTestSupport.migrateAllPending(flyway);
 
         ConnectionFactory connectionFactory = ConnectionFactories.get(
                 "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
@@ -295,7 +285,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
         assertThat(text("""
                 SELECT cursor_key
                   FROM push_retention_orphan_scan
-                 WHERE scan_key = 'push-filesystem-orphans-v1'
+                 WHERE scan_key = 'push-database-orphans-v1'
                 """)).isEqualTo(next.value());
 
         OrphanScanClaim resumed = repository.claimOrphanScan(
@@ -310,7 +300,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
         assertThatThrownBy(() -> execute("""
                 UPDATE push_retention_orphan_scan
                    SET cursor_key = repeat('x', 75)
-                 WHERE scan_key = 'push-filesystem-orphans-v1'
+                 WHERE scan_key = 'push-database-orphans-v1'
                 """))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining(
@@ -577,7 +567,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
         execute("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', repeat('c', 64),
@@ -594,7 +584,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
         execute("""
                 INSERT INTO push_content_revisions (
                     id, project_id, origin_row_id, content_hash,
-                    encrypted_artifact_locator, content_visibility,
+                    artifact_locator, content_visibility,
                     created_by, created_at, retention_deadline
                 ) VALUES (
                     '%s', '%s', '%s', repeat('f', 64),

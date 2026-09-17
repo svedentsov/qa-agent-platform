@@ -16,15 +16,16 @@ class FileStorageDeploymentContractTest {
 
         assertThat(dockerfile).contains(
                 "mkdir -p /app/state/uploads",
-                "/app/state/runtime-artifacts",
                 "/app/state/audit-exports",
                 "/app/state/logs",
                 "ln -s /app/state/uploads /app/uploads",
-                "ln -s /app/state/runtime-artifacts /app/runtime-artifacts",
                 "ln -s /app/state/audit-exports /app/audit-exports",
                 "ln -s /app/state/logs /app/logs",
                 "chown -R appuser:appgroup /app/state",
                 "USER appuser"
+        ).doesNotContain(
+                "/app/state/runtime-artifacts",
+                "ln -s /app/state/runtime-artifacts /app/runtime-artifacts"
         );
         assertThat(dockerfile.indexOf("mkdir -p /app/state/uploads"))
                 .isLessThan(dockerfile.indexOf("USER appuser"));
@@ -45,6 +46,7 @@ class FileStorageDeploymentContractTest {
         ).doesNotContain(
                 "upload-data:",
                 "runtime-artifact-data:",
+                "/app/runtime-artifacts",
                 "audit-export-data:",
                 "log-data:"
         );
@@ -69,21 +71,21 @@ class FileStorageDeploymentContractTest {
     }
 
     @Test
-    void pushQualityEncryptionSecretSurvivesBuildDirectoryCleanup() throws IOException {
+    void pushQualityIntegritySecretSurvivesBuildDirectoryCleanup() throws IOException {
         String compose = Files.readString(Path.of("docker-compose.yml"));
         String initializer = Files.readString(Path.of(
                 "scripts/security/Initialize-PushQualityLocalSecret.ps1"
         ));
 
         assertThat(compose).contains(
-                "file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./.secrets/pushquality-storage-encryption-key}"
+                "file: ${APP_PUSHQUALITY_INTEGRITY_HMAC_SECRET_FILE:-./.secrets/pushquality-integrity-hmac-secret}"
         ).doesNotContain(
-                "APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./build/"
+                "APP_PUSHQUALITY_INTEGRITY_HMAC_SECRET_FILE:-./build/"
         );
         assertThat(initializer).contains(
-                "'.secrets\\pushquality-storage-encryption-key'"
+                "'.secrets\\pushquality-integrity-hmac-secret'"
         ).doesNotContain(
-                "'build\\local-secrets\\pushquality-storage-encryption-key'"
+                "'build\\local-secrets\\pushquality-integrity-hmac-secret'"
         );
     }
 }

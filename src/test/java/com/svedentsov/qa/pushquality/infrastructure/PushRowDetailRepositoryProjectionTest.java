@@ -39,7 +39,7 @@ class PushRowDetailRepositoryProjectionTest {
                         + "PostgresPushRowDetailRepository.java"
         ));
         int projectionStart = source.indexOf(
-                "END AS encrypted_artifact_locator,"
+                "END AS artifact_locator,"
         );
         int projectionEnd = source.indexOf(
                 "END AS effective_content_visibility,",

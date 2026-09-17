@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.integration.platform.scoring.PushSoftScoringAdapter;
+
 import com.svedentsov.qa.agentops.domain.scoring.service.HardGateEvaluator;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricAggregationService;
 import com.svedentsov.qa.agentops.domain.scoring.service.MetricNormalizationService;
@@ -21,6 +23,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ContentMeasurements;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
+        .ReusableSemanticResultSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .CacheStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
@@ -34,7 +38,7 @@ import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import com.svedentsov.qa.pushquality.infrastructure.ApacheCommonsPushCsvParser;
-import com.svedentsov.qa.pushquality.infrastructure.EncryptedFilesystemPushQualityArtifactStore;
+import com.svedentsov.qa.pushquality.infrastructure.InMemoryPushArtifactStore;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityStorageProperties;
 import com.svedentsov.qa.pushquality.infrastructure.PushRecipientIdentityHasher;
 import org.junit.jupiter.api.Test;
@@ -58,6 +62,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PushDeterministicEvaluationServiceTest {
@@ -71,6 +77,39 @@ class PushDeterministicEvaluationServiceTest {
     Path tempDir;
 
     @Test
+    void llmPublicationWithoutSemanticPinsCannotSilentlyUseDeterministicOnlyExecution() {
+        UUID project=UUID.randomUUID(), run=UUID.randomUUID();
+        var context=mock(EvaluationContext.class);
+        var semanticContext=mock(BatchSemanticContext.class);
+        var runtime=mock(com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot.class);
+        var publication=mock(com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication.class);
+        var evaluator=new PushEvaluatorDiagnosticFixture();
+        var bindings=evaluator.material().bindings();
+        when(context.batchSemantic()).thenReturn(semanticContext);
+        when(semanticContext.versions()).thenReturn(new SemanticVersionSnapshot(null,null,null,null));
+        when(semanticContext.profileRuntime()).thenReturn(runtime);
+        when(runtime.evaluatorPublication()).thenReturn(publication);
+        when(publication.bindings()).thenReturn(bindings);
+        var repository=mock(PushEvaluationRepositoryPort.class);
+        when(repository.loadEvaluationContext(project,run)).thenReturn(Mono.just(context));
+        when(repository.loadCorpusRows(project,run)).thenReturn(Mono.just(List.of()));
+        var references=mock(PushReferenceSnapshotPort.class);
+        when(references.findBoundToRun(project,run)).thenReturn(Mono.empty());
+        var artifacts=mock(com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort.class);
+        var parser=mock(com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort.class);
+        var semantic=mock(PushRowSemanticRuntimeService.class);
+        var service=new PushDeterministicEvaluationService(artifacts,parser,repository,repository,repository,
+            mock(PushEvaluationControlPort.class),mock(com.svedentsov.qa.pushquality.application.port.identity.PushRecipientHasher.class),
+            mock(PushDeterministicRuleEngine.class),mock(PushEvaluationAggregator.class),semantic,references,
+            new PushReferenceEvaluationEngine());
+
+        reactor.test.StepVerifier.create(service.process(job(project,run)))
+            .expectErrorMessage("EVALUATION_SEMANTIC_ADMISSION_UNAVAILABLE").verify();
+
+        org.mockito.Mockito.verifyNoInteractions(artifacts,parser,semantic);
+    }
+
+    @Test
     void evaluatesEveryRowAndResumesFromNonzeroCheckpointWithoutReprocessing() {
         UUID projectId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
@@ -78,11 +117,8 @@ class PushDeterministicEvaluationServiceTest {
         UUID parentRunId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 19);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(properties);
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         String rawRecipient = "recipient-secret-42";
         List<RowSource> sourceRows = List.of(
@@ -138,10 +174,15 @@ class PushDeterministicEvaluationServiceTest {
                 artifacts,
                 new ApacheCommonsPushCsvParser(),
                 repository,
+                repository,
+                repository,
+                unpausedControls(),
                 recipientHasher,
                 ruleEngine,
                 aggregator(),
-                mock(PushRowSemanticRuntimeService.class)
+                mock(PushRowSemanticRuntimeService.class),
+                unboundReferences(),
+                new PushReferenceEvaluationEngine()
         );
 
         var outcome = service.process(job(projectId, runId)).block();
@@ -237,13 +278,8 @@ class PushDeterministicEvaluationServiceTest {
         UUID runId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 23);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(
-                properties
-        );
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         byte[] csv = (
                 "id,insight_title,insight_description,push_title,push_text\n"
@@ -320,10 +356,15 @@ class PushDeterministicEvaluationServiceTest {
                 artifacts,
                 new ApacheCommonsPushCsvParser(),
                 repository,
+                repository,
+                repository,
+                unpausedControls(),
                 recipientHasher,
                 new PushDeterministicRuleEngine(List.of()),
                 aggregator(),
-                runtime
+                runtime,
+                unboundReferences(),
+                new PushReferenceEvaluationEngine()
         );
 
         var outcome = service.process(job(projectId, runId)).block();
@@ -354,6 +395,164 @@ class PushDeterministicEvaluationServiceTest {
     }
 
     @Test
+    void reusesPersistedSemanticResultsWithoutCallingTheModel() {
+        UUID projectId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        UUID parentRunId = UUID.randomUUID();
+        var properties = new PushQualityStorageProperties(
+                "isolated-test-integrity-secret-0123456789"
+        );
+        var artifacts = new InMemoryPushArtifactStore();
+        var recipientHasher = new PushRecipientIdentityHasher(properties);
+        RowSource source = new RowSource(
+                "recipient-1",
+                "Safe title",
+                "Safe body"
+        );
+        byte[] csv = (
+                "id,insight_title,insight_description,push_title,push_text\n"
+                        + source.userId() + "," + INSIGHT_TITLE + ","
+                        + INSIGHT_DESCRIPTION + "," + source.title() + ","
+                        + source.description() + "\n"
+        ).getBytes(StandardCharsets.UTF_8);
+        artifacts.storeSource(
+                projectId,
+                runId,
+                Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv))
+        ).block();
+
+        SemanticVersionSnapshot versions = new SemanticVersionSnapshot(
+                PushRowSemanticRuntimeService.INITIAL_PROMPT_SET_VERSION,
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticRubricContracts.REGISTRY_VERSION,
+                PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
+                "2".repeat(64)
+        );
+        EvaluationContext context = new EvaluationContext(
+                runId,
+                projectId,
+                runId,
+                parentRunId,
+                RunType.FULL_RESCORE,
+                "owner-1",
+                InputSchemaSnapshot.v2(),
+                1,
+                2,
+                "a".repeat(64),
+                STARTED_AT,
+                null,
+                new BatchSemanticContext(
+                        UUID.randomUUID(),
+                        STARTED_AT.plus(Duration.ofDays(7)),
+                        SemanticCachePolicy.ALLOW_REUSE,
+                        versions,
+                        null,
+                        null
+                )
+        );
+        List<CorpusRow> corpus = corpus(
+                context,
+                List.of(source),
+                recipientHasher
+        );
+        var repository = new InMemoryEvaluationRepository(context, corpus);
+        repository.reusableSemanticResults = Map.of(
+                1,
+                new ReusableSemanticResultSnapshot(
+                        1,
+                        corpus.getFirst().contentHash(),
+                        List.of()
+                )
+        );
+        PushRowSemanticRuntimeService runtime =
+                mock(PushRowSemanticRuntimeService.class);
+        SemanticCompletion reused = SemanticCompletion.partial(
+                UUID.randomUUID(),
+                versions.promptVersion(),
+                versions.rubricVersion(),
+                versions.modelCapabilityProfileVersion(),
+                versions.modelFingerprint(),
+                "EVALUATOR_RESULT_REUSE_INCOMPLETE",
+                CacheStatus.REUSED
+        );
+        when(runtime.reuse(
+                any(PushSemanticEvaluationRequest.class),
+                any(NormalizedContent.class),
+                any(),
+                any(),
+                any()
+        )).thenReturn(Mono.just(reused));
+        when(runtime.evaluate(
+                any(PushSemanticEvaluationRequest.class),
+                any(NormalizedContent.class),
+                any(),
+                any(),
+                any()
+        )).thenReturn(Mono.error(
+                new AssertionError("profile rescore must not call the model")
+        ));
+        var service = new PushDeterministicEvaluationService(
+                artifacts,
+                new ApacheCommonsPushCsvParser(),
+                repository,
+                repository,
+                repository,
+                unpausedControls(),
+                recipientHasher,
+                new PushDeterministicRuleEngine(List.of()),
+                aggregator(),
+                runtime,
+                unboundReferences(),
+                new PushReferenceEvaluationEngine()
+        );
+
+        var outcome = service.process(job(projectId, runId)).block();
+
+        assertThat(outcome).isNotNull();
+        assertThat(outcome.processedRows()).isEqualTo(1);
+        assertThat(repository.semanticCompletions).hasSize(1);
+        assertThat(repository.semanticCompletions.values())
+                .extracting(SemanticCompletion::cacheStatus)
+                .containsExactly(CacheStatus.REUSED);
+        verify(runtime).reuse(
+                any(PushSemanticEvaluationRequest.class),
+                any(NormalizedContent.class),
+                any(),
+                any(),
+                any()
+        );
+        verify(runtime, never()).evaluate(
+                any(PushSemanticEvaluationRequest.class),
+                any(NormalizedContent.class),
+                any(),
+                any(),
+                any()
+        );
+
+        repository.reusableSemanticResults = Map.of();
+        repository.evaluations.clear();
+        repository.semanticEvents.clear();
+        repository.semanticCompletions.clear();
+        repository.persistedRowNumbers.clear();
+
+        var missingSnapshotOutcome = service.process(
+                job(projectId, runId)
+        ).block();
+
+        assertThat(missingSnapshotOutcome).isNotNull();
+        assertThat(repository.semanticCompletions.values())
+                .extracting(SemanticCompletion::cacheStatus)
+                .containsExactly(CacheStatus.REUSED);
+        verify(runtime, never()).evaluate(
+                any(PushSemanticEvaluationRequest.class),
+                any(NormalizedContent.class),
+                any(),
+                any(),
+                any()
+        );
+    }
+
+    @Test
     void evaluatesTheSelectedEditedRevisionInACorrectedChildSnapshot() {
         UUID projectId = UUID.randomUUID();
         UUID childRunId = UUID.randomUUID();
@@ -362,13 +561,8 @@ class PushDeterministicEvaluationServiceTest {
         UUID selectedRevisionId = UUID.randomUUID();
         byte[] key = new byte[32];
         java.util.Arrays.fill(key, (byte) 37);
-        var properties = new PushQualityStorageProperties(
-                tempDir.toString(),
-                Base64.getEncoder().encodeToString(key)
-        );
-        var artifacts = new EncryptedFilesystemPushQualityArtifactStore(
-                properties
-        );
+        var properties = new PushQualityStorageProperties("isolated-test-integrity-secret-0123456789");
+        var artifacts = new InMemoryPushArtifactStore();
         var recipientHasher = new PushRecipientIdentityHasher(properties);
         NormalizedContent edited = new NormalizedContent(
                 "Safe corrected title",
@@ -463,12 +657,17 @@ class PushDeterministicEvaluationServiceTest {
                 artifacts,
                 new ApacheCommonsPushCsvParser(),
                 repository,
+                repository,
+                repository,
+                unpausedControls(),
                 recipientHasher,
                 new PushDeterministicRuleEngine(List.of(
                         new PushUnresolvedPlaceholderRule()
                 )),
                 aggregator(),
-                mock(PushRowSemanticRuntimeService.class)
+                mock(PushRowSemanticRuntimeService.class),
+                unboundReferences(),
+                new PushReferenceEvaluationEngine()
         );
 
         var outcome = service.process(
@@ -574,6 +773,22 @@ class PushDeterministicEvaluationServiceTest {
         return new PushEvaluationAggregator(new PushSoftScoringAdapter(engine));
     }
 
+    private static PushEvaluationControlPort unpausedControls() {
+        PushEvaluationControlPort controls = mock(
+                PushEvaluationControlPort.class
+        );
+        when(controls.pauseRequested(any())).thenReturn(Mono.just(false));
+        return controls;
+    }
+
+    private static PushReferenceSnapshotPort unboundReferences() {
+        PushReferenceSnapshotPort references = mock(
+                PushReferenceSnapshotPort.class
+        );
+        when(references.findBoundToRun(any(), any())).thenReturn(Mono.empty());
+        return references;
+    }
+
     private static ClaimedJob job(UUID projectId, UUID runId) {
         return job(projectId, runId, 0);
     }
@@ -610,6 +825,8 @@ class PushDeterministicEvaluationServiceTest {
         private final List<String> semanticEvents = new ArrayList<>();
         private final Map<UUID, SemanticCompletion> semanticCompletions =
                 new LinkedHashMap<>();
+        private Map<Integer, ReusableSemanticResultSnapshot>
+                reusableSemanticResults = Map.of();
 
         private InMemoryEvaluationRepository(
                 EvaluationContext context,
@@ -628,6 +845,12 @@ class PushDeterministicEvaluationServiceTest {
                     && context.runId().equals(runId)
                     ? Mono.just(context)
                     : Mono.empty();
+        }
+
+        @Override
+        public Mono<Map<Integer, ReusableSemanticResultSnapshot>>
+                loadReusableSemanticResults(UUID projectId, UUID sourceRunId) {
+            return Mono.just(reusableSemanticResults);
         }
 
         @Override
@@ -658,6 +881,33 @@ class PushDeterministicEvaluationServiceTest {
                     && persisted.contentHash().equals(
                             correction.contentHash()
                     ));
+        }
+
+        @Override
+        public Mono<EvaluationContext> loadCompletedEvaluationContext(
+                UUID projectId,
+                UUID runId
+        ) {
+            return Mono.empty();
+        }
+
+        @Override
+        public Mono<List<com.svedentsov.qa.pushquality.application.port.evaluation
+                .PushEvaluationContextReader.DeterministicRuleIdentity>>
+                loadDeterministicRuleIdentities(
+                        UUID projectId,
+                        UUID runId,
+                        UUID rowEvaluationId
+                ) {
+            return Mono.just(List.of());
+        }
+
+        @Override
+        public Mono<EvaluationContext> loadAggregationContext(
+                UUID projectId,
+                UUID runId
+        ) {
+            return Mono.empty();
         }
 
         @Override

@@ -46,11 +46,14 @@ class PushQualitySchemaEquivalencePostgresTest {
     private static Integer upgradedV490Checksum;
 
     @BeforeAll
-    static void migrateBothSupportedPaths() throws SQLException {
+    static void migrateFreshAndExistingPlatform() throws SQLException {
         POSTGRES.start();
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+            statement.execute("CREATE ROLE qa_audit_query NOLOGIN");
+            statement.execute("CREATE ROLE qa_audit_retention NOLOGIN");
+            statement.execute("CREATE ROLE qa_audit_retention_operator NOLOGIN");
             statement.execute("CREATE DATABASE " + FRESH_DATABASE);
             statement.execute("CREATE DATABASE " + UPGRADED_DATABASE);
         }
@@ -61,23 +64,13 @@ class PushQualitySchemaEquivalencePostgresTest {
         fresh.validate();
         PushQualityMigrationTestSupport.assertRepeatIsNoOp(fresh);
 
-        try (Connection connection = connection(UPGRADED_DATABASE);
-             Statement statement = connection.createStatement()) {
-            statement.execute("""
-                    CREATE TABLE test_case_projects (
-                        id UUID PRIMARY KEY,
-                        name VARCHAR(255) NOT NULL,
-                        created_by VARCHAR(255) NOT NULL
-                    )
-                    """);
-            PushQualityMigrationPostgresTest.createAuditBaseline(statement);
-            PushQualityMigrationTestSupport
-                    .createChatSourceBindingBaseline(statement);
-            PushQualityMigrationTestSupport
-                    .createIamAuditV466Baseline(statement);
-        }
-        Flyway upgraded = flyway(UPGRADED_DATABASE, "466");
-        upgraded.baseline();
+        // The platform no longer supports the partial V466 module-installation
+        // compatibility path. Exercise an actual complete platform at the
+        // pre-native-inference revision, then apply all new migrations.
+        Flyway previousPlatform = flyway(UPGRADED_DATABASE, "829");
+        PushQualityMigrationTestSupport.migrateAllPending(previousPlatform);
+        previousPlatform.validate();
+        Flyway upgraded = flyway(UPGRADED_DATABASE, null);
         upgradedMigrationCount =
                 PushQualityMigrationTestSupport.migrateAllPending(upgraded);
         upgraded.validate();
@@ -97,11 +90,28 @@ class PushQualitySchemaEquivalencePostgresTest {
     }
 
     @Test
-    void freshAndSupportedModularPathsProduceEquivalentPushSchema() {
+    void runtimeCannotReadOrMutateRetiredOperatorStorageAfterFreshOrUpgrade() throws Exception {
+        for (String database : List.of(FRESH_DATABASE, UPGRADED_DATABASE)) {
+            String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database);
+            try (var connection = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+                 var statement = connection.createStatement();
+                 var rows = statement.executeQuery("""
+                     SELECT bool_and(to_regclass(relation) IS NULL)
+                     FROM unnest(ARRAY['public.push_quality_golden_operator_artifact_versions',
+                         'public.push_quality_golden_operator_artifact_heads']) relation
+                     """)) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getBoolean(1)).as(database + " removes the obsolete operator store").isTrue();
+            }
+        }
+    }
+
+    @Test
+    void freshAndUpgradedPlatformProduceEquivalentPushSchema() {
         assertThat(freshMigrationCount).isPositive();
         assertThat(upgradedMigrationCount).isPositive();
         assertThat(freshSchema)
-                .as("V1-to-head and supported V466-to-head Push schemas")
+                .as("fresh platform and V829-to-head platform schemas")
                 .isNotEmpty()
                 .containsExactlyElementsOf(upgradedSchema);
         assertFunctionSignature(
@@ -132,7 +142,22 @@ class PushQualitySchemaEquivalencePostgresTest {
     }
 
     @Test
-    void freshAndSupportedModularPathsProduceEquivalentRuntimeAcl() {
+    void productionStartupPrivilegeProbePassesAfterRepeatedReconciliation() throws SQLException {
+        for (String database:List.of(FRESH_DATABASE,UPGRADED_DATABASE)) {
+            try (Connection connection=connection(database); Statement statement=connection.createStatement()) {
+                statement.execute("SELECT public.reconcile_application_security_definer_privileges()");
+                statement.execute("SET ROLE qa_runtime");
+                var violations=new ArrayList<String>();
+                try (ResultSet result=statement.executeQuery(com.svedentsov.qa.audit.config.PostgresAuditDatabasePrivilegeProbe.VALIDATION_SQL)) {
+                    while (result.next()) violations.add(result.getString(1));
+                }
+                assertThat(violations).as("production startup privilege gate on %s",database).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void freshAndUpgradedPlatformProduceEquivalentRuntimeAcl() {
         assertThat(freshRuntimePrivileges)
                 .as("qa_runtime Push table privileges")
                 .containsExactlyElementsOf(upgradedRuntimePrivileges);
@@ -221,7 +246,7 @@ class PushQualitySchemaEquivalencePostgresTest {
                 .isTrue();
     }
 
-    private static Flyway flyway(String database, String baselineVersion) {
+    private static Flyway flyway(String database, String targetVersion) {
         var configuration = Flyway.configure()
                 .dataSource(
                         jdbcUrl(database),
@@ -231,8 +256,8 @@ class PushQualitySchemaEquivalencePostgresTest {
                 .locations("classpath:db/migration")
                 .outOfOrder(true)
                 .validateOnMigrate(false);
-        if (baselineVersion != null) {
-            configuration.baselineVersion(baselineVersion);
+        if (targetVersion != null) {
+            configuration.target(targetVersion);
         }
         return configuration.load();
     }
@@ -566,6 +591,16 @@ class PushQualitySchemaEquivalencePostgresTest {
     }
 
     private static String normalize(String value) {
-        return value.replaceAll("\\s+", " ").trim();
+        return value.replaceAll("\\s+", " ")
+                .trim()
+                // V874 derives FK/index/trigger names from the PostgreSQL
+                // relation OID.  OIDs legitimately differ between a fresh
+                // database and one upgraded through an earlier history;
+                // the relation name and the constraint/index definition
+                // above remain the stable schema contract.
+                .replaceAll(
+                        "((?:fk|ix|trg)_project_reference_v874_)\\d+",
+                        "$1<relation_oid>"
+                );
     }
 }
