@@ -99,6 +99,8 @@ export type PushEvaluationResponse = {
   startedAt: string | null;
   sourceSha256: string;
   sourceFilename?: string | null;
+  auditName: string;
+  auditDescription: string | null;
   sourceState: string;
   retentionDeadline: string;
   preflight: PushPreflight;
@@ -171,6 +173,7 @@ export type PushRunCommandResponse = {
 };
 
 export type PushRowFilters = {
+  evaluatorCode?: string;
   systemVerdict?: string;
   effectiveVerdict?: string;
   severity?: string;
@@ -230,10 +233,8 @@ export type PushAllEvaluatorRowsSortOrder = {
 
 export type PushAllEvaluatorRowsFilters = {
   query?: string;
-  evaluatorCode?: string;
   evaluatorCodes?: readonly string[];
   excludedEvaluatorCodes?: readonly string[];
-  status?: PushAllEvaluatorRow['status'];
   statuses?: readonly PushAllEvaluatorRow['status'][];
   minimumScore?: string;
   maximumScore?: string;
@@ -637,6 +638,11 @@ export type StartPushEvaluationRequest = {
   evaluationProfileId: string;
   campaignContext: string | null;
   referenceSnapshotId: string | null;
+};
+
+export type PushRescoreEvaluationRequest = {
+  evaluationProfileId: string;
+  evaluationProfileVersion: number;
 };
 
 export type PushUserContextPayload = {

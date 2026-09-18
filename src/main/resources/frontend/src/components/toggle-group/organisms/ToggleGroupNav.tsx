@@ -13,8 +13,8 @@ import { ToggleHighlight } from '../atoms';
 import styles from '../styles/ToggleGroup.module.css';
 
 export interface ToggleGroupNavProps {
-  /** ID активного пункта с соответствующим data-highlight-id. */
-  activeItemId: string;
+  /** ID активного пункта с соответствующим data-highlight-id, если он есть. */
+  activeItemId?: string | null;
   /** Tablist, ToggleGroup или набор навигационных ссылок. */
   children: ReactNode;
   /** Доступное имя навигации и, при необходимости, внутреннего tablist. */
@@ -81,7 +81,7 @@ export const ToggleGroupNav: FC<ToggleGroupNavProps> = ({
 
   const highlightStyle = useSlidingHighlight(
     contentRef,
-    indicator ? activeItemId : null,
+    indicator ? activeItemId ?? null : null,
     {
       direction: 'horizontal',
       cacheKey: indicatorCacheKey,
@@ -107,6 +107,8 @@ export const ToggleGroupNav: FC<ToggleGroupNavProps> = ({
   }, []);
 
   const scrollActiveItemIntoView = useCallback((behavior: ScrollBehavior) => {
+    if (!activeItemId) return undefined;
+
     const run = window.requestAnimationFrame(() => {
       const scroller = scrollerRef.current;
       const content = contentRef.current;
@@ -335,6 +337,7 @@ export const ToggleGroupNav: FC<ToggleGroupNavProps> = ({
         <div
           ref={contentRef}
           className={styles.toggleGroupNavContent}
+          data-toggle-group-nav-content="true"
           role={contentRole}
           aria-label={contentRole ? ariaLabel : undefined}
         >

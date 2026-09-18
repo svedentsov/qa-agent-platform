@@ -39,15 +39,21 @@
 }
 
 .badge[data-variant='success'] {
-  --badge-tone: color-mix(in srgb, hsl(var(--success)) 68%, hsl(var(--foreground)));
+  --badge-tone: hsl(var(--success));
+  --badge-background: hsl(var(--success-muted));
+  --badge-foreground: hsl(var(--success));
 }
 
 .badge[data-variant='warning'] {
   --badge-tone: color-mix(in srgb, hsl(var(--warning)) 42%, hsl(var(--foreground)));
+  --badge-background: hsl(var(--warning-muted));
+  --badge-foreground: var(--badge-tone);
 }
 
 .badge[data-variant='danger'] {
-  --badge-tone: color-mix(in srgb, hsl(var(--destructive)) 68%, hsl(var(--foreground)));
+  --badge-tone: hsl(var(--destructive));
+  --badge-background: hsl(var(--destructive-muted));
+  --badge-foreground: hsl(var(--destructive));
 }
 
 .badge[data-variant='neutral'] {

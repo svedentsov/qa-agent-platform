@@ -4,7 +4,7 @@ import { SOURCE_ROW_COLUMNS } from './PushSourceRowsTable';
 
 describe('PushSourceRowsTable default columns', () => {
   it('starts with the product content and audit fields in the requested order', () => {
-    expect(SOURCE_ROW_COLUMNS.slice(0, 9).map(column => column.label)).toEqual([
+    expect(SOURCE_ROW_COLUMNS.slice(0, 11).map(column => column.label)).toEqual([
       '',
       'Строка',
       'Заголовок пуша',
@@ -13,6 +13,8 @@ describe('PushSourceRowsTable default columns', () => {
       'Описание инсайта',
       'Пользователь',
       'Оценка',
+      'Токены',
+      'Время',
       'Статус',
     ]);
     expect(SOURCE_ROW_COLUMNS[1]?.settingsLabel).toBe('Номер строки');
@@ -25,5 +27,14 @@ describe('PushSourceRowsTable default columns', () => {
         stretch: false,
         hideSortIcon: true,
       });
+    for (const key of [
+      'tokens',
+      'duration',
+      'insightTitle',
+      'insightDescription',
+    ]) {
+      expect(SOURCE_ROW_COLUMNS.find(column => column.key === key)?.visible)
+        .toBe(false);
+    }
   });
 });

@@ -8,8 +8,9 @@ export const DATE_COLUMN_WIDTH = '104px';
 export const DATE_TIME_COLUMN_WIDTH = '152px';
 export const TIME_COLUMN_WIDTH = '80px';
 
-export type TablePaginationVariant = 'default' | 'numbered';
+export type TablePaginationVariant = 'default' | 'numbered' | 'compact';
 export type TablePaginationPlacement = 'footer' | 'header';
+export type DataTableFooterPlacement = 'inside' | 'outside';
 export type TableCellScalarValue = string | number | null | undefined;
 
 export interface SortState {
@@ -25,12 +26,29 @@ export interface DataTablePaginationOptions {
   storageKey?: string;
   /** Render the row range summary in the pagination instance. */
   showSummary?: boolean;
+  /** Render the lower table footer. Defaults to true; header pagination is unaffected. */
+  showFooter?: boolean;
   /** Hide the descriptive "Показано" prefix in the visible row range summary. */
   showSummaryLabel?: boolean;
-  /** Choose between the legacy summary control and numbered page navigation. */
+  /** Hide page navigation in the configured pagination instance while keeping its range summary. */
+  showNavigation?: boolean;
+  /** Hide the page-size menu when the visible page size is determined by the result set. */
+  showPageSizeSelector?: boolean;
+  /** Hide the selection summary while keeping row-range pagination available. */
+  showSelectionSummary?: boolean;
+  /** Choose between the legacy, compact-footer, and numbered page navigation. */
   variant?: TablePaginationVariant;
   /** Render pagination below the table or in an external heading target. */
   placement?: TablePaginationPlacement;
+  /** Keep the row-range navigation in the header and the selection summary below the table. */
+  splitSummary?: boolean;
+  /** Configure the secondary footer rendered when splitSummary is enabled. */
+  splitFooter?: {
+    variant?: TablePaginationVariant;
+    showNavigation?: boolean;
+    showSummaryLabel?: boolean;
+    showSelectionSummary?: boolean;
+  };
 }
 
 export interface DataTableGroupingOptions<T = unknown> {
@@ -54,6 +72,8 @@ export interface DataTableGroupingOptions<T = unknown> {
 export interface ColumnDef<T = unknown> {
   key: string;
   label: string;
+  /** Explanation of the column's values, shown on header hover. */
+  headerTooltip?: string;
   /** Optional presentation label used in column visibility and sort controls. */
   settingsLabel?: string;
   width: string;
@@ -76,6 +96,8 @@ export interface ColumnDef<T = unknown> {
   autoFitWidth?: number;
   /** Resolve a sortable primitive when the displayed value is computed. */
   sortValue?: (item: T) => string | number | null | undefined;
+  /** Keep unavailable values after present values in both sort directions. */
+  sortMissingLast?: boolean;
   /**
    * Render one ordinary scalar through the shared TableCellValue atom.
    * Independent values must use separate columns.
@@ -148,6 +170,8 @@ export interface TableHeaderProps<T = unknown> {
   onResizeColumn?: (key: string, width: number) => void;
   onAutoFitColumn?: (key: string, minimum: number, maximum: number) => void;
   onResetColumnWidth?: (key: string) => void;
+  /** Custom content for the shared checkbox-column header. */
+  renderCheckboxHeader?: () => React.ReactNode;
 }
 
 export const TABLE_SCORE_COLUMN_WIDTH_PX = 56;
@@ -221,6 +245,12 @@ export interface TableRowProps<T = unknown> {
   getItemId: (item: T) => string;
   isDetailing?: boolean;
   isProcessing?: boolean;
+  /**
+   * Opt into selection from an ordinary data-cell click. By default rows are
+   * opened through onRowClick, while Ctrl/Shift clicks still select rows with
+   * a visible checkbox column.
+   */
+  selectOnRowClick?: boolean;
   // Drag selection props
   isDragSelecting?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
@@ -232,6 +262,8 @@ export interface TableRowProps<T = unknown> {
   selectedItems?: T[];
   /** Accessible name for the row, used by row navigation and action controls. */
   getRowLabel?: (item: T) => string;
+  /** Custom content for the shared checkbox column. */
+  renderCheckbox?: (item: T) => React.ReactNode;
 }
 
 export interface TableColumnSettingsProps<T = unknown> {
@@ -265,6 +297,10 @@ export interface DataTableProps<T = unknown> {
   getItemId: (item: T) => string;
   /** Accessible row name. Falls back to the visible cell contents when omitted. */
   getRowLabel?: (item: T) => string;
+  /** Custom content for rows that use the shared checkbox column. */
+  renderCheckbox?: (item: T) => React.ReactNode;
+  /** Custom content for the shared checkbox-column header. */
+  renderCheckboxHeader?: () => React.ReactNode;
   ariaLabel?: string;
   generationRow?: GenerationRowConfig;
   onEdit?: (item: T) => void;
@@ -282,6 +318,12 @@ export interface DataTableProps<T = unknown> {
   onAuxClick?: (item: T) => void;
   selectedIds?: Set<string>;
   onRowClick?: (item: T) => void;
+  /**
+   * Opt into selection from an ordinary data-cell click. By default rows are
+   * opened through onRowClick, while Ctrl/Shift clicks still select rows with
+   * a visible checkbox column.
+   */
+  selectOnRowClick?: boolean;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
   /** Массовое обновление выделения (для drag selection) */
@@ -315,6 +357,12 @@ export interface DataTableProps<T = unknown> {
   paginationClassName?: string;
   /** Optional DOM target for rendering the shared pagination outside the table. */
   paginationTarget?: HTMLElement | null;
+  /** Render the shared lower footer inside the table frame or as its sibling. */
+  footerPlacement?: DataTableFooterPlacement;
+  /** Shared lower-footer content rendered in the configured table slot. */
+  footer?: React.ReactNode;
+  /** Controls visibility of the shared lower footer. Defaults to true. */
+  showFooter?: boolean;
   isLoading?: boolean;
   /** Default loading copy; ignored when `renderLoadingState` is supplied. */
   loadingMessage?: React.ReactNode;
@@ -329,6 +377,8 @@ export interface DataTableProps<T = unknown> {
   compact?: boolean;
   /** Transform rows into labelled cards below the shared mobile breakpoint. */
   responsiveCards?: boolean;
+  /** Keep the table body in a bounded vertical viewport while retaining its footer. */
+  verticalScroll?: boolean;
   /** Route ordinary vertical wheel gestures to the nearest scrollable page. */
   routeVerticalWheelToAncestor?: boolean;
   /** Keep the table viewport height tied to the selected page size. */

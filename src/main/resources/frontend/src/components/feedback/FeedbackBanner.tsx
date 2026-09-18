@@ -74,10 +74,6 @@ export const FeedbackBanner = ({
       aria-atomic="true"
       aria-labelledby={headingId}
     >
-      <span className={styles.icon} aria-hidden="true">
-        <Icon size={20} strokeWidth={2} />
-      </span>
-
       <div className={styles.content}>
         <div className={styles.heading} id={headingId}>
           <span className={styles.toneLabel} data-feedback-tone-label>
@@ -94,6 +90,10 @@ export const FeedbackBanner = ({
           </div>
         )}
       </div>
+
+      <span className={styles.icon} aria-hidden="true">
+        <Icon size={20} strokeWidth={2} />
+      </span>
 
       {onDismiss && (
         <button

@@ -51,7 +51,7 @@ const policy: J6TestDataPolicyView = {
     strategy: 'SUBSET', label: 'Подмножество данных', available: false,
     unavailableReason: 'Проверенный источник не подключён',
   }],
-  storageDescription: 'Данные шифруются внешним ключом и удаляются с проверкой остатков.',
+  storageDescription: 'Данные хранятся в PostgreSQL и удаляются с проверкой остатков.',
 };
 
 const capture = (): J6TestDataContextCaptureView => ({

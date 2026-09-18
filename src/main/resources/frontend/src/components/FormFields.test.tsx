@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Input } from './elements/Input';
 import { Textarea } from './elements/Textarea';
@@ -63,6 +64,27 @@ describe('Field', () => {
     const first = screen.getByLabelText('Первое поле');
     const second = screen.getByLabelText('Второе поле');
     expect(first.id).not.toBe(second.id);
+  });
+
+  it('does not move focus to the control when its label is clicked', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Снаружи</button>
+        <Field label="Название">
+          <Input />
+        </Field>
+      </>,
+    );
+
+    const outside = screen.getByRole('button', { name: 'Снаружи' });
+    const control = screen.getByRole('textbox', { name: 'Название' });
+    outside.focus();
+
+    await user.click(screen.getByText('Название'));
+
+    expect(document.activeElement).toBe(outside);
+    expect(document.activeElement).not.toBe(control);
   });
 
   it('connects grouped controls to a shared fieldset error', () => {

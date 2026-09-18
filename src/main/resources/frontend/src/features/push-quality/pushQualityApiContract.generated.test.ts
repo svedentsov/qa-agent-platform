@@ -16,10 +16,67 @@ import {
 
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
-    expect(PUSH_QUALITY_API_VERSION).toBe('2.4.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(57);
+    expect(PUSH_QUALITY_API_VERSION).toBe('3.0.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(92);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(57);
+      .map(operation => operation.method + ' ' + operation.path)).size).toBe(92);
+    expect(PUSH_QUALITY_OPERATIONS.listPushDatasets).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.createPushDataset).toMatchObject({
+      method: 'POST',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets',
+      requestMediaType: 'application/json',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.getPushDatasetItemFacets).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}'
+        + '/item-facets',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.publishPushDatasetReadyManifest).toMatchObject({
+      method: 'POST',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/publish',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.stagePushDatasetCsvImport).toMatchObject({
+      method: 'POST',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/imports',
+      requestMediaType: 'text/csv',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.commitPushDatasetImport).toMatchObject({
+      method: 'POST',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}'
+        + '/imports/{importJobId}/commit',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.getPushDatasetImportReport).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}'
+        + '/imports/{importJobId}/report',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.createPushDatasetExport).toMatchObject({
+      method: 'POST',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}/exports',
+      responseMediaType: 'application/json',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.getPushDatasetExport).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}'
+        + '/exports/{exportJobId}',
+    });
+    expect(PUSH_QUALITY_OPERATIONS.downloadPushDatasetExport).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-quality/datasets/{datasetId}'
+        + '/exports/{exportJobId}/download',
+      responseMediaType: 'application/octet-stream',
+    });
+    expect(PUSH_QUALITY_OPERATIONS).not.toHaveProperty(
+      'createPushDatasetIdempotently',
+    );
+    expect(PUSH_QUALITY_OPERATIONS.listPushProfileAudits).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/audits',
+      requestMediaType: null,
+    });
     expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationProfileV1Capabilities)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.createPushProfileV1VersionDraft)

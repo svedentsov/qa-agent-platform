@@ -6,6 +6,8 @@ interface StorybookScrollAreaProps
   className?: string;
   rootClassName?: string;
   showHorizontalScrollbar?: boolean;
+  showHorizontalOverflowShadows?: boolean;
+  footer?: React.ReactNode;
 }
 
 /**
@@ -17,22 +19,43 @@ export const StorybookScrollArea = forwardRef<HTMLDivElement, StorybookScrollAre
   className = '',
   rootClassName = '',
   showHorizontalScrollbar = false,
+  showHorizontalOverflowShadows = false,
+  footer,
   ...viewportProps
-}, forwardedRef) => (
-  <div
-    className={`${styles.root} ${rootClassName}`}
-    data-storybook-scroll-area="true"
-    data-scrollbar-orientation={showHorizontalScrollbar ? 'both' : 'vertical'}
-  >
+}, forwardedRef) => {
+  const hasFooter = footer !== undefined && footer !== null;
+  return (
     <div
-      ref={forwardedRef}
-      className={`${styles.viewport} ${className}`}
-      {...viewportProps}
-      data-native-scrollbar-appearance="compact"
+      className={`${styles.root} ${hasFooter ? styles.rootWithFooter : ''} ${rootClassName}`}
+      data-storybook-scroll-area="true"
+      data-scrollbar-orientation={showHorizontalScrollbar ? 'both' : 'vertical'}
+      data-scroll-area-has-footer={hasFooter ? 'true' : undefined}
     >
-      {children}
+      <div
+        ref={forwardedRef}
+        className={`${styles.viewport} ${className}`}
+        {...viewportProps}
+        data-native-scrollbar-appearance="compact"
+      >
+        {children}
+      </div>
+      {showHorizontalOverflowShadows ? (
+        <>
+          <span
+            className={`${styles.horizontalShadow} ${styles.horizontalShadowLeft}`}
+            data-scroll-shadow="left"
+            aria-hidden="true"
+          />
+          <span
+            className={`${styles.horizontalShadow} ${styles.horizontalShadowRight}`}
+            data-scroll-shadow="right"
+            aria-hidden="true"
+          />
+        </>
+      ) : null}
+      {footer}
     </div>
-  </div>
-));
+  );
+});
 
 StorybookScrollArea.displayName = 'StorybookScrollArea';

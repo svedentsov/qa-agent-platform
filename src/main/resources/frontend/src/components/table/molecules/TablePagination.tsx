@@ -12,6 +12,10 @@ import {
   type TablePaginationPlacement,
   type TablePaginationVariant,
 } from '../types';
+import {
+  formatTableRange,
+  TableRange,
+} from '../atoms/TableRange';
 import styles from './TablePagination.module.css';
 
 type NumberedPageItem = number | 'ellipsis';
@@ -66,6 +70,7 @@ export interface TablePaginationProps {
   showSummary?: boolean;
   showSummaryLabel?: boolean;
   showNavigation?: boolean;
+  showPageSizeSelector?: boolean;
   variant?: TablePaginationVariant;
   placement?: TablePaginationPlacement;
   selectedRowCount: number;
@@ -89,6 +94,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   showSummary = true,
   showSummaryLabel = true,
   showNavigation = true,
+  showPageSizeSelector = true,
   variant = 'default',
   placement = 'footer',
   selectedRowCount,
@@ -134,15 +140,23 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
     Math.max(0, selectedCurrentPageRowCount ?? safeSelectedRowCount),
     safeCurrentPageRowCount,
   );
-  const shownRowsRange = safeTotalRowCount === 0
-    ? '0'
-    : `${firstShownRow}-${lastShownRow}`;
+  const tableRangeValues = {
+    from: firstShownRow,
+    to: lastShownRow,
+    total: safeTotalRowCount,
+  };
+  const shownRowsRange = formatTableRange(tableRangeValues);
   const hasSelection = safeSelectedRowCount > 0;
   const selectionSummary = `Выбрано ${safeSelectedRowCount} из ${safeTotalRowCount}`;
   const shownRowsSummary = showSummaryLabel
-    ? `Показано ${shownRowsRange} из ${safeTotalRowCount}`
-    : `${shownRowsRange} из ${safeTotalRowCount}`;
-  const summaryText = hasSelection ? selectionSummary : shownRowsSummary;
+    ? `Показано ${shownRowsRange}`
+    : shownRowsRange;
+  const tableRangeElement = (
+    <TableRange
+      {...tableRangeValues}
+      label={showSummaryLabel ? 'Показано' : undefined}
+    />
+  );
   const selectionActionCount = Number(Boolean(onSelectCurrentPage))
     + Number(Boolean(onSelectAllRows))
     + Number(Boolean(onClearSelection));
@@ -227,6 +241,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   const isLastPage = safeCurrentPage === safeTotalPages;
   const pageItems = numberedPageItems(safeCurrentPage, safeTotalPages);
   const displayedPageSize = isAllRowsShown ? 'Все' : String(pageSize);
+  const compactControlHeight = variant === 'compact' ? 'auto' : undefined;
 
   if (variant === 'numbered' && placement === 'header') {
     const headerPageItems = compactNumberedPageItems(
@@ -236,10 +251,13 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
 
     return (
       <div
-        className={`${styles.numberedPagination} ${className}`}
+        className={`${styles.numberedPagination} ${!showNavigation
+          ? styles.numberedSummaryOnly
+          : ''} ${className}`}
         data-table-pagination="true"
         data-table-pagination-variant="numbered"
         data-table-pagination-placement="header"
+        data-table-pagination-summary-only={!showNavigation ? 'true' : undefined}
       >
         <div
           className={styles.numberedHeaderLayout}
@@ -270,7 +288,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                     data-table-pagination-summary-text="true"
                     aria-live="polite"
                   >
-                    {summaryText}
+                    {hasSelection ? selectionSummary : tableRangeElement}
                   </sup>
                 </button>
               ) : (
@@ -279,7 +297,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                   data-table-pagination-summary-text="true"
                   aria-live="polite"
                 >
-                  {summaryText}
+                  {hasSelection ? selectionSummary : tableRangeElement}
                 </sup>
               )}
               <Menu
@@ -496,7 +514,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                 {selectionSummary}
               </button>
             ) : (
-              <span>{summaryText}</span>
+              <span>{hasSelection ? selectionSummary : tableRangeElement}</span>
             )}
             <Menu
               isOpen={isSummaryMenuOpen && hasSelectionActions}
@@ -532,7 +550,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             </Menu>
           </div>
 
-          {showNavigation && <div className={styles.numberedPageSize}>
+          {showNavigation && showPageSizeSelector && <div className={styles.numberedPageSize}>
             <span>Строк на странице</span>
             <button
               ref={pageSizeButtonRef}
@@ -592,6 +610,12 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
     <PaginationRoot
       className={`${styles.pagination} ${className}`}
       aria-label={showNavigation ? 'Навигация по страницам таблицы' : undefined}
+      data-table-pagination="true"
+      data-table-pagination-variant={variant}
+      data-table-pagination-placement={placement}
+      data-table-pagination-summary-only={!showNavigation && showSummary
+        ? 'true'
+        : undefined}
     >
       {showSummary && <div
         className={styles.selectionSummary}
@@ -611,11 +635,13 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             data-selection-active={hasSelection ? 'true' : undefined}
             onClick={toggleSummaryMenu}
           >
-            <span aria-live="polite">{summaryText}</span>
+            <span aria-live="polite">
+              {hasSelection ? selectionSummary : tableRangeElement}
+            </span>
           </button>
         ) : (
           <span className={styles.summaryText} aria-live="polite">
-            {summaryText}
+            {hasSelection ? selectionSummary : tableRangeElement}
           </span>
         )}
         <Menu
@@ -681,8 +707,15 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
         </Menu>
       </div>}
 
-      {showNavigation && <div className={styles.paginationControls}>
-        <div className={styles.pageNumber} aria-live="polite">
+      {showNavigation && <div
+        className={styles.paginationControls}
+        data-table-pagination-controls="true"
+      >
+        <div
+          className={styles.pageNumber}
+          data-table-pagination-page-number="true"
+          aria-live="polite"
+        >
           Страница {safeCurrentPage} из {safeTotalPages}
         </div>
 
@@ -692,6 +725,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
         >
           <button
             type="button"
+            data-button-height={compactControlHeight}
             onClick={() => goToPage(1)}
             disabled={isFirstPage}
             aria-label="Перейти на первую страницу"
@@ -701,6 +735,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           </button>
           <button
             type="button"
+            data-button-height={compactControlHeight}
             onClick={() => goToPage(safeCurrentPage - 1)}
             disabled={isFirstPage}
             aria-label="Перейти на предыдущую страницу"
@@ -710,6 +745,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           </button>
           <button
             type="button"
+            data-button-height={compactControlHeight}
             onClick={() => goToPage(safeCurrentPage + 1)}
             disabled={isLastPage}
             aria-label="Перейти на следующую страницу"
@@ -719,6 +755,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           </button>
           <button
             type="button"
+            data-button-height={compactControlHeight}
             onClick={() => goToPage(safeTotalPages)}
             disabled={isLastPage}
             aria-label="Перейти на последнюю страницу"

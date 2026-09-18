@@ -8,7 +8,6 @@ const MAXIMUM_GENERATION = 999_999_999;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHA_256_PATTERN = /^[0-9a-f]{64}$/;
-const LEGACY_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const VERSIONED_KEY_PATTERN = new RegExp(
   '^push-op-v1:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):'
   + '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-'
@@ -27,16 +26,24 @@ export const PUSH_OPERATION_KINDS = [
   'personalization-send',
   'personalization-outcome',
   'golden-program-create',
+  'golden-pipeline-run-start',
   'golden-participants-assign',
   'golden-risk-decisions',
   'golden-registry-freeze',
-  'golden-corpus-import',
-  'golden-overlap-review',
-  'golden-corpus-attest',
-  'golden-corpus-freeze',
-  'golden-labeling-start',
-  'golden-readiness-assess',
-  'golden-labeling-expand',
+  'golden-dataset-registry-freeze',
+  'golden-dataset-ai-authority-configure',
+  'golden-dataset-corpus-import',
+  'golden-dataset-transport-import',
+  'golden-dataset-overlap-review',
+  'golden-dataset-corpus-attest',
+  'golden-dataset-corpus-freeze',
+  'golden-dataset-wave-start',
+  'golden-dataset-review-vote',
+  'golden-dataset-adjudication-vote',
+  'golden-dataset-readiness-assess',
+  'golden-dataset-release-materialize',
+  'golden-dataset-release-decision',
+  'golden-summary-manifest-publish',
   'golden-policy-publish',
   'golden-release-materialize',
   'golden-release-decision',
@@ -71,12 +78,6 @@ type PreparePushOperation = {
   lifecycleToken: string;
   captureOccurredAt?: boolean;
   occurredAt?: string;
-};
-
-type AdoptLegacyPushOperation = PreparePushOperation & {
-  idempotencyKey: string;
-  createdAt: string;
-  occurredAt?: string | null;
 };
 
 const volatileJournal = new Map<string, string>();
@@ -200,10 +201,9 @@ const validStored = (
     || typeof value.lifecycleToken !== 'string'
     || !LIFECYCLE_TOKEN_PATTERN.test(value.lifecycleToken)
     || !Number.isSafeInteger(value.generation)
-    || (value.generation as number) < 0
+    || (value.generation as number) < 1
     || (value.generation as number) > MAXIMUM_GENERATION
     || typeof value.idempotencyKey !== 'string'
-    || !LEGACY_KEY_PATTERN.test(value.idempotencyKey)
     || !validInstant(value.createdAt, currentTime)
     || (value.occurredAt !== null
       && !validInstant(value.occurredAt, currentTime))
@@ -211,9 +211,6 @@ const validStored = (
       && value.state !== 'ACKNOWLEDGED'
       && value.state !== 'TERMINAL')) {
     return false;
-  }
-  if (value.generation === 0) {
-    return !value.idempotencyKey.startsWith('push-op-v1:');
   }
   const versionedKey = value.idempotencyKey.match(VERSIONED_KEY_PATTERN);
   return versionedKey !== null
@@ -300,33 +297,6 @@ export const preparePushOperation = (
     idempotencyKey: `push-op-v1:${input.kind}:g${generation}:${uuid}`,
     createdAt,
     occurredAt,
-    state: 'PENDING',
-  });
-};
-
-export const adoptLegacyPushOperation = (
-  input: AdoptLegacyPushOperation,
-  currentTime = Date.now(),
-): PreparedPushOperation | null => {
-  const scope = normalizedScope(input.scope);
-  const existing = readPushOperation(input.kind, scope, currentTime);
-  if (existing) return existing;
-  if (!LEGACY_KEY_PATTERN.test(input.idempotencyKey)
-    || input.idempotencyKey.startsWith('push-op-v1:')
-    || !validInstant(input.createdAt, currentTime)
-    || (input.occurredAt != null
-      && !validInstant(input.occurredAt, currentTime))) {
-    return null;
-  }
-  return persist({
-    kind: input.kind,
-    scope,
-    requestFingerprint: normalizedFingerprint(input.requestFingerprint),
-    lifecycleToken: normalizedLifecycleToken(input.lifecycleToken),
-    generation: 0,
-    idempotencyKey: input.idempotencyKey,
-    createdAt: input.createdAt,
-    occurredAt: input.occurredAt ?? null,
     state: 'PENDING',
   });
 };

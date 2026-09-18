@@ -42,6 +42,9 @@ describe('TableFilterControl', () => {
       name: 'Фильтр по оценке: все значения',
     });
 
+    expect(statusTrigger.closest('[data-table-filter-control="true"]')).toBeTruthy();
+    expect(statusTrigger.getAttribute('data-table-filter-trigger')).toBe('true');
+
     fireEvent.click(statusTrigger);
     expect(screen.getByRole('dialog', { name: 'Выбор статуса' })).toBeTruthy();
     expect(statusTrigger.getAttribute('aria-expanded')).toBe('true');

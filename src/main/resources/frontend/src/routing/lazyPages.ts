@@ -1,4 +1,4 @@
-import {lazy, type ComponentType, type LazyExoticComponent} from 'react';
+import {type ComponentType, lazy, type LazyExoticComponent} from 'react';
 import {loadRouteModuleWithRecovery} from './routeModuleRecovery';
 
 type PageComponent = ComponentType<any>;
@@ -44,34 +44,16 @@ export const AgentRuntimeTaskBoardPage = lazyNamedPage(() => import('../features
 export const AgentTaskWorkspacesPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentTaskWorkspacesPage'), 'AgentTaskWorkspacesPage');
 export const AgentRuntimeTrajectoriesPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentRuntimeTrajectoriesPage'), 'AgentRuntimeTrajectoriesPage');
 export const AgentPostRunReviewsPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentPostRunReviewsPage'), 'AgentPostRunReviewsPage');
-export const PushQualityPage = lazyNamedPage(() => import('../features/push-quality/PushQualityPage'), 'PushQualityPage');
-export const PushProfileBuilderPage = lazyNamedPage(() => import('../features/push-quality/PushProfileBuilderPage'), 'PushProfileBuilderPage');
-export const PushEvaluatorLibraryPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorLibraryPage'), 'PushEvaluatorLibraryPage');
-export const PushEvaluatorDetailPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorDetailPage'), 'PushEvaluatorDetailPage');
+export const PushQualityFeaturePage = lazyNamedPage(() => import('../features/push-quality/PushQualityFeature'), 'PushQualityFeature');
 export const PushEvaluatorQualityComparisonPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorQualityComparisonPage'), 'PushEvaluatorQualityComparisonPage');
 export const PushQualityAnnotationPage = lazyNamedPage(() => import('../features/push-quality/PushQualityAnnotationPage'), 'PushQualityAnnotationPage');
 export const PushQualityAnnotationBatchesPage = lazyNamedPage(() => import('../features/push-quality/PushQualityAnnotationBatchesPage'), 'PushQualityAnnotationBatchesPage');
 export const PushDatasetsPage = lazyNamedPage(() => import('../features/push-quality/PushDatasetsPage'), 'PushDatasetsPage');
-export const PushGoldenProgramPage = lazyNamedPage(() => import('../features/push-quality/PushGoldenProgramPage'), 'PushGoldenProgramPage');
-export const PushQualityRowNextPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowNextPage'), 'PushQualityRowNextPage');
-export const PushAuditTriagePage = lazyNamedPage(() => import('../features/push-quality/PushAuditTriagePage'), 'PushAuditTriagePage');
-export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
-export const PushOperationsOverviewPage = lazyNamedPage(() => import('../features/push-quality/PushOperationsOverviewPage'), 'PushOperationsOverviewPage');
-export const PushQualityControlRoomPage = lazyNamedPage(() => import('../features/push-quality/PushQualityControlRoomPage'), 'PushQualityControlRoomPage');
-export const PushQualityInvestigationPage = lazyNamedPage(() => import('../features/push-quality/PushQualityInvestigationPage'), 'PushQualityInvestigationPage');
-export const PushQualityCalendarPage = lazyNamedPage(() => import('../features/push-quality/PushQualityCalendarPage'), 'PushQualityCalendarPage');
 export const PushQualityDynamicsPage = lazyNamedPage(() => import('../features/push-quality/PushQualityDynamicsPage'), 'PushQualityDynamicsPage');
-export const PushQualityRegressionPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRegressionPage'), 'PushQualityRegressionPage');
 export const PushQualityEfficiencyPage = lazyNamedPage(() => import('../features/push-quality/PushQualityEfficiencyPage'), 'PushQualityEfficiencyPage');
 export const PushQualityStabilityPage = lazyNamedPage(() => import('../features/push-quality/PushQualityStabilityPage'), 'PushQualityStabilityPage');
 export const PushQualityTransitionsPage = lazyNamedPage(() => import('../features/push-quality/PushQualityTransitionsPage'), 'PushQualityTransitionsPage');
 export const PushEvaluatorHealthPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorHealthPage'), 'PushEvaluatorHealthPage');
-export const PushCoverageDebuggerPage = lazyNamedPage(() => import('../features/push-quality/PushCoverageDebuggerPage'), 'PushCoverageDebuggerPage');
-export const PushCheckRunMatrixPage = lazyNamedPage(() => import('../features/push-quality/PushCheckRunMatrixPage'), 'PushCheckRunMatrixPage');
-export const PushProblemAssociationsPage = lazyNamedPage(() => import('../features/push-quality/PushProblemAssociationsPage'), 'PushProblemAssociationsPage');
-export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');
-export const PushDictionariesPage = lazyNamedPage(() => import('../features/push-quality/PushDictionariesPage'), 'PushDictionariesPage');
-export const PushPersonalizationLabPage = lazyNamedPage(() => import('../features/push-quality/PushPersonalizationLabPage'), 'PushPersonalizationLabPage');
 
 export const ScenarioBuilderPage = lazyNamedPage(() => import('../features/agentops/scenario-builder'), 'ScenarioBuilderPage');
 export const ScenarioLibraryPage = lazyNamedPage(() => import('../features/agentops/scenario-library'), 'ScenarioLibraryPage');

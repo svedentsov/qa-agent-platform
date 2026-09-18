@@ -27,6 +27,121 @@ const columns: ColumnDef<Item>[] = [
 afterEach(cleanup);
 
 describe('TableRow context actions', () => {
+  it.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }])(
+    'preserves native modified link navigation: %j', modifiers => {
+      const onSelect = vi.fn();
+      render(<TableRow item={items[0]} columns={[{
+        ...columns[0], render: () => <a href="#destination"><span>Open</span></a>,
+      }]} gridTemplateColumns="1fr" getItemId={item => item.id} onSelect={onSelect} />);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers });
+      fireEvent(screen.getByText('Open'), click);
+      expect(click.defaultPrevented).toBe(false);
+      expect(onSelect).not.toHaveBeenCalled();
+    },
+  );
+
+  it('selects modifier clicks on row controls without activating the control', () => {
+    const onSelect = vi.fn();
+    const onControlClick = vi.fn();
+    const selectableColumns: ColumnDef<Item>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      {
+        ...columns[0],
+        order: 1,
+        render: () => (
+          <button type="button" onClick={onControlClick}>
+            Open
+          </button>
+        ),
+      },
+    ];
+
+    render(
+      <TableRow
+        item={items[0]}
+        columns={selectableColumns}
+        gridTemplateColumns="32px 1fr"
+        getItemId={item => item.id}
+        onSelect={onSelect}
+      />,
+    );
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    fireEvent(screen.getByRole('button', { name: 'Open' }), click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onControlClick).not.toHaveBeenCalled();
+  });
+
+  it('selects the row when Ctrl-click targets the row container', () => {
+    const onSelect = vi.fn();
+    const selectableColumns: ColumnDef<Item>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+
+    render(
+      <TableRow
+        item={items[0]}
+        columns={selectableColumns}
+        gridTemplateColumns="32px 1fr"
+        getItemId={item => item.id}
+        onSelect={onSelect}
+      />,
+    );
+
+    const row = screen.getByRole('row');
+    fireEvent.click(row, { ctrlKey: true });
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not double-toggle when Ctrl-click targets the row checkbox', () => {
+    const onSelect = vi.fn();
+    const selectableColumns: ColumnDef<Item>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+
+    render(
+      <TableRow
+        item={items[0]}
+        columns={selectableColumns}
+        gridTemplateColumns="32px 1fr"
+        getItemId={item => item.id}
+        onSelect={onSelect}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Выбрать строку one' }), {
+      ctrlKey: true,
+    });
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
   it('exposes column metadata for responsive row layouts', () => {
     const { container } = render(
       <TableRow

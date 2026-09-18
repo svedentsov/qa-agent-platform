@@ -239,74 +239,13 @@
    ORGANISM: ToggleGroupNav
    ============================================ */
 .toggleGroupNav {
-    position: relative;
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    isolation: isolate;
-}
-
-.toggleGroupNav::before,
-.toggleGroupNav::after {
-    position: absolute;
-    z-index: 6;
-    top: 0;
-    bottom: 0;
-    width: 20px;
-    opacity: 0;
-    pointer-events: none;
-    content: '';
-    transition: opacity 150ms ease;
-}
-
-.toggleGroupNav::before {
-    left: 0;
-    box-shadow: var(--data-table-frame-left-shadow);
-}
-
-.toggleGroupNav::after {
-    right: 0;
-    box-shadow: var(--data-table-frame-right-shadow);
-}
-
-.toggleGroupNav[data-overflow-start='true']::before,
-.toggleGroupNav[data-overflow-end='true']::after {
-    opacity: 1;
+    /* Geometry is provided by the global data-attribute contract in
+       src/index.css; this class remains the local CSS-module marker. */
 }
 
 .toggleGroupNavScroller {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    cursor: var(--interactive-cursor, default);
-    overscroll-behavior-inline: contain;
-    scroll-behavior: smooth;
-    scroll-padding-inline: 32px;
-    scrollbar-width: none;
-    touch-action: pan-x pan-y;
-}
-
-.toggleGroupNavScroller[data-dragging='true'],
-.toggleGroupNavScroller[data-dragging='true'] * {
-    cursor: var(--interactive-cursor, default);
-    user-select: none;
-}
-
-.toggleGroupNavScroller::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-}
-
-.toggleGroupNavContent {
-    position: relative;
-    box-sizing: border-box;
-    width: max-content;
-    min-width: 100%;
+    /* Geometry is provided by the global data-attribute contract in
+       src/index.css; this class remains the local CSS-module marker. */
 }
 
 /* Общий счётчик для навигационных переключателей: ненулевые значения
@@ -348,25 +287,25 @@
 }
 
 .toggleGroupNavUnderline {
-    height: 48px;
-    min-height: 48px;
+    height: var(--toggle-group-nav-height, 48px);
+    min-height: var(--toggle-group-nav-height, 48px);
 }
 
 .toggleGroupNavUnderline .toggleGroupNavContent {
     display: inline-flex;
-    height: 48px;
-    min-height: 48px;
+    height: var(--toggle-group-nav-height, 48px);
+    min-height: var(--toggle-group-nav-height, 48px);
     align-items: stretch;
-    gap: 0;
+    gap: var(--toggle-group-nav-item-gap, 0px);
 }
 
 .toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] {
     display: inline-flex;
-    height: 48px;
-    min-height: 48px;
+    height: var(--toggle-group-nav-height, 48px);
+    min-height: var(--toggle-group-nav-height, 48px);
     min-width: max-content;
     align-items: stretch;
-    gap: 0;
+    gap: var(--toggle-group-nav-item-gap, 0px);
     border: 0;
     background: transparent;
 }
@@ -381,12 +320,12 @@
     z-index: 2;
     box-sizing: border-box;
     display: inline-flex;
-    height: 48px;
-    min-height: 48px;
+    height: var(--toggle-group-nav-height, 48px);
+    min-height: var(--toggle-group-nav-height, 48px);
     flex: 0 0 auto;
     align-items: center;
     gap: 0;
-    padding: 14px 12px;
+    padding: var(--toggle-group-nav-item-padding, 14px 12px);
     margin: 0;
     border: 0;
     border-radius: 0;
@@ -403,6 +342,11 @@
     text-decoration: none;
     white-space: nowrap;
     transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a):last-of-type,
+.toggleGroupNavUnderline .toggleGroupNavContent > [role='tablist'] > :is(button, a):last-of-type {
+    padding-inline-end: var(--toggle-group-nav-last-item-padding-inline-end, 0px);
 }
 
 .toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a):first-child,
@@ -475,14 +419,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .toggleGroupUnderline .toggleHighlight,
-    .toggleGroupNavIndicator,
-    .toggleGroupNav::before,
-    .toggleGroupNav::after {
+    .toggleGroupNavIndicator {
         transition: none !important;
-    }
-
-    .toggleGroupNavScroller {
-        scroll-behavior: auto;
     }
 
     .toggleGroupNavUnderline .toggleGroupNavContent > :is(button, a),

@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { AttemptExchangeContext } from './pushEvaluatorAttemptExchangeApi';
 import type { PushRowFilters } from './types';
 import type {
   PushProblemAssociationFilters,
@@ -18,6 +19,9 @@ export const pushQualityKeys = {
   projects: () => ['push-quality-projects'] as const,
   profiles: (projectId: string) => (
     ['push-quality-profiles', projectId] as const
+  ),
+  rescoreProfiles: (projectId: string) => (
+    ['push-quality-rescore-profiles', projectId] as const
   ),
   referenceSnapshots: (projectId: string) => (
     ['push-quality-reference-snapshots', projectId] as const
@@ -76,6 +80,15 @@ export const pushQualityKeys = {
     runId: string,
   ) => (
     ['push-evaluator-execution', projectId, evaluatorCode, runId] as const
+  ),
+  evaluatorAttemptResult: (projectId: string, evaluatorCode: string, evaluatorVersionId: string,
+    runId: string, attemptId: string, itemRef: string) => (
+    ['push-evaluator-attempt-result', projectId, evaluatorCode, evaluatorVersionId, runId, attemptId, itemRef] as const
+  ),
+  evaluatorAttemptExchange: (context: AttemptExchangeContext, authScope: readonly string[]) => (
+    ['push-evaluator-attempt-exchange', context.source, context.projectId, context.evaluatorCode, context.evaluatorVersionId,
+      context.runId, context.attemptId, context.subject.itemRef, context.subject.rowEvaluationId,
+      context.subject.rowId, context.subject.rowNumber, context.taskType, context.subjectCount, authScope] as const
   ),
   run: (runId: string | undefined) => (
     ['push-quality-run', runId] as const
@@ -182,6 +195,9 @@ export const pushQualityKeys = {
   ] as const,
   evaluatorResultsSummary: (runId: string) => (
     ['push-quality-evaluator-results-summary', runId] as const
+  ),
+  evaluatorRerun: (runId: string, operationId: string) => (
+    ['push-quality-evaluator-rerun', runId, operationId] as const
   ),
   evaluatorRowsRoot: (runId: string) => (
     ['push-quality-evaluator-rows', runId] as const

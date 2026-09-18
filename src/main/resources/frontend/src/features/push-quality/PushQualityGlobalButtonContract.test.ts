@@ -130,8 +130,7 @@ describe('Push Quality global button contract', () => {
     const modalStyles = readSharedStyles('components/Modal.module.css');
     const modalOverlayComponent = readSharedStyles('components/ModalOverlay.tsx');
     const modalOverlayStyles = readSharedStyles('components/ModalOverlay.module.css');
-    const drawerComponent = readSharedStyles('components/Drawer.tsx');
-    const drawerStyles = readSharedStyles('components/Drawer.module.css');
+    const detailsDrawerSource = readSharedStyles('components/details-drawer/DetailsDrawer.tsx');
     const detailPanelStyles = readSharedStyles(
       'components/containers/DetailPanel.module.css',
     );
@@ -191,15 +190,14 @@ describe('Push Quality global button contract', () => {
     for (const closeComponentSource of [
       modalComponent,
       modalOverlayComponent,
-      drawerComponent,
     ]) {
       expect(closeComponentSource).not.toMatch(/<X[^>]*size=\{20\}/);
       expect(closeComponentSource).toMatch(/<X[^>]*size=\{16\}/);
     }
+    expect(detailsDrawerSource).toContain('icon={<X aria-hidden="true" />}');
     for (const closeButtonStyles of [
       modalStyles,
       modalOverlayStyles,
-      drawerStyles,
       detailPanelStyles,
     ]) {
       expect(closeButtonStyles).toMatch(
@@ -210,13 +208,15 @@ describe('Push Quality global button contract', () => {
 
   it('does not locally shrink row action icons below the sort-direction reference', () => {
     const rowWorkspace = readFeatureFile('PushQualityRowNextWorkspace.tsx');
+    const payloadViewer = readFeatureFile('PushLlmExchangeViewer.tsx');
     const rowActions = readFeatureFile('usePushRowExecutionActions.tsx');
     const pageStyles = readFeatureFile('PushQualityPage.module.css');
     const sharedRowActions = readSharedStyles(
       'components/menu/organisms/RowActionsMenu.tsx',
     );
 
-    expect(rowWorkspace).toContain('<WrapText size={16}');
+    expect(rowWorkspace).toContain('<PushLlmExchangeViewer');
+    expect(payloadViewer).toContain('<WrapText size={16}');
     expect(rowActions).not.toMatch(/<(?:Play|RefreshCw|Square) size=\{14\}/);
     expect(sharedRowActions).not.toMatch(
       /<(?:Pencil|Copy|Trash2|MoreVertical) size=\{14\}/,

@@ -65,6 +65,7 @@ export const PushDataTable = <T,>({
   framed = true,
   temporarilyHiddenColumnKeys = EMPTY_HIDDEN_COLUMN_KEYS,
   columnSettingsIconOnly = false,
+  footerPlacement = 'outside',
   onRowClick,
   onSort: controlledOnSort,
   pagination,
@@ -242,6 +243,7 @@ export const PushDataTable = <T,>({
         } ${onRowClick ? styles.pushDataTableInteractive : ''} ${className}`}
         compact={compact}
         columns={displayedColumns}
+        footerPlacement={footerPlacement}
         onMoveColumn={configurable ? moveColumn : undefined}
         onRowClick={onRowClick}
         onSort={handleSort}

@@ -16,7 +16,6 @@ import type {
   IntentOption,
   J1PublishPauseView,
   J2CiPauseView,
-  J4FindingReviewPauseView,
   ProgressEvent,
   QaAssistantClient,
   QaAssistantScope,
@@ -28,8 +27,6 @@ import type {
 import { J3RunContextPicker } from './J3RunContextPicker';
 import { J3JourneyPausePanel } from './J3JourneyPausePanel';
 import { J1RequirementContextForm } from './J1RequirementContextForm';
-import { J4ExplorationContextForm } from './J4ExplorationContextForm';
-import { J4FindingReviewPanel } from './J4FindingReviewPanel';
 import { J5SecurityContextForm } from './J5SecurityContextForm';
 import { J5DangerousApprovalPanel } from './J5DangerousApprovalPanel';
 import { J6TestDataContextForm } from './J6TestDataContextForm';
@@ -47,7 +44,6 @@ export const QA_INTENT_OPTIONS: IntentOption[] = [
   { intent: 'J1_REQUIREMENTS_TO_TESTS', journeyCode: 'J1', title: 'Спроектировать тестирование', description: 'Проверить требования и подготовить тестовый набор.', risk: 'CONTROLLED_CHANGE', requiredContext: ['REQUIREMENT_SNAPSHOT'] },
   { intent: 'J2_CHANGE_TO_REGRESSION', journeyCode: 'J2', title: 'Проверить изменение', description: 'Оценить влияние и выбрать регрессионные проверки.', risk: 'CONTROLLED_CHANGE', requiredContext: ['CHANGE_SET'] },
   { intent: 'J3_FAILURE_TO_DEFECT', journeyCode: 'J3', title: 'Разобрать падение', description: 'Отделить нестабильность, оформить дефект и ретест.', risk: 'CONTROLLED_CHANGE', requiredContext: ['TEST_RUN_RECEIPT'] },
-  { intent: 'J4_EXPLORATORY_UI', journeyCode: 'J4', title: 'Исследовать интерфейс', description: 'Провести ограниченную UI-проверку с доказательствами.', risk: 'DANGEROUS', requiredContext: ['EXPLORATION_CHARTER', 'ALLOWED_ENVIRONMENT'] },
   { intent: 'J5_API_ACCESS_SECURITY', journeyCode: 'J5', title: 'Проверить API и доступ', description: 'Проверить контракт, роли, границы и IDOR в песочнице.', risk: 'DANGEROUS', requiredContext: ['OPENAPI_SNAPSHOT', 'CODE_SNAPSHOT', 'ACCESS_POLICY', 'ALLOWED_ENVIRONMENT'] },
   { intent: 'J6_SAFE_TEST_DATA', journeyCode: 'J6', title: 'Подготовить тестовые данные', description: 'Создать воспроизводимые данные с проверкой приватности.', risk: 'DANGEROUS', requiredContext: ['DATA_SCHEMA', 'PRIVACY_POLICY', 'ALLOWED_ENVIRONMENT'] },
   { intent: 'J7_RELEASE_READINESS', journeyCode: 'J7', title: 'Оценить готовность релиза', description: 'Проверить полноту доказательств и подготовить решение.', risk: 'CONTROLLED_CHANGE', requiredContext: ['RELEASE_CANDIDATE', 'QUALITY_EVIDENCE'] },
@@ -305,7 +301,7 @@ const progressPresentation = (intent: QaIntent, event: ProgressEvent) => {
     return { title: 'Проверка схемы и правил', message: event.message };
   }
   if (code.includes('provision') || code === 'j6-2') {
-    return { title: 'Создание, проверка и шифрование данных', message: event.message };
+    return { title: 'Создание, проверка и сохранение данных', message: event.message };
   }
   if (code.includes('issue') || code === 'j6-3') {
     return { title: 'Привязка и ограниченная выдача тесту', message: event.message };
@@ -340,7 +336,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
   const [changeSetCaptureLoading, setChangeSetCaptureLoading] = useState(false);
   const [j1RequirementClaim, setJ1RequirementClaim] = useState<ContextClaim | null>(null);
   const [j3RunContextClaim, setJ3RunContextClaim] = useState<ContextClaim | null>(null);
-  const [j4ContextClaims, setJ4ContextClaims] = useState<ContextClaim[]>([]);
   const [j5ContextClaims, setJ5ContextClaims] = useState<ContextClaim[]>([]);
   const [j6ContextClaims, setJ6ContextClaims] = useState<ContextClaim[]>([]);
   const [j7ContextClaims, setJ7ContextClaims] = useState<ContextClaim[]>([]);
@@ -357,8 +352,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
   const [j2CiPause, setJ2CiPause] = useState<J2CiPauseView | null>(null);
   const [j2ApprovalReason, setJ2ApprovalReason] = useState('');
   const [j2PauseLoading, setJ2PauseLoading] = useState(false);
-  const [j4FindingReview, setJ4FindingReview] = useState<J4FindingReviewPauseView | null>(null);
-  const [j4FindingReviewLoading, setJ4FindingReviewLoading] = useState(false);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const pendingStart = useRef<{ fingerprint: string; request: StartRunRequest } | null>(null);
@@ -413,10 +406,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     ? snapshot.activeRun?.runId || null
     : null;
 
-  const activeJ4RunId = snapshot?.intent === 'J4_EXPLORATORY_UI'
-    ? snapshot.activeRun?.runId || null
-    : null;
-
   const activeJ5RunId = snapshot?.intent === 'J5_API_ACCESS_SECURITY'
     ? snapshot.activeRun?.runId || null
     : null;
@@ -456,22 +445,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     }
     setJ2CiPause(view);
   }, [scope]);
-
-  const acceptJ4FindingReview = useCallback((
-    view: J4FindingReviewPauseView,
-    expectedRunId: string,
-  ) => {
-    if (view.workspaceId !== scope.workspaceId
-      || view.assistantRunId !== expectedRunId
-      || !HASH_PATTERN.test(view.packageHash)
-      || !HASH_PATTERN.test(view.runHash)
-      || !HASH_PATTERN.test(view.pauseHash)
-      || view.findings.length === 0
-      || new Set(view.findings.map((finding) => finding.findingId)).size !== view.findings.length) {
-      throw new Error('Сервер вернул ручную проверку для другого исследования или повреждённый набор находок');
-    }
-    setJ4FindingReview(view);
-  }, [scope.workspaceId]);
 
   const resetApprovalCoordinates = useCallback(() => {
     setApprovalId('');
@@ -642,41 +615,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     };
   }, [activeJ2RunId, acceptJ2CiPause, client, scope]);
 
-  useEffect(() => {
-    if (!activeJ4RunId) {
-      setJ4FindingReview(null);
-      setJ4FindingReviewLoading(false);
-      return undefined;
-    }
-    let active = true;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    setJ4FindingReview(null);
-    setJ4FindingReviewLoading(true);
-    const loadReview = () => client.findJ4FindingReview(scope, activeJ4RunId)
-      .then((view) => {
-        if (!active) return;
-        acceptJ4FindingReview(view, activeJ4RunId);
-        if (view.reviewState === 'PENDING') retryTimer = setTimeout(loadReview, 2_000);
-      })
-      .catch((failure) => {
-        if (!active) return;
-        const message = failure instanceof Error ? failure.message : 'Ручная проверка находок недоступна';
-        if (message.includes('J4_FINDING_REVIEW_NOT_READY')) {
-          retryTimer = setTimeout(loadReview, 1_000);
-        } else {
-          setError(message);
-        }
-      })
-      .finally(() => {
-        if (active) setJ4FindingReviewLoading(false);
-      });
-    loadReview();
-    return () => {
-      active = false;
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, [activeJ4RunId, acceptJ4FindingReview, client, scope]);
-
   const selectedOption = useMemo(
     () => QA_INTENT_OPTIONS.find((option) => option.intent === intent) || QA_INTENT_OPTIONS[0],
     [intent],
@@ -694,9 +632,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     : null;
   const changeSetReady = Boolean(verifiedChangeSetClaim);
   const j1ContextReady = j1RequirementClaim?.kind === 'REQUIREMENT_SNAPSHOT';
-  const j4ContextReady = j4ContextClaims.length === 2
-    && j4ContextClaims.some((claim) => claim.kind === 'EXPLORATION_CHARTER')
-    && j4ContextClaims.some((claim) => claim.kind === 'ALLOWED_ENVIRONMENT');
   const j5ContextReady = j5ContextClaims.length === J5_CONTEXT_KINDS.length
     && J5_CONTEXT_KINDS.every((kind) => (
       j5ContextClaims.filter((claim) => claim.kind === kind).length === 1
@@ -717,11 +652,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     }
     if (intent === 'J3_FAILURE_TO_DEFECT') {
       return j3RunContextClaim ? [j3RunContextClaim] : [];
-    }
-    if (intent === 'J4_EXPLORATORY_UI' && j4ContextReady) {
-      return ['EXPLORATION_CHARTER', 'ALLOWED_ENVIRONMENT']
-        .map((kind) => j4ContextClaims.find((claim) => claim.kind === kind)!)
-        .filter(Boolean);
     }
     if (intent === 'J5_API_ACCESS_SECURITY' && j5ContextReady) {
       return J5_CONTEXT_KINDS
@@ -744,8 +674,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     j1ContextReady,
     j1RequirementClaim,
     j3RunContextClaim,
-    j4ContextClaims,
-    j4ContextReady,
     j5ContextClaims,
     j5ContextReady,
     j6ContextClaims,
@@ -761,7 +689,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     && plan.objective === objective.trim()
     && (intent !== 'J1_REQUIREMENTS_TO_TESTS'
       && intent !== 'J3_FAILURE_TO_DEFECT'
-      && intent !== 'J4_EXPLORATORY_UI'
       && intent !== 'J5_API_ACCESS_SECURITY'
       && intent !== 'J6_SAFE_TEST_DATA'
       && intent !== 'J7_RELEASE_READINESS'
@@ -969,13 +896,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
       }
       contextClaims.push(j3RunContextClaim);
     }
-    if (intent === 'J4_EXPLORATORY_UI') {
-      if (!j4ContextReady) {
-        setError('Сначала проверьте границы и сохраните хартию исследования');
-        return;
-      }
-      contextClaims.push(...journeyContextClaims);
-    }
     if (intent === 'J5_API_ACCESS_SECURITY') {
       if (!j5ContextReady) {
         setError('Сначала выберите серверный профиль и подготовьте четыре исходных материала проверки безопасности');
@@ -1050,7 +970,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
         if (question.contextKind === 'REQUIREMENT_SNAPSHOT'
           || question.contextKind === 'CHANGE_SET'
           || question.contextKind === 'TEST_RUN_RECEIPT'
-          || question.contextKind === 'EXPLORATION_CHARTER'
           || question.contextKind === 'OPENAPI_SNAPSHOT'
           || question.contextKind === 'CODE_SNAPSHOT'
           || question.contextKind === 'ACCESS_POLICY'
@@ -1075,11 +994,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     if (questions.some((question) => question.contextKind === 'TEST_RUN_RECEIPT')
       && j3RunContextClaim) {
       additionalContextClaims.push(j3RunContextClaim);
-    }
-    if (intent === 'J4_EXPLORATORY_UI'
-      && questions.some((question) => question.contextKind === 'EXPLORATION_CHARTER'
-        || question.contextKind === 'ALLOWED_ENVIRONMENT') && j4ContextReady) {
-      additionalContextClaims.push(...journeyContextClaims);
     }
     if (intent === 'J5_API_ACCESS_SECURITY'
       && questions.some((question) => J5_CONTEXT_KINDS.includes(
@@ -1117,7 +1031,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
       .then((result) => {
         if (intent === 'J1_REQUIREMENTS_TO_TESTS'
           || intent === 'J3_FAILURE_TO_DEFECT'
-          || intent === 'J4_EXPLORATORY_UI'
           || intent === 'J5_API_ACCESS_SECURITY'
           || intent === 'J7_RELEASE_READINESS') {
           setShownPlanContextFingerprint(journeyContextFingerprint);
@@ -1538,14 +1451,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
     if (!keepPendingStartUntilPlanIsRechecked()) discardPendingStart();
   }, [discardPendingStart, keepPendingStartUntilPlanIsRechecked]);
 
-  const changeJ4Context = useCallback((claims: ContextClaim[]) => {
-    setJ4ContextClaims(claims);
-    setShownPlanContextFingerprint('');
-    pendingPlan.current = null;
-    pendingClarification.current = null;
-    if (!keepPendingStartUntilPlanIsRechecked()) discardPendingStart();
-  }, [discardPendingStart, keepPendingStartUntilPlanIsRechecked]);
-
   const changeJ5Context = useCallback((claims: ContextClaim[]) => {
     setJ5ContextClaims(claims);
     setShownPlanContextFingerprint('');
@@ -1722,15 +1627,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
           onContextChange={changeJ3RunContext}
         />
       )}
-      {intent === 'J4_EXPLORATORY_UI' && !snapshot?.activeRun && (
-        <J4ExplorationContextForm
-          scope={scope}
-          client={client}
-          objective={objective}
-          disabled={Boolean(pending)}
-          onContextChange={changeJ4Context}
-        />
-      )}
       {intent === 'J5_API_ACCESS_SECURITY' && !snapshot?.activeRun && (
         <J5SecurityContextForm
           key={`${scope.workspaceId}:${scope.sessionId}`}
@@ -1766,7 +1662,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
             || (intent === 'J1_REQUIREMENTS_TO_TESTS' && !j1ContextReady)
             || (intent === 'J2_CHANGE_TO_REGRESSION' && !changeSetReady)
             || (intent === 'J3_FAILURE_TO_DEFECT' && !j3RunContextClaim)
-            || (intent === 'J4_EXPLORATORY_UI' && !j4ContextReady)
             || (intent === 'J5_API_ACCESS_SECURITY' && !j5ContextReady)
             || (intent === 'J6_SAFE_TEST_DATA' && !j6ContextReady)
             || (intent === 'J7_RELEASE_READINESS' && !j7ContextReady)}
@@ -1810,10 +1705,9 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
                 <p className={styles.note}>
                   API, код, правила доступа и разрешённая среда подставятся только из проверенного серверного снимка J5.
                 </p>
-              ) : question.contextKind === 'EXPLORATION_CHARTER'
-                || question.contextKind === 'ALLOWED_ENVIRONMENT' ? (
+              ) : question.contextKind === 'ALLOWED_ENVIRONMENT' ? (
                 <p className={styles.note}>
-                  Хартия и разрешённая среда подставятся автоматически после серверной проверки границ.
+                  Разрешённая среда подставится автоматически после серверной проверки границ.
                 </p>
               ) : question.contextKind === 'RELEASE_CANDIDATE'
                 || question.contextKind === 'QUALITY_EVIDENCE' ? (
@@ -2065,22 +1959,6 @@ export const QaAssistantPanel: React.FC<QaAssistantPanelProps> = ({
                 </p>
               )}
             </section>
-          )}
-          {activeJ4RunId && j4FindingReviewLoading && !j4FindingReview && (
-            <div className={styles.warning} role="status">
-              <RefreshCw size={16} /> Проверяем, сформирован ли точный набор находок для ручного решения.
-            </div>
-          )}
-          {activeJ4RunId && j4FindingReview && (
-            <J4FindingReviewPanel
-              scope={scope}
-              assistantRunId={activeJ4RunId}
-              pause={j4FindingReview}
-              client={client}
-              disabled={Boolean(pending)}
-              onPauseChange={(view) => acceptJ4FindingReview(view, activeJ4RunId)}
-              onError={setError}
-            />
           )}
           {activeJ5RunId && snapshot.state === 'RUNNING' && (
             <J5DangerousApprovalPanel

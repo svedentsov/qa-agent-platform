@@ -21,6 +21,7 @@ import { SearchInput as PlatformSearchInput } from '../../components/SearchInput
 import { Tabs } from '../../components/Tabs';
 import {
   NavigationTabs,
+  SectionNavigation,
   ToggleGroup,
   ToggleGroupNav,
 } from '../../components/toggle-group';
@@ -191,7 +192,7 @@ const registryGroups: RegistryGroup[] = [
     source: 'components/{Tabs,toggle-group,*sidebar*,navigation-list,table-of-contents}',
     status: 'inside',
     components: [
-      'Tabs', 'ToggleGroup', 'ToggleButton', 'ToggleHighlight', 'ToggleGroupNav', 'NavigationTabs',
+      'Tabs', 'ToggleGroup', 'ToggleButton', 'ToggleHighlight', 'ToggleGroupNav', 'SectionNavigation', 'NavigationTabs',
       'FilterSidebar', 'FilterSidebarHeader', 'FilterSidebarItemButton', 'FilterSidebarCount',
       'FilterSidebarCreateButton', 'FilterSidebarTitle', 'FilterSidebarList',
       'ProjectSidebar', 'ProjectSidebarHeader', 'ProjectSidebarList', 'ProjectSidebarCreateButton', 'ProjectSidebarMetric',
@@ -205,7 +206,7 @@ const registryGroups: RegistryGroup[] = [
     source: 'components/table · components/table-toolbar',
     status: 'inside',
     components: [
-      'DataTable', 'TableHeader', 'TableRow', 'TablePagination', 'TableColumnSettings',
+      'DataTable', 'TableHeader', 'TableRow', 'TablePagination', 'TableRange', 'TableColumnSettings',
       'ActionsMenu', 'InlineEditableSelect', 'MiniProgress', 'TableCheckbox', 'TableSortIcon',
       'TableCell', 'TableHeaderCell', 'TitleCell', 'DateCell', 'StepsCell', 'TokensCell',
       'AuthorCell', 'SelectionRect', 'DataTableToolbar', 'TableToolbarButton', 'SearchInput',
@@ -288,6 +289,7 @@ export const PlatformComponentsGallery = () => {
   const [platformToggle, setPlatformToggle] = useState('list');
   const [platformNavigationTab, setPlatformNavigationTab] = useState('components');
   const [platformSectionTab, setPlatformSectionTab] = useState('components');
+  const [platformCompactTab, setPlatformCompactTab] = useState('summary');
   const [platformFilterId, setPlatformFilterId] = useState('all');
   const [platformProjectId, setPlatformProjectId] = useState('library');
   const [platformProjectSearch, setPlatformProjectSearch] = useState('');
@@ -553,6 +555,78 @@ export const PlatformComponentsGallery = () => {
               semanticRole="tablist"
             />
           </ToggleGroupNav>
+          <SectionNavigation
+            activeItemId={platformSectionTab}
+            ariaLabel="Глобальная навигация разделов"
+            contentRole="tablist"
+            indicatorCacheKey="platform-gallery-global-section-navigation"
+            inset="none"
+            mobileNavigation={(
+              <PlatformSelect
+                aria-label="Глобальная навигация разделов"
+                options={[
+                  { value: 'components', label: 'Компоненты' },
+                  { value: 'guides', label: 'Гайды' },
+                  { value: 'patterns', label: 'Паттерны' },
+                  { value: 'tokens', label: 'Токены' },
+                ]}
+                value={platformSectionTab}
+                onChange={(event) => setPlatformSectionTab(event.target.value)}
+                selectSize="small"
+              />
+            )}
+            actions={<PlatformButton size="small">Создать раздел</PlatformButton>}
+            dataAttributes={{ 'data-design-system-section-navigation': 'true' }}
+          >
+            <ToggleGroup
+              ariaLabel="Глобальная навигация разделов"
+              options={[
+                { id: 'components', label: 'Компоненты' },
+                { id: 'guides', label: 'Гайды' },
+                { id: 'patterns', label: 'Паттерны' },
+                { id: 'tokens', label: 'Токены' },
+              ]}
+              activeOption={platformSectionTab}
+              onChange={setPlatformSectionTab}
+              persistState={false}
+              semanticRole="tablist"
+            />
+          </SectionNavigation>
+          <div id="platform-compact-navigation">
+            <p className={styles.compactCopy}>
+              Компактный навбар — <code>SectionNavigation density="compact"</code>.
+              Высота 32 px, боковые отступы и промежуток между текстами вкладок — 8 px.
+            </p>
+            <section className={styles.compactNavigationPreview} aria-label="Пример компактного навбара">
+              <SectionNavigation
+                activeItemId={platformCompactTab}
+                ariaLabel="Компактная навигация правой панели"
+                density="compact"
+                indicatorCacheKey="platform-gallery-compact-section-navigation"
+                dataAttributes={{ 'data-design-system-section-navigation': 'compact' }}
+              >
+                <ToggleGroup
+                  ariaLabel="Компактная навигация правой панели"
+                  options={[
+                    { id: 'summary', label: 'Сводка', elementId: 'platform-compact-tab-summary', ariaControls: 'platform-compact-panel-summary' },
+                    { id: 'versions', label: 'Версии', elementId: 'platform-compact-tab-versions', ariaControls: 'platform-compact-panel-versions' },
+                  ]}
+                  activeOption={platformCompactTab}
+                  onChange={setPlatformCompactTab}
+                  persistState={false}
+                  semanticRole="tablist"
+                />
+              </SectionNavigation>
+              <div
+                className={styles.compactNavigationPanel}
+                role="tabpanel"
+                id={`platform-compact-panel-${platformCompactTab}`}
+                aria-labelledby={`platform-compact-tab-${platformCompactTab}`}
+              >
+                {platformCompactTab === 'summary' ? 'Сводка профиля' : 'История версий профиля'}
+              </div>
+            </section>
+          </div>
           <NavigationTabs
             title={<span className={styles.navigationTitle}>NavigationTabs</span>}
             actions={<PlatformButton size="small" variant="ghost">Добавить</PlatformButton>}
@@ -720,7 +794,7 @@ export const PlatformComponentsGallery = () => {
           />
           <div className={styles.tableAuxiliary}>
             <span className={styles.tableAuxiliaryNote}>
-              DataTable выше включает рабочую TablePagination; отдельный компонент показан в её составе.
+              DataTable выше включает рабочие TablePagination и параметризованный TableRange.
             </span>
             <div className={styles.inlineEditableExample}>
               <span>InlineEditableSelect</span>

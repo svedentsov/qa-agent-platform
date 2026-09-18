@@ -19,32 +19,20 @@
     flex-wrap: wrap;
 }
 
+.filterRegion {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    flex: 1 1 auto;
+}
+
 .right {
     display: flex;
     align-items: center;
     gap: var(--density-gap);
     flex-wrap: wrap;
     margin-left: auto;
-}
-
-.tableLayout {
-    flex: 0 0 auto;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-}
-
-.tableLayout .left {
-  min-width: 0;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-
-.tableLayout .right {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  gap: 8px;
 }
 
 /* Адаптивность для мобильных устройств */
@@ -63,13 +51,4 @@
         margin-left: 0;
     }
 
-    .tableLayout {
-        align-items: stretch;
-    }
-
-    .tableLayout .left,
-    .tableLayout .right {
-        width: 100%;
-        flex-wrap: wrap;
-    }
 }

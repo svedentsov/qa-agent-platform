@@ -73,13 +73,34 @@ describe('русские подписи Push Quality', () => {
     expect(pushUnitLabel('seconds')).toBe('секунды');
   });
 
-  it('добавляет русское объяснение к английской ошибке и preflight-коду', () => {
+  it('переводит известную техническую ошибку и сохраняет неизвестную как подробность', () => {
     expect(pushErrorText(
       new Error('Request failed'),
       'Не удалось загрузить данные',
     )).toBe(
-      'Не удалось загрузить данные. Техническая причина: Request failed',
+      'Не удалось загрузить данные. Сервер или сеть временно недоступны.',
     );
+    expect(pushErrorText(
+      Object.assign(new Error('opaque'), { status: 403 }),
+      'Не удалось открыть данные',
+    )).toBe('Не удалось открыть данные. Недостаточно прав для этого действия.');
+    expect(pushErrorText(
+      new Error('EXECUTION_IDENTITY_MISMATCH'),
+      'Не удалось открыть запуск',
+    )).toBe('Не удалось открыть запуск. Сервер вернул данные другого контекста. Обновите выбранные данные.');
+    expect(pushErrorText(
+      new Error('UNRECOGNIZED_TECHNICAL_REASON'),
+      'Не удалось загрузить данные',
+    )).toBe('Не удалось загрузить данные. Техническая причина: UNRECOGNIZED_TECHNICAL_REASON');
+    expect(pushErrorText(
+      new Error('CSV_REQUIRED_VALUE'),
+      'Не удалось выполнить запрос',
+    )).toBe(
+      'Не удалось выполнить запрос. В одной из записей CSV пустое обязательное поле («Заголовок пуша» или «Текст пуша»). Исправьте CSV и загрузите его снова.',
+    );
+  });
+
+  it('локализует ошибки предварительной проверки', () => {
     expect(pushPreflightErrorLabel(
       'MAPPING_REQUIRED',
       'pushText',

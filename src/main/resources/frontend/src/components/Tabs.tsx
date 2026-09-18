@@ -20,6 +20,8 @@ export interface TabsProps {
   activeTab: string;
   onChange: (tabId: string) => void;
   ariaLabel?: string;
+  /** Скрывает локальный переключатель, если навигация вынесена во внешнюю оболочку. */
+  hideNavigation?: boolean;
   /**
    * @deprecated Используйте состояние activeTab. Свойство сохранено для
    * обратной совместимости и применяется через CSP-safe CSS-класс.
@@ -49,6 +51,7 @@ export const Tabs: FC<TabsProps> = ({
   activeTab,
   onChange,
   ariaLabel,
+  hideNavigation = false,
   highlightStyle,
   className,
   id,
@@ -140,70 +143,72 @@ export const Tabs: FC<TabsProps> = ({
 
   return (
     <>
-      <div
-        className={`${styles.tabs} ${className || ''}`.trim()}
-        role="tablist"
-        aria-label={ariaLabel ?? 'Разделы'}
-      >
-        {externalHighlightClassName && (
-          <div
-            className={externalHighlightClassName}
-            aria-hidden="true"
-          />
-        )}
-        {tabs.map((tab) => {
-          const tabIds = idsByTab.get(tab.id)!;
-          const selected = activeTab === tab.id;
+      {!hideNavigation && <>
+        <div
+          className={`${styles.tabs} ${className || ''}`.trim()}
+          role="tablist"
+          aria-label={ariaLabel ?? 'Разделы'}
+        >
+          {externalHighlightClassName && (
+            <div
+              className={externalHighlightClassName}
+              aria-hidden="true"
+            />
+          )}
+          {tabs.map((tab) => {
+            const tabIds = idsByTab.get(tab.id)!;
+            const selected = activeTab === tab.id;
 
-          return (
-            <button
-              key={tab.id}
-              ref={(node) => {
-                if (node) buttonRefs.current.set(tab.id, node);
-                else buttonRefs.current.delete(tab.id);
-              }}
-              id={tabIds.tabId}
-              type="button"
-              data-button-height={tabButtonHeight === 'auto' ? 'auto' : undefined}
-              data-highlight-id={tab.id}
-              role="tab"
-              aria-controls={tabIds.panelId}
-              aria-selected={selected}
-              tabIndex={tab.id === rovingTabId ? 0 : -1}
-              disabled={tab.disabled}
-              className={`${styles.tab} ${selected ? styles.tabActive : ''}`}
-              onClick={() => onChange(tab.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
-            >
-              {tab.icon && <span className={styles.tabIcon} aria-hidden="true">{tab.icon}</span>}
-              <span className={styles.tabLabel}>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span
-                  className={styles.tabCount}
-                  data-tab-count={tab.count}
-                  data-count-positive={tab.count > 0 ? 'true' : 'false'}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  if (node) buttonRefs.current.set(tab.id, node);
+                  else buttonRefs.current.delete(tab.id);
+                }}
+                id={tabIds.tabId}
+                type="button"
+                data-button-height={tabButtonHeight === 'auto' ? 'auto' : undefined}
+                data-highlight-id={tab.id}
+                role="tab"
+                aria-controls={tabIds.panelId}
+                aria-selected={selected}
+                tabIndex={tab.id === rovingTabId ? 0 : -1}
+                disabled={tab.disabled}
+                className={`${styles.tab} ${selected ? styles.tabActive : ''}`}
+                onClick={() => onChange(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+              >
+                {tab.icon && <span className={styles.tabIcon} aria-hidden="true">{tab.icon}</span>}
+                <span className={styles.tabLabel}>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    className={styles.tabCount}
+                    data-tab-count={tab.count}
+                    data-count-positive={tab.count > 0 ? 'true' : 'false'}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      <select
-        className={styles.mobileSelect}
-        aria-label={ariaLabel ?? 'Раздел'}
-        value={hasActiveTab ? activeTab : ''}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {!hasActiveTab && <option value="" disabled>Выберите раздел</option>}
-        {tabs.map((tab) => (
-          <option key={tab.id} value={tab.id} disabled={tab.disabled}>
-            {tab.label}{tab.count !== undefined ? ` (${tab.count})` : ''}
-          </option>
-        ))}
-      </select>
+        <select
+          className={styles.mobileSelect}
+          aria-label={ariaLabel ?? 'Раздел'}
+          value={hasActiveTab ? activeTab : ''}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {!hasActiveTab && <option value="" disabled>Выберите раздел</option>}
+          {tabs.map((tab) => (
+            <option key={tab.id} value={tab.id} disabled={tab.disabled}>
+              {tab.label}{tab.count !== undefined ? ` (${tab.count})` : ''}
+            </option>
+          ))}
+        </select>
+      </>}
 
       {tabs.map((tab) => {
         const tabIds = idsByTab.get(tab.id)!;
@@ -214,7 +219,8 @@ export const Tabs: FC<TabsProps> = ({
             key={`${tab.id}-panel`}
             id={tabIds.renderedPanelId}
             role="tabpanel"
-            aria-labelledby={tabIds.tabId}
+            aria-label={hideNavigation ? tab.label : undefined}
+            aria-labelledby={hideNavigation ? undefined : tabIds.tabId}
             tabIndex={0}
             hidden={activeTab !== tab.id}
             className={styles.tabPanel}

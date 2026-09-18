@@ -16,8 +16,8 @@ import {
     AgentPostRunReviewsPage,
     AgentRuntimeTaskBoardPage,
     AgentRuntimeTrajectoriesPage,
-    AgentsPage,
     AgentSkillCuratorPage,
+    AgentsPage,
     AgentTaskWorkspacesPage,
     AgentTestbenchPage,
     AIAgentTestingComparePage,
@@ -58,36 +58,18 @@ import {
     ObservabilityCostPerformancePage,
     PipelinesPage,
     ProfileComparisonPage,
-    PromptsPage,
     ProjectsPage,
-    PushProfileBuilderPage,
-    PushEvaluatorDetailPage,
-    PushEvaluatorQualityComparisonPage,
-    PushQualityAnnotationPage,
-    PushQualityAnnotationBatchesPage,
-    PushEvaluatorLibraryPage,
-    PushDictionariesPage,
+    PromptsPage,
     PushDatasetsPage,
-    PushGoldenProgramPage,
-    PushOperationalDashboardPage,
-    PushOperationsOverviewPage,
-    PushQualityControlRoomPage,
-    PushQualityInvestigationPage,
-    PushQualityCalendarPage,
+    PushEvaluatorHealthPage,
+    PushEvaluatorQualityComparisonPage,
+    PushQualityAnnotationBatchesPage,
+    PushQualityAnnotationPage,
     PushQualityDynamicsPage,
-    PushQualityRegressionPage,
     PushQualityEfficiencyPage,
+    PushQualityFeaturePage,
     PushQualityStabilityPage,
     PushQualityTransitionsPage,
-    PushEvaluatorHealthPage,
-    PushCoverageDebuggerPage,
-    PushCheckRunMatrixPage,
-    PushProblemAssociationsPage,
-    PushPersonalizationLabPage,
-    PushQualityPage,
-    PushAuditTriagePage,
-    PushQualityRowNextPage,
-    PushReferenceSnapshotsPage,
     RagEvaluationDashboardPage,
     RawSignalRegistryPage,
     RunInspectorPage,
@@ -117,9 +99,6 @@ import {
 } from './routing/lazyPages';
 import {getPageBoundaryKey} from './routing/pageBoundaryKey';
 import {getScenarioBuilderPath} from './features/ai-agent-testing/testingNavigation';
-import {matchPushQualityRunRoute} from './features/push-quality/pushQualityRunRoute';
-import {matchPushQualityRowNextRoute} from './features/push-quality/pushQualityRowNextRoute';
-import {matchPushQualityTriageRoute} from './features/push-quality/pushQualityTriageRoute';
 import {PushEvaluatorQualityLegacyRouteGate} from './features/push-quality/PushEvaluatorQualityLegacyRouteGate';
 
 import {RootSidebar} from './components/RootSidebar';
@@ -129,27 +108,17 @@ import {ConfirmationDialogHost} from './components/confirmation';
 
 import {SettingsProvider} from './features/settings/SettingsContext';
 
-import {
-    RouterProvider,
-    useRouter,
-    type NavigationPreparation,
-} from './hooks/useRouter';
+import {type NavigationPreparation, RouterProvider, useRouter,} from './hooks/useRouter';
 import {usePrefetchPages} from './hooks/usePrefetchPages';
-import {LoginPage, AuthLoadingScreen} from './features/auth/LoginPage';
+import {AuthLoadingScreen, LoginPage} from './features/auth/LoginPage';
 import {PasswordChangeGate} from './features/auth/PasswordChangeGate';
 import {isMetricsSectionPath, MetricsSectionShell} from './features/agentops/navigation/MetricsSectionShell';
 import {
     AgentTestingSectionShell,
     isAgentTestingSectionPath,
 } from './features/ai-agent-testing/AgentTestingSectionShell';
-import {
-    AgentsSectionShell,
-    isAgentsSectionPath,
-} from './features/agents/AgentsSectionShell';
-import {
-    CompactHeaderSectionShell,
-    isCompactHeaderSectionPath,
-} from './features/navigation/CompactHeaderSectionShell';
+import {AgentsSectionShell, isAgentsSectionPath,} from './features/agents/AgentsSectionShell';
+import {CompactHeaderSectionShell, isCompactHeaderSectionPath,} from './features/navigation/CompactHeaderSectionShell';
 import {AUTH_UNAUTHORIZED_EVENT} from './features/auth/authEvents';
 import {createLoginPath} from './features/auth/authNavigation';
 import {clearAuthenticatedClientState} from './features/auth/clearAuthenticatedState';
@@ -201,31 +170,14 @@ const routes: AppRoute[] = [
     {path: '/design-system', PageComponent: DesignSystemPage},
     {path: '/schedule', PageComponent: SchedulePage},
     {path: '/ai-agent-testing', PageComponent: AIAgentTestingPage},
-    {path: '/ai-agent-testing/push-quality/profiles', PageComponent: PushProfileBuilderPage},
-    {path: '/ai-agent-testing/push-quality/evaluators', PageComponent: PushEvaluatorLibraryPage},
-    {path: '/ai-agent-testing/push-quality/templates', PageComponent: PushEvaluatorLibraryPage},
-    {path: '/ai-agent-testing/push-quality/operations', PageComponent: PushOperationalDashboardPage},
-    {path: '/ai-agent-testing/push-quality/overview', PageComponent: PushOperationsOverviewPage},
-    {path: '/ai-agent-testing/push-quality/control-room', PageComponent: PushQualityControlRoomPage},
-    {path: '/ai-agent-testing/push-quality/investigation', PageComponent: PushQualityInvestigationPage},
-    {path: '/ai-agent-testing/push-quality/calendar', PageComponent: PushQualityCalendarPage},
     {path: '/ai-agent-testing/push-quality/dynamics', PageComponent: LegacyDynamicsPage},
-    {path: '/ai-agent-testing/push-quality/regressions', PageComponent: PushQualityRegressionPage},
     {path: '/ai-agent-testing/push-quality/efficiency', PageComponent: LegacyEfficiencyPage},
     {path: '/ai-agent-testing/push-quality/stability', PageComponent: LegacyStabilityPage},
     {path: '/ai-agent-testing/push-quality/transitions', PageComponent: LegacyTransitionsPage},
     {path: '/ai-agent-testing/push-quality/health', PageComponent: LegacyHealthPage},
-    {path: '/ai-agent-testing/push-quality/coverage', PageComponent: PushCoverageDebuggerPage},
-    {path: '/ai-agent-testing/push-quality/check-matrix', PageComponent: PushCheckRunMatrixPage},
-    {path: '/ai-agent-testing/push-quality/related-issues', PageComponent: PushProblemAssociationsPage},
-    {path: '/ai-agent-testing/push-quality/audits', PageComponent: PushQualityPage},
-    {path: '/ai-agent-testing/push-quality/datasets/golden', PageComponent: PushGoldenProgramPage},
     {path: '/ai-agent-testing/push-quality/datasets', PageComponent: PushDatasetsPage},
     {path: '/ai-agent-testing/push-quality/annotation-batches', PageComponent: PushQualityAnnotationBatchesPage},
-    {path: '/ai-agent-testing/push-quality/personalization', PageComponent: PushPersonalizationLabPage},
-    {path: '/ai-agent-testing/push-quality/references', PageComponent: PushReferenceSnapshotsPage},
-    {path: '/ai-agent-testing/push-quality/dictionaries', PageComponent: PushDictionariesPage},
-    {path: '/ai-agent-testing/push-quality', PageComponent: PushOperationsOverviewPage},
+    {path: '/ai-agent-testing/push-quality', PageComponent: PushQualityFeaturePage},
     {path: '/agents/builder', PageComponent: AgentBuilderPage},
     {path: '/agents', PageComponent: AgentsPage},
     {path: '/agent-history', PageComponent: AgentHistoryPage},
@@ -409,22 +361,6 @@ const PageRouter = () => {
         return <WelcomePage/>;
     }
 
-    const pushTriageRoute = matchPushQualityTriageRoute(pathname);
-    if (pushTriageRoute) {
-        return <PushAuditTriagePage runId={pushTriageRoute.runId}/>;
-    }
-
-    const pushRowNextRoute = matchPushQualityRowNextRoute(pathname);
-    if (pushRowNextRoute) {
-        return (
-            <PushQualityRowNextPage
-                runId={pushRowNextRoute.runId}
-                rowId={pushRowNextRoute.rowId}
-                rowEvaluationId={pushRowNextRoute.rowEvaluationId}
-            />
-        );
-    }
-
     const pushEvaluatorComparisonMatch = pathname.match(
         /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)\/quality-comparisons\/([^/]+)$/,
     );
@@ -448,17 +384,6 @@ const PageRouter = () => {
         );
     }
 
-    const pushEvaluatorDetailMatch = pathname.match(
-        /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)$/,
-    );
-    if (pushEvaluatorDetailMatch) {
-        return (
-            <PushEvaluatorDetailPage
-                evaluatorCode={decodeURIComponent(pushEvaluatorDetailMatch[1])}
-            />
-        );
-    }
-
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage/>;
     }
@@ -469,11 +394,6 @@ const PageRouter = () => {
                 <AgentRuntimeTaskBoardPage/>
             </React.Suspense>
         );
-    }
-
-    const pushRunRoute = matchPushQualityRunRoute(pathname);
-    if (pushRunRoute) {
-        return <PushQualityPage initialRunId={pushRunRoute.runId}/>;
     }
 
     if (pathname === '/agent-runtime/task-workspaces') {

@@ -1,19 +1,14 @@
 import React, {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { cspClassName } from '../../security/cspDynamicStyles';
+import { readPushQualityResizableRailMetrics } from './pushQualityResizableRailMetrics';
 import styles from './PushQualityResizableRailLayout.module.css';
-
-const DEFAULT_RAIL_WIDTH = 304;
-const DEFAULT_MINIMUM_RAIL_WIDTH = 260;
-const DEFAULT_MINIMUM_MAIN_WIDTH = 520;
-const DEFAULT_MAXIMUM_RAIL_WIDTH = 520;
-const RESIZE_HANDLE_WIDTH = 10;
-const KEYBOARD_STEP = 24;
 
 const clampRailWidth = (
   width: number,
@@ -67,11 +62,16 @@ export const PushQualityResizableRailLayout = ({
   className = '',
   mainClassName = '',
   railClassName = '',
-  defaultRailWidth = DEFAULT_RAIL_WIDTH,
-  minimumRailWidth = DEFAULT_MINIMUM_RAIL_WIDTH,
-  minimumMainWidth = DEFAULT_MINIMUM_MAIN_WIDTH,
-  maximumRailWidth = DEFAULT_MAXIMUM_RAIL_WIDTH,
+  defaultRailWidth,
+  minimumRailWidth,
+  minimumMainWidth,
+  maximumRailWidth,
 }: PushQualityResizableRailLayoutProps) => {
+  const metrics = useMemo(readPushQualityResizableRailMetrics, []);
+  const resolvedDefaultRailWidth = defaultRailWidth ?? metrics.defaultRailWidth;
+  const resolvedMinimumRailWidth = minimumRailWidth ?? metrics.minimumRailWidth;
+  const resolvedMinimumMainWidth = minimumMainWidth ?? metrics.minimumMainWidth;
+  const resolvedMaximumRailWidth = maximumRailWidth ?? metrics.maximumRailWidth;
   const containerRef = useRef<HTMLDivElement>(null);
   const resizeSessionRef = useRef<{
     pointerId: number;
@@ -81,33 +81,43 @@ export const PushQualityResizableRailLayout = ({
   } | null>(null);
   const [railWidth, setRailWidth] = useState(() => storedRailWidth(
     storageKey,
-    defaultRailWidth,
-    minimumRailWidth,
+    resolvedDefaultRailWidth,
+    resolvedMinimumRailWidth,
   ));
   const [availableMaximumWidth, setAvailableMaximumWidth] = useState(
-    maximumRailWidth,
+    resolvedMaximumRailWidth,
   );
   const [resizing, setResizing] = useState(false);
 
   const displayedRailWidth = clampRailWidth(
     railWidth,
-    minimumRailWidth,
+    resolvedMinimumRailWidth,
     availableMaximumWidth,
   );
 
   const measureMaximumWidth = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return maximumRailWidth;
+    if (!container) return resolvedMaximumRailWidth;
     const bounds = container.getBoundingClientRect();
-    if (bounds.width <= 0) return maximumRailWidth;
+    if (bounds.width <= 0) return resolvedMaximumRailWidth;
     return Math.max(
-      minimumRailWidth,
+      resolvedMinimumRailWidth,
       Math.min(
-        maximumRailWidth,
-        Math.floor(bounds.width - minimumMainWidth - RESIZE_HANDLE_WIDTH - 8),
+        resolvedMaximumRailWidth,
+        Math.floor(
+          bounds.width
+          - resolvedMinimumMainWidth
+          - metrics.resizeHandleWidth
+          - 8,
+        ),
       ),
     );
-  }, [maximumRailWidth, minimumMainWidth, minimumRailWidth]);
+  }, [
+    metrics.resizeHandleWidth,
+    resolvedMaximumRailWidth,
+    resolvedMinimumMainWidth,
+    resolvedMinimumRailWidth,
+  ]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -151,7 +161,7 @@ export const PushQualityResizableRailLayout = ({
       event.preventDefault();
       setRailWidth(clampRailWidth(
         session.startWidth + session.startX - event.clientX,
-        minimumRailWidth,
+        resolvedMinimumRailWidth,
         session.maximumWidth,
       ));
     };
@@ -165,7 +175,7 @@ export const PushQualityResizableRailLayout = ({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerCancel);
     };
-  }, [minimumRailWidth]);
+  }, [resolvedMinimumRailWidth]);
 
   const startResize = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== undefined) return;
@@ -173,7 +183,7 @@ export const PushQualityResizableRailLayout = ({
     const nextMaximumWidth = measureMaximumWidth();
     const startWidth = clampRailWidth(
       displayedRailWidth,
-      minimumRailWidth,
+      resolvedMinimumRailWidth,
       nextMaximumWidth,
     );
     resizeSessionRef.current = {
@@ -190,7 +200,7 @@ export const PushQualityResizableRailLayout = ({
     } catch {
       // Window listeners keep resizing available in embedded browsers.
     }
-  }, [displayedRailWidth, measureMaximumWidth, minimumRailWidth]);
+  }, [displayedRailWidth, measureMaximumWidth, resolvedMinimumRailWidth]);
 
   const resizeWithKeyboard = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -200,33 +210,43 @@ export const PushQualityResizableRailLayout = ({
     setRailWidth(current => {
       const displayedCurrent = clampRailWidth(
         current,
-        minimumRailWidth,
+        resolvedMinimumRailWidth,
         nextMaximumWidth,
       );
-      if (event.key === 'Home') return minimumRailWidth;
+      if (event.key === 'Home') return resolvedMinimumRailWidth;
       if (event.key === 'End') return nextMaximumWidth;
       return clampRailWidth(
-        displayedCurrent + (event.key === 'ArrowLeft' ? KEYBOARD_STEP : -KEYBOARD_STEP),
-        minimumRailWidth,
+        displayedCurrent + (
+          event.key === 'ArrowLeft' ? metrics.keyboardStep : -metrics.keyboardStep
+        ),
+        resolvedMinimumRailWidth,
         nextMaximumWidth,
       );
     });
-  }, [measureMaximumWidth, minimumRailWidth]);
+  }, [
+    measureMaximumWidth,
+    metrics.keyboardStep,
+    resolvedMinimumRailWidth,
+  ]);
 
   const resetWidth = useCallback(() => {
     const nextMaximumWidth = measureMaximumWidth();
     setAvailableMaximumWidth(nextMaximumWidth);
     setRailWidth(clampRailWidth(
-      defaultRailWidth,
-      minimumRailWidth,
+      resolvedDefaultRailWidth,
+      resolvedMinimumRailWidth,
       nextMaximumWidth,
     ));
-  }, [defaultRailWidth, measureMaximumWidth, minimumRailWidth]);
+  }, [
+    measureMaximumWidth,
+    resolvedDefaultRailWidth,
+    resolvedMinimumRailWidth,
+  ]);
 
   const layoutStyle = {
     '--push-quality-resizable-rail-width': `${displayedRailWidth}px`,
-    '--push-quality-resizable-rail-min-width': `${minimumRailWidth}px`,
-    '--push-quality-resizable-main-min-width': `${minimumMainWidth}px`,
+    '--push-quality-resizable-rail-min-width': `${resolvedMinimumRailWidth}px`,
+    '--push-quality-resizable-main-min-width': `${resolvedMinimumMainWidth}px`,
   };
 
   return (
@@ -236,13 +256,18 @@ export const PushQualityResizableRailLayout = ({
         data-push-quality-resizable-rail="true"
         data-resizing={resizing || undefined}
       >
-        <div className={`${styles.main} ${mainClassName}`}>{main}</div>
+        <div
+          className={`${styles.main} ${mainClassName}`}
+          data-push-quality-scroll-region="main"
+        >
+          {main}
+        </div>
         <div
           className={styles.resizeHandle}
           role="separator"
           aria-label={resizeAriaLabel}
           aria-orientation="vertical"
-          aria-valuemin={minimumRailWidth}
+          aria-valuemin={resolvedMinimumRailWidth}
           aria-valuemax={availableMaximumWidth}
           aria-valuenow={displayedRailWidth}
           aria-valuetext={`${displayedRailWidth} пикселей`}
@@ -255,6 +280,7 @@ export const PushQualityResizableRailLayout = ({
         <aside
           className={`${styles.rail} ${railClassName}`}
           aria-label={railAriaLabel}
+          data-push-quality-scroll-region="summary"
         >
           {rail}
         </aside>

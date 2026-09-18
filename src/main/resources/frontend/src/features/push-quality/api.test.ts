@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../../api';
 import {
   cancelPushRowEvaluation,
   cancelPushEvaluation,
   comparePushEvaluationRuns,
   createCorrectedPushExport,
   createCorrectedPushRun,
+  createPushEvaluatorRerun,
   createPushRowEvaluation,
   deletePushEvaluation,
   downloadPushAnnotatedExport,
@@ -20,6 +20,7 @@ import {
   getPushEvaluatorResultsExportUrl,
   getPushExportStatus,
   getPushEvaluationRows,
+  getPushEvaluatorRerun,
   getPushHumanSummaryUrl,
   getPushMetricTrends,
   getPushRowDetail,
@@ -27,20 +28,31 @@ import {
   getTokenCosts,
   listPushEvaluationHistory,
   listPushEvaluationHistoryAcrossProjects,
+  replacePushEvaluationSource,
   rescorePushEvaluation,
   reviewPushRow,
   retryPushEvaluation,
   retryPushRowEvaluation,
+  updatePushEvaluationMetadata,
 } from './api';
 
-vi.mock('../../api', () => ({
-  api: {
+const { apiMock } = vi.hoisted(() => ({
+  apiMock: {
     get: vi.fn(),
     patch: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
     delete: vi.fn(),
   },
+}));
+const api = apiMock;
+
+vi.mock('./platform/pushQualityPlatformTransport', () => ({
+  pushQualityPlatformTransport: { json: vi.fn(), raw: vi.fn() },
+  createPushQualityApiClient: () => apiMock,
+  createPushQualityRawRequest: () => (
+    (path: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(path, init)
+  ),
 }));
 
 describe('push quality command API', () => {
@@ -86,6 +98,70 @@ describe('push quality command API', () => {
     );
   });
 
+  it('replaces a draft source with the current ETag and encoded filename', async () => {
+    const file = new File(['in-memory'], 'replacement file.csv', {
+      type: 'text/csv',
+    });
+    const responseBody = {
+      runId: 'draft-1',
+      projectId: 'project-1',
+      etag: '"draft-v2"',
+      auditName: 'Replacement audit',
+      auditDescription: null,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify(responseBody),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(replacePushEvaluationSource(
+      'draft-1',
+      file,
+      '"draft-v1"',
+    )).resolves.toEqual({ ...responseBody, apiVersion: 'v1' });
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/v1/push-evaluations/draft-1/source');
+    expect(init.method).toBe('PUT');
+    expect(new Headers(init.headers).get('If-Match')).toBe('"draft-v1"');
+    expect(new Headers(init.headers).get('X-Push-Filename'))
+      .toBe(encodeURIComponent(file.name));
+    expect(init.body).toBe(file);
+  });
+
+  it('saves audit metadata using PATCH and the current ETag', async () => {
+    const responseBody = {
+      runId: 'draft-1',
+      projectId: 'project-1',
+      etag: '"draft-v3"',
+      auditName: 'Campaign review',
+      auditDescription: 'Release candidate',
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify(responseBody),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(updatePushEvaluationMetadata(
+      'draft-1',
+      { auditName: 'Campaign review', auditDescription: 'Release candidate' },
+      '"draft-v2"',
+    )).resolves.toEqual({ ...responseBody, apiVersion: 'v1' });
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/v1/push-evaluations/draft-1/metadata');
+    expect(init.method).toBe('PATCH');
+    expect(new Headers(init.headers).get('If-Match')).toBe('"draft-v2"');
+    expect(new Headers(init.headers).get('Content-Type'))
+      .toBe('application/json');
+    expect(JSON.parse(String(init.body))).toEqual({
+      auditName: 'Campaign review',
+      auditDescription: 'Release candidate',
+    });
+  });
+
   it('creates a full-batch rescore with an idempotency key', async () => {
     const response = {
       runId: 'child-run',
@@ -94,11 +170,21 @@ describe('push quality command API', () => {
     };
     vi.mocked(api.post).mockResolvedValue({ data: response });
 
-    await expect(rescorePushEvaluation('parent/run', 'rescore-key-1'))
+    await expect(rescorePushEvaluation(
+      'parent/run',
+      {
+        evaluationProfileId: '30000000-0000-0000-0000-000000000001',
+        evaluationProfileVersion: 2,
+      },
+      'rescore-key-1',
+    ))
       .resolves.toEqual({ ...response, apiVersion: 'v1' });
     expect(api.post).toHaveBeenCalledWith(
       '/push-evaluations/parent%2Frun/rescore',
-      undefined,
+      {
+        evaluationProfileId: '30000000-0000-0000-0000-000000000001',
+        evaluationProfileVersion: 2,
+      },
       { headers: { 'Idempotency-Key': 'rescore-key-1' } },
     );
   });
@@ -133,18 +219,20 @@ describe('push quality command API', () => {
         evaluatorCodes: [' CHECK_ONE ', 'CHECK_TWO'],
         excludedEvaluatorCodes: [' CHECK_THREE '],
         statuses: ['COMPLETED', 'FAILED'],
+        minimumScore: '0',
+        maximumScore: '90',
       },
       0,
       10,
-      'ROW_NUMBER',
-      false,
+      [{ field: 'ROW_NUMBER', descending: false }],
     )).resolves.toBe(response);
     expect(api.get).toHaveBeenCalledWith(
       '/push-evaluations/run%2F1/evaluator-results/rows?'
-        + 'page=0&size=10&sort=ROW_NUMBER&descending=false'
+        + 'page=0&size=10&sortOrder=ROW_NUMBER%3AASC'
         + '&evaluatorCodes=CHECK_ONE&evaluatorCodes=CHECK_TWO'
         + '&excludedEvaluatorCodes=CHECK_THREE'
-        + '&statuses=COMPLETED&statuses=FAILED',
+        + '&statuses=COMPLETED&statuses=FAILED'
+        + '&minimumScore=0&maximumScore=90',
     );
   });
 
@@ -440,6 +528,61 @@ describe('push quality command API', () => {
         + '/evaluations/evaluation%2F2/cancel',
       undefined,
       { headers: { 'Idempotency-Key': 'row-cancel-key-1' } },
+    );
+  });
+
+  it('creates an audit-wide selected evaluator rerun with idempotency key', async () => {
+    const request = {
+      evaluatorCode: 'SAFE_LENGTH',
+      target: { kind: 'AUDIT' as const },
+    };
+    const response = {
+      operationId: 'operation-1',
+      sourceRunId: 'run/1',
+      evaluatorCode: request.evaluatorCode,
+      target: request.target,
+      status: 'QUEUED',
+      targetCount: 12,
+      completedCount: 0,
+      failedCount: 0,
+      completedAt: null,
+      pinnedEvaluatorVersionId: 'version-1',
+      statusUrl: '/api/v1/push-evaluations/run/1/evaluator-reruns/operation-1',
+    };
+    vi.mocked(api.post).mockResolvedValue({ data: response });
+
+    await expect(createPushEvaluatorRerun(
+      'run/1',
+      request,
+      'evaluator-rerun-key-1',
+    )).resolves.toBe(response);
+    expect(api.post).toHaveBeenCalledWith(
+      '/push-evaluations/run%2F1/evaluator-reruns',
+      request,
+      { headers: { 'Idempotency-Key': 'evaluator-rerun-key-1' } },
+    );
+  });
+
+  it('reads evaluator rerun operation status by its operation identifier', async () => {
+    const response = {
+      operationId: 'operation/1',
+      sourceRunId: 'run/1',
+      evaluatorCode: 'SAFE_LENGTH',
+      target: { kind: 'AUDIT' },
+      status: 'RUNNING',
+      targetCount: 12,
+      completedCount: 4,
+      failedCount: 0,
+      completedAt: null,
+      pinnedEvaluatorVersionId: 'version-1',
+      statusUrl: '/api/v1/push-evaluations/run/1/evaluator-reruns/operation/1',
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: response });
+
+    await expect(getPushEvaluatorRerun('run/1', 'operation/1'))
+      .resolves.toBe(response);
+    expect(api.get).toHaveBeenCalledWith(
+      '/push-evaluations/run%2F1/evaluator-reruns/operation%2F1',
     );
   });
 

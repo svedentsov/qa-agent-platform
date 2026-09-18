@@ -108,6 +108,7 @@ export const TableFilterControl: React.FC<TableFilterControlProps> = ({
       ].filter(Boolean).join(' ')}`}
       role="group"
       aria-label={accessibleLabel}
+      data-table-filter-control="true"
     >
       <Popover
         trigger={(
@@ -117,6 +118,7 @@ export const TableFilterControl: React.FC<TableFilterControlProps> = ({
             className={`${compoundStyles.columnButton} ${styles.singleTrigger}`}
             iconOnly={false}
             active={active}
+            data-table-filter-trigger="true"
             aria-label={accessibleLabel}
             aria-pressed={active}
             onMouseDown={event => event.stopPropagation()}

@@ -31,6 +31,7 @@ export const TableRow = <T,>({
   getItemId,
   isDetailing,
   isProcessing,
+  selectOnRowClick = false,
   isDragSelecting,
   onMouseDown,
   onMouseEnter,
@@ -38,12 +39,14 @@ export const TableRow = <T,>({
   selectedIds,
   selectedItems,
   getRowLabel,
+  renderCheckbox,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
   const safeColumns = columns ?? [];
   const visibleColumns = safeColumns.filter(col => col.visible).sort((a, b) => a.order - b.order);
   const hasCheckboxColumn = visibleColumns.some(col => col.key === 'checkbox');
+  const canSelectRow = hasCheckboxColumn && Boolean(onSelect);
   
   // Найти первую колонку с данными (после чекбокса)
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
@@ -142,13 +145,14 @@ export const TableRow = <T,>({
     const target = e.target as HTMLElement;
     if (isModifiedClick) {
       const isBlockingInteractiveTarget = Boolean(
+        target.closest('a[href]') ||
         target.closest('button') ||
         target.closest('input') ||
         target.closest('textarea') ||
         target.closest('select')
       );
 
-      if (!isBlockingInteractiveTarget) {
+      if (!isBlockingInteractiveTarget && canSelectRow) {
         e.preventDefault();
         onSelect?.(e);
       }
@@ -171,8 +175,39 @@ export const TableRow = <T,>({
       return;
     }
 
+    if (selectOnRowClick && canSelectRow) {
+      onSelect?.(e);
+    }
+  }, [canSelectRow, isDragSelecting, item, onRowClick, onSelect, selectOnRowClick]);
+
+  const handleModifiedRowClickCapture = useCallback((e: React.MouseEvent) => {
+    if (!(e.shiftKey || e.ctrlKey || e.metaKey) || !canSelectRow) {
+      return;
+    }
+
+    const selectedText = window.getSelection()?.toString().trim();
+    if (selectedText) {
+      return;
+    }
+
+    const target = e.target as HTMLElement;
+    // Preserve the browser's native modified-link behavior. Other controls
+    // belong to the row-selection gesture when a modifier is held.
+    if (target.closest('a[href]')) {
+      return;
+    }
+
+    // The checkbox owns its native click and invokes onSelect itself. Keep it
+    // out of the row-level capture handler so Ctrl+clicking the checkbox does
+    // not toggle the same row twice.
+    if (target.closest(`.${styles.checkboxCell}`)) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
     onSelect?.(e);
-  }, [isDragSelecting, item, onRowClick, onSelect]);
+  }, [canSelectRow, onSelect]);
 
   const handleActionCellClick = useCallback((e: React.MouseEvent) => {
     if (!(e.shiftKey || e.ctrlKey || e.metaKey)) {
@@ -184,9 +219,13 @@ export const TableRow = <T,>({
       return;
     }
 
+    if (!canSelectRow) {
+      return;
+    }
+
     e.preventDefault();
     onSelect?.(e);
-  }, [onSelect]);
+  }, [canSelectRow, onSelect]);
 
   const handleRowKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!onRowClick) return;
@@ -208,6 +247,7 @@ export const TableRow = <T,>({
         aria-selected={isSelected}
         aria-busy={isProcessing || undefined}
         className={`${styles.tableRow} ${onRowClick ? styles.tableRowInteractive : ''} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
+        onClickCapture={handleModifiedRowClickCapture}
         onAuxClick={handleAuxClick}
         onKeyDown={handleRowKeyDown}
       >
@@ -222,7 +262,9 @@ export const TableRow = <T,>({
                 className={`${styles.cell} ${styles.checkboxCell}`}
                 role="cell"
               >
-                {onSelect && (
+                {renderCheckbox
+                  ? renderCheckbox(item)
+                  : onSelect && (
                   <TableCheckbox
                     checked={isSelected}
                     ariaLabel={`Выбрать строку ${getItemId(item)}`}

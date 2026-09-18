@@ -5,6 +5,12 @@ import { ViewModeToggle } from './ViewModeToggle';
 afterEach(cleanup);
 
 describe('ViewModeToggle', () => {
+    it('keeps the default height contract and forwards an explicit touch-target opt-out', () => {
+        const { rerender } = render(<ViewModeToggle value="list" onChange={() => undefined} />);
+        expect(screen.getByRole('button').hasAttribute('data-button-height')).toBe(false);
+        rerender(<ViewModeToggle value="list" onChange={() => undefined} data-button-height="auto" />);
+        expect(screen.getByRole('button').getAttribute('data-button-height')).toBe('auto');
+    });
     it('shows one current-view icon and cycles between table and cards', () => {
         const onChange = vi.fn();
         const { rerender } = render(<ViewModeToggle value="list" onChange={onChange} />);

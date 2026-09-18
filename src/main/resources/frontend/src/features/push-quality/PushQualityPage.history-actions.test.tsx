@@ -415,15 +415,22 @@ describe('PushQualityPage history actions and settings', () => {
     }));
 
     expect(confirmActionMock).toHaveBeenCalledWith({
-      title: 'Повторить весь аудит?',
+      title: 'Пересчитать аудит без повторного обращения к LLM?',
       message: 'Будет создан новый запуск аудита со снимком конфигурации исходного запуска. '
-        + 'Исходный запуск и его результаты останутся без изменений. Чтобы применить текущий '
-        + 'конфигурируемый план, загрузите CSV как новый аудит.',
-      confirmLabel: 'Повторить аудит',
+        + 'Сохранённые результаты LLM будут переиспользованы без новых обращений к модели. '
+        + 'Исходный запуск и его результаты останутся без изменений.',
+      confirmLabel: 'Пересчитать аудит',
       tone: 'warning',
     });
     await waitFor(() => expect(pushApi.rescorePushEvaluation)
-      .toHaveBeenCalledWith(historyItem.runId, expect.any(String)));
+      .toHaveBeenCalledWith(
+        historyItem.runId,
+        {
+          evaluationProfileId: '30000000-0000-0000-0000-000000000001',
+          evaluationProfileVersion: 1,
+        },
+        expect.any(String),
+      ));
     await waitFor(() => expect(window.location.pathname).toBe(
       '/ai-agent-testing/push-quality/'
       + '20000000-0000-0000-0000-000000000002',

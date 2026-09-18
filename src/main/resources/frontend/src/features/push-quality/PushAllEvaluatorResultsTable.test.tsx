@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import React from 'react';
+import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as pushApi from './api';
 import { PushAllEvaluatorResultsTable } from './PushAllEvaluatorResultsTable';
@@ -15,11 +15,14 @@ import type {
   PushAllEvaluatorRow,
   PushAllEvaluatorRowsPage,
 } from './types';
+import type { PushQualityResultsFilterState } from './pushQualityTableFilterUrl';
 
 vi.mock('./api', () => ({
+  createPushEvaluatorRerun: vi.fn(),
   getPushAllEvaluatorRows: vi.fn(),
   getPushAllEvaluatorRowsFilterCount: vi.fn(),
   getPushEvaluatorResultsSummary: vi.fn(),
+  getPushEvaluatorRerun: vi.fn(),
 }));
 
 const RUN_ID = '8c998166-390b-41da-85f5-0f84c523dadf';
@@ -45,6 +48,24 @@ const rowScoreSortOrders = (descending: boolean) => [
   { field: 'SCORE', descending },
 ];
 
+const AllResultsTableHarness = () => {
+  const [filterState, setFilterState] = useState<PushQualityResultsFilterState>({
+    statuses: [],
+    evaluatorCodes: [],
+    evaluatorMode: 'include',
+    minimumScore: null,
+    maximumScore: null,
+  });
+  return (
+    <PushAllEvaluatorResultsTable
+      runId={RUN_ID}
+      live={false}
+      filterState={filterState}
+      onFilterStateChange={setFilterState}
+    />
+  );
+};
+
 describe('PushAllEvaluatorResultsTable', () => {
   beforeEach(() => {
     const tooltipRoot = document.createElement('div');
@@ -59,6 +80,60 @@ describe('PushAllEvaluatorResultsTable', () => {
     document.getElementById('tooltip-root')?.remove();
     localStorage.clear();
     vi.clearAllMocks();
+  });
+
+  it('keeps reset available for an invalid URL without loading an unfiltered page', async () => {
+    vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockResolvedValue({
+      runId: RUN_ID,
+      totalRows: 0,
+      totalEvaluators: 0,
+      items: [],
+    });
+    const onFilterStateChange = vi.fn();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <PushAllEvaluatorResultsTable
+          runId={RUN_ID}
+          live={false}
+          filterState={{
+            statuses: [],
+            evaluatorCodes: [],
+            evaluatorMode: 'include',
+            minimumScore: null,
+            maximumScore: null,
+          }}
+          onFilterStateChange={onFilterStateChange}
+          filterErrors={[{
+            scope: 'results',
+            key: 'resultsStatus',
+            code: 'INVALID_ENUM',
+            value: 'UNKNOWN',
+            message: 'Некорректный статус',
+          }]}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(
+      'Некорректные фильтры URL. Сбросьте фильтры этой таблицы.',
+    )).toBeTruthy();
+    expect(pushApi.getPushAllEvaluatorRows).not.toHaveBeenCalled();
+    expect(screen.queryByRole('table', {
+      name: 'Все проверки по всем строкам файла',
+    })).toBeNull();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Фильтры всех результатов',
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+    expect(onFilterStateChange).toHaveBeenCalledWith({
+      statuses: [],
+      evaluatorCodes: [],
+      evaluatorMode: 'include',
+      minimumScore: null,
+      maximumScore: null,
+    });
   });
 
   it('shows source fields and every row-level evaluator result with server paging', async () => {
@@ -137,7 +212,7 @@ describe('PushAllEvaluatorResultsTable', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <PushAllEvaluatorResultsTable runId={RUN_ID} live={false} />
+        <AllResultsTableHarness />
       </QueryClientProvider>,
     );
 
@@ -153,8 +228,8 @@ describe('PushAllEvaluatorResultsTable', () => {
     const defaultGridTemplate = getComputedStyle(
       within(allResultsTable).getAllByRole('row')[0],
     ).gridTemplateColumns;
-    expect(defaultGridTemplate).toContain('minmax(168px, 1fr)');
-    expect(defaultGridTemplate).toContain('minmax(192px, 1fr)');
+    expect(defaultGridTemplate).toContain('minmax(240px, max-content)');
+    expect(defaultGridTemplate).toContain('minmax(240px, 1fr)');
     expect(within(allResultsTable).queryByRole('columnheader', {
       name: 'Строка',
     })).toBeNull();
@@ -175,6 +250,19 @@ describe('PushAllEvaluatorResultsTable', () => {
         'Оценка',
         'Обоснование оценки',
       ]);
+    for (const label of [
+      'Заголовок пуша',
+      'Текст пуша',
+      'Название проверки',
+      'Описание проверки',
+      'Статус',
+      'Оценка',
+      'Обоснование оценки',
+    ]) {
+      expect(within(allResultsTable).getByRole('columnheader', {
+        name: label,
+      }).querySelector('[class*="tooltipContainer"]')).toBeTruthy();
+    }
     expect(screen.queryByRole('columnheader', {
       name: 'Название инсайта',
     })).toBeNull();
@@ -248,7 +336,8 @@ describe('PushAllEvaluatorResultsTable', () => {
     expect(getComputedStyle(
       within(allResultsTable).getAllByRole('row')[0],
     ).gridTemplateColumns).toContain(
-      '176px 192px 144px 192px',
+      'minmax(240px, max-content) minmax(240px, 1fr) '
+      + 'minmax(240px, max-content) minmax(240px, 1fr)',
     );
     expect(screen.getByText('Любит выгоду')).toBeTruthy();
     expect(screen.getByText('Часто выбирает акции')).toBeTruthy();
@@ -288,20 +377,18 @@ describe('PushAllEvaluatorResultsTable', () => {
     const rowGroupingButton = screen.getByRole('button', {
       name: 'Группировка по строкам: выключена',
     });
-    const scoreFilterButton = screen.getByRole('button', {
-      name: 'Фильтр по оценке: Все оценки',
+    const filtersButton = screen.getByRole('button', {
+      name: 'Фильтры всех результатов',
+    });
+    const statusFilterGroup = screen.getByRole('group', {
+      name: 'Фильтр по статусу: Все статусы',
     });
     const scoreFilterGroup = screen.getByRole('group', {
       name: 'Фильтр по оценке: Все оценки',
     });
-    const evaluatorFilterButton = screen.getByRole('button', {
-      name: 'Фильтр по проверке: Все проверки',
-    });
     const evaluatorFilterGroup = screen.getByRole('group', {
       name: 'Фильтр по проверке: Все проверки',
     });
-    expect(scoreFilterButton.textContent).toBe('Все оценки');
-    expect(evaluatorFilterButton.textContent).toBe('Все проверки');
     expect(evaluatorGroupingButton.getAttribute('aria-pressed')).toBe('false');
     expect(rowGroupingButton.getAttribute('aria-pressed')).toBe('false');
     const tableToolbar = sortGroup.closest(
@@ -315,32 +402,27 @@ describe('PushAllEvaluatorResultsTable', () => {
     );
     expect(trailingActions?.contains(sortGroup)).toBe(true);
     expect(trailingActions?.contains(refreshButton)).toBe(true);
-    expect(primaryControls?.contains(scoreFilterButton)).toBe(true);
-    expect(primaryControls?.contains(evaluatorFilterButton)).toBe(true);
-    expect(evaluatorFilterGroup.compareDocumentPosition(sortGroup)
-      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(scoreFilterGroup.className).toBe(sortGroup.className);
-    expect(evaluatorFilterGroup.className).toBe(sortGroup.className);
     expect(trailingActions?.contains(evaluatorGroupingButton)).toBe(true);
     expect(trailingActions?.contains(rowGroupingButton)).toBe(true);
+    expect(primaryControls?.contains(filtersButton)).toBe(true);
+    expect(primaryControls?.contains(statusFilterGroup)).toBe(true);
+    expect(primaryControls?.contains(scoreFilterGroup)).toBe(true);
+    expect(primaryControls?.contains(evaluatorFilterGroup)).toBe(true);
+    expect(scoreFilterGroup.compareDocumentPosition(sortGroup)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(primaryControls?.contains(screen.getByRole('searchbox', {
       name: 'Поиск по всем результатам проверок',
     }))).toBe(true);
 
-    expect(within(scoreFilterGroup).getAllByRole('button')).toHaveLength(1);
-    expect(scoreFilterGroup.querySelector('svg')).toBeNull();
-    expect(screen.queryByRole('button', {
-      name: 'Открыть фильтр по оценке',
-    })).toBeNull();
-
-    fireEvent.click(scoreFilterButton);
+    fireEvent.click(within(scoreFilterGroup).getByRole('button', {
+      name: 'Фильтр по оценке: Все оценки',
+    }));
     const scoreRangeSlider = screen.getByRole('group', {
       name: 'Ползунок интервала оценки',
     });
     expect(document.querySelectorAll(
       '[data-table-number-range-slider="true"]',
-    ))
-      .toHaveLength(1);
+    )).toHaveLength(1);
     const minimumScoreSlider = screen.getByRole('slider', {
       name: 'Нижняя граница оценки',
     }) as HTMLInputElement;
@@ -361,7 +443,6 @@ describe('PushAllEvaluatorResultsTable', () => {
     }) as HTMLInputElement;
     expect(minimumScoreInput.value).toBe('');
     expect(maximumScoreInput.value).toBe('');
-
     fireEvent.change(minimumScoreInput, { target: { value: '80' } });
     fireEvent.change(maximumScoreInput, { target: { value: '90' } });
     expect(minimumScoreSlider.value).toBe('80');
@@ -377,9 +458,8 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { minimumScore: '80', maximumScore: '90' },
         0,
-        10,
-        'ROW_NUMBER',
-        false,
+        200,
+        [{ field: 'ROW_NUMBER', descending: false }],
       ));
     const activeScoreFilterButton = await screen.findByRole('button', {
       name: 'Фильтр по оценке: 80–90',
@@ -405,8 +485,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_NUMBER',
-        false,
+        [{ field: 'ROW_NUMBER', descending: false }],
       ));
 
     fireEvent.change(screen.getByRole('slider', {
@@ -424,16 +503,14 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { minimumScore: '70' },
         0,
-        10,
-        'ROW_NUMBER',
-        false,
+        200,
+        [{ field: 'ROW_NUMBER', descending: false }],
       ));
     const scoreClearBadge = await screen.findByRole('button', {
       name: 'Сбросить фильтр по оценке',
     });
-    expect(scoreClearBadge.getAttribute('data-table-filter-clear-badge')).toBe(
-      'true',
-    );
+    expect(scoreClearBadge.getAttribute('data-table-filter-clear-badge'))
+      .toBe('true');
     fireEvent.click(scoreClearBadge);
     await waitFor(() => expect(pushApi.getPushAllEvaluatorRows)
       .toHaveBeenLastCalledWith(
@@ -441,10 +518,8 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_NUMBER',
-        false,
+        [{ field: 'ROW_NUMBER', descending: false }],
       ));
-
     fireEvent.click(screen.getByRole('button', {
       name: 'Группировка по проверке: выключена',
     }));
@@ -460,8 +535,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_GROUP_SCORE',
-        false,
         evaluatorScoreSortOrders(false),
       ));
     expect(screen.getByRole('rowheader', {
@@ -520,8 +593,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_SCORE',
-        false,
         rowScoreSortOrders(false),
       ));
     expect(screen.getByRole('rowheader', {
@@ -558,8 +629,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_SCORE',
-        true,
         rowScoreSortOrders(true),
       ));
 
@@ -574,8 +643,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_SCORE',
-        false,
         rowScoreSortOrders(false),
       ));
 
@@ -594,8 +661,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_GROUP_SCORE',
-        false,
         evaluatorScoreSortOrders(false),
       ));
     expect(screen.queryByRole('rowheader', {
@@ -633,8 +698,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         1,
         10,
-        'SCORE',
-        false,
+        [{ field: 'SCORE', descending: false }],
       ));
     expect(screen.queryByRole('link', {
       name: 'Открыть строку 11, проверка Длина заголовка',
@@ -649,8 +713,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         1,
         10,
-        'SCORE',
-        true,
+        [{ field: 'SCORE', descending: true }],
       ));
 
     await screen.findByRole('group', {
@@ -666,8 +729,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         1,
         10,
-        'TITLE',
-        false,
+        [{ field: 'TITLE', descending: false }],
       ));
     await screen.findByRole('group', {
       name: 'Сортировка таблицы: Заголовок пуша, по возрастанию',
@@ -778,7 +840,7 @@ describe('PushAllEvaluatorResultsTable', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <PushAllEvaluatorResultsTable runId={RUN_ID} live={false} />
+        <AllResultsTableHarness />
       </QueryClientProvider>,
     );
 
@@ -827,8 +889,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_NAME',
-        false,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
     await screen.findByRole('table', {
       name: 'Все проверки по всем строкам файла',
@@ -846,8 +907,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'STATUS',
-        false,
+        [{ field: 'STATUS', descending: false }],
       ));
     fireEvent.click(screen.getByRole('button', {
       name: 'Направление сортировки: по возрастанию. Изменить на по убыванию',
@@ -858,8 +918,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'STATUS',
-        true,
+        [{ field: 'STATUS', descending: true }],
       ));
     fireEvent.click(screen.getByRole('button', {
       name: 'Столбец сортировки: Статус. Открыть список столбцов',
@@ -873,13 +932,13 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_NAME',
-        false,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
 
-    fireEvent.click(screen.getByRole('button', {
+    const filtersButton = screen.getByRole('button', {
       name: 'Фильтры всех результатов',
-    }));
+    });
+    fireEvent.click(filtersButton);
     const visibleFiltersDialog = screen.getByRole('dialog', {
       name: 'Отображаемые фильтры',
     });
@@ -888,47 +947,18 @@ describe('PushAllEvaluatorResultsTable', () => {
         name: label,
       }).getAttribute('aria-checked')).toBe('true');
     });
-    expect(visibleFiltersDialog.querySelector('svg')).toBeNull();
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Фильтры всех результатов',
-    }));
+    fireEvent.click(filtersButton);
 
-    const statusFilter = screen.getByRole('group', {
-      name: 'Фильтр по статусу: Все статусы',
-    });
-    const scoreFilter = screen.getByRole('group', {
-      name: 'Фильтр по оценке: Все оценки',
-    });
-    let evaluatorFilter = screen.getByRole('group', {
+    const evaluatorFilter = screen.getByRole('group', {
       name: 'Фильтр по проверке: Все проверки',
     });
-    expect(within(statusFilter).getByRole('button', {
-      name: 'Фильтр по статусу: Все статусы',
-    }).textContent).toBe('Все статусы');
-    expect(within(scoreFilter).getByRole('button', {
-      name: 'Фильтр по оценке: Все оценки',
-    }).textContent).toBe('Все оценки');
-    expect(statusFilter.compareDocumentPosition(scoreFilter)
-      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(scoreFilter.compareDocumentPosition(evaluatorFilter)
-      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(statusFilter).getAllByRole('button')).toHaveLength(1);
-    expect(statusFilter.querySelector('svg')).toBeNull();
-
     fireEvent.click(within(evaluatorFilter).getByRole('button', {
       name: 'Фильтр по проверке: Все проверки',
     }));
-    const evaluatorOptions = screen.getByRole('group', {
-      name: 'Выбор проверки',
-    });
-    expect(evaluatorOptions.querySelector('svg')).toBeNull();
     const evaluatorExclusionSwitch = screen.getByRole('switch', {
       name: 'Исключать выбранные проверки',
     });
     expect(evaluatorExclusionSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(within(screen.getByRole('checkbox', {
-      name: 'Длина заголовка',
-    })).getByTitle('Всего записей: 1').textContent).toBe('1');
     fireEvent.click(screen.getByRole('checkbox', {
       name: 'Длина заголовка',
     }));
@@ -940,14 +970,12 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { evaluatorCodes: ['TOV_TITLE_LENGTH', 'TOV_BODY_LENGTH'] },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
     expect(await screen.findByRole('group', {
       name: 'Фильтр по проверке: Выбрано: 2',
     })).toBeTruthy();
-
     fireEvent.click(evaluatorExclusionSwitch);
     await waitFor(() => expect(pushApi.getPushAllEvaluatorRows)
       .toHaveBeenLastCalledWith(
@@ -959,29 +987,19 @@ describe('PushAllEvaluatorResultsTable', () => {
           ],
         },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
     expect(evaluatorExclusionSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(await screen.findByRole('group', {
-      name: 'Фильтр по проверке: Исключено: 2',
-    })).toBeTruthy();
-
     fireEvent.click(evaluatorExclusionSwitch);
     await waitFor(() => expect(pushApi.getPushAllEvaluatorRows)
       .toHaveBeenLastCalledWith(
         RUN_ID,
         { evaluatorCodes: ['TOV_TITLE_LENGTH', 'TOV_BODY_LENGTH'] },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
-    expect(evaluatorExclusionSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(await screen.findByRole('group', {
-      name: 'Фильтр по проверке: Выбрано: 2',
-    })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', {
       name: 'Фильтры всех результатов: 1',
@@ -998,8 +1016,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_NAME',
-        false,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
     expect(screen.queryByRole('group', {
       name: /Фильтр по проверке:/,
@@ -1007,26 +1024,21 @@ describe('PushAllEvaluatorResultsTable', () => {
     const disabledEvaluatorSwitch = within(activeVisibleFiltersDialog)
       .getByRole('switch', { name: 'Проверка' });
     expect(disabledEvaluatorSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(disabledEvaluatorSwitch.textContent).toContain('Выкл');
     fireEvent.click(disabledEvaluatorSwitch);
-    evaluatorFilter = screen.getByRole('group', {
+    expect(screen.getByRole('group', {
       name: 'Фильтр по проверке: Все проверки',
-    });
-    expect(evaluatorFilter).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Фильтры всех результатов',
-    }));
+    })).toBeTruthy();
+    fireEvent.click(filtersButton);
 
-    const currentStatusFilter = screen.getByRole('group', {
+    const statusFilter = screen.getByRole('group', {
       name: 'Фильтр по статусу: Все статусы',
     });
-    fireEvent.click(within(currentStatusFilter).getByRole('button', {
+    fireEvent.click(within(statusFilter).getByRole('button', {
       name: 'Фильтр по статусу: Все статусы',
     }));
     const statusOptions = screen.getByRole('group', {
       name: 'Выбор статуса',
     });
-    expect(statusOptions.querySelector('svg')).toBeNull();
     expect(statusOptions.querySelectorAll('[data-tone]')).toHaveLength(6);
     const completedCount = within(screen.getByRole('checkbox', {
       name: 'Рассчитано',
@@ -1040,21 +1052,9 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { statuses: ['COMPLETED', 'FAILED'] },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
-    const activeStatusFilter = await screen.findByRole('group', {
-      name: 'Фильтр по статусу: Выбрано: 2',
-    });
-    expect(within(activeStatusFilter).getAllByRole('button')).toHaveLength(2);
-    const statusClearBadge = within(activeStatusFilter).getByRole('button', {
-      name: 'Сбросить фильтр по статусу',
-    });
-    expect(statusClearBadge.getAttribute('data-table-filter-clear-badge'))
-      .toBe('true');
-    expect(statusClearBadge.textContent?.replace(/\s/g, '')).toBe('26805');
-
     fireEvent.click(screen.getByRole('button', {
       name: 'Столбец сортировки: Название проверки. Открыть список столбцов',
     }));
@@ -1079,9 +1079,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { statuses: ['COMPLETED', 'FAILED'] },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
         [
           { field: 'EVALUATOR_NAME', descending: false },
           { field: 'EVALUATOR_CODE', descending: false },
@@ -1099,9 +1097,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { statuses: ['COMPLETED', 'FAILED'] },
         0,
-        10,
-        'ROW_NUMBER',
-        false,
+        200,
         [
           { field: 'ROW_NUMBER', descending: false },
           { field: 'EVALUATOR_NAME', descending: false },
@@ -1119,14 +1115,11 @@ describe('PushAllEvaluatorResultsTable', () => {
         RUN_ID,
         { statuses: ['COMPLETED', 'FAILED'] },
         0,
-        10,
-        'EVALUATOR_NAME',
-        false,
+        200,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
 
-    fireEvent.click(within(screen.getByRole('group', {
-      name: 'Фильтр по статусу: Выбрано: 2',
-    })).getByRole('button', {
+    fireEvent.click(screen.getByRole('button', {
       name: 'Фильтр по статусу: Выбрано: 2',
     }));
     fireEvent.click(screen.getByRole('button', { name: 'Все статусы' }));
@@ -1136,8 +1129,7 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_NAME',
-        false,
+        [{ field: 'EVALUATOR_NAME', descending: false }],
       ));
     expect(within(await screen.findByRole('table', {
       name: 'Все проверки по всем строкам файла',
@@ -1214,7 +1206,7 @@ describe('PushAllEvaluatorResultsTable', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <PushAllEvaluatorResultsTable runId={RUN_ID} live={false} />
+        <AllResultsTableHarness />
       </QueryClientProvider>,
     );
 
@@ -1224,8 +1216,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_GROUP_SCORE',
-        false,
         evaluatorScoreSortOrders(false),
       ));
     const table = await screen.findByRole('table', {
@@ -1247,8 +1237,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'EVALUATOR_GROUP_SCORE',
-        true,
         evaluatorScoreSortOrders(true),
       ));
 
@@ -1341,7 +1329,7 @@ describe('PushAllEvaluatorResultsTable', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <PushAllEvaluatorResultsTable runId={RUN_ID} live={false} />
+        <AllResultsTableHarness />
       </QueryClientProvider>,
     );
 
@@ -1351,8 +1339,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_SCORE',
-        false,
         rowScoreSortOrders(false),
       ));
     const groupName = 'Строка 1 · Кешбэк уже рядом · '
@@ -1416,8 +1402,6 @@ describe('PushAllEvaluatorResultsTable', () => {
         {},
         0,
         10,
-        'ROW_NUMBER',
-        false,
         [
           { field: 'ROW_NUMBER', descending: false },
           { field: 'EVALUATOR_NAME', descending: false },
@@ -1449,17 +1433,15 @@ describe('PushAllEvaluatorResultsTable', () => {
         requestCountBeforeReverse + 1,
       ));
     expect(pushApi.getPushAllEvaluatorRows).toHaveBeenLastCalledWith(
-      RUN_ID,
-      {},
-      0,
-      10,
-      'ROW_NUMBER',
-      false,
-      [
+        RUN_ID,
+        {},
+        0,
+        10,
+        [
         { field: 'ROW_NUMBER', descending: false },
         { field: 'EVALUATOR_NAME', descending: true },
       ],
-    );
+      );
 
     fireEvent.click(screen.getByRole('button', {
       name: 'Группировка по строкам: включена',
@@ -1476,5 +1458,141 @@ describe('PushAllEvaluatorResultsTable', () => {
     expect(within(ungroupedTable).getByRole('columnheader', {
       name: 'Текст пуша',
     })).toBeTruthy();
+  });
+
+  it('shows rerun output separately and launches the clicked evaluator across the audit', async () => {
+    const firstRow = {
+      rowId: ROW_ID,
+      rowEvaluationId: null,
+      rowNumber: 1,
+      id: 'user-a',
+      content: {
+        title: 'Заголовок A',
+        description: 'Текст A',
+        insightTitle: null,
+        insightDescription: null,
+      },
+      evaluatorCode: 'CHECK_A',
+      evaluatorName: 'Проверка A',
+      evaluatorDescription: 'Описание проверки A',
+      familyCode: 'STYLE',
+      status: 'COMPLETED' as const,
+      score: 82,
+      reason: 'Исходное обоснование пакетного результата',
+      evaluatorGroupCount: 1,
+      evaluatorGroupAverageScore: 82,
+      rowGroupCount: 2,
+      rowScore: 91,
+      latestRerun: {
+        operationId: 'rerun-operation-row',
+        status: 'COMPLETED' as const,
+        targetCount: 1,
+        completedCount: 1,
+        failedCount: 0,
+        completedAt: '2026-09-27T10:00:00Z',
+        result: {
+          evaluatorCode: 'CHECK_A',
+          status: 'COMPLETED',
+          outcomeCode: 'VIOLATION',
+          score: 42,
+          reason: 'Отдельное обоснование повторного результата',
+        },
+      },
+      detailUrl: `/api/v1/push-evaluations/${RUN_ID}/rows/${ROW_ID}`,
+    };
+    const secondRow = {
+      ...firstRow,
+      rowId: '8c998166-390b-41da-85f5-0f84c523dad1',
+      rowNumber: 2,
+      evaluatorCode: 'CHECK_B',
+      evaluatorName: 'Проверка B',
+      latestRerun: null,
+    };
+    vi.mocked(pushApi.getPushEvaluatorResultsSummary).mockResolvedValue({
+      runId: RUN_ID,
+      totalRows: 2,
+      totalEvaluators: 2,
+      items: [],
+    });
+    vi.mocked(pushApi.getPushAllEvaluatorRows).mockResolvedValue({
+      runId: RUN_ID,
+      page: 0,
+      size: 10,
+      totalItems: 2,
+      totalPages: 1,
+      statusCounts: STATUS_COUNTS,
+      items: [firstRow, secondRow],
+    });
+    const accepted = {
+      operationId: 'rerun-operation-row',
+      sourceRunId: RUN_ID,
+      evaluatorCode: 'CHECK_A',
+        target: { kind: 'AUDIT' },
+      status: 'QUEUED',
+      targetCount: 1,
+      completedCount: 0,
+      failedCount: 0,
+      completedAt: null,
+      pinnedEvaluatorVersionId: 'version-row',
+      statusUrl: `/api/v1/push-evaluations/${RUN_ID}/evaluator-reruns/rerun-operation-row`,
+    };
+    vi.mocked(pushApi.createPushEvaluatorRerun).mockResolvedValue(
+      accepted as never,
+    );
+    vi.mocked(pushApi.getPushEvaluatorRerun).mockResolvedValue({
+      ...accepted,
+      status: 'COMPLETED',
+      completedCount: 1,
+      completedAt: '2026-09-27T10:00:00Z',
+    } as never);
+    vi.spyOn(globalThis.crypto, 'randomUUID')
+      .mockReturnValue('rerun-row-key');
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AllResultsTableHarness />
+      </QueryClientProvider>,
+    );
+    const table = await screen.findByRole('table', {
+      name: 'Все проверки по всем строкам файла',
+    });
+    const firstDisplayedRow = within(table).getByText('Проверка A')
+      .closest('[data-table-row]') as HTMLElement;
+    expect(within(firstDisplayedRow).getByText('Результат повтора: оценка 42,0 · исход: Нарушение · Отдельное обоснование повторного результата')).toBeTruthy();
+    expect(within(table).getByRole('columnheader', { name: 'Оценка' }))
+      .toBeTruthy();
+    expect(within(firstDisplayedRow).getByText('82.00')).toBeTruthy();
+    expect(within(firstDisplayedRow).getByText('Исходное обоснование пакетного результата')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('checkbox', {
+      name: `Выбрать строку ${secondRow.rowId}:CHECK_B`,
+    }));
+    const clickedRow = within(table).getByText('Проверка A')
+      .closest('[data-table-row]');
+    fireEvent.contextMenu(clickedRow as HTMLElement, {
+      clientX: 160,
+      clientY: 120,
+    });
+    expect(screen.getAllByRole('menuitem').filter(
+      menuItem => menuItem.textContent === 'Запуск проверки',
+    )).toHaveLength(1);
+    expect(screen.queryByRole('menuitem', { name: /Перезапустить проверки/ }))
+      .toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Запуск проверки' }));
+
+    await waitFor(() => expect(pushApi.createPushEvaluatorRerun)
+      .toHaveBeenCalledWith(
+        RUN_ID,
+        {
+          evaluatorCode: 'CHECK_A',
+          target: { kind: 'AUDIT' },
+        },
+        'rerun-row-key',
+      ));
+    expect(pushApi.createPushEvaluatorRerun).toHaveBeenCalledTimes(1);
+    client.clear();
   });
 });

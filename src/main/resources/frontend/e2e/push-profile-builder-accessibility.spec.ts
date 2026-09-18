@@ -22,12 +22,6 @@ const profileDraft = {
       platforms: ['ANDROID'],
       providers: ['FCM'],
     },
-    allowances: {
-      emojiAllowed: true,
-      discountsAllowed: true,
-      freeDeliveryAllowed: true,
-      limitedUrgencyAllowed: false,
-    },
     evaluatorBindings: [],
   },
   validationState: 'DIRTY',
@@ -259,7 +253,7 @@ async function openProfileDraft(page: Page): Promise<void> {
   await closeResponsiveProjectPicker(page);
   await page.getByRole('button', { name: 'Создать профиль' }).click();
   await expect(page).toHaveURL(new RegExp(
-    `/ai-agent-testing/push-quality/profiles/drafts/${DRAFT_ID}`,
+    `/ai-agent-testing/push-quality/profiles/${FAMILY_ID}\\?projectId=${PROJECT_ID}&draftId=${DRAFT_ID}`,
   ));
   await expect(page.locator(`[data-push-profile-v1-draft="${DRAFT_ID}"]`))
     .toBeVisible();
@@ -274,7 +268,7 @@ const viewports = [
 
 test.describe('Push profile builder accessibility gate', () => {
   for (const viewport of viewports) {
-    test(`catalog and four-section builder · ${viewport.label}`, async ({ page }) => {
+    test(`catalog and unified profile sections · ${viewport.label}`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
       await installProfileBuilderMocks(page);
@@ -304,28 +298,29 @@ test.describe('Push profile builder accessibility gate', () => {
         .toBeVisible();
       await closeResponsiveProjectPicker(page);
       const sectionLabels = [
-        'Название и область применения',
+        'Обзор',
+        'Группы',
         'Проверки',
+        'Параметры расчёта',
         'Расчёт оценки',
-        'Проверка и публикация',
       ];
       if (viewport.label === 'desktop') {
         const sections = page.getByRole('navigation', {
-          name: 'Разделы черновика профиля',
+          name: 'Разделы профиля',
         }).getByRole('link');
-        await expect(sections).toHaveCount(4);
+        await expect(sections).toHaveCount(5);
         await expect(sections).toHaveText(sectionLabels);
         await expect(sections.first()).toHaveAttribute('aria-current', 'location');
         await sections.nth(1).click();
         await expect(sections.nth(1)).toHaveAttribute('aria-current', 'location');
       } else {
         const sectionPicker = page.getByRole('combobox', {
-          name: 'Разделы черновика профиля',
+          name: 'Разделы профиля',
         });
         await expect(sectionPicker.locator('option')).toHaveText(sectionLabels);
         await expect(sectionPicker).toHaveValue('identity');
-        await sectionPicker.selectOption('evaluators');
-        await expect(sectionPicker).toHaveValue('evaluators');
+        await sectionPicker.selectOption('checks');
+        await expect(sectionPicker).toHaveValue('checks');
       }
       await expect(page.locator('main main')).toHaveCount(0);
       await expectNoHorizontalPageOverflow(page);
@@ -347,9 +342,18 @@ test.describe('Push profile builder accessibility gate', () => {
       .toHaveValue('Профиль доступности');
     await expect(page.getByRole('group', { name: 'Действия с черновиком' }))
       .toBeVisible();
-    await expect(page.getByRole('button', { name: 'Проверить черновик' }))
+    const draftActions = page.getByRole('group', { name: 'Действия с черновиком' });
+    await expect(draftActions.getByRole('button', { name: 'Опубликовать', exact: true }))
       .toBeVisible();
-    await expect(page.getByRole('button', { name: 'Опубликовать профиль' }))
+    await draftActions.getByRole('button', {
+      name: 'Дополнительные действия с черновиком',
+    }).click();
+    const actionMenu = page.getByRole('menu', {
+      name: 'Дополнительные действия с черновиком',
+    });
+    await expect(actionMenu.getByRole('menuitem', { name: 'Проверить настройки' }))
+      .toBeVisible();
+    await expect(actionMenu.getByRole('menuitem', { name: 'Отказаться от черновика…' }))
       .toBeVisible();
     await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
     await expect(page.getByText(/Произвольный JSON/)).toHaveCount(0);

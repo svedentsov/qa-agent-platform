@@ -24,6 +24,8 @@ describe('FeedbackBanner', () => {
     expect(screen.getByText(`${visibleTone}:`).hasAttribute('data-feedback-tone-label')).toBe(true);
     expect(screen.getByText('Подробности сообщения')).toBeTruthy();
     expect(container.querySelector('[style]')).toBeNull();
+    expect(banner.firstElementChild?.contains(screen.getByText('Подробности сообщения'))).toBe(true);
+    expect(banner.children[1]?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('keeps long Russian copy intact and groups responsive actions', () => {

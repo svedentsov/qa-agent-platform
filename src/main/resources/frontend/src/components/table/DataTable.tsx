@@ -180,6 +180,8 @@ export const DataTable = <T,>({
   columns,
   getItemId,
   getRowLabel,
+  renderCheckbox,
+  renderCheckboxHeader,
   ariaLabel,
   generationRow,
   onEdit,
@@ -192,6 +194,7 @@ export const DataTable = <T,>({
   deleteDisabled,
   onAuxClick,
   onRowClick,
+  selectOnRowClick = false,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -210,6 +213,9 @@ export const DataTable = <T,>({
   grouping,
   paginationClassName,
   paginationTarget,
+  footerPlacement = 'inside',
+  footer,
+  showFooter = true,
   isLoading = false,
   loadingMessage = 'Загрузка данных…',
   error,
@@ -220,6 +226,7 @@ export const DataTable = <T,>({
   className = '',
   compact = false,
   responsiveCards = false,
+  verticalScroll = false,
   routeVerticalWheelToAncestor = false,
   stablePaginationHeight = false,
   stablePageSize,
@@ -332,6 +339,9 @@ export const DataTable = <T,>({
     localDataColumnOrder,
     sourceDataColumnOrder,
   ]);
+  const hasSelectionColumn = renderedColumns.some(
+    column => column.key === 'checkbox' && column.visible,
+  );
 
   const handleReorderColumns = useCallback((activeKey: string, overKey: string) => {
     if (activeKey === overKey) return;
@@ -439,6 +449,9 @@ export const DataTable = <T,>({
       data,
       sortStates: activeSortStates,
       getSortValue: itemSortValue,
+      sortMissingLastFields: new Set(columns
+        .filter(column => column.sortMissingLast)
+        .map(column => column.key)),
       grouping,
     });
   }, [activeSortStates, columns, data, grouping]);
@@ -597,6 +610,7 @@ export const DataTable = <T,>({
     // Проверяем, что клик был по строке (не по ссылке, кнопке или чекбоксу)
     const target = e.target as HTMLElement;
     const isSelectionBlockedTarget = Boolean(
+      target.closest('a[href]') ||
       target.closest('button') ||
       target.closest('input') ||
       target.closest('textarea') ||
@@ -604,14 +618,19 @@ export const DataTable = <T,>({
       target.closest(`.${styles.checkboxCell}`)
     );
     
-    if (!isSelectionBlockedTarget && e.button === 0 && isSelectionGesture(e)) {
+    if (
+      hasSelectionColumn
+      && !isSelectionBlockedTarget
+      && e.button === 0
+      && isSelectionGesture(e)
+    ) {
       e.preventDefault();
       startSelection(id, 'toggle')(e);
     }
-  }, [isSelectionGesture, startSelection]);
+  }, [hasSelectionColumn, isSelectionGesture, startSelection]);
 
   const handleTableContentMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0) {
+    if (!hasSelectionColumn || e.button !== 0) {
       return;
     }
 
@@ -626,16 +645,16 @@ export const DataTable = <T,>({
 
     e.preventDefault();
     startAreaSelection(e);
-  }, [isInteractiveTableTarget, startAreaSelection]);
+  }, [hasSelectionColumn, isInteractiveTableTarget, startAreaSelection]);
 
   const handleTableContainerMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0 || e.target !== e.currentTarget) {
+    if (!hasSelectionColumn || e.button !== 0 || e.target !== e.currentTarget) {
       return;
     }
 
     e.preventDefault();
     startAreaSelection(e);
-  }, [startAreaSelection]);
+  }, [hasSelectionColumn, startAreaSelection]);
 
   // Обработчик наведения мыши при drag selection (fallback для обычного наведения)
   const handleRowMouseEnter = useCallback((id: string) => () => {
@@ -668,11 +687,28 @@ export const DataTable = <T,>({
     }
   }, [onAuxClick]);
 
+  const hasError = error !== null && error !== undefined && error !== false;
+  const stateKind = isLoading
+    ? 'loading'
+    : hasError
+      ? 'error'
+      : data.length === 0
+        ? 'empty'
+        : null;
+
   const gridTemplateColumns = useMemo(() => {
     const safeColumns = renderedColumns ?? [];
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
+
+    if (stateKind === 'empty') {
+      return visibleColumns.map(col => {
+        if (isStructuralColumn(col.key)) return col.width;
+        const declaredWidth = Math.max(1, extractMinTrackWidth(col.width));
+        return `minmax(0, ${declaredWidth}fr)`;
+      }).join(' ');
+    }
 
     return visibleColumns.map((col) => {
       const resizedWidth = columnWidthOverrides[col.key];
@@ -681,9 +717,11 @@ export const DataTable = <T,>({
         ? stretchTrackWidth(col.width)
         : col.width;
     }).join(' ');
-  }, [columnWidthOverrides, renderedColumns]);
+  }, [columnWidthOverrides, renderedColumns, stateKind]);
 
   const minTableWidth = useMemo(() => {
+    if (stateKind === 'empty') return '100%';
+
     const safeColumns = renderedColumns ?? [];
     const visibleColumns = safeColumns
       .filter(col => col.visible)
@@ -692,12 +730,11 @@ export const DataTable = <T,>({
       sum + (columnWidthOverrides[col.key] ?? extractMinTrackWidth(col.width))
     ), 0);
     return total > 0 ? `${Math.ceil(total)}px` : '100%';
-  }, [columnWidthOverrides, renderedColumns]);
+  }, [columnWidthOverrides, renderedColumns, stateKind]);
 
-  // The scroll viewport already gives both grids `min-width: 100%`.
-  // Keep the explicit width definite so long cell content cannot make the
-  // body intrinsically wider than the header. Together these two constraints
-  // are equivalent to max(100%, minTableWidth), including narrow viewports.
+  // Filled tables retain their declared minimum width. Empty tables instead
+  // use the viewport width and shrink only their data tracks until rows return.
+  // Keeping a definite width prevents body content from widening the header.
   const tableWidth = minTableWidth;
   const tableGridClassName = cspMutableClassName(
     `data-table-grid:${tableGridStyleKey}`,
@@ -889,6 +926,7 @@ export const DataTable = <T,>({
         onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
         renderActions={renderActions}
         getItemId={getItemId}
+        selectOnRowClick={selectOnRowClick}
         isDetailing={detailingIds?.has(itemId)}
         isProcessing={processingIds?.has(itemId)}
         isDragSelecting={isDragSelecting}
@@ -897,18 +935,11 @@ export const DataTable = <T,>({
         selectedIds={selectedIds}
         selectedItems={selectedItems}
         getRowLabel={getRowLabel}
+        renderCheckbox={renderCheckbox}
       />
     );
   };
 
-  const hasError = error !== null && error !== undefined && error !== false;
-  const stateKind = isLoading
-    ? 'loading'
-    : hasError
-      ? 'error'
-      : data.length === 0
-        ? 'empty'
-        : null;
   const resolvedError = error instanceof Error
     ? error.message
     : error || 'Не удалось загрузить данные';
@@ -929,32 +960,138 @@ export const DataTable = <T,>({
         ? renderEmptyState?.() ?? emptyMessage
         : null;
 
-  const paginationElement = paginationEnabled && stateKind === null ? (
+  const splitPaginationSummary = paginationEnabled
+    && stateKind === null
+    && pagination?.splitSummary === true;
+  const paginationPlacement = pagination === false
+    ? 'footer'
+    : pagination?.placement ?? 'footer';
+  const paginationFooterVisible = paginationEnabled
+    && showFooter
+    && pagination?.showFooter !== false;
+  const paginationShowSelectionSummary = pagination === false
+    || pagination?.showSelectionSummary !== false;
+  const splitFooter = pagination !== false
+    ? pagination?.splitFooter
+    : undefined;
+  const splitFooterShowSelectionSummary = paginationShowSelectionSummary
+    && splitFooter?.showSelectionSummary !== false;
+  const paginationElement = paginationEnabled
+    && stateKind === null
+    && (paginationPlacement === 'header' || paginationFooterVisible) ? (
     <TablePagination
       className={paginationClassName}
       currentPage={safeCurrentPage}
       totalPages={totalPages}
       pageSize={pageSize}
       pageSizeOptions={pageSizeOptions}
-      showSummary={pagination?.showSummary}
+      showSummary={splitPaginationSummary
+        ? pagination?.showSummary !== false
+        : pagination?.showSummary}
       showSummaryLabel={pagination?.showSummaryLabel}
+      showNavigation={pagination?.showNavigation}
+      showPageSizeSelector={pagination?.showPageSizeSelector}
       variant={pagination?.variant}
-      placement={pagination?.placement}
-      selectedRowCount={selectedItems.length}
-      selectedCurrentPageRowCount={selectedDisplayedCount}
+      placement={paginationPlacement}
+      selectedRowCount={splitPaginationSummary || !paginationShowSelectionSummary
+        ? 0
+        : selectedItems.length}
+      selectedCurrentPageRowCount={splitPaginationSummary || !paginationShowSelectionSummary
+        ? 0
+        : selectedDisplayedCount}
       currentPageRowCount={displayedItemIds.length}
       totalRowCount={sortedData.length}
       onPageChange={setCurrentPage}
       onPageSizeChange={handlePageSizeChange}
-      onSelectCurrentPage={handleSelectDisplayed}
-      onSelectAllRows={supportsDirectSelectionUpdates
-        ? handleSelectAllRows
-        : undefined}
-      onClearSelection={supportsDirectSelectionUpdates
-        ? handleClearSelection
-        : undefined}
+      onSelectCurrentPage={splitPaginationSummary || !paginationShowSelectionSummary
+        ? undefined
+        : handleSelectDisplayed}
+      onSelectAllRows={splitPaginationSummary || !paginationShowSelectionSummary
+        || !supportsDirectSelectionUpdates
+        ? undefined
+        : handleSelectAllRows}
+      onClearSelection={splitPaginationSummary || !paginationShowSelectionSummary
+        || !supportsDirectSelectionUpdates
+        ? undefined
+        : handleClearSelection}
     />
   ) : null;
+  const paginationSummaryElement = splitPaginationSummary
+    && pagination?.showSummary !== false
+    && paginationFooterVisible ? (
+      <TablePagination
+        className={paginationClassName}
+        currentPage={safeCurrentPage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        pageSizeOptions={pageSizeOptions}
+        showSummary
+        showSummaryLabel={splitFooter?.showSummaryLabel ?? true}
+        showNavigation={splitFooter?.showNavigation ?? false}
+        showPageSizeSelector={pagination?.showPageSizeSelector}
+        variant={splitFooter?.variant ?? 'default'}
+        placement="footer"
+        selectedRowCount={splitFooterShowSelectionSummary
+          ? selectedItems.length
+          : 0}
+        selectedCurrentPageRowCount={splitFooterShowSelectionSummary
+          ? selectedDisplayedCount
+          : 0}
+        currentPageRowCount={displayedItemIds.length}
+        totalRowCount={sortedData.length}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={handlePageSizeChange}
+        onSelectCurrentPage={splitFooterShowSelectionSummary
+          ? handleSelectDisplayed
+          : undefined}
+        onSelectAllRows={splitFooterShowSelectionSummary
+          && supportsDirectSelectionUpdates
+          ? handleSelectAllRows
+          : undefined}
+        onClearSelection={splitFooterShowSelectionSummary
+          && supportsDirectSelectionUpdates
+          ? handleClearSelection
+          : undefined}
+      />
+    ) : null;
+  const localPaginationFooterElement = paginationTarget === undefined
+    && paginationPlacement === 'footer'
+    ? paginationElement
+    : null;
+  const paginationAfterTableElement = paginationTarget === null
+    ? null
+    : paginationTarget
+      ? paginationElement
+        ? createPortal(paginationElement, paginationTarget)
+        : null
+      : paginationPlacement === 'header'
+        ? paginationElement
+        : null;
+  const localFooterElement = showFooter ? footer : null;
+  const tableFooterElement = (localPaginationFooterElement
+    || paginationSummaryElement
+    || localFooterElement) ? (
+    <div
+      className={styles.tableFooter}
+      data-table-footer="true"
+    >
+      {localPaginationFooterElement}
+      {paginationSummaryElement}
+      {localFooterElement}
+    </div>
+  ) : null;
+  const outsideTableFooterElement = footerPlacement === 'outside'
+    && tableFooterElement ? (
+      <div
+        className={styles.tableFooterOutside}
+        data-table-footer="true"
+        data-table-footer-placement="outside"
+      >
+        {localPaginationFooterElement}
+        {paginationSummaryElement}
+        {localFooterElement}
+      </div>
+    ) : null;
 
   return (
     <div className={styles.dataTableLayout}>
@@ -964,11 +1101,17 @@ export const DataTable = <T,>({
         </div>
       )}
 
-      <StorybookScrollArea
-        ref={tableContainerRef}
-        rootClassName={`${styles.tableScrollRoot} ${compact ? styles.compactTable : ''} ${
-          stablePaginationHeight ? styles.stablePaginationHeight : ''
-        } ${stablePageSizeClass} ${responsiveCards ? styles.responsiveCards : ''} ${className}`}
+        <StorybookScrollArea
+          ref={tableContainerRef}
+          rootClassName={`${styles.tableScrollRoot} ${compact ? styles.compactTable : ''} ${
+            stablePaginationHeight ? styles.stablePaginationHeight : ''
+          } ${stablePageSizeClass} ${responsiveCards ? styles.responsiveCards : ''} ${
+            verticalScroll ? styles.verticalScroll : ''
+          } ${stateKind === 'empty' ? styles.emptyTableState : ''} ${
+            stateKind === null && displayedData.length === 1
+              ? styles.singleRowTableState
+              : ''
+          } ${className}`}
         className={styles.tableContainer}
         role="table"
         aria-label={ariaLabel}
@@ -976,6 +1119,8 @@ export const DataTable = <T,>({
         data-table-state={stateKind ?? 'ready'}
         tabIndex={0}
         showHorizontalScrollbar
+        showHorizontalOverflowShadows
+        footer={footerPlacement === 'inside' ? tableFooterElement : null}
         onMouseDown={handleTableContainerMouseDown}
         onMouseMove={handleMouseMove}
       >
@@ -995,6 +1140,7 @@ export const DataTable = <T,>({
           onResizeColumn={enableColumnResizing ? handleResizeColumn : undefined}
           onAutoFitColumn={enableColumnResizing ? handleAutoFitColumn : undefined}
           onResetColumnWidth={enableColumnResizing ? handleResetColumnWidth : undefined}
+          renderCheckboxHeader={renderCheckboxHeader}
         />
 
         {/* Generation Row */}
@@ -1020,7 +1166,9 @@ export const DataTable = <T,>({
                   role={stateKind === 'error' ? 'alert' : 'status'}
                   aria-live={stateKind === 'error' ? 'assertive' : 'polite'}
                 >
-                  {stateContent}
+                  {stateKind === 'empty' && typeof stateContent === 'string'
+                    ? <span className={styles.emptyStateText}>{stateContent}</span>
+                    : stateContent}
                 </div>
               </div>
             </div>
@@ -1061,11 +1209,8 @@ export const DataTable = <T,>({
         )}
       </StorybookScrollArea>
 
-      {paginationTarget === null
-        ? null
-        : paginationTarget
-          ? createPortal(paginationElement, paginationTarget)
-          : paginationElement}
+      {paginationAfterTableElement}
+      {outsideTableFooterElement}
     </div>
   );
 };

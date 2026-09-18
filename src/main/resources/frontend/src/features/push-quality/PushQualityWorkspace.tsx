@@ -2,25 +2,10 @@ import {
   PushButton,
   PushFeedbackBanner,
   PushFeedbackBody,
-  PushProgressBar,
   PushSpinner,
-  PushStatusBadge,
-  type PushStatusTone,
-  PushText,
 } from './PushQualityPlatformUi';
-import {
-  CircleCheck,
-  CircleX,
-  FileUp,
-  Pause,
-  Play,
-  RefreshCw,
-} from 'lucide-react';
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { FileUp, Pause, Play, Plus, RefreshCw } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
   useEffect,
@@ -28,196 +13,74 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { confirmAction } from '@/components/confirmation/confirmAction';
 import { ApiError } from '../../api';
 import { Button as ThemeButton } from '../../components/elements';
 import { useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { cspClassName } from '../../security/cspDynamicStyles';
 import {
-  cancelPushEvaluation,
   getPushEvaluationDraftPreview,
   getPushEvaluationStatus,
   listPushEvaluationProjects,
   listPushEvaluationProfiles,
+  listPushEvaluationRescoreProfiles,
   listPushReferenceSnapshots,
-  pausePushEvaluation,
-  rescorePushEvaluation,
-  resumePushEvaluation,
-  retryPushEvaluation,
-  startPushEvaluation,
-  uploadPushEvaluationCsv,
 } from './api';
-import {
-  listPushEvaluators,
-  type PushEvaluatorFilters,
-} from './pushEvaluatorApi';
-import { listGlobalPushEvaluators } from './pushGlobalEvaluatorApi';
-import { PushDraftRowsPreviewTable } from './PushDraftRowsPreviewTable';
 import type {
-  PushColumnMapping,
   PushColumnMappingProposal,
   PushEvaluationResponse,
-  StartPushEvaluationRequest,
 } from './types';
 import { PushEvaluationHistory } from './PushEvaluationHistory';
-import {
-  PushMetricDashboard,
-} from './PushMetricDashboard';
-import { PushScoreGroupHexagon } from './PushScoreGroupHexagon';
-import { PushScoreExplanation } from './PushScoreExplanation';
-import { PushSourceRowsTable } from './PushSourceRowsTable';
-import { PushRunComparison } from './PushRunComparison';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import {
-  PUSH_QUALITY_COLUMN_LABELS,
+  clampRunSummaryRailWidth,
+  PushQualityRunReport,
+  RUN_SUMMARY_RAIL_STORAGE_KEY,
+  runSectionId,
+  storedRunSummaryRailWidth,
+  TERMINAL_STATUSES,
+  usePushQualityRunReportNavigation,
+  visibleRunProgress,
+  type SelectedRunTab,
+} from './PushQualityRunReport';
+import {
+  PushQualityRunMappingFields,
+  PushQualityRunSetup,
+} from './PushQualityRunSetup';
+import {
+  emptyPushColumnMapping,
+  isSupportedUploadFile,
+  usePushQualityRunCommands,
+} from './usePushQualityRunCommands';
+import {
   pushErrorText,
-  pushMachineValueLabel,
-  pushPreflightErrorLabel,
-  pushReasonLabel,
 } from './pushQualityLabels';
 import {
-  invalidatePushQualityMutation,
   pushIdentityQuery,
   pushQualityKeys,
   resolvePushQualityProjectId,
 } from './pushQualityQueryKeys';
 import styles from './PushQualityPage.module.css';
-import { useIdempotentOperation } from './useIdempotentOperation';
-import {
-  formatPushDateTime,
-  formatPushScore,
-  pushScoreTone,
-} from './pushQualityFormatting';
 import { buildPushQualityTriageRoute } from './pushQualityTriageRoute';
-
-const TERMINAL_STATUSES = new Set([
-  'COMPLETED',
-  'FAILED',
-  'CANCELLED',
-]);
-
-const RUN_EVALUATOR_CATALOG_FILTERS: PushEvaluatorFilters = {
-  lifecycle: 'ALL',
-  sort: 'POLICY_ORDER',
-  limit: 200,
-  offset: 0,
-};
-
-const LIVE_CHECKPOINT_STATUSES = new Set([
-  'VALIDATING',
-  'EVALUATING',
-]);
+import {
+  buildPushQualityRunUrl,
+  createProvisionalPushQualityAuditId,
+  readProvisionalPushQualityAuditRoute,
+  storeProvisionalPushQualityAuditRoute,
+} from './pushQualityNewAuditRoute';
+import { readPushQualityResizableRailMetrics } from './pushQualityResizableRailMetrics';
+import {
+  parsePushQualityTableFilterUrl,
+  serializePushQualityTableFilterUrl,
+  type PushQualityChecksFilterState,
+  type PushQualityResultsFilterState,
+  type PushQualitySourceRowsFilterState,
+} from './pushQualityTableFilterUrl';
 
 const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const isSupportedUploadFile = (file: File): boolean => (
-  /\.(csv|xlsx)$/i.test(file.name)
-);
 
-type VisibleRunProgress = {
-  progress: number;
-  processedRows: number;
-};
-
-const visibleRunProgress = (
-  run: PushEvaluationResponse,
-): VisibleRunProgress => {
-  if (LIVE_CHECKPOINT_STATUSES.has(run.status) && run.job) {
-    const processedRows = Math.max(
-      0,
-      Math.min(run.totalRows, run.job.checkpointRowNumber),
-    );
-    return {
-      progress: run.totalRows > 0 ? processedRows / run.totalRows : 0,
-      processedRows,
-    };
-  }
-  const processedRows = Math.max(
-    0,
-    Math.min(run.totalRows, run.processedRows),
-  );
-  return {
-    progress: run.totalRows > 0
-      ? processedRows / run.totalRows
-      : Math.max(0, Math.min(1, run.progress)),
-    processedRows,
-  };
-};
-
-const REQUIRED_INPUT_HEADERS = [
-  ['pushTitle', 'push_title', PUSH_QUALITY_COLUMN_LABELS.pushTitle],
-  ['pushText', 'push_text', PUSH_QUALITY_COLUMN_LABELS.pushText],
-] as const;
-
-const OPTIONAL_INPUT_HEADERS = [
-  ['id', 'id', 'Идентификатор пользователя'],
-  ['insightTitle', 'insight_title', PUSH_QUALITY_COLUMN_LABELS.insightTitle],
-  [
-    'insightDescription',
-    'insight_description',
-    PUSH_QUALITY_COLUMN_LABELS.insightDescription,
-  ],
-] as const;
-
-const ALL_INPUT_HEADERS = [
-  ...REQUIRED_INPUT_HEADERS,
-  ...OPTIONAL_INPUT_HEADERS,
-] as const;
-
-const emptyMapping: PushColumnMappingProposal = {
-  id: null,
-  insightTitle: null,
-  insightDescription: null,
-  pushTitle: null,
-  pushText: null,
-};
-
-const completeColumnMapping = (
-  mapping: PushColumnMappingProposal,
-): PushColumnMapping => {
-  if (!mapping.pushTitle || !mapping.pushText) {
-    throw new Error('Сопоставьте заголовок и текст push');
-  }
-  const insightPairComplete = Boolean(mapping.insightTitle)
-    === Boolean(mapping.insightDescription);
-  const values = Object.values(mapping).filter(
-    (value): value is string => Boolean(value),
-  );
-  if (!insightPairComplete || new Set(values).size !== values.length) {
-    throw new Error(
-      'Выберите разные колонки; для инсайта укажите оба поля или ни одного',
-    );
-  }
-  return {
-    pushTitle: mapping.pushTitle,
-    pushText: mapping.pushText,
-    id: mapping.id,
-    insightTitle: mapping.insightTitle,
-    insightDescription: mapping.insightDescription,
-  };
-};
-
-const createIdempotencyKey = (): string => (
-  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `push-start-${Date.now()}-${Math.random().toString(16).slice(2)}`
-);
-
-const humanStatus = (status: string): string => ({
-  UPLOADED: 'Файл загружен — оценка ещё не запущена',
-  VALIDATING: 'Проверяем структуру и данные',
-  EVALUATING: 'Выполняем проверки содержимого',
-  DETERMINISTIC_RUNNING: 'Выполняем детерминированные проверки',
-  SEMANTIC_RUNNING: 'Выполняем смысловую проверку',
-  AGGREGATING: 'Собираем итог',
-  COMPLETED: 'Аудит завершён',
-  PARTIAL: 'Аудит завершён частично',
-  FAILED: 'Аудит завершился с ошибкой',
-  CANCELLED: 'Аудит отменён',
-}[status] ?? pushMachineValueLabel(status));
-
-const runStatusHistoryId = (runId: string): string => (
-  `push-run-status-history-${runId}`
+const rescoreProfileKey = (profileId: string, profileVersion: number): string => (
+  `${profileId}:${profileVersion}`
 );
 
 const errorText = (error: unknown): string => pushErrorText(
@@ -233,522 +96,12 @@ type Props = {
   initialRunId?: string;
 };
 
-type SelectedRunTab =
-  | 'overview'
-  | 'sourceRows'
-  | 'evaluatorResults'
-  | 'allEvaluatorResults'
-  | 'comparison';
-
-type RunSection = SelectedRunTab | 'score';
-
-const SELECTED_RUN_TABS: readonly SelectedRunTab[] = [
-  'sourceRows',
-  'evaluatorResults',
-  'allEvaluatorResults',
-  'overview',
-  'comparison',
-];
-
-const RUN_SECTIONS: readonly RunSection[] = [
-  ...SELECTED_RUN_TABS,
-  'score',
-];
-
-const runSectionId = (tab: RunSection): string => (
-  `push-quality-section-${tab}`
-);
-
-const RUN_SUMMARY_RAIL_MIN_WIDTH = 260;
-const RUN_SUMMARY_RAIL_DEFAULT_WIDTH = RUN_SUMMARY_RAIL_MIN_WIDTH;
-const RUN_REPORT_MIN_WIDTH = 520;
-const RUN_SUMMARY_RAIL_RESIZE_HANDLE_WIDTH = 10;
-const RUN_SUMMARY_RAIL_KEYBOARD_STEP = 24;
-const RUN_SUMMARY_RAIL_INITIAL_MAX_WIDTH = 520;
-const RUN_SUMMARY_RAIL_STORAGE_KEY = 'push-quality-run-summary-rail-width-v1';
-
-const clampRunSummaryRailWidth = (
-  width: number,
-  maximumWidth: number,
-): number => (
-  Math.min(
-    Math.max(RUN_SUMMARY_RAIL_MIN_WIDTH, maximumWidth),
-    Math.max(RUN_SUMMARY_RAIL_MIN_WIDTH, Math.round(width)),
-  )
-);
-
-const storedRunSummaryRailWidth = (): number => {
-  if (typeof window === 'undefined') return RUN_SUMMARY_RAIL_DEFAULT_WIDTH;
-  const stored = Number.parseInt(
-    window.localStorage.getItem(RUN_SUMMARY_RAIL_STORAGE_KEY) ?? '',
-    10,
-  );
-  return Number.isFinite(stored) && stored >= RUN_SUMMARY_RAIL_MIN_WIDTH
-    ? stored
-    : RUN_SUMMARY_RAIL_DEFAULT_WIDTH;
-};
-
-const explicitRunSectionFromLocation = (search: string): RunSection | null => {
-  const hashTab = decodeURIComponent(window.location.hash.replace(/^#/, ''))
-    .replace(/^push-quality-section-/, '');
-  if (RUN_SECTIONS.includes(hashTab as RunSection)) {
-    return hashTab as RunSection;
-  }
-  const view = new URLSearchParams(search).get('view') ?? '';
-  return RUN_SECTIONS.includes(view as RunSection)
-    ? view as RunSection
-    : null;
-};
-
-const selectedRunTabFromLocation = (
-  search: string,
-): SelectedRunTab | null => {
-  const section = explicitRunSectionFromLocation(search);
-  if (!section) return null;
-  return section === 'score' ? 'overview' : section;
-};
-
-type UploadRequest = {
-  file: File;
-  projectId: string;
-  sequence: number;
-  apiVersion: 'v1';
-};
-
-type PushRunSummaryRailProps = {
-  run: PushEvaluationResponse;
-  progress: VisibleRunProgress;
-};
-
-type PushRunResultSummary = {
-  score: string;
-  progressRatio: number;
-  progressPercent: number;
-  finalScoreAvailable: boolean;
-  intermediateResultAvailable: boolean;
-  scoreHeading: string;
-  verdict: string;
-  verdictTone: PushStatusTone;
-};
-
-const pushRunResultSummary = (
-  run: PushEvaluationResponse,
-  progress: VisibleRunProgress,
-): PushRunResultSummary => {
-  const score = run.totalScore == null
-    ? 'Нет данных'
-    : formatPushScore(run.totalScore);
-  const progressRatio = Math.max(0, Math.min(1, progress.progress));
-  const progressPercent = Math.round(progressRatio * 100);
-  const finalScoreAvailable = run.status === 'COMPLETED'
-    && run.totalScore != null;
-  const intermediateResultAvailable = !finalScoreAvailable
-    && progress.processedRows > 0;
-  const scoreHeading = finalScoreAvailable
-    ? 'Итоговая оценка'
-    : intermediateResultAvailable
-      ? run.totalScore == null
-        ? 'Промежуточный результат'
-        : 'Промежуточная оценка'
-      : 'Итоговая оценка';
-  const verdict = run.verdict
-    ? pushMachineValueLabel(run.verdict)
-    : intermediateResultAvailable
-      ? TERMINAL_STATUSES.has(run.status)
-        ? 'Доступна обработанная часть'
-        : 'Результат формируется'
-      : 'Решение ещё не принято';
-  const verdictTone: PushStatusTone = run.verdict === 'READY' || run.verdict === 'PASS'
-    ? 'success'
-    : run.verdict === 'REVIEW'
-      ? 'warning'
-      : run.verdict === 'BLOCK' || run.verdict === 'FAIL'
-        ? 'danger'
-        : intermediateResultAvailable
-          ? TERMINAL_STATUSES.has(run.status) ? 'warning' : 'informative'
-          : 'neutral';
-
-  return {
-    score,
-    progressRatio,
-    progressPercent,
-    finalScoreAvailable,
-    intermediateResultAvailable,
-    scoreHeading,
-    verdict,
-    verdictTone,
-  };
-};
-
-const PushRunIntermediateOverview: React.FC<PushRunSummaryRailProps> = ({
-  run,
-  progress,
-}) => {
-  const summary = pushRunResultSummary(run, progress);
-  const titleId = `push-run-intermediate-title-${run.runId}`;
-  const terminal = TERMINAL_STATUSES.has(run.status);
-
-  return (
-    <section
-      id={runSectionId('overview')}
-      className={`${styles.card} ${styles.runIntermediateOverview}`}
-      aria-labelledby={titleId}
-      data-run-intermediate-overview="true"
-    >
-      <div className={styles.sectionHeading}>
-        <div>
-          <h2 id={titleId}>
-            {terminal ? 'Итоги обработанной части' : 'Промежуточные итоги'}
-          </h2>
-          <p>
-            {terminal
-              ? 'Показаны сохранённые результаты обработанной части файла.'
-              : 'Расчёт обновляется по мере обработки строк; итоговые значения могут измениться.'}
-          </p>
-        </div>
-        <PushStatusBadge tone={summary.verdictTone}>
-          {summary.verdict}
-        </PushStatusBadge>
-      </div>
-
-      <dl className={styles.runIntermediateFacts}>
-        <div>
-          <dt>Промежуточная оценка</dt>
-          <dd>{run.totalScore == null ? '—' : summary.score}</dd>
-          <span>{run.totalScore == null ? 'Пока недоступна' : 'из 100'}</span>
-        </div>
-        <div>
-          <dt>Проверено строк</dt>
-          <dd>{progress.processedRows.toLocaleString('ru-RU')}</dd>
-          <span>из {run.totalRows.toLocaleString('ru-RU')}</span>
-        </div>
-        <div>
-          <dt>Прогресс</dt>
-          <dd>{summary.progressPercent}%</dd>
-          <span>обработки файла</span>
-        </div>
-        <div>
-          <dt>Ошибок этапов</dt>
-          <dd>{run.partialFailureCount.toLocaleString('ru-RU')}</dd>
-          <span>{run.partialFailure ? 'Требуют внимания' : 'Не обнаружено'}</span>
-        </div>
-      </dl>
-
-      <div className={styles.runIntermediateProgress}>
-        <div className={styles.runIntermediateProgressLabel}>
-          <span>Обработка строк</span>
-          <strong>
-            {progress.processedRows.toLocaleString('ru-RU')} из{' '}
-            {run.totalRows.toLocaleString('ru-RU')}
-          </strong>
-        </div>
-        <PushProgressBar
-          value={summary.progressRatio}
-          aria-label="Прогресс промежуточных итогов"
-        />
-      </div>
-    </section>
-  );
-};
-
-const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
-  run,
-  progress,
-}) => {
-  const [mobileProvenanceOpen, setMobileProvenanceOpen] = useState(false);
-  const [statusHistoryOpen, setStatusHistoryOpen] = useState(false);
-  const {
-    score,
-    progressRatio,
-    progressPercent,
-    intermediateResultAvailable,
-    scoreHeading,
-    verdict,
-    verdictTone,
-  } = pushRunResultSummary(run, progress);
-  const provenanceId = `push-run-provenance-${run.runId}`;
-  const evaluatorPlan = run.evaluatorPlan ?? null;
-  const evaluatorCatalog = useQuery({
-    queryKey: pushQualityKeys.evaluatorCatalog(
-      run.projectId,
-      RUN_EVALUATOR_CATALOG_FILTERS,
-    ),
-    queryFn: () => listPushEvaluators(
-      run.projectId,
-      RUN_EVALUATOR_CATALOG_FILTERS,
-    ),
-    enabled: Boolean(evaluatorPlan?.bindings.length),
-    ...pushIdentityQuery,
-  });
-  const evaluatorGlobalEvaluatorCatalog = useQuery({
-    queryKey: ['push-evaluator-template-catalog'],
-    queryFn: listGlobalPushEvaluators,
-    enabled: Boolean(evaluatorPlan?.bindings.length),
-    ...pushIdentityQuery,
-  });
-  const evaluatorLabels = useMemo(() => {
-    const labels = new Map<string, string>();
-    for (const item of evaluatorCatalog.data?.items ?? []) {
-      if (item.label && item.label !== item.evaluatorCode) {
-        labels.set(item.evaluatorCode, item.label);
-      }
-    }
-    for (const evaluator of evaluatorGlobalEvaluatorCatalog.data?.evaluators ?? []) {
-      if (evaluator.label && evaluator.label !== evaluator.evaluatorCode) {
-        labels.set(evaluator.evaluatorCode, evaluator.label);
-      }
-    }
-    return labels;
-  }, [
-    evaluatorCatalog.data?.items,
-    evaluatorGlobalEvaluatorCatalog.data?.evaluators,
-  ]);
-  const profileHref = evaluatorPlan
-    ? `/ai-agent-testing/push-quality/profiles/${evaluatorPlan.profileFamilyId}`
-      + `/versions/${evaluatorPlan.profileVersion}?projectId=${encodeURIComponent(run.projectId)}`
-    : null;
-  const evaluatorHref = (evaluatorCode: string) => (
-    `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(
-      evaluatorCode,
-    )}?projectId=${encodeURIComponent(run.projectId)}`
-  );
-  useEffect(() => {
-    setStatusHistoryOpen(false);
-  }, [run.runId]);
-
-  return (
-    <aside
-      className={styles.runSummaryRail}
-      aria-label="Сводка аудита"
-      data-summary-rail="true"
-    >
-      <section
-        className={styles.runSummaryScore}
-        aria-label="Итог аудита"
-        data-score-tone={pushScoreTone(run.totalScore)}
-      >
-        <PushText size={200} weight="semibold">{scoreHeading}</PushText>
-        {run.totalScore != null ? (
-          <div className={styles.runSummaryScoreValue}>
-            <strong>{score}</strong>
-            <small>из 100</small>
-          </div>
-        ) : intermediateResultAvailable ? (
-          <div className={styles.runSummaryScoreValue}>
-            <strong>{progressPercent}%</strong>
-            <small>обработано</small>
-          </div>
-        ) : (
-          <PushText className={styles.runSummaryScoreEmpty} size={300}>
-            Оценка появится после обработки первых строк
-          </PushText>
-        )}
-        {intermediateResultAvailable && (
-          <div className={styles.runSummaryScoreProgress}>
-            <PushProgressBar
-              value={progressRatio}
-              aria-label="Прогресс промежуточного результата"
-            />
-            <PushText size={200}>
-              {progress.processedRows.toLocaleString('ru-RU')} из{' '}
-              {run.totalRows.toLocaleString('ru-RU')} строк обработано
-            </PushText>
-          </div>
-        )}
-        <PushStatusBadge tone={verdictTone}>
-          {verdict}
-        </PushStatusBadge>
-        {run.timeline.length > 0 && (
-          <details
-            id={runStatusHistoryId(run.runId)}
-            className={styles.runSummaryHistory}
-            open={statusHistoryOpen}
-            onToggle={(event) => {
-              setStatusHistoryOpen(event.currentTarget.open);
-            }}
-          >
-            <summary>История состояний · {run.timeline.length}</summary>
-            <div className={styles.timeline}>
-              <ol>
-                {run.timeline.map((transition) => (
-                  <li key={transition.sequenceNumber}>
-                    <div>
-                      <strong>{humanStatus(transition.newStatus)}</strong>
-                      <time dateTime={transition.occurredAt}>
-                        {formatPushDateTime(transition.occurredAt)}
-                      </time>
-                    </div>
-                    <span>
-                      {transition.previousStatus
-                        ? `${humanStatus(transition.previousStatus)} → `
-                        : ''}
-                      {humanStatus(transition.newStatus)}
-                    </span>
-                    {transition.reasonCode && (
-                      <span>
-                        {pushReasonLabel(transition.reasonCode)}{' '}
-                        <code>{transition.reasonCode}</code>
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </details>
-        )}
-      </section>
-
-      {run.status === 'COMPLETED' && run.totalScore != null && (
-        <PushScoreGroupHexagon
-          runId={run.runId}
-          targetSectionId={runSectionId('evaluatorResults')}
-        />
-      )}
-
-      {run.status === 'COMPLETED' && run.totalScore != null && (
-        <PushScoreExplanation
-          runId={run.runId}
-          sectionId={runSectionId('score')}
-          variant="rail"
-        />
-      )}
-
-      <PushButton
-        className={styles.runSummaryMobileToggle}
-        appearance="subtle"
-        aria-controls={provenanceId}
-        aria-expanded={mobileProvenanceOpen}
-        onClick={() => setMobileProvenanceOpen(open => !open)}
-      >
-        {mobileProvenanceOpen
-          ? 'Скрыть доказательства запуска'
-          : 'Показать доказательства запуска'}
-      </PushButton>
-      <div
-        id={provenanceId}
-        className={styles.runSummaryProvenance}
-        data-mobile-expanded={mobileProvenanceOpen ? 'true' : 'false'}
-      >
-      {evaluatorPlan && (
-        <>
-          <section
-            className={styles.runSummarySection}
-            aria-label="Зафиксированный конфигурируемый план проверки"
-          >
-            <PushText as="h3" weight="semibold">Конфигурируемый план</PushText>
-            <PushText size={200}>
-              В запуске закреплена схема публикации {evaluatorPlan.publicationVersion};
-              текущая библиотека или профиль не могут изменить этот снимок.
-            </PushText>
-            <dl className={styles.runSummaryMetadata}>
-              <div>
-                <dt>Профиль</dt>
-                <dd>
-                  <PushButton
-                    as="a"
-                    appearance="subtle"
-                    size="small"
-                    href={profileHref ?? '#'}
-                    aria-disabled={!profileHref || undefined}
-                    onClick={event => {
-                      if (!profileHref) event.preventDefault();
-                    }}
-                  >
-                    Версия {evaluatorPlan.profileVersion}
-                  </PushButton>
-                </dd>
-              </div>
-              <div>
-                <dt>План</dt>
-                <dd>
-                  <code title={evaluatorPlan.executionPlanDigest}>
-                    {evaluatorPlan.executionPlanDigest.slice(0, 12)}…
-                  </code>
-                </dd>
-              </div>
-              <div>
-                <dt>Проверок</dt>
-                <dd>{evaluatorPlan.bindings.length}</dd>
-              </div>
-            </dl>
-            <ul className={styles.runEvaluatorPlanBindings}>
-              {evaluatorPlan.bindings.map((binding) => (
-                <li key={binding.evaluatorVersionId}>
-                  <PushButton
-                    as="a"
-                    appearance="subtle"
-                    size="small"
-                    href={evaluatorHref(binding.evaluatorCode)}
-                    title={`${binding.familyCode} · ${binding.taskType}`}
-                  >
-                    <span className={styles.runEvaluatorPlanBindingLabel}>
-                      {evaluatorLabels.get(binding.evaluatorCode)
-                        ?? binding.evaluatorCode}
-                    </span>
-                    <span className={styles.runEvaluatorPlanBindingMeta}>
-                      {binding.evaluatorCode} · v{binding.evaluatorVersion}
-                    </span>
-                  </PushButton>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
-      )}
-      <section className={styles.runSummarySection}>
-        <PushText as="h3" weight="semibold">Сводка</PushText>
-        <dl className={styles.runSummaryFacts}>
-          <div>
-            <dt>Проверено строк</dt>
-            <dd>{progress.processedRows.toLocaleString('ru-RU')}</dd>
-          </div>
-          <div>
-            <dt>Всего строк</dt>
-            <dd>{run.totalRows.toLocaleString('ru-RU')}</dd>
-          </div>
-          <div>
-            <dt>Ошибок этапов</dt>
-            <dd>{run.partialFailureCount.toLocaleString('ru-RU')}</dd>
-          </div>
-          <div>
-            <dt>Версия решения</dt>
-            <dd>{run.decisionVersion}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className={styles.runSummarySection}>
-        <PushText as="h3" weight="semibold">Информация о запуске</PushText>
-        <dl className={styles.runSummaryMetadata}>
-          <div>
-            <dt>Запущен</dt>
-            <dd>{formatPushDateTime(run.startedAt)}</dd>
-          </div>
-          <div>
-            <dt>Завершён</dt>
-            <dd>{formatPushDateTime(run.completedAt)}</dd>
-          </div>
-          <div>
-            <dt>Источник</dt>
-            <dd>{pushMachineValueLabel(run.sourceState)}</dd>
-          </div>
-          <div>
-            <dt>Запуск</dt>
-            <dd>
-              <code title={run.runId}>{run.runId.slice(0, 8)}…</code>
-            </dd>
-          </div>
-        </dl>
-      </section>
-      </div>
-
-    </aside>
-  );
-};
-
 export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
-  const { navigate, search } = useRouter();
-  const queryClient = useQueryClient();
+  const { navigate, pathname, replace, search } = useRouter();
+  const runSummaryRailMetrics = useMemo(
+    readPushQualityResizableRailMetrics,
+    [],
+  );
   const storedProjectId = useTestCasesStore((state) => state.selectedProjectId);
   const setStoredProjectId = useTestCasesStore(
     (state) => state.setSelectedProjectId,
@@ -761,35 +114,126 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     () => new URLSearchParams(search).get('scope') === 'all',
     [search],
   );
-  const requestedRunTab = useMemo(
-    () => selectedRunTabFromLocation(search),
-    [search],
+  const provisionalAuditRoute = useMemo(
+    () => initialRunId
+      ? readProvisionalPushQualityAuditRoute(initialRunId)
+      : null,
+    [initialRunId],
   );
+  const isProvisionalAudit = Boolean(
+    initialRunId
+    && provisionalAuditRoute?.runId === initialRunId,
+  );
+  const provisionalAuditProjectMatches = Boolean(
+    isProvisionalAudit
+    && provisionalAuditRoute?.projectId === requestedProjectId,
+  );
+  const [pendingFilterUrl, setPendingFilterUrl] = useState<{
+    baseSearch: string;
+    url: string;
+  } | null>(null);
+  const effectiveFilterUrl = pendingFilterUrl?.baseSearch === search
+    ? pendingFilterUrl.url
+    : search;
+  const tableFilterUrl = useMemo(
+    () => parsePushQualityTableFilterUrl(effectiveFilterUrl),
+    [effectiveFilterUrl],
+  );
+  const sourceRowFilters = tableFilterUrl.state.sourceRows;
+  const checksFilters = tableFilterUrl.state.checks;
+  const resultsFilters = tableFilterUrl.state.results;
+  const sourceFilterErrors = useMemo(() => tableFilterUrl.errors.filter(
+    error => error.scope === 'sourceRows',
+  ), [tableFilterUrl]);
+  const checksFilterErrors = useMemo(() => tableFilterUrl.errors.filter(
+    error => error.scope === 'checks',
+  ), [tableFilterUrl]);
+  const resultsFilterErrors = useMemo(() => tableFilterUrl.errors.filter(
+    error => error.scope === 'results',
+  ), [tableFilterUrl]);
+  const latestFilterUrlRef = useRef(`${pathname}${search}${window.location.hash}`);
+  useEffect(() => {
+    latestFilterUrlRef.current = `${pathname}${search}${window.location.hash}`;
+    setPendingFilterUrl(null);
+  }, [pathname, search]);
+  const currentFilterUrl = useCallback(() => {
+    const current = new URL(latestFilterUrlRef.current, window.location.origin);
+    current.hash = window.location.hash;
+    return `${current.pathname}${current.search}${current.hash}`;
+  }, []);
+  const updateSourceRowFilters = useCallback((next: PushQualitySourceRowsFilterState) => {
+    const target = serializePushQualityTableFilterUrl(
+      currentFilterUrl(), 'sourceRows', next,
+    );
+    latestFilterUrlRef.current = target;
+    setPendingFilterUrl({ baseSearch: search, url: target });
+    replace(target);
+  }, [currentFilterUrl, replace, search]);
+  const updateChecksFilters = useCallback((next: PushQualityChecksFilterState) => {
+    const target = serializePushQualityTableFilterUrl(
+      currentFilterUrl(), 'checks', next,
+    );
+    latestFilterUrlRef.current = target;
+    setPendingFilterUrl({ baseSearch: search, url: target });
+    replace(target);
+  }, [currentFilterUrl, replace, search]);
+  const updateResultsFilters = useCallback((next: PushQualityResultsFilterState) => {
+    const target = serializePushQualityTableFilterUrl(
+      currentFilterUrl(), 'results', next,
+    );
+    latestFilterUrlRef.current = target;
+    setPendingFilterUrl({ baseSearch: search, url: target });
+    replace(target);
+  }, [currentFilterUrl, replace, search]);
   const [projectId, setProjectId] = useState(
     requestedAllProjects ? '' : requestedProjectId || storedProjectId || '',
   );
+  const [newAuditRouteError, setNewAuditRouteError] = useState(false);
+  const provisionalAuditProjectReady = Boolean(
+    provisionalAuditProjectMatches
+    && provisionalAuditRoute?.projectId === projectId
+    && !requestedAllProjects,
+  );
   const activeProjectId = useRef(projectId);
   activeProjectId.current = projectId;
+
+  useEffect(() => {
+    if (
+      !isProvisionalAudit
+      || !initialRunId
+      || !provisionalAuditRoute
+      || provisionalAuditRoute.projectId === requestedProjectId
+    ) {
+      return;
+    }
+    replace(buildPushQualityRunUrl(
+      initialRunId,
+      provisionalAuditRoute.projectId,
+    ));
+  }, [
+    initialRunId,
+    isProvisionalAudit,
+    provisionalAuditRoute,
+    replace,
+    requestedProjectId,
+  ]);
   const [file, setFile] = useState<File | null>(null);
-  const [selectedRunTab, setSelectedRunTab] =
-    useState<SelectedRunTab>(
-      initialRunId ? requestedRunTab ?? 'overview' : 'overview',
-    );
-  const selectedRunTabRef = useRef(selectedRunTab);
-  const defaultRunTabAppliedRef = useRef<string | null>(null);
-  const pendingRunTabScroll = useRef<SelectedRunTab | null>(null);
   const [runSummaryRailWidth, setRunSummaryRailWidth] = useState(
-    storedRunSummaryRailWidth,
+    () => storedRunSummaryRailWidth(
+      runSummaryRailMetrics.defaultRailWidth,
+      runSummaryRailMetrics.minimumRailWidth,
+    ),
   );
+  const [summaryChartsTarget, setSummaryChartsTarget] = useState<HTMLElement | null>(null);
   const [runSummaryRailMaximumWidth, setRunSummaryRailMaximumWidth] = useState(
-    RUN_SUMMARY_RAIL_INITIAL_MAX_WIDTH,
+    runSummaryRailMetrics.maximumRailWidth,
   );
   const displayedRunSummaryRailWidth = clampRunSummaryRailWidth(
     runSummaryRailWidth,
     runSummaryRailMaximumWidth,
+    runSummaryRailMetrics.minimumRailWidth,
   );
   const runSummaryLayoutRef = useRef<HTMLDivElement>(null);
-  const runReportContentRef = useRef<HTMLDivElement>(null);
   const runSummaryRailResizeSessionRef = useRef<{
     pointerId: number;
     startX: number;
@@ -799,20 +243,27 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   const [storedDraft, setDraft] =
     useState<PushEvaluationResponse | null>(null);
   const [mapping, setMapping] = useState<PushColumnMappingProposal>(
-    emptyMapping,
+    emptyPushColumnMapping,
   );
   const mappedDraftRunId = useRef<string | null>(null);
   const [profileId, setProfileId] = useState('');
+  const [auditName, setAuditName] = useState('');
+  const [auditDescription, setAuditDescription] = useState('');
+  const [savedAuditMetadata, setSavedAuditMetadata] = useState<{
+    runId: string;
+    auditName: string;
+    auditDescription: string;
+  } | null>(null);
+  const auditMetadataHydratedRunId = useRef<string | null>(null);
+  const auditMetadataRevision = useRef(0);
+  const [selectedRescoreProfileKey, setSelectedRescoreProfileKey] = useState('');
   const [referenceSnapshotId, setReferenceSnapshotId] = useState('');
   const [campaignContext, setCampaignContext] = useState('');
-  const idempotencyKey = useRef(createIdempotencyKey());
-  const rescoreIdempotencyKey = useRef(createIdempotencyKey());
-  const uploadSequence = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const previousInitialRunId = useRef(initialRunId);
   const returningToRoot = !initialRunId
     && Boolean(previousInitialRunId.current);
-  const draft = returningToRoot
+  const draftFromState = returningToRoot
     ? null
     : initialRunId
       ? (storedDraft?.runId === initialRunId ? storedDraft : null)
@@ -821,22 +272,14 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   useEffect(() => {
     const previousRunId = previousInitialRunId.current;
     previousInitialRunId.current = initialRunId;
-    if (previousRunId !== initialRunId) {
-    }
     if (!initialRunId && previousRunId) {
       setDraft(null);
-    } else if (initialRunId) {
+    } else if (initialRunId && !isProvisionalAudit) {
       setDraft((current) => (
         current?.runId === initialRunId ? current : null
       ));
     }
-  }, [initialRunId]);
-
-  useEffect(() => {
-    setSelectedRunTab(
-      initialRunId ? requestedRunTab ?? 'overview' : 'overview',
-    );
-  }, [initialRunId, requestedRunTab]);
+  }, [initialRunId, isProvisionalAudit]);
 
   const projectsQuery = useQuery({
     queryKey: pushQualityKeys.projects(),
@@ -855,13 +298,17 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     enabled: Boolean(projectId),
     ...pushIdentityQuery,
   });
-  const activeRunId = initialRunId ?? draft?.runId;
+  const activeRunId = initialRunId ?? draftFromState?.runId;
   const statusQuery = useQuery({
     queryKey: pushQualityKeys.run(activeRunId),
     queryFn: () => getPushEvaluationStatus(activeRunId!),
     enabled: Boolean(
-      activeRunId && (initialRunId || draft?.evaluationStarted),
+      activeRunId
+      && !isProvisionalAudit
+      && !file
+      && (initialRunId || draftFromState?.evaluationStarted),
     ),
+    staleTime: 2_000,
     retry: (failureCount, error) => (
       !(error instanceof ApiError && error.status >= 400 && error.status < 500)
       && failureCount < 2
@@ -877,10 +324,83 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   const queriedRun = statusQuery.data?.runId === activeRunId
     ? statusQuery.data
     : null;
+  const draft = returningToRoot
+    ? null
+    : draftFromState ?? (
+      queriedRun && !queriedRun.evaluationStarted ? queriedRun : null
+    );
   const run = queriedRun ?? draft;
+  const metadataTarget = draft ?? (
+    initialRunId && run && !run.evaluationStarted ? run : null
+  );
+  const normalizedAuditName = auditName.trim();
+  const normalizedAuditDescription = auditDescription.trim();
+  const auditNameValid = normalizedAuditName.length > 0
+    && normalizedAuditName.length <= 160;
+  const auditDescriptionValid = auditDescription.length <= 1000;
+  const metadataBaselineReady = !metadataTarget
+    || savedAuditMetadata?.runId === metadataTarget.runId;
+  const auditMetadataDirty = Boolean(metadataTarget && (
+    !metadataBaselineReady
+    || normalizedAuditName !== savedAuditMetadata?.auditName
+    || normalizedAuditDescription !== savedAuditMetadata?.auditDescription
+  ));
+
+  useEffect(() => {
+    if (isProvisionalAudit && initialRunId) {
+      if (auditMetadataHydratedRunId.current !== initialRunId) {
+        auditMetadataHydratedRunId.current = initialRunId;
+        setAuditName('');
+        setAuditDescription('');
+        setSavedAuditMetadata(null);
+        auditMetadataRevision.current = 0;
+      }
+      return;
+    }
+    const source = draft ?? (
+      initialRunId && run && !run.evaluationStarted ? run : null
+    );
+    if (!source || auditMetadataHydratedRunId.current === source.runId) return;
+    auditMetadataHydratedRunId.current = source.runId;
+    setAuditName(source.auditName);
+    setAuditDescription(source.auditDescription ?? '');
+    setSavedAuditMetadata({
+      runId: source.runId,
+      auditName: source.auditName,
+      auditDescription: source.auditDescription ?? '',
+    });
+    auditMetadataRevision.current = 0;
+  }, [draft, initialRunId, isProvisionalAudit, run]);
+
+  const rescoreAvailable = Boolean(
+    initialRunId && run?.allowedActions.includes('RESCORE'),
+  );
+  const rescoreProfilesQuery = useQuery({
+    queryKey: pushQualityKeys.rescoreProfiles(run?.projectId ?? projectId),
+    queryFn: () => listPushEvaluationRescoreProfiles(
+      run?.projectId ?? projectId,
+    ),
+    enabled: rescoreAvailable && Boolean(run?.projectId ?? projectId),
+    retry: false,
+    ...pushIdentityQuery,
+  });
+  const rescoreProfiles = rescoreProfilesQuery.data ?? [];
+
+  useEffect(() => {
+    const evaluatorPlan = run?.evaluatorPlan;
+    if (!evaluatorPlan) {
+      setSelectedRescoreProfileKey('');
+      return;
+    }
+    setSelectedRescoreProfileKey(rescoreProfileKey(
+      evaluatorPlan.profileId,
+      evaluatorPlan.profileVersion,
+    ));
+  }, [run?.runId, run?.evaluatorPlan?.profileId, run?.evaluatorPlan?.profileVersion]);
 
   const shouldLoadDraftPreview = Boolean(
     initialRunId
+    && !file
     && run?.runId === initialRunId
     && run.status === 'UPLOADED'
     && !run.evaluationStarted
@@ -893,78 +413,54 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     staleTime: Infinity,
     ...pushIdentityQuery,
   });
-  const retryOperation = useIdempotentOperation('run-retry', [
-    run?.projectId ?? projectId,
-    run?.runId ?? activeRunId ?? '00000000-0000-0000-0000-000000000000',
-  ]);
   const visibleProgress = run
     ? visibleRunProgress(run)
     : { progress: 0, processedRows: 0 };
-  const selectedRunTabs = useMemo(() => {
-    const items: Array<{
-      id: SelectedRunTab;
-      label: string;
-      panelId: string;
-    }> = [];
-    const rowsAvailable = Boolean(
-      run?.status === 'COMPLETED'
-      || (
-        run?.evaluationStarted
-        && visibleProgress.processedRows > 0
-      )
-    );
-    const overviewItem = {
-      id: 'overview' as const,
-      label: run?.evaluationStarted ? 'Итоги' : 'Настройка',
-      panelId: runSectionId('overview'),
-    };
-
-    if (rowsAvailable) {
-      items.push({
-        id: 'sourceRows',
-        label: 'Строки файла',
-        panelId: runSectionId('sourceRows'),
-      });
-      items.push({
-        id: 'evaluatorResults',
-        label: 'Проверки',
-        panelId: runSectionId('evaluatorResults'),
-      });
-      items.push({
-        id: 'allEvaluatorResults',
-        label: 'Все проверки',
-        panelId: runSectionId('allEvaluatorResults'),
-      });
-    }
-    items.push(overviewItem);
-    if (run?.status === 'COMPLETED') {
-      items.push({
-        id: 'comparison',
-        label: 'Сравнение',
-        panelId: runSectionId('comparison'),
-      });
-    }
-    return items;
-  }, [
-    run?.evaluationStarted,
-    run?.status,
-    visibleProgress.processedRows,
-  ]);
+  const {
+    selectedRunTab,
+    selectedRunTabs,
+    selectRunTab,
+    selectBlockingEvaluator,
+    reportContentRef,
+  } = usePushQualityRunReportNavigation({
+    initialRunId,
+    run,
+    search,
+    navigate,
+    visibleProgress,
+  });
   const profiles = profilesQuery.data ?? [];
   const selectedProfile = profiles.find(
     (profile) => profile.id === profileId,
   ) ?? null;
   const referenceSnapshots = referenceSnapshotsQuery.data ?? [];
+  const currentRescoreProfile = run?.evaluatorPlan
+    ? {
+      id: run.evaluatorPlan.profileId,
+      version: run.evaluatorPlan.profileVersion,
+      name: `Профиль версии ${run.evaluatorPlan.profileVersion}`,
+    }
+    : null;
+  const selectedRescoreProfile = rescoreProfiles.find(profile => (
+    rescoreProfileKey(profile.id, profile.version)
+      === selectedRescoreProfileKey
+  )) ?? null;
+  const effectiveRescoreProfile = selectedRescoreProfile ?? currentRescoreProfile;
+  const currentRescoreProfileKey = currentRescoreProfile
+    ? rescoreProfileKey(currentRescoreProfile.id, currentRescoreProfile.version)
+    : '';
+  const rescoreProfileIsReplacement = Boolean(
+    effectiveRescoreProfile
+    && currentRescoreProfileKey
+    && rescoreProfileKey(
+      effectiveRescoreProfile.id,
+      effectiveRescoreProfile.version,
+    ) !== currentRescoreProfileKey,
+  );
   const showRunSummaryRail = Boolean(
     initialRunId
-    && run?.evaluationStarted,
+    && (run || isProvisionalAudit),
   );
-  const showPendingSetupRail = Boolean(
-    draft
-    && !draft.evaluationStarted
-    && (!initialRunId || selectedRunTab === 'overview'),
-  );
-
   const measureRunSummaryRailMaximumWidth = useCallback(() => {
     const layout = runSummaryLayoutRef.current;
     if (!layout) return runSummaryRailMaximumWidth;
@@ -976,19 +472,22 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       + Number.parseFloat(computedStyle.paddingRight || '0')
     );
     return Math.max(
-      RUN_SUMMARY_RAIL_MIN_WIDTH,
-      Math.floor(
-        bounds.width
-        - horizontalPadding
-        - RUN_REPORT_MIN_WIDTH
-        - RUN_SUMMARY_RAIL_RESIZE_HANDLE_WIDTH,
+      runSummaryRailMetrics.minimumRailWidth,
+      Math.min(
+        runSummaryRailMetrics.maximumRailWidth,
+        Math.floor(
+          bounds.width
+          - horizontalPadding
+          - runSummaryRailMetrics.minimumMainWidth
+          - runSummaryRailMetrics.resizeHandleWidth,
+        ),
       ),
     );
-  }, [runSummaryRailMaximumWidth]);
+  }, [runSummaryRailMaximumWidth, runSummaryRailMetrics]);
 
   useEffect(() => {
     const layout = runSummaryLayoutRef.current;
-    if (!layout || (!showRunSummaryRail && !showPendingSetupRail)) {
+    if (!layout || !showRunSummaryRail) {
       return undefined;
     }
 
@@ -1009,7 +508,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     };
   }, [
     measureRunSummaryRailMaximumWidth,
-    showPendingSetupRail,
     showRunSummaryRail,
   ]);
 
@@ -1034,6 +532,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       setRunSummaryRailWidth(clampRunSummaryRailWidth(
         session.startWidth + session.startX - event.clientX,
         session.maximumWidth,
+        runSummaryRailMetrics.minimumRailWidth,
       ));
     };
     const finishPointerResize = (event: PointerEvent, cancelled: boolean) => {
@@ -1060,16 +559,17 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerCancel);
     };
-  }, []);
+  }, [runSummaryRailMetrics.minimumRailWidth]);
 
   const resetRunSummaryRailWidth = useCallback(() => {
     const maximumWidth = measureRunSummaryRailMaximumWidth();
     setRunSummaryRailMaximumWidth(maximumWidth);
     setRunSummaryRailWidth(clampRunSummaryRailWidth(
-      RUN_SUMMARY_RAIL_DEFAULT_WIDTH,
+      runSummaryRailMetrics.defaultRailWidth,
       maximumWidth,
+      runSummaryRailMetrics.minimumRailWidth,
     ));
-  }, [measureRunSummaryRailMaximumWidth]);
+  }, [measureRunSummaryRailMaximumWidth, runSummaryRailMetrics]);
 
   const finishRunSummaryRailResize = useCallback((
     event: React.PointerEvent<HTMLDivElement>,
@@ -1097,6 +597,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     const startWidth = clampRunSummaryRailWidth(
       displayedRunSummaryRailWidth,
       maximumWidth,
+      runSummaryRailMetrics.minimumRailWidth,
     );
     runSummaryRailResizeSessionRef.current = {
       pointerId: event.pointerId,
@@ -1118,6 +619,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   }, [
     displayedRunSummaryRailWidth,
     measureRunSummaryRailMaximumWidth,
+    runSummaryRailMetrics.minimumRailWidth,
   ]);
 
   const handleRunSummaryRailResizePointerMove = useCallback((
@@ -1132,8 +634,9 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     setRunSummaryRailWidth(clampRunSummaryRailWidth(
       session.startWidth + session.startX - event.clientX,
       session.maximumWidth,
+      runSummaryRailMetrics.minimumRailWidth,
     ));
-  }, [finishRunSummaryRailResize]);
+  }, [finishRunSummaryRailResize, runSummaryRailMetrics.minimumRailWidth]);
 
   const handleRunSummaryRailResizeKeyDown = useCallback((
     event: React.KeyboardEvent<HTMLDivElement>,
@@ -1143,113 +646,23 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     const maximumWidth = measureRunSummaryRailMaximumWidth();
     setRunSummaryRailMaximumWidth(maximumWidth);
     setRunSummaryRailWidth(current => {
-      const displayedCurrent = clampRunSummaryRailWidth(current, maximumWidth);
-      if (event.key === 'Home') return RUN_SUMMARY_RAIL_MIN_WIDTH;
+      const displayedCurrent = clampRunSummaryRailWidth(
+        current,
+        maximumWidth,
+        runSummaryRailMetrics.minimumRailWidth,
+      );
+      if (event.key === 'Home') return runSummaryRailMetrics.minimumRailWidth;
       if (event.key === 'End') return maximumWidth;
       const delta = event.key === 'ArrowLeft'
-        ? RUN_SUMMARY_RAIL_KEYBOARD_STEP
-        : -RUN_SUMMARY_RAIL_KEYBOARD_STEP;
-      return clampRunSummaryRailWidth(displayedCurrent + delta, maximumWidth);
+        ? runSummaryRailMetrics.keyboardStep
+        : -runSummaryRailMetrics.keyboardStep;
+      return clampRunSummaryRailWidth(
+        displayedCurrent + delta,
+        maximumWidth,
+        runSummaryRailMetrics.minimumRailWidth,
+      );
     });
-  }, [measureRunSummaryRailMaximumWidth]);
-
-  useEffect(() => {
-    selectedRunTabRef.current = selectedRunTab;
-  }, [selectedRunTab]);
-
-  const scrollCentralRunSectionIntoView = useCallback((
-    tab: SelectedRunTab,
-    behavior: ScrollBehavior = 'smooth',
-  ): boolean => {
-    const target = document.getElementById(runSectionId(tab));
-    const report = runReportContentRef.current;
-    if (!target || !report?.contains(target)) return false;
-    target.scrollIntoView?.({ behavior, block: 'start' });
-    return true;
-  }, []);
-
-  useEffect(() => {
-    if (!initialRunId) {
-      defaultRunTabAppliedRef.current = null;
-      return;
-    }
-    if (
-      !run?.runId
-      || requestedRunTab !== null
-      || defaultRunTabAppliedRef.current === run.runId
-    ) return;
-
-    const firstAvailableTab = selectedRunTabs[0]?.id;
-    if (!firstAvailableTab) return;
-    defaultRunTabAppliedRef.current = run.runId;
-    selectedRunTabRef.current = firstAvailableTab;
-    pendingRunTabScroll.current = firstAvailableTab;
-    setSelectedRunTab(firstAvailableTab);
-    scrollCentralRunSectionIntoView(firstAvailableTab, 'auto');
-
-    let releaseFrame: number | null = null;
-    const scrollFrame = window.requestAnimationFrame(() => {
-      scrollCentralRunSectionIntoView(firstAvailableTab, 'auto');
-      releaseFrame = window.requestAnimationFrame(() => {
-        if (pendingRunTabScroll.current === firstAvailableTab) {
-          pendingRunTabScroll.current = null;
-        }
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(scrollFrame);
-      if (releaseFrame !== null) window.cancelAnimationFrame(releaseFrame);
-    };
-  }, [
-    initialRunId,
-    requestedRunTab,
-    run?.runId,
-    scrollCentralRunSectionIntoView,
-    selectedRunTabs,
-  ]);
-
-  useEffect(() => {
-    if (initialRunId && requestedRunTab !== 'overview' && !run) return;
-    if (!selectedRunTabs.some((item) => item.id === selectedRunTab)) {
-      selectedRunTabRef.current = 'overview';
-      pendingRunTabScroll.current = null;
-      setSelectedRunTab('overview');
-    }
-  }, [
-    initialRunId,
-    requestedRunTab,
-    run,
-    selectedRunTab,
-    selectedRunTabs,
-  ]);
-
-  useEffect(() => {
-    if (!initialRunId) return undefined;
-    const syncHashNavigation = () => {
-      const nextSection = explicitRunSectionFromLocation(
-        window.location.search,
-      ) ?? selectedRunTabs[0]?.id ?? 'overview';
-      if (nextSection === 'score') {
-        pendingRunTabScroll.current = null;
-        window.requestAnimationFrame(() => {
-          document.getElementById(runSectionId('score'))?.scrollIntoView?.({
-            behavior: 'smooth',
-            block: 'start',
-          });
-        });
-        return;
-      }
-      const nextTab = nextSection;
-      selectedRunTabRef.current = nextTab;
-      pendingRunTabScroll.current = nextTab;
-      setSelectedRunTab(nextTab);
-      window.requestAnimationFrame(() => {
-        scrollCentralRunSectionIntoView(nextTab);
-      });
-    };
-    window.addEventListener('hashchange', syncHashNavigation);
-    return () => window.removeEventListener('hashchange', syncHashNavigation);
-  }, [initialRunId, scrollCentralRunSectionIntoView, selectedRunTabs]);
+  }, [measureRunSummaryRailMaximumWidth, runSummaryRailMetrics]);
 
   useEffect(() => {
     const loaded = statusQuery.data;
@@ -1266,25 +679,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     statusQuery.data,
   ]);
 
-  const syncRun = (response: PushEvaluationResponse) => {
-    queryClient.setQueryData(
-      pushQualityKeys.run(response.runId),
-      response,
-    );
-    void invalidatePushQualityMutation(queryClient, {
-      type: 'RUN_SNAPSHOT_APPLIED',
-      projectId: response.projectId,
-      runId: response.runId,
-    });
-    if (response.projectId === activeProjectId.current) {
-      setDraft(response);
-    }
-  };
-
   useEffect(() => {
     if (!draft || draft.evaluationStarted) return;
     if (mappedDraftRunId.current === draft.runId) return;
-    setMapping(draft.preflight.proposedColumnMapping ?? emptyMapping);
+    setMapping(draft.preflight.proposedColumnMapping ?? emptyPushColumnMapping);
     mappedDraftRunId.current = draft.runId;
   }, [draft]);
 
@@ -1343,103 +741,166 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     }
   }, [referenceSnapshotId, referenceSnapshots]);
 
-  const uploadMutation = useMutation({
-    mutationFn: (request: UploadRequest) => (
-      uploadPushEvaluationCsv(
-        request.projectId,
-        request.file,
-      )
-    ),
-    onSuccess: (response, request) => {
-      void invalidatePushQualityMutation(queryClient, {
-        type: 'HISTORY_CHANGED',
-        projectId: response.projectId,
-      });
-      if (
-        request.sequence !== uploadSequence.current
-        || response.projectId !== request.projectId
-      ) {
-        return;
-      }
-      setDraft({
-        ...response,
-        apiVersion: 'v1',
-      });
-      idempotencyKey.current = createIdempotencyKey();
+  const handleNewDraftCreated = (
+    response: PushEvaluationResponse,
+    metadata: {
+      auditName: string;
+      auditDescription: string;
+      auditMetadataRevision: number;
     },
-  });
+  ) => {
+    auditMetadataHydratedRunId.current = response.runId;
+    setSavedAuditMetadata({
+      runId: response.runId,
+      auditName: response.auditName,
+      auditDescription: response.auditDescription ?? '',
+    });
+    if (!metadata.auditName.trim()) setAuditName(response.auditName);
+    if (!metadata.auditDescription.trim()) {
+      setAuditDescription(response.auditDescription ?? '');
+    }
+  };
 
-  const startMutation = useMutation({
-    mutationFn: () => startPushEvaluation(
-      {
-        ...draft!,
-        apiVersion: 'v1',
-      },
-      {
-        columnMapping: completeColumnMapping(mapping),
-        evaluationProfileId: profileId,
-        campaignContext: campaignContext.trim() || null,
-        referenceSnapshotId: referenceSnapshotId || null,
-      },
-      idempotencyKey.current,
-    ),
-    onSuccess: syncRun,
-  });
+  const handleAuditMetadataSaved = (
+    response: PushEvaluationResponse,
+    revision: number,
+  ) => {
+    setSavedAuditMetadata({
+      runId: response.runId,
+      auditName: response.auditName,
+      auditDescription: response.auditDescription ?? '',
+    });
+    if (auditMetadataRevision.current === revision) {
+      setAuditName(response.auditName);
+      setAuditDescription(response.auditDescription ?? '');
+    }
+  };
 
-  const cancelMutation = useMutation({
-    mutationFn: (runId: string) => cancelPushEvaluation(runId),
-    onSuccess: syncRun,
+  const commands = usePushQualityRunCommands({
+    draft,
+    run,
+    projectId,
+    auditName,
+    auditDescription,
+    auditMetadataRevision: auditMetadataRevision.current,
+    auditMetadataDirty,
+    auditMetadataBaselineReady: metadataBaselineReady,
+    onNewDraftCreated: handleNewDraftCreated,
+    onAuditMetadataSaved: handleAuditMetadataSaved,
+    activeProjectId,
+    file,
+    setFile,
+    setDraft,
+    setMapping,
+    mappedDraftRunId,
+    mapping,
+    profileId,
+    setProfileId,
+    campaignContext,
+    referenceSnapshotId,
+    profiles,
+    initialRunId,
+    fileInput,
+    setProjectId,
+    setStoredProjectId,
+    navigate,
+    replace,
+    rescoreAvailable,
+    effectiveRescoreProfile,
+    rescoreProfileIsReplacement,
   });
+  const {
+    uploadMutation,
+    metadataMutation,
+    startMutation,
+    cancelMutation,
+    pauseMutation,
+    resumeMutation,
+    retryMutation,
+    rescoreMutation,
+    runCommandPendingLabel,
+    runCommandError,
+    chooseAndUploadFile,
+    changeProfile,
+    changeProject,
+    reset,
+    startFullAuditAgain,
+    cancelCurrentRun,
+  } = commands;
 
-  const pauseMutation = useMutation({
-    mutationFn: (runId: string) => pausePushEvaluation(runId),
-    onSuccess: syncRun,
-  });
-
-  const resumeMutation = useMutation({
-    mutationFn: (runId: string) => resumePushEvaluation(runId),
-    onSuccess: syncRun,
-  });
-
-  const retryMutation = useMutation({
-    mutationFn: async (source: PushEvaluationResponse) => {
-      const operation = await retryOperation.prepare(
-        { reasonCode: 'USER_TECHNICAL_RETRY' },
-        {
-          runStatus: source.status,
-          jobStatus: source.job?.status ?? null,
-          checkpointRowNumber: source.job?.checkpointRowNumber ?? null,
-          attemptCount: source.job?.attemptCount ?? null,
-          nextAttemptAt: source.job?.nextAttemptAt ?? null,
-          failureCode: source.job?.failureCode ?? source.failureCode,
-        },
-      );
-      return retryPushEvaluation(source.runId, operation.idempotencyKey);
-    },
-    onSuccess: async (_, source) => {
-      retryOperation.acknowledge();
-      const refreshed = await getPushEvaluationStatus(source.runId);
-      syncRun(refreshed);
-    },
-  });
-
-  const rescoreMutation = useMutation({
-    mutationFn: ({
-      runId,
-      idempotencyKey: commandKey,
-    }: {
-      runId: string;
-      idempotencyKey: string;
-    }) => rescorePushEvaluation(runId, commandKey),
-    onSuccess: (response) => {
-      syncRun(response);
-      navigate(`/ai-agent-testing/push-quality/${response.runId}`);
-    },
-  });
+  const saveAuditMetadata = useCallback(() => {
+    if (!metadataTarget || !auditNameValid || !auditDescriptionValid) return;
+    metadataMutation.mutate({
+      draft: metadataTarget,
+      auditName: normalizedAuditName,
+      auditDescription: normalizedAuditDescription || null,
+      auditMetadataRevision: auditMetadataRevision.current,
+    });
+  }, [
+    auditDescriptionValid,
+    auditNameValid,
+    metadataMutation,
+    metadataTarget,
+    normalizedAuditDescription,
+    normalizedAuditName,
+  ]);
 
   useEffect(() => {
-    rescoreIdempotencyKey.current = createIdempotencyKey();
-  }, [draft?.runId]);
+    if (
+      !metadataTarget
+      || metadataTarget.evaluationStarted
+      || isProvisionalAudit
+      || !metadataBaselineReady
+      || !auditMetadataDirty
+      || !auditNameValid
+      || !auditDescriptionValid
+      || uploadMutation.isPending
+      || metadataMutation.isPending
+      || metadataMutation.isError
+    ) {
+      return undefined;
+    }
+    const timer = window.setTimeout(saveAuditMetadata, 500);
+    return () => window.clearTimeout(timer);
+  }, [
+    auditDescriptionValid,
+    auditMetadataDirty,
+    auditNameValid,
+    isProvisionalAudit,
+    metadataBaselineReady,
+    metadataMutation.isError,
+    metadataMutation.isPending,
+    saveAuditMetadata,
+    uploadMutation.isPending,
+  ]);
+
+  const isReplacingCurrentRun = Boolean(
+    initialRunId
+    && !isProvisionalAudit
+    && run
+    && !run.evaluationStarted
+    && file
+    && uploadMutation.isPending,
+  );
+  const metadataReadyForFileChange = isProvisionalAudit || Boolean(
+    metadataTarget
+    && metadataBaselineReady
+    && !auditMetadataDirty
+    && auditNameValid
+    && auditDescriptionValid
+    && !metadataMutation.isPending
+    && !metadataMutation.isError,
+  );
+  const fileUploadEnabled = Boolean(
+    projectId
+    && !requestedAllProjects
+    && !projectsQuery.isLoading
+    && !uploadMutation.isPending
+    && metadataReadyForFileChange
+    && (isProvisionalAudit
+      ? provisionalAuditProjectReady
+      : draft && !draft.evaluationStarted && draft.projectId === projectId),
+  );
 
   const headers = draft?.preflight.headers ?? [];
   const previewRows = useMemo<Array<Record<string, string>>>(() => (
@@ -1523,24 +984,26 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     && (draft.startAllowed || correctedMappingCanStart)
     && schemaReady
     && profileId
+    && auditNameValid
+    && auditDescriptionValid
+    && metadataBaselineReady
+    && !auditMetadataDirty
+    && !metadataMutation.isPending
+    && !metadataMutation.isError
+    && !file
+    && !uploadMutation.isPending
     && !startMutation.isPending,
   );
 
-  const chooseFile = (next: File | null): number => {
-    const nextSequence = uploadSequence.current + 1;
-    uploadSequence.current = nextSequence;
-    setFile(next);
-    setDraft(null);
-    setMapping(emptyMapping);
-    mappedDraftRunId.current = null;
-    uploadMutation.reset();
-    startMutation.reset();
-    cancelMutation.reset();
-    pauseMutation.reset();
-    resumeMutation.reset();
-    retryMutation.reset();
-    rescoreMutation.reset();
-    return nextSequence;
+  const beginNewAudit = () => {
+    if (!projectId || requestedAllProjects) return;
+    const runId = createProvisionalPushQualityAuditId();
+    if (!runId || !storeProvisionalPushQualityAuditRoute({ runId, projectId })) {
+      setNewAuditRouteError(true);
+      return;
+    }
+    setNewAuditRouteError(false);
+    navigate(buildPushQualityRunUrl(runId, projectId));
   };
 
   const updateMapping = (
@@ -1551,279 +1014,11 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     [field]: value || null,
   }));
 
-  const chooseAndUploadFile = (next: File | null) => {
-    const sequence = chooseFile(next);
-    if (
-      next
-      && projectId
-      && isSupportedUploadFile(next)
-      && next.size <= 10 * 1024 * 1024
-    ) {
-      uploadMutation.mutate({
-        file: next,
-        projectId,
-        sequence,
-        apiVersion: 'v1',
-      });
-    }
-  };
-
-  const changeProfile = (nextProfileId: string) => {
-    const nextProfile = profiles.find(
-      profile => profile.id === nextProfileId,
-    );
-    setProfileId(nextProfileId);
-    if (
-      file
-      && projectId
-      && nextProfile
-    ) {
-      const sequence = chooseFile(file);
-      uploadMutation.mutate({
-        file,
-        projectId,
-        sequence,
-        apiVersion: 'v1',
-      });
-    }
-  };
-
-  const changeProject = (nextProjectId: string) => {
-    activeProjectId.current = nextProjectId;
-    setProjectId(nextProjectId);
-    if (nextProjectId) setStoredProjectId(nextProjectId);
-    setProfileId('');
-    chooseFile(null);
-  };
-
-  const reset = () => {
-    chooseFile(null);
-    idempotencyKey.current = createIdempotencyKey();
-    if (fileInput.current) fileInput.current.value = '';
-    if (initialRunId) navigate('/ai-agent-testing/push-quality/audits');
-  };
-
-  const selectRunTab = useCallback((
-    nextTab: SelectedRunTab,
-    navigationTarget?: string,
-  ) => {
-    selectedRunTabRef.current = nextTab;
-    pendingRunTabScroll.current = nextTab;
-    setSelectedRunTab(nextTab);
-    if (!initialRunId) return;
-
-    const parameters = new URLSearchParams(window.location.search);
-    parameters.delete('view');
-    const query = parameters.toString();
-    navigate(navigationTarget ?? `/ai-agent-testing/push-quality/${encodeURIComponent(
-      initialRunId,
-    )}${query ? `?${query}` : ''}#${runSectionId(nextTab)}`);
-    window.requestAnimationFrame(() => {
-      scrollCentralRunSectionIntoView(nextTab);
-    });
-  }, [initialRunId, navigate, scrollCentralRunSectionIntoView]);
-
-  useEffect(() => {
-    if (!initialRunId || !run?.runId || !window.location.hash) return;
-    const targetSection = explicitRunSectionFromLocation(
-      window.location.search,
-    );
-    if (!targetSection) return;
-    const target = document.getElementById(runSectionId(targetSection));
-    if (!target) return;
-    if (targetSection === 'score') {
-      const frame = window.requestAnimationFrame(() => {
-        target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-      });
-      return () => window.cancelAnimationFrame(frame);
-    }
-    const targetTab = targetSection;
-    selectedRunTabRef.current = targetTab;
-    pendingRunTabScroll.current = targetTab;
-    setSelectedRunTab(targetTab);
-    const frame = window.requestAnimationFrame(() => {
-      scrollCentralRunSectionIntoView(targetTab);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [initialRunId, run?.runId, scrollCentralRunSectionIntoView]);
-
-  useEffect(() => {
-    if (!initialRunId || !run?.runId) return undefined;
-
-    const reportContent = runReportContentRef.current;
-    if (!reportContent) return undefined;
-
-    let scrollRoot: HTMLElement | null = reportContent.parentElement;
-    while (scrollRoot) {
-      const overflowY = window.getComputedStyle(scrollRoot).overflowY;
-      if (/(auto|scroll|overlay)/.test(overflowY)) break;
-      scrollRoot = scrollRoot.parentElement;
-    }
-
-    const updateActiveSection = () => {
-      const renderedSections = selectedRunTabs.flatMap((item) => {
-        const element = document.getElementById(item.panelId);
-        return element && reportContent.contains(element)
-          ? [{ rect: element.getBoundingClientRect(), tab: item.id }]
-          : [];
-      });
-      if (!renderedSections.some(({ rect }) => rect.height > 0)) return;
-
-      const scrollingElement = document.scrollingElement;
-      const scrollTop = scrollRoot?.scrollTop ?? scrollingElement?.scrollTop ?? 0;
-      const scrollHeight = scrollRoot?.scrollHeight
-        ?? scrollingElement?.scrollHeight
-        ?? 0;
-      const clientHeight = scrollRoot?.clientHeight
-        ?? scrollingElement?.clientHeight
-        ?? window.innerHeight;
-      const atScrollStart = scrollTop <= 2;
-      const atScrollEnd = scrollHeight > clientHeight
-        && scrollTop >= scrollHeight - clientHeight - 2;
-      const activationLine = (scrollRoot?.getBoundingClientRect().top ?? 0) + 48;
-      let nextTab = renderedSections[0].tab;
-
-      if (atScrollStart) {
-        nextTab = renderedSections[0].tab;
-      } else if (atScrollEnd) {
-        nextTab = renderedSections[renderedSections.length - 1].tab;
-      } else {
-        renderedSections.forEach(({ rect, tab }) => {
-          if (rect.top <= activationLine) nextTab = tab;
-        });
-      }
-
-      const pendingTab = pendingRunTabScroll.current;
-      if (pendingTab) {
-        if (nextTab !== pendingTab) return;
-        pendingRunTabScroll.current = null;
-      }
-      if (selectedRunTabRef.current === nextTab) return;
-
-      selectedRunTabRef.current = nextTab;
-      setSelectedRunTab(nextTab);
-      const nextHash = `#${runSectionId(nextTab)}`;
-      if (window.location.hash !== nextHash) {
-        window.history.replaceState(
-          window.history.state,
-          '',
-          `${window.location.pathname}${window.location.search}${nextHash}`,
-        );
-      }
-    };
-
-    let frame: number | null = null;
-    const scheduleUpdate = () => {
-      if (frame !== null) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = null;
-        updateActiveSection();
-      });
-    };
-
-    const releasePendingTabScroll = () => {
-      if (!pendingRunTabScroll.current) return;
-      pendingRunTabScroll.current = null;
-      scheduleUpdate();
-    };
-
-    const scrollTarget: HTMLElement | Window = scrollRoot ?? window;
-    scrollTarget.addEventListener('scroll', scheduleUpdate, { passive: true });
-    scrollTarget.addEventListener('scrollend', releasePendingTabScroll, {
-      passive: true,
-    });
-    scrollTarget.addEventListener('wheel', releasePendingTabScroll, {
-      passive: true,
-    });
-    scrollTarget.addEventListener('touchstart', releasePendingTabScroll, {
-      passive: true,
-    });
-    window.addEventListener('resize', scheduleUpdate);
-    const reportObserver = new MutationObserver(scheduleUpdate);
-    reportObserver.observe(reportContent, { childList: true, subtree: true });
-    scheduleUpdate();
-    return () => {
-      scrollTarget.removeEventListener('scroll', scheduleUpdate);
-      scrollTarget.removeEventListener('scrollend', releasePendingTabScroll);
-      scrollTarget.removeEventListener('wheel', releasePendingTabScroll);
-      scrollTarget.removeEventListener('touchstart', releasePendingTabScroll);
-      window.removeEventListener('resize', scheduleUpdate);
-      reportObserver.disconnect();
-      if (frame !== null) window.cancelAnimationFrame(frame);
-    };
-  }, [initialRunId, run?.runId, selectedRunTabs]);
-
   const agentOpsUrl = run?.evaluationStarted
     ? `/agentops/metrics-hub?source=push-quality&projectId=${
       encodeURIComponent(run.projectId)
     }&pushRunId=${encodeURIComponent(run.runId)}`
     : null;
-  const rescoreAvailable = Boolean(
-    initialRunId && run?.allowedActions.includes('RESCORE'),
-  );
-  const startFullAuditAgain = useCallback(async () => {
-    if (!run || !rescoreAvailable) return;
-    if (await confirmAction({
-      title: 'Повторить весь аудит?',
-      message: 'Будет создан новый неизменяемый запуск для повторной проверки всего файла '
-        + 'со снимком конфигурации исходного аудита. Исходный запуск и его диагностика '
-        + 'не изменятся. Чтобы применить текущий конфигурируемый план, загрузите файл как новый аудит.',
-      confirmLabel: 'Повторить аудит',
-      tone: 'warning',
-    })) {
-      rescoreMutation.mutate({
-        runId: run.runId,
-        idempotencyKey: rescoreIdempotencyKey.current,
-      });
-    }
-  }, [rescoreAvailable, rescoreMutation, run]);
-
-  const cancelCurrentRun = useCallback(async () => {
-    if (!run) return;
-    if (await confirmAction({
-      title: 'Отменить аудит?',
-      message: 'Уже сохранённые диагностические данные останутся доступны.',
-      confirmLabel: 'Отменить аудит',
-      tone: 'warning',
-    })) {
-      cancelMutation.mutate(run.runId);
-    }
-  }, [cancelMutation, run]);
-
-  const runCommandPending = startMutation.isPending
-    || resumeMutation.isPending
-    || retryMutation.isPending
-    || rescoreMutation.isPending
-    || cancelMutation.isPending;
-  const runCommandPendingLabel = startMutation.isPending
-    || resumeMutation.isPending
-    ? 'Запускаем проверки аудита…'
-    : retryMutation.isPending || rescoreMutation.isPending
-      ? 'Перезапускаем проверки аудита…'
-      : cancelMutation.isPending
-        ? 'Останавливаем проверки аудита…'
-        : '';
-  const runCommandError = cancelMutation.isError
-    ? {
-        error: cancelMutation.error,
-        fallback: 'Не удалось остановить проверки аудита.',
-      }
-    : resumeMutation.isError
-      ? {
-          error: resumeMutation.error,
-          fallback: 'Не удалось запустить проверки аудита.',
-        }
-      : retryMutation.isError
-        ? {
-            error: retryMutation.error,
-            fallback: 'Не удалось перезапустить этап проверок.',
-          }
-        : rescoreMutation.isError
-          ? {
-              error: rescoreMutation.error,
-              fallback: 'Не удалось запустить повторный аудит.',
-            }
-          : null;
   const hasRunNavigationActions = Boolean(run && (
     run.allowedActions.includes('RETRY')
     || run.allowedActions.includes('PAUSE')
@@ -1838,18 +1033,127 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       ? `?projectId=${encodeURIComponent(run.projectId)}`
       : ''}`
     : null;
+  const startAuditAction = run && !run.evaluationStarted ? (
+    <PushButton
+      appearance="primary"
+      icon={startMutation.isPending
+        ? <PushSpinner size="tiny" />
+        : <Play />}
+      disabled={!canStart}
+      onClick={() => startMutation.mutate()}
+    >
+      Запустить аудит
+    </PushButton>
+  ) : isProvisionalAudit ? (
+    <PushButton appearance="primary" icon={<Play />} disabled>
+      Запустить аудит
+    </PushButton>
+  ) : null;
+  const fileSelectionControl = (
+    <>
+      <input
+        ref={fileInput}
+        type="file"
+        aria-label="CSV- или XLSX-файл с push и пользовательскими инсайтами"
+        accept={`.csv,.xlsx,text/csv,${XLSX_MEDIA_TYPE}`}
+        disabled={!fileUploadEnabled}
+        hidden
+        onChange={event => chooseAndUploadFile(
+          event.target.files?.[0] ?? null,
+        )}
+      />
+      <ThemeButton
+        variant="primary"
+        icon={<FileUp />}
+        loading={uploadMutation.isPending}
+        disabled={!fileUploadEnabled}
+        title={!projectId || (isProvisionalAudit && !provisionalAuditProjectReady)
+          ? 'Аудит привязан к выбранному проекту'
+          : !metadataReadyForFileChange
+            ? 'Сначала сохраните название и описание аудита'
+            : undefined}
+        onClick={() => {
+          if (fileInput.current) {
+            fileInput.current.value = '';
+            fileInput.current.click();
+          }
+        }}
+      >
+        Выбрать CSV или XLSX
+      </ThemeButton>
+      <span className={styles.visuallyHidden} role="status" aria-live="polite">
+        {uploadMutation.isPending ? 'Загружаем и проверяем файл' : ''}
+      </span>
+    </>
+  );
+  const fileSelectionFeedback = (
+    <>
+      {isProvisionalAudit
+        && !provisionalAuditProjectReady
+        && provisionalAuditRoute && (
+          <div className={styles.newAuditProjectRecovery} role="alert">
+            <PushFeedbackBanner intent="warning">
+              <PushFeedbackBody>
+                Подготовка привязана к проекту{' '}
+                {projectsQuery.data?.find(candidate => (
+                  candidate.id === provisionalAuditRoute.projectId
+                ))?.name ?? 'из которого был создан аудит'}.
+                Выберите этот проект, чтобы продолжить загрузку.
+              </PushFeedbackBody>
+            </PushFeedbackBanner>
+            <PushButton
+              appearance="secondary"
+              onClick={() => navigate(
+                `/ai-agent-testing/push-quality/audits?projectId=${
+                  encodeURIComponent(provisionalAuditRoute.projectId)
+                }`,
+              )}
+            >
+              К списку аудитов этого проекта
+            </PushButton>
+          </div>
+        )}
+      {file && !isSupportedUploadFile(file) && (
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>Нужен файл с расширением .csv или .xlsx.</PushFeedbackBody>
+        </PushFeedbackBanner>
+      )}
+      {file && file.size > 10 * 1024 * 1024 && (
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>Файл превышает лимит 10 МиБ.</PushFeedbackBody>
+        </PushFeedbackBanner>
+      )}
+      {uploadMutation.isError && (
+        <PushFeedbackBanner intent="error">
+          <PushFeedbackBody>{errorText(uploadMutation.error)}</PushFeedbackBody>
+        </PushFeedbackBanner>
+      )}
+    </>
+  );
+  const fileSelectionAction = initialRunId && !isProvisionalAudit
+    && run && !run.evaluationStarted && file && !uploadMutation.isPending
+    ? (
+      <PushButton
+        appearance="secondary"
+        onClick={() => chooseAndUploadFile(null)}
+      >
+        Отменить замену файла
+      </PushButton>
+    ) : null;
 
   return (
     <PushQualitySectionShell
       activeSection="audits"
+      hideSectionNavigation={Boolean(initialRunId)}
       title="Аудит push-контента"
       projectId={projectId}
       breadcrumbFileName={
-        run?.sourceFilename
-        ?? file?.name
+        file?.name
+        ?? run?.sourceFilename
         ?? (run?.sourceSha256
           ? `CSV · ${run.sourceSha256.slice(0, 12)}`
           : null)
+        ?? (isProvisionalAudit ? 'Новый аудит' : null)
       }
       onProjectChange={(nextProjectId) => {
         changeProject(nextProjectId);
@@ -1866,6 +1170,31 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
         || Boolean(initialRunId)
       ) ? (
         <>
+          {rescoreAvailable && (
+            <label className={styles.runRescoreNavigationField}>
+              <span>Профиль оценки</span>
+              <select
+                aria-label="Профиль оценки для пересчёта"
+                value={selectedRescoreProfileKey}
+                onChange={event => setSelectedRescoreProfileKey(event.target.value)}
+                disabled={rescoreProfilesQuery.isLoading || rescoreMutation.isPending}
+              >
+                <option value="">
+                  {rescoreProfilesQuery.isLoading
+                    ? 'Загрузка профилей…'
+                    : 'Выберите профиль'}
+                </option>
+                {rescoreProfiles.map(profile => (
+                  <option
+                    key={rescoreProfileKey(profile.id, profile.version)}
+                    value={rescoreProfileKey(profile.id, profile.version)}
+                  >
+                    {profile.name} · версия {profile.version}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {triageHref && (
             <PushButton
               as="a"
@@ -1878,6 +1207,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           {run?.allowedActions.includes('RETRY') && (
             <PushButton
               appearance="secondary"
+              title="Продолжить с сохранённой позиции. Готовые строки сохраняются; оставшиеся проверки могут обращаться к модели."
               icon={retryMutation.isPending
                 ? <PushSpinner size="tiny" />
                 : <RefreshCw />}
@@ -1888,78 +1218,47 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 || resumeMutation.isPending}
               onClick={() => retryMutation.mutate(run)}
             >
-              Повторить этап
+                {run.status === 'FAILED' ? 'Продолжить аудит' : 'Повторить этап'}
             </PushButton>
           )}
           {rescoreAvailable ? (
             <PushButton
               appearance="secondary"
-              aria-label="Повторить весь аудит"
+              aria-label={rescoreProfileIsReplacement
+                ? 'Пересчитать аудит с новым профилем'
+                : 'Повторить весь аудит'}
               icon={rescoreMutation.isPending
                 ? <PushSpinner size="tiny" />
                 : <RefreshCw />}
               disabled={rescoreMutation.isPending
+                || !effectiveRescoreProfile
                 || retryMutation.isPending
                 || cancelMutation.isPending
                 || pauseMutation.isPending
                 || resumeMutation.isPending}
               onClick={() => { void startFullAuditAgain(); }}
             >
-              Повторить аудит
+              {rescoreProfileIsReplacement
+                ? 'Пересчитать аудит'
+                : 'Повторить аудит'}
             </PushButton>
           ) : !run && !initialRunId ? (
-            <div
-              className={styles.uploadAction}
-              aria-labelledby="upload-title"
-              aria-busy={uploadMutation.isPending}
-            >
-              <h2 id="upload-title" className={styles.visuallyHidden}>
-                Загрузите CSV или XLSX с push и пользовательскими инсайтами
-              </h2>
-              <input
-                ref={fileInput}
-                type="file"
-                aria-label="CSV- или XLSX-файл с push и пользовательскими инсайтами"
-                accept={`.csv,.xlsx,text/csv,${XLSX_MEDIA_TYPE}`}
-                disabled={
-                  !projectId
-                  || projectsQuery.isLoading
-                  || uploadMutation.isPending
-                }
-                hidden
-                onChange={(event) => chooseAndUploadFile(
-                  event.target.files?.[0] ?? null,
-                )}
-              />
+            <div className={styles.uploadAction}>
               <ThemeButton
                 variant="primary"
-                icon={<FileUp />}
-                loading={uploadMutation.isPending}
+                icon={<Plus />}
                 disabled={
                   !projectId
+                  || requestedAllProjects
                   || projectsQuery.isLoading
                 }
-                title={!projectId
-                  ? 'Выберите проект в списке слева'
+                title={!projectId || requestedAllProjects
+                  ? 'Выберите отдельный проект в списке слева'
                   : undefined}
-                onClick={() => {
-                  if (fileInput.current) {
-                    fileInput.current.value = '';
-                    fileInput.current.click();
-                  }
-                }}
+                onClick={beginNewAudit}
               >
-                Загрузить файл
+                Новый аудит
               </ThemeButton>
-              <span
-                className={styles.visuallyHidden}
-                role="status"
-                aria-live="polite"
-              >
-                {uploadMutation.isPending
-                  ? 'Загружаем и проверяем файл'
-                  : ''}
-              </span>
             </div>
           ) : null}
           {run?.allowedActions.includes('CANCEL') && (
@@ -2018,19 +1317,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           selectRunTab(id as SelectedRunTab);
         },
       } : undefined}
-      actions={initialRunId && run && !run.evaluationStarted ? (
-        <PushButton
-          appearance="primary"
-          icon={startMutation.isPending
-            ? <PushSpinner size="tiny" />
-            : <Play />}
-          disabled={!canStart}
-          onClick={() => startMutation.mutate()}
-        >
-          Запустить аудит
-        </PushButton>
-      ) : !initialRunId && (agentOpsUrl || run) ? (
+      actions={initialRunId ? startAuditAction ?? undefined
+        : (agentOpsUrl || run) ? (
         <div className={styles.inlineActions}>
+          {startAuditAction}
           {agentOpsUrl && (
             <PushButton
               as="a"
@@ -2058,7 +1348,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
         className={styles.page}
         data-push-quality-page
         data-run-summary={showRunSummaryRail ? 'true' : undefined}
-        data-pending-setup={showPendingSetupRail ? 'true' : undefined}
         data-history-view={!run && !initialRunId ? 'true' : undefined}
       >
         <div className={styles.content}>
@@ -2066,7 +1355,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           ref={runSummaryLayoutRef}
           id={initialRunId ? 'push-quality-run-panel' : undefined}
           className={cspClassName(
-            showRunSummaryRail || showPendingSetupRail ? {
+            showRunSummaryRail ? {
               '--push-run-summary-rail-width': `${displayedRunSummaryRailWidth}px`,
             } : undefined,
             styles.body,
@@ -2074,18 +1363,78 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           data-run-detail={initialRunId ? 'true' : undefined}
           data-run-tab={initialRunId ? selectedRunTab : undefined}
           data-run-summary={showRunSummaryRail ? 'true' : undefined}
-          data-pending-setup={showPendingSetupRail ? 'true' : undefined}
           data-history-view={!run && !initialRunId ? 'true' : undefined}
           role="region"
-          aria-label={initialRunId
-            ? 'Единый отчёт по выбранному файлу'
-            : 'Рабочая область аудита push-контента'}
+          aria-label={isProvisionalAudit
+            ? 'Подготовка нового аудита'
+            : initialRunId
+              ? 'Единый отчёт по выбранному файлу'
+              : 'Рабочая область аудита push-контента'}
         >
-          <div
-            ref={runReportContentRef}
-            data-run-report-content="true"
-            className={styles.runReportContent}
+          <PushQualityRunReport
+            run={isReplacingCurrentRun ? null : run}
+            setupPanel={(isProvisionalAudit || isReplacingCurrentRun
+              || (initialRunId && draft && !draft.evaluationStarted)) ? (
+              <PushQualityRunMappingFields
+                mapping={isReplacingCurrentRun ? emptyPushColumnMapping : mapping}
+                headers={isReplacingCurrentRun ? [] : headers}
+                disabled={!draft || isReplacingCurrentRun}
+                insightMappingIncomplete={isReplacingCurrentRun
+                  ? false : insightMappingIncomplete}
+                campaignContext={campaignContext}
+                onCampaignContextChange={setCampaignContext}
+                onMappingChange={updateMapping}
+              />
+            ) : null}
+            draftSchemaReady={schemaReady}
+            initialRunId={isProvisionalAudit || isReplacingCurrentRun
+              ? undefined : initialRunId}
+            provisional={isProvisionalAudit || isReplacingCurrentRun}
+            progress={visibleProgress}
+            reportContentRef={reportContentRef}
+            sourceRowFilters={sourceRowFilters}
+            checksFilters={checksFilters}
+            resultsFilters={resultsFilters}
+            sourceFilterErrors={sourceFilterErrors}
+            checksFilterErrors={checksFilterErrors}
+            resultsFilterErrors={resultsFilterErrors}
+            summaryChartsTarget={summaryChartsTarget}
+            rescoreAvailable={rescoreAvailable}
+            rescoreProfiles={rescoreProfiles}
+            rescoreProfilesLoading={rescoreProfilesQuery.isLoading}
+            rescoreProfilesError={rescoreProfilesQuery.isError}
+            selectedRescoreProfileKey={selectedRescoreProfileKey}
+            onRescoreProfileChange={setSelectedRescoreProfileKey}
+            onRescore={() => { void startFullAuditAgain(); }}
+            rescorePending={rescoreMutation.isPending}
+            summaryRailResizeHandle={showRunSummaryRail ? (
+              <div
+                className={styles.runSummaryRailResizeHandle}
+                role="separator"
+                aria-label="Изменить ширину сводки аудита"
+                aria-orientation="vertical"
+                aria-valuemin={runSummaryRailMetrics.minimumRailWidth}
+                aria-valuemax={runSummaryRailMaximumWidth}
+                aria-valuenow={displayedRunSummaryRailWidth}
+                aria-valuetext={`${displayedRunSummaryRailWidth} пикселей`}
+                tabIndex={0}
+                title="Перетащите для изменения ширины. Стрелки — изменить, Home — минимальная ширина, End — максимальная, двойной клик — сбросить"
+                onPointerDown={handleRunSummaryRailResizePointerDown}
+                onPointerMove={handleRunSummaryRailResizePointerMove}
+                onPointerUp={event => finishRunSummaryRailResize(event, false)}
+                onPointerCancel={event => finishRunSummaryRailResize(event, true)}
+                onKeyDown={handleRunSummaryRailResizeKeyDown}
+                onDoubleClick={resetRunSummaryRailWidth}
+              />
+            ) : null}
+            onSourceRowsFiltersChange={updateSourceRowFilters}
+            onChecksFiltersChange={updateChecksFilters}
+            onResultsFiltersChange={updateResultsFilters}
+            onSelectRunTab={selectRunTab}
+            onSelectBlockingEvaluator={selectBlockingEvaluator}
+            onSummaryChartsTargetChange={setSummaryChartsTarget}
           >
+
           <span
             className={styles.visuallyHidden}
             role="status"
@@ -2100,7 +1449,8 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               </PushFeedbackBody>
             </PushFeedbackBanner>
           )}
-          {initialRunId && statusQuery.isLoading && (
+          {initialRunId && !isProvisionalAudit && !isReplacingCurrentRun
+            && statusQuery.isLoading && (
             <section
               id={runSectionId('overview')}
               className={styles.card}
@@ -2109,7 +1459,8 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               <PushSpinner label="Загружаем запуск проверки…" />
             </section>
           )}
-          {initialRunId && statusQuery.isError && (
+          {initialRunId && !isProvisionalAudit && !isReplacingCurrentRun
+            && statusQuery.isError && (
             <section
               id={runSectionId('overview')}
               className={styles.card}
@@ -2151,41 +1502,21 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               </div>
             </section>
           )}
-          {!run && !initialRunId && (
-            (
-              file && !isSupportedUploadFile(file)
-            )
-            || (
-              file && file.size > 10 * 1024 * 1024
-            )
-            || projectsQuery.isError
-            || uploadMutation.isError
-          ) && (
+          {!run && (!initialRunId || isProvisionalAudit)
+            && (projectsQuery.isError || newAuditRouteError) && (
             <section
               className={styles.uploadFeedback}
               aria-live="polite"
             >
-              {file && !isSupportedUploadFile(file) && (
-                <PushFeedbackBanner intent="error">
-                  <PushFeedbackBody>
-                    Нужен файл с расширением .csv или .xlsx.
-                  </PushFeedbackBody>
-                </PushFeedbackBanner>
-              )}
-              {file && file.size > 10 * 1024 * 1024 && (
-                <PushFeedbackBanner intent="error">
-                  <PushFeedbackBody>Файл превышает лимит 10 МиБ.</PushFeedbackBody>
-                </PushFeedbackBanner>
-              )}
               {projectsQuery.isError && (
                 <PushFeedbackBanner intent="error">
                   <PushFeedbackBody>Не удалось загрузить доступные проекты.</PushFeedbackBody>
                 </PushFeedbackBanner>
               )}
-              {uploadMutation.isError && (
+              {newAuditRouteError && (
                 <PushFeedbackBanner intent="error">
                   <PushFeedbackBody>
-                    {errorText(uploadMutation.error)}
+                    Не удалось подготовить новый аудит. Повторите попытку.
                   </PushFeedbackBody>
                 </PushFeedbackBanner>
               )}
@@ -2216,491 +1547,84 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             />
           )}
 
-          {draft
-            && !draft.evaluationStarted
-            && (!initialRunId || selectedRunTab === 'overview') && (
-            <div
-              className={styles.pendingAuditLayout}
-              data-pending-audit-layout="split"
-            >
-              <div
-                className={styles.pendingAuditMain}
-                data-pending-audit-main="true"
-              >
-              <PushFeedbackBanner
-                id={initialRunId ? runSectionId('overview') : undefined}
-                intent="info"
-              >
-                <PushFeedbackBody>
-                  <strong>Файл загружен — оценка ещё не запущена.</strong>
-                  {' '}Проверьте предварительные результаты и нажмите
-                  «Запустить аудит».
-                </PushFeedbackBody>
-              </PushFeedbackBanner>
 
-              <section className={styles.summaryGrid}>
-                <article className={styles.metricCard}>
-                  <span>Строк</span>
-                  <strong>{draft.preflight.totalRows.toLocaleString('ru-RU')}</strong>
-                </article>
-                <article className={styles.metricCard}>
-                  <span>Кодировка</span>
-                  <strong>{draft.preflight.encoding}</strong>
-                </article>
-                <article className={styles.metricCard}>
-                  <span>Разделитель</span>
-                  <strong>{draft.preflight.delimiter === ',' ? 'Запятая' : draft.preflight.delimiter}</strong>
-                </article>
-                <article className={styles.metricCard}>
-                  <span>SHA-256</span>
-                  <code title={draft.sourceSha256}>
-                    {draft.sourceSha256.slice(0, 12)}…
-                  </code>
-                </article>
-              </section>
-
-              {unresolvedPreflightErrors.length > 0 && (
-                <PushFeedbackBanner intent="error">
-                  <PushFeedbackBody>
-                    {unresolvedPreflightErrors.map((error) => (
-                      pushPreflightErrorLabel(
-                        error.code,
-                        error.field,
-                        error.message,
-                      )
-                    )).join(' · ')}
-                  </PushFeedbackBody>
-                </PushFeedbackBanner>
-              )}
-
-              <PushDraftRowsPreviewTable
-                runId={draft.runId}
-                headers={headers}
-                mapping={mapping}
-                rows={previewRows}
-                isFetching={draftPreviewQuery.isFetching}
-                isError={draftPreviewQuery.isError}
-                onRefresh={() => void draftPreviewQuery.refetch()}
-              />
-              </div>
-
-              <div
-                className={styles.runSummaryRailResizeHandle}
-                role="separator"
-                aria-label="Изменить ширину панели настройки аудита"
-                aria-orientation="vertical"
-                aria-valuemin={RUN_SUMMARY_RAIL_MIN_WIDTH}
-                aria-valuemax={runSummaryRailMaximumWidth}
-                aria-valuenow={displayedRunSummaryRailWidth}
-                aria-valuetext={`${displayedRunSummaryRailWidth} пикселей`}
-                tabIndex={0}
-                title="Перетащите для изменения ширины. Стрелки — изменить, Home — минимальная ширина, End — максимальная, двойной клик — сбросить"
-                onPointerDown={handleRunSummaryRailResizePointerDown}
-                onPointerMove={handleRunSummaryRailResizePointerMove}
-                onPointerUp={event => finishRunSummaryRailResize(event, false)}
-                onPointerCancel={event => finishRunSummaryRailResize(event, true)}
-                onKeyDown={handleRunSummaryRailResizeKeyDown}
-                onDoubleClick={resetRunSummaryRailWidth}
-              />
-
-              <aside
-                className={styles.pendingAuditRail}
-                data-pending-audit-rail="true"
-                aria-label="Настройка аудита"
-              >
-              <section
-                className={`${styles.card} ${styles.pendingSetupCard}`}
-                aria-labelledby="setup-title"
-              >
-                <div className={styles.sectionHeading}>
-                  <div>
-                    <h2 id="setup-title">
-                      Настройте аудит
-                    </h2>
-                    <p>Изменения формы сами по себе не запускают оценку.</p>
-                  </div>
-                </div>
-
-                <div
-                  className={styles.schemaChecklist}
-                  data-ready={schemaReady}
-                  role="status"
-                  aria-live="polite"
-                >
-                  <div className={styles.schemaChecklistHeader}>
-                    <div>
-                      <strong>
-                        {automaticSchemaReady
-                          ? 'Колонки Input v2 распознаны автоматически'
-                          : schemaReady
-                            ? 'Ручное сопоставление заполнено'
-                            : 'Сопоставьте обязательные поля'}
-                      </strong>
-                      <span>
-                        Для запуска достаточно заголовка и текста push. ID и
-                        инсайт добавляют контекст для дополнительных проверок.
-                      </span>
-                    </div>
-                    <PushStatusBadge
-                      tone={schemaReady ? 'success' : 'danger'}
-                      icon={schemaReady
-                        ? <CircleCheck />
-                        : <CircleX />}
-                    >
-                      Input v2 · Push обязателен
-                    </PushStatusBadge>
-                  </div>
-
-                  <ul className={styles.schemaHeaderList}>
-                    {REQUIRED_INPUT_HEADERS.map(([field, header, label]) => {
-                      const mappedHeader = mapping[field];
-                      const present = Boolean(mappedHeader);
-                      return (
-                        <li key={header} data-present={present}>
-                          <span
-                            className={styles.schemaHeaderIcon}
-                            aria-hidden="true"
-                          >
-                            {present
-                              ? <CircleCheck />
-                              : <CircleX />}
-                          </span>
-                          <code>{header}</code>
-                          <span>{label}</span>
-                          <small>
-                            {mappedHeader ? `→ ${mappedHeader}` : 'Не выбрано'}
-                          </small>
-                        </li>
-                      );
-                    })}
-                  </ul>
-
-                  <div className={styles.schemaChecklistHeader}>
-                    <div>
-                      <strong>Необязательный контекст</strong>
-                      <span>
-                        Можно не передавать ID и инсайт. Если используется
-                        инсайт, выберите обе его колонки.
-                      </span>
-                    </div>
-                  </div>
-                  <ul className={styles.schemaHeaderList}>
-                    {OPTIONAL_INPUT_HEADERS.map(([field, header, label]) => {
-                      const mappedHeader = mapping[field];
-                      const present = Boolean(mappedHeader);
-                      return (
-                        <li key={header} data-present={present}>
-                          <span
-                            className={styles.schemaHeaderIcon}
-                            aria-hidden="true"
-                          >
-                            {present
-                              ? <CircleCheck />
-                              : <span>○</span>}
-                          </span>
-                          <code>{header}</code>
-                          <span>{label}</span>
-                          <small>
-                            {mappedHeader ? `→ ${mappedHeader}` : 'Не используется'}
-                          </small>
-                        </li>
-                      );
-                    })}
-                  </ul>
-
-                  <details
-                    key={draft.runId}
-                    className={styles.mappingDisclosure}
-                    open={!automaticSchemaReady || undefined}
-                  >
-                    <summary>Ручное сопоставление колонок</summary>
-                    <p>
-                      Заголовок и текст push обязательны. ID и пару полей
-                      инсайта можно оставить в состоянии «Не использовать».
-                    </p>
-                    <div className={styles.mappingGrid}>
-                      {ALL_INPUT_HEADERS.map(([field, header, label]) => {
-                        const optional = OPTIONAL_INPUT_HEADERS.some(
-                          ([optionalField]) => optionalField === field,
-                        );
-                        return (
-                        <label className={styles.field} key={field}>
-                          <span>
-                            {label} <code>{header}</code>
-                            {optional ? ' · необязательно' : ''}
-                          </span>
-                          <select
-                            aria-label={`Колонка для ${header}`}
-                            value={mapping[field] ?? ''}
-                            onChange={event => updateMapping(
-                              field,
-                              event.target.value,
-                            )}
-                          >
-                            <option value="">
-                              {optional ? 'Не использовать' : 'Выберите колонку'}
-                            </option>
-                            {headers.map((candidate) => {
-                              const selectedElsewhere = Object.entries(mapping)
-                                .some(([key, value]) => (
-                                  key !== field && value === candidate
-                                ));
-                              return (
-                                <option
-                                  key={candidate}
-                                  value={candidate}
-                                  disabled={selectedElsewhere}
-                                >
-                                  {candidate}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </label>
-                        );
-                      })}
-                    </div>
-                  </details>
-
-                  {insightMappingIncomplete && (
-                    <p className={styles.validationHint} role="alert">
-                      Для инсайта выберите одновременно `insight_title` и
-                      `insight_description` либо не используйте оба поля.
-                    </p>
-                  )}
-
-                  {effectiveIgnoredHeaders.length > 0 && (
-                    <p className={styles.ignoredHeaders}>
-                      <strong>Не участвуют в проверке:</strong>{' '}
-                      {effectiveIgnoredHeaders.map((header) => (
-                        <code key={header}>{header}</code>
-                      ))}
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.formGrid}>
-                  <label className={styles.field}>
-                    <span>Профиль оценки</span>
-                    <select
-                      value={profileId}
-                      onChange={(event) => changeProfile(event.target.value)}
-                      disabled={profilesQuery.isLoading}
-                    >
-                      <option value="">
-                        {profilesQuery.isLoading
-                          ? 'Загрузка профилей…'
-                          : 'Выберите профиль'}
-                      </option>
-                      {profiles.map((profile) => (
-                        <option key={profile.id} value={profile.id}>
-                          {profile.name} · v{profile.version}
-                          {profile.defaultProfile ? ' · По умолчанию' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {selectedProfile && (
-                      <span className={styles.fieldHint}>
-                        {selectedProfile.aiMode === 'DECISION'
-                          ? 'AI-проверки этой версии могут влиять на итог.'
-                          : selectedProfile.aiMode === 'LEGACY'
-                            ? 'Системный неизменяемый профиль предыдущей версии.'
-                            : 'AI-проверки используются как подсказки и не могут самостоятельно ужесточить итог.'}
-                      </span>
-                    )}
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>Источник истины</span>
-                    <select
-                      value={referenceSnapshotId}
-                      onChange={(event) => setReferenceSnapshotId(
-                        event.target.value,
-                      )}
-                      disabled={referenceSnapshotsQuery.isLoading}
-                    >
-                      <option value="">
-                        {referenceSnapshotsQuery.isLoading
-                          ? 'Загрузка снимков…'
-                          : 'Без проверки по источникам истины'}
-                      </option>
-                      {referenceSnapshots.map((snapshot) => (
-                        <option key={snapshot.id} value={snapshot.id}>
-                          {snapshot.name} · v{snapshot.version}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className={`${styles.field} ${styles.fullWidth}`}>
-                    <span>Контекст кампании (необязательно)</span>
-                    <textarea
-                      value={campaignContext}
-                      onChange={(event) => setCampaignContext(event.target.value)}
-                      maxLength={4000}
-                      placeholder="Цель, ограничения и допустимый тон коммуникации"
-                    />
-                  </label>
-                </div>
-
-                {profilesQuery.isSuccess && profiles.length === 0 && (
-                  <PushFeedbackBanner intent="warning">
-                    <PushFeedbackBody>
-                      Для проекта нет опубликованного профиля оценки.
-                    </PushFeedbackBody>
-                  </PushFeedbackBanner>
-                )}
-                {profilesQuery.isError && (
-                  <PushFeedbackBanner intent="error">
-                    <PushFeedbackBody>
-                      Не удалось загрузить профили оценки.
-                    </PushFeedbackBody>
-                  </PushFeedbackBanner>
-                )}
-                {!schemaReady && (
-                  <p className={styles.validationHint}>
-                    {`Сопоставьте разные колонки для «${PUSH_QUALITY_COLUMN_LABELS.pushTitle}» и «${PUSH_QUALITY_COLUMN_LABELS.pushText}». ID и инсайт можно не использовать.`}
-                  </p>
-                )}
-                {startMutation.isError && (
-                  <PushFeedbackBanner intent="error">
-                    <PushFeedbackBody>
-                      {errorText(startMutation.error)}
-                    </PushFeedbackBody>
-                  </PushFeedbackBanner>
-                )}
-
-                {!initialRunId && <div className={styles.startBar}>
-                  <div>
-                    <strong>Готовы начать?</strong>
-                    <span>
-                      Только эта кнопка создаёт фоновое задание оценки.
-                    </span>
-                  </div>
-                  <PushButton
-                    appearance="primary"
-                    size="large"
-                    icon={startMutation.isPending
-                      ? <PushSpinner size="tiny" />
-                      : <Play />}
-                    disabled={!canStart}
-                    onClick={() => startMutation.mutate()}
-                  >
-                    Запустить аудит
-                  </PushButton>
-                </div>}
-              </section>
-              </aside>
-            </div>
+          {(isProvisionalAudit || isReplacingCurrentRun
+            || (draft && !draft.evaluationStarted)) && (
+            <PushQualityRunSetup
+              draft={isProvisionalAudit || isReplacingCurrentRun ? null : draft}
+              provisional={isProvisionalAudit || isReplacingCurrentRun}
+              fileSelectionControl={fileSelectionControl}
+              fileSelectionFeedback={fileSelectionFeedback}
+              fileSelectionAction={fileSelectionAction}
+              selectedFileName={initialRunId
+                && !isProvisionalAudit
+                && !isReplacingCurrentRun
+                ? draft?.sourceFilename ?? ''
+                : file?.name ?? draft?.sourceFilename ?? ''}
+              auditName={auditName}
+              auditDescription={auditDescription}
+              auditMetadataSaveState={isProvisionalAudit || !metadataTarget
+                ? 'local'
+                : metadataMutation.isError
+                  ? 'error'
+                  : metadataMutation.isPending
+                    ? 'saving'
+                    : auditMetadataDirty
+                      ? 'unsaved'
+                      : 'saved'}
+              auditMetadataError={metadataMutation.error}
+              auditMetadataControlsDisabled={uploadMutation.isPending
+                || metadataMutation.isPending}
+              onAuditNameChange={value => {
+                auditMetadataRevision.current += 1;
+                setAuditName(value);
+                if (metadataMutation.isError) metadataMutation.reset();
+              }}
+              onAuditDescriptionChange={value => {
+                auditMetadataRevision.current += 1;
+                setAuditDescription(value);
+                if (metadataMutation.isError) metadataMutation.reset();
+              }}
+              onRetryAuditMetadataSave={saveAuditMetadata}
+              initialRunId={initialRunId}
+              selectedRunTab={selectedRunTab}
+              overviewSectionId={runSectionId('overview')}
+              mapping={isProvisionalAudit || isReplacingCurrentRun
+                ? emptyPushColumnMapping : mapping}
+              headers={isProvisionalAudit || isReplacingCurrentRun ? [] : headers}
+              previewRows={isProvisionalAudit || isReplacingCurrentRun
+                ? [] : previewRows}
+              automaticSchemaReady={isProvisionalAudit || isReplacingCurrentRun
+                ? false : automaticSchemaReady}
+              schemaReady={isProvisionalAudit || isReplacingCurrentRun
+                ? false : schemaReady}
+              insightMappingIncomplete={insightMappingIncomplete}
+              effectiveIgnoredHeaders={isProvisionalAudit || isReplacingCurrentRun
+                ? [] : effectiveIgnoredHeaders}
+              unresolvedPreflightErrors={isProvisionalAudit || isReplacingCurrentRun
+                ? [] : unresolvedPreflightErrors}
+              profileId={profileId}
+              profiles={profiles}
+              profilesLoading={profilesQuery.isLoading}
+              profilesSuccess={profilesQuery.isSuccess}
+              profilesError={profilesQuery.isError}
+              selectedProfile={selectedProfile}
+              referenceSnapshotId={referenceSnapshotId}
+              referenceSnapshots={referenceSnapshots}
+              referenceSnapshotsLoading={referenceSnapshotsQuery.isLoading}
+              campaignContext={campaignContext}
+              draftPreviewFetching={draftPreviewQuery.isFetching}
+              draftPreviewError={draftPreviewQuery.isError}
+              startError={startMutation.isError ? startMutation.error : null}
+              onMappingChange={updateMapping}
+              onProfileChange={changeProfile}
+              onReferenceSnapshotChange={setReferenceSnapshotId}
+              onCampaignContextChange={setCampaignContext}
+              onRefreshPreview={() => void draftPreviewQuery.refetch()}
+              errorText={errorText}
+            />
           )}
-
-          {run?.evaluationStarted
-            && run.status !== 'COMPLETED'
-            && initialRunId && (
-              <section
-                id={runSectionId('sourceRows')}
-                className={styles.runReportPanel}
-                aria-label="Строки файла"
-              >
-                <PushSourceRowsTable
-                  runId={run.runId}
-                  live
-                  poll={!TERMINAL_STATUSES.has(run.status)}
-                  sourceState={run.sourceState}
-                  expectedTotalChecks={run.evaluatorPlan?.bindings.length}
-                  evaluatorResultsSectionId={runSectionId('evaluatorResults')}
-                  allEvaluatorResultsSectionId={runSectionId('allEvaluatorResults')}
-                />
-              </section>
-          )}
-          {run?.evaluationStarted
-            && run.status !== 'COMPLETED'
-            && initialRunId && (
-              <PushRunIntermediateOverview
-                run={run}
-                progress={visibleProgress}
-              />
-          )}
-          {run?.evaluationStarted
-            && !TERMINAL_STATUSES.has(run.status)
-            && !initialRunId && (
-                <PushSourceRowsTable
-                  runId={run.runId}
-                  live
-                  sourceState={run.sourceState}
-                  expectedTotalChecks={run.evaluatorPlan?.bindings.length}
-                  evaluatorResultsSectionId={runSectionId('evaluatorResults')}
-                  allEvaluatorResultsSectionId={runSectionId('allEvaluatorResults')}
-                />
-          )}
-          {run?.status === 'COMPLETED' && !initialRunId && (
-            <>
-              <PushMetricDashboard
-                projectId={projectId}
-                runId={run.runId}
-                sourceState={run.sourceState}
-                expectedTotalChecks={run.evaluatorPlan?.bindings.length}
-              />
-              <PushRunComparison
-                projectId={projectId}
-                candidateRunId={run.runId}
-              />
-            </>
-          )}
-          {run?.status === 'COMPLETED'
-            && initialRunId && (
-              <PushMetricDashboard
-                projectId={projectId}
-                runId={run.runId}
-                sourceState={run.sourceState}
-                expectedTotalChecks={run.evaluatorPlan?.bindings.length}
-                view="unified"
-                onOpenFindings={(target) => selectRunTab('sourceRows', target)}
-                sourceRowsSectionId={runSectionId('sourceRows')}
-                evaluatorResultsSectionId={runSectionId('evaluatorResults')}
-                allEvaluatorResultsSectionId={runSectionId('allEvaluatorResults')}
-                overviewSectionId={runSectionId('overview')}
-              />
-          )}
-          {run?.status === 'COMPLETED' && initialRunId && (
-            <section
-              id={runSectionId('comparison')}
-              className={styles.runReportPanel}
-              aria-label="Сравнение"
-            >
-              <PushRunComparison
-                projectId={projectId}
-                candidateRunId={run.runId}
-              />
-            </section>
-          )}
-          </div>
-          {showRunSummaryRail && run && (
-            <>
-              <div
-                className={styles.runSummaryRailResizeHandle}
-                role="separator"
-                aria-label="Изменить ширину сводки аудита"
-                aria-orientation="vertical"
-                aria-valuemin={RUN_SUMMARY_RAIL_MIN_WIDTH}
-                aria-valuemax={runSummaryRailMaximumWidth}
-                aria-valuenow={displayedRunSummaryRailWidth}
-                aria-valuetext={`${displayedRunSummaryRailWidth} пикселей`}
-                tabIndex={0}
-                title="Перетащите для изменения ширины. Стрелки — изменить, Home — минимальная ширина, End — максимальная, двойной клик — сбросить"
-                onPointerDown={handleRunSummaryRailResizePointerDown}
-                onPointerMove={handleRunSummaryRailResizePointerMove}
-                onPointerUp={event => finishRunSummaryRailResize(event, false)}
-                onPointerCancel={event => finishRunSummaryRailResize(event, true)}
-                onKeyDown={handleRunSummaryRailResizeKeyDown}
-                onDoubleClick={resetRunSummaryRailWidth}
-              />
-              <PushRunSummaryRail
-                run={run}
-                progress={visibleProgress}
-              />
-            </>
-          )}
+          </PushQualityRunReport>
         </div>
       </div>
       </div>

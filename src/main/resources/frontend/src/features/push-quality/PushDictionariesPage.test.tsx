@@ -189,6 +189,25 @@ describe('PushDictionariesPage', () => {
 
     const table = await screen.findByRole('table', { name: 'Справочники проекта' });
     expect(table).toBeTruthy();
+    const headerRow = table.querySelector<HTMLElement>('[data-table-header="true"]');
+    expect(headerRow).toBeTruthy();
+    expect(getComputedStyle(headerRow!).gridTemplateColumns).toBe(
+      'minmax(260px, max-content) minmax(210px, max-content) '
+      + '160px 100px 130px 140px 152px 152px 96px',
+    );
+    const tableFrame = table.closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+    expect(tableFrame?.getAttribute('data-scrollbar-orientation')).toBe('both');
+    expect(tableFrame?.className).not.toMatch(/responsiveCards/);
+    const pagination = screen.getByRole('navigation', {
+      name: 'Навигация по страницам таблицы',
+    });
+    const rangeButton = within(pagination).getByRole('button', {
+      name: /Изменить количество отображаемых строк:/,
+    });
+    fireEvent.click(rangeButton);
+    expect(screen.getByRole('menuitem', { name: '100 строк' }).className)
+      .toContain('rangeMenuItemSelected');
+    fireEvent.click(rangeButton);
     expect(within(table).getByRole('columnheader', { name: 'Справочник' })
       .getAttribute('aria-sort')).toBe('ascending');
     expect(within(table).getByRole('columnheader', { name: 'Создано' })).toBeTruthy();
@@ -296,14 +315,19 @@ describe('PushDictionariesPage', () => {
     renderPushQualityTest(<PushDictionariesPage />);
 
     const drawer = await screen.findByRole('dialog', { name: 'EDITORIAL_LEXICON' });
-    const usageLink = within(drawer).getByRole('link', { name: /Безопасность юмора/ });
+    expect(drawer.getAttribute('data-variant')).toBe('peek');
+    const usageTable = within(drawer).getByRole('table', { name: 'Связанные проверки' });
+    expect(within(usageTable).getByRole('columnheader', { name: 'Проверка' })).toBeTruthy();
+    const usageLink = within(usageTable).getByRole('link', { name: /Безопасность юмора/ });
 
+    expect(usageLink.className).toContain('titleLink');
     expect(usageLink.getAttribute('href')).toContain('peek=TOV_HUMOR_SAFETY');
     expect(usageLink.getAttribute('href')).toContain(
       'evaluatorVersionId=40000000-0000-0000-0000-000000000001',
     );
     expect(usageLink.getAttribute('target')).toBe('_blank');
     expect(usageLink.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(within(usageTable).getByText('TOV_HUMOR_SAFETY')).toBeTruthy();
     expect(within(drawer).getByText('Связь защищена')).toBeTruthy();
     expect(within(drawer).getByText(/Опубликованные версии справочника неизменяемы/))
       .toBeTruthy();

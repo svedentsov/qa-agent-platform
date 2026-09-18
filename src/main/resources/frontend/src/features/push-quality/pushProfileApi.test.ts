@@ -4,6 +4,9 @@ import {
   createPushProfileVersionDraft,
   createPushProjectDictionaryDraft,
   deletePushProjectDictionaryDraft,
+  deletePushProfileFamily,
+  listAllPushProfileVersions,
+  listPushProfileAudits,
   previewPushProfileScoreFormula,
   publishPushProjectDictionaryDraft,
   updatePushProjectDictionaryDraft,
@@ -31,9 +34,6 @@ const form = {
   name: 'Профиль проверок',
   description: null,
   preset: 'RECOMMENDED',
-  allowances: {
-    emojiAllowed: true, discountsAllowed: true, freeDeliveryAllowed: true, limitedUrgencyAllowed: false,
-  },
   evaluatorBindings: [{
     evaluatorCode: 'TITLE_LENGTH',
     evaluatorVersionId: '40000000-0000-4000-8000-000000000001',
@@ -81,6 +81,41 @@ describe('push profile API v1', () => {
     vi.restoreAllMocks();
   });
 
+  it('requests a scoped audit page and passes cancellation through', async () => {
+    const response = { projectId, profileFamilyId: 'family/1', page: 2, size: 20, totalItems: 0, totalPages: 0, items: [] };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(response));
+    vi.stubGlobal('fetch', fetchMock);
+    const signal = new AbortController().signal;
+    await expect(listPushProfileAudits(projectId, 'family/1', 2, 20, signal)).resolves.toEqual(response);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/projects/${projectId}/push-evaluation-profile-families/family%2F1/audits?page=2&size=20`,
+      expect.objectContaining({ signal }),
+    );
+  });
+
+  it('does not disguise a denied audit request as an empty page', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ message: 'Forbidden' }, { status: 403 })));
+    await expect(listPushProfileAudits(projectId, 'family-1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('loads version history beyond the first server page', async () => {
+    const familyId = '30000000-0000-0000-0000-000000000001';
+    const firstPage = Array.from({ length: 200 }, (_, index) => ({ version: 201 - index }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(firstPage))
+      .mockResolvedValueOnce(jsonResponse([{ version: 1 }]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const history = await listAllPushProfileVersions(projectId, familyId);
+
+    expect(history).toHaveLength(201);
+    expect(history.at(-1)).toEqual({ version: 1 });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `/api/v1/projects/${projectId}/push-evaluation-profile-families/${familyId}/versions?limit=200&offset=0`,
+      `/api/v1/projects/${projectId}/push-evaluation-profile-families/${familyId}/versions?limit=200&offset=200`,
+    ]);
+  });
+
   it('creates through the public v1 boundary and preserves ETag', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(draft, {
       status: 201,
@@ -101,12 +136,30 @@ describe('push profile API v1', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ presetCode: 'RECOMMENDED' }),
-        headers: expect.objectContaining({
-          'Idempotency-Key': 'create-key',
-          'Content-Type': 'application/json',
-        }),
       }),
     );
+    const createHeaders = new Headers(
+      (fetchMock.mock.calls[0][1] as RequestInit).headers,
+    );
+    expect(createHeaders.get('idempotency-key')).toBe('create-key');
+    expect(createHeaders.get('content-type')).toBe('application/json');
+  });
+
+  it('removes a profile family through the authenticated v1 boundary', async () => {
+    const familyId = '30000000-0000-0000-0000-000000000001';
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await deletePushProfileFamily(projectId, familyId, 'remove-family-key');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/projects/${projectId}/push-evaluation-profile-families/${familyId}`,
+      expect.objectContaining({
+        method: 'DELETE',
+      }),
+    );
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers)
+      .get('idempotency-key')).toBe('remove-family-key');
   });
 
   it('updates the typed form with If-Match and no JSON editor contract', async () => {
@@ -124,10 +177,11 @@ describe('push profile API v1', () => {
       `/api/v1/projects/${projectId}/push-evaluation-profile-drafts/${draftId}`,
       expect.objectContaining({
         method: 'PATCH',
-        headers: expect.objectContaining({ 'If-Match': '"push-profile-draft-v1-3"' }),
         body: JSON.stringify({ form }),
       }),
     );
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers)
+      .get('if-match')).toBe('"push-profile-draft-v1-3"');
   });
 
   it('creates a successor draft from one immutable published version', async () => {
@@ -151,11 +205,10 @@ describe('push profile API v1', () => {
         + '/versions/2/drafts',
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({
-          'Idempotency-Key': 'next-version-key',
-        }),
       }),
     );
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers)
+      .get('idempotency-key')).toBe('next-version-key');
   });
 
   it('previews score formulas through the authenticated backend authority', async () => {
@@ -185,11 +238,10 @@ describe('push profile API v1', () => {
           formula: scoreFormula,
           evaluatorScores: { TITLE_LENGTH: 0.75 },
         }),
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-        }),
       }),
     );
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers)
+      .get('content-type')).toBe('application/json');
   });
 
   it('publishes a reference draft manually with the exact draft revision', async () => {
@@ -211,12 +263,13 @@ describe('push profile API v1', () => {
       `/api/v1/projects/${projectId}/push-project-dictionary-drafts/${draftId}/publish`,
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({
-          'If-Match': '"push-project-dictionary-draft-7"',
-          'Idempotency-Key': 'reference-publish-key',
-        }),
       }),
     );
+    const publishHeaders = new Headers(
+      (fetchMock.mock.calls[0][1] as RequestInit).headers,
+    );
+    expect(publishHeaders.get('if-match')).toBe('"push-project-dictionary-draft-7"');
+    expect(publishHeaders.get('idempotency-key')).toBe('reference-publish-key');
   });
 
   it('abandons a mutable dictionary draft with the exact draft revision', async () => {
@@ -233,11 +286,10 @@ describe('push profile API v1', () => {
       `/api/v1/projects/${projectId}/push-project-dictionary-drafts/${draftId}`,
       expect.objectContaining({
         method: 'DELETE',
-        headers: expect.objectContaining({
-          'If-Match': '"push-project-dictionary-draft-7"',
-        }),
       }),
     );
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers)
+      .get('if-match')).toBe('"push-project-dictionary-draft-7"');
   });
 
   it('sends authored dictionary presentation metadata on create and update', async () => {
@@ -309,9 +361,6 @@ describe('push profile API v1', () => {
       `/api/v1/projects/${projectId}/push-project-dictionary-drafts/${draftId}`,
       expect.objectContaining({
         method: 'PATCH',
-        headers: expect.objectContaining({
-          'If-Match': '"push-project-dictionary-draft-1"',
-        }),
         body: JSON.stringify({
           displayName: 'Обновлённый словарь проекта',
           description: 'Новое описание из редактора справочника.',
@@ -319,6 +368,8 @@ describe('push profile API v1', () => {
         }),
       }),
     );
+    expect(new Headers((fetchMock.mock.calls[1][1] as RequestInit).headers)
+      .get('if-match')).toBe('"push-project-dictionary-draft-1"');
   });
 
 });

@@ -1,10 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
+  render,
   screen,
   within,
   waitFor,
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { RouterProvider } from '../../hooks/useRouter';
 import type { PushEvaluationResponse } from './types';
 import {
   cancelled,
@@ -20,6 +23,27 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage workflow commands', () => {
+  it('continues a technically failed audit using retry, not full rescore', async () => {
+    const failed: PushEvaluationResponse = {
+      ...retryable,
+      status: 'FAILED',
+      allowedActions: ['RETRY', 'RESCORE'],
+      failureCode: 'DETERMINISTIC_EVALUATION_FAILED',
+      job: { ...retryable.job!, status: 'FAILED' },
+    };
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(failed);
+    renderPage(failed.runId);
+    const button = await screen.findByRole('button', { name: 'Продолжить аудит' });
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue({
+      ...retryable, allowedActions: ['PAUSE', 'CANCEL'],
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(pushApi.retryPushEvaluation)
+      .toHaveBeenCalledWith(failed.runId, expect.any(String)));
+    expect(pushApi.rescorePushEvaluation).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Продолжить аудит' })).toBeNull());
+  });
+
   it('pauses after the current row and resumes the same run checkpoint', async () => {
     const active: PushEvaluationResponse = {
       ...retryable,
@@ -73,7 +97,7 @@ describe('PushQualityPage workflow commands', () => {
     expect(view.container.textContent).not.toContain('Текущий файл');
   });
 
-  it('offers row commands only for directly executable table records', async () => {
+  it('requires one evaluator choice before the source-row action runs across the audit', async () => {
     const repeatableRun: PushEvaluationResponse = {
       ...completed,
       allowedActions: ['RESCORE'],
@@ -99,38 +123,85 @@ describe('PushQualityPage workflow commands', () => {
     });
 
     expect(screen.getByRole('menuitem', {
+      name: 'Запуск проверки',
+    }).getAttribute('disabled')).toBeNull();
+    expect(screen.queryByRole('menuitem', {
       name: 'Запустить проверки',
-    }).getAttribute('disabled')).not.toBeNull();
-    expect(screen.getByRole('menuitem', {
+    })).toBeNull();
+    expect(screen.queryByRole('menuitem', {
       name: 'Перезапустить проверки',
-    }).getAttribute('disabled')).toBeNull();
-    expect(screen.getByRole('menuitem', {
+    })).toBeNull();
+    expect(screen.queryByRole('menuitem', {
       name: 'Остановить проверки',
-    }).getAttribute('disabled')).toBeNull();
+    })).toBeNull();
     expect(screen.queryByRole('menuitem', {
       name: /проверки аудита/,
     })).toBeNull();
 
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    const unavailableMetricsTable = await screen.findByRole('table', {
-      name: 'Недоступные, пустые и частичные продуктовые метрики',
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Запуск проверки',
+    }));
+    const picker = await screen.findByRole('dialog', {
+      name: 'Выбрать тип проверки',
     });
-    const metricTableRow = unavailableMetricsTable.querySelector(
-      '[data-table-row="true"]',
-    );
-    expect(metricTableRow).toBeTruthy();
-
-    fireEvent.contextMenu(metricTableRow as HTMLElement, {
-      clientX: 320,
-      clientY: 240,
-    });
-    expect(within(screen.getByRole('menu')).queryByRole('menuitem', {
-      name: /проверки/,
-    })).toBeNull();
+    expect(within(picker).getByText(
+      'Повтор выбранного типа проверки будет запущен по всем строкам этого аудита.',
+    )).toBeTruthy();
+    expect(within(picker).getByRole('button', {
+      name: 'Запустить по аудиту',
+    }).getAttribute('disabled')).not.toBeNull();
+    fireEvent.click(within(picker).getByRole('button', { name: 'Отмена' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', {
+      name: 'Выбрать тип проверки',
+    })).toBeNull());
     expect(pushApi.rescorePushEvaluation).not.toHaveBeenCalled();
     expect(pushApi.retryPushEvaluation).not.toHaveBeenCalled();
     expect(pushApi.cancelPushEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('requires an evaluator choice from the findings table as well', async () => {
+    const { PushFindingsTable } = await import('./PushFindingsTable');
+    vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue({
+      ...sourceRowsPage,
+      runId: completed.runId,
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <RouterProvider>
+        <QueryClientProvider client={client}>
+          <PushFindingsTable
+            runId={completed.runId}
+            live={false}
+            sourceState="AVAILABLE"
+            snapshotToken="snapshot-findings"
+          />
+        </QueryClientProvider>
+      </RouterProvider>,
+    );
+
+    const findingsTable = await screen.findByRole('table', {
+      name: 'Результаты проверки push-сообщений',
+    });
+    const firstRow = within(findingsTable).getByText('#7')
+      .closest('[data-table-row]') as HTMLElement;
+    fireEvent.contextMenu(firstRow, { clientX: 240, clientY: 180 });
+    expect(screen.getAllByRole('menuitem').filter(
+      menuItem => menuItem.textContent === 'Запуск проверки',
+    )).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Запуск проверки',
+    }));
+
+    const picker = await screen.findByRole('dialog', {
+      name: 'Выбрать тип проверки',
+    });
+    expect(within(picker).getByRole('button', {
+      name: 'Запустить по аудиту',
+    }).getAttribute('disabled')).not.toBeNull();
+    client.clear();
   });
 
   it('creates a new immutable full-batch run from a cancelled run', async () => {
@@ -155,6 +226,10 @@ describe('PushQualityPage workflow commands', () => {
       pushApi.rescorePushEvaluation,
     ).toHaveBeenCalledWith(
       cancelled.runId,
+      {
+        evaluationProfileId: '30000000-0000-0000-0000-000000000001',
+        evaluationProfileVersion: 1,
+      },
       expect.any(String),
     ));
     const created = await vi.mocked(
@@ -168,6 +243,46 @@ describe('PushQualityPage workflow commands', () => {
     })).toBeTruthy();
     expect(screen.queryByLabelText('Связи повторного запуска')).toBeNull();
     expect(screen.queryByText('Полный повторный расчёт')).toBeNull();
+  });
+
+  it('sends the selected replacement profile when recalculating a terminal run', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(cancelled);
+    confirmActionMock.mockResolvedValue(true);
+    renderPage(cancelled.runId);
+
+    const profileSelect = await screen.findByRole('combobox', {
+      name: 'Профиль оценки для пересчёта',
+    });
+    await waitFor(() => expect(
+      (profileSelect as HTMLSelectElement).disabled,
+    ).toBe(false));
+    fireEvent.change(profileSelect, {
+      target: {
+        value: '30000000-0000-0000-0000-000000000002:4',
+      },
+    });
+
+    const rescoreButton = screen.getByRole('button', {
+      name: 'Пересчитать аудит с новым профилем',
+    });
+    fireEvent.click(rescoreButton);
+
+    expect(confirmActionMock).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Пересчитать аудит с новым профилем?',
+      message: expect.stringContaining('Strict mobile quality'),
+      confirmLabel: 'Пересчитать аудит',
+    }));
+    await waitFor(() => expect(
+      pushApi.rescorePushEvaluation,
+    ).toHaveBeenCalledWith(
+      cancelled.runId,
+      {
+        evaluationProfileId: '30000000-0000-0000-0000-000000000002',
+        evaluationProfileVersion: 4,
+      },
+      expect.any(String),
+    ));
   });
 
   it('treats the route run as authoritative across back navigation', async () => {
@@ -209,9 +324,11 @@ describe('PushQualityPage workflow commands', () => {
 
     expect(screen.queryByText(parentRun.runId)).toBeNull();
     expect(screen.queryByText(childRun.runId)).toBeNull();
-    expect(await screen.findByRole('heading', {
-      name: 'Загрузите CSV или XLSX с push и пользовательскими инсайтами',
+    expect(await screen.findByRole('button', {
+      name: 'Новый аудит',
     })).toBeTruthy();
+    expect(view.container.querySelector('[data-history-view="true"]'))
+      .toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Этапы аудита' })).toBeNull();
   });
 });

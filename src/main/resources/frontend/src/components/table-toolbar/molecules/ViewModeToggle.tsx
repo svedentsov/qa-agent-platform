@@ -12,6 +12,8 @@ export interface ViewModeToggleProps {
     gridLabel?: string;
     listActionLabel?: string;
     gridActionLabel?: string;
+    /** Explicit opt-out for a composite touch target; the default platform height is unchanged. */
+    'data-button-height'?: '32' | 'auto';
 }
 
 export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
@@ -22,6 +24,7 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
     gridLabel = 'карточки',
     listActionLabel = 'таблицу',
     gridActionLabel = 'карточки',
+    'data-button-height': buttonHeight,
 }) => {
     const isListView = value === 'list';
     const nextMode: ViewMode = isListView ? 'grid' : 'list';
@@ -36,6 +39,7 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
             title={`Переключить на ${nextLabel}`}
             data-view-mode={value}
             data-table-toolbar-button="true"
+            data-button-height={buttonHeight}
             onClick={() => onChange(nextMode)}
         >
             {isListView ? <LayoutList size={16} /> : <LayoutGrid size={16} />}

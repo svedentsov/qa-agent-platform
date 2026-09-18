@@ -59,6 +59,37 @@ describe('DataTable shared controls', () => {
     expect(screen.getByRole('cell')).toBeTruthy();
   });
 
+  it('renders column descriptions through the shared tooltip atom', () => {
+    const tooltipRoot = document.createElement('div');
+    tooltipRoot.id = 'tooltip-root';
+    document.body.append(tooltipRoot);
+
+    render(
+      <DataTable
+        ariaLabel="Таблица с описанием колонок"
+        data={[{ id: '1', name: 'Строка 1' }]}
+        columns={[{
+          ...columns[0],
+          headerTooltip: 'Описание колонки',
+        }]}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const header = screen.getByRole('columnheader', { name: 'Название' });
+    const trigger = header.querySelector('[class*="tooltipContainer"]');
+    const tooltip = screen.getByRole('tooltip', { hidden: true });
+
+    expect(header.getAttribute('title')).toBeNull();
+    expect(trigger).toBeTruthy();
+
+    fireEvent.mouseEnter(trigger as HTMLElement);
+    expect(tooltip.textContent).toContain('Описание колонки');
+    expect(tooltip.getAttribute('aria-hidden')).toBe('false');
+    tooltipRoot.remove();
+  });
+
   it('merges page-scoped commands into every row context menu', () => {
     const openLocal = vi.fn();
     const restartAudit = vi.fn();
@@ -533,6 +564,89 @@ describe('DataTable shared controls', () => {
       .not.toMatch(/NoCheckbox/);
   });
 
+  it('keeps checkbox selection out of ordinary row clicks by default', () => {
+    const selectableColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Selectable table without row-click selection"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={selectableColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Выбрать строку 1',
+    }) as HTMLInputElement;
+    fireEvent.click(screen.getByRole('cell', { name: 'Row 1' }));
+    expect(checkbox.checked).toBe(false);
+
+    fireEvent.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+  });
+
+  it('opens a row on a plain click and selects only modified row clicks', () => {
+    const selectableColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox',
+        label: '',
+        width: '32px',
+        sortable: false,
+        visible: true,
+        order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+    const rows = [
+      { id: '1', name: 'Row 1' },
+      { id: '2', name: 'Row 2' },
+    ];
+    const onRowClick = vi.fn();
+
+    render(
+      <DataTable
+        ariaLabel="Selectable table with row details"
+        data={rows}
+        columns={selectableColumns}
+        getItemId={row => row.id}
+        onRowClick={onRowClick}
+        pagination={false}
+      />,
+    );
+
+    const firstCell = screen.getByRole('cell', { name: 'Row 1' });
+    const secondCell = screen.getByRole('cell', { name: 'Row 2' });
+    const firstCheckbox = screen.getByRole('checkbox', {
+      name: 'Выбрать строку 1',
+    }) as HTMLInputElement;
+    const secondCheckbox = screen.getByRole('checkbox', {
+      name: 'Выбрать строку 2',
+    }) as HTMLInputElement;
+
+    fireEvent.click(firstCell);
+    expect(onRowClick).toHaveBeenCalledWith(rows[0]);
+    expect(firstCheckbox.checked).toBe(false);
+
+    fireEvent.click(firstCell, { ctrlKey: true });
+    expect(firstCheckbox.checked).toBe(true);
+
+    fireEvent.click(secondCell, { shiftKey: true });
+    expect(firstCheckbox.checked).toBe(true);
+    expect(secondCheckbox.checked).toBe(true);
+  });
+
   it('renders a frame around the table by default', () => {
     render(
       <DataTable
@@ -548,6 +662,23 @@ describe('DataTable shared controls', () => {
       .closest<HTMLElement>('[data-storybook-scroll-area="true"]');
     expect(frame).toBeTruthy();
     expect(frame?.className).toMatch(/tableScrollRoot/);
+  });
+
+  it('bounds the table body when vertical scrolling is enabled', () => {
+    render(
+      <DataTable
+        ariaLabel="Vertically scrollable table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={false}
+        verticalScroll
+      />,
+    );
+
+    const frame = screen.getByRole('table', { name: 'Vertically scrollable table' })
+      .closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+    expect(frame?.className).toMatch(/verticalScroll/);
   });
 
   it('does not create an automatic tooltip for ordinary data cells', () => {
@@ -617,6 +748,101 @@ describe('DataTable shared controls', () => {
 
     expect(screen.queryByText('Строка 1')).toBeNull();
     expect(screen.getByText('Строка 51')).toBeTruthy();
+  });
+
+  it('owns the lower pagination in a shared footer that can be hidden by configuration', () => {
+    const rows = Array.from({ length: 75 }, (_, index) => ({
+      id: String(index + 1),
+      name: 'Строка ' + (index + 1),
+    }));
+    const { rerender } = render(
+      <DataTable
+        data={rows}
+        columns={columns}
+        getItemId={row => row.id}
+      />,
+    );
+
+    const footer = document.querySelector('[data-table-footer="true"]');
+    expect(footer).toBeTruthy();
+    expect(footer?.querySelector('[data-table-pagination-placement="footer"]'))
+      .toBeTruthy();
+    expect(footer?.parentElement?.matches('[data-storybook-scroll-area="true"]'))
+      .toBe(true);
+
+    rerender(
+      <DataTable
+        data={rows}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={{ showFooter: false }}
+      />,
+    );
+
+    expect(document.querySelector('[data-table-footer="true"]')).toBeNull();
+    expect(screen.queryByText('Показано 1-50 из 75')).toBeNull();
+  });
+
+  it('can render the lower pagination as a sibling of the table frame', () => {
+    const rows = Array.from({ length: 75 }, (_, index) => ({
+      id: String(index + 1),
+      name: 'Строка ' + (index + 1),
+    }));
+
+    render(
+      <DataTable
+        data={rows}
+        columns={columns}
+        getItemId={row => row.id}
+        footerPlacement="outside"
+      />,
+    );
+
+    const footer = document.querySelector<HTMLElement>(
+      '[data-table-footer-placement="outside"]',
+    );
+    const tableFrame = document.querySelector<HTMLElement>(
+      '[data-storybook-scroll-area="true"][data-scrollbar-orientation="both"]',
+    );
+
+    expect(footer).toBeTruthy();
+    expect(footer?.querySelector('[data-table-pagination-placement="footer"]'))
+      .toBeTruthy();
+    expect(footer?.parentElement?.matches('[data-storybook-scroll-area="true"]'))
+      .toBe(false);
+    expect(tableFrame?.querySelector('[data-table-footer="true"]')).toBeNull();
+  });
+
+  it('keeps custom footer content in the shared table layout and hides it parametrically', () => {
+    const customFooter = (
+      <span data-testid="custom-table-footer">Состояние таблицы</span>
+    );
+    const { rerender } = render(
+      <DataTable
+        data={[{ id: '1', name: 'Строка 1' }]}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={false}
+        footer={customFooter}
+      />,
+    );
+
+    const footer = document.querySelector('[data-table-footer="true"]');
+    expect(footer?.querySelector('[data-testid="custom-table-footer"]'))
+      .toBeTruthy();
+
+    rerender(
+      <DataTable
+        data={[{ id: '1', name: 'Строка 1' }]}
+        columns={columns}
+        getItemId={row => row.id}
+        pagination={false}
+        footer={customFooter}
+        showFooter={false}
+      />,
+    );
+
+    expect(document.querySelector('[data-table-footer="true"]')).toBeNull();
   });
 
   it('keeps the current page when live data refreshes row values', () => {
@@ -1184,6 +1410,125 @@ describe('DataTable shared controls', () => {
     );
 
     expect(screen.getByText('Ничего не найдено по текущим фильтрам')).toBeTruthy();
+  });
+
+  it('fits a single ready row to its inside footer and restores the multi-row frame', () => {
+    const rows = [
+      { id: '1', name: 'Строка 1' },
+      { id: '2', name: 'Строка 2' },
+    ];
+    const { rerender } = render(
+      <DataTable
+        ariaLabel="One row table"
+        data={rows.slice(0, 1)}
+        columns={columns}
+        getItemId={row => row.id}
+        stablePaginationHeight
+        stablePageSize={10}
+      />,
+    );
+
+    const table = screen.getByRole('table', { name: 'One row table' });
+    const frame = table.closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+    const footer = frame?.querySelector('[data-table-footer="true"]');
+
+    expect(frame?.className).toMatch(/singleRowTableState/);
+    expect(frame?.className).toMatch(/stablePaginationHeight10/);
+    expect(footer).toBeTruthy();
+    expect(footer?.parentElement).toBe(frame);
+
+    rerender(
+      <DataTable
+        ariaLabel="One row table"
+        data={rows}
+        columns={columns}
+        getItemId={row => row.id}
+        stablePaginationHeight
+        stablePageSize={10}
+      />,
+    );
+
+    expect(frame?.className).not.toMatch(/singleRowTableState/);
+    expect(screen.getByText('Строка 1')).toBeTruthy();
+    expect(screen.getByText('Строка 2')).toBeTruthy();
+
+    rerender(
+      <DataTable
+        ariaLabel="One row table"
+        data={rows.slice(0, 1)}
+        columns={columns}
+        getItemId={row => row.id}
+        isLoading
+      />,
+    );
+
+    expect(table.getAttribute('data-table-state')).toBe('loading');
+    expect(frame?.className).not.toMatch(/singleRowTableState/);
+  });
+
+  it('fits empty columns to the table width and restores configured widths when rows return', () => {
+    const widthColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox', label: '', width: '32px', sortable: false,
+        visible: true, order: 0,
+      },
+      {
+        key: 'id', label: 'ID', width: '120px', stretch: false,
+        sortable: false, visible: true, order: 1,
+      },
+      {
+        key: 'name', label: 'Название', width: 'minmax(240px, 1fr)',
+        sortable: false, visible: true, order: 2,
+      },
+      {
+        key: 'actions', label: '', width: '40px', sortable: false,
+        visible: true, order: 3,
+      },
+    ];
+    const props = {
+      ariaLabel: 'Table width state',
+      columns: widthColumns,
+      getItemId: (row: Row) => row.id,
+      pagination: false as const,
+      responsiveCards: true,
+      stablePaginationHeight: true,
+      stablePageSize: 10,
+    };
+    const { rerender } = render(
+      <DataTable {...props} data={[]} emptyMessage="Нет строк" />,
+    );
+
+    const table = screen.getByRole('table', { name: 'Table width state' });
+    const frame = table.closest<HTMLElement>('[data-storybook-scroll-area="true"]');
+    const header = table.querySelector<HTMLElement>('[data-table-header="true"]')!;
+    const rowGroup = table.querySelector<HTMLElement>('[role="rowgroup"]')!;
+
+    expect(screen.getByRole('status').textContent).toBe('Нет строк');
+    expect(screen.getByRole('status').firstElementChild?.className).toMatch(/emptyStateText/);
+    expect(frame?.className).toMatch(/emptyTableState/);
+    expect(frame?.className).toMatch(/stablePaginationHeight/);
+    expect(frame?.className).toMatch(/stablePaginationHeight10/);
+    expect(frame?.className).toMatch(/responsiveCards/);
+    expect(getComputedStyle(header).gridTemplateColumns).toBe(
+      '32px minmax(0, 120fr) minmax(0, 240fr) 40px',
+    );
+    expect(getComputedStyle(header).width).toBe('100%');
+    expect(getComputedStyle(rowGroup).width).toBe('100%');
+
+    rerender(
+      <DataTable
+        {...props}
+        data={[{ id: '1', name: 'Filled row' }]}
+        emptyMessage="Нет строк"
+      />,
+    );
+
+    expect(frame?.className).not.toMatch(/emptyTableState/);
+    expect(getComputedStyle(header).gridTemplateColumns).toBe(
+      '32px 120px minmax(240px, 1fr) 40px',
+    );
+    expect(getComputedStyle(header).width).toBe('432px');
+    expect(table.querySelector('[data-row-id="1"]')).toBeTruthy();
   });
 
   it('exposes selected and actionable row semantics through a stable row label', () => {

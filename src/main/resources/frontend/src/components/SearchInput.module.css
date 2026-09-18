@@ -6,7 +6,7 @@
     position: relative;
     display: flex;
     height: var(--search-height);
-    min-width: 0;
+    min-width: 112px;
     align-items: center;
     flex-basis: 240px;
     flex-grow: 1;

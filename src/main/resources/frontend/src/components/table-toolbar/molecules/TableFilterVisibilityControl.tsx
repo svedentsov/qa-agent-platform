@@ -90,7 +90,12 @@ TableFilterVisibilityControlProps
   };
 
   return (
-    <div className={styles.control} role="group" aria-label={tooltip}>
+    <div
+      className={styles.control}
+      role="group"
+      aria-label={tooltip}
+      data-table-filter-control="true"
+    >
       <Popover
         trigger={(
           <TableToolbarButton
@@ -99,6 +104,7 @@ TableFilterVisibilityControlProps
             icon={<SlidersHorizontal size={16} aria-hidden="true" />}
             tooltip={isOpen ? undefined : tooltip}
             active={activeCount > 0}
+            data-table-filter-trigger="true"
             aria-label={tooltip}
             aria-pressed={activeCount > 0}
             onClick={toggleOpen}

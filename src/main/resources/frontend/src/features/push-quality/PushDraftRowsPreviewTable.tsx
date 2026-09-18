@@ -83,7 +83,9 @@ const SEMANTIC_COLUMNS: PreviewSemanticColumn[] = [{
 }];
 
 type Props = {
-  runId: string;
+  runId?: string;
+  provisional?: boolean;
+  sectionId?: string;
   headers: string[];
   mapping: PushColumnMappingProposal;
   rows: Array<Record<string, string>>;
@@ -134,6 +136,8 @@ const compareRows = (
 
 export const PushDraftRowsPreviewTable: React.FC<Props> = ({
   runId,
+  provisional = false,
+  sectionId,
   headers,
   mapping,
   rows,
@@ -154,7 +158,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const tableRows = useMemo<PreviewRow[]>(() => rows.map((values, index) => ({
-    __rowId: `${runId}-${index}`,
+    __rowId: runId ? `${runId}-${index}` : `preview-${index}`,
     __rowNumber: index + 1,
     values,
   })), [rows, runId]);
@@ -176,7 +180,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
         key: definition.key,
         label: definition.label,
         width: definition.width,
-        sortable: true,
+        sortable: !provisional,
         visible: true,
         order: index + 1,
         sortValue: (row: PreviewRow) => (
@@ -204,7 +208,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
           key,
           label: header,
           width: sourceColumnWidth(header),
-          sortable: true,
+          sortable: !provisional,
           visible: true,
           order: SEMANTIC_COLUMNS.length + index + 1,
           sortValue: (row: PreviewRow) => row.values[header] ?? '',
@@ -229,7 +233,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
         settingsLabel: 'Номер строки',
         width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.rowNumber,
         stretch: false,
-        sortable: true,
+        sortable: !provisional,
         hideSortIcon: true,
         hideable: false,
         visible: true,
@@ -250,6 +254,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
     mapping.insightTitle,
     mapping.pushText,
     mapping.pushTitle,
+    provisional,
   ]);
 
   const filteredRows = useMemo(() => {
@@ -292,6 +297,7 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
   }, []);
 
   const downloadSource = useCallback(async () => {
+    if (!runId) return;
     setDownloadBusy(true);
     setDownloadError(null);
     try {
@@ -309,20 +315,105 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
   }, [runId]);
 
   const hasActiveFilter = completenessFilter != null;
+  const tableToolbar = provisional ? undefined : {
+    layout: 'table' as const,
+    left: (
+      <>
+        <SearchInput
+          className={styles.sourceRowsSearch}
+          aria-label="Поиск по строкам"
+          placeholder="Поиск по строкам..."
+          value={searchQuery}
+          onChange={(value) => {
+            setPage(0);
+            setSearchQuery(value);
+          }}
+        />
+        <FilterButton
+          tooltip={hasActiveFilter ? 'Фильтры строк: 1' : 'Фильтры строк'}
+          active={hasActiveFilter}
+          count={hasActiveFilter ? 1 : 0}
+          onClearFilters={() => {
+            setPage(0);
+            setCompletenessFilter(null);
+          }}
+          dropdown={(
+            <FilterDropdown
+              configs={[{
+                key: 'completeness',
+                label: 'Заполненность',
+                options: [
+                  { value: 'COMPLETE', label: 'Без пустых значений' },
+                  { value: 'WITH_EMPTY', label: 'Есть пустые значения' },
+                ],
+              }]}
+              values={{ completeness: completenessFilter }}
+              onChange={(_, value) => {
+                setPage(0);
+                setCompletenessFilter(value as CompletenessFilter);
+              }}
+              onClear={() => {
+                setPage(0);
+                setCompletenessFilter(null);
+              }}
+            />
+          )}
+        />
+      </>
+    ),
+    right: (
+      <>
+        <Tooltip
+          content="Экспорт строк файла"
+          position="top"
+          showOnFocus={false}
+          dismissOnClick
+        >
+          <DropdownMenu
+            className={styles.sourceRowsExportMenu}
+            triggerIcon={<Download aria-hidden="true" />}
+            triggerSize="sm"
+            triggerAriaLabel="Экспорт строк файла"
+            disabled={downloadBusy}
+            minWidth={208}
+            items={[{
+              key: 'source',
+              label: 'Скачать исходный CSV',
+              icon: <Download aria-hidden="true" />,
+              disabled: downloadBusy,
+              onClick: () => void downloadSource(),
+            }]}
+          />
+        </Tooltip>
+        <TableToolbarButton
+          type="button"
+          icon={<RefreshCw />}
+          tooltip="Обновить"
+          aria-label="Обновить строки файла"
+          aria-busy={isFetching}
+          disabled={isFetching}
+          onClick={onRefresh}
+        />
+      </>
+    ),
+  };
 
   return (
     <section
+      id={sectionId}
       className={`${styles.card} ${styles.uploadPreviewCard} table-section-shell`}
       data-table-section="true"
       aria-labelledby="preview-title"
-      aria-busy={isFetching}
+      aria-busy={!provisional && isFetching || undefined}
     >
       <div
         className={`${styles.sectionHeading} table-section-heading`}
         data-table-section-heading="true"
       >
-        <h2 id="preview-title">Предпросмотр строк файла</h2>
-        <TablePagination
+        <h2 id="preview-title" data-table-section-title="true">
+          Предпросмотр строк файла
+        </h2>
+        {!provisional && <TablePagination
           className="table-section-heading-pagination"
           currentPage={page + 1}
           totalPages={totalPages}
@@ -339,17 +430,17 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
             setPageSize(nextPageSize);
             setPage(0);
           }}
-        />
+        />}
       </div>
 
-      {isError && (
+      {!provisional && isError && (
         <PushFeedbackBanner intent="warning">
           <PushFeedbackBody>
             Не удалось обновить предпросмотр. Показаны ранее загруженные строки.
           </PushFeedbackBody>
         </PushFeedbackBanner>
       )}
-      {downloadError && (
+      {!provisional && downloadError && (
         <PushFeedbackBanner intent="error">
           <PushFeedbackBody>{downloadError}</PushFeedbackBody>
         </PushFeedbackBanner>
@@ -358,10 +449,12 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
       <PushDataTable<PreviewRow>
         key={columns.map(column => `${column.key}:${column.label}`).join('|')}
         tableId="push-quality-upload-preview-v2"
-        ariaLabel="Строки загруженного файла"
+        ariaLabel={provisional
+          ? 'Пустой предпросмотр строк файла'
+          : 'Строки загруженного файла'}
         data={pageRows}
         defaultColumns={columns}
-        configurable
+        configurable={!provisional}
         columnSettingsIconOnly
         className={styles.sourceRowsDataTable}
         getItemId={row => row.__rowId}
@@ -370,89 +463,10 @@ export const PushDraftRowsPreviewTable: React.FC<Props> = ({
         pagination={false}
         stablePaginationHeight
         stablePageSize={pageSize}
-        toolbar={{
-          layout: 'table',
-          left: (
-            <>
-              <SearchInput
-                className={styles.sourceRowsSearch}
-                aria-label="Поиск по строкам"
-                placeholder="Поиск по строкам..."
-                value={searchQuery}
-                onChange={(value) => {
-                  setPage(0);
-                  setSearchQuery(value);
-                }}
-              />
-              <FilterButton
-                tooltip={hasActiveFilter ? 'Фильтры строк: 1' : 'Фильтры строк'}
-                active={hasActiveFilter}
-                count={hasActiveFilter ? 1 : 0}
-                onClearFilters={() => {
-                  setPage(0);
-                  setCompletenessFilter(null);
-                }}
-                dropdown={(
-                  <FilterDropdown
-                    configs={[{
-                      key: 'completeness',
-                      label: 'Заполненность',
-                      options: [
-                        { value: 'COMPLETE', label: 'Без пустых значений' },
-                        { value: 'WITH_EMPTY', label: 'Есть пустые значения' },
-                      ],
-                    }]}
-                    values={{ completeness: completenessFilter }}
-                    onChange={(_, value) => {
-                      setPage(0);
-                      setCompletenessFilter(value as CompletenessFilter);
-                    }}
-                    onClear={() => {
-                      setPage(0);
-                      setCompletenessFilter(null);
-                    }}
-                  />
-                )}
-              />
-            </>
-          ),
-          right: (
-            <>
-              <Tooltip
-                content="Экспорт строк файла"
-                position="top"
-                showOnFocus={false}
-                dismissOnClick
-              >
-                <DropdownMenu
-                  className={styles.sourceRowsExportMenu}
-                  triggerIcon={<Download aria-hidden="true" />}
-                  triggerSize="sm"
-                  triggerAriaLabel="Экспорт строк файла"
-                  disabled={downloadBusy}
-                  minWidth={208}
-                  items={[{
-                    key: 'source',
-                    label: 'Скачать исходный CSV',
-                    icon: <Download aria-hidden="true" />,
-                    disabled: downloadBusy,
-                    onClick: () => void downloadSource(),
-                  }]}
-                />
-              </Tooltip>
-              <TableToolbarButton
-                type="button"
-                icon={<RefreshCw />}
-                tooltip="Обновить"
-                aria-label="Обновить строки файла"
-                aria-busy={isFetching}
-                disabled={isFetching}
-                onClick={onRefresh}
-              />
-            </>
-          ),
-        }}
-        emptyMessage={searchQuery.trim() || hasActiveFilter
+        toolbar={tableToolbar}
+        emptyMessage={provisional
+          ? 'Выберите CSV или XLSX, чтобы увидеть строки файла.'
+          : searchQuery.trim() || hasActiveFilter
           ? 'Строки по заданным условиям не найдены'
           : isFetching
             ? 'Восстанавливаем предпросмотр файла…'

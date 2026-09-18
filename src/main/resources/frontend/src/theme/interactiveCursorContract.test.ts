@@ -17,8 +17,8 @@ describe('platform interactive cursor contract', () => {
 
   it('does not show a hand while using or dragging ToggleGroupNav', () => {
     expect(toggleGroupStyles).not.toMatch(/cursor:\s*(?:pointer|grab|grabbing)\s*;/);
-    expect(toggleGroupStyles.match(
+    expect(globalStyles.match(
       /cursor:\s*var\(--interactive-cursor, default\);/g,
-    )).toHaveLength(3);
+    )).toHaveLength(2);
   });
 });

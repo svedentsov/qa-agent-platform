@@ -1,8 +1,14 @@
 .root {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
   box-sizing: border-box;
+}
+
+.rootWithFooter {
+  display: flex;
+  flex-direction: column;
 }
 
 .viewport {
@@ -15,6 +21,40 @@
   overflow-x: hidden;
 }
 
+.rootWithFooter > .viewport {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
 .root[data-scrollbar-orientation="both"] .viewport {
   overflow-x: auto;
+}
+
+.horizontalShadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 20px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.horizontalShadowLeft {
+  left: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  box-shadow: var(--data-table-frame-left-shadow);
+}
+
+.horizontalShadowRight {
+  right: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  box-shadow: var(--data-table-frame-right-shadow);
+}
+
+.root[data-overflow-left] > .horizontalShadowLeft,
+.root[data-overflow-right] > .horizontalShadowRight {
+  opacity: 1;
 }

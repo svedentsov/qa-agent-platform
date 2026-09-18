@@ -68,7 +68,6 @@ PushQualityAnnotationWorkspaceProps
     || (runtime.fixtureMode ? PUSH_EVALUATOR_QUALITY_FIXTURE_EVALUATOR_CODE : '');
   const contextComparisonId = parameters.get('comparisonId')
     || (runtime.fixtureMode ? PUSH_EVALUATOR_QUALITY_FIXTURE_COMPARISON_ID : '');
-  const goldenProgramId = parameters.get('goldenProgramId') ?? '';
   const [label, setLabel] = useState<AnnotationLabel>('PASS');
   const [rationale, setRationale] = useState('');
   const [notice, setNotice] = useState('');
@@ -163,9 +162,7 @@ PushQualityAnnotationWorkspaceProps
 
   const comparisonQuery = new URLSearchParams({ projectId });
   if (runtime.fixtureMode) comparisonQuery.set('fixtureScenario', runtime.fixtureScenario);
-  const comparisonHref = goldenProgramId
-    ? `/ai-agent-testing/push-quality/datasets/golden?${comparisonQuery}`
-    : contextEvaluatorCode && contextComparisonId
+  const comparisonHref = contextEvaluatorCode && contextComparisonId
     ? `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(contextEvaluatorCode)}`
       + `/quality-comparisons/${encodeURIComponent(contextComparisonId)}?${comparisonQuery}`
     : `/ai-agent-testing/push-quality/datasets?${comparisonQuery}`;
@@ -209,9 +206,7 @@ PushQualityAnnotationWorkspaceProps
                 href={comparisonHref}
               >
                 <ArrowLeft size={14} aria-hidden="true" />
-                {goldenProgramId
-                  ? 'Вернуться к Golden-программе'
-                  : contextComparisonId ? 'Вернуться к сравнению' : 'Вернуться к наборам данных'}
+                {contextComparisonId ? 'Вернуться к сравнению' : 'Вернуться к наборам данных'}
               </PushQualityNavigationLink>
               <div className={styles.titleRow}>
                 <div>

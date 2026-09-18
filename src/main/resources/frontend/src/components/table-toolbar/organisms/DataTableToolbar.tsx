@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
 import { ListTree, Rows3 } from 'lucide-react';
+import { ToggleGroupNav } from '../../toggle-group';
 import { TableToolbarButton } from '../atoms';
 import styles from './DataTableToolbar.module.css';
 
@@ -93,9 +94,7 @@ export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
 
     return (
         <div 
-            className={`${styles.toolbar} ${
-                layout === 'table' ? styles.tableLayout : ''
-            } ${className}`}
+            className={`${styles.toolbar} ${className}`}
             data-table-toolbar="true"
             data-table-toolbar-layout={layout}
             style={containerStyle}
@@ -106,7 +105,22 @@ export const DataTableToolbar: React.FC<DataTableToolbarProps> = ({
                     data-table-toolbar-primary-controls="true"
                 >
                     {left}
-                    {filtering}
+                    {filtering && (
+                        <div
+                            className={styles.filterRegion}
+                            data-table-toolbar-filter-region="true"
+                        >
+                            <ToggleGroupNav
+                                activeItemId={null}
+                                as="div"
+                                indicator={false}
+                                inset="none"
+                                variant="plain"
+                            >
+                                {filtering}
+                            </ToggleGroupNav>
+                        </div>
+                    )}
                 </div>
             )}
             {hasTrailingActions && (

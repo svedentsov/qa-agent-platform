@@ -8,9 +8,9 @@
 
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
+  gap: 8px;
   inline-size: 100%;
   min-inline-size: 0;
   padding: 12px;
@@ -24,6 +24,10 @@
 
 .info {
   --feedback-signal: hsl(var(--primary));
+}
+
+.banner:has(.dismiss) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 .success {
@@ -73,7 +77,6 @@
 
 .body {
   min-inline-size: 0;
-  max-inline-size: 72ch;
   margin-block-start: 4px;
   color: hsl(var(--foreground));
   font-size: var(--font-size-sm);

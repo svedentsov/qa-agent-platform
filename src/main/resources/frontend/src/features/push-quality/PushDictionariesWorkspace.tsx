@@ -27,7 +27,9 @@ import React, {
 } from 'react';
 import {
   DATE_TIME_COLUMN_WIDTH,
+  DataTable,
   DateCell,
+  TitleCell,
   type ColumnDef,
   type SortState,
 } from '../../components/table';
@@ -561,56 +563,109 @@ export const PushDictionariesWorkspace: React.FC = () => {
 
   const columns = useMemo<ColumnDef<DictionaryDefinition>[]>(() => ([
     {
-      key: 'label', label: 'Справочник', width: 'minmax(260px, 2fr)', sortable: true,
+      key: 'label', label: 'Справочник', width: 'minmax(260px, max-content)',
+      stretch: false, sortable: true,
       visible: true, order: 1,
       render: row => row.label,
     },
     {
-      key: 'type', label: 'Код', width: 'minmax(210px, 1.3fr)', sortable: true,
+      key: 'type', label: 'Код', width: 'minmax(210px, max-content)',
+      stretch: false, sortable: true,
       visible: true, order: 2,
       render: row => <code>{row.type}</code>,
     },
     {
-      key: 'editor', label: 'Структура', width: 'minmax(160px, 1fr)', sortable: true,
+      key: 'editor', label: 'Структура', width: '160px', stretch: false, sortable: true,
       visible: true, order: 3,
       render: row => row.editor === 'TWO_COLUMN_TABLE'
         ? 'Термин и замена'
         : row.editor === 'CHIPS' ? 'Список значений' : '—',
     },
     {
-      key: 'entryCount', label: 'Записей', width: '100px', sortable: true,
+      key: 'entryCount', label: 'Записей', width: '100px', stretch: false, sortable: true,
       visible: true, order: 4,
       render: row => row.entryCount,
     },
     {
-      key: 'draftRevision', label: 'Черновик', width: '130px', sortable: true,
+      key: 'draftRevision', label: 'Черновик', width: '130px', stretch: false, sortable: true,
       visible: true, order: 5,
       render: row => row.draftRevision != null
         ? <PushStatusBadge tone="warning">Редакция {row.draftRevision}</PushStatusBadge>
         : '—',
     },
     {
-      key: 'publishedVersion', label: 'Опубликовано', width: '140px', sortable: true,
+      key: 'publishedVersion', label: 'Опубликовано', width: '140px', stretch: false, sortable: true,
       visible: true, order: 6,
       render: row => row.publishedVersion != null
         ? <PushStatusBadge tone="success">Версия {row.publishedVersion}</PushStatusBadge>
         : 'Нет версии',
     },
     {
-      key: 'createdAt', label: 'Создано', width: DATE_TIME_COLUMN_WIDTH, sortable: true,
-      visible: true, order: 7, stretch: false,
+      key: 'createdAt', label: 'Создано', width: DATE_TIME_COLUMN_WIDTH,
+      stretch: false, sortable: true,
+      visible: true, order: 7,
       render: row => <DateCell date={row.createdAt} includeTime />,
     },
     {
-      key: 'updatedAt', label: 'Обновлено', width: DATE_TIME_COLUMN_WIDTH, sortable: true,
-      visible: true, order: 8, stretch: false,
+      key: 'updatedAt', label: 'Обновлено', width: DATE_TIME_COLUMN_WIDTH,
+      stretch: false, sortable: true,
+      visible: true, order: 8,
       render: row => <DateCell date={row.updatedAt} includeTime />,
     },
     {
-      key: 'actions', label: 'Действия', width: '96px', sortable: false,
+      key: 'actions', label: 'Действия', width: '96px', stretch: false, sortable: false,
       visible: true, order: 9, align: 'center',
     },
   ]), []);
+
+  const evaluatorUsageColumns = useMemo<ColumnDef<PushProjectDictionaryEvaluatorUsage>[]>(
+    () => ([
+      {
+        key: 'evaluatorLabel',
+        label: 'Проверка',
+        width: 'minmax(260px, 2fr)',
+        sortable: true,
+        visible: true,
+        order: 1,
+        sortValue: usage => usage.evaluatorLabel,
+        render: usage => (
+          <TitleCell
+            title={usage.evaluatorLabel}
+            href={evaluatorHref(projectId, usage)}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        ),
+      },
+      {
+        key: 'evaluatorCode',
+        label: 'Код',
+        width: 'minmax(220px, 1.3fr)',
+        sortable: true,
+        visible: true,
+        order: 2,
+        sortValue: usage => usage.evaluatorCode,
+        render: usage => <code>{usage.evaluatorCode}</code>,
+      },
+      {
+        key: 'version',
+        label: 'Версия',
+        width: '220px',
+        sortable: true,
+        visible: true,
+        order: 3,
+        sortValue: usage => usage.version,
+        render: usage => (
+          <span>
+            v{usage.version}
+            {usage.current && ' · текущая'}
+            {usage.production && ' · рабочая версия'}
+          </span>
+        ),
+      },
+    ]),
+    [projectId],
+  );
 
   const loading = foundation.catalog.isLoading
     || foundation.capabilities.isLoading
@@ -643,14 +698,6 @@ export const PushDictionariesWorkspace: React.FC = () => {
       onProjectChange={changeProject}
     >
       <div className={styles.workspace}>
-        <header className={styles.intro}>
-          <div>
-            <PushText as="h2" size={700} weight="semibold">Справочники проекта</PushText>
-            <PushText>
-              Создавайте и публикуйте версии наборов значений, которые используют проверки и профили.
-            </PushText>
-          </div>
-        </header>
         {!projectId ? (
           <PushPageState
             className={styles.pageState}
@@ -678,8 +725,7 @@ export const PushDictionariesWorkspace: React.FC = () => {
             defaultSortState={DEFAULT_DICTIONARY_SORT_STATE}
             defaultColumns={columns}
             configurable={false}
-            pagination={false}
-            responsiveCards
+            pagination={{ initialPageSize: 100 }}
             getItemId={row => row.type}
             getRowLabel={row => row.label}
             onRowClick={(row) => {
@@ -755,6 +801,7 @@ export const PushDictionariesWorkspace: React.FC = () => {
         ariaLabel={selected?.label ?? 'Настройка справочника'}
         size="large"
         modalType="non-modal"
+        variant="peek"
         actions={selected && canEdit ? (
           selectedDraft ? (
             <>
@@ -923,7 +970,7 @@ export const PushDictionariesWorkspace: React.FC = () => {
                   <PushText size={200}>
                     {selectedEvaluatorUsages.length > 0
                       ? `Используют справочник: ${selectedEvaluatorUsages.length}`
-                      : 'Текущие и production-версии проверок не ссылаются на этот справочник.'}
+                      : 'Текущие и рабочие версии проверок не ссылаются на этот справочник.'}
                   </PushText>
                 </div>
                 <PushStatusBadge tone={selectedEvaluatorUsages.length > 0 ? 'warning' : 'neutral'}>
@@ -931,28 +978,15 @@ export const PushDictionariesWorkspace: React.FC = () => {
                 </PushStatusBadge>
               </div>
               {selectedEvaluatorUsages.length > 0 && (
-                <ul className={styles.usageList}>
-                  {selectedEvaluatorUsages.map(usage => (
-                    <li key={`${usage.evaluatorCode}-${usage.versionId}`}>
-                      <a
-                        href={evaluatorHref(projectId, usage)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <span>
-                          <strong>{usage.evaluatorLabel}</strong>
-                          <code>{usage.evaluatorCode}</code>
-                        </span>
-                        <span className={styles.usageMetadata}>
-                          v{usage.version}
-                          {usage.current && ' · текущая'}
-                          {usage.production && ' · production'}
-                        </span>
-                        <ExternalLink aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <DataTable<PushProjectDictionaryEvaluatorUsage>
+                  ariaLabel="Связанные проверки"
+                  className={styles.usageTable}
+                  data={selectedEvaluatorUsages}
+                  columns={evaluatorUsageColumns}
+                  getItemId={usage => `${usage.evaluatorCode}-${usage.versionId}`}
+                  pagination={{ initialPageSize: 100 }}
+                  compact
+                />
               )}
               <PushText size={200} className={styles.usageNote}>
                 Опубликованные версии справочника неизменяемы и не удаляются.

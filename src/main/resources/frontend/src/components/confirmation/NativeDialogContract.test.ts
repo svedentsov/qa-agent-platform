@@ -24,6 +24,7 @@ const NATIVE_DIALOG_PATTERNS = [
 ];
 const BEFORE_UNLOAD_PATTERN = /\b(?:beforeunload|onbeforeunload)\b/m;
 const AUDITED_UNLOAD_GUARD = 'features/push-quality/PushDictionariesWorkspace.tsx';
+const EVALUATOR_UNLOAD_GUARD = 'features/push-quality/usePushEvaluatorDraftGuard.ts';
 
 const applicationSourceFiles = (directory: string): string[] => (
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -53,12 +54,12 @@ describe('native browser dialog contract', () => {
     expect(violations).toEqual([]);
   });
 
-  it('limits the native unload guard to the audited unsaved dictionary draft', () => {
+  it('limits the native unload guard to audited unsaved dictionary and evaluator drafts', () => {
     const guardedFiles = applicationSourceFiles(SOURCE_ROOT)
       .filter(path => BEFORE_UNLOAD_PATTERN.test(readFileSync(path, 'utf8')))
       .map(path => relative(SOURCE_ROOT, path).replaceAll('\\', '/'));
 
-    expect(guardedFiles).toEqual([AUDITED_UNLOAD_GUARD]);
+    expect(guardedFiles.sort()).toEqual([AUDITED_UNLOAD_GUARD, EVALUATOR_UNLOAD_GUARD].sort());
 
     const guardedSource = readFileSync(
       resolve(SOURCE_ROOT, AUDITED_UNLOAD_GUARD),
@@ -69,5 +70,9 @@ describe('native browser dialog contract', () => {
     expect(guardedSource).toContain('event.preventDefault()');
     expect(guardedSource).toContain("event.returnValue = ''");
     expect(guardedSource).toContain('confirmAction({');
+    const evaluatorGuard = readFileSync(resolve(SOURCE_ROOT, EVALUATOR_UNLOAD_GUARD), 'utf8');
+    expect(evaluatorGuard).toContain("window.removeEventListener('beforeunload', warnBeforeUnload)");
+    expect(evaluatorGuard).toContain('if (!dirty) return undefined');
+    expect(evaluatorGuard).toContain('confirmAction({');
   });
 });

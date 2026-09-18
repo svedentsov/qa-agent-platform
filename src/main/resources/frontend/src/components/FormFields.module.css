@@ -2,7 +2,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
 }
 
 .fieldset {
@@ -18,10 +18,10 @@
     align-items: baseline;
     gap: 4px;
     margin-block-end: 6px;
-    color: hsl(var(--muted-foreground));
-    font-size: 13px;
+    color: hsl(var(--foreground));
+    font-size: var(--font-size-sm);
     font-weight: 500;
-    line-height: 1.45;
+    line-height: var(--line-height-normal);
 }
 
 .fieldset[data-invalid='true'] {
@@ -33,10 +33,11 @@
     min-width: 0;
     align-items: baseline;
     gap: 4px;
-    font-size: 13px;
+    pointer-events: none;
+    font-size: var(--font-size-sm);
     font-weight: 500;
-    line-height: 1.45;
-    color: hsl(var(--muted-foreground));
+    line-height: var(--line-height-normal);
+    color: hsl(var(--foreground));
 }
 
 .labelText,
@@ -84,68 +85,6 @@
     opacity: 0.65;
 }
 
-.input,
-.textarea,
-.select {
-    box-sizing: border-box;
-    min-width: 0;
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid hsl(var(--input));
-    border-radius: 6px;
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-size: 14px;
-    transition: border-color 160ms ease-out, background-color 160ms ease-out;
-}
-
-.input:focus,
-.textarea:focus,
-.select:focus {
-    border-color: hsl(var(--primary));
-}
-
-.input:focus-visible,
-.textarea:focus-visible,
-.select:focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-}
-
-.input:disabled,
-.textarea:disabled,
-.select:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-}
-
-.input[aria-invalid='true'],
-.textarea[aria-invalid='true'],
-.select[aria-invalid='true'] {
-    border-color: hsl(var(--destructive));
-}
-
-.textarea {
-    resize: vertical;
-    min-height: 100px;
-    font-family: inherit;
-    line-height: 1.5;
-}
-
-.select {
-    cursor: pointer;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: calc(100% - 12px) center;
-    background-size: 16px;
-    padding-inline-end: 36px;
-}
-
-:global([dir='rtl']) .select {
-    background-position: 12px center;
-}
-
 .fieldsGrid {
     min-width: 0;
     display: grid;
@@ -160,12 +99,6 @@
 }
 
 @media (forced-colors: active) {
-    .input:focus-visible,
-    .textarea:focus-visible,
-    .select:focus-visible {
-        outline-color: Highlight;
-    }
-
     .error {
         color: CanvasText;
     }

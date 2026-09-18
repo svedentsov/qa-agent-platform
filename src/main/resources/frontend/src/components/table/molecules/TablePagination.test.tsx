@@ -6,6 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TablePagination } from './TablePagination';
 
 const globalTableStyles = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
+const tableLayoutStyles = readFileSync(
+  join(process.cwd(), 'src/components/table/styles/Table.module.css'),
+  'utf8',
+);
+const tablePaginationStyles = readFileSync(
+  join(process.cwd(), 'src/components/table/molecules/TablePagination.module.css'),
+  'utf8',
+);
 
 describe('TablePagination', () => {
   afterEach(() => {
@@ -115,6 +123,7 @@ describe('TablePagination', () => {
       name: 'Изменить количество отображаемых строк: Показано 61-68 из 68',
     });
     expect(rangeButton).toBeTruthy();
+    expect(rangeButton.querySelector('[data-table-range="true"]')).toBeTruthy();
     expect(rangeButton.querySelector('svg')).toBeNull();
     expect(rangeButton.getAttribute('aria-controls')).toBeNull();
 
@@ -131,6 +140,53 @@ describe('TablePagination', () => {
     expect(onPageSizeChange).toHaveBeenCalledWith(100);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(rangeButton.getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('renders the compact footer variant with a complete status row and borderless navigation slots', () => {
+    const view = render(
+      <TablePagination
+        currentPage={1}
+        totalPages={1}
+        pageSize={10}
+        variant="compact"
+        selectedRowCount={0}
+        totalRowCount={2}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        onSelectCurrentPage={vi.fn()}
+        onClearSelection={vi.fn()}
+      />,
+    );
+
+    const compactFooter = () => document.querySelector<HTMLElement>(
+      '[data-table-pagination-variant="compact"][data-table-pagination-placement="footer"]',
+    );
+    expect(compactFooter()).not.toBeNull();
+    expect(compactFooter()?.textContent).toContain('Показано 1-2 из 2');
+    expect(compactFooter()?.querySelector('[data-table-pagination-page-number="true"]')?.textContent)
+      .toBe('Страница 1 из 1');
+    expect(compactFooter()?.querySelectorAll('[data-table-pagination-navigation="true"] button'))
+      .toHaveLength(4);
+
+    view.rerender(
+      <TablePagination
+        currentPage={1}
+        totalPages={1}
+        pageSize={10}
+        variant="compact"
+        selectedRowCount={1}
+        selectedCurrentPageRowCount={1}
+        currentPageRowCount={2}
+        totalRowCount={2}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        onSelectCurrentPage={vi.fn()}
+        onClearSelection={vi.fn()}
+      />,
+    );
+
+    expect(compactFooter()?.textContent).toContain('Выбрано 1 из 2');
+    expect(compactFooter()?.textContent).not.toContain('Показано');
   });
 
   it('can render a compact row range without the descriptive prefix', () => {
@@ -308,6 +364,7 @@ describe('TablePagination', () => {
       .toBeTruthy();
     expect(rangeButton.closest('[data-table-pagination-placement="header"]'))
       .toBeTruthy();
+    expect(rangeButton.querySelector('[data-table-range="true"]')).toBeTruthy();
     expect(rangeButton.querySelector('sup')?.textContent).toBe('1-10 из 358');
     expect(screen.queryByText('Строк на странице')).toBeNull();
     expect(screen.queryByRole('button', {
@@ -377,6 +434,46 @@ describe('TablePagination', () => {
       screen.getByRole('navigation', { name: 'Навигация по страницам таблицы' }).classList.contains('knowledge-footer'),
     ).toBe(true);
     expect(document.querySelector('[data-table-pagination-summary="true"]')).toBeTruthy();
+    expect(document.querySelector('[data-table-pagination-controls="true"]')).toBeTruthy();
+  });
+
+  it('anchors classic footer controls to the table edge through the global contract', () => {
+    expect(globalTableStyles).toMatch(
+      /\[data-table-pagination="true"\]\[data-table-pagination-placement="footer"\]\s*\{[^}]*justify-content:\s*space-between;/s,
+    );
+    expect(globalTableStyles).not.toMatch(
+      /\[data-table-pagination="true"\]\[data-table-pagination-placement="footer"\][\s\S]*?\[data-table-pagination-controls="true"\]\s*\{[^}]*order:\s*-1;/,
+    );
+  });
+
+  it('keeps the footer summary typography aligned and preserves its hover affordance', () => {
+    expect(globalTableStyles).toMatch(
+      /\[data-table-pagination="true"\]\[data-table-pagination-placement="footer"\][\s\S]*?\[data-table-pagination-summary="true"\]\s*\{[^}]*padding-inline-start:\s*var\(--data-table-pagination-summary-inline-inset,\s*0px\);[^}]*color:\s*hsl\(var\(--muted-foreground\)\);[^}]*font:\s*inherit;/,
+    );
+    expect(globalTableStyles).toMatch(
+      /\[data-table-pagination="true"\]\[data-table-pagination-placement="footer"\]\s*\{[^}]*margin-inline-start:\s*var\(--data-table-pagination-inline-inset,\s*8px\);[^}]*margin-inline-end:\s*var\(--data-table-pagination-inline-inset,\s*8px\);[^}]*justify-content:\s*space-between;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /\[data-table-pagination-summary="true"\]\s*>\s*:is\(button, span\)\s*\{[^}]*color:\s*hsl\(var\(--muted-foreground\)\);[^}]*font:\s*inherit;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /\[data-table-pagination-summary="true"\]\s*>\s*:is\(button, span\)\s+\[data-table-range="true"\]\s*\{[^}]*color:\s*inherit;/s,
+    );
+    expect(globalTableStyles).not.toMatch(
+      /\[data-table-pagination-summary="true"\]\s*>\s*:is\(button, span\):not\(\[data-selection-active='true'\]\)/,
+    );
+    expect(tablePaginationStyles).toMatch(
+      /\.summaryButton:hover\s*\{[^}]*text-decoration:\s*underline;/s,
+    );
+  });
+
+  it('keeps the DataTable footer flush inside the shared table frame', () => {
+    expect(tableLayoutStyles).toMatch(
+      /\.tableFooter\s*\{[^}]*width:\s*100%;[^}]*margin-inline:\s*0;/s,
+    );
+    expect(tableLayoutStyles).toMatch(
+      /\.tableFooter\s*>\s*:global\(\[data-table-pagination='true'\]\[data-table-pagination-placement='footer'\]\)\s*\{[^}]*margin-inline:\s*0;/s,
+    );
   });
 
   it('reuses the global inset press contract for table navigation buttons', () => {

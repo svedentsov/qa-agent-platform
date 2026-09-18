@@ -6,6 +6,7 @@ export {
 } from './DataTableContextMenuActions';
 export type {
   DataTableProps,
+  DataTableFooterPlacement,
   DataTableGroupingOptions,
   DataTablePaginationOptions,
   ColumnDef,
@@ -26,6 +27,11 @@ export { TableRow } from './molecules/TableRow';
 export { TableColumnSettings } from './molecules/TableColumnSettings';
 export { TablePagination } from './molecules/TablePagination';
 export type { TablePaginationProps } from './molecules/TablePagination';
+export { TableItemNavigation } from './molecules/TableItemNavigation';
+export type {
+  TableItemNavigationAction,
+  TableItemNavigationProps,
+} from './molecules/TableItemNavigation';
 export { ActionsMenu } from './molecules/ActionsMenu';
 export { MiniProgress } from './molecules/MiniProgress';
 export type { MiniProgressProps, EnrichmentStatus } from './molecules/MiniProgress';
@@ -35,6 +41,8 @@ export type { InlineEditableSelectOption, InlineEditableSelectProps } from './mo
 // Atoms
 export { TableCheckbox } from './atoms/TableCheckbox';
 export { TableSortIcon } from './atoms/TableSortIcon';
+export { TableRange, formatTableRange } from './atoms/TableRange';
+export type { TableRangeProps, TableRangeValues } from './atoms/TableRange';
 export { TableCell } from './atoms/TableCell';
 export { TableCellValue } from './atoms/TableCellValue';
 export type { TableCellValueProps } from './atoms/TableCellValue';

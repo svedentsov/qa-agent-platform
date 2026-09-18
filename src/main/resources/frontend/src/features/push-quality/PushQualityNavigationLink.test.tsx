@@ -39,4 +39,25 @@ describe('PushQualityNavigationLink', () => {
     expect(event.defaultPrevented).toBe(false);
     event.preventDefault();
   });
+
+  it('leaves an explicit new-tab click to the browser', () => {
+    const onNavigate = vi.fn();
+    render(
+      <PushQualityNavigationLink
+        href="/target"
+        target="_blank"
+        rel="noopener noreferrer"
+        onNavigate={onNavigate}
+      >
+        Открыть в новой вкладке
+      </PushQualityNavigationLink>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Открыть в новой вкладке' });
+    const event = createEvent.click(link, { button: 0 });
+    fireEvent(link, event);
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
 });

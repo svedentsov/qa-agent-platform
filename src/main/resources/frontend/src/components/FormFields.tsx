@@ -73,7 +73,12 @@ export const Field: React.FC<FieldProps> = ({
             data-disabled={resolvedDisabled ? 'true' : undefined}
             data-invalid={hasError ? 'true' : undefined}
         >
-            <label className={styles.label} htmlFor={resolvedControlId}>
+            <label
+                className={styles.label}
+                htmlFor={resolvedControlId}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={(event) => event.preventDefault()}
+            >
                 <span className={styles.labelText}>{label}</span>
                 {resolvedRequired && (
                     <span className={styles.requiredIndicator} aria-hidden="true">*</span>

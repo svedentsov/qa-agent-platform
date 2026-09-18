@@ -14,8 +14,8 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'> &
 };
 
 /**
- * Keeps client-side navigation for an ordinary left click while preserving
- * the browser's native link behavior for middle/Ctrl/Shift clicks.
+ * Keeps client-side navigation for ordinary same-tab clicks while preserving
+ * the browser's native link behavior for modified and explicit new-tab clicks.
  */
 export const PushQualityNavigationLink = forwardRef<HTMLAnchorElement, Props>(({
   href,
@@ -24,13 +24,15 @@ export const PushQualityNavigationLink = forwardRef<HTMLAnchorElement, Props>(({
   onClick,
   onAuxClick,
   ...anchorProps
-}, ref) => {
+  }, ref) => {
+  const opensInNewTab = anchorProps.target === '_blank';
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.stopPropagation();
     onClick?.(event);
     if (event.defaultPrevented) return;
     if (
       !onNavigate
+      || opensInNewTab
       || event.button !== 0
       || event.metaKey
       || event.ctrlKey

@@ -55,7 +55,7 @@ describe('PushAsyncState', () => {
       </PushAsyncState>,
     );
 
-    expect(screen.getByRole('alert').textContent).toContain('connection lost');
+    expect(screen.getByRole('alert').textContent).toContain('Сервер или сеть временно недоступны');
     expect(screen.queryByText('Блокирующих причин нет')).toBeNull();
     fireEvent.click(screen.getByRole('button', {
       name: 'Повторить загрузку: готовность',

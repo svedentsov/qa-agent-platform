@@ -71,9 +71,11 @@ describe('TableFilterVisibilityControl', () => {
     const control = screen.getByRole('group', {
       name: 'Фильтры всех результатов: 2',
     });
-    fireEvent.click(within(control).getByRole('button', {
+    const trigger = within(control).getByRole('button', {
       name: 'Фильтры всех результатов: 2',
-    }));
+    });
+    expect(trigger.getAttribute('data-table-filter-trigger')).toBe('true');
+    fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', {
       name: 'Отображаемые фильтры',
     });

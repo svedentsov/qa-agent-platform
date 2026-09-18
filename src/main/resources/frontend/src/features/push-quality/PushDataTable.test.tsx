@@ -165,6 +165,12 @@ describe('PushDataTable presentation policy', () => {
     expect(screen.getByRole('button', {
       name: /Показано 1-50 из 75/,
     })).toBeTruthy();
+    const footer = document.querySelector<HTMLElement>(
+      '[data-table-footer-placement="outside"]',
+    );
+    expect(footer).toBeTruthy();
+    expect(footer?.parentElement?.matches('[data-storybook-scroll-area="true"]'))
+      .toBe(false);
   });
 
   it('respects a table-specific initial page size', async () => {
@@ -222,6 +228,102 @@ describe('PushDataTable presentation policy', () => {
     });
     expect(paginationTarget.contains(navigation)).toBe(true);
     expect(navigation.textContent).toContain('1-10 из 25');
+    paginationTarget.remove();
+  });
+
+  it('splits header row navigation from the selection summary below the table', async () => {
+    const compactColumns = columns(4);
+    const paginationTarget = document.createElement('div');
+    document.body.appendChild(paginationTarget);
+    const onSelectIds = vi.fn();
+
+    render(
+      <PushDataTable
+        tableId="push-split-pagination-test"
+        ariaLabel="Таблица с раздельной пагинацией"
+        data={Array.from({ length: 25 }, (_, index) => ({
+          id: `split-row-${index + 1}`,
+          values: [`Split row ${index + 1}`, '', '', ''],
+        }))}
+        defaultColumns={compactColumns}
+        getItemId={item => item.id}
+        selectedIds={new Set(['split-row-1'])}
+        onSelectIds={onSelectIds}
+        pagination={{
+          initialPageSize: 10,
+          pageSizeOptions: [10, 25],
+          showSummaryLabel: false,
+          variant: 'numbered',
+          placement: 'header',
+          splitSummary: true,
+        }}
+        paginationTarget={paginationTarget}
+      />,
+    );
+
+    const navigation = await within(paginationTarget).findByRole('navigation', {
+      name: 'Навигация по страницам таблицы',
+    });
+    const table = screen.getByRole('table', {
+      name: 'Таблица с раздельной пагинацией',
+    });
+    const selectionSummary = screen.getByRole('button', {
+      name: 'Управление выбором: Выбрано 1 из 25',
+    });
+
+    expect(paginationTarget.textContent).toContain('1-10 из 25');
+    expect(navigation.compareDocumentPosition(table)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(selectionSummary)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(paginationTarget).queryByText(/Выбрано 1 из 25/)).toBeNull();
+    paginationTarget.remove();
+  });
+
+  it('supports an audit-style footer without exposing the selection summary', async () => {
+    const compactColumns = columns(4);
+    const paginationTarget = document.createElement('div');
+    document.body.appendChild(paginationTarget);
+
+    render(
+      <PushDataTable
+        tableId="push-audit-footer-pagination-test"
+        ariaLabel="Таблица с аудитной пагинацией"
+        data={Array.from({ length: 25 }, (_, index) => ({
+          id: `audit-footer-row-${index + 1}`,
+          values: [`Audit footer row ${index + 1}`, '', '', ''],
+        }))}
+        defaultColumns={compactColumns}
+        getItemId={item => item.id}
+        selectedIds={new Set(['audit-footer-row-1'])}
+        pagination={{
+          initialPageSize: 10,
+          pageSizeOptions: [10, 25],
+          showSummaryLabel: false,
+          variant: 'numbered',
+          placement: 'header',
+          splitSummary: true,
+          splitFooter: {
+            variant: 'default',
+            showNavigation: true,
+            showSummaryLabel: true,
+            showSelectionSummary: false,
+          },
+        }}
+        paginationTarget={paginationTarget}
+      />,
+    );
+
+    expect(paginationTarget.textContent).toContain('1-10 из 25');
+    const footer = document.querySelector<HTMLElement>(
+      '[data-table-pagination-variant="default"][data-table-pagination-placement="footer"]',
+    );
+    expect(footer).not.toBeNull();
+    expect(footer?.textContent).toContain('Показано 1-10 из 25');
+    expect(footer?.textContent).toContain('Страница 1 из 3');
+    expect(footer?.textContent).not.toContain('Выбрано');
+    expect(footer?.querySelector('[data-table-pagination-navigation="true"]'))
+      .toBeTruthy();
     paginationTarget.remove();
   });
 

@@ -7,22 +7,17 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as goldenApi from './pushGoldenProgramApi';
 import type {
+  PushQualityGoldenDatasetV1,
   PushQualityGoldenPreflightV1,
-  PushQualityGoldenReleaseStatusV1,
 } from './pushEvaluatorQualityApiContract.generated';
-import { PushGoldenWorkflowActions } from './PushGoldenWorkflowActions';
+import {
+  PushGoldenDatasetRegistryAction,
+} from './PushGoldenWorkflowActions';
 import { renderPushQualityTest } from './pushQualityTestHarness';
 
 vi.mock('./pushGoldenProgramApi', () => ({
-  approvePushGoldenRiskDecisions: vi.fn(),
-  assessPushGoldenReadiness: vi.fn(),
-  assignPushGoldenParticipants: vi.fn(),
-  attestPushGoldenCorpus: vi.fn(),
-  expandPushGoldenLabeling: vi.fn(),
-  freezePushGoldenCorpus: vi.fn(),
-  freezePushGoldenRegistry: vi.fn(),
+  freezePushGoldenDatasetRegistry: vi.fn(),
   listPushGoldenEligibleParticipants: vi.fn(),
-  startPushGoldenLabeling: vi.fn(),
 }));
 
 const prepare = vi.fn().mockResolvedValue({
@@ -37,32 +32,35 @@ vi.mock('./useIdempotentOperation', () => ({
 const projectId = '75740000-0000-4000-8000-000000000001';
 const programId = '75740000-0000-4000-8000-000000000002';
 
-const preflight = {
-  samplePolicy: {
-    initialTargetPerEvaluator: 120,
-    targetIncrement: 60,
-    maximumTargetPerEvaluator: 600,
-  },
-  evaluators: [],
-} as unknown as PushQualityGoldenPreflightV1;
 
-const draft = {
+
+const dataset = {
+  id: '76940000-0000-4000-8000-000000000001',
   programId,
+  evaluatorPlanId: '76940000-0000-4000-8000-000000000002',
   projectId,
+  evaluatorCode: 'TOV_MESSAGE_SPECIFICITY',
+  anchorEvaluatorVersionId: '76940000-0000-4000-8000-000000000003',
+  anchorEvaluatorVersionNumber: 5,
+  oracleContractHash: '1'.repeat(64),
+  compatibilityPolicyHash: '2'.repeat(64),
   status: 'DRAFT',
-  aggregateRevision: 2,
-  evaluatorCount: 56,
   participantCount: 0,
-  riskDecisionCount: 0,
   sourceItemCount: 0,
-  pendingNearDuplicateCount: 0,
+  currentWaveNumber: 0,
+  requiredTarget: 120,
+  maximumTarget: 600,
+  labeledCount: 0,
   overlapStatus: 'PENDING',
+  pendingOverlapCount: 0,
+  readinessHash: null,
   contaminationStatus: 'UNKNOWN',
-  contaminationAttestationId: null,
-  contaminationAttestationStatus: null,
-  selectedItemCount: 0,
-  systemRecommendation: null,
-} as PushQualityGoldenReleaseStatusV1;
+  publishedDatasetId: null,
+  publishedRevisionId: null,
+  publishedReleaseHash: null,
+  aggregateRevision: 1,
+  updatedAt: '2026-09-06T00:10:00Z',
+} as PushQualityGoldenDatasetV1;
 
 afterEach(() => {
   cleanup();
@@ -70,25 +68,10 @@ afterEach(() => {
 });
 
 describe('PushGoldenWorkflowActions', () => {
-  it('keeps the workflow visibly read-only while server commands are disabled', () => {
-    renderPushQualityTest(<PushGoldenWorkflowActions
-      projectId={projectId}
-      preflight={preflight}
-      data={draft}
-      capabilities={{
-        commandsEnabled: false,
-        canCurateGolden: true,
-        canDecide: true,
-      }}
-      onCommitted={vi.fn()}
-    />);
 
-    expect(screen.getByText('Операционные команды Golden выключены')).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(goldenApi.listPushGoldenEligibleParticipants).not.toHaveBeenCalled();
-  });
 
-  it('assigns four distinct eligible humans with auditable reasons', async () => {
+
+  it('freezes a five-person registry only for the selected evaluator dataset', async () => {
     const onCommitted = vi.fn();
     const roles = [
       ['REVIEWER_A', 'Разметчик A', true, false, false],
@@ -97,9 +80,9 @@ describe('PushGoldenWorkflowActions', () => {
       ['QA_LEAD', 'QA-лид', false, false, true],
     ] as const;
     const candidates = roles.map(([, label, canAnnotate, canAdjudicate, canApprove], index) => ({
-      membershipId: `75740000-0000-4000-8000-00000000001${index}`,
-      userId: `75740000-0000-4000-8000-00000000002${index}`,
-      username: `human-${index}`,
+      membershipId: `76940000-0000-4000-8000-00000000001${index}`,
+      userId: `76940000-0000-4000-8000-00000000002${index}`,
+      username: `dataset-human-${index}`,
       displayName: label,
       canAnnotate,
       canAdjudicate,
@@ -107,22 +90,25 @@ describe('PushGoldenWorkflowActions', () => {
     }));
     vi.mocked(goldenApi.listPushGoldenEligibleParticipants)
       .mockResolvedValue(candidates);
-    vi.mocked(goldenApi.assignPushGoldenParticipants)
-      .mockResolvedValue({ participantCount: 4 } as never);
+    vi.mocked(goldenApi.freezePushGoldenDatasetRegistry)
+      .mockResolvedValue({
+        goldenDatasetId: dataset.id,
+        status: 'REGISTRY_FROZEN',
+        participantCount: 5,
+        registryHash: '3'.repeat(64),
+        aggregateRevision: 2,
+        idempotentReplay: false,
+      });
 
-    renderPushQualityTest(<PushGoldenWorkflowActions
+    renderPushQualityTest(<PushGoldenDatasetRegistryAction
       projectId={projectId}
-      preflight={preflight}
-      data={draft}
-      capabilities={{
-        commandsEnabled: true,
-        canCurateGolden: true,
-        canDecide: false,
-      }}
+      dataset={dataset}
+      canCurate
       onCommitted={onCommitted}
     />);
 
-    expect(await screen.findAllByText('Разметчик A · @human-0')).toHaveLength(2);
+    expect(await screen.findAllByText('Разметчик A · @dataset-human-0'))
+      .toHaveLength(2);
     roles.forEach(([, label], index) => {
       fireEvent.change(screen.getByRole('combobox', {
         name: new RegExp(label),
@@ -132,30 +118,34 @@ describe('PushGoldenWorkflowActions', () => {
     });
     screen.getAllByRole('textbox').forEach((input, index) => {
       fireEvent.change(input, {
-        target: { value: `Независимая роль подтверждена ${index}` },
+        target: { value: `Роль dataset подтверждена ${index}` },
       });
     });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', {
-      name: 'Зафиксировать четыре роли',
+      name: 'Зафиксировать роли этого dataset',
     }));
 
     await waitFor(() => {
-      expect(goldenApi.assignPushGoldenParticipants).toHaveBeenCalledTimes(1);
+      expect(goldenApi.freezePushGoldenDatasetRegistry).toHaveBeenCalledTimes(1);
     });
-    const command = vi.mocked(goldenApi.assignPushGoldenParticipants)
+    const command = vi.mocked(goldenApi.freezePushGoldenDatasetRegistry)
       .mock.calls[0][3];
     expect(command.participants.map(value => value.role)).toEqual(
       roles.map(([role]) => role),
     );
     expect(new Set(command.participants.map(value => value.userId)).size).toBe(4);
-    expect(goldenApi.assignPushGoldenParticipants).toHaveBeenCalledWith(
+    expect(goldenApi.freezePushGoldenDatasetRegistry).toHaveBeenCalledWith(
       projectId,
-      programId,
-      2,
+      dataset.id,
+      1,
       command,
       'golden-workflow-test-key-0001',
     );
+    expect(prepare).toHaveBeenCalledWith(command, expect.objectContaining({
+      goldenDatasetId: dataset.id,
+      aggregateRevision: 1,
+    }));
     expect(complete).toHaveBeenCalledTimes(1);
     expect(onCommitted).toHaveBeenCalledTimes(1);
   });

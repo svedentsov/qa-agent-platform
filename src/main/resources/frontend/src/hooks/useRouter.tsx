@@ -150,6 +150,7 @@ const pushQualityAnchorTarget = (
 ): string | null => {
   if (
     anchor.hasAttribute('download')
+    || anchor.hasAttribute('data-push-quality-local-selection')
     || (anchor.target && anchor.target !== '_self')
   ) return null;
 

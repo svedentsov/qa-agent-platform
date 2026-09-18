@@ -7,6 +7,7 @@ export interface InlineEditableSelectOption {
   value: string;
   label: string;
   indicatorColor?: string;
+  disabled?: boolean;
 }
 
 export interface InlineEditableSelectProps {
@@ -18,7 +19,11 @@ export interface InlineEditableSelectProps {
   className?: string;
   triggerClassName?: string;
   isPill?: boolean;
+  tableCellControl?: boolean;
   buttonHeight?: 'auto';
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
+  title?: string;
 }
 
 const CheckIcon = () => (
@@ -45,7 +50,11 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
   className = '',
   triggerClassName = '',
   isPill = false,
+  tableCellControl = false,
   buttonHeight,
+  ariaLabel,
+  ariaDescribedBy,
+  title,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -103,6 +112,10 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
   }, [disabled, isLoading]);
 
   const handleSelect = useCallback(async (option: InlineEditableSelectOption) => {
+    if (option.disabled) {
+      return;
+    }
+
     if (option.value === currentValue) {
       setIsOpen(false);
       return;
@@ -154,7 +167,11 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={`${styles.container} ${className}`} onClick={handleContainerClick}>
+    <div
+      className={`${styles.container} ${tableCellControl ? styles.cellControl : ''} ${className}`}
+      data-table-cell-control={tableCellControl ? 'true' : undefined}
+      onClick={tableCellControl ? handleToggle : handleContainerClick}
+    >
       <div
         ref={triggerRef}
         className={triggerClasses}
@@ -163,6 +180,10 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
         onKeyDown={handleKeyDown}
         tabIndex={disabled ? -1 : 0}
         role="button"
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        title={title}
+        aria-disabled={disabled || undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
@@ -186,10 +207,12 @@ export const InlineEditableSelect: React.FC<InlineEditableSelectProps> = ({
             return (
               <div
                 key={option.value}
-                className={`${styles.option} ${isSelected ? styles.selected : ''}`}
-                onClick={() => handleSelect(option)}
+                className={`${styles.option} ${isSelected ? styles.selected : ''} ${option.disabled ? styles.optionDisabled : ''}`}
+                onClick={() => { void handleSelect(option); }}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={option.disabled || undefined}
+                tabIndex={option.disabled ? -1 : 0}
               >
                 {option.indicatorColor && (
                   <span

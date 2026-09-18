@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cspClassName } from '../../../security/cspDynamicStyles';
+import { Tooltip } from '../../Tooltip';
 import type { ColumnDef, TableHeaderProps } from '../types';
 import { TableCheckbox } from '../atoms/TableCheckbox';
 import { TableHeaderCell } from '../atoms/TableHeaderCell';
@@ -190,6 +191,10 @@ const SortableHeaderCell = <T,>({
     onKeyboardReorder(event.key === 'ArrowLeft' ? 'up' : 'down');
   };
 
+  const headerContent = column.renderHeader
+    ? column.renderHeader(column)
+    : column.label;
+
   return (
     <div
       className={dragClassName}
@@ -227,7 +232,11 @@ const SortableHeaderCell = <T,>({
         hideSortIcon={column.hideSortIcon}
         onSort={isSortable ? onSort : undefined}
       >
-        {column.renderHeader ? column.renderHeader(column) : column.label}
+        {column.headerTooltip && !column.renderHeader ? (
+          <Tooltip inline content={column.headerTooltip}>
+            {headerContent}
+          </Tooltip>
+        ) : headerContent}
       </TableHeaderCell>
       {canResize && (
         <div
@@ -284,6 +293,7 @@ export const TableHeader = <T,>({
   onResizeColumn,
   onAutoFitColumn,
   onResetColumnWidth,
+  renderCheckboxHeader,
 }: TableHeaderProps<T>) => {
   const safeColumns = columns ?? [];
   const visibleColumns = safeColumns.filter(col => col.visible).sort((a, b) => a.order - b.order);
@@ -353,14 +363,16 @@ export const TableHeader = <T,>({
               role="columnheader"
               aria-label="Выбор строк"
             >
-              {onSelectAll && (
-                <TableCheckbox
-                  checked={isAllSelected}
-                  indeterminate={isIndeterminate}
-                  ariaLabel={isAllSelected ? 'Снять выбор со всех строк' : 'Выбрать все строки'}
-                  onChange={onSelectAll}
-                />
-              )}
+              {renderCheckboxHeader
+                ? renderCheckboxHeader()
+                : onSelectAll && (
+                  <TableCheckbox
+                    checked={isAllSelected}
+                    indeterminate={isIndeterminate}
+                    ariaLabel={isAllSelected ? 'Снять выбор со всех строк' : 'Выбрать все строки'}
+                    onChange={onSelectAll}
+                  />
+                )}
             </div>
           );
         }

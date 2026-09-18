@@ -45,7 +45,6 @@ PushQualityAnnotationBatchesWorkspaceProps
   const projectId = parameters.get('projectId')
     || (runtime.fixtureMode ? PUSH_EVALUATOR_QUALITY_FIXTURE_PROJECT_ID : '');
   const evaluatorFilter = parameters.get('evaluatorCode')?.trim().toUpperCase() ?? '';
-  const goldenProgramId = parameters.get('goldenProgramId')?.trim() ?? '';
   const scenario = runtime.fixtureMode ? runtime.fixtureScenario : null;
   const batches = useQuery({
     queryKey: pushEvaluatorQualityKeys.annotationBatches(projectId, scenario),
@@ -54,10 +53,8 @@ PushQualityAnnotationBatchesWorkspaceProps
     retry: false,
   });
   const visible = batches.data?.items.filter(item => (
-    (!evaluatorFilter || item.evaluatorCode === evaluatorFilter)
-    && (!goldenProgramId || item.goldenProgramId === goldenProgramId)
+    !evaluatorFilter || item.evaluatorCode === evaluatorFilter
   )) ?? [];
-  const goldenQueue = Boolean(goldenProgramId);
 
   const replaceParameters = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(search);
@@ -86,13 +83,9 @@ PushQualityAnnotationBatchesWorkspaceProps
         <header className={styles.header}>
           <span className={styles.icon}><ClipboardCheck aria-hidden="true" /></span>
           <div>
-            <h1>{goldenQueue
-              ? 'Golden-разметка всех LLM-проверок'
-              : 'Разметка качества проверок'}</h1>
+            <h1>Разметка качества проверок</h1>
             <p>
-              {goldenQueue
-                ? 'Показаны только очереди выбранной Golden-программы. Каждый разметчик видит исходный текст и рубрику, но не ответ проверки и не голос второго разметчика.'
-                : 'Выберите очередь, чтобы получить независимое задание разметчика или разрешить расхождение. Ответы проверок не раскрываются.'}
+              Выберите очередь, чтобы получить независимое задание разметчика или разрешить расхождение. Ответы проверок не раскрываются.
             </p>
           </div>
         </header>
@@ -113,9 +106,7 @@ PushQualityAnnotationBatchesWorkspaceProps
           <PushPageState
             kind="empty"
             title="Подходящих batches нет"
-            description={goldenQueue
-              ? 'Для этой Golden-программы очереди ещё не созданы или текущему участнику они недоступны.'
-              : evaluatorFilter
+            description={evaluatorFilter
               ? `Для ${evaluatorFilter} очередь ещё не создана.`
               : 'Очереди появляются после подготовки и фиксации набора для разметки.'}
           />
@@ -129,7 +120,6 @@ PushQualityAnnotationBatchesWorkspaceProps
                 annotationMode: 'REVIEWER',
               });
               if (runtime.fixtureMode) next.set('fixtureScenario', runtime.fixtureScenario);
-              if (batch.goldenProgramId) next.set('goldenProgramId', batch.goldenProgramId);
               return (
                 <li key={batch.batchId} className={styles.card}>
                   <div className={styles.cardTop}>
@@ -138,8 +128,8 @@ PushQualityAnnotationBatchesWorkspaceProps
                       <code>{batch.batchId}</code>
                     </div>
                     <div className={styles.cardStatuses}>
-                      <PushStatusBadge tone={batch.source === 'GOLDEN' ? 'informative' : 'neutral'}>
-                        {batch.source === 'GOLDEN' ? 'Golden' : 'Производственная'}
+                      <PushStatusBadge tone="neutral">
+                        Производственная
                       </PushStatusBadge>
                       <PushStatusBadge tone={badgeTone(batch.status)}>{batch.status}</PushStatusBadge>
                     </div>
@@ -160,7 +150,7 @@ PushQualityAnnotationBatchesWorkspaceProps
                       </dd>
                     </div>
                     <div>
-                      <dt>Raw retention до</dt>
+                      <dt>Исходные данные хранятся до</dt>
                       <dd>{batch.rawContentRetentionUntil
                         ? formatPushEvaluatorQualityDateTime(batch.rawContentRetentionUntil)
                         : '—'}</dd>

@@ -8,6 +8,9 @@ const toolbarStyles = readFileSync(resolve(
 const drawerStyles = readFileSync(resolve(
   'src/components/details-drawer/DetailsDrawer.module.css',
 ), 'utf8');
+const editorToolbarStyles = readFileSync(resolve(
+  'src/features/knowledge/components/editor/EditorToolbar.module.css',
+), 'utf8');
 const toolbarSource = readFileSync(resolve(
   'src/features/knowledge/components/editor/plugins/FloatingTextFormatToolbarPlugin.tsx',
 ), 'utf8');
@@ -31,9 +34,18 @@ describe('FloatingTextFormatToolbar layer contract', () => {
     const toolbarLayer = readLayer(toolbarStyles, 'toolbar');
     const drawerLayer = readLayer(drawerStyles, 'drawer');
     const modalLayer = readLayer(toolbarStyles, 'modalOverlay');
+    const dropdownLayer = readLayer(editorToolbarStyles, 'dropdownMenu');
 
     expect(toolbarLayer).toBeGreaterThan(drawerLayer);
     expect(toolbarLayer).toBeLessThan(modalLayer);
+    expect(dropdownLayer).toBeGreaterThan(drawerLayer);
+    expect(dropdownLayer).toBeLessThan(modalLayer);
+  });
+
+  it('preserves the editor selection while activating floating controls', () => {
+    expect(toolbarSource).toMatch(
+      /aria-label=\{command\.label\}[\s\S]*onMouseDown=\{\(event\) => event\.preventDefault\(\)\}/u,
+    );
   });
 
   it('dismisses transient formatting controls when the surrounding panel scrolls', () => {
@@ -44,7 +56,7 @@ describe('FloatingTextFormatToolbar layer contract', () => {
 
   it('lets the Lexical anchor position the slash-command popover without viewport jumps', () => {
     expect(markdownSurfaceStyles).toMatch(
-      /\.typeahead-popover\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*9999;/s,
+      /\.typeahead-popover\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*10600;/s,
     );
     expect(markdownSurfaceStyles).not.toMatch(
       /\.typeahead-popover\s*\{[^}]*position:\s*fixed;/s,

@@ -7,7 +7,7 @@
   flex: 1 1 auto;
   flex-direction: column;
   row-gap: var(--app-page-vertical-gap);
-  padding: 16px var(--page-side-padding) 32px;
+  padding: 8px var(--page-side-padding);
   overflow: auto;
   overscroll-behavior: contain;
   color: hsl(var(--foreground));
@@ -48,7 +48,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding-top: 4px;
+  padding-top: 0;
 }
 
 .intro > div {
@@ -203,14 +203,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
   align-items: stretch;
-  gap: 16px;
+  gap: 8px;
 }
 
 .stepCard {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);

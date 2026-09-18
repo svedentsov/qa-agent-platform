@@ -67,6 +67,7 @@ describe('SearchInput', () => {
 
   it('uses the full trailing width and hides the search icon only in extra-narrow containers', () => {
     expect(searchInputStyles).toContain('flex-basis: 240px;');
+    expect(searchInputStyles).toContain('min-width: 112px;');
     expect(searchInputStyles).toContain('padding-inline-end: var(--density-gap);');
     expect(searchInputStyles).toContain(
       ".searchWrapper[data-has-value='true'] .searchInput",

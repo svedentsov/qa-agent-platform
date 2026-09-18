@@ -1,32 +1,31 @@
 .workspace {
   display: grid;
+  flex: 1 1 auto;
   min-width: 0;
-  gap: 0;
-  padding: 0 0 32px;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0 0;
+  overflow: hidden;
 }
 
-.intro,
 .pageState {
-  margin: 8px var(--page-side-padding) 0;
-}
-
-.intro {
-  max-width: 72ch;
-}
-
-.intro p {
-  max-width: 68ch;
-  color: hsl(var(--muted-foreground));
+  margin: 0 var(--page-side-padding);
 }
 
 .dictionaryTable.dictionaryTable {
   width: calc(100% - (var(--page-side-padding) * 2));
   max-width: calc(100% - (var(--page-side-padding) * 2));
   margin-inline: var(--page-side-padding);
+  margin-block: 0;
 }
 
 .dictionarySearch {
   width: min(360px, 100%);
+}
+
+.dictionaryToolbar {
+  margin-block-start: 0;
 }
 
 .rowActions {
@@ -37,8 +36,6 @@
   gap: 4px;
 }
 
-.intro,
-.intro > div,
 .drawerContent,
 .summary,
 .summaryLead,
@@ -49,8 +46,6 @@
   gap: 8px;
 }
 
-.intro h2,
-.intro p,
 .summary p,
 .entriesSection h3,
 .entriesSection p {
@@ -60,7 +55,7 @@
 .drawerContent {
   container-type: inline-size;
   gap: 16px;
-  padding: 16px 18px 28px;
+  padding: 8px;
 }
 
 .summary {
@@ -136,10 +131,11 @@
 
 .usageSection {
   gap: 10px;
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  background: hsl(var(--card));
+}
+
+.usageTable {
+  width: 100%;
+  min-width: 0;
 }
 
 .usageHeading {
@@ -151,66 +147,6 @@
 .usageHeading p,
 .usageNote {
   margin: 0;
-}
-
-.usageList {
-  display: grid;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  gap: 6px;
-  list-style: none;
-}
-
-.usageList a {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 16px;
-  min-height: 44px;
-  align-items: center;
-  color: inherit;
-  border: 1px solid hsl(var(--border-subtle));
-  border-radius: var(--radius);
-  padding: 7px 10px;
-  gap: 10px;
-  text-decoration: none;
-}
-
-.usageList a:hover {
-  border-color: hsl(var(--border));
-  background: hsl(var(--muted) / 0.35);
-}
-
-.usageList a:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
-.usageList a > span:first-child {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
-.usageList strong,
-.usageList code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.usageList code,
-.usageMetadata,
-.usageNote {
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
-}
-
-.usageMetadata {
-  white-space: nowrap;
-}
-
-.usageList svg {
-  width: 16px;
-  height: 16px;
 }
 
 .entriesSection {
@@ -292,17 +228,8 @@
     gap: 10px;
   }
 
-  .usageHeading,
-  .usageList a {
+  .usageHeading {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .usageList svg {
-    display: none;
-  }
-
-  .usageMetadata {
-    white-space: normal;
   }
 
   .entryHeader {
@@ -369,7 +296,7 @@
   }
 
   .drawerContent {
-    padding: 12px 12px 24px;
+    padding: 8px;
   }
 
   .entriesHeading {

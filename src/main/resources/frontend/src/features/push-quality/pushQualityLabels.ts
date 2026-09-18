@@ -47,6 +47,7 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   INVALID_SCHEMA: 'Формат файла не поддерживается',
   QUEUED: 'В очереди',
   RUNNING: 'Выполняется',
+  COMPLETE: 'Завершено',
   COMPLETED: 'Завершено',
   ABSTAIN: 'Модель воздержалась',
   ABSTAINED: 'Модель воздержалась',
@@ -58,6 +59,8 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   RETRYABLE_FAILURE: 'Можно повторить',
   INVALID_OUTPUT: 'Некорректный ответ модели',
   UNAVAILABLE: 'Недоступно',
+  SATISFIED: 'Порог соблюдён',
+  BREACHED: 'Порог нарушен',
   INCOMPLETE: 'Не завершено',
   BUDGET_EXHAUSTED: 'Лимит вычислений исчерпан',
   REJECTED_BY_VALIDATOR: 'Отклонено проверкой ответа',
@@ -101,6 +104,13 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   DISMISSED: 'Отклонено проверяющим',
   DETERMINISTIC: 'Детерминированная проверка',
   SEMANTIC: 'Семантическая проверка',
+  ROW_BAND: 'Диапазон решения строки',
+  COMPLETENESS: 'Полнота результата',
+  FLOOR: 'Нижний порог',
+  BATCH: 'Пакетная политика',
+  PLATFORM_HARD_GATE: 'Обязательное системное ограничение',
+  EVALUATOR: 'Проверка',
+  GROUP: 'Группа',
   RULE_TEMPLATE: 'Шаблон правила',
   SEMANTIC_TEMPLATE: 'Семантический шаблон',
   VALIDATED: 'Проверено',
@@ -434,6 +444,54 @@ export const pushUnitLabel = (
   return UNIT_LABELS[unit] ?? `единица измерения: ${unit}`;
 };
 
+const HTTP_ERROR_LABELS: Record<number, string> = {
+  400: 'Параметры запроса некорректны.',
+  401: 'Сеанс истёк. Войдите снова.',
+  403: 'Недостаточно прав для этого действия.',
+  404: 'Запрошенные данные не найдены.',
+  409: 'Данные изменились или операция уже выполняется. Обновите данные.',
+  412: 'Данные изменились. Обновите страницу и повторите действие.',
+  422: 'Сервер отклонил параметры запроса. Проверьте заполненные поля.',
+  429: 'Слишком много запросов. Повторите позже.',
+  500: 'Сервер временно недоступен.',
+  502: 'Сервер временно недоступен.',
+  503: 'Сервер временно недоступен.',
+  504: 'Сервер не ответил вовремя.',
+};
+
+const knownTechnicalErrorLabel = (message: string): string | null => {
+  const normalized = message.trim().toLowerCase();
+  if (/^CSV_REQUIRED_VALUE(?:\b|:)/i.test(message.trim())) {
+    return 'В одной из записей CSV пустое обязательное поле («Заголовок пуша» или «Текст пуша»). Исправьте CSV и загрузите его снова.';
+  }
+  if (/^(request failed|failed to fetch|network|offline|connection (lost|closed)|unavailable)$/i.test(message)
+    || normalized.includes('networkerror')) {
+    return 'Сервер или сеть временно недоступны.';
+  }
+  if (/^(timeout|timed out)$/i.test(message)) return 'Сервер не ответил вовремя.';
+  if (/^clipboard (unavailable|denied)$/i.test(message)) return 'Буфер обмена недоступен.';
+  if (/^(wrong context|execution_identity_mismatch|diagnostic_identity_mismatch)$/i.test(message)) {
+    return 'Сервер вернул данные другого контекста. Обновите выбранные данные.';
+  }
+  if (/^(evaluator_attempt_exchange_invalid|execution_attempt_result_invalid|execution_lineage_invalid)$/i.test(message)) {
+    return 'Сервер вернул несовместимые сведения о сохранённом вызове. Обновите данные.';
+  }
+  if (/^golden_intake_response_invalid$/i.test(message)) {
+    return 'Сервер вернул несовместимый ответ подготовки эталонных данных.';
+  }
+  return null;
+};
+
+const errorStatus = (error: unknown): number | null => {
+  if (!error || typeof error !== 'object') return null;
+  const value = (error as { status?: unknown }).status;
+  return typeof value === 'number' && Number.isInteger(value) ? value : null;
+};
+
+const appendErrorExplanation = (fallback: string, explanation: string): string => (
+  `${fallback.trim().replace(/[.!?]+$/, '')}. ${explanation}`
+);
+
 export const pushErrorText = (
   error: unknown,
   fallback: string,
@@ -441,6 +499,10 @@ export const pushErrorText = (
   const message = error instanceof Error ? error.message.trim() : '';
   if (!message) return fallback;
   if (CYRILLIC_TEXT.test(message)) return message;
+  const knownExplanation = knownTechnicalErrorLabel(message);
+  if (knownExplanation) return appendErrorExplanation(fallback, knownExplanation);
+  const statusExplanation = HTTP_ERROR_LABELS[errorStatus(error) ?? -1];
+  if (statusExplanation) return appendErrorExplanation(fallback, statusExplanation);
   return `${fallback.replace(/[.!?]+$/, '')}. Техническая причина: ${message}`;
 };
 

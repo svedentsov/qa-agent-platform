@@ -66,8 +66,16 @@ describe('DataTableToolbar', () => {
     const trailingActions = toolbar?.querySelector(
       '[data-table-toolbar-actions="true"]',
     );
+    const filterRegion = toolbar?.querySelector(
+      '[data-table-toolbar-filter-region="true"]',
+    );
     expect(primaryControls?.contains(screen.getByTestId('search'))).toBe(true);
     expect(primaryControls?.contains(screen.getByTestId('filters'))).toBe(true);
+    expect(filterRegion?.contains(screen.getByTestId('filters'))).toBe(true);
+    expect(filterRegion?.querySelector('[data-toggle-group-nav="true"]'))
+      .not.toBeNull();
+    expect(filterRegion?.querySelector('[data-toggle-group-nav-scroller="true"]'))
+      .not.toBeNull();
     expect(primaryControls?.contains(screen.getByTestId('sorting'))).toBe(false);
     expect(trailingActions?.contains(screen.getByTestId('sorting'))).toBe(true);
     expect(trailingActions?.contains(screen.getByTestId('actions'))).toBe(true);
@@ -103,16 +111,68 @@ describe('DataTableToolbar', () => {
       '--data-table-block-gap: var(--data-table-toolbar-table-gap);',
     );
     expect(globalTableStyles).toMatch(
-      /\[data-table-section="true"\]\.table-section-shell\s*\{[^}]*gap:\s*var\(--data-table-toolbar-table-gap,\s*8px\);/s,
+      /body\s+\[data-table-section="true"\]\.table-section-shell\s*\{[^}]*gap:\s*var\(--data-table-toolbar-table-gap,\s*8px\);/s,
     );
     expect(globalTableStyles).toMatch(
-      /\[data-table-section="true"\]\.table-section-shell\s+\.data-table-frame\s*\{[^}]*margin-block:\s*0;/s,
+      /body\s+\[data-table-section="true"\]\.table-section-shell\s+\.data-table-frame\s*\{[^}]*margin-block:\s*0;/s,
     );
   });
 
   it('lets primary controls claim the inline space left by trailing actions', () => {
     expect(toolbarStyles).toMatch(
       /\.left\s*\{[^}]*min-width:\s*0;[^}]*flex:\s*1 1 auto;/s,
+    );
+  });
+
+  it('keeps the table toolbar on one row and clips the shrinking primary group', () => {
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\]\s*\{[^}]*width:\s*calc\([\s\S]*?data-table-toolbar-inline-gutter[\s\S]*?\);[^}]*flex-flow:\s*row nowrap;[^}]*overflow:\s*hidden;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\]\s*\{[^}]*margin-inline:\s*var\(--data-table-toolbar-inline-gutter,\s*0px\);[^}]*margin-block:\s*0;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-toolbar-primary-controls="true"\]\s*\{[^}]*min-width:\s*0;[^}]*flex:\s*1 1 auto;[^}]*flex-wrap:\s*nowrap;[^}]*overflow:\s*hidden;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-toolbar-actions="true"\]\s*\{[^}]*flex:\s*0 0 auto;[^}]*flex-wrap:\s*nowrap;/s,
+    );
+  });
+
+  it('keeps table filter labels intrinsic while the primary group clips overflow', () => {
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-toolbar-filter-region="true"\][\s\S]*?\[data-toggle-group-nav-content="true"\]\s*>\s*\*:not\(\[data-table-status-filter="true"\]\)\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-width:\s*none;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-toolbar-primary-controls="true"\][\s\S]*?>\s*\[data-table-filter-control="true"\]\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-width:\s*none;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-filter-trigger="true"\]\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-width:\s*none;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-filter-trigger="true"\]\s*>\s*span\s*\{[^}]*overflow:\s*visible;[^}]*text-overflow:\s*clip;/s,
+    );
+  });
+
+  it('reserves count-badge clearance inside the horizontally scrolling filter rail', () => {
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-toolbar="true"\]\[data-table-toolbar-layout="table"\][\s\S]*?\[data-table-toolbar-filter-region="true"\]\s*>\s*\[data-toggle-group-nav="true"\]\s*\{[^}]*height:\s*40px;[^}]*min-height:\s*40px;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /\[data-toggle-group-nav="true"\]\s*>\s*\[data-toggle-group-nav-scroller="true"\]\s*\{[^}]*display:\s*flex;[^}]*height:\s*40px;[^}]*min-height:\s*40px;[^}]*align-items:\s*center;/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /\[data-toggle-group-nav-content="true"\]\s*\{[^}]*padding-inline-end:\s*4px;/s,
+    );
+  });
+
+  it('owns the active filter underlay in the global table toolbar contract', () => {
+    expect(globalTableStyles).toContain('--data-table-filter-underlay-shadow:');
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-status-filter="true"\][\s\S]*?\[data-toggle-group-nav-scroller="true"\][\s\S]*?>\s*div\s*>\s*\[aria-hidden="true"\]\s*\{[^}]*z-index:\s*1;[^}]*background:\s*hsl\(var\(--background\)\);[^}]*box-shadow:\s*var\(--data-table-filter-underlay-shadow\);/s,
+    );
+    expect(globalTableStyles).toMatch(
+      /body\s+\[data-table-filter-trigger="true"\]:is\([\s\S]*?\[aria-pressed="true"\],[\s\S]*?\[aria-expanded="true"\][\s\S]*?\)\s*\{[^}]*z-index:\s*1;[^}]*background:\s*hsl\(var\(--background\)\);[^}]*box-shadow:\s*var\(--data-table-filter-underlay-shadow\);/s,
     );
   });
 

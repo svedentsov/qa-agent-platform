@@ -61,6 +61,8 @@ function ToolbarButton({ command, isActive, isDisabled, onClick }: ToolbarButton
     <button
       className={`${styles.button} ${isActive ? styles.active : ''} ${isDisabled ? styles.disabled : ''}`}
       title={`${command.label}${command.shortcut ? ` (${command.shortcut})` : ''}`}
+      aria-label={command.label}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       type="button"
       disabled={isDisabled}
