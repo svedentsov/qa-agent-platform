@@ -1,6 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .PolicyScenarioResult;
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
@@ -9,39 +9,22 @@ import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .ScenarioSignals;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
     .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .FormulaPreviewEvaluator;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .FormulaPreviewGroup;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreDecisionPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreDecisionPolicySnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaPreview;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreGroup;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.*;
+
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-    .PUSH_QUALITY_PROFILE_EDIT;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.DECISION_POLICY_PREVIEW_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-    .PushNumericScoringContracts.FORMULA_PREVIEW_VERSION;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes
+    .PROFILE_EDIT;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.DECISION_POLICY_PREVIEW_VERSION;
+
 
 /**
  * Authorized server-side preview for the profile formula editor.
@@ -50,13 +33,13 @@ import static com.svedentsov.qa.pushquality.domain
 public final class PushScoreFormulaPreviewService {
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushProfilePublicationCompiler compiler;
     private final PushDecisionPolicyScenarioEvaluator scenarioEvaluator;
 
     public PushScoreFormulaPreviewService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushProfilePublicationCompiler compiler,
         PushDecisionPolicyScenarioEvaluator scenarioEvaluator
     ) {
@@ -78,24 +61,6 @@ public final class PushScoreFormulaPreviewService {
     public Mono<ScoreFormulaPreview> preview(
         UUID projectId,
         ScoreFormulaDefinition definition,
-        Map<String, BigDecimal> evaluatorScores
-    ) {
-        Objects.requireNonNull(projectId, "projectId");
-        Objects.requireNonNull(definition, "definition");
-        Objects.requireNonNull(evaluatorScores, "evaluatorScores");
-        return projectAuthorizer.requireProjectAccess(projectId)
-            .flatMap(ignored -> permissions.require(
-                PUSH_QUALITY_PROFILE_EDIT
-            ))
-            .then(Mono.fromSupplier(() -> calculate(
-                definition,
-                evaluatorScores
-            )));
-    }
-
-    public Mono<ScoreFormulaPreview> preview(
-        UUID projectId,
-        ScoreFormulaDefinition definition,
         Map<String, BigDecimal> evaluatorScores,
         ScoreDecisionPolicy decisionPolicy,
         List<ScenarioEvaluatorCell> scenarioCells,
@@ -103,37 +68,24 @@ public final class PushScoreFormulaPreviewService {
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(definition, "definition");
-        boolean legacyScores = evaluatorScores != null;
-        boolean scenario = scenarioCells != null;
-        if (legacyScores == scenario) {
+        if (evaluatorScores != null) {
             throw new IllegalArgumentException(
-                "exactly one preview input path is required"
+                "legacy evaluator score maps are no longer supported; "
+                    + "use typed scenario inputs"
             );
         }
-        if (scenario && decisionPolicy == null) {
+        if (decisionPolicy == null) {
             throw new IllegalArgumentException(
                 "scenario preview requires a decision policy"
             );
         }
-        if (legacyScores && decisionPolicy != null) {
-            throw new IllegalArgumentException(
-                "decision policy preview requires typed scenario inputs"
-            );
-        }
+        Objects.requireNonNull(scenarioCells, "scenarioCells");
+        Objects.requireNonNull(signals, "signals");
         return projectAuthorizer.requireProjectAccess(projectId)
             .flatMap(ignored -> permissions.require(
-                PUSH_QUALITY_PROFILE_EDIT
+                PROFILE_EDIT
             ))
             .then(Mono.fromSupplier(() -> {
-                if (legacyScores) {
-                    return calculate(
-                        definition,
-                        Objects.requireNonNull(
-                            evaluatorScores,
-                            "evaluatorScores"
-                        )
-                    );
-                }
                 ScoreFormulaSnapshot formula = compiler
                     .compileScoreFormula(definition);
                 ScoreDecisionPolicySnapshot policy = compiler
@@ -155,67 +107,11 @@ public final class PushScoreFormulaPreviewService {
                         formula,
                         policy,
                         cells,
-                        signals == null ? ScenarioSignals.none() : signals
+                        signals
                     ),
-                    signals == null ? ScenarioSignals.none() : signals
+                    signals
                 );
             }));
-    }
-
-    private ScoreFormulaPreview calculate(
-        ScoreFormulaDefinition definition,
-        Map<String, BigDecimal> evaluatorScores
-    ) {
-        ScoreFormulaSnapshot formula = compiler.compileScoreFormula(
-            definition
-        );
-        var result = PushNumericScoreFormulaEngine.calculatePreview(
-            formula,
-            evaluatorScores
-        );
-        Map<String, ScoreGroup> groups = definition.groups().stream()
-            .collect(java.util.stream.Collectors.toMap(
-                ScoreGroup::groupId,
-                group -> group
-            ));
-        return new ScoreFormulaPreview(
-            FORMULA_PREVIEW_VERSION,
-            result.engineVersion(),
-            result.formulaDigest(),
-            result.score(),
-            result.displayScore(),
-            result.bandCode(),
-            result.groups().stream().map(group -> {
-                ScoreGroup definitionGroup = groups.get(group.groupId());
-                BigDecimal contribution = group.score().multiply(
-                    BigDecimal.valueOf(definitionGroup.weight())
-                ).movePointLeft(2).stripTrailingZeros();
-                BigDecimal display = group.score()
-                    .multiply(BigDecimal.valueOf(100))
-                    .setScale(
-                        definition.roundingPolicy().displayScale(),
-                        definition.roundingPolicy().javaMode()
-                    );
-                return new FormulaPreviewGroup(
-                    group.groupId(),
-                    definitionGroup.label(),
-                    group.configuredWeight(),
-                    group.score(),
-                    display,
-                    contribution
-                );
-            }).toList(),
-            result.evaluatorContributions().stream().map(contribution ->
-                new FormulaPreviewEvaluator(
-                    contribution.evaluatorCode(),
-                    contribution.evaluatorVersionId(),
-                    contribution.groupId(),
-                    contribution.rawScore(),
-                    contribution.effectiveWeight(),
-                    contribution.weightedContribution()
-                )
-            ).toList()
-        );
     }
 
     private static List<ScenarioEvaluatorCell> validateScenario(
@@ -225,8 +121,8 @@ public final class PushScoreFormulaPreviewService {
         List<ScenarioEvaluatorCell> exact = List.copyOf(
             Objects.requireNonNull(cells, "scenarioCells")
         );
-        Map<String, com.svedentsov.qa.pushquality.domain
-            .PushNumericScoringContracts.EvaluatorWeight> formulaByCode =
+        Map<String, com.svedentsov.qa.pushquality.domain.numeric
+            .PushScoreFormulaContracts.EvaluatorWeight> formulaByCode =
             definition.evaluatorWeights().stream().collect(
                 java.util.stream.Collectors.toMap(
                     value -> value.evaluatorCode(),
@@ -243,8 +139,8 @@ public final class PushScoreFormulaPreviewService {
             var formulaWeight = formulaByCode.get(cell.evaluatorCode());
             if (formulaWeight != null
                 && !formulaWeight.evaluatorVersionId().equals(
-                    cell.evaluatorVersionId()
-                )) {
+                cell.evaluatorVersionId()
+            )) {
                 throw new IllegalArgumentException(
                     "scenario evaluator version must match the formula"
                 );
@@ -283,15 +179,15 @@ public final class PushScoreFormulaPreviewService {
                 BigDecimal contribution = group.score() == null
                     ? null
                     : group.score().multiply(
-                        BigDecimal.valueOf(configured.weight())
-                    ).movePointLeft(2).stripTrailingZeros();
+                    BigDecimal.valueOf(configured.weight())
+                ).movePointLeft(2).stripTrailingZeros();
                 BigDecimal display = group.score() == null
                     ? null
                     : group.score().multiply(BigDecimal.valueOf(100))
-                        .setScale(
-                            definition.roundingPolicy().displayScale(),
-                            definition.roundingPolicy().javaMode()
-                        );
+                    .setScale(
+                        definition.roundingPolicy().displayScale(),
+                        definition.roundingPolicy().javaMode()
+                    );
                 return new FormulaPreviewGroup(
                     group.groupId(),
                     configured.label(),
@@ -344,8 +240,8 @@ public final class PushScoreFormulaPreviewService {
             )
         );
         LinkedHashSet<String> reasons = new LinkedHashSet<>();
-        if (score.state() != com.svedentsov.qa.pushquality.domain
-            .PushNumericScoringContracts.ScoreState.COMPLETE) {
+        if (score.state() != com.svedentsov.qa.pushquality.domain.numeric
+            .PushScoreSnapshotContracts.ScoreState.COMPLETE) {
             reasons.add("SCORE_" + score.state().name());
         }
         result.evaluatorResults().stream()
@@ -374,6 +270,10 @@ public final class PushScoreFormulaPreviewService {
         if (signals.deterministicCriticalHardGate()) {
             reasons.add("DETERMINISTIC_CRITICAL_HARD_GATE");
         }
+        result.rowDecision().provenance().decisionSources().stream()
+            .filter(source -> source.name().endsWith("ZONE_RULE"))
+            .map(Enum::name)
+            .forEach(reasons::add);
         if (reasons.isEmpty()) {
             reasons.add("POLICY_BAND_"
                 + result.rowDecision().provenance().policyVerdict().name());
@@ -385,6 +285,7 @@ public final class PushScoreFormulaPreviewService {
             score.score(),
             score.displayScore(),
             score.bandCode(),
+            score.localBandCodes(),
             previewGroups,
             List.copyOf(contributions.values()),
             score.state(),
