@@ -10,9 +10,7 @@ import {
   fingerprintPushCorrectedRunRequest,
   loadPendingPushRowCommand,
   markPendingPushRowCommandCreated,
-  PUSH_QUALITY_PENDING_CORRECTED_RUN_PREFIX,
   PUSH_QUALITY_PENDING_COMMAND_PREFIX,
-  PUSH_QUALITY_PENDING_RETRY_PREFIX,
 } from './pushQualityPendingCommandStore';
 import {
   PUSH_OPERATION_JOURNAL_PREFIX,
@@ -139,12 +137,16 @@ describe('pending push row command storage', () => {
       rowId,
       now + 61 * 60 * 1_000,
     )).toBeNull();
+    clearPendingPushRowCommand(
+      runId,
+      rowId,
+      now + 61 * 60 * 1_000,
+    );
     expect(window.sessionStorage.length).toBe(0);
 
-    clearPendingPushRowCommand(runId, rowId, now + 61 * 60 * 1_000);
   });
 
-  it('adopts a legacy row-create fixture as generation zero', async () => {
+  it('does not reuse a legacy row-create idempotency key', async () => {
     const requestFingerprint = await fingerprintPushRowEvaluationRequest({
       mode: 'SAME_CONTENT',
       semanticCachePolicy: 'ALLOW_REUSE',
@@ -170,7 +172,8 @@ describe('pending push row command storage', () => {
       }),
     );
 
-    const adopted = ensurePendingPushRowCommand({
+    const replacementUuid = '60000000-0000-0000-0000-000000000001';
+    const current = ensurePendingPushRowCommand({
       runId,
       rowId,
       sourceRowEvaluationId,
@@ -178,16 +181,18 @@ describe('pending push row command storage', () => {
       mode: 'SAME_CONTENT',
       semanticCachePolicy: 'ALLOW_REUSE',
       requestFingerprint,
-    }, () => 'must-not-be-used', now + 1_000);
+    }, () => replacementUuid, now + 1_000);
 
-    expect(adopted.idempotencyKey).toBe(legacyKey);
+    expect(current.idempotencyKey).toBe(
+      `push-op-v1:row-create:g1:${replacementUuid}`,
+    );
     expect(readPushOperation(
       'row-create',
       [runId, rowId],
       now + 1_000,
     )).toMatchObject({
-      generation: 0,
-      idempotencyKey: legacyKey,
+      generation: 1,
+      idempotencyKey: current.idempotencyKey,
     });
   });
 
@@ -227,35 +232,6 @@ describe('pending push row command storage', () => {
       createKey,
       now + 2_000,
     )).not.toBe(first);
-  });
-
-  it('adopts and removes a legacy row-retry fixture', () => {
-    const legacyKey = 'legacy-row-retry-key';
-    const legacyStorageKey = `${PUSH_QUALITY_PENDING_RETRY_PREFIX}`
-      + `${runId}:${rowId}:${sourceRowEvaluationId}`;
-    window.sessionStorage.setItem(legacyStorageKey, JSON.stringify({
-      version: 1,
-      kind: 'ROW_EVALUATION_RETRY',
-      runId,
-      rowId,
-      rowEvaluationId: sourceRowEvaluationId,
-      idempotencyKey: legacyKey,
-      createdAt: new Date(now).toISOString(),
-    }));
-
-    expect(ensurePendingPushRowRetryKey(
-      runId,
-      rowId,
-      sourceRowEvaluationId,
-      () => 'must-not-be-used',
-      now + 1_000,
-    )).toBe(legacyKey);
-    expect(window.sessionStorage.getItem(legacyStorageKey)).toBeNull();
-    expect(readPushOperation(
-      'row-retry',
-      [runId, rowId, sourceRowEvaluationId],
-      now + 1_000,
-    )?.generation).toBe(0);
   });
 
   it('reuses a corrected-run key without persisting the private reason', async () => {
@@ -309,42 +285,4 @@ describe('pending push row command storage', () => {
     )?.state).toBe('TERMINAL');
   });
 
-  it('adopts and removes a legacy corrected-run fixture', async () => {
-    const parentDecisionVersion = 7;
-    const requestFingerprint = await fingerprintPushCorrectedRunRequest(
-      sourceRowEvaluationId,
-      parentDecisionVersion,
-      'Legacy corrected-run fixture',
-    );
-    const legacyKey = 'legacy-corrected-run-key';
-    const legacyStorageKey = `${PUSH_QUALITY_PENDING_CORRECTED_RUN_PREFIX}`
-      + `${runId}:${rowId}:${sourceRowEvaluationId}`;
-    window.sessionStorage.setItem(legacyStorageKey, JSON.stringify({
-      version: 1,
-      kind: 'CORRECTED_RUN',
-      runId,
-      rowId,
-      rowEvaluationId: sourceRowEvaluationId,
-      parentDecisionVersion,
-      requestFingerprint,
-      idempotencyKey: legacyKey,
-      createdAt: new Date(now).toISOString(),
-    }));
-
-    expect(ensurePendingCorrectedRunKey(
-      runId,
-      rowId,
-      sourceRowEvaluationId,
-      parentDecisionVersion,
-      requestFingerprint,
-      () => 'must-not-be-used',
-      now + 1_000,
-    )).toBe(legacyKey);
-    expect(window.sessionStorage.getItem(legacyStorageKey)).toBeNull();
-    expect(readPushOperation(
-      'corrected-run',
-      [runId, rowId, sourceRowEvaluationId],
-      now + 1_000,
-    )?.generation).toBe(0);
-  });
 });

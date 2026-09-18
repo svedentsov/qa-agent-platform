@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   acknowledgePushOperation,
-  adoptLegacyPushOperation,
-  completePushOperation,
   fingerprintPushOperationPayload,
   preparePushOperation,
   PUSH_OPERATION_JOURNAL_PREFIX,
@@ -89,22 +87,29 @@ describe('Push operation journal', () => {
     );
   });
 
-  it('adopts a valid legacy key as generation zero before rotating', async () => {
+  it('discards a legacy generation-zero record before creating a current operation', async () => {
     const fingerprint = await fingerprintPushOperationPayload({ row: runId });
-    const legacy = adoptLegacyPushOperation({
+    const storageKey = `${PUSH_OPERATION_JOURNAL_PREFIX}row-retry:`
+      + `${projectId}:${runId}`;
+    window.sessionStorage.setItem(storageKey, JSON.stringify({
+      version: 3,
       kind: 'row-retry',
       scope: [projectId, runId],
       requestFingerprint: fingerprint,
       lifecycleToken: fingerprint,
-      idempotencyKey: 'legacy-row-retry-key',
-      createdAt: new Date(now).toISOString(),
-    }, now);
-
-    expect(legacy).toMatchObject({
       generation: 0,
       idempotencyKey: 'legacy-row-retry-key',
-    });
-    completePushOperation('row-retry', [projectId, runId], now + 1_000);
+      createdAt: new Date(now).toISOString(),
+      occurredAt: null,
+      state: 'PENDING',
+    }));
+
+    expect(readPushOperation(
+      'row-retry',
+      [projectId, runId],
+      now + 1_000,
+    )).toBeNull();
+    expect(window.sessionStorage.getItem(storageKey)).toBeNull();
     const rotated = preparePushOperation({
       kind: 'row-retry',
       scope: [projectId, runId],
@@ -112,6 +117,9 @@ describe('Push operation journal', () => {
       lifecycleToken: fingerprint,
     }, now + 2_000, () => firstUuid);
     expect(rotated.generation).toBe(1);
+    expect(rotated.idempotencyKey).toBe(
+      `push-op-v1:row-retry:g1:${firstUuid}`,
+    );
     expect(readPushOperation(
       'row-retry',
       [projectId, runId],

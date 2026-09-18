@@ -334,6 +334,9 @@ export const RootSidebar = () => {
   const { pathname } = useRouter();
   const user = useUserStore((state) => state.user);
   const canViewAudit = useAuditNavigationCapability(user);
+  const hasProjectPermissionVector = Boolean(user?.permissions?.length);
+  const canViewProjects = !hasProjectPermissionVector
+    || Boolean(user?.permissions?.some((permission) => permission.trim().toUpperCase() === 'PROJECT_VIEW'));
   const canViewUsers = canUseAdminControlPlane(user, PERMISSIONS.IAM_USERS_VIEW);
   const canViewRoles = canUseAdminControlPlane(user, PERMISSIONS.IAM_ROLES_VIEW);
   const isCollapsed = useSidebarStore((state) => state.isCollapsed);
@@ -519,8 +522,8 @@ export const RootSidebar = () => {
       ],
     }] : []),
     ...(canViewAudit ? [{ href: '/audit', label: 'Аудит', icon: <ScrollText size={20} /> }] : []),
-    { href: '/projects', label: 'Проекты', icon: <FolderKanban size={20} /> },
-  ], [canViewAudit, canViewRoles, canViewUsers]);
+    ...(canViewProjects ? [{ href: '/projects', label: 'Проекты', icon: <FolderKanban size={20} /> }] : []),
+  ], [canViewAudit, canViewProjects, canViewRoles, canViewUsers]);
 
   const leafItems = useMemo(
     () => navItems.flatMap((item) => (isGroup(item) ? item.children : [item])),

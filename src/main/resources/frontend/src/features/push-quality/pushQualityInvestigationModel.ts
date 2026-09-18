@@ -46,7 +46,7 @@ export const pushInvestigationEvaluatorScorePresentation = (
 export const formatPushInvestigationDelta = (
   value: number | null | undefined,
 ): string => {
-  if (!finite(value)) return 'нет baseline';
+  if (!finite(value)) return 'нет базового запуска';
   if (Math.abs(value) < 0.005) return '0,00';
   return `${value > 0 ? '+' : '−'}${Math.abs(value).toLocaleString('ru-RU', {
     minimumFractionDigits: 2,
@@ -92,6 +92,49 @@ export const pushInvestigationStatusTone = (
   return 'neutral';
 };
 
+const unknownInvestigationLabel = (kind: string, value: string | null | undefined): string => (
+  `${kind} (${value?.trim() || 'не указан'})`
+);
+
+export const pushInvestigationRunStatusLabel = (
+  status: string | null | undefined,
+): string => ({
+  UPLOADED: 'Загружен',
+  VALIDATING: 'Проверяется',
+  EVALUATING: 'Оценивается',
+  AGGREGATING: 'Сводится',
+  COMPLETED: 'Завершён',
+  PARTIAL: 'Частично выполнен',
+  FAILED: 'Ошибка',
+  CANCELLED: 'Отменён',
+  UNAVAILABLE: 'Недоступен',
+}[status ?? ''] ?? unknownInvestigationLabel('Неизвестный статус запуска', status));
+
+export const pushInvestigationVerdictLabel = (
+  verdict: string | null | undefined,
+): string => ({
+  PASS: 'Пройдено',
+  WARN: 'Предупреждение',
+  REVIEW: 'Нужна проверка',
+  BLOCK: 'Заблокировано',
+}[verdict ?? ''] ?? unknownInvestigationLabel('Неизвестный вердикт', verdict));
+
+export const pushInvestigationCompatibilityLabel = (
+  status: string | null | undefined,
+): string => ({
+  COMPATIBLE: 'совместима',
+  DIFFERENT: 'иная популяция',
+  NO_BASELINE: 'нет базового запуска',
+}[status ?? ''] ?? unknownInvestigationLabel('неизвестная совместимость', status));
+
+export const pushInvestigationComparabilityLabel = (
+  status: string | null | undefined,
+): string => ({
+  COMPARABLE: 'сравнимо',
+  INCOMPATIBLE: 'несовместимо',
+  NO_BASELINE: 'нет базового запуска',
+}[status ?? ''] ?? unknownInvestigationLabel('неизвестная сопоставимость', status));
+
 export const pushInvestigationSeverityTone = (
   severity: PushInvestigationSeverity,
 ): PushStatusTone => {
@@ -102,21 +145,21 @@ export const pushInvestigationSeverityTone = (
   return 'neutral';
 };
 
-const metricStatusLabel = (status: string): string => ({
+export const pushInvestigationMetricStatusLabel = (status: string): string => ({
   AVAILABLE: 'доступно',
   PARTIAL: 'частично',
   N_A: 'не применимо',
   FAILED: 'ошибка',
   NOT_CALCULATED: 'не рассчитано',
-  NO_BASELINE: 'нет baseline',
+  NO_BASELINE: 'нет базового запуска',
   INCOMPATIBLE: 'несовместимо',
-}[status] ?? status);
+}[status] ?? unknownInvestigationLabel('неизвестный статус метрики', status));
 
 export const formatPushInvestigationDenominator = (
   value: PushInvestigationDenominatorValue,
 ): string => {
   const parts: string[] = [];
-  if (value.status !== 'AVAILABLE') parts.push(metricStatusLabel(value.status));
+  if (value.status !== 'AVAILABLE') parts.push(pushInvestigationMetricStatusLabel(value.status));
   if (finite(value.numerator) && finite(value.denominator)) {
     parts.push(`${formatPushInvestigationNumber(value.numerator, 0)}/${formatPushInvestigationNumber(value.denominator, 0)}`);
   }
@@ -127,7 +170,7 @@ export const formatPushInvestigationDenominator = (
   if (parts.length > 0) return parts.join(' · ');
   return value.status === 'AVAILABLE'
     ? 'знаменатель не указан'
-    : metricStatusLabel(value.status);
+    : pushInvestigationMetricStatusLabel(value.status);
 };
 
 export const pushInvestigationCellText = (
@@ -138,19 +181,19 @@ export const pushInvestigationCellText = (
     if (
       cell.populationCompatibilityStatus === 'NO_BASELINE'
       || cell.metricComparabilityStatus === 'NO_BASELINE'
-    ) return 'нет baseline';
+    ) return 'нет базового запуска';
     if (cell.populationCompatibilityStatus === 'DIFFERENT') return 'иная популяция';
     if (cell.metricComparabilityStatus === 'INCOMPATIBLE') return 'несовместимо';
-    if (cell.metricStatus !== 'AVAILABLE') return metricStatusLabel(cell.metricStatus);
+    if (cell.metricStatus !== 'AVAILABLE') return pushInvestigationMetricStatusLabel(cell.metricStatus);
     return formatPushInvestigationDelta(cell.delta);
   }
   if (metric !== 'state' && cell.metricStatus !== 'AVAILABLE') {
-    return metricStatusLabel(cell.metricStatus);
+    return pushInvestigationMetricStatusLabel(cell.metricStatus);
   }
   if (metric === 'score') {
     return finite(cell.score)
       ? formatPushInvestigationNumber(cell.score, 1)
-      : metricStatusLabel(cell.metricStatus);
+      : pushInvestigationMetricStatusLabel(cell.metricStatus);
   }
   if (metric === 'coverage') {
     return formatPushInvestigationDenominator({
@@ -166,7 +209,7 @@ export const pushInvestigationCellText = (
   }
   return cell.executionStatus
     ?? cell.effectiveVerdict
-    ?? metricStatusLabel(cell.metricStatus);
+    ?? pushInvestigationMetricStatusLabel(cell.metricStatus);
 };
 
 export const pushInvestigationCellTone = (
@@ -242,17 +285,13 @@ export const pushInvestigationCellAccessibleName = (
   return [
     `${row.name}, запуск ${run.shortLabel}`,
     `${metric}: ${value}`,
-    `статус метрики: ${metricStatusLabel(cell.metricStatus)}`,
+    `статус метрики: ${pushInvestigationMetricStatusLabel(cell.metricStatus)}`,
     denominator && denominator !== value
       ? `доступная часть coverage: ${denominator}`
       : null,
     affected,
-    cell.populationCompatibilityStatus === 'COMPATIBLE'
-      ? 'популяция совместима'
-      : `популяция: ${cell.populationCompatibilityStatus}`,
-    cell.metricComparabilityStatus === 'COMPARABLE'
-      ? 'метрика сравнима'
-      : `сравнение: ${cell.metricComparabilityStatus}`,
+    `популяция: ${pushInvestigationCompatibilityLabel(cell.populationCompatibilityStatus)}`,
+    `сравнение: ${pushInvestigationComparabilityLabel(cell.metricComparabilityStatus)}`,
   ].filter(Boolean).join('. ');
 };
 
@@ -336,11 +375,6 @@ export const filterPushInvestigationRuns = (
   ].filter(Boolean).join(' ').toLocaleLowerCase('ru-RU').includes(normalizedQuery));
 };
 
-const humanizeCode = (value: string): string => value
-  .toLocaleLowerCase('ru-RU')
-  .replaceAll('_', ' ')
-  .replace(/^./, first => first.toLocaleUpperCase('ru-RU'));
-
 const parameterString = (
   fact: { parameters: Record<string, unknown> },
   key: string,
@@ -379,11 +413,11 @@ export const pushInvestigationSummaryFactText = (
       const candidateScore = parameterNumber(fact, 'candidate');
       const baselineScore = parameterNumber(fact, 'baseline');
       const delta = parameterNumber(fact, 'delta');
-      return `Итоговая оценка ${run?.shortLabel ?? 'candidate'}: ${formatPushInvestigationNumber(candidateScore, 2)}; ${baseline?.shortLabel ?? 'baseline'}: ${formatPushInvestigationNumber(baselineScore, 2)}; Δ ${delta == null ? 'не указана' : formatPushInvestigationDelta(delta)}.`;
+      return `Итоговая оценка ${run?.shortLabel ?? 'проверяемой версии'}: ${formatPushInvestigationNumber(candidateScore, 2)}; ${baseline?.shortLabel ?? 'базового запуска'}: ${formatPushInvestigationNumber(baselineScore, 2)}; Δ ${delta == null ? 'не указана' : formatPushInvestigationDelta(delta)}.`;
     }
     case 'SCORE_DELTA':
     case 'OVERALL_SCORE_DELTA':
-      return `${run?.shortLabel ?? 'Candidate'} относительно ${baseline?.shortLabel ?? 'baseline'}: итоговая оценка ${value ?? 'изменена'}.`;
+      return `${run?.shortLabel ?? 'Проверяемая версия'} относительно ${baseline?.shortLabel ?? 'базового запуска'}: итоговая оценка ${value ?? 'изменена'}.`;
     case 'REVIEW_ROWS':
       return `${count ?? 'Несколько'} строк требуют проверки.`;
     case 'LARGEST_CONFIRMED_REGRESSION': {
@@ -396,14 +430,14 @@ export const pushInvestigationSummaryFactText = (
     case 'TOP_REGRESSION':
       return `Наибольшее подтверждённое снижение: ${label ?? 'проверка'}${value ? `, ${value}` : ''}.`;
     case 'EFFECTIVE_VERDICT':
-      return `Итоговый вердикт ${run?.shortLabel ?? 'candidate'}: ${parameterString(fact, 'verdict') ?? 'не указан'}.`;
+      return `Итоговый вердикт ${run?.shortLabel ?? 'проверяемой версии'}: ${pushInvestigationVerdictLabel(parameterString(fact, 'verdict'))}.`;
     case 'EVALUATOR_COVERAGE':
-      return `Coverage проверок: ${value ?? 'указано в матрице'}.`;
+      return `Охват проверок: ${value ?? 'указан в матрице'}.`;
     case 'NO_COMPARABLE_BASELINE':
     case 'NO_BASELINE':
       return 'Сравнение недоступно: в сегменте нет предыдущего совместимого запуска.';
     case 'BASELINE_INCOMPATIBLE':
-      return `Сравнение ${run?.shortLabel ?? 'candidate'} с ${baseline?.shortLabel ?? 'baseline'} недоступно: запуски несовместимы.`;
+      return `Сравнение ${run?.shortLabel ?? 'проверяемой версии'} с ${baseline?.shortLabel ?? 'базовым запуском'} недоступно: запуски несовместимы.`;
     case 'EXECUTION_INCOMPLETE':
       return `Выполнение неполное: получено ${parameterString(fact, 'observed') ?? 'неизвестное число'} из ${parameterString(fact, 'expected') ?? 'ожидаемых'} результатов.`;
     case 'NO_RUNS':
@@ -411,7 +445,7 @@ export const pushInvestigationSummaryFactText = (
     case 'PARTIAL_DATA':
       return 'Снимок неполный: выводы построены только по доступной части данных.';
     default:
-      return label ?? humanizeCode(fact.code);
+      return label ?? `Неизвестный факт (${fact.code})`;
   }
 };
 
@@ -422,14 +456,14 @@ export const pushInvestigationAnomalyTitle = (
   if (typeof serverTitle === 'string' && serverTitle.trim()) return serverTitle;
   return ({
     REGRESSION: 'Подтверждённая регрессия',
-    COVERAGE_LOSS: 'Снижение coverage',
+    COVERAGE_LOSS: 'Снижение охвата',
     EXECUTION_INCOMPLETE: 'Неполное выполнение',
-    NEW_HARD_GATE: 'Новый hard gate',
-    FREQUENT_REVIEW: 'Частый REVIEW',
+    NEW_HARD_GATE: 'Новое жёсткое ограничение',
+    FREQUENT_REVIEW: 'Частая проверка',
     VERSION_CHANGE: 'Изменение версии',
     FAILED_RUN: 'Ошибка запуска',
     SOURCE_EXPIRED: 'Источник недоступен',
-  }[anomaly.type] ?? humanizeCode(anomaly.titleCode || anomaly.type));
+}[anomaly.type] ?? `Неизвестный тип отклонения (${anomaly.titleCode || anomaly.type})`);
 };
 
 export const pushInvestigationAnomalyExplanation = (
@@ -437,10 +471,12 @@ export const pushInvestigationAnomalyExplanation = (
 ): string => {
   const explanation = anomaly.parameters.explanation;
   if (typeof explanation === 'string' && explanation.trim()) return explanation;
-  const rankReason = humanizeCode(anomaly.rankReasonCode);
+  const rankReason = anomaly.rankReasonCode?.trim()
+    ? `Причина ранжирования: ${anomaly.rankReasonCode}`
+    : 'Причина ранжирования не указана';
   return anomaly.metricComparabilityStatus === 'COMPARABLE'
     ? rankReason
-    : `${rankReason}. Сравнение: ${anomaly.metricComparabilityStatus}`;
+    : `${rankReason}. Сравнение: ${pushInvestigationComparabilityLabel(anomaly.metricComparabilityStatus)}`;
 };
 
 export type PushInvestigationTimelinePoint = {

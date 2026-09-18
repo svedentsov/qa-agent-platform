@@ -4,6 +4,8 @@ import styles from '../styles/Table.module.css';
 export interface TitleCellProps {
   title: string;
   href?: string;
+  target?: React.HTMLAttributeAnchorTarget;
+  rel?: string;
   tags?: string[];
   onClick?: (e: React.MouseEvent) => void;
   onMiddleClick?: () => void;
@@ -14,6 +16,8 @@ export interface TitleCellProps {
 export const TitleCell: React.FC<TitleCellProps> = ({
   title,
   href,
+  target,
+  rel,
   tags,
   onClick,
   onMiddleClick,
@@ -21,8 +25,9 @@ export const TitleCell: React.FC<TitleCellProps> = ({
   className = '',
 }) => {
   const handleClick = (e: React.MouseEvent) => {
-    // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    // Modifier clicks and native links without an onClick handler keep the
+    // browser's default navigation behavior.
+    if (e.shiftKey || e.ctrlKey || e.metaKey || !onClick) {
       return;
     }
     e.preventDefault();
@@ -36,6 +41,8 @@ export const TitleCell: React.FC<TitleCellProps> = ({
     <div className={`${styles.titleCell} ${className}`}>
       <a
         href={href}
+        target={target}
+        rel={rel}
         className={styles.titleLink}
         title={title}
         onClick={handleClick}

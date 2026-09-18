@@ -20,7 +20,6 @@ const labels = [
   'J1 — требования и тесты',
   'J2 — влияние изменений и регрессия',
   'J3 — разбор дефекта и повторная проверка',
-  'J4 — исследовательская проверка интерфейса',
   'J5 — проверка безопасности',
   'J6 — безопасные тестовые данные',
 ];
@@ -115,9 +114,9 @@ describe('J7ReleaseContextForm', () => {
     expect(screen.getByText('Снимок выпуска и доказательств сохранён')).toBeTruthy();
   });
 
-  it('keeps J7 unavailable when one of J1–J6 has no eligible completed run', async () => {
+  it('keeps J7 unavailable when one of the five current sources has no eligible completed run', async () => {
     const api = client({
-      listJ7EligibleRuns: vi.fn().mockResolvedValue(options.slice(0, 5)),
+      listJ7EligibleRuns: vi.fn().mockResolvedValue(options.slice(0, 4)),
     });
     render(
       <J7ReleaseContextForm
@@ -129,7 +128,7 @@ describe('J7ReleaseContextForm', () => {
     );
 
     await waitFor(() => expect(api.listJ7EligibleRuns).toHaveBeenCalledTimes(1));
-    expect(screen.getByText(/Для оценки нужны шесть разных завершённых запусков/)).toBeTruthy();
+    expect(screen.getByText(/Для оценки нужны пять разных завершённых запусков/)).toBeTruthy();
     expect((screen.getByLabelText('Завершённый запуск J6') as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByRole('button', {
       name: 'Проверить и сохранить выпуск',

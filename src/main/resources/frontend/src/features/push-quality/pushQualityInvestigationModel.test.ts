@@ -94,7 +94,7 @@ describe('pushQualityInvestigationModel', () => {
     expect(pushInvestigationCellText(cell({
       populationCompatibilityStatus: 'NO_BASELINE',
       metricComparabilityStatus: 'NO_BASELINE',
-    }), 'delta')).toBe('нет baseline');
+    }), 'delta')).toBe('нет базового запуска');
   });
 
   it('searches the loaded run metadata without claiming source-content search', () => {
@@ -231,7 +231,7 @@ describe('pushQualityInvestigationModel', () => {
     }), runs)).toBe('Наибольшее подтверждённое снижение: TOV_CONCISE_STYLE, Δ −5,25.');
     expect(pushInvestigationSummaryFactText(fact('EFFECTIVE_VERDICT', {
       verdict: 'REVIEW',
-    }), runs)).toBe('Итоговый вердикт r02: REVIEW.');
+    }), runs)).toBe('Итоговый вердикт r02: Нужна проверка.');
     expect(pushInvestigationSummaryFactText(fact('NO_COMPARABLE_BASELINE', {
       reason: 'NO_PRIOR_COMPATIBLE_RUN',
     }), runs)).toBe('Сравнение недоступно: в сегменте нет предыдущего совместимого запуска.');

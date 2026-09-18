@@ -1,6 +1,43 @@
 import type { Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { createHash } from 'node:crypto';
+
+export type InMemoryCsvFile = {
+  name: string;
+  mimeType: 'text/csv';
+  buffer: Buffer;
+};
+
+export const createInMemoryCsvFile = (
+  name: string,
+  header: readonly string[],
+  rows: readonly (readonly string[])[],
+): InMemoryCsvFile => {
+  const escapeCell = (value: string): string => {
+    if (!/[",\r\n]/u.test(value)) return value;
+    return `"${value.replace(/"/gu, '""')}"`;
+  };
+  const csv = [header, ...rows]
+    .map(row => row.map(value => escapeCell(value)).join(','))
+    .join('\n') + '\n';
+  return {
+    name,
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv, 'utf8'),
+  };
+};
+
+export const createInMemoryCsvFileFromBase64 = (
+  name: string,
+  base64: string,
+): InMemoryCsvFile => ({
+  name,
+  mimeType: 'text/csv',
+  buffer: Buffer.from(base64, 'base64'),
+});
+
+export const sha256 = (value: Buffer | string): string => (
+  createHash('sha256').update(value).digest('hex')
+);
 
 export type ApiUploadedPushRun = {
   runId: string;
@@ -13,16 +50,16 @@ export type ApiUploadedPushRun = {
 };
 
 /**
- * Uploads a committed CSV through the public v1 multipart API. No browser file
- * input, chooser event or local-state injection participates in this helper.
+ * Uploads an in-memory CSV through the public v1 raw-body API. No filesystem,
+ * browser file chooser or local-state injection participates in this helper.
  */
 export const uploadPushCsvViaV1Api = async (
   page: Page,
   projectId: string,
-  fixturePath: string,
+  fixture: InMemoryCsvFile,
 ): Promise<ApiUploadedPushRun> => {
   const endpoint = `/api/v1/projects/${projectId}/push-evaluations`;
-  const fixtureBase64 = readFileSync(fixturePath).toString('base64');
+  const fixtureBase64 = fixture.buffer.toString('base64');
   const response = await page.evaluate(async ({
     path,
     filename,
@@ -30,20 +67,20 @@ export const uploadPushCsvViaV1Api = async (
   }) => {
     const binary = atob(base64);
     const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-    const multipart = new FormData();
-    multipart.append('file', new File([bytes], filename, {
-      type: 'text/csv; charset=utf-8',
-    }));
     const result = await fetch(path, {
       method: 'POST',
-      body: multipart,
+      body: bytes,
       credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'text/csv; charset=utf-8',
+        'X-Push-Filename': filename,
+      },
     });
     return { status: result.status, body: await result.text() };
   }, {
     path: endpoint,
-    filename: basename(fixturePath),
+    filename: fixture.name,
     base64: fixtureBase64,
   });
   if (response.status !== 201) {

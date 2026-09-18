@@ -9,7 +9,7 @@ import type {
   PushEvaluatorResultSummaryItem,
 } from './types';
 
-export type PushCoverageTrustTone = 'success' | 'warning' | 'danger';
+export type PushCoverageTrustTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 export type PushCoverageTrustSignal = {
   id: string;
@@ -114,21 +114,39 @@ export const buildPushCoverageTrust = (
     executionCoverage !== null && executionCoverage < 100,
   ].filter(Boolean).length;
 
+  // Отсутствие полного набора серверных доказательств — это неизвестный
+  // результат, а не подтверждённый успех. Так мы не выдаём пустой экран за
+  // успешно рассчитанный охват.
+  const hasCompleteEvidence = Boolean(
+    run
+    && explanation
+    && numeric?.scoreState === 'COMPLETE'
+    && summary
+    && run.totalChecks > 0
+    && summary.items.length > 0,
+  );
+
   const tone: PushCoverageTrustTone = hardGateCount > 0
     ? 'danger'
     : warningCount > 0
       ? 'warning'
-      : 'success';
+      : hasCompleteEvidence
+        ? 'success'
+        : 'neutral';
   const label = tone === 'success'
-    ? 'Score подтверждён'
+    ? 'Оценка подтверждена'
     : tone === 'warning'
       ? 'Доверять с оговорками'
-      : 'Score не подтверждён';
+      : tone === 'danger'
+        ? 'Оценка не подтверждена'
+        : 'Нет подтверждённого результата';
   const summaryText = tone === 'success'
     ? 'Формула и полнота выполнения согласованы.'
     : tone === 'warning'
       ? 'Оценка рассчитана, но часть знаменателя требует проверки.'
-      : 'Есть нарушение целостности, блокирующее доверие к оценке.';
+      : tone === 'danger'
+        ? 'Есть нарушение целостности, блокирующее доверие к оценке.'
+        : 'Недостаточно данных, чтобы подтвердить итоговую оценку.';
 
   return {
     tone,
@@ -145,7 +163,9 @@ export const buildPushCoverageTrust = (
           ? 'success'
           : numeric?.scoreState === 'UNAVAILABLE'
             ? 'danger'
-            : 'warning',
+            : numeric?.scoreState === 'INCOMPLETE'
+              ? 'warning'
+              : 'neutral',
       },
       {
         id: 'formula-integrity',
@@ -171,7 +191,9 @@ export const buildPushCoverageTrust = (
           && minimumCoverage !== null
           && coverage >= minimumCoverage
           ? 'success'
-          : 'warning',
+          : coverage !== null && minimumCoverage !== null
+            ? 'warning'
+            : 'neutral',
       },
     ],
   };

@@ -9,7 +9,6 @@ import type {
   CreateChangeSetCaptureRequest,
   CreateJ1RequirementContextRequest,
   CreateJ3RunContextCaptureRequest,
-  CreateJ4ExplorationContextRequest,
   CreateJ6TestDataContextRequest,
   CreateJ7ReleaseContextRequest,
   J3OfficialRunOption,
@@ -18,8 +17,6 @@ import type {
   J3CandidateRun,
   J3JourneyPauseView,
   J3RunContextCaptureView,
-  J4ExplorationContextCaptureView,
-  J4ExplorationPolicyView,
   J5DangerousApprovalDecisionRequest,
   J5DangerousApprovalView,
   J5SecurityContextCapture,
@@ -31,9 +28,6 @@ import type {
   J7ReleaseContextCaptureView,
   J7ReviewView,
   J7SourceRunOption,
-  J4FindingDecisionRequest,
-  J4FindingMaterialContentView,
-  J4FindingReviewPauseView,
   QaAssistantClient,
   QaAssistantScope,
   QaAssistantWorkspaceOption,
@@ -51,8 +45,6 @@ const J1_PAUSES_ROOT = '/api/v1/orchestrator/j1/publish-pauses';
 const J2_CI_PAUSES_ROOT = '/api/v1/orchestrator/j2/ci-pauses';
 const J3_RUN_CONTEXTS_ROOT = '/api/v1/orchestrator/j3/run-contexts';
 const J3_PAUSES_ROOT = '/api/v1/orchestrator/j3/pauses';
-const J4_EXPLORATION_CONTEXTS_ROOT = '/api/v1/orchestrator/j4/exploration-contexts';
-const J4_FINDING_REVIEWS_ROOT = '/api/v1/orchestrator/j4/finding-reviews';
 const J5_SECURITY_CONTEXTS_ROOT = '/api/v1/orchestrator/j5/security-contexts';
 const J5_DANGEROUS_APPROVALS_ROOT = '/api/v1/orchestrator/j5/dangerous-approvals';
 const J6_TEST_DATA_CONTEXTS_ROOT = '/api/v1/orchestrator/j6/test-data-contexts';
@@ -217,23 +209,6 @@ export const createQaAssistantClient = (
       {
         ...pauseScopePayload(scope), selectedRunRef: '', reason, idempotencyKey,
       },
-    ),
-    findJ4ExplorationPolicy: (scope: QaAssistantScope) => (
-      json<J4ExplorationPolicyView>(
-        `${J4_EXPLORATION_CONTEXTS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/policy`,
-      )
-    ),
-    createJ4ExplorationContextCapture: (
-      scope: QaAssistantScope,
-      body: CreateJ4ExplorationContextRequest,
-    ) => post<J4ExplorationContextCaptureView>(
-      `${J4_EXPLORATION_CONTEXTS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/captures`,
-      body,
-    ),
-    findJ4ExplorationContextCapture: (scope: QaAssistantScope, captureId: string) => (
-      json<J4ExplorationContextCaptureView>(
-        `${J4_EXPLORATION_CONTEXTS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/captures/${segment(captureId)}`,
-      )
     ),
     findJ5SecurityProfiles: (scope: QaAssistantScope) => (
       json<J5SecurityProfile[]>(
@@ -462,28 +437,6 @@ export const createQaAssistantClient = (
     ) => post<J2CiPauseView>(
       `${J2_CI_PAUSES_ROOT}/${segment(pauseId)}/approvals/${segment(approvalId)}/reject`,
       { ...pauseScopePayload(scope), reason, idempotencyKey },
-    ),
-    findJ4FindingReview: (scope: QaAssistantScope, assistantRunId: string) => (
-      json<J4FindingReviewPauseView>(
-        `${J4_FINDING_REVIEWS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/by-assistant-runs/${segment(assistantRunId)}`,
-      )
-    ),
-    decideJ4Finding: (
-      scope: QaAssistantScope,
-      pauseId: string,
-      findingId: string,
-      decisionId: string,
-      body: J4FindingDecisionRequest,
-    ) => post<J4FindingReviewPauseView>(
-      `${J4_FINDING_REVIEWS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/pauses/${segment(pauseId)}/findings/${segment(findingId)}/decisions/${segment(decisionId)}`,
-      body,
-    ),
-    loadJ4FindingMaterial: (
-      scope: QaAssistantScope,
-      pauseId: string,
-      artifactId: string,
-    ) => json<J4FindingMaterialContentView>(
-      `${J4_FINDING_REVIEWS_ROOT}/workspace-scopes/${segment(scope.workspaceId)}/pauses/${segment(pauseId)}/materials/${segment(artifactId)}`,
     ),
   };
 };

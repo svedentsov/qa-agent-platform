@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.integration.platform.scoring.PushSoftScoringAdapter;
+
 import com.svedentsov.qa.agentops.domain.scoring.service.HardGateEvaluator;
 import com.svedentsov.qa.agentops.domain.scoring.service
         .MetricAggregationService;
@@ -173,6 +175,9 @@ class PushRowEvaluationProcessorTest {
         PushRowSemanticRuntimeService semanticRuntime = mock(
                 PushRowSemanticRuntimeService.class
         );
+        PushReferenceSnapshotPort referenceSnapshots = mock(
+                PushReferenceSnapshotPort.class
+        );
         when(repository.loadCompletedEvaluationContext(
                 PROJECT_ID,
                 RUN_ID
@@ -184,6 +189,8 @@ class PushRowEvaluationProcessorTest {
                 RUN_ID,
                 "private/row-revision.enc"
         )).thenReturn(Mono.just(CONTENT));
+        when(referenceSnapshots.findBoundToRun(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
         var processor = new PushRowEvaluationProcessor(
                 artifacts,
                 new ApacheCommonsPushCsvParser(),
@@ -192,6 +199,8 @@ class PushRowEvaluationProcessorTest {
                 new PushDeterministicRuleEngine(List.of()),
                 aggregator(),
                 semanticRuntime,
+                referenceSnapshots,
+                new PushReferenceEvaluationEngine(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
 
@@ -241,6 +250,9 @@ class PushRowEvaluationProcessorTest {
         PushRecipientHasher recipientHasher = mock(PushRecipientHasher.class);
         PushRowSemanticRuntimeService semanticRuntime =
                 mock(PushRowSemanticRuntimeService.class);
+        PushReferenceSnapshotPort referenceSnapshots = mock(
+                PushReferenceSnapshotPort.class
+        );
         EvaluationContext context = context();
         List<CorpusRow> corpus = List.of(
                 new CorpusRow(
@@ -274,6 +286,8 @@ class PushRowEvaluationProcessorTest {
                 RUN_ID,
                 "private/row-revision.enc"
         )).thenReturn(Mono.just(CONTENT));
+        when(referenceSnapshots.findBoundToRun(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.empty());
         when(artifacts.streamSource(
                 eq(PROJECT_ID),
                 eq(RUN_ID),
@@ -300,6 +314,8 @@ class PushRowEvaluationProcessorTest {
                 new PushDeterministicRuleEngine(List.of()),
                 aggregator(),
                 semanticRuntime,
+                referenceSnapshots,
+                new PushReferenceEvaluationEngine(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
 
@@ -434,7 +450,8 @@ class PushRowEvaluationProcessorTest {
                 "ADVISORY",
                 NOW.minusSeconds(60),
                 null,
-                publication
+                publication,
+                java.util.Map.of()
         );
     }
 

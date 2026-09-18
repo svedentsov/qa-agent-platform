@@ -85,10 +85,13 @@ function isApiErrorRecord(value: unknown): value is Record<string, unknown> {
 
 function apiErrorMessage(responseBody: unknown, fallback: string): string {
     const errorRecord = isApiErrorRecord(responseBody) ? responseBody : {};
+    const details = isApiErrorRecord(errorRecord.details) ? errorRecord.details : {};
     const candidates = [
         errorRecord.detail,
         errorRecord.message,
         errorRecord.error,
+        errorRecord.summary,
+        details.error,
         errorRecord.title,
     ];
     for (const candidate of candidates) {
@@ -105,6 +108,24 @@ export function buildIdentityHeaders(endpoint: string): Record<string, string> {
     // are server-derived too, never reconstructed from mutable browser storage.
     void endpoint;
     return {};
+}
+
+/**
+ * Returns an unconsumed platform response for feature-owned transport adapters.
+ * The platform remains responsible for same-origin session and CSRF handling;
+ * callers never receive or persist authentication tokens.
+ */
+export async function requestApiResponse(
+    endpoint: string,
+    options: RequestInit = {},
+): Promise<Response> {
+    const headers = new Headers(buildIdentityHeaders(endpoint));
+    new Headers(options.headers).forEach((value, name) => headers.set(name, value));
+    return fetch(endpoint, {
+        ...options,
+        credentials: options.credentials ?? 'same-origin',
+        headers,
+    });
 }
 
 async function baseApiClient(endpoint: string, options?: RequestInit): Promise<Response> {

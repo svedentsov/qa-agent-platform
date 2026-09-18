@@ -20,6 +20,7 @@
   font-weight: 500;
   line-height: 1.5;
   text-align: left;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 
   pointer-events: none;

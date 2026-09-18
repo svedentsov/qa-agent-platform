@@ -10,6 +10,11 @@ import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useRouter } from '../../../hooks/useRouter';
 import { useTestCasesStore } from '../useTestCasesStore';
 import {
+  archiveProject as archiveCanonicalProject,
+  restoreProject as restoreCanonicalProject,
+} from '../../projects/projectApi';
+import { projectKeys } from '../../projects/projectQueryKeys';
+import {
   Heading,
   SectionHeader,
   SidebarLayoutShell,
@@ -112,7 +117,8 @@ export const TestCasesPage: React.FC = () => {
 
   const handleArchiveProject = useCallback(async (projectId: string) => {
     try {
-      await api.archiveProject(projectId);
+      await archiveCanonicalProject(projectId);
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
       console.error('Не удалось архивировать проект:', error);
@@ -121,7 +127,8 @@ export const TestCasesPage: React.FC = () => {
 
   const handleUnarchiveProject = useCallback(async (projectId: string) => {
     try {
-      await api.unarchiveProject(projectId);
+      await restoreCanonicalProject(projectId);
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
       console.error('Не удалось восстановить проект из архива:', error);

@@ -5,23 +5,24 @@ const storageState = process.env.REAL_BACKEND_STORAGE_STATE;
 
 export default defineConfig({
   testDir: './e2e-real',
+  // Playwright writes an error-context DOM snapshot before it can clean a failed
+  // test's output directory. Golden dataset acceptance therefore belongs to the
+  // in-app browser, where evidence is metadata-only and never persisted.
+  testIgnore: ['push-quality/**'],
   outputDir: 'test-results-real',
+  preserveOutput: 'never',
   timeout: 45 * 60_000,
   fullyParallel: false,
   workers: 1,
   retries: 0,
   forbidOnly: true,
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: 'playwright-report-real', open: 'never' }],
-    ['json', { outputFile: 'playwright-report-real/results.json' }],
-  ],
+  reporter: [['list']],
   use: {
     baseURL,
     ...(storageState ? { storageState } : {}),
-    trace: 'on',
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    trace: 'off',
+    screenshot: 'off',
+    video: 'off',
     actionTimeout: 30_000,
     navigationTimeout: 60_000,
   },

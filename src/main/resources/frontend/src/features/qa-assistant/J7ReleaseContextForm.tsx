@@ -16,7 +16,6 @@ export const J7_JOURNEY_SOURCES: J7JourneySource[] = [
   'J1_REQUIREMENTS',
   'J2_REGRESSION',
   'J3_DEFECT_RETEST',
-  'J4_EXPLORATORY_UI',
   'J5_SECURITY',
   'J6_TEST_DATA',
 ];
@@ -25,7 +24,6 @@ const fallbackSourceLabels: Record<J7JourneySource, string> = {
   J1_REQUIREMENTS: 'J1 — требования и тесты',
   J2_REGRESSION: 'J2 — влияние изменений и регрессия',
   J3_DEFECT_RETEST: 'J3 — разбор дефекта и повторная проверка',
-  J4_EXPLORATORY_UI: 'J4 — исследование интерфейса',
   J5_SECURITY: 'J5 — проверка безопасности',
   J6_TEST_DATA: 'J6 — безопасные тестовые данные',
 };
@@ -66,14 +64,13 @@ const emptySelection = (): Record<J7JourneySource, string> => ({
   J1_REQUIREMENTS: '',
   J2_REGRESSION: '',
   J3_DEFECT_RETEST: '',
-  J4_EXPLORATORY_UI: '',
   J5_SECURITY: '',
   J6_TEST_DATA: '',
 });
 
 const validateEligibleRuns = (value: J7SourceRunOption[]) => {
   if (!Array.isArray(value)) {
-    throw new Error('Сервер не вернул список завершённых запусков J1–J6');
+    throw new Error('Сервер не вернул список завершённых запусков пяти источников J1, J2, J3, J5 и J6');
   }
   const seen = new Set<string>();
   value.forEach((option) => {
@@ -87,7 +84,7 @@ const validateEligibleRuns = (value: J7SourceRunOption[]) => {
       || !Number.isFinite(completedAt)
       || completedAt < startedAt
       || seen.has(option.runId)) {
-      throw new Error('Сервер вернул повреждённый или повторяющийся запуск J1–J6');
+      throw new Error('Сервер вернул повреждённый или повторяющийся запуск пяти источников J1, J2, J3, J5 и J6');
     }
     seen.add(option.runId);
   });
@@ -96,7 +93,7 @@ const validateEligibleRuns = (value: J7SourceRunOption[]) => {
       .filter((option) => option.source === source)
       .map((option) => option.sourceLabel.trim()));
     if (labels.size > 1) {
-      throw new Error('Сервер вернул противоречивые названия источника J1–J6');
+      throw new Error('Сервер вернул противоречивые названия источника пяти источников J1, J2, J3, J5 и J6');
     }
   });
   return [...value].sort((left, right) => (
@@ -261,7 +258,7 @@ export const J7ReleaseContextForm: React.FC<J7ReleaseContextFormProps> = ({
       setOptions([]);
       setSelectedRuns(emptySelection());
       setError(contextFailureMessage(
-        failure, 'Не удалось получить допущенные сервером завершённые запуски J1–J6',
+        failure, 'Не удалось получить допущенные сервером завершённые запуски пяти источников',
       ));
     } finally {
       if (mounted.current && generation === runsGeneration.current) setLoadingRuns(false);
@@ -303,7 +300,7 @@ export const J7ReleaseContextForm: React.FC<J7ReleaseContextFormProps> = ({
       return;
     }
     if (!selectionReady) {
-      setError('Нужно выбрать ровно по одному разному завершённому запуску для каждого сценария J1–J6');
+      setError('Нужно выбрать ровно по одному разному завершённому запуску для каждого из пяти источников J1, J2, J3, J5 и J6');
       return;
     }
     const request: CreateJ7ReleaseContextRequest = {
@@ -368,7 +365,7 @@ export const J7ReleaseContextForm: React.FC<J7ReleaseContextFormProps> = ({
           onClick={loadRuns}
           disabled={disabled || loadingRuns || loadingCapture}
         >
-          <RefreshCw size={15} /> {loadingRuns ? 'Получаем завершённые запуски…' : 'Обновить список J1–J6'}
+          <RefreshCw size={15} /> {loadingRuns ? 'Получаем завершённые запуски…' : 'Обновить список пяти источников'}
         </button>
       </div>
       <div className={styles.question}>
@@ -436,7 +433,7 @@ export const J7ReleaseContextForm: React.FC<J7ReleaseContextFormProps> = ({
       })}
       {!selectionReady && !loadingRuns && (
         <div className={styles.warning} role="status">
-          Для оценки нужны шесть разных завершённых запусков: по одному для каждого J1–J6.
+          Для оценки нужны пять разных завершённых запусков: по одному для J1, J2, J3, J5 и J6.
         </div>
       )}
       <button

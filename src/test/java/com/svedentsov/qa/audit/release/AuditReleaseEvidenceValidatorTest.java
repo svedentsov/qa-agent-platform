@@ -975,7 +975,7 @@ class AuditReleaseEvidenceValidatorTest {
             details.put("windowFinishedAt", "2026-07-20T11:00:00Z");
             details.put("matureExpectations", true);
             details.put("violations", 0);
-            details.put("eventTypes", 58);
+            details.put("eventTypes", 75);
             details.put("sourceClasses", 12);
             return details;
         }

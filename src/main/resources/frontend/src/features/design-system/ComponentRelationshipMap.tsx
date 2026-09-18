@@ -77,10 +77,10 @@ const contractGroups: ContractGroup[] = [
         note: 'Устойчивые layout-контракты для раскрытия, карточек и боковой детализации.',
       },
       {
-        component: 'Tabs, ToggleGroupNav, NavigationTabs',
+        component: 'Tabs, ToggleGroupNav, SectionNavigation, NavigationTabs',
         contract: 'Tabs · toggle-group',
         status: 'ready',
-        note: 'Roving tabindex, стрелки, Home/End, скользящий индикатор и overflow-навигация с тенями.',
+        note: 'Секционная строка композирует ToggleGroupNav, мобильный слот и действия; roving tabindex, стрелки, Home/End, скользящий индикатор и overflow-навигация остаются общими.',
       },
       {
         component: 'SidebarLayoutShell, SidebarToggleButton',
@@ -134,10 +134,10 @@ const contractGroups: ContractGroup[] = [
   },
   {
     title: 'Оверлеи, меню и обратная связь',
-    source: 'components/{Modal,Drawer,menu,Popover,Tooltip,feedback,toast}',
+    source: 'components/{Modal,details-drawer,menu,Popover,Tooltip,feedback,toast}',
     items: [
       {
-        component: 'Modal, ModalOverlay, Drawer',
+        component: 'Modal, ModalOverlay, DetailsDrawer',
         contract: 'глобальные dialog surfaces',
         status: 'ready',
         note: 'Portal, focus trap, возврат фокуса, Escape и CSP-safe геометрия.',

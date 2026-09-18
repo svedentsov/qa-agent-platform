@@ -2,7 +2,6 @@ export type QaIntent =
   | 'J1_REQUIREMENTS_TO_TESTS'
   | 'J2_CHANGE_TO_REGRESSION'
   | 'J3_FAILURE_TO_DEFECT'
-  | 'J4_EXPLORATORY_UI'
   | 'J5_API_ACCESS_SECURITY'
   | 'J6_SAFE_TEST_DATA'
   | 'J7_RELEASE_READINESS';
@@ -18,7 +17,6 @@ export type ContextKind =
   | 'REQUIREMENT_SNAPSHOT'
   | 'CHANGE_SET'
   | 'TEST_RUN_RECEIPT'
-  | 'EXPLORATION_CHARTER'
   | 'OPENAPI_SNAPSHOT'
   | 'CODE_SNAPSHOT'
   | 'ACCESS_POLICY'
@@ -266,42 +264,6 @@ export interface J3CandidateRun {
   completedAt: string;
 }
 
-/** Ограничения, которые сервер реально может обеспечить для J4. */
-export interface J4ExplorationPolicyView {
-  workspaceId: string;
-  available: boolean;
-  environmentLabel: string;
-  defaultStartUrl: string;
-  minimumTimeboxMinutes: number;
-  maximumTimeboxMinutes: number;
-  readOnlyActions: string[];
-  unavailableReason?: string | null;
-}
-
-export interface CreateJ4ExplorationContextRequest {
-  objective: string;
-  startUrl: string;
-  expectedChecks: string[];
-  stopConditions: string[];
-  timeboxMinutes: number;
-  idempotencyKey: string;
-}
-
-export interface J4ExplorationContextCaptureView {
-  captureId: string;
-  workspaceId: string;
-  status: JourneyContextCaptureStatus;
-  startUrl: string;
-  environmentLabel: string;
-  allowedOrigin: string;
-  timeboxMinutes: number;
-  requestedBy: string;
-  contextClaims: ContextClaim[];
-  failureCode?: string | null;
-  createdAt: string;
-  completedAt?: string | null;
-}
-
 export type J5SecurityContextKind =
   | 'OPENAPI_SNAPSHOT'
   | 'CODE_SNAPSHOT'
@@ -528,11 +490,10 @@ export type J7JourneySource =
   | 'J1_REQUIREMENTS'
   | 'J2_REGRESSION'
   | 'J3_DEFECT_RETEST'
-  | 'J4_EXPLORATORY_UI'
   | 'J5_SECURITY'
   | 'J6_TEST_DATA';
 
-/** Завершённый запуск J1–J6, который сервер допустил к оценке выпуска. */
+/** Завершённый запуск пяти действующих источников, который сервер допустил к оценке выпуска. */
 export interface J7SourceRunOption {
   source: J7JourneySource;
   sourceLabel: string;
@@ -832,73 +793,6 @@ export interface J2CiPauseView {
   databaseNow: string;
 }
 
-export type J4FindingVerdict = 'CONFIRMED' | 'REJECTED' | 'NEEDS_MORE_EVIDENCE';
-
-export interface J4FindingMaterialView {
-  artifactId: string;
-  kind: string;
-  safeStorageRef: string;
-  contentHash: string;
-  byteSize: number;
-}
-
-export interface J4FindingDecisionView {
-  decisionId: string;
-  verdict: J4FindingVerdict;
-  reproducedByHuman: boolean;
-  reviewerSubject: string;
-  noteHash: string;
-  decidedAt: string;
-  decisionHash: string;
-}
-
-export interface J4FindingView {
-  findingId: string;
-  severity: string;
-  title: string;
-  observed: string;
-  expected: string;
-  reproductionActionIds: string[];
-  materials: J4FindingMaterialView[];
-  decision?: J4FindingDecisionView | null;
-}
-
-export interface J4FindingReviewPauseView {
-  pauseId: string;
-  reviewId: string;
-  packageId: string;
-  workspaceId: string;
-  workspaceRunId: string;
-  assistantRunId: string;
-  reviewStepId: string;
-  reviewTaskId: string;
-  packageHash: string;
-  runHash: string;
-  requestedBy: string;
-  requestedAt: string;
-  pauseHash: string;
-  taskStatus: string;
-  reviewState: 'PENDING' | 'COMPLETED';
-  findings: J4FindingView[];
-  databaseNow: string;
-}
-
-export interface J4FindingDecisionRequest {
-  verdict: J4FindingVerdict;
-  reproducedByHuman: boolean;
-  note: string;
-  idempotencyKey: string;
-}
-
-export interface J4FindingMaterialContentView {
-  artifactId: string;
-  kind: string;
-  mediaType: string;
-  contentHash: string;
-  byteSize: number;
-  base64Content: string;
-}
-
 export interface QaAssistantClient {
   listWorkspaceScopes(): Promise<QaAssistantWorkspaceOption[]>;
   resolveWorkspaceScope(workspaceId: string): Promise<QaAssistantScope>;
@@ -914,9 +808,6 @@ export interface QaAssistantClient {
   listJ3CandidateRuns(scope: QaAssistantScope, pauseId: string): Promise<J3CandidateRun[]>;
   approveJ3JourneyPause(scope: QaAssistantScope, pauseId: string, approvalId: string, selectedRunRef: string, reason: string, idempotencyKey: string): Promise<J3JourneyPauseView>;
   rejectJ3JourneyPause(scope: QaAssistantScope, pauseId: string, approvalId: string, reason: string, idempotencyKey: string): Promise<J3JourneyPauseView>;
-  findJ4ExplorationPolicy(scope: QaAssistantScope): Promise<J4ExplorationPolicyView>;
-  createJ4ExplorationContextCapture(scope: QaAssistantScope, request: CreateJ4ExplorationContextRequest): Promise<J4ExplorationContextCaptureView>;
-  findJ4ExplorationContextCapture(scope: QaAssistantScope, captureId: string): Promise<J4ExplorationContextCaptureView>;
   findJ5SecurityProfiles(scope: QaAssistantScope): Promise<J5SecurityProfile[]>;
   findJ5SecuritySources(scope: QaAssistantScope): Promise<J5SecurityStoredSource[]>;
   createJ5SecurityContext(scope: QaAssistantScope, request: J5SecurityContextRequest): Promise<J5SecurityContextCapture>;
@@ -953,7 +844,4 @@ export interface QaAssistantClient {
   renewJ2CiApproval(scope: QaAssistantScope, pauseId: string, idempotencyKey: string): Promise<J2CiPauseView>;
   approveJ2CiApproval(scope: QaAssistantScope, pauseId: string, approvalId: string, reason: string, idempotencyKey: string): Promise<J2CiPauseView>;
   rejectJ2CiApproval(scope: QaAssistantScope, pauseId: string, approvalId: string, reason: string, idempotencyKey: string): Promise<J2CiPauseView>;
-  findJ4FindingReview(scope: QaAssistantScope, assistantRunId: string): Promise<J4FindingReviewPauseView>;
-  decideJ4Finding(scope: QaAssistantScope, pauseId: string, findingId: string, decisionId: string, request: J4FindingDecisionRequest): Promise<J4FindingReviewPauseView>;
-  loadJ4FindingMaterial(scope: QaAssistantScope, pauseId: string, artifactId: string): Promise<J4FindingMaterialContentView>;
 }

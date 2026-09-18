@@ -16,7 +16,6 @@ class AuditTechnicalEvidencePipelineContractTest {
         String workflow = read(".github/workflows/audit-technical-evidence.yml");
         String build = read("build.gradle");
         String verification = read("gradle/qa-platform-verification.gradle");
-        String operatorContract = read("scripts/audit/Test-AuditOperatorEvidenceContracts.ps1");
         String investigationCollector = read("scripts/audit/Collect-AuditInvestigationEvidence.ps1");
         String investigationValidator = read("scripts/audit/Test-AuditInvestigationProbeEvidence.ps1");
         String targetUiJourneyValidator = read("scripts/audit/Test-AuditTargetUiJourneyEvidence.ps1");
@@ -67,28 +66,13 @@ class AuditTechnicalEvidencePipelineContractTest {
         assertThat(build).contains("npmInstallCommand = 'ci'");
         assertThat(verification)
                 .contains("auditOperatorEvidenceContractGate")
-                .contains("Test-AuditOperatorEvidenceContracts.ps1")
+                .contains("def auditOperatorEvidenceContractGate = orchestrationTestGate(")
+                .contains("AuditOperatorEvidenceContractTest")
                 .contains("e2e/audit.spec.ts', '--workers=2")
-                .contains("auditOperatorEvidenceContractGate,");
-        assertThat(operatorContract)
-                .contains("Test-AuditInvestigationProbeEvidence.ps1")
-                .contains("Collect-AuditInvestigationEvidence.ps1")
-                .contains("Test-AuditTargetUiJourneyEvidence.ps1")
-                .contains("Test-AuditAccessibilityReviewEvidence.ps1")
-                .contains("Test-AuditShadowRuntimeEvidence.ps1")
-                .contains("Test-AuditShadowQueryPlanEvidence.ps1")
-                .contains("Test-AuditShadowReadinessEvidence.ps1")
-                .contains("Collect-AuditShadowReadinessEvidence.ps1")
-                .contains("Test-AuditDarkLaunchRuntimeState.ps1")
-                .contains("Test-AuditDarkLaunchEvidence.ps1")
-                .contains("Collect-AuditDarkLaunchEvidence.ps1")
-                .contains("Test-AuditIamBackfillRunReport.ps1")
-                .contains("Test-AuditBackfillReconciliationEvidence.ps1")
-                .contains("Collect-AuditBackfillReconciliationEvidence.ps1")
-                .contains("Collect-AuditRollbackReplaySnapshot.ps1")
-                .contains("Collect-AuditRollbackReplayEvidence.ps1")
-                .contains("http://localhost:8080")
-                .contains("16 positive, 21 negative");
+                .contains("auditOperatorEvidenceContractGate,")
+                .doesNotContain("powershell.exe")
+                .doesNotContain("pwsh")
+                .doesNotContain("Test-AuditOperatorEvidenceContracts.ps1");
         assertThat(investigationCollector)
                 .contains("AUDIT_SCRIPTED_INVESTIGATION_PROBE")
                 .contains("ExpectedQuerySha256")

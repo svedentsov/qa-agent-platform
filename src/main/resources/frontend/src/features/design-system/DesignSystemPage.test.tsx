@@ -18,6 +18,8 @@ describe('DesignSystemPage', () => {
     expect(screen.getByText('Самостоятельные элементы управления')).toBeTruthy();
     expect(screen.getByText('Проверенные продуктовые комбинации')).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Каталог глобальных компонентов' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Глобальная навигация разделов' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Создать раздел' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Полный каталог глобальных компонентов' })).toBeTruthy();
     expect(screen.getAllByText('PageHeader').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { level: 3, name: 'Элементы и формы' })).toBeTruthy();
@@ -97,6 +99,23 @@ describe('DesignSystemPage', () => {
     expect(within(advancedTable).getByText('Каталог компонентов')).toBeTruthy();
   });
 
+  it('demonstrates the shared compact navbar independently of the default navigation', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const preview = screen.getByRole('region', { name: 'Пример компактного навбара' });
+    const compactNav = within(preview).getByRole('navigation', { name: 'Компактная навигация правой панели' });
+    expect(compactNav.closest('[data-section-navigation]')?.getAttribute('data-section-navigation-density'))
+      .toBe('compact');
+    expect(within(preview).getByRole('tabpanel', { name: 'Сводка' })).toBeTruthy();
+    await user.click(within(preview).getByRole('tab', { name: 'Версии' }));
+    expect(within(preview).getByRole('tabpanel', { name: 'Версии' }).textContent).toBe('История версий профиля');
+    const defaultNav = screen.getByRole('navigation', { name: 'Глобальная навигация разделов' });
+    expect(within(defaultNav).getByRole('tab', { name: 'Компоненты' }).getAttribute('aria-selected')).toBe('true');
+    expect(defaultNav.closest('[data-section-navigation]')?.getAttribute('data-section-navigation-density'))
+      .toBe('default');
+  });
+
   it('opens the modal specimen in the component board', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -131,10 +150,10 @@ describe('DesignSystemPage', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Поиск компонента' }), 'drawer');
     const catalog = screen.getByRole('table', { name: 'Каталог глобальных компонентов' });
-    expect(within(catalog).getByText('Modal + Drawer')).toBeTruthy();
+    expect(within(catalog).getByText('Modal + DetailsDrawer')).toBeTruthy();
     expect(within(catalog).queryByText('DataTableToolbar + FilterControlsPanel')).toBeNull();
 
-    await user.click(within(catalog).getByText('Modal + Drawer'));
-    expect(screen.getByRole('dialog', { name: 'Компонент: Modal + Drawer' })).toBeTruthy();
+    await user.click(within(catalog).getByText('Modal + DetailsDrawer'));
+    expect(screen.getByRole('dialog', { name: 'Компонент: Modal + DetailsDrawer' })).toBeTruthy();
   });
 });

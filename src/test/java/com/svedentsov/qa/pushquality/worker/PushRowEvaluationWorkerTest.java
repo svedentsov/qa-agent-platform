@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.worker;
 
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationProcessor;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
         .RowEvaluationStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
@@ -66,7 +67,8 @@ class PushRowEvaluationWorkerTest {
                         2
                 ),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "row-worker-1"
+                "row-worker-1",
+                mock(PushWorkerLeaseMetricsPort.class)
         );
     }
 

@@ -47,9 +47,6 @@ const client = (): QaAssistantClient => ({
   listJ3CandidateRuns: vi.fn().mockResolvedValue([]),
   approveJ3JourneyPause: vi.fn().mockRejectedValue(new Error('not used')),
   rejectJ3JourneyPause: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4ExplorationPolicy: vi.fn().mockRejectedValue(new Error('not used')),
-  createJ4ExplorationContextCapture: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4ExplorationContextCapture: vi.fn().mockRejectedValue(new Error('not used')),
   findJ5SecurityProfiles: vi.fn().mockRejectedValue(new Error('not used')),
   findJ5SecuritySources: vi.fn().mockRejectedValue(new Error('not used')),
   createJ5SecurityContext: vi.fn().mockRejectedValue(new Error('not used')),
@@ -86,9 +83,6 @@ const client = (): QaAssistantClient => ({
   renewJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
   approveJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
   rejectJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4FindingReview: vi.fn().mockRejectedValue(new Error('not used')),
-  decideJ4Finding: vi.fn().mockRejectedValue(new Error('not used')),
-  loadJ4FindingMaterial: vi.fn().mockRejectedValue(new Error('not used')),
 });
 
 describe('QaAssistantPage', () => {

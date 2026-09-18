@@ -76,10 +76,12 @@ export type {
 export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
 export type { DialogBeforeClose, DialogDismissReason } from '../hooks/useDialogDismissGuard';
-export { Drawer } from './Drawer';
-export type { DrawerProps } from './Drawer';
 // Details drawer organism and its action-bar molecule (Atomic Design)
-export { DetailsDrawer, DetailsDrawerActionBar } from './details-drawer';
+export {
+  DetailsDrawer,
+  DetailsDrawerActionBar,
+  DetailsDrawerPeekHeader,
+} from './details-drawer';
 export type {
   DetailsDrawerActionAlignment,
   DetailsDrawerActionBarProps,
@@ -88,6 +90,9 @@ export type {
   DetailsDrawerProps,
   DetailsDrawerSize,
   DetailsDrawerVariant,
+  DetailsDrawerPeekHeaderMetadata,
+  DetailsDrawerPeekHeaderMetadataItem,
+  DetailsDrawerPeekHeaderProps,
 } from './details-drawer';
 export { DateField, isIsoDate } from './DateField';
 export type { DateFieldProps, IsoDate } from './DateField';
@@ -164,6 +169,7 @@ export {
     ToggleButton, 
     ToggleHighlight,
     NavigationTabs,
+    SectionNavigation,
     ToggleGroupNav,
 } from './toggle-group';
 export type { 
@@ -173,5 +179,6 @@ export type {
     ToggleButtonProps,
     ToggleHighlightProps,
     NavigationTabsProps,
+    SectionNavigationProps,
     ToggleGroupNavProps,
 } from './toggle-group';

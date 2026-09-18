@@ -185,7 +185,6 @@ const j7Sources = [
   'J1_REQUIREMENTS',
   'J2_REGRESSION',
   'J3_DEFECT_RETEST',
-  'J4_EXPLORATORY_UI',
   'J5_SECURITY',
   'J6_TEST_DATA',
 ] as const;
@@ -479,9 +478,6 @@ const client = (): QaAssistantClient => ({
   listJ3CandidateRuns: vi.fn().mockResolvedValue([]),
   approveJ3JourneyPause: vi.fn().mockRejectedValue(new Error('not used')),
   rejectJ3JourneyPause: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4ExplorationPolicy: vi.fn().mockRejectedValue(new Error('not used')),
-  createJ4ExplorationContextCapture: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4ExplorationContextCapture: vi.fn().mockRejectedValue(new Error('not used')),
   findJ5SecurityProfiles: vi.fn().mockResolvedValue([j5Profile]),
   findJ5SecuritySources: vi.fn().mockResolvedValue([j5Source]),
   createJ5SecurityContext: vi.fn().mockResolvedValue(j5Capture),
@@ -529,9 +525,6 @@ const client = (): QaAssistantClient => ({
   renewJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
   approveJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
   rejectJ2CiApproval: vi.fn().mockRejectedValue(new Error('not used')),
-  findJ4FindingReview: vi.fn().mockRejectedValue(new Error('J4_FINDING_REVIEW_NOT_READY_FOR_ASSISTANT_RUN')),
-  decideJ4Finding: vi.fn().mockRejectedValue(new Error('not used')),
-  loadJ4FindingMaterial: vi.fn().mockRejectedValue(new Error('not used')),
 });
 
 const configureJ1RequirementContext = (api: QaAssistantClient) => {

@@ -23,7 +23,7 @@ const readTableSortStyles = () => readFileSync(
 );
 
 const readDrawerStyles = () => readFileSync(
-  resolve(process.cwd(), 'src/components/Drawer.module.css'),
+  resolve(process.cwd(), 'src/components/details-drawer/DetailsDrawer.module.css'),
   'utf8',
 );
 
@@ -51,7 +51,9 @@ describe('Push Quality quiet focus appearance', () => {
 
     expect(focusRule).toContain('text-decoration-line: none');
     expect(focusRule).not.toContain('underline');
-    expect(hoverRule).toContain('text-decoration-line: underline');
+    expect(hoverRule).toContain('color: inherit');
+    expect(hoverRule).not.toContain('--interactive-foreground-hover');
+    expect(hoverRule).toContain('text-decoration: underline');
   });
 
   it('removes rectangular focus frames while preserving a subtle keyboard cue', () => {
@@ -86,11 +88,11 @@ describe('Push Quality quiet focus appearance', () => {
   it('keeps a visible platform focus ring on the shared drawer close button', () => {
     const source = readDrawerStyles();
     const focusRule = source.match(
-      /\.closeButton:focus-visible,[\s\S]*?\.surface:focus-visible\s*\{[^}]*\}/s,
+      /\.drawer button:focus-visible\s*\{[^}]*\}/s,
     )?.[0] ?? '';
 
-    expect(focusRule).toContain('outline: var(--focus-ring-width) solid hsl(var(--ring))');
-    expect(focusRule).toContain('outline-offset: var(--focus-ring-offset)');
+    expect(focusRule).toContain('outline: 2px solid hsl(var(--ring))');
+    expect(focusRule).toContain('outline-offset: -2px');
   });
 
   it('uses the same quiet cue for the shared column drawer close button', () => {

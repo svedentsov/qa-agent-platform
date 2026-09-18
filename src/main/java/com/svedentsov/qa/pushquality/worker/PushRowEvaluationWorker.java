@@ -66,23 +66,6 @@ public final class PushRowEvaluationWorker {
         PushRowEvaluationProcessor processor,
         PushEvaluationWorkerProperties properties,
         Clock clock,
-        String leaseOwner
-    ) {
-        this(
-            jobs,
-            processor,
-            properties,
-            clock,
-            leaseOwner,
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
-    PushRowEvaluationWorker(
-        PushRowEvaluationWorkPort jobs,
-        PushRowEvaluationProcessor processor,
-        PushEvaluationWorkerProperties properties,
-        Clock clock,
         String leaseOwner,
         PushWorkerLeaseMetricsPort leaseMetrics
     ) {

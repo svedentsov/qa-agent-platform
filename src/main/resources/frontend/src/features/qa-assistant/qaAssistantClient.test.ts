@@ -199,38 +199,6 @@ describe('qaAssistantClient', () => {
     });
   });
 
-  it('uses dedicated J4 endpoints for policy and a server-checked exploration charter', async () => {
-    const captureId = '41400000-0000-4000-8000-000000000008';
-    const request = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse({ available: true }))
-      .mockResolvedValueOnce(jsonResponse({ captureId, status: 'QUEUED' }))
-      .mockResolvedValueOnce(jsonResponse({ captureId, status: 'SUCCEEDED' }));
-    const api = createQaAssistantClient(request);
-    const body = {
-      objective: 'Проверить вход',
-      startUrl: 'http://127.0.0.1:8080/',
-      expectedChecks: ['Страница открывается'],
-      stopConditions: ['Остановиться при внешнем переходе'],
-      timeboxMinutes: 15,
-      idempotencyKey: 'j4-exploration-context-test',
-    };
-
-    await api.findJ4ExplorationPolicy(scope);
-    await api.createJ4ExplorationContextCapture(scope, body);
-    await api.findJ4ExplorationContextCapture(scope, captureId);
-
-    expect(request.mock.calls[0][0]).toBe(
-      `/api/v1/orchestrator/j4/exploration-contexts/workspace-scopes/${scope.workspaceId}/policy`,
-    );
-    expect(request.mock.calls[1][0]).toBe(
-      `/api/v1/orchestrator/j4/exploration-contexts/workspace-scopes/${scope.workspaceId}/captures`,
-    );
-    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual(body);
-    expect(request.mock.calls[2][0]).toBe(
-      `/api/v1/orchestrator/j4/exploration-contexts/workspace-scopes/${scope.workspaceId}/captures/${captureId}`,
-    );
-  });
-
   it('uses the protected J5 material and exact dangerous-approval endpoints', async () => {
     const captureId = '41500000-0000-4000-8000-000000000010';
     const sourceId = '41500000-0000-4000-8000-000000000011';
@@ -297,9 +265,8 @@ describe('qaAssistantClient', () => {
       J1_REQUIREMENTS: '41700000-0000-4000-8000-000000000001',
       J2_REGRESSION: '41700000-0000-4000-8000-000000000002',
       J3_DEFECT_RETEST: '41700000-0000-4000-8000-000000000003',
-      J4_EXPLORATORY_UI: '41700000-0000-4000-8000-000000000004',
-      J5_SECURITY: '41700000-0000-4000-8000-000000000005',
-      J6_TEST_DATA: '41700000-0000-4000-8000-000000000006',
+      J5_SECURITY: '41700000-0000-4000-8000-000000000004',
+      J6_TEST_DATA: '41700000-0000-4000-8000-000000000005',
     };
     const body = {
       releaseId: 'release-17',

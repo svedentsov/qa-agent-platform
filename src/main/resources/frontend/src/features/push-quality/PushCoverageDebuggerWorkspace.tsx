@@ -105,7 +105,7 @@ const MODE_OPTIONS = [
 ];
 
 const MATRIX_OPTIONS = [
-  { id: 'heatmap', label: 'Heatmap' },
+  { id: 'heatmap', label: 'Карта пропусков' },
   { id: 'table', label: 'Таблица' },
 ];
 
@@ -280,7 +280,7 @@ const TrustSurface = ({
     <SurfaceHeading title="Сигналы доверия" />
     <div className={styles.scoreVerdict}>
       <div>
-        <span>Score</span>
+        <span>Оценка</span>
         <strong>{formatNumber(score, 2)}</strong>
       </div>
       <div>
@@ -840,9 +840,9 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                   ))}
               </FilterSelect>
             </FilterField>
-            <FilterField label="Baseline">
+            <FilterField label="Базовый запуск">
               <FilterSelect
-                aria-label="Baseline"
+                aria-label="Базовый запуск"
                 value={baselineRunId ?? ''}
                 disabled={comparisonMode !== 'compare'}
                 onChange={event => {
@@ -850,7 +850,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                   replaceParameters({ baselineId: event.currentTarget.value });
                 }}
               >
-                <option value="">Нет baseline</option>
+                <option value="">Нет базового запуска</option>
                 {availableBaselines.map(run => (
                   <option key={run.runId} value={run.runId}>{formatRun(run)}</option>
                 ))}
@@ -874,7 +874,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
               Сравнение выполняется только по серверным снимкам; сегменты и версии не объединяются на клиенте.
             </span>
             {comparisonMode === 'compare' && baselineRun && (
-              <strong>Baseline: {formatDateTime(runOccurredAt(baselineRun))}</strong>
+              <strong>Базовый запуск: {formatDateTime(runOccurredAt(baselineRun))}</strong>
             )}
           </div>
 
@@ -883,7 +883,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
             <div><dt>Проверки</dt><dd>{formatInteger(currentSummary.data?.totalEvaluators)}</dd></div>
             <div><dt>Результаты</dt><dd>{formatInteger(expectedResults)}</dd></div>
             <div data-tone={trust.tone}>
-              <dt>Score</dt>
+              <dt>Оценка</dt>
               <dd>{formatNumber(numeric?.displayScore ?? explanation?.totalScore, 2)}</dd>
             </div>
           </dl>
@@ -927,15 +927,15 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
             </aside>
             <main className={styles.primaryColumn}>
               <section className={`${styles.surface} ${styles.formulaFlowSurface}`}>
-                <SurfaceHeading
-                  title="Путь знаменателя — формула"
-                  description="FAILED, MISSING и NOT_CALCULATED остаются состояниями; они не превращаются в score 0."
-                />
+                  <SurfaceHeading
+                    title="Путь знаменателя — формула"
+                    description="Ошибка, отсутствие результата и отсутствие расчёта остаются отдельными состояниями; они не превращаются в нулевую оценку."
+                  />
                 {numeric ? (
                   <div className={styles.formulaFlow}>
                     <div className={styles.flowMainLine}>
                       <FlowNode
-                        label="expectedWeight"
+                        label="Ожидаемый вес"
                         value={formatPercent(numeric.expectedWeight)}
                         delta={comparisonMode === 'compare'
                           ? formatDelta(numeric.expectedWeight, baselineNumeric?.expectedWeight, 100)
@@ -943,7 +943,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                       />
                       <FlowArrow />
                       <FlowNode
-                        label="applicableWeight"
+                        label="Применимый вес"
                         value={formatPercent(numeric.applicableWeight)}
                         tone="informative"
                         delta={comparisonMode === 'compare'
@@ -952,7 +952,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                       />
                       <FlowArrow />
                       <FlowNode
-                        label="completedWeight"
+                        label="Завершённый вес"
                         value={formatPercent(numeric.completedWeight)}
                         tone={numeric.scoreState === 'COMPLETE' ? 'success' : 'warning'}
                         delta={comparisonMode === 'compare'
@@ -961,7 +961,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                       />
                       <FlowArrow />
                       <FlowNode
-                        label="scoredRowCount"
+                        label="Строки с оценкой"
                         value={`${formatInteger(numeric.scoredRowCount)} / ${formatInteger(numeric.totalRowCount)}`}
                         note="строк"
                         delta={comparisonMode === 'compare'
@@ -970,7 +970,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                       />
                       <FlowArrow />
                       <FlowNode
-                        label="failedWeight"
+                        label="Доля ошибок"
                         value={formatPercent(numeric.failedWeight)}
                         tone={numeric.failedWeight > 0 ? 'danger' : 'success'}
                         delta={comparisonMode === 'compare'
@@ -981,7 +981,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                     <div className={styles.flowBranch}>
                       <span aria-hidden="true" />
                       <FlowNode
-                        label="notApplicableWeight"
+                        label="Исключено из знаменателя"
                         value={formatPercent(numeric.notApplicableWeight)}
                         note="исключено"
                         delta={comparisonMode === 'compare'
@@ -991,7 +991,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className={styles.inlineEmpty}>У запуска нет numeric score breakdown.</div>
+                  <div className={styles.inlineEmpty}>У запуска нет разбивки числовой оценки.</div>
                 )}
               </section>
 
@@ -1007,11 +1007,11 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                         <tr>
                           <th scope="col">Группа</th>
                           <th scope="col">Настроено</th>
-                          <th scope="col">Effective</th>
-                          <th scope="col">Applicable</th>
-                          <th scope="col">Completed</th>
-                          <th scope="col">Failed</th>
-                          <th scope="col">N/A</th>
+                          <th scope="col">Эффективный вес</th>
+                          <th scope="col">Применимый вес</th>
+                          <th scope="col">Завершено</th>
+                          <th scope="col">Ошибка</th>
+                          <th scope="col">Не применимо</th>
                           <th scope="col">Строки</th>
                           <th scope="col">Состояние</th>
                         </tr>
@@ -1085,11 +1085,11 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                   {numeric && (
                     <dl className={styles.formulaFacts}>
                       <div>
-                        <dt>Engine</dt>
+                        <dt>Версия расчёта</dt>
                         <dd><code>{numeric.engineVersion}</code></dd>
                       </div>
                       <div>
-                        <dt>Minimum coverage</dt>
+                        <dt>Минимальный охват</dt>
                         <dd>{formatPercent(numeric.minimumCoverage)}</dd>
                       </div>
                       <div>
@@ -1099,14 +1099,14 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                           : 'Нет score при неполноте'}</dd>
                       </div>
                       <div>
-                        <dt>Formula digest</dt>
+                        <dt>Контрольная сумма формулы</dt>
                         <dd><code title={numeric.formulaDigest}>{numeric.formulaDigest}</code></dd>
                       </div>
                     </dl>
                   )}
                   {selectedFormulaGroup && comparisonMode === 'compare' && (
                     <div className={styles.selectionFootnote}>
-                      {selectedFormulaGroup.label}: Δ completedWeight{' '}
+                      {selectedFormulaGroup.label}: изменение завершённого веса{' '}
                       <strong>{formatDelta(
                         selectedFormulaGroup.completedWeight,
                         baselineFormulaGroup?.completedWeight,
@@ -1119,7 +1119,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                 <div className={styles.coverageStack}>
                   <section className={`${styles.surface} ${styles.coverageSurface}`}>
                     <SurfaceHeading
-                      title="Coverage проверки"
+                      title="Охват проверок"
                       description={selectedEvaluator
                         ? `${selectedEvaluator.evaluatorName} · ${selectedEvaluator.evaluatorCode}`
                         : 'Выберите проверку'}
@@ -1128,7 +1128,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                       <>
                         <div className={styles.coverageFlow}>
                           <FlowNode
-                            label="expectedRows"
+                            label="Ожидаемые строки"
                             value={formatInteger(selectedEvaluator.expectedRows)}
                             delta={comparisonMode === 'compare'
                               ? formatDelta(selectedEvaluator.expectedRows, baselineEvaluator?.expectedRows)
@@ -1136,7 +1136,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                           />
                           <FlowArrow />
                           <FlowNode
-                            label="observedRows"
+                            label="Наблюдаемые строки"
                             value={formatInteger(selectedEvaluator.observedRows)}
                             tone="informative"
                             delta={comparisonMode === 'compare'
@@ -1145,7 +1145,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                           />
                           <FlowArrow />
                           <FlowNode
-                            label="scoredRows"
+                            label="Строки с оценкой"
                             value={formatInteger(selectedEvaluator.scoredRows)}
                             tone={selectedEvaluator.coveragePercent >= 100 ? 'success' : 'warning'}
                             delta={comparisonMode === 'compare'
@@ -1154,9 +1154,9 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                           />
                         </div>
                         <dl className={styles.coverageBranches}>
-                          <div><dt>notApplicableRows</dt><dd>{formatInteger(selectedEvaluator.notApplicableRows)}</dd></div>
-                          <div data-tone={selectedEvaluator.failedRows > 0 ? 'danger' : 'neutral'}><dt>failedRows</dt><dd>{formatInteger(selectedEvaluator.failedRows)}</dd></div>
-                          <div data-tone={selectedEvaluator.missingRows > 0 ? 'warning' : 'neutral'}><dt>missingRows</dt><dd>{formatInteger(selectedEvaluator.missingRows)}</dd></div>
+                          <div><dt>Не применимо</dt><dd>{formatInteger(selectedEvaluator.notApplicableRows)}</dd></div>
+                          <div data-tone={selectedEvaluator.failedRows > 0 ? 'danger' : 'neutral'}><dt>Ошибки</dt><dd>{formatInteger(selectedEvaluator.failedRows)}</dd></div>
+                          <div data-tone={selectedEvaluator.missingRows > 0 ? 'warning' : 'neutral'}><dt>Нет результата</dt><dd>{formatInteger(selectedEvaluator.missingRows)}</dd></div>
                         </dl>
                       </>
                     ) : <div className={styles.inlineEmpty}>Нет результатов проверок.</div>}
@@ -1194,7 +1194,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
 
               <section className={`${styles.surface} ${styles.matrixSurface}`}>
                 <SurfaceHeading
-                  title="Heatmap пропусков"
+                  title="Карта пропусков"
                   description={`${matrixEvaluators.length} проверок × строки ${matrixRangeStart}–${matrixRangeEnd} из ${formatInteger(matrixTotalItems)}. Выбранная проверка всегда остаётся в матрице.`}
                   actions={(
                     <ToggleGroup
@@ -1331,7 +1331,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                 ) : (
                   <div className={styles.matrixTableScroll}>
                     <table className={styles.matrixTable}>
-                      <thead><tr><th>{PUSH_QUALITY_COLUMN_LABELS.evaluatorName}</th><th>Coverage</th><th>Scored</th><th>N/A</th><th>Failed</th><th>Missing</th><th>Статус</th></tr></thead>
+                      <thead><tr><th>{PUSH_QUALITY_COLUMN_LABELS.evaluatorName}</th><th>Охват</th><th>С оценкой</th><th>Не применимо</th><th>Ошибки</th><th>Нет результата</th><th>Статус</th></tr></thead>
                       <tbody>
                         {matrixEvaluators.map(item => (
                           <tr key={item.evaluatorCode} data-selected={item.evaluatorCode === selectedEvaluatorCode || undefined}>
@@ -1404,7 +1404,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                         >
                           <strong>#{row.rowNumber}</strong>
                           <PushStatusBadge tone={statusTone(row.status)}>{statusLabel(row.status)}</PushStatusBadge>
-                          <span>{row.reason ?? (finite(row.score) ? `Score ${formatNumber(row.score)}` : 'Без reason code')}</span>
+                          <span>{row.reason ?? (finite(row.score) ? `Оценка ${formatNumber(row.score)}` : 'Код причины не указан')}</span>
                           <code>{row.rowId.slice(0, 8)}</code>
                         </PushSemanticButton>
                       ))}
@@ -1444,7 +1444,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
 
                 <section className={`${styles.surface} ${styles.evidenceSurface}`}>
                   <SurfaceHeading
-                    title="Structured evidence"
+                    title="Структурированные доказательства"
                     description="Деталь запрашивается только для выбранной строки."
                     actions={rowEvidenceHref ? (
                       <PushButton
@@ -1457,7 +1457,7 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
                     ) : undefined}
                   />
                   {rowDetail.isPending ? (
-                    <div className={styles.inlineEmpty}><PushSpinner label="Загружаем evidence…" /></div>
+                    <div className={styles.inlineEmpty}><PushSpinner label="Загружаем доказательства…" /></div>
                   ) : rowDetail.isError ? (
                     <div className={styles.inlineEmpty} role="alert">Не удалось загрузить деталь строки.</div>
                   ) : structuredEvidence ? (
@@ -1497,12 +1497,12 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
               <section className={`${styles.surface} ${styles.contextSurface}`}>
                 <SurfaceHeading title="Контекст выбора" />
                 <dl>
-                  <div><dt>Источник</dt><dd>{selectedCell ? 'Evaluator × row' : 'Формула'}</dd></div>
+                  <div><dt>Источник</dt><dd>{selectedCell ? 'Проверка × строка' : 'Формула'}</dd></div>
                   <div><dt>Группа формулы</dt><dd>{selectedFormulaGroup?.label ?? '—'}</dd></div>
                   <div><dt>Проверка</dt><dd><code>{selectedEvaluatorCode ?? '—'}</code></dd></div>
                   <div><dt>Строка</dt><dd>{selectedCell ? `#${selectedCell.rowNumber}` : '—'}</dd></div>
                   <div><dt>Состояние</dt><dd>{selectedCell ? statusLabel(selectedCell.status) : '—'}</dd></div>
-                  <div><dt>Reason</dt><dd><code>{selectedCell?.reason ?? '—'}</code></dd></div>
+                  <div><dt>Причина</dt><dd><code>{selectedCell?.reason ?? '—'}</code></dd></div>
                 </dl>
               </section>
             </aside>
@@ -1512,8 +1512,8 @@ export const PushCoverageDebuggerWorkspace: React.FC = () => {
         <footer className={styles.methodNote}>
           <Info aria-hidden="true" />
           <span>
-            Score 100 при coverage 50% всё ещё может быть неполным. notApplicable исключается из знаменателя;
-            failed, missing и notCalculated — состояния, а не нули.
+            Оценка 100 при охвате 50% всё ещё может быть неполной. Статус «не применимо» исключается из знаменателя;
+            ошибка, отсутствие результата и отсутствие расчёта — состояния, а не нули.
           </span>
           <time dateTime={new Date().toISOString()}>
             Данные экрана обновляются только по явному действию или смене запуска.

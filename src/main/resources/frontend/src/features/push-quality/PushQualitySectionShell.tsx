@@ -21,8 +21,8 @@ import { Popover } from '../../components/Popover';
 import tooltipStyles from '../../components/shared/tooltip.module.css';
 import { Tooltip } from '../../components/Tooltip';
 import {
+  SectionNavigation,
   ToggleGroup,
-  ToggleGroupNav,
   type ToggleOption,
 } from '../../components/toggle-group';
 import { useRouter } from '../../hooks/useRouter';
@@ -523,7 +523,12 @@ export const PushQualitySectionShell = ({
     />
   );
 
-  const navigationLabel = contextNavigation?.ariaLabel
+  const keepsAuditSectionNavigation = activeSection === 'audits'
+    && contextNavigation?.kind === 'anchors';
+  const sectionContextNavigation = keepsAuditSectionNavigation
+    ? undefined
+    : contextNavigation;
+  const navigationLabel = sectionContextNavigation?.ariaLabel
     ?? 'Разделы аудита push-контента';
   const preferredOverviewOption = SECTION_OPTIONS.find(
     option => option.id === preferredOverviewSection,
@@ -535,8 +540,8 @@ export const PushQualitySectionShell = ({
     },
     ...PRIMARY_SECTION_OPTIONS.slice(1),
   ];
-  const navigationOptions: ToggleOption[] = contextNavigation
-    ? contextNavigation.items.map((item) => ({
+  const navigationOptions: ToggleOption[] = sectionContextNavigation
+    ? sectionContextNavigation.items.map((item) => ({
       id: item.id,
       label: item.label,
       elementId: `push-quality-context-tab-${item.id}`,
@@ -549,27 +554,27 @@ export const PushQualitySectionShell = ({
         ...primaryNavigationOptions.slice(1),
       ]
       : primaryNavigationOptions;
-  const resolvedNavigationOption = contextNavigation?.selectedValue
+  const resolvedNavigationOption = sectionContextNavigation?.selectedValue
     ?? activeSection;
-  const selectedNavigationOption = !contextNavigation
+  const selectedNavigationOption = !sectionContextNavigation
     && isPushQualitySection(resolvedNavigationOption)
     && OVERVIEW_MENU_SECTION_SET.has(resolvedNavigationOption)
     ? 'overview'
     : resolvedNavigationOption;
-  const overviewMenuSelectedValues = !contextNavigation
+  const overviewMenuSelectedValues = !sectionContextNavigation
     ? [preferredOverviewSection]
     : [];
-  const contextNavigationKind = contextNavigation?.kind ?? 'tabs';
-  const handleNavigationChange = contextNavigation?.onSelect
+  const contextNavigationKind = sectionContextNavigation?.kind ?? 'tabs';
+  const handleNavigationChange = sectionContextNavigation?.onSelect
     ?? handleSectionChange;
-  const mobileNavigationOptions = contextNavigation
+  const mobileNavigationOptions = sectionContextNavigation
     ? navigationOptions.map(option => ({ value: option.id, label: option.label }))
     : [
       SECTION_OPTIONS[0],
       LEGACY_OPERATIONS_OPTION,
       ...SECTION_OPTIONS.slice(1),
     ].map(option => ({ value: option.id, label: option.label }));
-  const mobileNavigationValue = contextNavigation
+  const mobileNavigationValue = sectionContextNavigation
     ? selectedNavigationOption
     : resolvedNavigationOption;
 
@@ -613,22 +618,35 @@ export const PushQualitySectionShell = ({
   }, [pathname]);
 
   const sectionNavigation = (
-    <div
-      className={styles.sectionNavigationRow}
-      data-push-quality-navigation-row="true"
-      data-navigation-pending={isNavigationPending || undefined}
+    <SectionNavigation
+      activeItemId={selectedNavigationOption}
+      ariaLabel={navigationLabel}
+      className={styles.sectionNavigation}
+      contentRole={sectionContextNavigation && contextNavigationKind !== 'anchors'
+        ? undefined
+        : 'tablist'}
+      indicatorCacheKey="push-quality-section-navigation"
+      mobileNavigation={(
+        <PushSelect
+          value={mobileNavigationValue}
+          options={mobileNavigationOptions}
+          aria-label={navigationLabel}
+          onChange={(_, data) => handleNavigationChange(data.value)}
+        />
+      )}
+      actions={(navigationActions || actions) ? (
+        <>
+          {navigationActions}
+          {actions}
+        </>
+      ) : undefined}
       onWheel={handleSectionNavigationWheel}
+      dataAttributes={{
+        'data-push-quality-navigation-row': 'true',
+        'data-navigation-pending': isNavigationPending ? 'true' : undefined,
+      }}
     >
-      <ToggleGroupNav
-        activeItemId={selectedNavigationOption}
-        ariaLabel={navigationLabel}
-        className={styles.desktopSectionNavigation}
-        contentRole={contextNavigation && contextNavigationKind !== 'anchors'
-          ? undefined
-          : 'tablist'}
-        indicatorCacheKey="push-quality-section-navigation"
-      >
-        {contextNavigationKind === 'anchors' ? (
+        {sectionContextNavigation && contextNavigationKind === 'anchors' ? (
           <>
             {navigationOptions.map((option) => {
               const isCurrent = selectedNavigationOption === option.id;
@@ -659,7 +677,7 @@ export const PushQualitySectionShell = ({
               );
             })}
           </>
-        ) : contextNavigation ? (
+        ) : sectionContextNavigation ? (
           <ToggleGroup
             options={navigationOptions}
             activeOption={selectedNavigationOption}
@@ -750,26 +768,72 @@ export const PushQualitySectionShell = ({
             })}
           </>
         )}
-      </ToggleGroupNav>
-      <div
-        className={styles.mobileSectionNavigation}
-        data-mobile-section-navigation="true"
-      >
-        <PushSelect
-          value={mobileNavigationValue}
-          options={mobileNavigationOptions}
-          aria-label={navigationLabel}
-          onChange={(_, data) => handleNavigationChange(data.value)}
-        />
-      </div>
-      {(navigationActions || actions) && (
-        <div className={styles.sectionNavigationActions}>
-          {navigationActions}
-          {actions}
-        </div>
-      )}
-    </div>
+    </SectionNavigation>
   );
+
+  const auditContextNavigation = keepsAuditSectionNavigation
+    && contextNavigation
+    ? (
+      <SectionNavigation
+        activeItemId={contextNavigation.selectedValue}
+        ariaLabel={contextNavigation.ariaLabel}
+        className={styles.sectionNavigation}
+        contentRole="tablist"
+        indicatorCacheKey="push-quality-selected-file-navigation"
+        mobileNavigation={(
+          <PushSelect
+            value={contextNavigation.selectedValue}
+            options={contextNavigation.items.map(item => ({
+              value: item.id,
+              label: item.label,
+            }))}
+            aria-label={contextNavigation.ariaLabel}
+            onChange={(_, data) => contextNavigation.onSelect(data.value)}
+          />
+        )}
+        actions={hideSectionNavigation && (navigationActions || actions) ? (
+          <>
+            {navigationActions}
+            {actions}
+          </>
+        ) : undefined}
+        onWheel={handleSectionNavigationWheel}
+        dataAttributes={{
+          'data-push-quality-navigation-row': 'true',
+          'data-push-quality-file-context-navigation': 'true',
+        }}
+      >
+        {contextNavigation.items.map((item) => {
+          const isCurrent = contextNavigation.selectedValue === item.id;
+          return (
+            <a
+              key={item.id}
+              id={`push-quality-context-tab-${item.id}`}
+              href={`#${item.panelId}`}
+              aria-controls={item.panelId}
+              aria-current={isCurrent ? 'location' : undefined}
+              aria-selected={isCurrent}
+              data-highlight-id={item.id}
+              data-state={isCurrent ? 'active' : 'inactive'}
+              onClick={(event) => {
+                if (
+                  event.button !== 0
+                  || event.metaKey
+                  || event.ctrlKey
+                  || event.shiftKey
+                  || event.altKey
+                ) return;
+                event.preventDefault();
+                contextNavigation.onSelect(item.id);
+              }}
+            >
+              <span>{item.label}</span>
+            </a>
+          );
+        })}
+      </SectionNavigation>
+    )
+    : null;
 
   const titleText = typeof title === 'string' ? title : null;
   const overviewHref = sectionHref(
@@ -968,6 +1032,7 @@ export const PushQualitySectionShell = ({
       >
         {!hideSectionNavigation && sectionNavigation}
         <div ref={sectionBodyRef} className={styles.sectionBody}>
+          {auditContextNavigation}
           {children}
         </div>
       </SidebarLayoutShell>

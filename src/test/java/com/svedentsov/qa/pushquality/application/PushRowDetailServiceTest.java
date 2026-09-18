@@ -7,33 +7,13 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunReposito
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.InputSchemaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailContentVisibility;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailReviewState;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.EvaluationTrigger;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingDetail;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingResolution;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewAction;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewResult;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RevisionSummary;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RowDetailSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticStageDetail;
-import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
-import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,36 +30,33 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushRowDetailServiceTest {
 
     private static final UUID PROJECT_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000001"
+        "66000000-0000-0000-0000-000000000001"
     );
     private static final UUID RUN_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000002"
+        "66000000-0000-0000-0000-000000000002"
     );
     private static final UUID ROW_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000003"
+        "66000000-0000-0000-0000-000000000003"
     );
     private static final UUID EVALUATION_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000004"
+        "66000000-0000-0000-0000-000000000004"
     );
     private static final UUID ARTIFACT_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000005"
+        "66000000-0000-0000-0000-000000000005"
     );
     private static final UUID CLUSTER_ID = UUID.fromString(
-            "66000000-0000-0000-0000-000000000006"
+        "66000000-0000-0000-0000-000000000006"
     );
     private static final Instant NOW =
-            Instant.parse("2026-07-28T11:30:00Z");
+        Instant.parse("2026-07-28T11:30:00Z");
 
     private final ObjectMapper objectMapper = new ObjectMapper()
-            .findAndRegisterModules();
+        .findAndRegisterModules();
     private PushProjectScopeAuthorizer authorizer;
     private PushRunRepositoryPort runs;
     private PushRowDetailPort details;
@@ -93,39 +70,32 @@ class PushRowDetailServiceTest {
         details = mock(PushRowDetailPort.class);
         artifacts = mock(PushArtifactStorePort.class);
         service = new PushRowDetailService(
-                authorizer,
-                runs,
-                details,
-                artifacts,
-                objectMapper,
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                PushQualityOperationalMetrics.noop(),
-                PushQualitySafeTelemetry.noop()
+            authorizer,
+            runs,
+            details,
+            artifacts,
+            objectMapper,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            PushQualityPortTestDoubles.metrics(),
+            PushQualityPortTestDoubles.telemetry()
         );
         when(runs.findById(RUN_ID)).thenReturn(Mono.just(run()));
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(Mono.just(
-                RequestIdentity.authenticated(
-                        "reviewer",
-                        "auth0|reviewer",
-                        List.of("USER"),
-                        List.of(),
-                        List.of(PROJECT_ID.toString()),
-                        List.of()
-                )
+            new com.svedentsov.qa.pushquality.application.port.identity.PushActor("auth0|reviewer", java.util.Optional.ofNullable("reviewer"), com.svedentsov.qa.pushquality.application.port.identity.PushActor.TrustLevel.AUTHENTICATED)
         ));
     }
 
     @Test
     void latestReturnsCanonicalContentMetricsLineageAndBackendActions() {
         when(details.find(PROJECT_ID, RUN_ID, ROW_ID, null))
-                .thenReturn(Mono.just(snapshot(List.of())));
+            .thenReturn(Mono.just(snapshot(List.of())));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Доставка сегодня",
-                "Закажите до 20:00"
+            "Доставка сегодня",
+            "Закажите до 20:00"
         )));
 
         var detail = service.latest(RUN_ID, ROW_ID).block();
@@ -133,172 +103,172 @@ class PushRowDetailServiceTest {
         assertThat(detail).isNotNull();
         assertThat(detail.rowEvaluationId()).isEqualTo(EVALUATION_ID);
         assertThat(detail.contentVisibility())
-                .isEqualTo(DetailContentVisibility.FULL);
+            .isEqualTo(DetailContentVisibility.FULL);
         assertThat(detail.content().title()).isEqualTo("Доставка сегодня");
         assertThat(detail.id()).isEqualTo("user-123");
         assertThat(detail.displayMetrics())
-                .containsKeys(
-                        "titleGraphemes",
-                        "descriptionGraphemes"
-                )
-                .containsEntry("recipientGroupFingerprint", null)
-                .containsEntry("exactContentGroupFingerprint", null);
+            .containsKeys(
+                "titleGraphemes",
+                "descriptionGraphemes"
+            )
+            .containsEntry("recipientGroupFingerprint", null)
+            .containsEntry("exactContentGroupFingerprint", null);
         assertThat(objectMapper.valueToTree(detail.displayMetrics())
-                .path("toneOfVoiceReduction")
-                .path("ruleBreakdown").get(0)
-                .path("evidence").path("excerpt").asText())
-                .isEqualTo("user-123");
+            .path("toneOfVoiceReduction")
+            .path("ruleBreakdown").get(0)
+            .path("evidence").path("excerpt").asText())
+            .isEqualTo("user-123");
         assertThat(objectMapper.valueToTree(detail.displayMetrics()).at(
-                "/customEvaluatorDiagnostics/modelResponse"
+            "/customEvaluatorDiagnostics/modelResponse"
         ).asText()).isEqualTo("private model response");
         assertThat(detail.lineage().initialRowEvaluationId())
-                .isEqualTo(EVALUATION_ID);
+            .isEqualTo(EVALUATION_ID);
         assertThat(detail.corpus().duplicateType()).isEqualTo("SEMANTIC");
         assertThat(detail.corpus().clusterId())
-                .isEqualTo(CLUSTER_ID.toString());
+            .isEqualTo(CLUSTER_ID.toString());
         assertThat(detail.corpus().clusterSize()).isEqualTo(3);
         assertThat(detail.corpus().semanticNearDuplicate()).isTrue();
         assertThat(detail.semanticStages())
-                .singleElement()
-                .satisfies(stage -> {
-                    assertThat(stage.taskType())
-                            .isEqualTo("TONE_SAFETY_CLASSIFY");
-                    assertThat(stage.status()).isEqualTo("COMPLETED");
-                    assertThat(stage.failureReasonCode()).isNull();
-                });
+            .singleElement()
+            .satisfies(stage -> {
+                assertThat(stage.taskType())
+                    .isEqualTo("TONE_SAFETY_CLASSIFY");
+                assertThat(stage.status()).isEqualTo("COMPLETED");
+                assertThat(stage.failureReasonCode()).isNull();
+            });
         assertThat(detail.allowedActions())
-                .anySatisfy(action -> {
-                    assertThat(action.code()).isEqualTo("BLOCK_ROW");
-                    assertThat(action.enabled()).isTrue();
-                })
-                .anySatisfy(action -> {
-                    assertThat(action.code())
-                            .isEqualTo("REEVALUATE_SAME_CONTENT");
-                    assertThat(action.enabled()).isTrue();
-                    assertThat(action.disabledReason()).isNull();
-                });
+            .anySatisfy(action -> {
+                assertThat(action.code()).isEqualTo("BLOCK_ROW");
+                assertThat(action.enabled()).isTrue();
+            })
+            .anySatisfy(action -> {
+                assertThat(action.code())
+                    .isEqualTo("REEVALUATE_SAME_CONTENT");
+                assertThat(action.enabled()).isTrue();
+                assertThat(action.disabledReason()).isNull();
+            });
         assertThat(detail.etag()).isEqualTo("\"push-row-4\"");
         assertThat(detail.toString())
-                .doesNotContain("Доставка сегодня", "Закажите до 20:00");
+            .doesNotContain("Доставка сегодня", "Закажите до 20:00");
     }
 
     @Test
     void completedEditedRevisionAllowsCorrectedRunAdmission() {
         when(details.find(PROJECT_ID, RUN_ID, ROW_ID, EVALUATION_ID))
-                .thenReturn(Mono.just(snapshot(
-                        List.of(),
-                        SourceState.AVAILABLE,
-                        ContentVisibility.AVAILABLE,
-                        RUN_ID,
-                        EVALUATION_ID,
-                        EvaluationTrigger.EDITED_CONTENT,
-                        RowEvaluationStatus.COMPLETED,
-                        false
-                )));
+            .thenReturn(Mono.just(snapshot(
+                List.of(),
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                RUN_ID,
+                EVALUATION_ID,
+                EvaluationTrigger.EDITED_CONTENT,
+                RowEvaluationStatus.COMPLETED,
+                false
+            )));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Corrected title",
-                "Corrected description"
+            "Corrected title",
+            "Corrected description"
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "CREATE_CORRECTED_RUN"
-                ))
-                .singleElement()
-                .satisfies(action -> {
-                    assertThat(action.enabled()).isTrue();
-                    assertThat(action.disabledReason()).isNull();
-                });
+            .filteredOn(action -> action.code().equals(
+                "CREATE_CORRECTED_RUN"
+            ))
+            .singleElement()
+            .satisfies(action -> {
+                assertThat(action.enabled()).isTrue();
+                assertThat(action.disabledReason()).isNull();
+            });
     }
 
     @Test
     void sensitiveEvidenceDoesNotHideAuthorizedProductContent() {
         FindingDetail finding = sensitiveFinding();
         when(details.find(
-                PROJECT_ID,
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            PROJECT_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         )).thenReturn(Mono.just(snapshot(List.of(finding))));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "user-123",
-                "Безопасное описание"
+            "user-123",
+            "Безопасное описание"
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.contentVisibility())
-                .isEqualTo(DetailContentVisibility.FULL);
+            .isEqualTo(DetailContentVisibility.FULL);
         assertThat(detail.content().title()).isEqualTo("user-123");
         assertThat(detail.content().description())
-                .isEqualTo("Безопасное описание");
+            .isEqualTo("Безопасное описание");
         var visibleEvidence = objectMapper.valueToTree(
                 detail.displayMetrics()
-        ).path("toneOfVoiceReduction")
-                .path("ruleBreakdown").get(0)
-                .path("evidence");
+            ).path("toneOfVoiceReduction")
+            .path("ruleBreakdown").get(0)
+            .path("evidence");
         assertThat(visibleEvidence.has("excerpt")).isTrue();
         assertThat(visibleEvidence.path("excerptRedacted").asBoolean())
-                .isFalse();
+            .isFalse();
         JsonNode maskedResponseBody = objectMapper.valueToTree(detail);
         assertThat(maskedResponseBody.toString())
-                .contains("user-123")
-                .doesNotContain(snapshot(List.of(finding)).userIdHmac());
+            .contains("user-123")
+            .doesNotContain(snapshot(List.of(finding)).userIdHmac());
         assertThat(maskedResponseBody.at(
-                "/displayMetrics/toneOfVoiceReduction/"
-                        + "ruleBreakdown/0/evidence/excerptRedacted"
+            "/displayMetrics/toneOfVoiceReduction/"
+                + "ruleBreakdown/0/evidence/excerptRedacted"
         ).asBoolean()).isFalse();
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals("APPROVE_ROW"))
-                .allSatisfy(action -> {
-                    assertThat(action.enabled()).isFalse();
-                    assertThat(action.disabledReason())
-                            .isEqualTo("DETERMINISTIC_BLOCK_IMMUTABLE");
-                });
+            .filteredOn(action -> action.code().equals("APPROVE_ROW"))
+            .allSatisfy(action -> {
+                assertThat(action.enabled()).isFalse();
+                assertThat(action.disabledReason())
+                    .isEqualTo("DETERMINISTIC_BLOCK_IMMUTABLE");
+            });
     }
 
     @Test
     void readsCanonicalContentFromTheRunStoredInItsLocator() {
         UUID artifactRunId = UUID.fromString(
-                "66000000-0000-0000-0000-000000000099"
+            "66000000-0000-0000-0000-000000000099"
         );
         when(details.find(PROJECT_ID, RUN_ID, ROW_ID, null))
-                .thenReturn(Mono.just(snapshot(
-                        List.of(),
-                        SourceState.AVAILABLE,
-                        ContentVisibility.AVAILABLE,
-                        artifactRunId
-                )));
+            .thenReturn(Mono.just(snapshot(
+                List.of(),
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                artifactRunId
+            )));
         String locator = "pushquality://projects/" + PROJECT_ID
-                + "/runs/" + artifactRunId
-                + "/normalized/" + ARTIFACT_ID;
+            + "/runs/" + artifactRunId
+            + "/normalized/" + ARTIFACT_ID;
         when(artifacts.readContentRevision(
-                PROJECT_ID,
-                artifactRunId,
-                locator
+            PROJECT_ID,
+            artifactRunId,
+            locator
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Canonical title",
-                "Canonical body"
+            "Canonical title",
+            "Canonical body"
         )));
 
         var detail = service.latest(RUN_ID, ROW_ID).block();
@@ -306,65 +276,65 @@ class PushRowDetailServiceTest {
         assertThat(detail).isNotNull();
         assertThat(detail.content().title()).isEqualTo("Canonical title");
         verify(artifacts).readContentRevision(
-                PROJECT_ID,
-                artifactRunId,
-                locator
+            PROJECT_ID,
+            artifactRunId,
+            locator
         );
     }
 
     @Test
     void historicalRevisionDisablesEveryReviewAction() {
         UUID latestEvaluationId = UUID.fromString(
-                "66000000-0000-0000-0000-000000000098"
+            "66000000-0000-0000-0000-000000000098"
         );
         when(details.find(
-                PROJECT_ID,
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            PROJECT_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         )).thenReturn(Mono.just(snapshot(
-                List.of(),
-                SourceState.EXPIRED,
-                ContentVisibility.EXPIRED,
-                RUN_ID,
-                latestEvaluationId
+            List.of(),
+            SourceState.EXPIRED,
+            ContentVisibility.EXPIRED,
+            RUN_ID,
+            latestEvaluationId
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.lineage().latestRowEvaluationId())
-                .isEqualTo(latestEvaluationId);
+            .isEqualTo(latestEvaluationId);
         assertThat(detail.allowedActions())
-                .filteredOn(action -> List.of(
-                        "ACCEPT_FINDING",
-                        "DISMISS_FINDING",
-                        "APPROVE_ROW",
-                        "BLOCK_ROW"
-                ).contains(action.code()))
-                .hasSize(4)
-                .allSatisfy(action -> {
-                    assertThat(action.enabled()).isFalse();
-                    assertThat(action.disabledReason())
-                            .isEqualTo(
-                                    "HISTORICAL_REVISION_IMMUTABLE"
-                            );
-                });
+            .filteredOn(action -> List.of(
+                "ACCEPT_FINDING",
+                "DISMISS_FINDING",
+                "APPROVE_ROW",
+                "BLOCK_ROW"
+            ).contains(action.code()))
+            .hasSize(4)
+            .allSatisfy(action -> {
+                assertThat(action.enabled()).isFalse();
+                assertThat(action.disabledReason())
+                    .isEqualTo(
+                        "HISTORICAL_REVISION_IMMUTABLE"
+                    );
+            });
     }
 
     @Test
     void expiredSourceSuppressesGuidanceWithApprovedReason() {
         FindingDetail finding = sensitiveFinding();
         when(details.find(PROJECT_ID, RUN_ID, ROW_ID, null))
-                .thenReturn(Mono.just(snapshot(
-                        List.of(finding),
-                        SourceState.EXPIRED,
-                        ContentVisibility.EXPIRED
-                )));
+            .thenReturn(Mono.just(snapshot(
+                List.of(finding),
+                SourceState.EXPIRED,
+                ContentVisibility.EXPIRED
+            )));
 
         var detail = service.latest(RUN_ID, ROW_ID).block();
 
@@ -372,41 +342,41 @@ class PushRowDetailServiceTest {
         assertThat(detail.content()).isNull();
         var expiredEvidence = objectMapper.valueToTree(
                 detail.displayMetrics()
-        ).path("toneOfVoiceReduction")
-                .path("ruleBreakdown").get(0)
-                .path("evidence");
+            ).path("toneOfVoiceReduction")
+            .path("ruleBreakdown").get(0)
+            .path("evidence");
         assertThat(expiredEvidence.has("excerpt")).isFalse();
         assertThat(expiredEvidence.path("excerptRedacted").asBoolean())
-                .isTrue();
+            .isTrue();
         JsonNode genericDiagnostics = objectMapper.valueToTree(
-                detail.displayMetrics()
+            detail.displayMetrics()
         ).path("customEvaluatorDiagnostics");
         assertThat(genericDiagnostics.path("evaluatorCode").asText())
-                .isEqualTo("CUSTOM_CLARITY");
+            .isEqualTo("CUSTOM_CLARITY");
         assertThat(genericDiagnostics.path("score").asInt()).isEqualTo(73);
         assertThat(genericDiagnostics.path("applicable").asBoolean()).isTrue();
         assertThat(genericDiagnostics.has("modelResponse")).isFalse();
         assertThat(genericDiagnostics.path(
-                "modelResponseRedacted"
+            "modelResponseRedacted"
         ).asBoolean()).isTrue();
         assertThat(genericDiagnostics.at(
-                "/evidence/excerptRedacted"
+            "/evidence/excerptRedacted"
         ).asBoolean()).isTrue();
         assertThat(genericDiagnostics.at(
-                "/evidence/literalRedacted"
+            "/evidence/literalRedacted"
         ).asBoolean()).isTrue();
         assertThat(detail.findings().getFirst().evidence().get(0)
-                .has("excerpt")).isFalse();
+            .has("excerpt")).isFalse();
         assertThat(detail.findings().getFirst().evidence().get(0)
-                .path("excerptRedacted").asBoolean()).isTrue();
+            .path("excerptRedacted").asBoolean()).isTrue();
         assertThat(detail.findings().getFirst().details()
-                .has("modelReasoning")).isFalse();
+            .has("modelReasoning")).isFalse();
         JsonNode expiredResponseBody = objectMapper.valueToTree(detail);
         assertThat(expiredResponseBody.toString())
-                .contains("\"id\":\"user-123\"");
+            .contains("\"id\":\"user-123\"");
         assertThat(expiredResponseBody.at(
-                "/displayMetrics/toneOfVoiceReduction/"
-                        + "ruleBreakdown/0/evidence/excerptRedacted"
+            "/displayMetrics/toneOfVoiceReduction/"
+                + "ruleBreakdown/0/evidence/excerptRedacted"
         ).asBoolean()).isTrue();
         verify(artifacts, never()).readContentRevision(any(), any(), any());
     }
@@ -414,261 +384,261 @@ class PushRowDetailServiceTest {
     @Test
     void failedIndividualRevisionRendersTechnicalRetry() {
         when(details.find(
-                PROJECT_ID,
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            PROJECT_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         )).thenReturn(Mono.just(snapshot(
-                List.of(),
-                SourceState.AVAILABLE,
-                ContentVisibility.AVAILABLE,
-                RUN_ID,
-                EVALUATION_ID,
-                EvaluationTrigger.SAME_CONTENT,
-                RowEvaluationStatus.FAILED,
-                false
+            List.of(),
+            SourceState.AVAILABLE,
+            ContentVisibility.AVAILABLE,
+            RUN_ID,
+            EVALUATION_ID,
+            EvaluationTrigger.SAME_CONTENT,
+            RowEvaluationStatus.FAILED,
+            false
         )));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Safe title",
-                "Safe description"
+            "Safe title",
+            "Safe description"
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.evaluationStatus())
-                .isEqualTo(RowEvaluationStatus.FAILED);
+            .isEqualTo(RowEvaluationStatus.FAILED);
         assertThat(detail.contributesToBatchVerdict()).isFalse();
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "RETRY_TECHNICAL_FAILURE"
-                ))
-                .singleElement()
-                .satisfies(action -> {
-                    assertThat(action.enabled()).isTrue();
-                    assertThat(action.disabledReason()).isNull();
-                });
+            .filteredOn(action -> action.code().equals(
+                "RETRY_TECHNICAL_FAILURE"
+            ))
+            .singleElement()
+            .satisfies(action -> {
+                assertThat(action.enabled()).isTrue();
+                assertThat(action.disabledReason()).isNull();
+            });
     }
 
     @Test
     void activeLatestIndividualRevisionRendersCancellationOnly() {
         when(details.find(
-                PROJECT_ID,
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            PROJECT_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         )).thenReturn(Mono.just(snapshot(
-                List.of(),
-                SourceState.AVAILABLE,
-                ContentVisibility.AVAILABLE,
-                RUN_ID,
-                EVALUATION_ID,
-                EvaluationTrigger.SAME_CONTENT,
-                RowEvaluationStatus.EVALUATING,
-                false
+            List.of(),
+            SourceState.AVAILABLE,
+            ContentVisibility.AVAILABLE,
+            RUN_ID,
+            EVALUATION_ID,
+            EvaluationTrigger.SAME_CONTENT,
+            RowEvaluationStatus.EVALUATING,
+            false
         )));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Safe title",
-                "Safe description"
+            "Safe title",
+            "Safe description"
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "CANCEL_ROW_EVALUATION"
-                ))
-                .singleElement()
-                .satisfies(action -> {
-                    assertThat(action.enabled()).isTrue();
-                    assertThat(action.disabledReason()).isNull();
-                });
+            .filteredOn(action -> action.code().equals(
+                "CANCEL_ROW_EVALUATION"
+            ))
+            .singleElement()
+            .satisfies(action -> {
+                assertThat(action.enabled()).isTrue();
+                assertThat(action.disabledReason()).isNull();
+            });
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "RETRY_TECHNICAL_FAILURE"
-                ))
-                .singleElement()
-                .satisfies(action -> assertThat(action.enabled()).isFalse());
+            .filteredOn(action -> action.code().equals(
+                "RETRY_TECHNICAL_FAILURE"
+            ))
+            .singleElement()
+            .satisfies(action -> assertThat(action.enabled()).isFalse());
     }
 
     @Test
     void cancelledLatestIndividualRevisionCanBeReevaluated() {
         when(details.find(
-                PROJECT_ID,
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            PROJECT_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         )).thenReturn(Mono.just(snapshot(
-                List.of(),
-                SourceState.AVAILABLE,
-                ContentVisibility.AVAILABLE,
-                RUN_ID,
-                EVALUATION_ID,
-                EvaluationTrigger.SAME_CONTENT,
-                RowEvaluationStatus.CANCELLED,
-                false
+            List.of(),
+            SourceState.AVAILABLE,
+            ContentVisibility.AVAILABLE,
+            RUN_ID,
+            EVALUATION_ID,
+            EvaluationTrigger.SAME_CONTENT,
+            RowEvaluationStatus.CANCELLED,
+            false
         )));
         when(artifacts.readContentRevision(
-                eq(PROJECT_ID),
-                eq(RUN_ID),
-                any()
+            eq(PROJECT_ID),
+            eq(RUN_ID),
+            any()
         )).thenReturn(Mono.just(new NormalizedContent(
-                "Safe title",
-                "Safe description"
+            "Safe title",
+            "Safe description"
         )));
 
         var detail = service.revision(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID
         ).block();
 
         assertThat(detail).isNotNull();
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "REEVALUATE_SAME_CONTENT"
-                ))
-                .singleElement()
-                .satisfies(action -> assertThat(action.enabled()).isTrue());
+            .filteredOn(action -> action.code().equals(
+                "REEVALUATE_SAME_CONTENT"
+            ))
+            .singleElement()
+            .satisfies(action -> assertThat(action.enabled()).isTrue());
         assertThat(detail.allowedActions())
-                .filteredOn(action -> action.code().equals(
-                        "CANCEL_ROW_EVALUATION"
-                ))
-                .singleElement()
-                .satisfies(action -> assertThat(action.enabled()).isFalse());
+            .filteredOn(action -> action.code().equals(
+                "CANCEL_ROW_EVALUATION"
+            ))
+            .singleElement()
+            .satisfies(action -> assertThat(action.enabled()).isFalse());
     }
 
     @Test
     void reviewUsesTrustedActorExactVersionAndRevisionCoordinates() {
         ReviewResult result = new ReviewResult(
-                EVALUATION_ID,
-                ReviewAction.BLOCK_ROW,
-                null,
-                Verdict.REVIEW,
-                Verdict.BLOCK,
-                DetailReviewState.OVERRIDDEN,
-                3,
-                NOW
+            EVALUATION_ID,
+            ReviewAction.BLOCK_ROW,
+            null,
+            Verdict.REVIEW,
+            Verdict.BLOCK,
+            DetailReviewState.OVERRIDDEN,
+            3,
+            NOW
         );
         when(details.review(any())).thenReturn(Mono.just(result));
 
         ReviewResult actual = service.review(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID,
-                2,
-                ReviewAction.BLOCK_ROW,
-                null,
-                "Release policy requires a block",
-                "b".repeat(64)
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID,
+            2,
+            ReviewAction.BLOCK_ROW,
+            null,
+            "Release policy requires a block",
+            "b".repeat(64)
         ).block();
 
         assertThat(actual).isEqualTo(result);
         assertThat(actual.etag()).isEqualTo("\"push-review-3\"");
         ArgumentCaptor<ReviewCommand> command =
-                ArgumentCaptor.forClass(ReviewCommand.class);
+            ArgumentCaptor.forClass(ReviewCommand.class);
         verify(details).review(command.capture());
         assertThat(command.getValue().projectId()).isEqualTo(PROJECT_ID);
         assertThat(command.getValue().runId()).isEqualTo(RUN_ID);
         assertThat(command.getValue().rowId()).isEqualTo(ROW_ID);
         assertThat(command.getValue().rowEvaluationId())
-                .isEqualTo(EVALUATION_ID);
+            .isEqualTo(EVALUATION_ID);
         assertThat(command.getValue().expectedReviewVersion()).isEqualTo(2);
         assertThat(command.getValue().actorId())
-                .isEqualTo("auth0|reviewer");
+            .isEqualTo("auth0|reviewer");
         assertThat(command.getValue().manualDraftHash())
-                .isEqualTo("b".repeat(64));
+            .isEqualTo("b".repeat(64));
     }
 
     private RowDetailSnapshot snapshot(List<FindingDetail> findings) {
         return snapshot(
-                findings,
-                SourceState.AVAILABLE,
-                ContentVisibility.AVAILABLE
+            findings,
+            SourceState.AVAILABLE,
+            ContentVisibility.AVAILABLE
         );
     }
 
     private RowDetailSnapshot snapshot(
-            List<FindingDetail> findings,
-            SourceState sourceState,
-            ContentVisibility contentVisibility
+        List<FindingDetail> findings,
+        SourceState sourceState,
+        ContentVisibility contentVisibility
     ) {
         return snapshot(
-                findings,
-                sourceState,
-                contentVisibility,
-                RUN_ID
+            findings,
+            sourceState,
+            contentVisibility,
+            RUN_ID
         );
     }
 
     private RowDetailSnapshot snapshot(
-            List<FindingDetail> findings,
-            SourceState sourceState,
-            ContentVisibility contentVisibility,
-            UUID artifactRunId
+        List<FindingDetail> findings,
+        SourceState sourceState,
+        ContentVisibility contentVisibility,
+        UUID artifactRunId
     ) {
         return snapshot(
-                findings,
-                sourceState,
-                contentVisibility,
-                artifactRunId,
-                EVALUATION_ID
+            findings,
+            sourceState,
+            contentVisibility,
+            artifactRunId,
+            EVALUATION_ID
         );
     }
 
     private RowDetailSnapshot snapshot(
-            List<FindingDetail> findings,
-            SourceState sourceState,
-            ContentVisibility contentVisibility,
-            UUID artifactRunId,
-            UUID latestEvaluationId
+        List<FindingDetail> findings,
+        SourceState sourceState,
+        ContentVisibility contentVisibility,
+        UUID artifactRunId,
+        UUID latestEvaluationId
     ) {
         return snapshot(
-                findings,
-                sourceState,
-                contentVisibility,
-                artifactRunId,
-                latestEvaluationId,
-                EvaluationTrigger.BATCH_INITIAL,
-                RowEvaluationStatus.COMPLETED,
-                true
+            findings,
+            sourceState,
+            contentVisibility,
+            artifactRunId,
+            latestEvaluationId,
+            EvaluationTrigger.BATCH_INITIAL,
+            RowEvaluationStatus.COMPLETED,
+            true
         );
     }
 
     private RowDetailSnapshot snapshot(
-            List<FindingDetail> findings,
-            SourceState sourceState,
-            ContentVisibility contentVisibility,
-            UUID artifactRunId,
-            UUID latestEvaluationId,
-            EvaluationTrigger trigger,
-            RowEvaluationStatus evaluationStatus,
-            boolean contributesToBatchVerdict
+        List<FindingDetail> findings,
+        SourceState sourceState,
+        ContentVisibility contentVisibility,
+        UUID artifactRunId,
+        UUID latestEvaluationId,
+        EvaluationTrigger trigger,
+        RowEvaluationStatus evaluationStatus,
+        boolean contributesToBatchVerdict
     ) {
         var display = objectMapper.createObjectNode();
         display.set(
-                "dimensions",
-                objectMapper.valueToTree(Map.of(
-                        "clarity",
-                        BigDecimal.valueOf(74)
-                ))
+            "dimensions",
+            objectMapper.valueToTree(Map.of(
+                "clarity",
+                BigDecimal.valueOf(74)
+            ))
         );
         display.put("exactContentGroupSize", 1);
         display.put("recipientGroupSize", 1);
@@ -686,7 +656,7 @@ class PushRowDetailServiceTest {
         toneEvidence.put("endExclusive", 8);
         toneEvidence.put("excerpt", "user-123");
         var genericDiagnostics = display.putObject(
-                "customEvaluatorDiagnostics"
+            "customEvaluatorDiagnostics"
         );
         genericDiagnostics.put("evaluatorCode", "CUSTOM_CLARITY");
         genericDiagnostics.put("score", 73);
@@ -699,181 +669,184 @@ class PushRowDetailServiceTest {
         genericEvidence.put("excerpt", "user-123");
         genericEvidence.put("literal", "private source literal");
         RevisionSummary history = new RevisionSummary(
-                EVALUATION_ID,
-                1,
-                null,
-                trigger,
-                evaluationStatus,
-                contributesToBatchVerdict,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : Verdict.REVIEW,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : Verdict.REVIEW,
-                0,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : BigDecimal.valueOf(74),
-                CacheStatus.BYPASSED,
-                "owner",
-                NOW.minusSeconds(10),
-                NOW.minusSeconds(5)
+            EVALUATION_ID,
+            1,
+            null,
+            trigger,
+            evaluationStatus,
+            contributesToBatchVerdict,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : Verdict.REVIEW,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : Verdict.REVIEW,
+            0,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : BigDecimal.valueOf(74),
+            CacheStatus.BYPASSED,
+            "owner",
+            NOW.minusSeconds(10),
+            NOW.minusSeconds(5)
         );
         return new RowDetailSnapshot(
-                RUN_ID,
-                ROW_ID,
-                EVALUATION_ID,
+            RUN_ID,
+            ROW_ID,
+            EVALUATION_ID,
+            null,
+            EVALUATION_ID,
+            latestEvaluationId,
+            artifactRunId,
+            ARTIFACT_ID,
+            1,
+            trigger,
+            evaluationStatus,
+            contributesToBatchVerdict,
+            4,
+            0,
+            SemanticCachePolicy.BYPASS,
+            CacheStatus.BYPASSED,
+            null,
+            17,
+            "user-123",
+            "a".repeat(64),
+            "c".repeat(64),
+            sourceState,
+            contentVisibility,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : Verdict.REVIEW,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : Verdict.REVIEW,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : BigDecimal.valueOf(74),
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? null
+                : findings.isEmpty()
+                  ? Severity.HIGH
+                  : Severity.CRITICAL,
+            evaluationStatus != RowEvaluationStatus.FAILED,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? SemanticState.FAILED
+                : SemanticState.COMPLETED,
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? List.of()
+                : List.of(new SemanticStageDetail(
+                UUID.fromString(
+                    "65000000-0000-0000-0000-000000000005"
+                ),
+                "TONE_SAFETY_CLASSIFY",
                 null,
-                EVALUATION_ID,
-                latestEvaluationId,
-                artifactRunId,
-                ARTIFACT_ID,
+                null,
+                null,
+                null,
+                null,
                 1,
-                trigger,
-                evaluationStatus,
-                contributesToBatchVerdict,
-                4,
-                0,
-                SemanticCachePolicy.BYPASS,
-                CacheStatus.BYPASSED,
+                "COMPLETED",
+                "f".repeat(64),
+                "prompt-v1",
+                "rubric-v1",
+                "tone-safety-v1",
+                UUID.fromString(
+                    "66000000-0000-0000-0000-000000000006"
+                ),
                 null,
-                17,
-                "user-123",
-                "a".repeat(64),
-                "c".repeat(64),
-                sourceState,
-                contentVisibility,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : Verdict.REVIEW,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : Verdict.REVIEW,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : BigDecimal.valueOf(74),
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? null
-                        : findings.isEmpty()
-                        ? Severity.HIGH
-                        : Severity.CRITICAL,
-                evaluationStatus != RowEvaluationStatus.FAILED,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? SemanticState.FAILED
-                        : SemanticState.COMPLETED,
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? List.of()
-                        : List.of(new SemanticStageDetail(
-                        UUID.fromString(
-                                "65000000-0000-0000-0000-000000000005"
-                        ),
-                        "TONE_SAFETY_CLASSIFY",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        1,
-                        "COMPLETED",
-                        "f".repeat(64),
-                        "prompt-v1",
-                        "rubric-v1",
-                        "tone-safety-v1",
-                        UUID.fromString(
-                                "66000000-0000-0000-0000-000000000006"
-                        ),
-                        null,
-                        32,
-                        12,
-                        75,
-                        NOW.minusSeconds(8),
-                        NOW.minusSeconds(7)
-                )),
-                evaluationStatus == RowEvaluationStatus.FAILED
-                        ? "UNREVIEWED"
-                        : "PENDING",
-                display,
-                "1",
-                "rules-v1",
-                null,
-                null,
-                null,
-                null,
-                "d".repeat(64),
-                "e".repeat(64),
-                NOW.minusSeconds(5),
-                findings,
-                List.of(history)
+                32,
+                12,
+                75,
+                NOW.minusSeconds(8),
+                NOW.minusSeconds(7)
+            )),
+            evaluationStatus == RowEvaluationStatus.FAILED
+                ? "UNREVIEWED"
+                : "PENDING",
+            display,
+            "1",
+            "rules-v1",
+            null,
+            null,
+            null,
+            null,
+            "d".repeat(64),
+            "e".repeat(64),
+            NOW.minusSeconds(5),
+            findings,
+            List.of(history)
         );
     }
 
     private FindingDetail sensitiveFinding() {
         return new FindingDetail(
-                UUID.randomUUID(),
-                "RECIPIENT_ID_EXPOSED",
-                Severity.CRITICAL,
-                "DETERMINISTIC",
-                true,
-                objectMapper.valueToTree(List.of(Map.of(
-                        "field",
-                        ContentField.TITLE.name(),
-                        "startCodePoint",
-                        0,
-                        "endCodePoint",
-                        8,
-                        "excerpt",
-                        "user-123",
-                        "excerptHash",
-                        "f".repeat(64)
-                ))),
-                objectMapper.createObjectNode().put(
-                        "modelReasoning",
-                        "private model reasoning"
-                ),
-                "RULE_RECIPIENT_ID_EXPOSED",
-                "NOT_REQUIRED",
-                FindingResolution.OPEN
+            UUID.randomUUID(),
+            "RECIPIENT_ID_EXPOSED",
+            Severity.CRITICAL,
+            "DETERMINISTIC",
+            true,
+            objectMapper.valueToTree(List.of(Map.of(
+                "field",
+                ContentField.TITLE.name(),
+                "startCodePoint",
+                0,
+                "endCodePoint",
+                8,
+                "excerpt",
+                "user-123",
+                "excerptHash",
+                "f".repeat(64)
+            ))),
+            objectMapper.createObjectNode().put(
+                "modelReasoning",
+                "private model reasoning"
+            ),
+            "RULE_RECIPIENT_ID_EXPOSED",
+            "NOT_REQUIRED",
+            FindingResolution.OPEN
         );
     }
 
     private Run run() {
         return new Run(
-                RUN_ID,
-                PROJECT_ID,
-                "owner",
-                "pushquality://source",
-                "d".repeat(64),
-                new Preflight(
-                        PreflightStatus.READY,
-                        "UTF-8",
-                        ",",
-                        List.of("user_id", "title", "description"),
-                        1,
-                        20,
-                        List.of(),
-                        InputSchemaSnapshot.v2(),
-                        List.of()
-                ),
-                UUID.randomUUID(),
+            RUN_ID,
+            PROJECT_ID,
+            "owner",
+            "pushquality://source",
+            "d".repeat(64),
+            new Preflight(
+                PreflightStatus.READY,
+                "UTF-8",
+                ",",
+                List.of("user_id", "title", "description"),
                 1,
-                RunStatus.COMPLETED,
-                1,
-                1,
-                1,
-                74.0,
-                Verdict.REVIEW.name(),
-                0,
-                NOW.minusSeconds(30),
-                NOW.minusSeconds(29),
-                NOW.minusSeconds(20),
-                NOW.minusSeconds(5),
-                NOW.minusSeconds(5),
-                null,
-                RunType.INITIAL,
-                2,
-                "e".repeat(64),
-                "f".repeat(64)
+                20,
+                List.of(),
+                InputSchemaSnapshot.v2(),
+                List.of()
+            ),
+            UUID.randomUUID(),
+            1,
+            RunStatus.COMPLETED,
+            1,
+            1,
+            1,
+            74.0,
+            Verdict.REVIEW.name(),
+            0,
+            NOW.minusSeconds(30),
+            NOW.minusSeconds(29),
+            NOW.minusSeconds(20),
+            NOW.minusSeconds(5),
+            NOW.minusSeconds(5),
+            null,
+            null,
+            null,
+            RunType.INITIAL,
+            2,
+            "e".repeat(64),
+            "f".repeat(64),
+            null
         );
     }
 }

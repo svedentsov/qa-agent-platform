@@ -5,10 +5,8 @@ import type {
 } from './types';
 import {
   acknowledgePushOperation,
-  adoptLegacyPushOperation,
   completePushOperation,
   preparePushOperation,
-  readPushOperation,
 } from './pushOperationJournal';
 
 const FORMAT_VERSION = 2;
@@ -18,18 +16,13 @@ const MAXIMUM_FUTURE_SKEW_MS = 5 * 60 * 1_000;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ETAG_PATTERN = /^"push-row-[0-9]+"$/;
-const IDEMPOTENCY_KEY_PATTERN =
-  /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
+const CURRENT_OPERATION_KEY_PATTERN = /^push-op-v1:[a-z][a-z0-9-]{1,39}:g[1-9][0-9]{0,8}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA_256_PATTERN = /^[0-9a-f]{64}$/;
 const ROW_RETRY_FINGERPRINT =
   '1bd5ada127022455539f47cc02cef0f66026f11d0080bec71eef3fe80d3d199a';
 
 export const PUSH_QUALITY_PENDING_COMMAND_PREFIX =
   'push-quality:row-command:v2:';
-export const PUSH_QUALITY_PENDING_RETRY_PREFIX =
-  'push-quality:row-retry:v1:';
-export const PUSH_QUALITY_PENDING_CORRECTED_RUN_PREFIX =
-  'push-quality:corrected-run:v1:';
 
 export type PendingPushRowCommand = {
   runId: string;
@@ -113,7 +106,7 @@ const validPending = (
     || typeof value.sourceEtag !== 'string'
     || !ETAG_PATTERN.test(value.sourceEtag)
     || typeof value.idempotencyKey !== 'string'
-    || !IDEMPOTENCY_KEY_PATTERN.test(value.idempotencyKey)
+    || !CURRENT_OPERATION_KEY_PATTERN.test(value.idempotencyKey)
     || (value.mode !== 'SAME_CONTENT' && value.mode !== 'EDITED_CONTENT')
     || (value.semanticCachePolicy !== 'ALLOW_REUSE'
       && value.semanticCachePolicy !== 'BYPASS')
@@ -195,7 +188,6 @@ export const loadPendingPushRowCommand = (
   rowId: string,
   currentTime = Date.now(),
 ): PendingPushRowCommand | null => {
-  readPushOperation('row-create', [runId, rowId], currentTime);
   const target = storage();
   if (!target) return null;
   const key = storageKey(runId, rowId);
@@ -256,22 +248,6 @@ export const ensurePendingPushRowCommand = (
     currentTime,
   );
   const lifecycleToken = rowCreateLifecycle(command);
-  if (existing
-    && existing.sourceRowEvaluationId === command.sourceRowEvaluationId
-    && existing.sourceEtag === command.sourceEtag
-    && existing.createdRowEvaluationId === null
-    && existing.mode === command.mode
-    && existing.semanticCachePolicy === command.semanticCachePolicy
-    && existing.requestFingerprint === command.requestFingerprint) {
-    adoptLegacyPushOperation({
-      kind: 'row-create',
-      scope: [command.runId, command.rowId],
-      requestFingerprint: command.requestFingerprint,
-      lifecycleToken,
-      idempotencyKey: existing.idempotencyKey,
-      createdAt: existing.createdAt,
-    }, currentTime);
-  }
   const operation = preparePushOperation({
     kind: 'row-create',
     scope: [command.runId, command.rowId],
@@ -335,53 +311,6 @@ export const clearPendingPushRowCommand = (
   }
 };
 
-type StoredPendingPushRowRetry = {
-  version: 1;
-  kind: 'ROW_EVALUATION_RETRY';
-  runId: string;
-  rowId: string;
-  rowEvaluationId: string;
-  idempotencyKey: string;
-  createdAt: string;
-};
-
-const retryStorageKey = (
-  runId: string,
-  rowId: string,
-  rowEvaluationId: string,
-): string => (
-  `${PUSH_QUALITY_PENDING_RETRY_PREFIX}`
-  + `${encodeURIComponent(runId)}:${encodeURIComponent(rowId)}:`
-  + encodeURIComponent(rowEvaluationId)
-);
-
-const validPendingRetry = (
-  value: unknown,
-  runId: string,
-  rowId: string,
-  rowEvaluationId: string,
-  currentTime: number,
-): value is StoredPendingPushRowRetry => {
-  if (!isRecord(value)
-    || value.version !== 1
-    || value.kind !== 'ROW_EVALUATION_RETRY'
-    || value.runId !== runId
-    || value.rowId !== rowId
-    || value.rowEvaluationId !== rowEvaluationId
-    || !UUID_PATTERN.test(runId)
-    || !UUID_PATTERN.test(rowId)
-    || !UUID_PATTERN.test(rowEvaluationId)
-    || typeof value.idempotencyKey !== 'string'
-    || !IDEMPOTENCY_KEY_PATTERN.test(value.idempotencyKey)
-    || typeof value.createdAt !== 'string') {
-    return false;
-  }
-  const createdAt = Date.parse(value.createdAt);
-  return Number.isFinite(createdAt)
-    && createdAt <= currentTime + MAXIMUM_FUTURE_SKEW_MS
-    && currentTime - createdAt <= MAXIMUM_AGE_MS;
-};
-
 export const ensurePendingPushRowRetryKey = (
   runId: string,
   rowId: string,
@@ -391,31 +320,6 @@ export const ensurePendingPushRowRetryKey = (
 ): string => {
   const scope = [runId, rowId, rowEvaluationId] as const;
   const lifecycleToken = `${rowEvaluationId}|retry`;
-  const target = storage();
-  const key = retryStorageKey(runId, rowId, rowEvaluationId);
-  if (target) try {
-    const raw = target.getItem(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (validPendingRetry(
-      parsed,
-      runId,
-      rowId,
-      rowEvaluationId,
-      currentTime,
-    )) {
-      adoptLegacyPushOperation({
-        kind: 'row-retry',
-        scope,
-        requestFingerprint: ROW_RETRY_FINGERPRINT,
-        lifecycleToken,
-        idempotencyKey: parsed.idempotencyKey,
-        createdAt: parsed.createdAt,
-      }, currentTime);
-    }
-    target.removeItem(key);
-  } catch {
-    // The privacy-safe in-memory journal remains available.
-  }
   return preparePushOperation({
     kind: 'row-retry',
     scope,
@@ -435,69 +339,6 @@ export const clearPendingPushRowRetryKey = (
     [runId, rowId, rowEvaluationId],
     currentTime,
   );
-  const target = storage();
-  if (!target) return;
-  try {
-    target.removeItem(retryStorageKey(runId, rowId, rowEvaluationId));
-  } catch {
-    // Exact server-side idempotency still protects an acknowledged retry.
-  }
-};
-
-type StoredPendingCorrectedRun = {
-  version: 1;
-  kind: 'CORRECTED_RUN';
-  runId: string;
-  rowId: string;
-  rowEvaluationId: string;
-  parentDecisionVersion: number;
-  requestFingerprint: string;
-  idempotencyKey: string;
-  createdAt: string;
-};
-
-const correctedRunStorageKey = (
-  runId: string,
-  rowId: string,
-  rowEvaluationId: string,
-): string => (
-  `${PUSH_QUALITY_PENDING_CORRECTED_RUN_PREFIX}`
-  + `${encodeURIComponent(runId)}:${encodeURIComponent(rowId)}:`
-  + encodeURIComponent(rowEvaluationId)
-);
-
-const validPendingCorrectedRun = (
-  value: unknown,
-  runId: string,
-  rowId: string,
-  rowEvaluationId: string,
-  parentDecisionVersion: number,
-  requestFingerprint: string,
-  currentTime: number,
-): value is StoredPendingCorrectedRun => {
-  if (!isRecord(value)
-    || value.version !== 1
-    || value.kind !== 'CORRECTED_RUN'
-    || value.runId !== runId
-    || value.rowId !== rowId
-    || value.rowEvaluationId !== rowEvaluationId
-    || value.parentDecisionVersion !== parentDecisionVersion
-    || value.requestFingerprint !== requestFingerprint
-    || !UUID_PATTERN.test(runId)
-    || !UUID_PATTERN.test(rowId)
-    || !UUID_PATTERN.test(rowEvaluationId)
-    || !Number.isSafeInteger(parentDecisionVersion)
-    || parentDecisionVersion < 0
-    || !SHA_256_PATTERN.test(requestFingerprint)
-    || typeof value.idempotencyKey !== 'string'
-    || !IDEMPOTENCY_KEY_PATTERN.test(value.idempotencyKey)
-    || typeof value.createdAt !== 'string') {
-    return false;
-  }
-  const createdAt = Date.parse(value.createdAt);
-  return Number.isFinite(createdAt)
-    && createdAt <= currentTime + MAXIMUM_FUTURE_SKEW_MS
-    && currentTime - createdAt <= MAXIMUM_AGE_MS;
 };
 
 export const ensurePendingCorrectedRunKey = (
@@ -511,33 +352,6 @@ export const ensurePendingCorrectedRunKey = (
 ): string => {
   const scope = [runId, rowId, rowEvaluationId] as const;
   const lifecycleToken = `${rowEvaluationId}|decision-${parentDecisionVersion}`;
-  const target = storage();
-  const key = correctedRunStorageKey(runId, rowId, rowEvaluationId);
-  if (target) try {
-    const raw = target.getItem(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (validPendingCorrectedRun(
-      parsed,
-      runId,
-      rowId,
-      rowEvaluationId,
-      parentDecisionVersion,
-      requestFingerprint,
-      currentTime,
-    )) {
-      adoptLegacyPushOperation({
-        kind: 'corrected-run',
-        scope,
-        requestFingerprint,
-        lifecycleToken,
-        idempotencyKey: parsed.idempotencyKey,
-        createdAt: parsed.createdAt,
-      }, currentTime);
-    }
-    target.removeItem(key);
-  } catch {
-    // The privacy-safe in-memory journal remains available.
-  }
   return preparePushOperation({
     kind: 'corrected-run',
     scope,
@@ -557,15 +371,4 @@ export const clearPendingCorrectedRunKey = (
     [runId, rowId, rowEvaluationId],
     currentTime,
   );
-  const target = storage();
-  if (!target) return;
-  try {
-    target.removeItem(correctedRunStorageKey(
-      runId,
-      rowId,
-      rowEvaluationId,
-    ));
-  } catch {
-    // Server-side idempotency remains authoritative.
-  }
 };

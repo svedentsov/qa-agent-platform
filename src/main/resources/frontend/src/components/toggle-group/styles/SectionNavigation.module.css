@@ -1,0 +1,109 @@
+.sectionNavigation {
+  composes: appSectionNavigationRow from global;
+  --section-navigation-row-padding-inline: 8px;
+  --toggle-group-nav-item-gap: 0px;
+  --toggle-group-nav-item-padding: 0px 16px 0px 0px;
+  --toggle-group-nav-last-item-padding-inline-end: 10px;
+}
+
+.sectionNavigationCompact {
+  --section-navigation-row-height: 48px;
+  --section-navigation-row-padding-inline: 8px;
+  --section-navigation-actions-margin-inline-end: 0px;
+  /* The shared row's 1px divider is included in its 48px border box. */
+  --toggle-group-nav-height: calc(var(--section-navigation-row-height) - 1px);
+  --toggle-group-nav-item-gap: 8px;
+  --toggle-group-nav-item-padding: 0px;
+  --toggle-group-nav-last-item-padding-inline-end: 0px;
+}
+
+.sectionNavigationInsetNone {
+  --section-navigation-row-padding-inline: 0px;
+}
+
+.sectionNavigationDesktop {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sectionNavigationDesktop :global([role='tab']) {
+  transition: background-color 150ms ease-out;
+}
+
+.sectionNavigationMobile {
+  display: none;
+}
+
+.sectionNavigationActions {
+  display: flex;
+  height: var(--toggle-group-nav-height, 48px);
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  margin-inline-end: var(
+    --section-navigation-actions-margin-inline-end,
+    var(--push-quality-page-gutter, 8px)
+  );
+}
+
+@media (max-width: 768px) {
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationActions {
+    min-height: 44px;
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .sectionNavigation:not(.sectionNavigationCompact) {
+    align-items: stretch;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    flex: 0 0 auto;
+  }
+
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationDesktop {
+    display: none;
+  }
+
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationMobile {
+    display: block;
+    width: calc(100% - 32px);
+    min-height: 44px;
+    margin-inline: 16px;
+  }
+
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationActions {
+    display: grid;
+    width: 100%;
+    flex-basis: 100%;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    margin-inline: 0;
+    padding-inline: var(--push-quality-page-gutter, 8px);
+  }
+
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationActions > * {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .sectionNavigation:not(.sectionNavigationCompact) .sectionNavigationActions :global(:is(button, a)) {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sectionNavigation {
+    scroll-behavior: auto;
+  }
+
+  .sectionNavigationDesktop :global([role='tab']) {
+    transition-duration: 0s;
+  }
+}
