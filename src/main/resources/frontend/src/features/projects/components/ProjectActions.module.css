@@ -1,0 +1,16 @@
+.actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: max-content;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .actions > button {
+    width: var(--control-touch-size);
+    min-width: var(--control-touch-size);
+    height: var(--control-touch-size);
+    min-height: var(--control-touch-size);
+  }
+}

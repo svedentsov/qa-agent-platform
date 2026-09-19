@@ -16,9 +16,19 @@ import * as api from '../api/testCaseApi';
 import { TestCaseProject } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { useRouter } from '../../../hooks/useRouter';
-import { confirmAction } from '@/components/confirmation/confirmAction';
+import { alertAction, confirmAction } from '@/components/confirmation/confirmAction';
 import projectSidebarStyles from '../../../components/project-sidebar/styles/ProjectSidebar.module.css';
 import styles from './ProjectListSidebar.module.css';
+import {
+  deleteProject as deleteCanonicalProject,
+  getProjectUsage,
+  patchProject as patchCanonicalProject,
+} from '../../projects/projectApi';
+import { projectKeys } from '../../projects/projectQueryKeys';
+import {
+  getProjectDeletionBlockerNotice,
+  getProjectDeletionCheckUnavailableNotice,
+} from '../../projects/projectLabels';
 
 interface ProjectListSidebarProps {
   currentProjectId: string | null;
@@ -38,16 +48,23 @@ interface ProjectListSidebarProps {
 const ALL_PROJECTS_ITEM_ID = '__all-projects__';
 
 const getProjectErrorMessage = (error: unknown) => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
   if (typeof error === 'object' && error && 'responseBody' in error) {
-    const responseBody = (error as { responseBody?: { message?: string } }).responseBody;
-    return responseBody?.message ?? 'Неизвестная ошибка';
+    const responseBody = (error as {
+      responseBody?: {
+        message?: string;
+        summary?: string;
+        detail?: string;
+        details?: { error?: string };
+      };
+    }).responseBody;
+    return responseBody?.message
+      ?? responseBody?.summary
+      ?? responseBody?.detail
+      ?? responseBody?.details?.error
+      ?? (error instanceof Error ? error.message : 'Неизвестная ошибка');
   }
 
-  return 'Неизвестная ошибка';
+  return error instanceof Error ? error.message : 'Неизвестная ошибка';
 };
 
 export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
@@ -135,10 +152,19 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
   });
 
   const renameMutation = useMutation({
-    mutationFn: ({ projectId, name }: { projectId: string; name: string }) =>
-      api.updateProject(projectId, { name }),
+    mutationFn: ({ projectId, name }: { projectId: string; name: string }) => {
+      const project = projects.find((candidate) => candidate.id === projectId);
+      if (!project) {
+        return Promise.reject(new Error('Проект больше недоступен'));
+      }
+      return patchCanonicalProject(projectId, {
+        expectedUpdatedAt: project.updatedAt,
+        name: name.trim(),
+      });
+    },
     onSuccess: () => {
       toast.success('Проект переименован');
+      void queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
       onProjectsChanged?.();
     },
@@ -148,14 +174,15 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
   });
 
   const deleteMutation = useMutation({
-    mutationFn: api.deleteProject,
+    mutationFn: deleteCanonicalProject,
     onSuccess: () => {
       toast.success('Проект удален');
+      void queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
       onProjectsChanged?.();
     },
-    onError: (error: Error) => {
-      toast.error(`Ошибка удаления проекта: ${error.message}`);
+    onError: (error: unknown) => {
+      toast.error(`Ошибка удаления проекта: ${getProjectErrorMessage(error)}`);
     },
   });
 
@@ -172,8 +199,18 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
   }, [onUnarchiveProject]);
 
   const handleDeleteProject = useCallback(async (project: TestCaseProject) => {
-    if (await confirmAction(`Удалить проект "${project.name}"? Это действие нельзя отменить.`)) {
-      deleteMutation.mutate(project.id);
+    try {
+      const usage = await getProjectUsage(project.id);
+      if (!usage.deletable) {
+        await alertAction(getProjectDeletionBlockerNotice(usage.deletionBlockers));
+        return;
+      }
+
+      if (await confirmAction(`Удалить проект "${project.name}"? Это действие нельзя отменить.`)) {
+        deleteMutation.mutate(project.id);
+      }
+    } catch {
+      await alertAction(getProjectDeletionCheckUnavailableNotice());
     }
   }, [deleteMutation]);
 

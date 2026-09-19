@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Loader2, Save } from 'lucide-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import * as api from '../api/testCaseApi';
+import {
+  ProjectFormModal,
+  toCreateProjectRequest,
+  toPatchProjectRequest,
+} from '../../projects/components/ProjectFormModal';
+import { useProjectCommands } from '../../projects/hooks/useProjectCommands';
+import type { Project as CatalogProject, ProjectFormData } from '../../projects/projectTypes';
+import { getProjectApiError, type ProjectApiErrorInfo } from '../../projects/projectApi';
 import { TestCaseProject } from '../types';
-import { ModalOverlay, Button } from '../../../components';
-import styles from './ProjectPanel.module.css';
 
 interface ProjectPanelProps {
   isOpen: boolean;
@@ -14,177 +17,91 @@ interface ProjectPanelProps {
   project?: TestCaseProject | null;
 }
 
+const toCatalogProject = (project: TestCaseProject): CatalogProject => ({
+  id: project.id,
+  name: project.name,
+  description: project.description ?? null,
+  confluenceUrl: project.confluenceUrl ?? null,
+  jiraProjectKey: project.jiraProjectKey ?? null,
+  status: project.status,
+  createdBy: project.createdBy,
+  createdAt: project.createdAt,
+  updatedAt: project.updatedAt,
+  totalTestCases: project.totalTestCases,
+  activeTestCases: project.activeTestCases,
+  draftTestCases: project.draftTestCases,
+  capabilities: {
+    view: true,
+    edit: true,
+    archive: true,
+    restore: true,
+    delete: false,
+  },
+});
+
+/**
+ * TMS keeps its historical modal entry point, but delegates the form and
+ * mutations to the canonical project catalog contract.
+ */
 export const ProjectPanel: React.FC<ProjectPanelProps> = ({
   isOpen,
   onClose,
   mode,
-  project,
+  project = null,
 }) => {
-  const queryClient = useQueryClient();
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    confluenceUrl: '',
-    jiraProjectKey: '',
-  });
+  const commands = useProjectCommands();
+  const [submitError, setSubmitError] = useState<ProjectApiErrorInfo | null>(null);
+  const catalogProject = useMemo(
+    () => (project ? toCatalogProject(project) : null),
+    [project],
+  );
 
-  // Initialize form when panel opens or project changes
   useEffect(() => {
-    if (isOpen) {
-      if (mode === 'edit' && project) {
-        setFormData({
-          name: project.name || '',
-          description: project.description || '',
-          confluenceUrl: project.confluenceUrl || '',
-          jiraProjectKey: project.jiraProjectKey || '',
-        });
-      } else {
-        setFormData({
-          name: '',
-          description: '',
-          confluenceUrl: '',
-          jiraProjectKey: '',
-        });
-      }
-    }
-  }, [isOpen, mode, project]);
+    if (isOpen) setSubmitError(null);
+  }, [isOpen, mode, project?.id]);
 
-  // Create project mutation
-  const createMutation = useMutation({
-    mutationFn: api.createProject,
-    onSuccess: () => {
-      toast.success('Проект создан');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-      onClose();
-    },
-    onError: (error: Error) => {
-      toast.error(`Ошибка: ${error.message}`);
-    },
-  });
-
-  // Update project mutation
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof api.updateProject>[1] }) =>
-      api.updateProject(id, data),
-    onSuccess: () => {
-      toast.success('Проект обновлен');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-      onClose();
-    },
-    onError: (error: Error) => {
-      toast.error(`Ошибка: ${error.message}`);
-    },
-  });
-
-  const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (form: ProjectFormData, initialForm: ProjectFormData) => {
+    setSubmitError(null);
 
     if (mode === 'create') {
-      createMutation.mutate({
-        name: formData.name,
-        description: formData.description || undefined,
-        confluenceUrl: formData.confluenceUrl || undefined,
-        jiraProjectKey: formData.jiraProjectKey || undefined,
-      });
-    } else if (mode === 'edit' && project) {
-      updateMutation.mutate({
-        id: project.id,
-        data: {
-          name: formData.name,
-          description: formData.description || undefined,
-          confluenceUrl: formData.confluenceUrl || undefined,
-          jiraProjectKey: formData.jiraProjectKey || undefined,
+      commands.create.mutate(toCreateProjectRequest(form), {
+        onSuccess: () => {
+          toast.success('Проект создан');
+          onClose();
         },
+        onError: (error) => setSubmitError(getProjectApiError(error)),
       });
+      return;
     }
-  };
 
-  const handleClose = () => {
-    if (createMutation.isPending || updateMutation.isPending) return;
-    onClose();
-  };
+    if (!catalogProject) return;
+    const patch = toPatchProjectRequest(initialForm, form, catalogProject.updatedAt);
+    if (Object.keys(patch).length === 1) {
+      onClose();
+      return;
+    }
 
-  const isLoading = createMutation.isPending || updateMutation.isPending;
-  const title = mode === 'edit' ? 'Редактирование проекта' : 'Новый проект';
-  const submitLabel = mode === 'edit' ? 'Сохранить' : 'Создать';
+    commands.patch.mutate(
+      { id: catalogProject.id, data: patch },
+      {
+        onSuccess: () => {
+          toast.success('Проект обновлён');
+          onClose();
+        },
+        onError: (error) => setSubmitError(getProjectApiError(error)),
+      },
+    );
+  };
 
   return (
-    <ModalOverlay
+    <ProjectFormModal
       isOpen={isOpen}
-      onClose={handleClose}
-      title={title}
-    >
-      <form onSubmit={handleSubmit}>
-        <div className={styles.field}>
-          <label className={styles.label}>
-            Название <span className={styles.required}>*</span>
-          </label>
-          <input
-            type="text"
-            className={styles.input}
-            value={formData.name}
-            onChange={(e) => handleChange('name', e.target.value)}
-            placeholder="Например: API Gateway Testing"
-            required
-            autoFocus
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label}>Описание</label>
-          <textarea
-            className={styles.textarea}
-            value={formData.description}
-            onChange={(e) => handleChange('description', e.target.value)}
-            placeholder="Описание проекта..."
-            rows={3}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label}>URL Confluence</label>
-          <input
-            type="url"
-            className={styles.input}
-            value={formData.confluenceUrl}
-            onChange={(e) => handleChange('confluenceUrl', e.target.value)}
-            placeholder="https://wiki.company.com/..."
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label}>Jira Project Key</label>
-          <input
-            type="text"
-            className={styles.input}
-            value={formData.jiraProjectKey}
-            onChange={(e) => handleChange('jiraProjectKey', e.target.value)}
-            placeholder="Например: APIGW"
-          />
-        </div>
-      </form>
-
-      <div className={styles.footer}>
-        <Button
-          variant="secondary"
-          onClick={handleClose}
-          disabled={isLoading}
-        >
-          Отмена
-        </Button>
-        <Button
-          variant="primary"
-          onClick={handleSubmit}
-          disabled={isLoading || !formData.name.trim()}
-          icon={isLoading ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-        >
-          {isLoading ? 'Сохранение...' : submitLabel}
-        </Button>
-      </div>
-    </ModalOverlay>
+      mode={mode}
+      project={catalogProject}
+      isSubmitting={commands.create.isPending || commands.patch.isPending}
+      error={submitError}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+    />
   );
 };

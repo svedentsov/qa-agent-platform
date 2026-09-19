@@ -1,0 +1,16 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.formError {
+  margin: 0;
+  color: hsl(var(--destructive));
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}

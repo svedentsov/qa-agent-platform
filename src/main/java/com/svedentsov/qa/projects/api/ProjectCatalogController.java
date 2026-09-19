@@ -1,16 +1,12 @@
 package com.svedentsov.qa.projects.api;
 
-import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
-import com.svedentsov.qa.tms.api.dto.CreateProjectRequest;
-import com.svedentsov.qa.tms.api.dto.ProjectResponse;
-import com.svedentsov.qa.tms.application.service.ProjectService;
-import com.svedentsov.qa.tms.domain.integration.entity.TestCaseProject;
-import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+import com.svedentsov.qa.projects.application.ProjectCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,114 +15,83 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Platform-level project catalog.
- *
- * <p>The first version deliberately delegates persistence to the established
- * TMS project service, so existing project identifiers and TMS/Issues/Push
- * flows remain compatible while the UI gets a neutral entry point.</p>
- */
+/** Canonical platform project catalog API. */
 @RestController
 @RequestMapping("/api/v1/projects")
 @Tag(name = "Projects", description = "Единый каталог проектов платформы")
 public class ProjectCatalogController {
 
-    private static final String PROJECT_SCOPE_POLICY = "PROJECT_CATALOG_SCOPE";
+    private final ProjectCatalogService catalogService;
 
-    private final ProjectService projectService;
-    private final ProjectAccessPolicy projectAccessPolicy;
-
-    public ProjectCatalogController(
-            ProjectService projectService,
-            ProjectAccessPolicy projectAccessPolicy
-    ) {
-        this.projectService = projectService;
-        this.projectAccessPolicy = projectAccessPolicy;
+    public ProjectCatalogController(ProjectCatalogService catalogService) {
+        this.catalogService = catalogService;
     }
 
     @GetMapping
-    @Operation(summary = "Получить проекты платформы")
-    public Flux<ProjectResponse> getProjects(
+    @Operation(summary = "Получить доступные проекты платформы")
+    public Mono<ProjectPageResponse> getProjects(
             @RequestParam(defaultValue = "ACTIVE") String status,
-            @RequestParam(required = false) String q
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "updatedAt") String sort,
+            @RequestParam(defaultValue = "desc") String direction,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int limit
     ) {
-        String normalizedStatus = status == null ? "ACTIVE" : status.trim().toUpperCase(Locale.ROOT);
-        Flux<ProjectResponse> projects = "ARCHIVED".equals(normalizedStatus)
-                ? projectService.getAllProjects().filter(project -> project.status() == TestCaseProject.ProjectStatus.ARCHIVED)
-                : "ALL".equals(normalizedStatus)
-                        ? projectService.getAllProjects()
-                        : projectService.getActiveProjects();
-
-        String normalizedQuery = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
-        Flux<ProjectResponse> filtered = normalizedQuery.isEmpty()
-                ? projects
-                : projects.filter(project -> matches(project, normalizedQuery));
-        Flux<TestCaseProject> accessible = "ACTIVE".equals(normalizedStatus)
-                ? projectAccessPolicy.accessibleActiveProjects()
-                : projectAccessPolicy.accessibleProjects();
-        return accessible.map(TestCaseProject::getId)
-                .collect(java.util.stream.Collectors.toUnmodifiableSet())
-                .flatMapMany(allowed -> filtered.filter(
-                        project -> allowed.contains(project.id())));
+        return catalogService.list(status, q, sort, direction, page, limit);
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Получить проект платформы")
-    public Mono<ProjectResponse> getProject(@PathVariable UUID id) {
-        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
-                .then(projectService.getProject(id));
+    @Operation(summary = "Получить карточку доступного проекта")
+    public Mono<ProjectDetailResponse> getProject(@PathVariable UUID id) {
+        return catalogService.get(id);
+    }
+
+    @GetMapping("/{id}/usage")
+    @Operation(summary = "Получить сводку использования проекта")
+    public Mono<ProjectUsageResponse> getUsage(@PathVariable UUID id) {
+        return catalogService.usage(id);
     }
 
     @PostMapping
     @Operation(summary = "Создать проект платформы")
-    public Mono<ResponseEntity<ProjectResponse>> createProject(
-            @Valid @RequestBody CreateProjectRequest request,
-            @CurrentUser String userName
+    public Mono<ResponseEntity<ProjectDetailResponse>> createProject(
+            @Valid @RequestBody ProjectCreateRequest request
     ) {
-        return projectService.createProject(request, userName)
-                .map(project -> ResponseEntity.status(HttpStatus.CREATED).body(project));
+        return catalogService.create(request)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
 
     @PatchMapping("/{id}")
     @Operation(summary = "Частично обновить метаданные проекта")
-    public Mono<ProjectResponse> patchProject(
+    public Mono<ProjectDetailResponse> patchProject(
             @PathVariable UUID id,
-            @Valid @RequestBody ProjectPatchRequest request,
-            @CurrentUser String userName
+            @Valid @RequestBody ProjectPatchRequest request
     ) {
-        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
-                .then(projectService.patchProject(id, request, userName));
+        return catalogService.patch(id, request);
     }
 
     @PostMapping("/{id}/archive")
     @Operation(summary = "Архивировать проект")
     public Mono<ResponseEntity<Void>> archiveProject(@PathVariable UUID id) {
-        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
-                .then(projectService.archiveProject(id))
+        return catalogService.archive(id)
                 .thenReturn(ResponseEntity.noContent().build());
     }
 
     @PostMapping("/{id}/restore")
     @Operation(summary = "Восстановить проект")
     public Mono<ResponseEntity<Void>> restoreProject(@PathVariable UUID id) {
-        return projectAccessPolicy.requireProjectAccess(id, PROJECT_SCOPE_POLICY)
-                .then(projectService.unarchiveProject(id))
+        return catalogService.restore(id)
                 .thenReturn(ResponseEntity.noContent().build());
     }
 
-    private static boolean matches(ProjectResponse project, String query) {
-        return contains(project.name(), query)
-                || contains(project.description(), query)
-                || contains(project.jiraProjectKey(), query);
-    }
-
-    private static boolean contains(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Удалить только неиспользуемый проект")
+    public Mono<ResponseEntity<Void>> deleteProject(@PathVariable UUID id) {
+        return catalogService.delete(id)
+                .thenReturn(ResponseEntity.noContent().build());
     }
 }
