@@ -14,7 +14,7 @@ class J7ReleaseContextApiDtosTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void acceptsReleaseLabelsAndExactlySixSelectedRuns() throws Exception {
+    void acceptsReleaseLabelsAndExactlyFiveSelectedRuns() throws Exception {
         var request = J7ReleaseContextApiDtos.create(mapper.readTree(requestJson("")));
 
         assertThat(request.releaseId()).isEqualTo("release-42");
@@ -35,7 +35,7 @@ class J7ReleaseContextApiDtosTest {
     }
 
     @Test
-    void rejectsDuplicatedRunEvenWhenAllSixSourceNamesArePresent() throws Exception {
+    void rejectsDuplicatedRunEvenWhenAllFiveSourceNamesArePresent() throws Exception {
         String duplicated = requestJson("").replace(
                 "00000000-0000-0000-0000-000000000006",
                 "00000000-0000-0000-0000-000000000005");
@@ -56,7 +56,6 @@ class J7ReleaseContextApiDtosTest {
                     "J1_REQUIREMENTS":"00000000-0000-0000-0000-000000000001",
                     "J2_REGRESSION":"00000000-0000-0000-0000-000000000002",
                     "J3_DEFECT_RETEST":"00000000-0000-0000-0000-000000000003",
-                    "J4_EXPLORATORY_UI":"00000000-0000-0000-0000-000000000004",
                     "J5_SECURITY":"00000000-0000-0000-0000-000000000005",
                     "J6_TEST_DATA":"00000000-0000-0000-0000-000000000006"
                   },

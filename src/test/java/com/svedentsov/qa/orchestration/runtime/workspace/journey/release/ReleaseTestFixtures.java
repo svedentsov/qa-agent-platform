@@ -204,8 +204,6 @@ final class ReleaseTestFixtures {
         result.put(EvidenceKind.J2_CI_RECEIPT, QualityDimension.PERFORMANCE);
         result.put(EvidenceKind.J3_FAILURE_TRIAGE, QualityDimension.DEFECTS);
         result.put(EvidenceKind.J3_DEFECT_RETEST_STATUS, QualityDimension.DEFECTS);
-        result.put(EvidenceKind.J4_EXPLORATORY_RUN, QualityDimension.EXPLORATORY);
-        result.put(EvidenceKind.J4_HUMAN_FINDING_REVIEW, QualityDimension.EXPLORATORY);
         result.put(EvidenceKind.J5_SECURITY_ASSESSMENT, QualityDimension.SECURITY);
         result.put(EvidenceKind.J5_SANDBOX_RECEIPT, QualityDimension.SECURITY);
         result.put(EvidenceKind.J6_PRIVACY_VALIDATION, QualityDimension.PRIVACY);

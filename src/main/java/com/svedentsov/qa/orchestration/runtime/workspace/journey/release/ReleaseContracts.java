@@ -31,7 +31,6 @@ public final class ReleaseContracts {
         J1_REQUIREMENTS,
         J2_REGRESSION,
         J3_DEFECT_RETEST,
-        J4_EXPLORATORY_UI,
         J5_SECURITY,
         J6_TEST_DATA
     }
@@ -62,8 +61,6 @@ public final class ReleaseContracts {
         J2_CI_RECEIPT(JourneySource.J2_REGRESSION),
         J3_FAILURE_TRIAGE(JourneySource.J3_DEFECT_RETEST),
         J3_DEFECT_RETEST_STATUS(JourneySource.J3_DEFECT_RETEST),
-        J4_EXPLORATORY_RUN(JourneySource.J4_EXPLORATORY_UI),
-        J4_HUMAN_FINDING_REVIEW(JourneySource.J4_EXPLORATORY_UI),
         J5_SECURITY_ASSESSMENT(JourneySource.J5_SECURITY),
         J5_SANDBOX_RECEIPT(JourneySource.J5_SECURITY),
         J6_PRIVACY_VALIDATION(JourneySource.J6_TEST_DATA),
@@ -85,7 +82,6 @@ public final class ReleaseContracts {
         COVERAGE,
         REGRESSION,
         DEFECTS,
-        EXPLORATORY,
         SECURITY,
         PERFORMANCE,
         PRIVACY

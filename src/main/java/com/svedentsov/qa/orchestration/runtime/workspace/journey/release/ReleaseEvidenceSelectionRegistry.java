@@ -34,8 +34,8 @@ import java.util.UUID;
 import static com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleaseContracts.*;
 
 /**
- * Registers an exact, immutable set of successful J1-J6 workspace runs and exposes
- * six neutral J7 evidence reads. It deliberately does not depend on any J1-J6 class.
+ * Registers an exact, immutable set of successful supported workspace runs and exposes
+ * neutral J7 evidence reads. It deliberately does not depend on any journey implementation class.
  */
 @Component
 public final class ReleaseEvidenceSelectionRegistry {
@@ -467,20 +467,6 @@ public final class ReleaseEvidenceSelectionRegistry {
                             .path("binding").path("sourceHash"),
                         retest.path("defectReceipt").path("receiptHash"));
             }
-            case J4_EXPLORATORY_UI -> {
-                JsonNode browser = values.get("j4.browser-artifacts");
-                JsonNode reviewed = values.get("j4.findings");
-                JsonNode findings = reviewed.path("findings");
-                yield "j4-browser-artifacts-v2".equals(textValue(browser, "schemaVersion"))
-                    && "j4-reviewed-findings-v2".equals(
-                        textValue(reviewed, "schemaVersion"))
-                    && sameText(browser.path("deploymentRevision"),
-                        reviewed.path("deploymentRevision"))
-                    && sameText(browser.path("deploymentEvidenceHash"),
-                        reviewed.path("deploymentEvidenceHash"))
-                    && sameText(browser.path("runHash"), findings.path("runHash"))
-                    && sameText(browser.path("traceHash"), findings.path("traceHash"));
-            }
             case J5_SECURITY -> {
                 JsonNode sandbox = values.get("j5.security-sandbox-receipt");
                 JsonNode findings = values.get("j5.security-findings").path("assessment");
@@ -608,7 +594,6 @@ public final class ReleaseEvidenceSelectionRegistry {
                 ? RevisionBinding.DERIVED : RevisionBinding.DIRECT;
             case J5_SECURITY -> "j5.security-findings".equals(artifactType)
                 ? RevisionBinding.DERIVED : RevisionBinding.DIRECT;
-            case J4_EXPLORATORY_UI -> RevisionBinding.DIRECT;
         };
         return new ArtifactAssessment(
             assessment.conclusionState(), assessment.reasonCode(), binding);
@@ -648,15 +633,6 @@ public final class ReleaseEvidenceSelectionRegistry {
             case J5_SECURITY -> exactRevision(values.get("j5.security-sandbox-receipt")
                 .path("snapshot").path("sources").path("code").path("commitHash"),
                 scope.sourceRevision());
-            case J4_EXPLORATORY_UI -> exactRevision(values.get("j4.browser-artifacts")
-                    .path("deploymentRevision"), scope.sourceRevision())
-                && exactRevision(values.get("j4.findings")
-                    .path("deploymentRevision"), scope.sourceRevision())
-                && shaValue(values.get("j4.browser-artifacts"), "deploymentEvidenceHash")
-                && shaValue(values.get("j4.findings"), "deploymentEvidenceHash")
-                && sameText(values.get("j4.browser-artifacts")
-                        .path("deploymentEvidenceHash"),
-                    values.get("j4.findings").path("deploymentEvidenceHash"));
         };
     }
 
@@ -981,8 +957,6 @@ public final class ReleaseEvidenceSelectionRegistry {
                 case "j2.ci-run-receipt" -> assessJ2CiReceipt(contract, value, scope);
                 case "j3.root-cause" -> assessJ3RootCause(contract, value, scope);
                 case "j3.retest-receipt" -> assessJ3Retest(contract, value, scope);
-                case "j4.browser-artifacts" -> assessJ4BrowserArtifacts(contract, value);
-                case "j4.findings" -> assessJ4Findings(contract, value, scope);
                 case "j5.security-findings" -> assessJ5Findings(contract, value);
                 case "j5.security-sandbox-receipt" -> assessJ5Sandbox(contract, value, scope);
                 case "j6.lifecycle-decision" -> assessJ6Decision(
@@ -1340,117 +1314,6 @@ public final class ReleaseEvidenceSelectionRegistry {
             return assessed(contract, SignalState.FAIL, "J3_RETEST_FAILED_CONFIRMED", revision);
         }
         return assessed(contract, SignalState.UNKNOWN, "J3_RETEST_CONCLUSION_CONTRADICTORY", revision);
-    }
-
-    private ArtifactAssessment assessJ4BrowserArtifacts(
-        ArtifactContract contract,
-        JsonNode value
-    ) {
-        if (!exactValue(value, "j4-browser-artifacts-v2", Set.of(
-            "schemaVersion", "deploymentRevision", "deploymentEvidenceHash",
-            "runHash", "traceHash", "artifacts"))
-            || !revisionValue(value, "deploymentRevision")
-            || !shaValue(value, "deploymentEvidenceHash")
-            || !shaValue(value, "runHash") || !shaValue(value, "traceHash")
-            || !value.path("artifacts").isArray() || value.path("artifacts").isEmpty()) {
-            return unknownAssessment(contract, "J4_BROWSER_ARTIFACTS_SHAPE_INVALID");
-        }
-        Set<String> ids = new HashSet<>();
-        for (JsonNode artifact : value.path("artifacts")) {
-            Long size = longValue(artifact, "byteSize");
-            if (!artifact.isObject() || !fields(artifact).equals(Set.of(
-                "artifactId", "kind", "safeStorageRef", "sourceHash", "safeContentHash",
-                "byteSize", "sanitizationStatus", "scannerReceiptHash", "capturedAt"))
-                || !uuidValue(artifact, "artifactId")
-                || !enumValue(artifact, "kind", Set.of(
-                    "SCREENSHOT", "HAR", "CONSOLE", "ACCESSIBILITY"))
-                || !enumValue(artifact, "sanitizationStatus", Set.of(
-                    "CLEAN", "REDACTED", "BLOCKED", "UNKNOWN"))
-                || !shaValue(artifact, "sourceHash") || !shaValue(artifact, "safeContentHash")
-                || !proofShaValue(artifact, "scannerReceiptHash")
-                || size == null || size < 0 || !instantValue(artifact, "capturedAt")
-                || !ids.add(artifact.path("artifactId").asText())) {
-                return unknownAssessment(contract, "J4_BROWSER_ARTIFACT_CLAIM_INVALID");
-            }
-            String sanitization = artifact.path("sanitizationStatus").asText();
-            if (!Set.of("CLEAN", "REDACTED").contains(sanitization)
-                || !safeArtifactRef(textValue(artifact, "safeStorageRef"))
-                || "CLEAN".equals(sanitization)
-                    && !sameText(artifact.path("sourceHash"), artifact.path("safeContentHash"))) {
-                return unknownAssessment(contract, "J4_BROWSER_EVIDENCE_NOT_SAFE");
-            }
-        }
-        return assessed(contract, SignalState.PASS, "J4_BROWSER_EVIDENCE_CONFIRMED", false);
-    }
-
-    private ArtifactAssessment assessJ4Findings(
-        ArtifactContract contract,
-        JsonNode value,
-        ReleaseScope scope
-    ) {
-        if (!exactValue(value, "j4-reviewed-findings-v2", Set.of(
-            "schemaVersion", "deploymentRevision", "deploymentEvidenceHash",
-            "findings", "review"))
-            || !revisionValue(value, "deploymentRevision")
-            || !shaValue(value, "deploymentEvidenceHash")) {
-            return unknownAssessment(contract, "J4_FINDINGS_SHAPE_INVALID");
-        }
-        JsonNode findings = value.path("findings");
-        JsonNode claim = value.path("review").path("claim");
-        if (!matchesWorkspaceTaskScope(findings.path("scope"), scope)
-            || !matchesWorkspaceTaskScope(claim.path("scope"), scope)
-            || !sameText(findings.path("packageId"), claim.path("packageId"))
-            || !sameText(findings.path("runId"), claim.path("runId"))
-            || !sameText(findings.path("packageHash"), claim.path("packageHash"))
-            || !sameText(findings.path("runHash"), claim.path("runHash"))
-            || !enumValue(findings, "state", Set.of("REVIEW_REQUIRED"))
-            || !findings.path("findings").isArray() || findings.path("findings").isEmpty()
-            || !claim.path("items").isArray() || claim.path("items").isEmpty()) {
-            return unknownAssessment(contract, "J4_FINDINGS_BINDING_INVALID");
-        }
-        Map<String, String> severities = new LinkedHashMap<>();
-        for (JsonNode finding : findings.path("findings")) {
-            if (!uuidValue(finding, "findingId")
-                || !enumValue(finding, "severity", Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL"))
-                || severities.put(finding.path("findingId").asText(),
-                    finding.path("severity").asText()) != null) {
-                return unknownAssessment(contract, "J4_FINDING_INVALID");
-            }
-        }
-        Set<String> reviewed = new HashSet<>();
-        boolean needsEvidence = false;
-        boolean blocking = false;
-        boolean concern = false;
-        for (JsonNode item : claim.path("items")) {
-            if (!uuidValue(item, "findingId")
-                || !enumValue(item, "verdict", Set.of(
-                    "CONFIRMED", "REJECTED", "NEEDS_MORE_EVIDENCE"))
-                || !item.path("reproducedByHuman").isBoolean()
-                || !reviewed.add(item.path("findingId").asText())
-                || !severities.containsKey(item.path("findingId").asText())) {
-                return unknownAssessment(contract, "J4_FINDING_REVIEW_INVALID");
-            }
-            String verdict = item.path("verdict").asText();
-            String severity = severities.get(item.path("findingId").asText());
-            if ("CONFIRMED".equals(verdict) && !item.path("reproducedByHuman").booleanValue()) {
-                return unknownAssessment(contract, "J4_CONFIRMED_FINDING_NOT_REPRODUCED");
-            }
-            needsEvidence = needsEvidence || "NEEDS_MORE_EVIDENCE".equals(verdict);
-            blocking = blocking || "CONFIRMED".equals(verdict)
-                && Set.of("HIGH", "CRITICAL").contains(severity);
-            concern = concern || "CONFIRMED".equals(verdict)
-                && Set.of("LOW", "MEDIUM").contains(severity);
-        }
-        if (!reviewed.equals(severities.keySet()) || needsEvidence) {
-            return unknownAssessment(contract, "J4_FINDING_REVIEW_INCOMPLETE");
-        }
-        if (blocking) {
-            return assessed(contract, SignalState.FAIL, "J4_BLOCKING_FINDING_CONFIRMED", false);
-        }
-        if (concern) {
-            return assessed(contract, SignalState.WARN, "J4_NON_BLOCKING_FINDING_CONFIRMED", false);
-        }
-        return assessed(contract, SignalState.PASS, "J4_FINDINGS_REJECTED_OR_CLEAR", false);
     }
 
     private ArtifactAssessment assessJ5Findings(ArtifactContract contract, JsonNode value) {
@@ -2031,7 +1894,6 @@ public final class ReleaseEvidenceSelectionRegistry {
             case J1_REQUIREMENTS -> "J1_REQUIREMENTS_TO_TESTS";
             case J2_REGRESSION -> "J2_IMPACT_REGRESSION";
             case J3_DEFECT_RETEST -> "J3_FAILURE_TRIAGE";
-            case J4_EXPLORATORY_UI -> "J4_EXPLORATORY_UI";
             case J5_SECURITY -> "J5_SECURITY_REVIEW";
             case J6_TEST_DATA -> "J6_TEST_DATA";
         };
@@ -2077,19 +1939,6 @@ public final class ReleaseEvidenceSelectionRegistry {
                 QualityDimension.DEFECTS, true,
                 "j7.j3.retest.present", "j7.j3.retest.revision",
                 "j7.j3.retest.conclusion", "J7_J3_RETEST_CONCLUSION_NOT_PROVEN",
-                SignalSeverity.HIGH)));
-        result.put(JourneySource.J4_EXPLORATORY_UI, new SourceContract(
-            new ArtifactContract(
-                "j4.browser-artifacts", EvidenceKind.J4_EXPLORATORY_RUN,
-                QualityDimension.EXPLORATORY, true,
-                "j7.j4.browser.present", "j7.j4.browser.revision",
-                "j7.j4.browser.conclusion", "J7_J4_BROWSER_CONCLUSION_NOT_PROVEN",
-                SignalSeverity.MEDIUM),
-            new ArtifactContract(
-                "j4.findings", EvidenceKind.J4_HUMAN_FINDING_REVIEW,
-                QualityDimension.EXPLORATORY, false,
-                "j7.j4.review.present", "j7.j4.review.revision",
-                "j7.j4.review.conclusion", "J7_J4_FINDING_CONCLUSION_NOT_PROVEN",
                 SignalSeverity.HIGH)));
         result.put(JourneySource.J5_SECURITY, new SourceContract(
             new ArtifactContract(
@@ -2220,7 +2069,7 @@ public final class ReleaseEvidenceSelectionRegistry {
             if (!runs.keySet().equals(Set.of(JourneySource.values()))
                 || runs.values().stream().anyMatch(Objects::isNull)
                 || new HashSet<>(runs.values()).size() != JourneySource.values().length) {
-                throw new IllegalArgumentException("all six unique J1-J6 runs are required");
+                throw new IllegalArgumentException("all five unique supported runs are required");
             }
             sourceRunIds = Map.copyOf(runs);
         }

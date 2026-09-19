@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleaseContracts.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +23,41 @@ class ReleaseGatePolicyTest {
         assertTrue(assessment.snapshot().issues().isEmpty());
         assertTrue(assessment.snapshot().contradictions().isEmpty());
         assertEquals(QualityDimension.values().length, assessment.decision().dimensions().size());
+    }
+
+    @Test
+    void currentJ7ContractUsesFiveSourcesTenArtifactsAndSevenDimensions() {
+        assertEquals(5, JourneySource.values().length);
+        assertEquals(10, EvidenceKind.values().length);
+        assertEquals(7, QualityDimension.values().length);
+        assertEquals(Set.of(
+            JourneySource.J1_REQUIREMENTS,
+            JourneySource.J2_REGRESSION,
+            JourneySource.J3_DEFECT_RETEST,
+            JourneySource.J5_SECURITY,
+            JourneySource.J6_TEST_DATA),
+            Set.of(JourneySource.values()));
+        assertEquals(Set.of(
+            EvidenceKind.J1_REQUIREMENT_COVERAGE,
+            EvidenceKind.J1_TMS_PUBLICATION,
+            EvidenceKind.J2_REGRESSION_ASSESSMENT,
+            EvidenceKind.J2_CI_RECEIPT,
+            EvidenceKind.J3_FAILURE_TRIAGE,
+            EvidenceKind.J3_DEFECT_RETEST_STATUS,
+            EvidenceKind.J5_SECURITY_ASSESSMENT,
+            EvidenceKind.J5_SANDBOX_RECEIPT,
+            EvidenceKind.J6_PRIVACY_VALIDATION,
+            EvidenceKind.J6_RETENTION_CLEANUP),
+            Set.of(EvidenceKind.values()));
+        assertEquals(Set.of(
+            QualityDimension.REQUIREMENTS,
+            QualityDimension.COVERAGE,
+            QualityDimension.REGRESSION,
+            QualityDimension.DEFECTS,
+            QualityDimension.SECURITY,
+            QualityDimension.PERFORMANCE,
+            QualityDimension.PRIVACY),
+            Set.of(QualityDimension.values()));
     }
 
     @Test
@@ -74,13 +110,4 @@ class ReleaseGatePolicyTest {
         assertFalse(assessment.snapshot().contradictions().isEmpty());
     }
 
-    @Test
-    void knownWarningProducesConditional() {
-        EvidenceKind kind = EvidenceKind.J4_HUMAN_FINDING_REVIEW;
-        ReleaseGateAssessment assessment = ReleaseTestFixtures.assessment(ReleaseTestFixtures.ports(Map.of(
-            kind, ReleaseTestFixtures.SignalOverride.of(kind, SignalState.WARN, SignalSeverity.MEDIUM))));
-
-        assertEquals(ReleaseOutcome.CONDITIONAL, assessment.decision().outcome());
-        assertTrue(assessment.decision().blockingSignalIds().isEmpty());
-    }
 }

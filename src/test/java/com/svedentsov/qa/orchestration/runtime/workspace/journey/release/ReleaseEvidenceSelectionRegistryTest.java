@@ -69,7 +69,7 @@ class ReleaseEvidenceSelectionRegistryTest {
     }
 
     @Test
-    void readsConfirmedConclusionsFromAllTwelveExactArtifactContracts() throws Exception {
+    void readsConfirmedConclusionsFromAllTenExactArtifactContracts() throws Exception {
         assertAssessment(JourneySource.J1_REQUIREMENTS, "j1.coverage-matrix",
             j1Coverage(false), SignalState.PASS, false);
         assertAssessment(JourneySource.J1_REQUIREMENTS, "j1.tms-publish-receipt",
@@ -84,11 +84,6 @@ class ReleaseEvidenceSelectionRegistryTest {
             j3RootCause(), SignalState.PASS, false);
         assertAssessment(JourneySource.J3_DEFECT_RETEST, "j3.retest-receipt",
             j3Retest(), SignalState.PASS, true);
-
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.browser-artifacts",
-            j4BrowserArtifacts(), SignalState.PASS, false);
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            j4Findings("REJECTED", "HIGH"), SignalState.PASS, false);
 
         assertAssessment(JourneySource.J5_SECURITY, "j5.security-findings",
             j5Findings("PASSED", List.of()), SignalState.PASS, false);
@@ -107,10 +102,6 @@ class ReleaseEvidenceSelectionRegistryTest {
             j1Coverage(true), SignalState.FAIL, false);
         assertAssessment(JourneySource.J2_REGRESSION, "j2.regression-plan",
             j2Plan("FAILED", 7_000, 6_000), SignalState.FAIL, true);
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            j4Findings("CONFIRMED", "CRITICAL"), SignalState.FAIL, false);
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            j4Findings("CONFIRMED", "LOW"), SignalState.WARN, false);
         assertAssessment(JourneySource.J5_SECURITY, "j5.security-findings",
             j5Findings("FAILED", List.of(map(
                 "findingId", "security-1", "certainty", "CONFIRMED", "severity", "HIGH"))),
@@ -196,9 +187,6 @@ class ReleaseEvidenceSelectionRegistryTest {
         assertFinalizedPair(JourneySource.J3_DEFECT_RETEST,
             "j3.root-cause", j3RootCause(),
             "j3.retest-receipt", j3Retest());
-        assertFinalizedPair(JourneySource.J4_EXPLORATORY_UI,
-            "j4.browser-artifacts", j4BrowserArtifacts(),
-            "j4.findings", j4Findings("REJECTED", "HIGH"));
         assertFinalizedPair(JourneySource.J5_SECURITY,
             "j5.security-findings", j5Findings("PASSED", List.of()),
             "j5.security-sandbox-receipt", j5Sandbox());
@@ -428,41 +416,6 @@ class ReleaseEvidenceSelectionRegistryTest {
     }
 
     @Test
-    void j4AcceptsOnlyAnExactV2DeploymentPairAndSafeArtifactReferences()
-        throws Exception {
-        Map<String, Object> legacy = j4BrowserArtifacts();
-        legacy.put("schemaVersion", "j4-browser-artifacts-v1");
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.browser-artifacts",
-            legacy, SignalState.UNKNOWN, false);
-
-        for (String unsafe : List.of(
-            "https://example.test/screen.png",
-            "artifact://sanitized/../secret",
-            "artifact://sanitized/user@example.test/file",
-            "artifact://sanitized/https://example.test/file")) {
-            Map<String, Object> browser = j4BrowserArtifacts();
-            firstListMap(browser, "artifacts").put("safeStorageRef", unsafe);
-            assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.browser-artifacts",
-                browser, SignalState.UNKNOWN, false);
-        }
-
-        Map<String, Object> browser = j4BrowserArtifacts();
-        Map<String, Object> foreignFindings = j4Findings("REJECTED", "HIGH");
-        foreignFindings.put("deploymentEvidenceHash", OTHER_HASH);
-        Map<String, com.fasterxml.jackson.databind.JsonNode> pair = pair(
-            "j4.browser-artifacts", browser, "j4.findings", foreignFindings);
-        assertFinalized(JourneySource.J4_EXPLORATORY_UI, "j4.browser-artifacts",
-            browser, pair, SignalState.UNKNOWN, false);
-
-        Map<String, Object> foreignRevision = j4Findings("REJECTED", "HIGH");
-        foreignRevision.put("deploymentRevision", ORIGINAL_REVISION);
-        Map<String, com.fasterxml.jackson.databind.JsonNode> revisionPair = pair(
-            "j4.browser-artifacts", j4BrowserArtifacts(), "j4.findings", foreignRevision);
-        assertFinalized(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            foreignRevision, revisionPair, SignalState.UNKNOWN, false);
-    }
-
-    @Test
     void j6RejectsFutureEventsAndImpossibleDocumentTimeOrder() throws Exception {
         Map<String, Object> futureIssuance = j6Cleanup();
         nested(futureIssuance, "issuedArtifact", "issued", "envelope", "createdAt",
@@ -644,40 +597,6 @@ class ReleaseEvidenceSelectionRegistryTest {
         assertAssessment(JourneySource.J3_DEFECT_RETEST, "j3.retest-receipt",
             retestContradiction, SignalState.UNKNOWN, true);
 
-        Map<String, Object> browserClaim = j4BrowserArtifacts();
-        firstListMap(browserClaim, "artifacts").put("byteSize", -1);
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.browser-artifacts",
-            browserClaim, SignalState.UNKNOWN, false);
-
-        Map<String, Object> findingsShape = j4Findings("REJECTED", "HIGH");
-        findingsShape.put("schemaVersion", "unknown");
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            findingsShape, SignalState.UNKNOWN, false);
-
-        Map<String, Object> findingsBinding = j4Findings("REJECTED", "HIGH");
-        nested(findingsBinding, "review", "claim", "scope", "workspaceId", UUID.randomUUID());
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            findingsBinding, SignalState.UNKNOWN, false);
-
-        Map<String, Object> findingInvalid = j4Findings("REJECTED", "HIGH");
-        firstListMap(object(findingInvalid, "findings"), "findings").put("severity", "UNKNOWN");
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            findingInvalid, SignalState.UNKNOWN, false);
-
-        Map<String, Object> reviewInvalid = j4Findings("REJECTED", "HIGH");
-        firstListMap(object(object(reviewInvalid, "review"), "claim"), "items").put("findingId", id(99));
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            reviewInvalid, SignalState.UNKNOWN, false);
-
-        Map<String, Object> notReproduced = j4Findings("CONFIRMED", "HIGH");
-        firstListMap(object(object(notReproduced, "review"), "claim"), "items")
-            .put("reproducedByHuman", false);
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            notReproduced, SignalState.UNKNOWN, false);
-
-        assertAssessment(JourneySource.J4_EXPLORATORY_UI, "j4.findings",
-            j4Findings("NEEDS_MORE_EVIDENCE", "HIGH"), SignalState.UNKNOWN, false);
-
         Map<String, Object> securityShape = j5Findings("PASSED", List.of());
         securityShape.put("schemaVersion", "unknown");
         assertAssessment(JourneySource.J5_SECURITY, "j5.security-findings",
@@ -788,10 +707,6 @@ class ReleaseEvidenceSelectionRegistryTest {
                 "j3.root-cause", j3RootCause()),
             new ArtifactFixture(JourneySource.J3_DEFECT_RETEST,
                 "j3.retest-receipt", j3Retest()),
-            new ArtifactFixture(JourneySource.J4_EXPLORATORY_UI,
-                "j4.browser-artifacts", j4BrowserArtifacts()),
-            new ArtifactFixture(JourneySource.J4_EXPLORATORY_UI,
-                "j4.findings", j4Findings("REJECTED", "HIGH")),
             new ArtifactFixture(JourneySource.J5_SECURITY,
                 "j5.security-findings", j5Findings("PASSED", List.of())),
             new ArtifactFixture(JourneySource.J5_SECURITY,
@@ -1156,71 +1071,6 @@ class ReleaseEvidenceSelectionRegistryTest {
                         "binding", map(
                             "commitHash", REVISION, "sourceHash", "5".repeat(64)),
                         "outcome", "PASSED", "exitCode", 0))));
-    }
-
-    private Map<String, Object> j4BrowserArtifacts() {
-        return map(
-            "schemaVersion", "j4-browser-artifacts-v2",
-            "deploymentRevision", REVISION,
-            "deploymentEvidenceHash", "4".repeat(64),
-            "runHash", HASH,
-            "traceHash", OTHER_HASH,
-            "artifacts", List.of(map(
-                "artifactId", id(40), "kind", "SCREENSHOT",
-                "safeStorageRef", "artifact://sanitized/screenshot-1",
-                "sourceHash", HASH, "safeContentHash", HASH, "byteSize", 100,
-                "sanitizationStatus", "CLEAN", "scannerReceiptHash", OTHER_HASH,
-                "capturedAt", "2026-07-13T10:00:00Z")));
-    }
-
-    private Map<String, Object> j4Findings(String verdict, String severity) {
-        UUID packageId = id(41);
-        UUID runId = id(42);
-        UUID findingId = id(43);
-        UUID journeyId = id(44);
-        return map(
-            "schemaVersion", "j4-reviewed-findings-v2",
-            "deploymentRevision", REVISION,
-            "deploymentEvidenceHash", "4".repeat(64),
-            "findings", map(
-                "packageId", packageId, "journeyId", journeyId,
-                "runId", runId, "packageHash", HASH,
-                "runHash", HASH, "traceHash", OTHER_HASH, "state", "REVIEW_REQUIRED",
-                "scope", workspaceTaskScope(),
-                "findings", List.of(map(
-                    "findingId", findingId, "severity", severity,
-                    "title", sanitizedText("Finding title"),
-                    "observed", sanitizedText("Observed state"),
-                    "expected", sanitizedText("Expected state"),
-                    "reproductionActionIds", List.of(id(45)),
-                    "evidenceArtifactIds", List.of(id(40)))),
-                "createdAt", "2026-07-13T10:00:00Z",
-                "idempotencyKey", "j4-package-1"),
-            "review", map(
-                "claim", map(
-                    "reviewId", id(46),
-                    "packageId", packageId, "journeyId", journeyId,
-                    "runId", runId, "packageHash", HASH,
-                    "runHash", HASH, "scope", workspaceTaskScope(),
-                    "reviewerSubject", "qa-lead-j4",
-                    "items", List.of(map(
-                        "findingId", findingId, "verdict", verdict,
-                        "reproducedByHuman", "CONFIRMED".equals(verdict),
-                        "note", sanitizedText("Human review note"))),
-                    "reviewedAt", "2026-07-13T10:01:00Z",
-                    "serverReceiptId", "j4-review-1",
-                    "serverReceiptHash", "5".repeat(64)),
-                "verifierId", "j4-human-review-verifier-v1",
-                "verifiedAt", "2026-07-13T10:02:00Z",
-                "reviewHash", "6".repeat(64),
-                "idempotencyKey", "j4-reviewed-1"));
-    }
-
-    private Map<String, Object> sanitizedText(String value) {
-        return map(
-            "value", value,
-            "status", "CLEAN",
-            "scannerReceiptHash", "7".repeat(64));
     }
 
     private Map<String, Object> j5Findings(String status, List<Map<String, Object>> findings) {

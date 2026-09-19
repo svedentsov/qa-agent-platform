@@ -13,7 +13,7 @@ import java.util.Set;
 
 import static com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleaseContracts.*;
 
-/** Сквозной J7 без зависимости от реализаций J1–J6 и механизма готовности к слиянию. */
+/** Сквозной J7 без зависимости от реализаций отдельных источников и механизма готовности к слиянию. */
 public final class ReleaseGateService {
 
     private final List<ReleaseEvidencePort> evidencePorts;
@@ -129,12 +129,12 @@ public final class ReleaseGateService {
         for (ReleaseEvidencePort port : ports) {
             if (port.source() == null || !sources.add(port.source())) {
                 throw new ReleaseGateException(
-                    ReleaseFailureCode.PORT_SET_INVALID, "Каждый источник J1–J6 должен быть задан ровно один раз");
+                    ReleaseFailureCode.PORT_SET_INVALID, "Каждый источник должен быть задан ровно один раз");
             }
         }
         if (!sources.equals(EnumSet.allOf(JourneySource.class))) {
             throw new ReleaseGateException(
-                ReleaseFailureCode.PORT_SET_INVALID, "Нужны все шесть нейтральных источников J1–J6");
+                ReleaseFailureCode.PORT_SET_INVALID, "Нужны все пять поддерживаемых нейтральных источников");
         }
         List<ReleaseEvidencePort> sorted = new ArrayList<>(ports);
         sorted.sort(Comparator.comparing(port -> port.source().name()));

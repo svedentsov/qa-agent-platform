@@ -35,11 +35,6 @@ public class ReleaseGateProductionConfiguration {
     }
 
     @Bean
-    ReleaseEvidencePort j4ReleaseEvidencePort(ReleaseEvidenceSelectionRegistry registry) {
-        return selected(registry, JourneySource.J4_EXPLORATORY_UI);
-    }
-
-    @Bean
     ReleaseEvidencePort j5ReleaseEvidencePort(ReleaseEvidenceSelectionRegistry registry) {
         return selected(registry, JourneySource.J5_SECURITY);
     }

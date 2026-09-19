@@ -134,7 +134,7 @@ class J7OperationalPostgresTest {
             ReleaseGatePolicy.POLICY_VERSION);
         ReleaseGateAssessment assessment = stack.service().assess(command).block();
         assertThat(assessment).isNotNull();
-        assertThat(assessment.snapshot().reads()).hasSize(6);
+        assertThat(assessment.snapshot().reads()).hasSize(5);
         // В J2 явно записано NOT_EVALUATED: остальные настоящие доказательства
         // не имеют права превратить неизвестный результат в разрешение на выпуск.
         assertThat(assessment.decision().outcome()).isEqualTo(ReleaseOutcome.NOT_EVALUATED);
@@ -177,7 +177,7 @@ class J7OperationalPostgresTest {
         assertThat(goSelected).isNotNull();
         assertThat(goSelected.createdNew()).isTrue();
 
-        // GO получается только из двенадцати связанных артефактов J1-J6,
+        // GO получается только из десяти связанных артефактов пяти источников,
         // прочитанных тем же реестром доказательств после перезапуска.
         AssessCommand goCommand = new AssessCommand(
             UUID.randomUUID(), UUID.randomUUID(), goSelected.scope(), goCapture.asOf(),
@@ -327,7 +327,7 @@ class J7OperationalPostgresTest {
             IllegalArgumentException.class,
             () -> fixture.registration(
                 scope, run, captured, incomplete, "candidate-incomplete"));
-        assertThat(error).hasMessageContaining("all six unique J1-J6 runs are required");
+        assertThat(error).hasMessageContaining("exactly five unique supported source runs are required");
     }
 
     private void assertForeignAndDamagedRunsAreRejected(

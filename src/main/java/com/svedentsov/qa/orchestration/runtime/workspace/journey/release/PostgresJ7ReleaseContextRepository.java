@@ -58,7 +58,6 @@ public final class PostgresJ7ReleaseContextRepository implements J7ReleaseContex
                                      WHEN 'J1_REQUIREMENTS_TO_TESTS' THEN 'J1_REQUIREMENTS'
                                      WHEN 'J2_IMPACT_REGRESSION' THEN 'J2_REGRESSION'
                                      WHEN 'J3_FAILURE_TRIAGE' THEN 'J3_DEFECT_RETEST'
-                                     WHEN 'J4_EXPLORATORY_UI' THEN 'J4_EXPLORATORY_UI'
                                      WHEN 'J5_SECURITY_REVIEW' THEN 'J5_SECURITY'
                                      WHEN 'J6_TEST_DATA' THEN 'J6_TEST_DATA'
                                    END AS journey_source
@@ -73,7 +72,7 @@ public final class PostgresJ7ReleaseContextRepository implements J7ReleaseContex
                               AND run.session_id = :sessionId
                               AND run.route_journey IN (
                                   'J1_REQUIREMENTS_TO_TESTS','J2_IMPACT_REGRESSION',
-                                  'J3_FAILURE_TRIAGE','J4_EXPLORATORY_UI',
+                                  'J3_FAILURE_TRIAGE',
                                   'J5_SECURITY_REVIEW','J6_TEST_DATA')
                         ), eligible AS (
                             SELECT candidates.*,

@@ -274,7 +274,6 @@ class ReleaseEvidenceSelectionRegistryBoundaryTest {
                 JourneySource.J1_REQUIREMENTS, "J1_REQUIREMENTS_TO_TESTS",
                 JourneySource.J2_REGRESSION, "J2_IMPACT_REGRESSION",
                 JourneySource.J3_DEFECT_RETEST, "J3_FAILURE_TRIAGE",
-                JourneySource.J4_EXPLORATORY_UI, "J4_EXPLORATORY_UI",
                 JourneySource.J5_SECURITY, "J5_SECURITY_REVIEW",
                 JourneySource.J6_TEST_DATA, "J6_TEST_DATA"
         );

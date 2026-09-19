@@ -54,7 +54,7 @@ class J7ReleaseContextRepositoryUnitTest {
         var created = repository.create(command(data.sourceRuns)).block();
         assertThat(created).isNotNull();
         assertThat(created.captureId()).isEqualTo(CAPTURE_ID);
-        assertThat(created.sourceRuns()).hasSize(6);
+        assertThat(created.sourceRuns()).hasSize(JourneySource.values().length);
         assertThat(created.contextClaims()).extracting(claim -> claim.kind().name())
             .containsExactly("RELEASE_CANDIDATE", "QUALITY_EVIDENCE");
 

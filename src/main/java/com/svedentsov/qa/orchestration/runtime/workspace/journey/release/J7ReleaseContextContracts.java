@@ -138,7 +138,7 @@ public final class J7ReleaseContextContracts {
                     java.util.stream.Collectors.toSet()).size() != JourneySource.values().length
                     || sourceRuns.stream().map(SelectedSourceRun::runId).distinct().count()
                     != JourneySource.values().length) {
-                throw new IllegalArgumentException("J7 capture must expose six unique source runs");
+                throw new IllegalArgumentException("J7 capture must expose five unique source runs");
             }
             sourceReceiptSetHash = hash(sourceReceiptSetHash, "sourceReceiptSetHash");
             requestedBy = text(requestedBy, "requestedBy", 160);
@@ -159,7 +159,6 @@ public final class J7ReleaseContextContracts {
             case J1_REQUIREMENTS -> "J1 — требования и тесты";
             case J2_REGRESSION -> "J2 — влияние изменений и регрессия";
             case J3_DEFECT_RETEST -> "J3 — разбор дефекта и повторная проверка";
-            case J4_EXPLORATORY_UI -> "J4 — исследовательская проверка интерфейса";
             case J5_SECURITY -> "J5 — проверка безопасности";
             case J6_TEST_DATA -> "J6 — безопасные тестовые данные";
         };
@@ -171,7 +170,7 @@ public final class J7ReleaseContextContracts {
         Set<JourneySource> expected = Set.of(JourneySource.values());
         if (!result.keySet().equals(expected) || result.values().stream().anyMatch(Objects::isNull)
                 || new HashSet<>(result.values()).size() != expected.size()) {
-            throw new IllegalArgumentException("exactly six unique J1-J6 source runs are required");
+            throw new IllegalArgumentException("exactly five unique supported source runs are required");
         }
         return Map.copyOf(result);
     }

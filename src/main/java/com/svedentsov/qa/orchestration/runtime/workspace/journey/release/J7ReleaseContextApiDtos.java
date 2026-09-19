@@ -18,8 +18,8 @@ final class J7ReleaseContextApiDtos {
             "releaseId", "releaseVersion", "candidateId", "environment",
             "sourceRuns", "idempotencyKey");
     private static final Set<String> SOURCE_FIELDS = Set.of(
-            "J1_REQUIREMENTS", "J2_REGRESSION", "J3_DEFECT_RETEST",
-            "J4_EXPLORATORY_UI", "J5_SECURITY", "J6_TEST_DATA");
+        "J1_REQUIREMENTS", "J2_REGRESSION", "J3_DEFECT_RETEST",
+            "J5_SECURITY", "J6_TEST_DATA");
 
     private J7ReleaseContextApiDtos() {
     }

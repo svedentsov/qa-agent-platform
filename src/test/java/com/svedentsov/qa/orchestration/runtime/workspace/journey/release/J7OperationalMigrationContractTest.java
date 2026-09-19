@@ -20,7 +20,6 @@ class J7OperationalMigrationContractTest {
         assertTrue(sql.contains("J1_REQUIREMENTS_TO_TESTS"));
         assertTrue(sql.contains("J2_IMPACT_REGRESSION"));
         assertTrue(sql.contains("J3_FAILURE_TRIAGE"));
-        assertTrue(sql.contains("J4_EXPLORATORY_UI"));
         assertTrue(sql.contains("J5_SECURITY_REVIEW"));
         assertTrue(sql.contains("J6_TEST_DATA"));
         assertTrue(sql.contains("terminal.run_status = 'SUCCEEDED'"));

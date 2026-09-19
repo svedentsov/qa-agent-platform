@@ -47,9 +47,7 @@ class ReleaseGateServiceTest {
         List<ReleaseEvidencePort> ports = new ArrayList<>(ReleaseTestFixtures.completePorts());
         for (int index = 0; index < ports.size(); index++) {
             ReleaseEvidencePort port = ports.get(index);
-            if (port.source() == JourneySource.J4_EXPLORATORY_UI) {
-                ports.set(index, brokenPort(JourneySource.J4_EXPLORATORY_UI, true));
-            } else if (port.source() == JourneySource.J5_SECURITY) {
+            if (port.source() == JourneySource.J5_SECURITY) {
                 ports.set(index, brokenPort(JourneySource.J5_SECURITY, false));
             }
         }
