@@ -151,7 +151,7 @@ class RagApplicationServiceTest {
 
         StepVerifier.create(service.processAcceptedTurnAsync(
                         acceptedTurn,
-                        request.toAssistantTurnRequest(),
+                        request.toAssistantTurnRequest(UUID.randomUUID()),
                         taskId
                 ))
                 .assertNext(response -> assertThat(response.answer()).isEqualTo(answer.answer()))
@@ -240,7 +240,7 @@ class RagApplicationServiceTest {
 
         StepVerifier.create(service.processAcceptedTurnAsync(
                         acceptedTurn,
-                        originalRequest.toAssistantTurnRequest(),
+                        originalRequest.toAssistantTurnRequest(UUID.randomUUID()),
                         taskId
                 ))
                 .assertNext(response -> assertThat(response.answer()).isEqualTo(inventoryAnswer.answer()))
@@ -298,7 +298,7 @@ class RagApplicationServiceTest {
         });
         when(semanticCacheService.cacheResponse(eq(request.query()), anyString(), eq(fastAnswer))).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.processRagRequestAsync(request.toAssistantTurnRequest(), taskId)
+        StepVerifier.create(service.processRagRequestAsync(request.toAssistantTurnRequest(UUID.randomUUID()), taskId)
                         .contextWrite(context -> context.put(
                                 RequestIdentity.CONTEXT_KEY,
                                 new RequestIdentity("igor", "igor", List.of(), List.of())
@@ -318,7 +318,7 @@ class RagApplicationServiceTest {
 
         verify(semanticCacheService, never()).findExactCachedAnswer(anyString(), anyString());
         verify(semanticCacheService, never()).findCachedAnswer(anyString(), anyString());
-        verify(ragPipelineOrchestrator, never()).queryAsync(anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
+        verify(ragPipelineOrchestrator, never()).queryAsync(any(), anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
         SaveTurnCommand saved = captureSavedConversation(
                 acceptedTurn,
                 taskId,
@@ -432,7 +432,7 @@ class RagApplicationServiceTest {
             return Mono.just(TurnWriteResult.from(command, UUID.randomUUID(), List.of(authoritative)));
         });
         RagApplicationService service = newService(new RagFastRouteMetrics(new SimpleMeterRegistry()));
-        StepVerifier.create(service.processRagRequestAsync(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.processRagRequestAsync(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .assertNext(response -> assertThat(response.answer()).isEqualTo("2005"))
                 .verifyComplete();
 
@@ -482,6 +482,7 @@ class RagApplicationServiceTest {
         when(fastRagAnswerService.answer(eq(request))).thenReturn(Mono.empty());
         when(semanticCacheService.findCachedAnswer(eq("question"), anyString())).thenReturn(Mono.empty());
         when(ragPipelineOrchestrator.queryStream(
+                any(),
                 eq("question"),
                 anyList(),
                 eq(4),
@@ -513,7 +514,7 @@ class RagApplicationServiceTest {
             });
         });
 
-        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(), taskId)
+        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(UUID.randomUUID()), taskId)
                         .contextWrite(context -> context.put(
                                 RequestIdentity.CONTEXT_KEY,
                                 new RequestIdentity("igor", "igor", List.of(), List.of())
@@ -581,6 +582,7 @@ class RagApplicationServiceTest {
         when(semanticCacheService.findCachedAnswer(eq(request.query()), anyString()))
                 .thenReturn(Mono.empty());
         when(ragPipelineOrchestrator.queryStream(
+                any(),
                 eq(request.query()),
                 anyList(),
                 eq(4),
@@ -600,7 +602,7 @@ class RagApplicationServiceTest {
             });
         });
 
-        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .then(() -> {
                     try {
                         assertTrue(saveSubscribed.await(2, TimeUnit.SECONDS));
@@ -670,7 +672,7 @@ class RagApplicationServiceTest {
             });
         });
 
-        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.streamTurn(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .then(() -> {
                     try {
                         assertTrue(saveSubscribed.await(2, TimeUnit.SECONDS));
@@ -740,6 +742,7 @@ class RagApplicationServiceTest {
         when(fastRagAnswerService.answer(eq(request))).thenReturn(Mono.empty());
         when(semanticCacheService.findCachedAnswer(eq("question"), anyString())).thenReturn(Mono.empty());
         when(ragPipelineOrchestrator.queryStream(
+                any(),
                 eq("question"),
                 anyList(),
                 eq(4),
@@ -760,7 +763,7 @@ class RagApplicationServiceTest {
                     .thenReturn(TurnWriteResult.from(command, UUID.randomUUID()));
         });
 
-        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .expectNextMatches(part -> part instanceof StreamingResponsePart.Content content
                         && content.text().equals("Partial RAG"))
                 .thenCancel()
@@ -816,7 +819,7 @@ class RagApplicationServiceTest {
         when(semanticCacheService.findExactCachedAnswer(eq(request.query()), anyString())).thenReturn(Mono.just(cachedAnswer));
         stubSuccessfulWrite();
 
-        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .expectNextMatches(part -> part instanceof StreamingResponsePart.Content content
                         && content.text().equals("Cached answer."))
                 .expectNextMatches(part -> part instanceof StreamingResponsePart.Sources sources
@@ -831,7 +834,7 @@ class RagApplicationServiceTest {
                 .verifyComplete();
 
         verify(semanticCacheService, never()).findCachedAnswer(anyString(), anyString());
-        verify(ragPipelineOrchestrator, never()).queryStream(anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
+        verify(ragPipelineOrchestrator, never()).queryStream(any(), anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
         SaveTurnCommand saved = captureSavedConversation(
                 acceptedTurn,
                 taskId,
@@ -886,7 +889,7 @@ class RagApplicationServiceTest {
         when(fastRagAnswerService.answer(eq(request))).thenReturn(Mono.just(fastAnswer));
         stubSuccessfulWrite();
 
-        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(), taskId))
+        StepVerifier.create(service.processRagRequestStream(request.toAssistantTurnRequest(UUID.randomUUID()), taskId))
                 .expectNextMatches(part -> part instanceof StreamingResponsePart.Content content
                         && content.text().equals("Gold plan: SLA 1 hour."))
                 .expectNextMatches(part -> part instanceof StreamingResponsePart.Sources sources
@@ -900,7 +903,7 @@ class RagApplicationServiceTest {
 
         verify(semanticCacheService, never()).findCachedAnswer(anyString(), anyString());
         verify(semanticCacheService, never()).findExactCachedAnswer(anyString(), anyString());
-        verify(ragPipelineOrchestrator, never()).queryStream(anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
+        verify(ragPipelineOrchestrator, never()).queryStream(any(), anyString(), anyList(), anyInt(), anyDouble(), any(), any(), anyList(), anyList(), any());
         org.assertj.core.api.Assertions.assertThat(meterRegistry.find("rag.fast.route")
                         .tag("route", RagFastRouteMetrics.ROUTE_FAST_EXTRACTIVE)
                         .tag("source_scope", "explicit_ids")

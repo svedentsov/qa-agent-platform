@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QaIntentCatalogTest {
 
     @Test
-    void exposesSevenUnderstandableQaTasksWithoutInternalAgentNames() {
+    void exposesSixUnderstandableQaTasksWithoutInternalAgentNames() {
         var options = new QaIntentCatalog().options();
         String visibleText = options.toString().toLowerCase();
 
-        assertEquals(7, options.size());
+        assertEquals(6, options.size());
         assertEquals(
-            Set.of("J1", "J2", "J3", "J4", "J5", "J6", "J7"),
+            Set.of("J1", "J2", "J3", "J5", "J6", "J7"),
             Set.copyOf(options.stream().map(item -> item.journeyCode()).toList())
         );
         assertTrue(visibleText.contains("требован"));

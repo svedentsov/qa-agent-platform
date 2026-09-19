@@ -10,7 +10,7 @@ import java.util.Optional;
 import static com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType.*;
 
 /**
- * Закрытый перечень возможностей, допустимых в определениях J1-J7.
+ * Закрытый перечень возможностей, допустимых в определениях поддерживаемых маршрутов.
  */
 public final class WorkspaceRouteCapabilities {
 
@@ -30,11 +30,6 @@ public final class WorkspaceRouteCapabilities {
     public static final RequiredCapability ROOT_CAUSE = capability("qa.failure.root-cause", SYSTEM_AGENT);
     public static final RequiredCapability DEFECT_CREATE = capability("qa.defect.create", PIPELINE, true, true);
     public static final RequiredCapability RETEST_RUN = capability("qa.retest.run", PIPELINE, true, true);
-
-    public static final RequiredCapability EXPLORATORY_CHARTER = capability("qa.ui.charter", SYSTEM_AGENT);
-    public static final RequiredCapability BROWSER_SESSION = capability("qa.ui.browser-session", TOOL_AGENT, true, false);
-    public static final RequiredCapability UI_AUDIT = capability("qa.ui.audit", SYSTEM_AGENT);
-    public static final RequiredCapability FINDING_REVIEW = capability("qa.ui.finding-review", SYSTEM_AGENT);
 
     public static final RequiredCapability OPENAPI_READ = capability("qa.security.openapi-read", TOOL_AGENT);
     public static final RequiredCapability RBAC_EXTRACT = capability("qa.security.rbac-extract", SYSTEM_AGENT);
@@ -62,7 +57,6 @@ public final class WorkspaceRouteCapabilities {
         REQUIREMENT_ANALYSIS, RISK_MODEL, TEST_DRAFT, TEST_REVIEW, TMS_PUBLISH,
         DIFF_READ, IMPACT_ANALYSIS, REGRESSION_PLAN, CI_RUN,
         RUN_RESULTS, FAILURE_CLUSTER, ROOT_CAUSE, DEFECT_CREATE, RETEST_RUN,
-        EXPLORATORY_CHARTER, BROWSER_SESSION, UI_AUDIT, FINDING_REVIEW,
         OPENAPI_READ, RBAC_EXTRACT, SECURITY_TESTS, SECURITY_SANDBOX,
         TEST_DATA_PLAN, SYNTHETIC_GENERATE, MASKED_SUBSET, DATA_VALIDATE, DATA_BIND, DATA_CLEANUP,
         TEST_DATA_PROVISION, TEST_DATA_ISSUE, TEST_DATA_ASSESS,

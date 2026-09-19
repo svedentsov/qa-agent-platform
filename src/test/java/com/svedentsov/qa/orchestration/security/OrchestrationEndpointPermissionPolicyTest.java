@@ -73,9 +73,6 @@ class OrchestrationEndpointPermissionPolicyTest {
         assertPermission(HttpMethod.POST, "/api/v1/agent-skill-curator/proposals/p-1/request-changes", "ORCHESTRATION_APPROVE");
         assertPermission(HttpMethod.POST, "/api/v1/orchestrator/agent-runtime/post-run-reviews/r-1/review", "ORCHESTRATION_APPROVE");
         assertPermission(HttpMethod.POST,
-                "/api/v1/orchestrator/j4/finding-reviews/workspace-scopes/w-1/pauses/p-1/findings/f-1/decisions/d-1",
-                "ORCHESTRATION_APPROVE");
-        assertPermission(HttpMethod.POST,
                 "/api/v1/orchestrator/j5/dangerous-approvals/p-1/approvals/a-1/approve",
                 "ORCHESTRATION_APPROVE");
         assertPermission(HttpMethod.POST,
@@ -131,9 +128,6 @@ class OrchestrationEndpointPermissionPolicyTest {
                 "ORCHESTRATION_EXECUTE");
         assertPermission(HttpMethod.POST,
                 "/api/v1/orchestrator/j3/run-contexts/workspace-scopes/w-1/captures",
-                "ORCHESTRATION_EXECUTE");
-        assertPermission(HttpMethod.POST,
-                "/api/v1/orchestrator/j4/exploration-contexts/workspace-scopes/w-1/captures",
                 "ORCHESTRATION_EXECUTE");
         assertPermission(HttpMethod.POST,
                 "/api/v1/orchestrator/j5/security-contexts/workspace-scopes/w-1/captures",

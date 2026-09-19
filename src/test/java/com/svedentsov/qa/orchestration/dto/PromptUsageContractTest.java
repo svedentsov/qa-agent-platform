@@ -210,7 +210,7 @@ class PromptUsageContractTest {
         assertEquals(List.of(fileId), ragRequest.fileIds());
         assertEquals(List.of(knowledgePageId), ragRequest.knowledgePageIds());
         assertEquals(List.of(usage), ragRequest.promptUsages());
-        assertEquals(ragClientTurnId, ragRequest.toAssistantTurnRequest().clientTurnId());
+        assertEquals(ragClientTurnId, ragRequest.toAssistantTurnRequest(UUID.randomUUID()).clientTurnId());
         assertThrows(UnsupportedOperationException.class, () -> ragRequest.fileIds().add(UUID.randomUUID()));
         assertThrows(UnsupportedOperationException.class, () -> ragRequest.knowledgePageIds().add(UUID.randomUUID()));
         assertThrows(UnsupportedOperationException.class,

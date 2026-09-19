@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Neutral contracts between durable workspace execution and typed J1-J7 adapters. */
+/** Neutral contracts between durable workspace execution and typed journey adapters. */
 public final class WorkspaceJourneyCapabilityContracts {
 
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,159}");
@@ -27,7 +27,7 @@ public final class WorkspaceJourneyCapabilityContracts {
     private WorkspaceJourneyCapabilityContracts() {
     }
 
-    /** Explicit adapter for one frozen J1-J7 capability binding. */
+    /** Explicit adapter for one frozen capability binding. */
     public interface Executor {
 
         Binding binding();

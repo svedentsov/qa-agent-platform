@@ -6,6 +6,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,7 +45,8 @@ final class AgentRuntimeCapabilityMiddlewareChain {
         return chain.execute()
                 .switchIfEmpty(Mono.error(new IllegalStateException("Capability middleware chain returned no observation")))
                 .map(traceProjection)
-                .map(artifactPolicy)
+                .flatMap(observation -> Mono.fromCallable(() -> artifactPolicy.apply(observation))
+                        .subscribeOn(Schedulers.boundedElastic()))
                 .map(completionPolicy);
     }
 }

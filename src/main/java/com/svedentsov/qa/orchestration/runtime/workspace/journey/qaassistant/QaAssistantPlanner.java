@@ -87,7 +87,6 @@ public final class QaAssistantPlanner {
             case REQUIREMENT_SNAPSHOT -> "Какую проверенную версию требований использовать?";
             case CHANGE_SET -> "Какой точный набор изменений нужно проверить?";
             case TEST_RUN_RECEIPT -> "Где находится официальная квитанция тестового прогона?";
-            case EXPLORATION_CHARTER -> "Каковы цель, границы и условия остановки исследования?";
             case OPENAPI_SNAPSHOT -> "Какую проверенную версию OpenAPI использовать?";
             case CODE_SNAPSHOT -> "Какой проверенный коммит кода соответствует спецификации?";
             case ACCESS_POLICY -> "Какие подтверждённые роли и правила доступа действуют?";

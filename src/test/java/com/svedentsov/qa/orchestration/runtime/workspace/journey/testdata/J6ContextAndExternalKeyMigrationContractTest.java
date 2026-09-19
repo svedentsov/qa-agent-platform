@@ -48,4 +48,27 @@ class J6ContextAndExternalKeyMigrationContractTest {
                 .doesNotContain("gen_random_bytes")
                 .doesNotContain("pgp_sym_decrypt");
     }
+
+    @Test
+    void v891CanonicalizesTheActiveJ6FunctionToPlaintextDatabaseStorage() throws Exception {
+        String sql = Files.readString(Path.of(
+                "src/main/resources/db/migration/V891__Canonicalize_j6_test_data_storage_class.sql"))
+                .toLowerCase(Locale.ROOT);
+
+        assertThat(sql)
+                .contains("pg_get_functiondef")
+                .contains("create_agent_j6_test_data_context_capture")
+                .contains("encrypted_test")
+                .contains("database_test")
+                .contains("agent_task_workspace_execution_artifacts")
+                .contains("agent_task_workspace_step_receipts")
+                .contains("agent_task_workspace_step_events")
+                .contains("agent_j6_verified_test_data_specs")
+                .contains("agent_j6_local_operation_reservations")
+                .contains("agent_j6_local_datasets")
+                .contains("agent_test_data_lifecycle_documents")
+                .doesNotContain("decrypt(")
+                .doesNotContain("pgp_sym_")
+                .doesNotContain("cipher");
+    }
 }

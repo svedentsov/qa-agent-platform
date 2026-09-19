@@ -12,6 +12,7 @@ import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
 import com.svedentsov.qa.orchestration.stream.AssistantEventStreamService;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamCursor;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamFaultInjector;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -52,13 +53,15 @@ public class UniversalController {
     private final AssistantEventStreamService assistantEventStreamService;
     private final SecurityContextAccessor securityContextAccessor;
     private final AssistantStreamFaultInjector assistantStreamFaultInjector;
+    private final ProjectAccessPolicy projectAccessPolicy;
 
     @PostMapping("/ask")
     @Operation(summary = "Универсальный асинхронный запрос (Запрос-Ответ)")
     @ApiResponse(responseCode = "202", description = "Задача принята")
     public Mono<ResponseEntity<TaskSubmissionResponse>> ask(@Valid @RequestBody UniversalRequest request) {
         AssistantTurnRequest turn = UniversalAssistantContractMapper.toAssistantTurnRequest(request);
-        return Mono.from(JdkFlowAdapter.flowPublisherToFlux(assistantTurnPort.submit(turn)))
+        return authorizeRagProject(request)
+                .then(Mono.from(JdkFlowAdapter.flowPublisherToFlux(assistantTurnPort.submit(turn))))
                 .map(response -> new ResponseEntity<>(
                         new TaskSubmissionResponse(response.taskId()), HttpStatus.ACCEPTED));
     }
@@ -79,10 +82,11 @@ public class UniversalController {
                     "Unsupported assistant event stream version"
             ));
         }
-        return Mono.just(ResponseEntity
-                 .ok()
-                .contentType(MediaType.TEXT_EVENT_STREAM)
-                .body(askStreamEvents(request)));
+        return authorizeRagProject(request)
+                .thenReturn(ResponseEntity
+                        .ok()
+                        .contentType(MediaType.TEXT_EVENT_STREAM)
+                        .body(askStreamEvents(request)));
     }
 
     @PostMapping(value = "/ask-stream-v2", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -91,7 +95,8 @@ public class UniversalController {
             @Valid @RequestBody UniversalRequest request,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId
     ) {
-        Mono<AssistantStreamCursor> cursor = securityContextAccessor.getCurrentTrustedIdentity()
+        Mono<AssistantStreamCursor> cursor = authorizeRagProject(request)
+                .then(securityContextAccessor.getCurrentTrustedIdentity())
                 .switchIfEmpty(Mono.error(new org.springframework.web.server.ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Trusted identity is required"
                 )))
@@ -151,6 +156,21 @@ public class UniversalController {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private Mono<Void> authorizeRagProject(UniversalRequest request) {
+        if (request == null || !isRagRequest(request)) {
+            return Mono.empty();
+        }
+        return projectAccessPolicy.requireProjectAccess(
+                        request.ragProjectId(), "UNIVERSAL_RAG_QUERY")
+                .then();
+    }
+
+    private boolean isRagRequest(UniversalRequest request) {
+        return request.ragOptions() != null
+                || (request.fileIds() != null && !request.fileIds().isEmpty())
+                || (request.knowledgePageIds() != null && !request.knowledgePageIds().isEmpty());
     }
 
 }

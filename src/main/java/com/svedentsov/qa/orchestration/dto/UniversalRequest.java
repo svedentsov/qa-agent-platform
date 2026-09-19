@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.codegeneration.api.dto.CodeGenerationRequest;
 import com.svedentsov.qa.agent.openapi.api.dto.OpenApiSourceRequest;
@@ -146,9 +147,16 @@ public record UniversalRequest(
      */
     @Schema(description = "Параметры для поиска по базе знаний")
     public record RagOptions(
+        @NotNull(message = "Для RAG-запроса проект обязателен") UUID projectId,
         @Min(value = 1) @Max(value = 10) Integer topK,
         @DecimalMin("0.1") @DecimalMax("1.0") Double similarityThreshold
     ) {
+    }
+
+    /** Проект RAG, полученный из вложенных параметров и сохранённый в нейтральном контракте. */
+    @JsonIgnore
+    public UUID ragProjectId() {
+        return ragOptions == null ? null : ragOptions.projectId();
     }
 
     public RagQueryRequest toRagQueryRequest() {

@@ -215,7 +215,7 @@ final class J7EvidenceExecutor extends AbstractJ7Executor {
                 evidence.sourceRunIds()));
         }).map(selection -> result(
             command,
-            "Точный кандидат выпуска и шесть завершённых запусков J1–J6 закреплены неизменяемо.",
+            "Точный кандидат выпуска и пять завершённых поддерживаемых запусков закреплены неизменяемо.",
             support.artifacts(
                 "j7.release-scope", new J7SelectionArtifact(
                     "j7-release-selection-artifact-v1", selection))));

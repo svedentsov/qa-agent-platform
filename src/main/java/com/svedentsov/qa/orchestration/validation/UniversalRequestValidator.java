@@ -22,6 +22,16 @@ public class UniversalRequestValidator implements ConstraintValidator<ValidReque
         boolean hasFiles = !CollectionUtils.isEmpty(request.fileIds());
         boolean hasKnowledgePages = !CollectionUtils.isEmpty(request.knowledgePageIds());
 
+        boolean hasRagShape = request.ragOptions() != null || hasFiles || hasKnowledgePages;
+        if (hasRagShape && request.ragProjectId() == null) {
+            context.disableDefaultConstraintViolation();
+            context.buildConstraintViolationWithTemplate(
+                            "Для RAG-запроса нужен доступный projectId")
+                    .addPropertyNode("ragOptions")
+                    .addConstraintViolation();
+            return false;
+        }
+
         return hasQuery || hasContext || hasFiles || hasKnowledgePages;
     }
 }

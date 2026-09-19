@@ -42,11 +42,6 @@ final class WorkspaceJourneyCapabilityDependencyCatalog {
         result.put("qa.defect.create", "J3_TRUSTED_DEFECT_GATEWAY_MISSING");
         result.put("qa.retest.run", "J3_OFFICIAL_RETEST_GATEWAY_MISSING");
 
-        result.put("qa.ui.charter", "J4_WORKSPACE_CHARTER_ADAPTER_MISSING");
-        result.put("qa.ui.browser-session", "J4_ISOLATED_BROWSER_GATEWAY_MISSING");
-        result.put("qa.ui.audit", "J4_BROWSER_RECEIPT_VERIFIER_MISSING");
-        result.put("qa.ui.finding-review", "J4_HUMAN_REVIEW_VERIFIER_MISSING");
-
         result.put("qa.security.openapi-read", "J5_TRUSTED_SECURITY_SOURCE_GATEWAY_MISSING");
         result.put("qa.security.rbac-extract", "J5_ACCESS_RULE_MODEL_ADAPTER_MISSING");
         result.put("qa.security.tests-generate", "J5_SECURITY_TEST_CODE_ADAPTER_MISSING");

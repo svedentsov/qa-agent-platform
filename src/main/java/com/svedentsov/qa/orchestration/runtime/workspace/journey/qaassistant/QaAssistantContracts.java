@@ -25,7 +25,6 @@ public final class QaAssistantContracts {
         J1_REQUIREMENTS_TO_TESTS,
         J2_CHANGE_TO_REGRESSION,
         J3_FAILURE_TO_DEFECT,
-        J4_EXPLORATORY_UI,
         J5_API_ACCESS_SECURITY,
         J6_SAFE_TEST_DATA,
         J7_RELEASE_READINESS
@@ -62,7 +61,6 @@ public final class QaAssistantContracts {
         REQUIREMENT_SNAPSHOT,
         CHANGE_SET,
         TEST_RUN_RECEIPT,
-        EXPLORATION_CHARTER,
         OPENAPI_SNAPSHOT,
         CODE_SNAPSHOT,
         ACCESS_POLICY,

@@ -384,7 +384,7 @@ class AgentRuntimeRagServiceTest {
                 null,
                 null,
                 null,
-                new UniversalRequest.RagOptions(3, 0.7),
+                new UniversalRequest.RagOptions(null, 3, 0.7),
                 null,
                 List.of(UUID.randomUUID()),
                 List.of(UUID.randomUUID()),

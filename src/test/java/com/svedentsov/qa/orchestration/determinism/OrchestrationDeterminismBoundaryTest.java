@@ -1,25 +1,16 @@
 package com.svedentsov.qa.orchestration.determinism;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeArtifactStore;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class OrchestrationDeterminismBoundaryTest {
-
-    @TempDir
-    Path tempDir;
 
     @Test
     void criticalStateWritersDoNotReadWallClockOrRandomUuidDirectly() throws Exception {
@@ -80,23 +71,13 @@ class OrchestrationDeterminismBoundaryTest {
     }
 
     @Test
-    void artifactReplayIsReproducibleWithFixedTimeAndNamespacedIds() {
-        Instant now = Instant.parse("2026-07-11T06:00:00Z");
-        OrchestrationIdSource ids = namespace -> UUID.nameUUIDFromBytes(namespace.getBytes(StandardCharsets.UTF_8));
-        AgentRuntimeArtifactStore first = new AgentRuntimeArtifactStore(
-                tempDir.resolve("first"), Duration.ofDays(30), new ObjectMapper().findAndRegisterModules(), () -> now, ids
-        );
-        AgentRuntimeArtifactStore second = new AgentRuntimeArtifactStore(
-                tempDir.resolve("second"), Duration.ofDays(30), new ObjectMapper().findAndRegisterModules(), () -> now, ids
-        );
+    void artifactStoreUsesInjectedDatabaseAndDeterministicBoundaries() throws Exception {
+        String source = Files.readString(Path.of(
+                "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeArtifactStore.java"));
 
-        var left = first.store("report", "same payload", "preview", Map.of("provenance", "REAL"));
-        var right = second.store("report", "same payload", "preview", Map.of("provenance", "REAL"));
-
-        assertThat(right.artifactId()).isEqualTo(left.artifactId());
-        assertThat(right.contentHash()).isEqualTo(left.contentHash());
-        assertThat(right.createdAt()).isEqualTo(now);
-        assertThat(right.expiresAt()).isEqualTo(left.expiresAt());
+        assertThat(source)
+                .contains("DatabaseClient", "OrchestrationTimeSource", "OrchestrationIdSource", "idSource.next")
+                .doesNotContain("java.nio.file", "Files.", "Path.", "UUID.randomUUID()");
     }
 
     @Test

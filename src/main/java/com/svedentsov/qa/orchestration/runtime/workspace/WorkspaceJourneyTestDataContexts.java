@@ -159,7 +159,7 @@ public final class WorkspaceJourneyTestDataContexts {
         }
     }
 
-    /** Common allowed-environment receipt used by J4-J6; no secret endpoint is carried here. */
+    /** Common allowed-environment receipt used by J5-J6; no secret endpoint is carried here. */
     public record AllowedEnvironmentContext(
             String schemaVersion,
             String environmentId,

@@ -81,6 +81,12 @@ class J6TestDataContextPostgresTest {
             assertThat(countWhere(connection, "agent_task_workspace_execution_artifacts",
                     "run_id = '" + command.runId() + "'"))
                     .isEqualTo(3);
+            assertThat(countWhere(connection, "agent_task_workspace_execution_artifacts",
+                    "run_id = '" + command.runId() + "' AND payload_json::text LIKE '%ENCRYPTED_TEST%'"))
+                    .isZero();
+            assertThat(countWhere(connection, "agent_task_workspace_execution_artifacts",
+                    "run_id = '" + command.runId() + "' AND payload_json::text LIKE '%DATABASE_TEST%'"))
+                    .isEqualTo(2);
             assertThat(countWhere(connection, "agent_task_workspace_step_receipts",
                     "run_id = '" + command.runId() + "' AND receipt_digest <> "
                             + "encode(digest(convert_to(receipt_json, 'UTF8'), 'sha256'), 'hex')"))
@@ -143,10 +149,12 @@ class J6TestDataContextPostgresTest {
                 + "ADD COLUMN IF NOT EXISTS excluded_from_execution_metrics BOOLEAN "
                 + "NOT NULL DEFAULT FALSE");
         apply(connection, "V362__Create_workspace_verification_state_machines.sql");
+        apply(connection, "V369__Create_test_data_journey.sql");
         apply(connection, "V387__Create_durable_change_set_context_capture.sql");
         apply(connection, "V395__Operationalize_local_j6_test_data_lifecycle.sql");
         apply(connection, "V399__Create_j6_test_data_context_capture.sql");
         apply(connection, "V403__Externalize_j6_encryption_key.sql");
+        apply(connection, "V891__Canonicalize_j6_test_data_storage_class.sql");
     }
 
     private void seedWorkspace(

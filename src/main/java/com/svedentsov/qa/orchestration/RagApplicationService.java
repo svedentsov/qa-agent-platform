@@ -37,6 +37,7 @@ import com.svedentsov.qa.rag.fast.FastRagFileInventoryIntent;
 import com.svedentsov.qa.rag.fast.RagRouteDecisionService;
 import com.svedentsov.qa.rag.observability.RagFastRouteMetrics;
 import com.svedentsov.qa.rag.pipeline.steps.RagPipelineOrchestrator;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -264,6 +265,7 @@ public class RagApplicationService implements AssistantIntentHandler {
                 );
                 List<Message> messages = historyWithCurrentQuery(prepared);
                 return ragPipelineOrchestrator.queryAsync(
+                        prepared.projectId(),
                         request.query(),
                         messages,
                         request.topK(),
@@ -488,6 +490,7 @@ public class RagApplicationService implements AssistantIntentHandler {
         long startTime = System.currentTimeMillis();
 
         return ragPipelineOrchestrator.queryStream(
+                prepared.projectId(),
                 request.query(),
                 historyWithCurrentQuery(prepared),
                 request.topK(),
@@ -697,6 +700,10 @@ public class RagApplicationService implements AssistantIntentHandler {
 
     private Mono<PreparedRagTurn> prepare(AssistantTurnRequest request) {
         Objects.requireNonNull(request, "request");
+        UUID projectId = projectId(request);
+        if (projectId == null) {
+            return Mono.error(new ProcessingException("RAG_PROJECT_ID_REQUIRED"));
+        }
         return conversationSessionService.findOrCreateSession(request.sessionId())
             .flatMap(session -> {
                 AssistantTurnRequest sessionRequest = withSessionId(request, session.getSessionId());
@@ -707,6 +714,7 @@ public class RagApplicationService implements AssistantIntentHandler {
                             AssistantTurnRequest effectiveRequest = acceptedTurn.effectiveRequest(sessionRequest);
                             return new PreparedRagTurn(
                                 ragRequest(effectiveRequest),
+                                projectId,
                                 acceptedTurn,
                                 history
                             );
@@ -720,6 +728,10 @@ public class RagApplicationService implements AssistantIntentHandler {
     ) {
         AcceptedUserTurn accepted = Objects.requireNonNull(acceptedTurn, "acceptedTurn");
         AssistantTurnRequest original = Objects.requireNonNull(request, "request");
+        UUID projectId = projectId(original);
+        if (projectId == null) {
+            return Mono.error(new ProcessingException("RAG_PROJECT_ID_REQUIRED"));
+        }
         if (!Objects.equals(accepted.sessionId(), original.sessionId())) {
             return Mono.error(new IllegalArgumentException(
                 "Accepted turn and RAG request must belong to the same session"
@@ -730,6 +742,7 @@ public class RagApplicationService implements AssistantIntentHandler {
             .map(history -> history == null ? List.<Message>of() : priorHistory(history, accepted))
             .map(history -> new PreparedRagTurn(
                 ragRequest(effective),
+                projectId,
                 accepted,
                 history
             ));
@@ -792,6 +805,12 @@ public class RagApplicationService implements AssistantIntentHandler {
             effectiveRagQuery(request), request.sessionId(), request.parentMessageId(), topK, threshold,
             request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
             request.modelName(), request.clientTurnId());
+    }
+
+    private UUID projectId(AssistantTurnRequest request) {
+        return request == null || request.ragOptions() == null
+            ? null
+            : request.ragOptions().projectId();
     }
 
     private String effectiveRagQuery(AssistantTurnRequest request) {
@@ -975,11 +994,13 @@ public class RagApplicationService implements AssistantIntentHandler {
 
     private record PreparedRagTurn(
         RagQueryRequest request,
+        UUID projectId,
         AcceptedUserTurn acceptedTurn,
         List<Message> history
     ) {
         private PreparedRagTurn {
             Objects.requireNonNull(request, "request");
+            Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(acceptedTurn, "acceptedTurn");
             history = List.copyOf(history == null ? List.of() : history);
         }

@@ -13,7 +13,6 @@ class WorkspaceRouteContractGoldenTest {
         WorkspaceJourney.J1_REQUIREMENTS_TO_TESTS, "ddef7396ccd6b5a6cee036796ca9a38060524c0bbd5dd71e4c78cb77804e5fab",
         WorkspaceJourney.J2_IMPACT_REGRESSION, "fd550a1600d28f36084985f76fdf59ef1393aebc62f42041b029e2406825a5f2",
         WorkspaceJourney.J3_FAILURE_TRIAGE, "7c2ae382bb37cbbe6726ca3ceb759871ea543daa55a07aba7a193125d24bd8ee",
-        WorkspaceJourney.J4_EXPLORATORY_UI, "f939af9862f49f5c2fc81b8f8c9e74ae4385ba8af3b69ac0bc10cbed97b87005",
         WorkspaceJourney.J5_SECURITY_REVIEW, "1b0794ed52155397c3bd07e2117ee63a837700da5717c24b3e9457ba78d57376",
         WorkspaceJourney.J6_TEST_DATA, "85634d84eb48f13c2e447817364601d83f4714d2c4485c5c01f02af5298fa5de",
         WorkspaceJourney.J7_RELEASE_GATE, "0965bd6e358175c2c60f260d92b0986dfb8d45f1d42f6e37afa2637e9fe5ec51"
@@ -25,7 +24,7 @@ class WorkspaceRouteContractGoldenTest {
 
     @Test
     void definitionsMatchReviewedGoldenHashes() {
-        assertThat(catalog.definitions()).hasSize(7);
+        assertThat(catalog.definitions()).hasSize(6);
         for (WorkspaceJourney journey : WorkspaceJourney.values()) {
             RouteDefinition definition = catalog.required(journey);
             assertThat(definition.schemaVersion()).isEqualTo(1);

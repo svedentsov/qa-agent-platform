@@ -42,7 +42,7 @@ class AgentRuntimeRagRequestArgumentsTest {
                 parentMessageId,
                 null,
                 List.of(),
-                new UniversalRequest.RagOptions(3, 0.7),
+                new UniversalRequest.RagOptions(null, 3, 0.7),
                 null,
                 List.of(fileId),
                 List.of(knowledgePageId),

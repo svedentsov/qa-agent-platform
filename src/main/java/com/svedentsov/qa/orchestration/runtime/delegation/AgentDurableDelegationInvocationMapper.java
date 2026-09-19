@@ -171,6 +171,8 @@ public class AgentDurableDelegationInvocationMapper {
                         ? null : parentRequest.ragOptions().topK(),
                 parentRequest == null || parentRequest.ragOptions() == null
                         ? null : parentRequest.ragOptions().similarityThreshold(),
+                parentRequest == null || parentRequest.ragOptions() == null
+                        ? null : parentRequest.ragOptions().projectId(),
                 childContext == null ? null : AgentRuntimeRedactor.redactText(childContext.traceId()),
                 parentCorrelation.sessionId(),
                 parentCorrelation.branchId(),
@@ -374,8 +376,10 @@ public class AgentDurableDelegationInvocationMapper {
                 payload.decisionRationale());
         UniversalRequest.RagOptions rag = payload.ragTopK() == null
                 && payload.ragSimilarityThreshold() == null
+                && payload.ragProjectId() == null
                 ? null
-                : new UniversalRequest.RagOptions(payload.ragTopK(), payload.ragSimilarityThreshold());
+                : new UniversalRequest.RagOptions(
+                        payload.ragProjectId(), payload.ragTopK(), payload.ragSimilarityThreshold());
         UniversalRequest request = new UniversalRequest(
                 payload.runtimeQuery(),
                 payload.sessionId(),
@@ -905,6 +909,7 @@ public class AgentDurableDelegationInvocationMapper {
             String modelName,
             Integer ragTopK,
             Double ragSimilarityThreshold,
+            UUID ragProjectId,
             String traceId,
             UUID sessionId,
             UUID branchId,

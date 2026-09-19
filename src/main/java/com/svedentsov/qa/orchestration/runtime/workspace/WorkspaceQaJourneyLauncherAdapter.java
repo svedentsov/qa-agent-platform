@@ -673,7 +673,6 @@ public final class WorkspaceQaJourneyLauncherAdapter implements QaJourneyLaunche
             case J1_REQUIREMENTS_TO_TESTS -> WorkspaceJourney.J1_REQUIREMENTS_TO_TESTS;
             case J2_CHANGE_TO_REGRESSION -> WorkspaceJourney.J2_IMPACT_REGRESSION;
             case J3_FAILURE_TO_DEFECT -> WorkspaceJourney.J3_FAILURE_TRIAGE;
-            case J4_EXPLORATORY_UI -> WorkspaceJourney.J4_EXPLORATORY_UI;
             case J5_API_ACCESS_SECURITY -> WorkspaceJourney.J5_SECURITY_REVIEW;
             case J6_SAFE_TEST_DATA -> WorkspaceJourney.J6_TEST_DATA;
             case J7_RELEASE_READINESS -> WorkspaceJourney.J7_RELEASE_GATE;

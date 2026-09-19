@@ -33,7 +33,7 @@ import java.util.UUID;
 import java.time.Instant;
 import java.util.regex.Pattern;
 
-/** Routes durable J1-J7 tasks only to explicitly registered typed service adapters. */
+/** Routes durable tasks only to explicitly registered typed service adapters. */
 @Component
 final class WorkspaceJourneyTaskExecutionHandler implements AgentTaskExecutionHandler {
 

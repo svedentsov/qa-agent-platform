@@ -318,7 +318,7 @@ final class WorkspaceJourneyContextArtifactValidator {
         Map<ContextKind, Schema> result = new EnumMap<>(ContextKind.class);
         for (ContextKind kind : ContextKind.values()) {
             String token = kind.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
-            int version = kind == ContextKind.EXPLORATION_CHARTER ? 2 : 1;
+            int version = 1;
             result.put(kind, new Schema(
                     kind, "qa.context." + token, version,
                     "qa-context-" + token + "-v" + version));

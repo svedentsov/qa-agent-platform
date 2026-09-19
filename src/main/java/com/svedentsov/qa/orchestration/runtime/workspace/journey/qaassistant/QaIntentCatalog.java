@@ -72,19 +72,6 @@ public final class QaIntentCatalog {
                 step("J3-3", "Оформить дефект и ретест", "Создать дефект и отдельный повторный запуск только после подтверждения.", StepEffect.EXTERNAL_CHANGE, true, ContextKind.TEST_RUN_RECEIPT)
             )
         ));
-        result.put(QaIntent.J4_EXPLORATORY_UI, new Definition(
-            QaIntent.J4_EXPLORATORY_UI,
-            "J4",
-            "Провести исследовательскую UI-проверку",
-            "Согласовать границы, выполнить изолированный браузерный сеанс и собрать очищенные доказательства.",
-            ActionRisk.DANGEROUS,
-            List.of(ContextKind.EXPLORATION_CHARTER, ContextKind.ALLOWED_ENVIRONMENT),
-            List.of(
-                step("J4-1", "Проверить исследовательский план", "Зафиксировать цель, адреса, данные и условия остановки.", StepEffect.READ_ONLY, false, ContextKind.EXPLORATION_CHARTER, ContextKind.ALLOWED_ENVIRONMENT),
-                step("J4-2", "Выполнить изолированный сеанс", "Открыть браузер только в разрешённой среде и в заданных границах.", StepEffect.ATTACK_LIKE, true, ContextKind.EXPLORATION_CHARTER, ContextKind.ALLOWED_ENVIRONMENT),
-                step("J4-3", "Проверить находки", "Связать находки с очищенными снимками, сетью и консолью.", StepEffect.CREATES_ARTIFACT, false, ContextKind.EXPLORATION_CHARTER)
-            )
-        ));
         result.put(QaIntent.J5_API_ACCESS_SECURITY, new Definition(
             QaIntent.J5_API_ACCESS_SECURITY,
             "J5",

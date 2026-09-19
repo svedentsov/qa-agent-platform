@@ -119,8 +119,6 @@ class AgentRuntimeIntentClassifierTest {
                 "HIGH", "CODE_GENERATION", null),
             Arguments.of("code generation non-generation action", "Fix the REST controller", AgentRuntimeTaskDomain.CODE,
                 "HIGH", "CODE_GENERATION", null),
-            Arguments.of("UI and UX", "Analyze accessibility and keyboard navigation", AgentRuntimeTaskDomain.QA_ANALYTICS,
-                "MEDIUM", "UI_UX_AUDIT", WorkspaceJourney.J4_EXPLORATORY_UI),
             Arguments.of("portfolio strategy", "Analyze ROI and DORA portfolio metrics", AgentRuntimeTaskDomain.QA_ANALYTICS,
                 "HIGH", "PORTFOLIO_STRATEGY", null),
             Arguments.of("architecture health", "Analyze architecture health and technical debt", AgentRuntimeTaskDomain.QA_ANALYTICS,

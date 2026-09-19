@@ -184,7 +184,7 @@ class AgentDurableDelegationInvocationMapperTest {
                 .isEqualTo(stable.childRunId());
         assertThat(restored.request().query()).isEqualTo("runtime query");
         assertThat(restored.request().context()).isEqualTo("request context");
-        assertThat(restored.request().ragOptions()).isEqualTo(new UniversalRequest.RagOptions(4, 0.73));
+        assertThat(restored.request().ragOptions()).isEqualTo(new UniversalRequest.RagOptions(null, 4, 0.73));
         assertThat(restored.decision().target()).isEqualTo(fixture.target());
         assertThat(restored.accessLease()).isEqualTo(
                 fixture.state().context().payload().get(AgentTurnContextBuilder.IAM_ACCESS_LEASE_KEY));
@@ -741,7 +741,7 @@ class AgentDurableDelegationInvocationMapperTest {
                 AgentTurnContextBuilder.IAM_ACCESS_LEASE_KEY, accessLease);
         UniversalRequest request = new UniversalRequest(
                 "parent query", correlation.sessionId(), correlation.turnId(), "parent context", null,
-                new UniversalRequest.RagOptions(4, 0.73), null, null, null, null, null,
+                new UniversalRequest.RagOptions(null, 4, 0.73), null, null, null, null, null,
                 "model-test", InteractionMode.AGENT, id("client-turn"));
         AgentRuntimeState state = new AgentRuntimeState(
                 request, new AgentContext(correlation.sessionId(), "parent-trace", parentPayload),

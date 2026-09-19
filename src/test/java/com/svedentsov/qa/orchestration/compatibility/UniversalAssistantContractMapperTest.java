@@ -110,7 +110,7 @@ class UniversalAssistantContractMapperTest {
                 UUID.randomUUID(),
                 "context",
                 null,
-                new AssistantRagOptions(5, 0.75d),
+                new AssistantRagOptions(UUID.randomUUID(), 5, 0.75d),
                 null,
                 List.of(fileId),
                 List.of(UUID.randomUUID()),

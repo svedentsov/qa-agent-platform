@@ -13,7 +13,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.nio.file.Path;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +23,9 @@ class OrchestrationEffectiveConfigurationTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(BindingConfiguration.class)
-            .withPropertyValues("app.agent-workflow.artifact-store.path=build/test-runtime-artifacts");
+            .withPropertyValues(
+                    "app.agent-workflow.artifact-store.database-timeout-seconds=45"
+            );
 
     @Test
     void createsStableSecretFreeFingerprintFromValidatedSnapshot() {
@@ -320,13 +321,13 @@ class OrchestrationEffectiveConfigurationTest {
                 .hasMessageContaining("retentionDays");
         assertThatThrownBy(() -> new AssistantEventStreamProperties(600, 60_000, 30, 1_001))
                 .hasMessageContaining("retentionBatchSize");
-        assertThatThrownBy(() -> new AgentArtifactStoreProperties("", 0, "cron"))
+        assertThatThrownBy(() -> new AgentArtifactStoreProperties(0, "cron", 30))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AgentArtifactStoreProperties(
-                Path.of(System.getProperty("java.io.tmpdir"), "runtime-artifacts").toString(),
                 30,
-                "0 23 4 * * *"
-        )).hasMessageContaining("temporary directory");
+                "0 23 4 * * *",
+                0
+        )).hasMessageContaining("databaseTimeoutSeconds");
     }
 
     @Test
@@ -362,7 +363,12 @@ class OrchestrationEffectiveConfigurationTest {
         contextRunner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(OrchestrationEffectiveConfiguration.class);
-            assertThat(context.getBean(OrchestrationEffectiveConfiguration.class).fingerprint()).hasSize(64);
+            OrchestrationEffectiveConfiguration configuration =
+                    context.getBean(OrchestrationEffectiveConfiguration.class);
+            assertThat(configuration.fingerprint()).hasSize(64);
+            assertThat(configuration.snapshot())
+                    .containsEntry("artifacts.databaseTimeoutSeconds", 45L)
+                    .doesNotContainKey("artifacts.path");
         });
     }
 
@@ -376,7 +382,7 @@ class OrchestrationEffectiveConfigurationTest {
     ) {
         return new OrchestrationEffectiveConfiguration(
                 workflow,
-                new AgentArtifactStoreProperties("build/test-runtime-artifacts", 30, "0 23 4 * * *"),
+                new AgentArtifactStoreProperties(30, "0 23 4 * * *", 30),
                 new AssistantEventStreamProperties(600, 60_000, 30, 100),
                 new AgentDoctorProperties(),
                 new AgentExperienceMemoryProperties(),
@@ -398,7 +404,7 @@ class OrchestrationEffectiveConfigurationTest {
     ) {
         return new OrchestrationEffectiveConfiguration(
                 workflow,
-                new AgentArtifactStoreProperties("build/test-runtime-artifacts", 30, "0 23 4 * * *"),
+                new AgentArtifactStoreProperties(30, "0 23 4 * * *", 30),
                 new AssistantEventStreamProperties(600, 60_000, 30, 100),
                 doctor, memory, learning, postRun, curator,
                 new SourceIngestionWorkerProperties(), new LegacySourceBackfillProperties());

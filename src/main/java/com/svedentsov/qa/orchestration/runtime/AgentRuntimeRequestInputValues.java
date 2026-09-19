@@ -25,12 +25,13 @@ public final class AgentRuntimeRequestInputValues {
         if (!(raw instanceof java.util.Map<?, ?> map)) {
             return null;
         }
+        UUID projectId = uuidValue(map.get("projectId"), strict);
         Integer topK = integerValue(map.get("topK"), strict);
         Double similarityThreshold = doubleValue(map.get("similarityThreshold"), strict);
-        if (topK == null && similarityThreshold == null) {
+        if (projectId == null && topK == null && similarityThreshold == null) {
             return null;
         }
-        return new UniversalRequest.RagOptions(topK, similarityThreshold);
+        return new UniversalRequest.RagOptions(projectId, topK, similarityThreshold);
     }
 
     public static List<AgentInvocationDto> agentMentions(Object raw, ObjectMapper objectMapper) {

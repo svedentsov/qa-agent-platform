@@ -206,7 +206,7 @@ class WorkspaceJourneyContextArtifactValidatorTest {
     }
 
     @Test
-    void j7ContextsRequireExactTypedCandidateAndSixUniqueSourceRuns() throws Exception {
+    void j7ContextsRequireExactTypedCandidateAndFiveUniqueSourceRuns() throws Exception {
         String candidate = mapper.writeValueAsString(Map.of(
                 "schemaVersion", "qa-context-release-candidate-v1",
                 "releaseId", "release-42",
@@ -222,7 +222,6 @@ class WorkspaceJourneyContextArtifactValidatorTest {
                     {"source":"J1_REQUIREMENTS","runId":"00000000-0000-0000-0000-000000000001"},
                     {"source":"J2_REGRESSION","runId":"00000000-0000-0000-0000-000000000002"},
                     {"source":"J3_DEFECT_RETEST","runId":"00000000-0000-0000-0000-000000000003"},
-                    {"source":"J4_EXPLORATORY_UI","runId":"00000000-0000-0000-0000-000000000004"},
                     {"source":"J5_SECURITY","runId":"00000000-0000-0000-0000-000000000005"},
                     {"source":"J6_TEST_DATA","runId":"00000000-0000-0000-0000-000000000006"}
                   ]
@@ -260,7 +259,6 @@ class WorkspaceJourneyContextArtifactValidatorTest {
                     {"source":"J1_REQUIREMENTS","runId":"00000000-0000-0000-0000-000000000001"},
                     {"source":"J2_REGRESSION","runId":"00000000-0000-0000-0000-000000000002"},
                     {"source":"J3_DEFECT_RETEST","runId":"00000000-0000-0000-0000-000000000003"},
-                    {"source":"J4_EXPLORATORY_UI","runId":"00000000-0000-0000-0000-000000000004"},
                     {"source":"J5_SECURITY","runId":"00000000-0000-0000-0000-000000000005"}
                   ]
                 }

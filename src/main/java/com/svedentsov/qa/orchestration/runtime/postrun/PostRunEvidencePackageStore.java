@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -158,8 +159,9 @@ public class PostRunEvidencePackageStore {
             PostRunEvidencePackage evidence,
             PostRunReviewRequest request
     ) {
-        Candidate candidate = candidate(review, trajectory, evidence, request);
-        return databaseClient.sql("""
+        return Mono.fromCallable(() -> candidate(review, trajectory, evidence, request))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(candidate -> databaseClient.sql("""
                 INSERT INTO agent_post_run_evidence_packages(
                     id, review_id, trajectory_id, schema_version, provenance,
                     integrity_status, completeness_status, production_eligible,
@@ -195,7 +197,7 @@ public class PostRunEvidencePackageStore {
                                 "Post-run evidence binding lost its review lease"))))
                 .switchIfEmpty(Mono.defer(() -> findByReviewId(review.getId())
                         .switchIfEmpty(Mono.error(new IllegalStateException(
-                                "Concurrent evidence package was not visible")))));
+                                "Concurrent evidence package was not visible"))))));
     }
 
     private Mono<Void> insertItem(UUID packageId, PostRunEvidenceItem item) {
@@ -281,9 +283,11 @@ public class PostRunEvidencePackageStore {
                                 map(row.get("payload_json", String.class)),
                                 row.get("payload_hash", String.class)
                         );
+                    } catch (PostRunEvidencePackageVerificationException error) {
+                        throw error;
                     } catch (RuntimeException error) {
                         throw new PostRunEvidencePackageVerificationException(
-                                "item_row_invalid", "Строка элемента доказательств повреждена", error);
+                                "item_row_invalid", "Строка элемента доказательств повреждена");
                     }
                 }).all();
     }
@@ -478,7 +482,7 @@ public class PostRunEvidencePackageStore {
             evidence = canonicalMapper.readValue(stored.snapshotJson(), PostRunEvidencePackage.class);
         } catch (JsonProcessingException error) {
             throw new PostRunEvidencePackageVerificationException(
-                    "snapshot_json_invalid", "Снимок пакета доказательств повреждён", error);
+                    "snapshot_json_invalid", "Снимок пакета доказательств повреждён");
         }
         verifySnapshotBinding(stored, safeItems, evidence);
         Instant now = timeSource.now();
@@ -627,7 +631,8 @@ public class PostRunEvidencePackageStore {
         try {
             return canonicalMapper.writeValueAsString(value == null ? Map.of() : value);
         } catch (JsonProcessingException error) {
-            throw new IllegalArgumentException("Не удалось сериализовать пакет доказательств", error);
+            throw new PostRunEvidencePackageVerificationException(
+                    "evidence_json_serialization_failed", "Пакет доказательств не сериализован");
         }
     }
 
@@ -635,7 +640,8 @@ public class PostRunEvidencePackageStore {
         try {
             return json == null || json.isBlank() ? Map.of() : canonicalMapper.readValue(json, MAP);
         } catch (JsonProcessingException error) {
-            throw new IllegalStateException("Элемент пакета доказательств повреждён", error);
+            throw new PostRunEvidencePackageVerificationException(
+                    "item_payload_json_invalid", "Элемент пакета доказательств повреждён");
         }
     }
 

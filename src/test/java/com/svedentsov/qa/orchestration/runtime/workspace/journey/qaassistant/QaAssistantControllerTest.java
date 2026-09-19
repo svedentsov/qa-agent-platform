@@ -54,14 +54,14 @@ class QaAssistantControllerTest {
     }
 
     @Test
-    void intentEndpointContainsOnlyTheSevenPublicQaChoices() {
+    void intentEndpointContainsOnlyTheSixPublicQaChoices() {
         QaAssistantController controller = new QaAssistantController(
             new RecordingUseCases(), scope -> Mono.empty(), new QaIntentCatalog(),
             mock(QaAssistantApprovalWorkflow.class),
             mock(QaAssistantWorkspaceScopeDirectory.class)
         );
 
-        assertEquals(7, controller.intents().size());
+        assertEquals(6, controller.intents().size());
     }
 
     @Test

@@ -213,7 +213,7 @@ public final class CapabilityExecutionEngineTestFactory {
                 ? mock(AgentRuntimeAuthorizationGuard.class)
                 : authorizationGuard;
         AgentRuntimeArtifactStore safeArtifactStore = artifactStore == null
-                ? new AgentRuntimeArtifactStore()
+                ? mock(AgentRuntimeArtifactStore.class)
                 : artifactStore;
         AgentRuntimeModeMetrics metrics = AgentRuntimeModeMetrics.noop();
         AgentRuntimeApprovalObservationFactory approvals =

@@ -1,13 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime.postrun;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,11 +16,8 @@ import static org.mockito.Mockito.when;
 
 class PostRunEvaluationHarnessTest {
 
-    @TempDir
-    private Path tempDir;
-
     @Test
-    void passesGoldenFixturesAndWritesOfflineReport() {
+    void passesInMemoryEvaluationWithoutFileReport() {
         PostRunReviewProperties properties = properties();
         PostRunDeterministicLearningReviewer deterministicReviewer = new PostRunDeterministicLearningReviewer(properties);
         PostRunLearningReviewer reviewer = evidence -> {
@@ -50,15 +43,6 @@ class PostRunEvaluationHarnessTest {
                     assertThat(report.metrics().unsafeBlockRate()).isEqualTo(1.0);
                     assertThat(report.metrics().evidenceRefCompliance()).isEqualTo(1.0);
                     assertThat(report.failures()).isEmpty();
-
-                    try {
-                        Path written = new PostRunEvaluationReportWriter(new ObjectMapper().findAndRegisterModules())
-                                .write(report, tempDir);
-                        assertThat(Files.exists(written)).isTrue();
-                        assertThat(Files.readString(written)).contains("eval-2026-07-04");
-                    } catch (Exception error) {
-                        throw new AssertionError(error);
-                    }
                 })
                 .verifyComplete();
     }

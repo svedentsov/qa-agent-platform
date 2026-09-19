@@ -210,8 +210,8 @@ public class OrchestrationEffectiveConfiguration {
         values.put("workflow.maxTokens", w.getRuntimeMaxEstimatedTokens());
         values.put("workflow.modeStrict", w.isRuntimeModesStrictEnforcement());
         values.put("workflow.workspaceMerge", w.isTaskWorkspacesMergeEnabled());
-        values.put("artifacts.path", text(a.path()));
         values.put("artifacts.retentionDays", a.retentionDays());
+        values.put("artifacts.databaseTimeoutSeconds", a.databaseTimeoutSeconds());
         values.put("events.staleAfterSeconds", e.staleAfterSeconds());
         values.put("events.reconcileDelayMs", e.reconcileDelayMs());
         values.put("events.retentionDays", e.retentionDays());

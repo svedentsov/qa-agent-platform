@@ -25,6 +25,7 @@ import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -189,6 +190,7 @@ public class OrchestrationService implements AssistantTurnPort {
             return resolveByIntent(request);
         }
         if (isExplicitRagRequest(request)) {
+            requireRagProject(request);
             return Mono.just(route(request, new IntentDecision(QueryIntent.RAG_QUERY, "explicit_source")));
         }
         if (isAgentFirstRouteEnabled(request)) {
@@ -210,7 +212,12 @@ public class OrchestrationService implements AssistantTurnPort {
         return conversationQueryService.getHistoryForRequest(request)
             .map(history -> enrichRequestWithHistory(request, history))
             .flatMap(enrichedRequest -> determineIntent(enrichedRequest)
-                .map(decision -> route(enrichedRequest, decision)));
+                .flatMap(decision -> {
+                    if (effectiveIntent(decision.intent()) == QueryIntent.RAG_QUERY) {
+                        requireRagProject(enrichedRequest);
+                    }
+                    return Mono.just(route(enrichedRequest, decision));
+                }));
     }
 
     private boolean isExplicitRagRequest(UniversalRequest request) {
@@ -218,6 +225,9 @@ public class OrchestrationService implements AssistantTurnPort {
     }
 
     private boolean shouldRouteToRag(UniversalRequest request) {
+        if (request.ragProjectId() == null) {
+            return false;
+        }
         var ragRequest = request.toRagQueryRequest();
         if (request.mode() == InteractionMode.AGENT) {
             return isExplicitRagRequest(request)
@@ -260,6 +270,12 @@ public class OrchestrationService implements AssistantTurnPort {
     private boolean hasCustomAgentMention(UniversalRequest request) {
         return !CollectionUtils.isEmpty(request.agentMentions())
             && request.agentMentions().stream().anyMatch(mention -> mention != null && mention.isCustomAgent());
+    }
+
+    private void requireRagProject(UniversalRequest request) {
+        if (request == null || request.ragProjectId() == null) {
+            throw new ProcessingException("RAG_PROJECT_ID_REQUIRED");
+        }
     }
 
     private QueryIntent effectiveIntent(QueryIntent intent) {

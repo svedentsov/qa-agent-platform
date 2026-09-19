@@ -9,7 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Каталог типизированных определений J1-J7.
+ * Каталог типизированных определений поддерживаемых маршрутов.
  */
 @Component
 public final class WorkspaceRouteCatalog {
@@ -53,7 +53,6 @@ public final class WorkspaceRouteCatalog {
             new RequirementsToTestsRouteProvider(),
             new ImpactRegressionRouteProvider(),
             new FailureTriageRouteProvider(),
-            new ExploratoryUiRouteProvider(),
             new SecurityReviewRouteProvider(),
             new TestDataRouteProvider(),
             new ReleaseGateRouteProvider()

@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class J7ProductionCompositionContractTest {
 
     @Test
-    void productionCompositionHasSixNeutralPortsDurablePauseAndStatusPublication() throws Exception {
+    void productionCompositionHasFiveNeutralPortsDurablePauseAndStatusPublication() throws Exception {
         Path release = Path.of(
             "src/main/java/com/svedentsov/qa/orchestration/runtime/workspace/journey/release");
         String composition = Files.readString(
@@ -25,7 +25,6 @@ class J7ProductionCompositionContractTest {
         assertTrue(composition.contains("j1ReleaseEvidencePort"));
         assertTrue(composition.contains("j2ReleaseEvidencePort"));
         assertTrue(composition.contains("j3ReleaseEvidencePort"));
-        assertTrue(composition.contains("j4ReleaseEvidencePort"));
         assertTrue(composition.contains("j5ReleaseEvidencePort"));
         assertTrue(composition.contains("j6ReleaseEvidencePort"));
         assertTrue(executor.contains("WorkspaceJourneyApprovalPauseException"));

@@ -33,6 +33,7 @@ public class UniversalAssistantContractMapper {
         UniversalRequest.RagOptions ragOptions = request.ragOptions() == null
                 ? null
                 : new UniversalRequest.RagOptions(
+                        request.ragOptions().projectId(),
                         request.ragOptions().topK(), request.ragOptions().similarityThreshold());
         return new UniversalRequest(
                 request.query(),
@@ -59,6 +60,7 @@ public class UniversalAssistantContractMapper {
         AssistantRagOptions ragOptions = request.ragOptions() == null
                 ? null
                 : new AssistantRagOptions(
+                        request.ragOptions().projectId(),
                         request.ragOptions().topK(), request.ragOptions().similarityThreshold());
         return new AssistantTurnRequest(
                 request.query(),

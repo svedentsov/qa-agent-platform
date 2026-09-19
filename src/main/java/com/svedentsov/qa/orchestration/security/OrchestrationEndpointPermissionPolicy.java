@@ -63,7 +63,6 @@ public class OrchestrationEndpointPermissionPolicy {
 
     private boolean isApprovalOperation(String path) {
         return path.contains("/approvals/")
-                || (path.contains("/j4/finding-reviews/") && path.contains("/decisions/"))
                 || path.endsWith("/learning/canary/plans")
                 || path.matches(".*/update-proposals/[^/]+/(approve|reject)$")
                 || path.matches(".*/agent-skill-curator/proposals/[^/]+/(approve|reject|request-changes)$")

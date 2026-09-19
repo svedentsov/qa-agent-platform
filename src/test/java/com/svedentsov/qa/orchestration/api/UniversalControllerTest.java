@@ -13,6 +13,7 @@ import com.svedentsov.qa.orchestration.stream.AssistantEventStreamService;
 import com.svedentsov.qa.orchestration.stream.AssistantJournalEvent;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamCursor;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamFaultInjector;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,8 @@ class UniversalControllerTest {
     private AssistantEventStreamService assistantEventStreamService;
     @Mock
     private SecurityContextAccessor securityContextAccessor;
+    @Mock
+    private ProjectAccessPolicy projectAccessPolicy;
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -162,7 +165,8 @@ class UniversalControllerTest {
                 objectMapper,
                 assistantEventStreamService,
                 securityContextAccessor,
-                new AssistantStreamFaultInjector(false, Duration.ofSeconds(1))
+                new AssistantStreamFaultInjector(false, Duration.ofSeconds(1)),
+                projectAccessPolicy
         );
     }
 
