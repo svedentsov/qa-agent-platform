@@ -5,14 +5,6 @@ import {
 } from './PushQualityPlatformUi';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronRight,
-  Columns3,
-  RefreshCw,
-  WrapText,
-} from 'lucide-react';
 import React, {
   useCallback,
   useEffect,
@@ -20,35 +12,20 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { confirmAction } from '../../components/confirmation';
 import { Button } from '../../components/elements';
 import tooltipStyles from '../../components/shared/tooltip.module.css';
 import {
   type ColumnDef,
-  DataTable,
-  orderTableData,
   TABLE_RUN_COUNT_COLUMN_PRESET,
   TABLE_SCORE_COLUMN_PRESET,
   TABLE_STATUS_COLUMN_PRESET,
   TABLE_WEIGHT_COLUMN_PRESET,
   TableNonLlmIndicator,
   TableStatusBadge,
-  type TableStatusTone,
   type SortState,
-  TableColumnSettings,
-  TablePagination,
   useTableSettings,
 } from '../../components/table';
-import {
-  DataTableToolbar,
-  SearchInput,
-  TableSortControl,
-  TableStatusFilterTabs,
-  TableToolbarButton,
-  ViewModeToggle,
-} from '../../components/table-toolbar';
 import { useRouter } from '../../hooks/useRouter';
 import { cspClassName } from '../../security/cspDynamicStyles';
 import { useUserStore } from '../../state/useUserStore';
@@ -68,18 +45,16 @@ import {
 } from './pushGlobalEvaluatorApi';
 import { getPushEvaluatorProfileV1Publication } from './pushEvaluatorProfileV1Api';
 import { PushScoreBadge } from './PushScoreBadge';
-import { llmPromptMarkdown } from './pushQualityLlmPromptMarkdown';
-import {
-  formatPushClockDuration,
-  formatPushScore,
-  formatPushScoreBadge,
-  humanizePushEvaluatorReason,
-} from './pushQualityFormatting';
+import { PushLlmExchangeViewer } from './PushLlmExchangeViewer';
+import { formatPushClockDuration } from './pushQualityFormatting';
 import {
   PUSH_QUALITY_COLUMN_LABELS,
-  pushMachineValueLabel,
 } from './pushQualityLabels';
-import { PUSH_QUALITY_INPUT_COLUMN_WIDTHS } from './pushQualityInputColumnPresentation';
+import {
+  PUSH_QUALITY_CONTENT_COLUMN_PRESETS,
+  PUSH_QUALITY_INPUT_COLUMN_WIDTHS,
+} from './pushQualityInputColumnPresentation';
+import { PUSH_QUALITY_EVALUATOR_COLUMN_WIDTHS } from './pushQualityEvaluatorColumnPresentation';
 import {
   pushIdentityQuery,
   pushQualityKeys,
@@ -89,29 +64,46 @@ import {
   buildPushQualityRowNextRoute,
 } from './pushQualityRowNextRoute';
 import {
-  countV2EvaluatorCategories,
-  formatV2Date,
   formatV2Metric,
   matchV2EvaluatorStages,
   parseV2EvaluatorResultsWithDiagnostics,
   sortV2EvaluatorResults,
-  v2EvaluatorCategory,
   v2EvaluatorKey,
-  v2EvaluatorNeedsAttention,
-  v2EvaluatorScore,
   v2EvaluatorStatusLabel,
   v2EvaluatorSummary,
   v2VerdictPresentation,
-  type V2EvaluatorCategory,
   type V2EvaluatorResult,
 } from './pushQualityRowV2Presentation';
 import { PushEvaluatorDetailsDrawer } from './PushEvaluatorDetailsDrawer';
+import { PushQualityRowEvidenceMatrix } from './PushQualityRowEvidenceMatrix';
+import { PushQualityRowEvidenceRail } from './PushQualityRowEvidenceRail';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import type {
   PushEvaluatorRow,
   PushEvaluatorRowsPage,
   PushSemanticStageDetail,
 } from './types';
+import {
+  evaluatorMatrixScoreValue,
+  evaluatorRowDetailHref,
+  evaluatorRowReason,
+  evaluatorRowStatusLabel,
+  evaluatorRowStatusTone,
+  matrixNeedsAttention,
+  matrixStatusTone,
+  percentText,
+  selectEvaluatorRowFilterTabs,
+  selectEvaluatorRows,
+  selectMatrixCounts,
+  selectMatrixFilterTabs,
+  selectMatrixResults,
+  selectPage,
+  selectStageCountByEvaluatorKey,
+  sortEvaluatorRows,
+  sortMatrixResults,
+  type EvaluatorRowFilter,
+  type MatrixFilter,
+} from './pushQualityRowNextModel';
 import {
   type PushRowExecutionTarget,
   usePushRowExecutionActions,
@@ -123,9 +115,6 @@ type Props = {
   rowId: string;
   rowEvaluationId?: string;
 };
-
-type MatrixFilter = 'all' | 'attention' | V2EvaluatorCategory;
-type EvaluatorRowFilter = 'all' | 'attention' | 'scored' | 'unresolved';
 
 type RowNextDisplayPreferences = {
   matrixFilter: MatrixFilter;
@@ -147,37 +136,6 @@ FORM: Evidence Matrix, ranked sixth and assigned by seed 9f76820e; signature int
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
 `.trim();
 
-const FILTERS: Array<{ id: MatrixFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'attention', label: 'Требуют внимания' },
-  { id: 'scored', label: 'С оценкой' },
-  { id: 'violation', label: 'Нарушения' },
-  { id: 'review', label: 'Ручная проверка' },
-  { id: 'abstain', label: 'Без решения' },
-  { id: 'compliant', label: 'Соответствуют' },
-];
-
-const EVALUATOR_ROW_FILTERS: Array<{
-  id: EvaluatorRowFilter;
-  label: string;
-}> = [
-  { id: 'all', label: 'Все' },
-  { id: 'attention', label: 'Требуют внимания' },
-  { id: 'scored', label: 'С оценкой' },
-  { id: 'unresolved', label: 'Без решения' },
-];
-
-const EVALUATOR_INPUT_PRESENTATION = [
-  ['TITLE', PUSH_QUALITY_COLUMN_LABELS.pushTitle],
-  ['DESCRIPTION', PUSH_QUALITY_COLUMN_LABELS.pushText],
-  ['INSIGHT_TITLE', PUSH_QUALITY_COLUMN_LABELS.insightTitle],
-  ['INSIGHT_DESCRIPTION', PUSH_QUALITY_COLUMN_LABELS.insightDescription],
-  ['CAMPAIGN_CONTEXT', 'Контекст кампании'],
-  ['PROJECT_REFERENCE', 'Справочник проекта'],
-] as const;
-
-const EVALUATOR_ROW_PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 200] as const;
-const MATRIX_PAGE_SIZE_OPTIONS = EVALUATOR_ROW_PAGE_SIZE_OPTIONS;
 const ROW_NEXT_DEFAULT_PAGE_SIZE = 20;
 const EVALUATOR_ROWS_FETCH_SIZE = 200;
 const EVALUATOR_ROWS_TABLE_TITLE = 'Все проверяемые строки';
@@ -288,391 +246,6 @@ const errorText = (error: unknown): string => (
     : 'Не удалось загрузить данные строки аудита.'
 );
 
-const matchesFilter = (
-  result: V2EvaluatorResult,
-  filter: MatrixFilter,
-): boolean => {
-  if (filter === 'all') return true;
-  if (filter === 'attention') return matrixNeedsAttention(result);
-  return v2EvaluatorCategory(result) === filter;
-};
-
-const matrixNeedsAttention = (result: V2EvaluatorResult): boolean => (
-  v2EvaluatorNeedsAttention(result)
-  || result.resultSchemaVersion === 'push-evaluator-result-envelope-v2'
-    && result.status === 'COMPLETED'
-    && result.effectiveFormulaWeight !== null
-    && result.weightedFormulaContribution !== null
-    && result.weightedFormulaContribution + Number.EPSILON
-      < result.effectiveFormulaWeight
-);
-
-const matrixStatusTone = (result: V2EvaluatorResult): TableStatusTone => {
-  if (result.status === 'FAILED') return 'danger';
-  if (result.status === 'COMPLETED') return 'success';
-  if (result.status === 'ABSTAINED' || result.status === 'UNAVAILABLE') {
-    return 'warning';
-  }
-  return 'neutral';
-};
-
-const percentText = (value: number | null): string => (
-  value === null
-    ? '—'
-    : `${(value * 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 })}%`
-);
-
-const evaluatorMatrixScoreValue = (result: V2EvaluatorResult): number | null => (
-  !result.applicable || result.status === 'SKIPPED' ? null : result.score
-);
-
-const evaluatorMatrixScore = (result: V2EvaluatorResult): string => (
-  formatPushScoreBadge(evaluatorMatrixScoreValue(result))
-);
-
-const evaluatorRowStatusLabel = (status: PushEvaluatorRow['status']): string => ({
-  COMPLETED: 'Рассчитано',
-  ABSTAINED: 'Без решения',
-  SKIPPED: 'Не участвует',
-  UNAVAILABLE: 'Недоступно',
-  FAILED: 'Ошибка',
-  NOT_CALCULATED: 'Не рассчитано',
-}[status]);
-
-const evaluatorRowStatusTone = (
-  status: PushEvaluatorRow['status'],
-): TableStatusTone => {
-  if (status === 'COMPLETED') return 'success';
-  if (status === 'FAILED') return 'danger';
-  if (status === 'ABSTAINED' || status === 'UNAVAILABLE') return 'warning';
-  return 'neutral';
-};
-
-const evaluatorRowNeedsAttention = (item: PushEvaluatorRow): boolean => (
-  item.status !== 'COMPLETED'
-  || item.score === null
-  || item.score < 100
-);
-
-const matchesEvaluatorRowFilter = (
-  item: PushEvaluatorRow,
-  filter: EvaluatorRowFilter,
-): boolean => {
-  if (filter === 'all') return true;
-  if (filter === 'attention') return evaluatorRowNeedsAttention(item);
-  if (filter === 'scored') return item.status === 'COMPLETED' && item.score !== null;
-  return item.status !== 'COMPLETED' || item.score === null;
-};
-
-const evaluatorRowReason = (item: PushEvaluatorRow): string => (
-  humanizePushEvaluatorReason(item.reason) ?? ''
-);
-
-const evaluatorRowDetailHref = (
-  runId: string,
-  rowId: string,
-  projectId?: string | null,
-): string => {
-  const base = buildPushQualityRowNextRoute({ runId, rowId });
-  return projectId
-    ? `${base}?projectId=${encodeURIComponent(projectId)}`
-    : base;
-};
-
-const matchesEvaluatorRowSearch = (
-  item: PushEvaluatorRow,
-  query: string,
-): boolean => {
-  const normalized = query.trim().toLocaleLowerCase('ru-RU');
-  if (!normalized) return true;
-  return [
-    String(item.rowNumber),
-    item.content?.title,
-    item.content?.description,
-    evaluatorRowStatusLabel(item.status),
-    item.score == null ? null : formatPushScore(item.score),
-    evaluatorRowReason(item),
-  ].some(value => value?.toLocaleLowerCase('ru-RU').includes(normalized));
-};
-
-type EvaluatorRowSortableValue = string | number | null;
-
-const evaluatorRowSortValue = (
-  item: PushEvaluatorRow,
-  field: string,
-): EvaluatorRowSortableValue => {
-  if (field === 'rowNumber') return item.rowNumber;
-  if (field === 'title') return item.content?.title ?? '';
-  if (field === 'description') return item.content?.description ?? '';
-  if (field === 'status') return evaluatorRowStatusLabel(item.status);
-  if (field === 'score') return item.score;
-  if (field === 'tokens') {
-    return item.usageAvailable
-      ? item.inputTokens + item.outputTokens
-      : null;
-  }
-  if (field === 'processingDurationMillis') {
-    return item.processingDurationMillis > 0 || item.usageAvailable
-      ? item.processingDurationMillis
-      : null;
-  }
-  if (field === 'reason') return evaluatorRowReason(item);
-  return null;
-};
-
-const sortEvaluatorRows = (
-  items: PushEvaluatorRow[],
-  sortState: SortState,
-): PushEvaluatorRow[] => {
-  return orderTableData({
-    data: items,
-    sortStates: sortState.field ? [sortState] : [],
-    getSortValue: evaluatorRowSortValue,
-  });
-};
-
-const matrixResultSortValue = (
-  result: V2EvaluatorResult,
-  field: string,
-  evaluatorLabels: ReadonlyMap<string, string>,
-  evaluatorDescriptions: ReadonlyMap<string, string>,
-  stageCountByEvaluatorKey: ReadonlyMap<string, number>,
-): EvaluatorRowSortableValue => {
-  if (field === 'evaluatorLabel') {
-    return evaluatorLabels.get(result.evaluatorCode) ?? result.evaluatorCode;
-  }
-  if (field === 'evaluatorDescription') {
-    return evaluatorDescriptions.get(result.evaluatorCode) ?? '';
-  }
-  if (field === 'evaluatorCode') return result.evaluatorCode;
-  if (field === 'status') return v2EvaluatorStatusLabel(result);
-  if (field === 'score') return result.score;
-  if (field === 'summary') return v2EvaluatorSummary(result);
-  if (field === 'effectiveFormulaWeight') return result.effectiveFormulaWeight;
-  if (field === 'llmCalls') {
-    return stageCountByEvaluatorKey.get(v2EvaluatorKey(result)) ?? 0;
-  }
-  return null;
-};
-
-const preferredMatrixEvidenceResult = (
-  results: readonly V2EvaluatorResult[],
-  stageCountByEvaluatorKey: ReadonlyMap<string, number>,
-): V2EvaluatorResult | null => results.find(
-  result => (stageCountByEvaluatorKey.get(v2EvaluatorKey(result)) ?? 0) > 0,
-) ?? results[0] ?? null;
-
-const filterCount = (
-  filter: MatrixFilter,
-  counts: ReturnType<typeof countV2EvaluatorCategories>,
-): number => {
-  if (filter === 'all') return counts.total;
-  if (filter === 'attention') return counts.attention;
-  return counts[filter];
-};
-
-type PayloadViewMode = 'pretty' | 'raw';
-type LlmPayloadKind = 'request' | 'response';
-
-type LlmPayloadPreference = {
-  viewMode: PayloadViewMode;
-  wrapLines: boolean;
-};
-
-type LlmPayloadPreferences = Record<LlmPayloadKind, LlmPayloadPreference>;
-
-const LLM_PAYLOAD_PREFERENCES_STORAGE_KEY =
-  'push-quality-row-llm-payload-preferences-v1';
-const DEFAULT_LLM_PAYLOAD_PREFERENCES: LlmPayloadPreferences = {
-  request: { viewMode: 'pretty', wrapLines: false },
-  response: { viewMode: 'pretty', wrapLines: false },
-};
-
-const storedLlmPayloadPreferences = (): LlmPayloadPreferences => {
-  if (typeof window === 'undefined') return DEFAULT_LLM_PAYLOAD_PREFERENCES;
-  try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(LLM_PAYLOAD_PREFERENCES_STORAGE_KEY) ?? '{}',
-    ) as Partial<Record<LlmPayloadKind, Partial<LlmPayloadPreference>>>;
-    const normalize = (kind: LlmPayloadKind): LlmPayloadPreference => ({
-      viewMode: parsed[kind]?.viewMode === 'raw' ? 'raw' : 'pretty',
-      wrapLines: parsed[kind]?.wrapLines === true,
-    });
-    return {
-      request: normalize('request'),
-      response: normalize('response'),
-    };
-  } catch {
-    return DEFAULT_LLM_PAYLOAD_PREFERENCES;
-  }
-};
-
-const storeLlmPayloadPreference = (
-  kind: LlmPayloadKind,
-  update: Partial<LlmPayloadPreference>,
-): void => {
-  if (typeof window === 'undefined') return;
-  try {
-    const current = storedLlmPayloadPreferences();
-    window.localStorage.setItem(
-      LLM_PAYLOAD_PREFERENCES_STORAGE_KEY,
-      JSON.stringify({
-        ...current,
-        [kind]: { ...current[kind], ...update },
-      }),
-    );
-  } catch {
-    // The viewer remains usable when storage is unavailable.
-  }
-};
-
-const rawPayloadText = (value: unknown): string => {
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value ?? null) ?? '';
-  } catch {
-    return String(value ?? '');
-  }
-};
-
-const TRANSCRIPT_ROLE_LABELS: Record<string, string> = {
-  system: 'СИСТЕМНАЯ ИНСТРУКЦИЯ',
-  user: 'СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ',
-  assistant: 'ОТВЕТ АССИСТЕНТА',
-  tool: 'РЕЗУЛЬТАТ ИНСТРУМЕНТА',
-};
-
-const prettyTranscriptText = (value: string): string | null => {
-  const markers = Array.from(
-    value.matchAll(/^\[(system|user|assistant|tool)\][ \t]*/gim),
-  );
-  if (markers.length === 0) return null;
-
-  return markers.map((marker, index) => {
-    const role = marker[1]?.toLowerCase() ?? '';
-    const contentStart = (marker.index ?? 0) + marker[0].length;
-    const contentEnd = markers[index + 1]?.index ?? value.length;
-    const content = value.slice(contentStart, contentEnd).trim();
-    return `${TRANSCRIPT_ROLE_LABELS[role] ?? role.toUpperCase()}\n${content}`;
-  }).join('\n\n');
-};
-
-const prettyPayloadText = (value: unknown): string => {
-  try {
-    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-    return JSON.stringify(parsed ?? null, null, 2) ?? '';
-  } catch {
-    if (typeof value === 'string') {
-      return prettyTranscriptText(value) ?? value;
-    }
-    return rawPayloadText(value);
-  }
-};
-const LlmPayloadViewer: React.FC<{
-  kind: LlmPayloadKind; title: string; value: unknown;
-  available: boolean; unavailableMessage: string;
-  onTitleClick?: () => void; titleExpanded?: boolean;
-}> = ({
-  kind, title, value, available, unavailableMessage, onTitleClick, titleExpanded,
-}) => {
-  const initialPreference = useMemo(
-    () => storedLlmPayloadPreferences()[kind],
-    [kind],
-  );
-  const [viewMode, setViewMode] = useState<PayloadViewMode>(
-    initialPreference.viewMode,
-  );
-  const [wrapLines, setWrapLines] = useState(initialPreference.wrapLines);
-  const payloadText = viewMode === 'pretty'
-    ? prettyPayloadText(value)
-    : rawPayloadText(value);
-  const payloadLines = payloadText.split('\n');
-  const formattedViewLabel = kind === 'request' ? 'Markdown' : 'Pretty';
-  const changeViewMode = (nextViewMode: PayloadViewMode) => {
-    setViewMode(nextViewMode);
-    storeLlmPayloadPreference(kind, { viewMode: nextViewMode });
-  };
-  const toggleWrapLines = () => {
-    setWrapLines((current) => {
-      const next = !current;
-      storeLlmPayloadPreference(kind, { wrapLines: next });
-      return next;
-    });
-  };
-  return (
-    <section className={styles.llmPayloadPanel}>
-      <div className={styles.llmPayloadHeading}>
-        <h3>{onTitleClick ? (
-          <Button
-            type="button" variant="link" size="small"
-            className={styles.llmPayloadTitleButton}
-            data-push-row-llm-request-details-trigger="true"
-            aria-label={`${title}: открыть инструкцию проверки`}
-            aria-haspopup="dialog" aria-expanded={titleExpanded}
-            title="Открыть инструкцию проверки" onClick={onTitleClick}
-          >{title}</Button>
-        ) : title}</h3>
-        {available && (
-          <div className={styles.payloadHeadingActions}>
-            <Button
-              appearance={wrapLines ? 'secondary' : 'subtle'}
-              size="small"
-              aria-pressed={wrapLines}
-              aria-label={`${wrapLines ? 'Выключить' : 'Включить'} перенос строк: ${title}`}
-              title={`${wrapLines ? 'Выключить' : 'Включить'} перенос строк`}
-              onClick={toggleWrapLines}
-            >
-              <WrapText size={16} aria-hidden="true" />
-            </Button>
-            <ViewModeToggle
-              value={viewMode === 'pretty' ? 'list' : 'grid'}
-              onChange={mode => changeViewMode(mode === 'list' ? 'pretty' : 'raw')}
-              listLabel={formattedViewLabel}
-              gridLabel="Raw"
-              listActionLabel={formattedViewLabel}
-              gridActionLabel="Raw"
-              className={styles.payloadViewToggle}
-            />
-          </div>
-        )}
-      </div>
-      {available && kind === 'request' && viewMode === 'pretty' ? (
-        <div
-          role="region"
-          tabIndex={0}
-          aria-label={title}
-          className={styles.payloadMarkdown}
-          data-wrap-lines={wrapLines || undefined}
-        >
-          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
-            {llmPromptMarkdown(value)}
-          </ReactMarkdown>
-        </div>
-      ) : available ? (
-        <pre
-          role="region"
-          tabIndex={0}
-          aria-label={title}
-          data-wrap-lines={wrapLines || undefined}
-        >
-          <code className={styles.payloadCode}>
-            {payloadLines.map((line, index) => (
-              <React.Fragment key={`${index}-${line}`}>
-                <span className={styles.payloadLine} data-payload-line="true">
-                  {line}
-                </span>
-                {index < payloadLines.length - 1 ? '\n' : null}
-              </React.Fragment>
-            ))}
-          </code>
-        </pre>
-      ) : (
-        <p className={styles.emptyCopy}>{unavailableMessage}</p>
-      )}
-    </section>
-  );
-};
-
 const EVIDENCE_PANE_DEFAULT_HEIGHT = 248;
 const EVIDENCE_PANE_MIN_HEIGHT = 176;
 const MATRIX_PANE_MIN_HEIGHT = 280;
@@ -687,12 +260,6 @@ const DECISION_RAIL_RESIZE_HANDLE_WIDTH = 10;
 const DECISION_RAIL_KEYBOARD_STEP = 24;
 const DECISION_RAIL_INITIAL_MAX_WIDTH = 520;
 const DECISION_RAIL_STORAGE_KEY = 'push-quality-row-decision-rail-width-v1';
-const LLM_PAYLOAD_SPLIT_DEFAULT_PERCENT = 50;
-const LLM_PAYLOAD_SPLIT_MIN_PERCENT = 25;
-const LLM_PAYLOAD_SPLIT_MAX_PERCENT = 75;
-const LLM_PAYLOAD_SPLIT_KEYBOARD_STEP = 5;
-const LLM_PAYLOAD_SPLIT_STORAGE_KEY = 'push-quality-row-llm-payload-split-v1';
-
 const clampEvidencePaneHeight = (height: number, maximumHeight: number): number => (
   Math.min(
     Math.max(EVIDENCE_PANE_MIN_HEIGHT, maximumHeight),
@@ -727,24 +294,6 @@ const storedDecisionRailWidth = (): number => {
   return Number.isFinite(stored) && stored >= DECISION_RAIL_MIN_WIDTH
     ? stored
     : DECISION_RAIL_DEFAULT_WIDTH;
-};
-
-const clampLlmPayloadSplitPercent = (percent: number): number => (
-  Math.min(
-    LLM_PAYLOAD_SPLIT_MAX_PERCENT,
-    Math.max(LLM_PAYLOAD_SPLIT_MIN_PERCENT, Math.round(percent)),
-  )
-);
-
-const storedLlmPayloadSplitPercent = (): number => {
-  if (typeof window === 'undefined') return LLM_PAYLOAD_SPLIT_DEFAULT_PERCENT;
-  const stored = Number.parseInt(
-    window.localStorage.getItem(LLM_PAYLOAD_SPLIT_STORAGE_KEY) ?? '',
-    10,
-  );
-  return Number.isFinite(stored)
-    ? clampLlmPayloadSplitPercent(stored)
-    : LLM_PAYLOAD_SPLIT_DEFAULT_PERCENT;
 };
 
 export const PushQualityRowNextWorkspace: React.FC<Props> = ({
@@ -819,9 +368,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     decisionRailWidth,
     decisionRailMaximumWidth,
   );
-  const [llmPayloadSplitPercent, setLlmPayloadSplitPercent] = useState(
-    storedLlmPayloadSplitPercent,
-  );
   const displayContextKey = [
     runId,
     rowId,
@@ -832,7 +378,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
   const matrixLayoutRef = useRef<HTMLDivElement>(null);
   const matrixPaneRef = useRef<HTMLElement>(null);
   const decisionRailRef = useRef<HTMLElement>(null);
-  const llmPayloadListRef = useRef<HTMLDivElement>(null);
   const evidenceResizeSessionRef = useRef<{
     pointerId: number;
     startY: number;
@@ -844,12 +389,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     startX: number;
     startWidth: number;
     maximumWidth: number;
-  } | null>(null);
-  const llmPayloadResizeSessionRef = useRef<{
-    pointerId: number;
-    left: number;
-    width: number;
-    startPercent: number;
   } | null>(null);
   const updateDecisionRailOverflow = useCallback(() => {
     const rail = decisionRailRef.current;
@@ -894,10 +433,11 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     [evaluatorRowsQuery.data?.items],
   );
   const visibleEvaluatorRows = useMemo(
-    () => evaluatorAllItems.filter(item => (
-      matchesEvaluatorRowFilter(item, evaluatorRowFilter)
-      && matchesEvaluatorRowSearch(item, evaluatorRowSearch)
-    )),
+    () => selectEvaluatorRows(
+      evaluatorAllItems,
+      evaluatorRowFilter,
+      evaluatorRowSearch,
+    ),
     [evaluatorAllItems, evaluatorRowFilter, evaluatorRowSearch],
   );
   const orderedEvaluatorRows = useMemo(
@@ -911,17 +451,14 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     ),
     [evaluatorRowsPageSize, orderedEvaluatorRows.length],
   );
-  const paginatedEvaluatorRows = useMemo(() => {
-    const start = evaluatorRowsPage * evaluatorRowsPageSize;
-    return orderedEvaluatorRows.slice(start, start + evaluatorRowsPageSize);
-  }, [evaluatorRowsPage, evaluatorRowsPageSize, orderedEvaluatorRows]);
-  const evaluatorRowFilterTabs = useMemo(() => EVALUATOR_ROW_FILTERS.map(item => ({
-    id: item.id,
-    label: item.label,
-    count: evaluatorAllItems.filter(row => (
-      matchesEvaluatorRowFilter(row, item.id)
-    )).length,
-  })), [evaluatorAllItems]);
+  const paginatedEvaluatorRows = useMemo(
+    () => selectPage(orderedEvaluatorRows, evaluatorRowsPage, evaluatorRowsPageSize),
+    [evaluatorRowsPage, evaluatorRowsPageSize, orderedEvaluatorRows],
+  );
+  const evaluatorRowFilterTabs = useMemo(
+    () => selectEvaluatorRowFilterTabs(evaluatorAllItems),
+    [evaluatorAllItems],
+  );
   useEffect(() => {
     setEvaluatorRowsPage(currentPage => Math.min(
       currentPage,
@@ -980,11 +517,13 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     && evaluatorRowsQuery.isSuccess
     && activeEvaluatorRow !== null
     && activeEvaluatorRow.rowEvaluationId === null;
-  const activeRowEvaluationId = evaluatorMode
+  const activeRowEvaluationId = evaluatorMode && activeRowId !== rowId
     ? undefined
     : rowEvaluationId;
   const shouldLoadDetail = Boolean(activeRowId)
-    && (!evaluatorMode || activeEvaluatorRow?.rowEvaluationId != null);
+    && (!evaluatorMode
+      || activeRowEvaluationId !== undefined
+      || activeEvaluatorRow?.rowEvaluationId != null);
   const detailQuery = useQuery({
     queryKey: pushQualityKeys.row(runId, activeRowId, activeRowEvaluationId),
     queryFn: () => getPushRowDetail(runId, activeRowId, activeRowEvaluationId),
@@ -1002,6 +541,10 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     staleTime: 60_000,
   });
   const detail = detailQuery.data?.rowId === activeRowId
+    && (
+      activeRowEvaluationId === undefined
+      || detailQuery.data?.rowEvaluationId === activeRowEvaluationId
+    )
     ? detailQuery.data
     : undefined;
   const {
@@ -1182,13 +725,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
   }, [decisionRailWidth]);
 
   useEffect(() => {
-    window.localStorage.setItem(
-      LLM_PAYLOAD_SPLIT_STORAGE_KEY,
-      String(llmPayloadSplitPercent),
-    );
-  }, [llmPayloadSplitPercent]);
-
-  useEffect(() => {
     const finishDecisionRailResize = (
       event: PointerEvent,
       cancelled: boolean,
@@ -1233,7 +769,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       window.removeEventListener('pointercancel', handleDecisionRailPointerCancel);
       document.documentElement.classList.remove('push-row-evidence-resizing');
       document.documentElement.classList.remove('push-row-decision-rail-resizing');
-      document.documentElement.classList.remove('push-row-llm-payload-resizing');
     };
   }, []);
 
@@ -1347,44 +882,24 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       binding.executionConfiguration.mechanism,
     ]),
   ), [evaluatorPublicationQuery.data?.publication.bindings]);
-  const counts = useMemo(() => ({
-    ...countV2EvaluatorCategories(results),
-    attention: results.filter(matrixNeedsAttention).length,
-  }), [results]);
-  const visibleResults = useMemo(() => {
-    const normalizedSearch = matrixSearch.trim().toLocaleLowerCase('ru-RU');
-    return results.filter((result) => {
-      if (!matchesFilter(result, filter)) return false;
-      if (!normalizedSearch) return true;
-      return [
-        evaluatorLabels.get(result.evaluatorCode) ?? '',
-        evaluatorDescriptions.get(result.evaluatorCode) ?? '',
-        result.evaluatorCode,
-        pushMachineValueLabel(result.familyCode || 'OTHER'),
-        v2EvaluatorStatusLabel(result),
-        evaluatorMatrixScore(result),
-        v2EvaluatorSummary(result),
-      ].some(value => value.toLocaleLowerCase('ru-RU').includes(normalizedSearch));
-    });
-  }, [evaluatorDescriptions, evaluatorLabels, filter, matrixSearch, results]);
-  const stageCountByEvaluatorKey = useMemo(() => new Map(
-    results.map(result => [
-      v2EvaluatorKey(result),
-      matchV2EvaluatorStages(result, detail?.semanticStages ?? []).length,
-    ]),
-  ), [detail?.semanticStages, results]);
-  const matrixTableData = useMemo(() => (
-    orderTableData({
-      data: visibleResults,
-      sortStates: matrixSort.field ? [matrixSort] : [],
-      getSortValue: (result, field) => matrixResultSortValue(
-        result,
-        field,
-        evaluatorLabels,
-        evaluatorDescriptions,
-        stageCountByEvaluatorKey,
-      ),
-    })
+  const counts = useMemo(() => selectMatrixCounts(results), [results]);
+  const visibleResults = useMemo(() => selectMatrixResults(
+    results,
+    filter,
+    matrixSearch,
+    evaluatorLabels,
+    evaluatorDescriptions,
+  ), [evaluatorDescriptions, evaluatorLabels, filter, matrixSearch, results]);
+  const stageCountByEvaluatorKey = useMemo(
+    () => selectStageCountByEvaluatorKey(results, detail?.semanticStages ?? []),
+    [detail?.semanticStages, results],
+  );
+  const matrixTableData = useMemo(() => sortMatrixResults(
+    visibleResults,
+    matrixSort,
+    evaluatorLabels,
+    evaluatorDescriptions,
+    stageCountByEvaluatorKey,
   ), [
     evaluatorDescriptions,
     evaluatorLabels,
@@ -1396,16 +911,12 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     () => Math.max(Math.ceil(matrixTableData.length / matrixPageSize), 1),
     [matrixPageSize, matrixTableData.length],
   );
-  const paginatedMatrixTableData = useMemo(() => {
-    const start = matrixPage * matrixPageSize;
-    return matrixTableData.slice(start, start + matrixPageSize);
-  }, [matrixPage, matrixPageSize, matrixTableData]);
+  const paginatedMatrixTableData = useMemo(
+    () => selectPage(matrixTableData, matrixPage, matrixPageSize),
+    [matrixPage, matrixPageSize, matrixTableData],
+  );
   const matrixFilterTabs = useMemo(
-    () => FILTERS.map(item => ({
-      id: item.id,
-      label: item.label,
-      count: filterCount(item.id, counts),
-    })),
+    () => selectMatrixFilterTabs(counts),
     [counts],
   );
 
@@ -1451,15 +962,14 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       appliedEvaluatorRouteRef.current = null;
     }
     if (!evaluatorMode) {
-      const hasSelectedMatrixResult = paginatedMatrixTableData.some(
+      // A route without evaluatorCode is intentionally an unscoped row view.
+      // Do not infer an evaluator from stage presence, ordering, or attention
+      // state: that can expose a different LLM exchange than the canonical
+      // Golden coordinate. The tester must select a matrix result explicitly.
+      if (selectedKey !== null && results.some(
         result => v2EvaluatorKey(result) === selectedKey,
-      );
-      if (hasSelectedMatrixResult) return;
-      const initial = preferredMatrixEvidenceResult(
-        paginatedMatrixTableData,
-        stageCountByEvaluatorKey,
-      );
-      setSelectedKey(initial ? v2EvaluatorKey(initial) : null);
+      )) return;
+      if (selectedKey !== null) setSelectedKey(null);
       return;
     }
     if (selectedKey && results.some(result => v2EvaluatorKey(result) === selectedKey)) {
@@ -1471,8 +981,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     requestedEvaluatorCode,
     results,
     evaluatorMode,
-    paginatedMatrixTableData,
-    stageCountByEvaluatorKey,
     rowEvaluationId,
     activeRowId,
     runId,
@@ -1799,76 +1307,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     });
   }, [measureEvidencePaneMaximumHeight]);
 
-  const resetLlmPayloadSplit = useCallback(() => {
-    setLlmPayloadSplitPercent(LLM_PAYLOAD_SPLIT_DEFAULT_PERCENT);
-  }, []);
-
-  const finishLlmPayloadResize = useCallback((
-    event: React.PointerEvent<HTMLDivElement>,
-    cancelled: boolean,
-  ) => {
-    const session = llmPayloadResizeSessionRef.current;
-    if (!session || session.pointerId !== event.pointerId) return;
-    llmPayloadResizeSessionRef.current = null;
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      event.currentTarget.releasePointerCapture?.(event.pointerId);
-    }
-    if (cancelled) setLlmPayloadSplitPercent(session.startPercent);
-    document.documentElement.classList.remove('push-row-llm-payload-resizing');
-  }, []);
-
-  const handleLlmPayloadResizePointerDown = useCallback((
-    event: React.PointerEvent<HTMLDivElement>,
-  ) => {
-    if (event.button !== 0 && event.button !== undefined) return;
-    if (event.detail >= 2) {
-      event.preventDefault();
-      resetLlmPayloadSplit();
-      return;
-    }
-
-    const bounds = llmPayloadListRef.current?.getBoundingClientRect();
-    if (!bounds || bounds.width <= 0) return;
-    event.preventDefault();
-    llmPayloadResizeSessionRef.current = {
-      pointerId: event.pointerId,
-      left: bounds.left,
-      width: bounds.width,
-      startPercent: llmPayloadSplitPercent,
-    };
-    document.documentElement.classList.add('push-row-llm-payload-resizing');
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }, [llmPayloadSplitPercent, resetLlmPayloadSplit]);
-
-  const handleLlmPayloadResizePointerMove = useCallback((
-    event: React.PointerEvent<HTMLDivElement>,
-  ) => {
-    const session = llmPayloadResizeSessionRef.current;
-    if (!session || session.pointerId !== event.pointerId) return;
-    if (event.buttons === 0) {
-      finishLlmPayloadResize(event, false);
-      return;
-    }
-    setLlmPayloadSplitPercent(clampLlmPayloadSplitPercent(
-      ((event.clientX - session.left) / session.width) * 100,
-    ));
-  }, [finishLlmPayloadResize]);
-
-  const handleLlmPayloadResizeKeyDown = useCallback((
-    event: React.KeyboardEvent<HTMLDivElement>,
-  ) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    setLlmPayloadSplitPercent(current => {
-      if (event.key === 'Home') return LLM_PAYLOAD_SPLIT_MIN_PERCENT;
-      if (event.key === 'End') return LLM_PAYLOAD_SPLIT_MAX_PERCENT;
-      const delta = event.key === 'ArrowLeft'
-        ? -LLM_PAYLOAD_SPLIT_KEYBOARD_STEP
-        : LLM_PAYLOAD_SPLIT_KEYBOARD_STEP;
-      return clampLlmPayloadSplitPercent(current + delta);
-    });
-  }, []);
-
   const resetDecisionRailWidth = useCallback(() => {
     const maximumWidth = measureDecisionRailMaximumWidth();
     setDecisionRailMaximumWidth(maximumWidth);
@@ -1992,7 +1430,8 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'evaluatorLabel',
       label: PUSH_QUALITY_COLUMN_LABELS.evaluatorName,
-      width: '180px',
+      headerTooltip: 'Название проверки из каталога.',
+      width: PUSH_QUALITY_EVALUATOR_COLUMN_WIDTHS.name,
       sortable: true,
       visible: true,
       order: 0,
@@ -2026,11 +1465,12 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'evaluatorDescription',
       label: PUSH_QUALITY_COLUMN_LABELS.evaluatorDescription,
-      width: '292px',
+      headerTooltip: 'Описание того, что проверяет evaluator.',
+      width: PUSH_QUALITY_EVALUATOR_COLUMN_WIDTHS.description,
       sortable: true,
-      visible: false,
+      visible: true,
       order: 1,
-      stretch: false,
+      stretch: true,
       sortValue: result => evaluatorDescriptions.get(result.evaluatorCode) ?? '',
       render: (result) => {
         const description = evaluatorDescriptions.get(result.evaluatorCode) ?? '—';
@@ -2042,23 +1482,9 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       },
     },
     {
-      key: 'evaluatorCode',
-      label: 'Код',
-      width: '176px',
-      sortable: true,
-      visible: false,
-      order: 2,
-      sortValue: result => result.evaluatorCode,
-      render: result => (
-        <span className={styles.codeCell}>
-          <span>{result.evaluatorCode}</span>
-          <small>v{result.evaluatorVersion}</small>
-        </span>
-      ),
-    },
-    {
       key: 'status',
       label: 'Статус',
+      headerTooltip: 'Состояние расчёта проверки для выбранной строки.',
       ...TABLE_STATUS_COLUMN_PRESET,
       sortable: true,
       visible: true,
@@ -2077,6 +1503,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'score',
       label: 'Оценка',
+      headerTooltip: 'Оценка выбранной проверки для строки.',
       ...TABLE_SCORE_COLUMN_PRESET,
       sortable: true,
       visible: true,
@@ -2086,13 +1513,43 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
         <PushScoreBadge value={evaluatorMatrixScoreValue(result)} />
       ),
     },
+    ...(['tokens', 'duration'] as const).map((key, index): ColumnDef<V2EvaluatorResult> => ({
+      key,
+      label: key === 'tokens' ? 'Токены' : 'Время',
+      headerTooltip: key === 'tokens'
+        ? 'Общее количество входных и выходных токенов проверки для строки.'
+        : 'Продолжительность обработки выбранной проверки.',
+      width: '72px',
+      stretch: false,
+      sortable: false,
+      visible: false,
+      order: 5 + index,
+      align: 'right',
+      render: result => {
+        const stages = matchV2EvaluatorStages(result, detail?.semanticStages ?? []);
+        const input = stages.reduce((sum, stage) => sum + stage.inputTokens, 0);
+        const output = stages.reduce((sum, stage) => sum + stage.outputTokens, 0);
+        const duration = stages.reduce((sum, stage) => sum + stage.latencyMillis, 0);
+        return (
+          <span className={styles.summaryCell}
+            title={key === 'tokens' && stages.length > 0
+              ? `Входные: ${formatCompactTableNumber(input)} · выходные: ${formatCompactTableNumber(output)}`
+              : undefined}>
+            {stages.length === 0 ? '—' : key === 'tokens'
+              ? formatCompactTableNumber(input + output)
+              : formatPushClockDuration(duration)}
+          </span>
+        );
+      },
+    })),
     {
       key: 'summary',
       label: PUSH_QUALITY_COLUMN_LABELS.scoreRationale,
+      headerTooltip: 'Обоснование оценки, возвращённое проверкой.',
       width: 'minmax(220px, 1.2fr)',
       sortable: true,
       visible: true,
-      order: 7,
+      order: 9,
       sortValue: v2EvaluatorSummary,
       render: (result) => {
         const summary = v2EvaluatorSummary(result);
@@ -2106,10 +1563,11 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'effectiveFormulaWeight',
       label: 'Вес',
+      headerTooltip: 'Доля веса проверки в итоговом расчёте профиля.',
       ...TABLE_WEIGHT_COLUMN_PRESET,
       sortable: true,
       visible: false,
-      order: 5,
+      order: 7,
       sortValue: result => result.effectiveFormulaWeight,
       render: result => (
         <span className={styles.weightCell}>
@@ -2120,10 +1578,11 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'llmCalls',
       label: 'Запусков',
+      headerTooltip: 'Количество запусков проверки, включая вызовы этапов LLM.',
       ...TABLE_RUN_COUNT_COLUMN_PRESET,
       sortable: true,
       visible: false,
-      order: 6,
+      order: 8,
       sortValue: result => stageCountByEvaluatorKey.get(v2EvaluatorKey(result)) ?? 0,
       render: (result) => {
         const key = v2EvaluatorKey(result);
@@ -2138,6 +1597,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       },
     },
   ], [
+    detail?.semanticStages,
     evaluatorDescriptions,
     evaluatorLabels,
     evaluatorMechanismByKey,
@@ -2156,7 +1616,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
   } = useTableSettings<V2EvaluatorResult>(
     'push-quality-row-evidence-matrix-v3',
     matrixColumns,
-    { columnOrderRevision: 3 },
+    { columnOrderRevision: 5 },
   );
   const displayedMatrixColumns = useMemo(
     () => matrixColumns.map((column) => {
@@ -2178,6 +1638,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'rowNumber',
       label: 'Строка',
+      headerTooltip: 'Номер строки в исходном файле.',
       settingsLabel: 'Номер строки',
       width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.rowNumber,
       stretch: false,
@@ -2193,8 +1654,8 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'title',
       label: PUSH_QUALITY_COLUMN_LABELS.pushTitle,
-      width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.pushTitle,
-      stretch: false,
+      headerTooltip: 'Заголовок push-сообщения из исходного файла.',
+      ...PUSH_QUALITY_CONTENT_COLUMN_PRESETS.pushTitle,
       sortable: true,
       visible: true,
       order: 1,
@@ -2222,8 +1683,8 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'description',
       label: PUSH_QUALITY_COLUMN_LABELS.pushText,
-      width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.pushText,
-      stretch: false,
+      headerTooltip: 'Текст push-сообщения из исходного файла.',
+      ...PUSH_QUALITY_CONTENT_COLUMN_PRESETS.pushText,
       sortable: true,
       visible: true,
       order: 2,
@@ -2237,6 +1698,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'status',
       label: 'Статус',
+      headerTooltip: 'Состояние расчёта проверки для строки.',
       ...TABLE_STATUS_COLUMN_PRESET,
       sortable: true,
       visible: true,
@@ -2255,6 +1717,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'score',
       label: 'Оценка',
+      headerTooltip: 'Оценка выбранной проверки для строки.',
       ...TABLE_SCORE_COLUMN_PRESET,
       sortable: true,
       visible: true,
@@ -2268,6 +1731,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'tokens',
       label: 'Токены',
+      headerTooltip: 'Общее количество входных и выходных токенов проверки для строки.',
       width: '72px',
       stretch: false,
       sortable: true,
@@ -2303,6 +1767,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
     {
       key: 'processingDurationMillis',
       label: 'Время',
+      headerTooltip: 'Продолжительность обработки строки проверкой.',
       width: '72px',
       stretch: false,
       sortable: true,
@@ -2322,12 +1787,33 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       ),
     },
     {
+      key: 'effectiveFormulaWeight',
+      label: 'Вес',
+      headerTooltip: 'Доля веса проверки в итоговом расчёте профиля.',
+      ...TABLE_WEIGHT_COLUMN_PRESET,
+      visible: false,
+      sortable: false,
+      order: 7,
+      render: item => <span className={styles.weightCell}>{percentText(item.effectiveFormulaWeight)}</span>,
+    },
+    {
+      key: 'llmCalls',
+      label: 'Запусков',
+      headerTooltip: 'Количество запусков проверки, включая вызовы этапов LLM.',
+      ...TABLE_RUN_COUNT_COLUMN_PRESET,
+      visible: false,
+      sortable: false,
+      order: 8,
+      render: item => <span className={styles.callsCell}>{item.llmCalls}</span>,
+    },
+    {
       key: 'reason',
       label: PUSH_QUALITY_COLUMN_LABELS.scoreRationale,
+      headerTooltip: 'Обоснование оценки, возвращённое проверкой.',
       width: 'minmax(220px, 1fr)',
       sortable: true,
       visible: true,
-      order: 7,
+      order: 9,
       sortValue: evaluatorRowReason,
       render: (item) => {
         const reason = evaluatorRowReason(item);
@@ -2348,7 +1834,7 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
   } = useTableSettings<PushEvaluatorRow>(
     'push-quality-evaluator-message-matrix-v1',
     evaluatorRowColumns,
-    { columnOrderRevision: 2, columnVisibilityRevision: 2 },
+    { columnOrderRevision: 3, columnVisibilityRevision: 2 },
   );
   const visibleEvaluatorRowColumnsCount = useMemo(
     () => displayedEvaluatorRowColumns.filter(column => column.visible).length,
@@ -2364,6 +1850,12 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
   const canSelectPreviousEvaluatorRow = selectedEvaluatorRowIndex > 0;
   const canSelectNextEvaluatorRow = selectedEvaluatorRowIndex >= 0
     && selectedEvaluatorRowIndex < orderedEvaluatorRows.length - 1;
+  const selectedMatrixResultIndex = matrixTableData.findIndex(
+    result => v2EvaluatorKey(result) === selectedKey,
+  );
+  const canSelectPreviousMatrixResult = selectedMatrixResultIndex > 0;
+  const canSelectNextMatrixResult = selectedMatrixResultIndex >= 0
+    && selectedMatrixResultIndex < matrixTableData.length - 1;
 
   const resolvedProjectId = runStatusQuery.data?.projectId ?? requestedProjectId;
   const currentVersionHref = buildPushQualityRowNextRoute({
@@ -2457,7 +1949,6 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
           <a className={styles.headerLink} href={runHref}>К оценке файла</a>
         </div>
       )}
-      hideSectionNavigation
     >
       <div
         className={styles.page}
@@ -2513,304 +2004,82 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
                 <main
                   className={styles.mainPane}
                 >
-                  <section
-                    ref={matrixPaneRef}
-                    className={`${styles.matrixPane} table-section-shell`}
-                    data-table-section="true"
-                    aria-labelledby="push-row-next-matrix-title"
+                  <PushQualityRowEvidenceMatrix
+                    evaluatorMode={evaluatorMode}
+                    title={resultsTableTitle}
+                    paneRef={matrixPaneRef}
                     onKeyDown={handleMatrixKeyDown}
-                  >
-                    <header
-                      className={`${styles.matrixHeading} table-section-heading`}
-                      data-table-section-heading="true"
-                    >
-                      <h2 id="push-row-next-matrix-title">
-                        {resultsTableTitle}
-                      </h2>
-                      {evaluatorMode && evaluatorRowsQuery.data ? (
-                        <TablePagination
-                          className="table-section-heading-pagination"
-                          currentPage={evaluatorRowsPage + 1}
-                          totalPages={evaluatorRowsTotalPages}
-                          pageSize={evaluatorRowsPageSize}
-                          pageSizeOptions={[...EVALUATOR_ROW_PAGE_SIZE_OPTIONS]}
-                          showSummaryLabel={false}
-                          variant="numbered"
-                          placement="header"
-                          selectedRowCount={0}
-                          totalRowCount={orderedEvaluatorRows.length}
-                          onPageChange={selectEvaluatorRowsPage}
-                          onPageSizeChange={(size) => {
-                            setEvaluatorRowsPageSize(size);
-                            setEvaluatorRowsPage(0);
-                          }}
-                        />
-                      ) : !evaluatorMode ? (
-                        <TablePagination
-                          className="table-section-heading-pagination"
-                          currentPage={matrixPage + 1}
-                          totalPages={matrixTotalPages}
-                          pageSize={matrixPageSize}
-                          pageSizeOptions={[...MATRIX_PAGE_SIZE_OPTIONS]}
-                          showSummaryLabel={false}
-                          variant="numbered"
-                          placement="header"
-                          selectedRowCount={0}
-                          totalRowCount={matrixTableData.length}
-                          onPageChange={page => setMatrixPage(page - 1)}
-                          onPageSizeChange={(size) => {
-                            setMatrixPageSize(size);
-                            setMatrixPage(0);
-                          }}
-                        />
-                      ) : (
-                        <span>
-                          {evaluatorMode
-                            ? `${visibleEvaluatorRows.length} из ${
-                              evaluatorAllItems.length
-                            }`
-                            : `${visibleResults.length} из ${counts.total}`}
-                        </span>
-                      )}
-                    </header>
-
-                    {evaluatorMode ? (
-                      <>
-                        <DataTableToolbar
-                          visible
-                          className={styles.matrixToolbar}
-                          marginBottom={0}
-                          left={(
-                            <>
-                              <div className={styles.evaluatorRowToolbarStart}>
-                                <SearchInput
-                                  aria-label="Поиск по всем сообщениям проверки"
-                                  placeholder="Поиск по всем сообщениям..."
-                                  value={evaluatorRowSearch}
-                                  onChange={setEvaluatorRowSearch}
-                                />
-                                <TableStatusFilterTabs
-                                  ariaLabel="Фильтр сообщений выбранной проверки"
-                                  options={evaluatorRowFilterTabs}
-                                  value={evaluatorRowFilter}
-                                  onChange={tabId => setEvaluatorRowFilter(
-                                    tabId as EvaluatorRowFilter,
-                                  )}
-                                />
-                              </div>
-                            </>
-                          )}
-                          sorting={(
-                            <TableSortControl
-                              columns={displayedEvaluatorRowColumns}
-                              sortState={evaluatorRowSort}
-                              onSort={sortEvaluatorRowsTable}
-                            />
-                          )}
-                          right={(
-                            <>
-                              <TableToolbarButton
-                                type="button"
-                                icon={<ArrowUp size={16} aria-hidden="true" />}
-                                iconOnly
-                                tooltip="Предыдущее сообщение"
-                                aria-label="Предыдущее сообщение"
-                                disabled={!canSelectPreviousEvaluatorRow}
-                                onClick={() => selectAdjacentEvaluatorRow(-1)}
-                              />
-                              <TableToolbarButton
-                                type="button"
-                                icon={<ArrowDown size={16} aria-hidden="true" />}
-                                iconOnly
-                                tooltip="Следующее сообщение"
-                                aria-label="Следующее сообщение"
-                                disabled={!canSelectNextEvaluatorRow}
-                                onClick={() => selectAdjacentEvaluatorRow(1)}
-                              />
-                              <TableToolbarButton
-                                type="button"
-                                icon={(
-                                  <RefreshCw
-                                    className={evaluatorRowsQuery.isFetching
-                                      ? styles.refreshingIcon
-                                      : undefined}
-                                    size={16}
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                iconOnly
-                                tooltip="Обновить сообщения"
-                                aria-label="Обновить сообщения"
-                                disabled={evaluatorRowsQuery.isFetching}
-                                onClick={() => void evaluatorRowsQuery.refetch()}
-                              />
-                              {areEvaluatorRowColumnSettingsLoaded && (
-                                <TableColumnSettings
-                                  columns={displayedEvaluatorRowColumns}
-                                  onToggleVisibility={toggleEvaluatorRowColumnVisibility}
-                                  onMoveColumn={moveEvaluatorRowColumn}
-                                  onReset={resetEvaluatorRowColumns}
-                                  trigger={(
-                                    <TableToolbarButton
-                                      type="button"
-                                      icon={<Columns3 size={16} aria-hidden="true" />}
-                                      iconOnly
-                                      tooltip="Настройка колонок"
-                                      aria-label={`Настройка колонок: ${
-                                        visibleEvaluatorRowColumnsCount
-                                      } из ${displayedEvaluatorRowColumns.length}`}
-                                    />
-                                  )}
-                                />
-                              )}
-                            </>
-                          )}
-                        />
-                        {evaluatorRowsQuery.isLoading ? (
-                          <PushSpinner size="small" label="Загружаем сообщения проверки" />
-                        ) : evaluatorRowsQuery.isError ? (
-                          <PushFeedbackBanner intent="error">
-                            <PushFeedbackBody>
-                              Не удалось загрузить сообщения выбранной проверки.
-                            </PushFeedbackBody>
-                          </PushFeedbackBanner>
-                        ) : (
-                          <>
-                            <DataTable<PushEvaluatorRow>
-                              ariaLabel={resultsTableTitle}
-                              className={styles.matrixDataTable}
-                              compact
-                              columns={displayedEvaluatorRowColumns}
-                              data={paginatedEvaluatorRows}
-                              detailingIds={selectedEvaluatorRowIds}
-                              emptyMessage="Нет сообщений для выбранного фильтра"
-                              getAdditionalContextMenuItems={item => (
-                                pointReevaluationItems(item)
-                              )}
-                              getItemId={item => item.rowId}
-                              getRowLabel={item => (
-                                item.content?.title?.trim()
-                                || `Строка ${item.rowNumber}`
-                              )}
-                              onMoveColumn={moveEvaluatorRowColumn}
-                              onRowClick={item => setSelectedEvaluatorRowId(item.rowId)}
-                              onSort={sortEvaluatorRowsTable}
-                              pagination={false}
-                              sortState={evaluatorRowSort}
-                            />
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <DataTableToolbar
-                          visible
-                          className={styles.matrixToolbar}
-                          marginBottom={0}
-                          left={(
-                            <>
-                              <div className={styles.matrixToolbarStart}>
-                                <SearchInput
-                                  aria-label="Поиск результатов матрицы"
-                                  placeholder="Поиск по проверкам..."
-                                  value={matrixSearch}
-                                  onChange={setMatrixSearch}
-                                />
-                                <TableStatusFilterTabs
-                                  ariaLabel="Фильтр результатов матрицы"
-                                  options={matrixFilterTabs}
-                                  value={filter}
-                                  onChange={activateMatrixFilter}
-                                />
-                              </div>
-                            </>
-                          )}
-                          sorting={(
-                            <TableSortControl
-                              columns={displayedMatrixColumns}
-                              sortState={matrixSort}
-                              onSort={sortMatrix}
-                            />
-                          )}
-                          right={(
-                            <>
-                              <TableToolbarButton
-                                type="button"
-                                icon={<ArrowUp size={16} aria-hidden="true" />}
-                                iconOnly
-                                tooltip="Предыдущая проверка"
-                                aria-label="Предыдущая проверка"
-                                disabled={visibleResults.length === 0}
-                                onClick={() => selectAdjacentMatrixResult(-1)}
-                              />
-                              <TableToolbarButton
-                                type="button"
-                                icon={<ArrowDown size={16} aria-hidden="true" />}
-                                iconOnly
-                                tooltip="Следующая проверка"
-                                aria-label="Следующая проверка"
-                                disabled={visibleResults.length === 0}
-                                onClick={() => selectAdjacentMatrixResult(1)}
-                              />
-                              <TableToolbarButton
-                                type="button"
-                                icon={(
-                                  <RefreshCw
-                                    className={detailQuery.isFetching
-                                      ? styles.refreshingIcon
-                                      : undefined}
-                                    size={16}
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                iconOnly
-                                tooltip="Обновить результаты"
-                                aria-label="Обновить результаты"
-                                disabled={detailQuery.isFetching}
-                                onClick={() => void detailQuery.refetch()}
-                              />
-                              {areMatrixColumnSettingsLoaded && (
-                                <TableColumnSettings
-                                  columns={displayedMatrixColumns}
-                                  onToggleVisibility={toggleMatrixColumnVisibility}
-                                  onMoveColumn={moveMatrixColumn}
-                                  onReset={resetMatrixColumns}
-                                  trigger={(
-                                    <TableToolbarButton
-                                      type="button"
-                                      icon={<Columns3 size={16} aria-hidden="true" />}
-                                      iconOnly
-                                      tooltip="Настройка колонок"
-                                      aria-label={`Настройка колонок: ${
-                                        visibleMatrixColumnsCount
-                                      } из ${displayedMatrixColumns.length}`}
-                                    />
-                                  )}
-                                />
-                              )}
-                            </>
-                          )}
-                        />
-
-                        <DataTable<V2EvaluatorResult>
-                          ariaLabel={resultsTableTitle}
-                          className={styles.matrixDataTable}
-                          compact
-                          columns={displayedMatrixColumns}
-                          data={paginatedMatrixTableData}
-                          detailingIds={selectedResultIds}
-                          emptyMessage="Нет результатов для выбранного фильтра"
-                          getItemId={v2EvaluatorKey}
-                          onMoveColumn={moveMatrixColumn}
-                          onRowClick={selectEvidenceFromRow}
-                          onSort={sortMatrix}
-                          pagination={false}
-                          sortState={matrixSort}
-                        />
-                      </>
-                    )}
-                  </section>
-
+                    evaluatorRows={{
+                      hasData: Boolean(evaluatorRowsQuery.data),
+                      isLoading: evaluatorRowsQuery.isLoading,
+                      isError: evaluatorRowsQuery.isError,
+                      isFetching: evaluatorRowsQuery.isFetching,
+                      currentPage: evaluatorRowsPage + 1,
+                      totalPages: evaluatorRowsTotalPages,
+                      pageSize: evaluatorRowsPageSize,
+                      filteredCount: orderedEvaluatorRows.length,
+                      totalCount: evaluatorAllItems.length,
+                      search: evaluatorRowSearch,
+                      filter: evaluatorRowFilter,
+                      filterTabs: evaluatorRowFilterTabs,
+                      sort: evaluatorRowSort,
+                      columns: displayedEvaluatorRowColumns,
+                      columnsLoaded: areEvaluatorRowColumnSettingsLoaded,
+                      visibleColumnCount: visibleEvaluatorRowColumnsCount,
+                      data: paginatedEvaluatorRows,
+                      selectedIds: selectedEvaluatorRowIds,
+                      canSelectPrevious: canSelectPreviousEvaluatorRow,
+                      canSelectNext: canSelectNextEvaluatorRow,
+                      onPageChange: selectEvaluatorRowsPage,
+                      onPageSizeChange: (size) => {
+                        setEvaluatorRowsPageSize(size);
+                        setEvaluatorRowsPage(0);
+                      },
+                      onSearchChange: setEvaluatorRowSearch,
+                      onFilterChange: setEvaluatorRowFilter,
+                      onSort: sortEvaluatorRowsTable,
+                      onSelectPrevious: () => selectAdjacentEvaluatorRow(-1),
+                      onSelectNext: () => selectAdjacentEvaluatorRow(1),
+                      onRefresh: () => { void evaluatorRowsQuery.refetch(); },
+                      onToggleColumnVisibility: toggleEvaluatorRowColumnVisibility,
+                      onMoveColumn: moveEvaluatorRowColumn,
+                      onResetColumns: resetEvaluatorRowColumns,
+                      additionalContextMenuItems: pointReevaluationItems,
+                      onRowClick: item => setSelectedEvaluatorRowId(item.rowId),
+                    }}
+                    matrix={{
+                      currentPage: matrixPage + 1,
+                      totalPages: matrixTotalPages,
+                      pageSize: matrixPageSize,
+                      totalCount: matrixTableData.length,
+                      filteredCount: visibleResults.length,
+                      search: matrixSearch,
+                      filter,
+                      filterTabs: matrixFilterTabs,
+                      sort: matrixSort,
+                      columns: displayedMatrixColumns,
+                      columnsLoaded: areMatrixColumnSettingsLoaded,
+                      visibleColumnCount: visibleMatrixColumnsCount,
+                      isFetching: detailQuery.isFetching,
+                      data: paginatedMatrixTableData,
+                      selectedIds: selectedResultIds,
+                      onPageChange: page => setMatrixPage(page - 1),
+                      onPageSizeChange: size => {
+                        setMatrixPageSize(size);
+                        setMatrixPage(0);
+                      },
+                      onSearchChange: setMatrixSearch,
+                      onFilterChange: activateMatrixFilter,
+                      onSort: sortMatrix,
+                      onSelectPrevious: () => selectAdjacentMatrixResult(-1),
+                      onSelectNext: () => selectAdjacentMatrixResult(1),
+                      onRefresh: () => { void detailQuery.refetch(); },
+                      onToggleColumnVisibility: toggleMatrixColumnVisibility,
+                      onMoveColumn: moveMatrixColumn,
+                      onResetColumns: resetMatrixColumns,
+                      onRowClick: selectEvidenceFromRow,
+                    }}
+                  />
                   <div
                     className={styles.evidenceResizeHandle}
                     role="separator"
@@ -2838,66 +2107,47 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
                     <div className={styles.evidenceInner}>
                       {selectedResult ? (
                         <div className={styles.evidenceContent}>
-                          <section className={styles.llmExchange} aria-label="LLM-обмен проверки">
+                          <section className={styles.llmExchange} aria-label="Запрос и ответ языковой модели для проверки">
                             {!selectedStage ? (
                               <p className={styles.emptyCopy}>
                                 Для этой проверки вызов LLM не выполнялся.
                               </p>
                             ) : selectedExchangeQuery.isLoading ? (
-                              <PushSpinner size="tiny" label="Загружаем LLM-обмен" />
+                              <PushSpinner size="tiny" label="Загружаем запрос и ответ модели" />
                             ) : selectedExchangeQuery.isError ? (
                               <PushFeedbackBanner intent="warning">
                                 <PushFeedbackBody>
-                                  Не удалось загрузить сохранённый запрос и ответ LLM.
+                                  <div className={styles.errorState}>
+                                    <span>
+                                      Не удалось загрузить сохранённые запрос и ответ модели.
+                                    </span>
+                                    <Button
+                                      appearance="secondary"
+                                      disabled={selectedExchangeQuery.isFetching}
+                                      onClick={() => {
+                                        void selectedExchangeQuery.refetch();
+                                      }}
+                                    >
+                                      Повторить загрузку
+                                    </Button>
+                                  </div>
                                 </PushFeedbackBody>
                               </PushFeedbackBanner>
                             ) : selectedExchangeQuery.data ? (
-                              <div
-                                ref={llmPayloadListRef}
-                                className={cspClassName({
-                                  '--push-row-llm-request-share': `${llmPayloadSplitPercent}%`,
-                                }, styles.llmPayloadList)}
-                              >
-                                <LlmPayloadViewer
-                                  key={`${selectedStage.stageAttemptId}:request`}
-                                  kind="request"
-                                  title="Тело запроса к LLM"
-                                  onTitleClick={canManageGlobalCatalog && evaluatorDetailsCode
-                                    ? openEvaluatorPromptDetails : undefined}
-                                  titleExpanded={evaluatorDetailsOpen}
-                                  value={selectedExchangeQuery.data.request?.body
-                                    ?? selectedExchangeQuery.data.llmRequestText}
-                                  available={selectedExchangeQuery.data.request !== null
-                                    || selectedExchangeQuery.data.llmRequestText !== null}
-                                  unavailableMessage="Тело запроса к LLM недоступно."
-                                />
-                                <div
-                                  className={styles.llmPayloadResizeHandle}
-                                  role="separator"
-                                  aria-label="Изменить соотношение ширины запроса и ответа LLM"
-                                  aria-orientation="vertical"
-                                  aria-valuemin={LLM_PAYLOAD_SPLIT_MIN_PERCENT}
-                                  aria-valuemax={LLM_PAYLOAD_SPLIT_MAX_PERCENT}
-                                  aria-valuenow={llmPayloadSplitPercent}
-                                  aria-valuetext={`Запрос занимает ${llmPayloadSplitPercent}% ширины`}
-                                  tabIndex={0}
-                                  title="Перетащите для изменения ширины. Стрелки — изменить, Home и End — крайние положения, двойной клик — поровну"
-                                  onPointerDown={handleLlmPayloadResizePointerDown}
-                                  onPointerMove={handleLlmPayloadResizePointerMove}
-                                  onPointerUp={event => finishLlmPayloadResize(event, false)}
-                                  onPointerCancel={event => finishLlmPayloadResize(event, true)}
-                                  onKeyDown={handleLlmPayloadResizeKeyDown}
-                                  onDoubleClick={resetLlmPayloadSplit}
-                                />
-                                <LlmPayloadViewer
-                                  key={`${selectedStage.stageAttemptId}:response`}
-                                  kind="response"
-                                  title="Тело ответа LLM"
-                                  value={selectedExchangeQuery.data.llmResponseText}
-                                  available={selectedExchangeQuery.data.llmResponseText !== null}
-                                  unavailableMessage="Точное сохранённое тело ответа LLM недоступно."
-                                />
-                              </div>
+                              <PushLlmExchangeViewer
+                                exchangeKey={selectedStage.stageAttemptId}
+                                request={{
+                                  onTitleClick: canManageGlobalCatalog && evaluatorDetailsCode ? openEvaluatorPromptDetails : undefined,
+                                  titleExpanded: evaluatorDetailsOpen,
+                                  value: selectedExchangeQuery.data.request?.body ?? selectedExchangeQuery.data.llmRequestText,
+                                  available: selectedExchangeQuery.data.request !== null || selectedExchangeQuery.data.llmRequestText !== null,
+                                  unavailableMessage: 'Запрос к языковой модели недоступен.',
+                                }}
+                                response={{
+                                  value: selectedExchangeQuery.data.llmResponseText,
+                                  available: selectedExchangeQuery.data.llmResponseText !== null,
+                                  unavailableMessage: 'Точный сохранённый ответ языковой модели недоступен.',
+                                }} />
                             ) : null}
                           </section>
                         </div>
@@ -2908,11 +2158,18 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
                         >
                           <PushFeedbackBody>
                             Для этой строки выбранная проверка не выполнялась.
-                            Запрос к LLM, ответ и обоснование оценки отсутствуют.
+                            Запрос к языковой модели, ответ и обоснование оценки отсутствуют.
                           </PushFeedbackBody>
                         </PushFeedbackBanner>
                       ) : (
-                        <p className={styles.emptyCopy}>Выберите проверку в матрице.</p>
+                        <p
+                          className={styles.emptyCopy}
+                          data-push-quality-trace-state="unresolved"
+                        >
+                          {evaluatorMode
+                            ? 'Выберите проверку в матрице.'
+                            : 'Проверка не зафиксирована в ссылке. Выберите её в матрице, чтобы открыть точное доказательство.'}
+                        </p>
                       )}
                     </div>
                   </section>
@@ -2937,266 +2194,23 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
                   onDoubleClick={resetDecisionRailWidth}
                 />
 
-                <div
-                  className={styles.decisionRailViewport}
-                  data-has-overflow={decisionRailOverflow.hasOverflow ? 'true' : 'false'}
-                  data-at-end={decisionRailOverflow.atEnd ? 'true' : 'false'}
-                  data-push-row-decision-rail-viewport="true"
-                >
-                  {detail && verdict ? (
-                    <aside
-                    ref={decisionRailRef}
-                    className={styles.decisionRail}
-                    aria-label="Итог и сообщение"
-                    data-push-row-decision-rail="true"
-                    onScroll={updateDecisionRailOverflow}
-                    tabIndex={decisionRailOverflow.hasOverflow ? 0 : undefined}
-                  >
-                    <section
-                      className={styles.verdictPanel}
-                      data-compact={verdict.tone === 'compliant' ? 'true' : 'false'}
-                      data-push-row-rail-section="score"
-                      data-tone={verdict.tone}
-                    >
-                      <div className={styles.verdictScore}>
-                        <span>Балл качества</span>
-                        <strong>
-                          {formatPushScore(detail.qualityScore)}<small>/100</small>
-                        </strong>
-                      </div>
-                      <h2>{verdict.title}</h2>
-                      <p>{verdict.summary}</p>
-                      {verdict.tone !== 'compliant' && (
-                        <strong className={styles.nextStep}>{verdict.nextStep}</strong>
-                      )}
-                    </section>
-
-                    <section
-                      className={styles.sourcePane}
-                      id="push-row-next-source"
-                      aria-labelledby="push-row-next-source-title"
-                      data-push-row-rail-section="message"
-                    >
-                      <div className={styles.paneHeading}>
-                        <h2 id="push-row-next-source-title">Сообщение</h2>
-                        <span>Строка {detail.rowNumber}</span>
-                      </div>
-                      {detail.content ? (
-                        <div className={styles.messageContent}>
-                          <section className={styles.messageBlock}>
-                            <span>Что проверяем</span>
-                            <strong>{detail.content.title || 'Без заголовка'}</strong>
-                            <p>{detail.content.description || 'Без текста'}</p>
-                          </section>
-                          <section className={styles.messageBlock}>
-                            <span>На основании чего</span>
-                            {detail.content.insightTitle
-                              || detail.content.insightDescription ? (
-                                <>
-                                  <strong>{detail.content.insightTitle || 'Без заголовка insight'}</strong>
-                                  <p>{detail.content.insightDescription || 'Без описания insight'}</p>
-                                </>
-                              ) : (
-                                <p className={styles.emptyCopy}>
-                                  Insight недоступен. Зависимые проверки не вызывают LLM.
-                                </p>
-                              )}
-                          </section>
-                          {subjectRedundancy.candidateCount > 1 && (
-                            <section className={styles.messageBlock}>
-                              <span>Вариативность для пользователя</span>
-                              <strong>
-                                {subjectRedundancy.candidateCount} в файле · {' '}
-                                {subjectRedundancy.effectiveVariantCount == null
-                                  ? 'расчёт выполняется'
-                                  : `${subjectRedundancy.effectiveVariantCount
-                                    .toLocaleString('ru-RU', {
-                                      maximumFractionDigits: 2,
-                                    })} эффективных`}
-                              </strong>
-                              {subjectRedundancy.findingCodes.length > 0 ? (
-                                <ul className={styles.subjectFindingList}>
-                                  {subjectRedundancy.findingCodes.map(code => (
-                                    <li key={code}>
-                                      {code === 'USER_PUSH_NEAR_DUPLICATE'
-                                        ? 'Есть семантически близкие варианты.'
-                                        : code === 'USER_EFFECTIVE_VARIANT_COUNT_LOW'
-                                          ? 'Эффективных вариантов меньше минимума профиля.'
-                                          : pushMachineValueLabel(code)}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p>Семантическая избыточность не обнаружена.</p>
-                              )}
-                            </section>
-                          )}
-                        </div>
-                      ) : (
-                        <p className={styles.emptyCopy}>Содержимое недоступно.</p>
-                      )}
-                      <details
-                        className={styles.sourceFactsDisclosure}
-                        onToggle={updateDecisionRailOverflow}
-                      >
-                        <summary aria-label="Метаданные, 3 параметра">
-                          <span>
-                            Метаданные <small aria-hidden="true">· 3</small>
-                          </span>
-                          <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} />
-                        </summary>
-                        <dl className={styles.sourceFacts}>
-                          <div><dt>Пользователь</dt><dd>{detail.id || 'Не указан'}</dd></div>
-                          <div><dt>Версия строки</dt><dd>{detail.rowVersion}</dd></div>
-                          <div><dt>Проверено</dt><dd>{formatV2Date(detail.lineage.evaluatedAt)}</dd></div>
-                        </dl>
-                      </details>
-                      {selectedResult && (
-                        <section
-                          className={`${styles.inputDisclosure} ${styles.inputDisclosureRail}`}
-                          aria-label="Использованные входы"
-                          data-push-row-rail-section="inputs"
-                        >
-                          <div className={styles.inputDisclosureHeading}>
-                            <strong>Использованные входы</strong>
-                            <span>
-                              Точная декларация проверки · v
-                              {selectedResult.evaluatorVersion}
-                            </span>
-                          </div>
-                          {evaluatorInputDeclarationLoading ? (
-                            <PushSpinner
-                              size="tiny"
-                              label="Загружаем декларацию входов"
-                            />
-                          ) : evaluatorInputDeclarationUnavailable ? (
-                            <PushFeedbackBanner intent="warning">
-                              <PushFeedbackBody>
-                                Точная декларация входов этой версии недоступна.
-                              </PushFeedbackBody>
-                            </PushFeedbackBanner>
-                          ) : (
-                            <ul className={styles.inputDisclosureList}>
-                              {EVALUATOR_INPUT_PRESENTATION.map(([
-                                source,
-                                label,
-                              ]) => {
-                                const used = declaredEvaluatorInputs.has(source);
-                                return (
-                                  <li key={source} data-used={used}>
-                                    <span aria-hidden="true">
-                                      {used ? '✓' : '—'}
-                                    </span>
-                                    <span>{label}</span>
-                                    <small>
-                                      {used ? 'используется' : 'не используется'}
-                                    </small>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          )}
-                          <p className={styles.identityExclusion}>
-                            <span aria-hidden="true">—</span>
-                            ID пользователя и внутренний идентификатор группы
-                            не передаются в модель.
-                          </p>
-                        </section>
-                      )}
-                    </section>
-                    </aside>
-                  ) : activeEvaluatorRowWithoutEvaluation && activeEvaluatorRow ? (
-                    <aside
-                      ref={decisionRailRef}
-                      className={styles.decisionRail}
-                      aria-label="Сообщение и статус проверки"
-                      data-push-row-decision-rail="true"
-                      onScroll={updateDecisionRailOverflow}
-                      tabIndex={decisionRailOverflow.hasOverflow ? 0 : undefined}
-                    >
-                      <section
-                        className={styles.sourcePane}
-                        id="push-row-next-source"
-                        aria-labelledby="push-row-next-source-title"
-                        data-push-row-rail-section="message"
-                      >
-                        <div className={styles.paneHeading}>
-                          <h2 id="push-row-next-source-title">Проверка не выполнена</h2>
-                          <span>Строка {activeEvaluatorRow.rowNumber}</span>
-                        </div>
-                        <PushFeedbackBanner intent="info">
-                          <PushFeedbackBody>
-                            Для этой строки ещё нет результата выбранной проверки.
-                          </PushFeedbackBody>
-                        </PushFeedbackBanner>
-                        {activeEvaluatorRow.content ? (
-                          <div className={styles.messageContent}>
-                            <section className={styles.messageBlock}>
-                              <span>Что проверяем</span>
-                              <strong>
-                                {activeEvaluatorRow.content.title || 'Без заголовка'}
-                              </strong>
-                              <p>
-                                {activeEvaluatorRow.content.description || 'Без текста'}
-                              </p>
-                            </section>
-                            <section className={styles.messageBlock}>
-                              <span>На основании чего</span>
-                              {activeEvaluatorRow.content.insightTitle
-                                || activeEvaluatorRow.content.insightDescription ? (
-                                  <>
-                                    <strong>
-                                      {activeEvaluatorRow.content.insightTitle
-                                        || 'Без заголовка insight'}
-                                    </strong>
-                                    <p>
-                                      {activeEvaluatorRow.content.insightDescription
-                                        || 'Без описания insight'}
-                                    </p>
-                                  </>
-                                ) : (
-                                  <p className={styles.emptyCopy}>Insight недоступен.</p>
-                                )}
-                            </section>
-                          </div>
-                        ) : (
-                          <p className={styles.emptyCopy}>Содержимое недоступно.</p>
-                        )}
-                      </section>
-                    </aside>
-                  ) : activeEvaluatorRow ? (
-                    <aside
-                      ref={decisionRailRef}
-                      className={styles.decisionRail}
-                      aria-label="Загрузка информации о проверке"
-                      data-push-row-decision-rail="true"
-                    >
-                      <section
-                        className={styles.sourcePane}
-                        id="push-row-next-source"
-                        aria-labelledby="push-row-next-source-title"
-                        data-push-row-rail-section="message"
-                      >
-                        <div className={styles.paneHeading}>
-                          <h2 id="push-row-next-source-title">
-                            {detailQuery.isError
-                              ? 'Не удалось загрузить проверку'
-                              : 'Загружаем проверку'}
-                          </h2>
-                          <span>Строка {activeEvaluatorRow.rowNumber}</span>
-                        </div>
-                        {!detailQuery.isError && (
-                          <PushSpinner size="large" label="Загружаем проверку" />
-                        )}
-                      </section>
-                    </aside>
-                  ) : null}
-                  <div
-                    className={styles.decisionRailFade}
-                    data-push-row-decision-rail-fade="true"
-                    aria-hidden="true"
-                  />
-                </div>
+                <PushQualityRowEvidenceRail
+                  detail={detail}
+                  verdict={verdict}
+                  activeEvaluatorRow={activeEvaluatorRow}
+                  activeEvaluatorRowWithoutEvaluation={Boolean(
+                    activeEvaluatorRowWithoutEvaluation
+                  )}
+                  selectedResult={selectedResult ?? null}
+                  subjectRedundancy={subjectRedundancy}
+                  evaluatorInputDeclarationLoading={evaluatorInputDeclarationLoading}
+                  evaluatorInputDeclarationUnavailable={evaluatorInputDeclarationUnavailable}
+                  declaredEvaluatorInputs={declaredEvaluatorInputs}
+                  detailLoadError={detailQuery.isError}
+                  railRef={decisionRailRef}
+                  overflow={decisionRailOverflow}
+                  onOverflowChange={updateDecisionRailOverflow}
+                />
               </div>
             </>
           )}
@@ -3204,11 +2218,48 @@ export const PushQualityRowNextWorkspace: React.FC<Props> = ({
       </div>
       <PushEvaluatorDetailsDrawer
         open={evaluatorDetailsOpen && Boolean(evaluatorDetailsCode)}
+        projectId={resolvedProjectId ?? ''}
         evaluator={evaluatorDetailsEvaluator}
         evaluatorCode={evaluatorDetailsCode}
         evaluatorVersionId={evaluatorDetailsVersionId}
         canManageGlobalCatalog={canManageGlobalCatalog}
         loading={evaluatorCatalogQuery.isLoading}
+        previous={{
+          disabled: evaluatorMode
+            ? !canSelectPreviousEvaluatorRow
+            : !canSelectPreviousMatrixResult,
+          ariaLabel: evaluatorMode
+            ? 'Предыдущее сообщение'
+            : 'Предыдущая проверка',
+          title: evaluatorMode
+            ? 'Предыдущее сообщение'
+            : 'Предыдущая проверка',
+          onClick: () => {
+            if (evaluatorMode) {
+              selectAdjacentEvaluatorRow(-1);
+            } else {
+              selectAdjacentMatrixResult(-1);
+            }
+          },
+        }}
+        next={{
+          disabled: evaluatorMode
+            ? !canSelectNextEvaluatorRow
+            : !canSelectNextMatrixResult,
+          ariaLabel: evaluatorMode
+            ? 'Следующее сообщение'
+            : 'Следующая проверка',
+          title: evaluatorMode
+            ? 'Следующее сообщение'
+            : 'Следующая проверка',
+          onClick: () => {
+            if (evaluatorMode) {
+              selectAdjacentEvaluatorRow(1);
+            } else {
+              selectAdjacentMatrixResult(1);
+            }
+          },
+        }}
         restoreFocusTarget={restoreEvaluatorDetailsFocus}
         onClose={closeEvaluatorDetails}
         onEvaluatorChanged={refreshEvaluatorDetails}

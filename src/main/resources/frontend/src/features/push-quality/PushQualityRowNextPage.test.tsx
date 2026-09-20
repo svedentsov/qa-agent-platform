@@ -49,6 +49,7 @@ vi.mock('./PushQualitySectionShell', () => ({
     breadcrumbTitleTooltip,
     breadcrumbTitleAction,
     breadcrumbTitleMetaAction,
+    hideSectionNavigation,
   }: {
     children: ReactNode;
     title: string;
@@ -63,8 +64,15 @@ vi.mock('./PushQualitySectionShell', () => ({
       expanded: boolean;
       onClick: () => void;
     };
+    hideSectionNavigation?: boolean;
   }) => (
     <div>
+      {!hideSectionNavigation && (
+        <div
+          data-section-navigation="true"
+          data-push-quality-navigation-row="true"
+        />
+      )}
       <div data-testid="section-shell-title">
         {breadcrumbTitleAction ? (
           <button
@@ -252,6 +260,9 @@ const detail: PushRowDetail = {
 };
 
 beforeEach(() => {
+  const tooltipRoot = document.createElement('div');
+  tooltipRoot.id = 'tooltip-root';
+  document.body.appendChild(tooltipRoot);
   clipboardWriteText.mockReset().mockResolvedValue(undefined);
   vi.mocked(toast.error).mockReset();
   vi.mocked(toast.success).mockReset();
@@ -307,6 +318,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  document.getElementById('tooltip-root')?.remove();
   window.history.replaceState({}, '', '/');
   useUserStore.getState().markAnonymous();
   window.localStorage.removeItem('push-quality-row-evidence-height-v1');
@@ -324,7 +336,117 @@ afterEach(() => {
 });
 
 describe('PushQualityRowNextPage', () => {
-  it('selects a recorded LLM exchange before an uncalled result by default', async () => {
+  const prepareExactEvaluatorRoute = () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality/run-1/rows/row-1/next'
+      + '/evaluations/evaluation-1?projectId=project-1'
+      + '&evaluatorCode=TOV_USER_BENEFIT',
+    );
+    vi.mocked(pushApi.getPushEvaluatorRows).mockResolvedValue({
+      runId: 'run-1',
+      page: 0,
+      size: 20,
+      totalItems: 1,
+      totalPages: 1,
+      items: [{
+        rowId: 'row-1',
+        rowEvaluationId: 'evaluation-1',
+        rowNumber: 4,
+        id: 'user-42',
+        content: detail.content,
+        status: 'COMPLETED',
+        score: 86.875,
+        reason: 'Проверка выполнена.',
+        inputTokens: 120,
+        outputTokens: 24,
+        processingDurationMillis: 900,
+        usageAvailable: true,
+        detailUrl: '/api/v1/push-evaluations/run-1/rows/row-1',
+      }],
+    });
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(detail);
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue({
+      projectId: 'project-1',
+      sourceFilename: 'input.csv',
+    } as Awaited<ReturnType<typeof pushApi.getPushEvaluationStatus>>);
+    vi.mocked(globalEvaluatorApi.listGlobalPushEvaluators).mockResolvedValue({
+      contractVersion: 'push-global-evaluator-contract-v1',
+      evaluators: [{
+        evaluatorCode: 'TOV_USER_BENEFIT',
+        familyCode: 'STYLE',
+        label: 'Польза для пользователя',
+        description: '',
+        lifecycleState: 'ACTIVE',
+        definitionRevision: 1,
+        currentVersionId: '11111111-1111-4111-8111-111111111111',
+        productionVersionId: '11111111-1111-4111-8111-111111111111',
+        updatedAt: '2026-08-14T12:00:00Z',
+      }],
+    });
+  };
+
+  const renderExactEvaluatorRoute = () => render(
+    <QueryClientProvider client={createQueryClient()}>
+      <PushQualityRowNextPage
+        runId="run-1"
+        rowId="row-1"
+        rowEvaluationId="evaluation-1"
+      />
+    </QueryClientProvider>,
+  );
+
+  it('preserves an exact row revision from the route in evaluator mode', async () => {
+    prepareExactEvaluatorRoute();
+    renderExactEvaluatorRoute();
+
+    await waitFor(() => expect(pushApi.getPushRowDetail).toHaveBeenCalledWith(
+      'run-1',
+      'row-1',
+      'evaluation-1',
+    ));
+  });
+
+  it('retries the selected exchange without displaying stale exchange data', async () => {
+    prepareExactEvaluatorRoute();
+    const getExchange = vi.mocked(pushApi.getPushSemanticExchange);
+    const defaultGetExchange = getExchange.getMockImplementation();
+    if (!defaultGetExchange) throw new Error('Missing exchange mock implementation');
+    const retryResponse = 'Ответ сохранён после повтора';
+    getExchange
+      .mockRejectedValueOnce(new Error('Сохранённый обмен временно недоступен.'))
+      .mockImplementationOnce(async (...args) => ({
+        ...await defaultGetExchange(...args),
+        llmResponseText: retryResponse,
+      }));
+
+    renderExactEvaluatorRoute();
+
+    expect(await screen.findByText(
+      'Не удалось загрузить сохранённые запрос и ответ модели.',
+    )).toBeTruthy();
+    expect(screen.queryByRole('region', {
+      name: 'Ответ языковой модели',
+    })).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Повторить загрузку' });
+    const callsBeforeRetry = getExchange.mock.calls.length;
+    fireEvent.click(retry);
+
+    const response = await screen.findByRole('region', {
+      name: 'Ответ языковой модели',
+    });
+    expect(response.textContent).toContain(retryResponse);
+    expect(getExchange.mock.calls.length).toBe(callsBeforeRetry + 1);
+    expect(getExchange).toHaveBeenCalledWith(
+      'run-1',
+      'row-1',
+      'evaluation-1',
+      'stage-attempt-1',
+    );
+  });
+
+  it('does not infer an LLM exchange when the row route has no evaluator coordinate', async () => {
     window.history.replaceState(
       {},
       '',
@@ -375,21 +497,30 @@ describe('PushQualityRowNextPage', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('region', {
-      name: 'Тело запроса к LLM',
-    })).not.toBeNull();
-    expect(screen.getByRole('region', {
-      name: 'Тело ответа LLM',
-    })).not.toBeNull();
-    expect(screen.queryByText(
-      'Для этой проверки вызов LLM не выполнялся.',
-    )).toBeNull();
-    expect(pushApi.getPushSemanticExchange).toHaveBeenCalledWith(
+    expect(await screen.findByText(
+      'Проверка не зафиксирована в ссылке. Выберите её в матрице, чтобы открыть точное доказательство.',
+    )).not.toBeNull();
+    expect(pushApi.getPushSemanticExchange).not.toHaveBeenCalled();
+
+    const matrix = screen.getByRole('table', {
+      name: 'Все проверки для строки',
+    });
+    expect(getComputedStyle(within(matrix).getAllByRole('row')[0]).gridTemplateColumns)
+      .toContain('minmax(240px, max-content) minmax(240px, 1fr)');
+    const selectedRow = screen.getByRole('link', {
+      name: 'Польза для пользователя',
+    }).closest('[role="row"]');
+    expect(selectedRow).not.toBeNull();
+    fireEvent.click(within(selectedRow!).getByText('Рассчитано'));
+    await waitFor(() => expect(pushApi.getPushSemanticExchange).toHaveBeenCalledWith(
       'run-1',
       'row-1',
       'evaluation-1',
       'stage-attempt-1',
-    );
+    ));
+    expect(within(matrix).getByRole('link', {
+      name: 'Польза для пользователя',
+    })).not.toBeNull();
   });
 
   it('renders retained row metadata when the message content is unavailable', async () => {
@@ -754,6 +885,28 @@ describe('PushQualityRowNextPage', () => {
     expect(within(evaluatorDrawer).getByText(
       'Редактор TOV_TITLE_LENGTH · 22222222-2222-4222-8222-222222222222',
     )).toBeTruthy();
+    const previousMessageButton = within(evaluatorDrawer).getByRole('button', {
+      name: 'Предыдущее сообщение',
+    }) as HTMLButtonElement;
+    const nextMessageButton = within(evaluatorDrawer).getByRole('button', {
+      name: 'Следующее сообщение',
+    }) as HTMLButtonElement;
+    expect(previousMessageButton.disabled).toBe(true);
+    expect(nextMessageButton.disabled).toBe(false);
+    fireEvent.click(nextMessageButton);
+    await waitFor(() => {
+      expect(within(screen.getByRole('complementary', {
+        name: 'Итог и сообщение',
+      })).getByText('Строка 5')).toBeTruthy();
+    });
+    fireEvent.click(within(evaluatorDrawer).getByRole('button', {
+      name: 'Предыдущее сообщение',
+    }));
+    await waitFor(() => {
+      expect(within(screen.getByRole('complementary', {
+        name: 'Итог и сообщение',
+      })).getByText('Строка 4')).toBeTruthy();
+    });
     expect(evaluatorBreadcrumbTrigger.getAttribute('aria-label'))
       .toBe('Закрыть проверку «Длина заголовка»');
     fireEvent.click(evaluatorBreadcrumbTrigger);
@@ -834,7 +987,8 @@ describe('PushQualityRowNextPage', () => {
       'Оценка',
       'Обоснование оценки',
     ]) {
-      expect(within(messages).getByRole('columnheader', { name })).toBeTruthy();
+      expect(within(messages).getByRole('columnheader', { name })
+        .querySelector('[class*="tooltipContainer"]')).not.toBeNull();
     }
     expect(within(messages).queryByRole('columnheader', { name: 'Токены' }))
       .toBeNull();
@@ -844,7 +998,7 @@ describe('PushQualityRowNextPage', () => {
       name: 'Столбец сортировки: Номер строки. Открыть список столбцов',
     })).toBeTruthy();
     const columnSettingsTrigger = within(messageSection).getByRole('button', {
-      name: 'Настройка колонок: 5 из 8',
+      name: 'Настройка колонок: 5 из 10',
     });
     fireEvent.click(columnSettingsTrigger);
     const columnSettings = await screen.findByRole('dialog', {
@@ -873,6 +1027,10 @@ describe('PushQualityRowNextPage', () => {
       .toBeTruthy();
     expect(within(messages).getByRole('columnheader', { name: 'Время' }))
       .toBeTruthy();
+    for (const name of ['Токены', 'Время']) {
+      expect(within(messages).getByRole('columnheader', { name })
+        .querySelector('[class*="tooltipContainer"]')).not.toBeNull();
+    }
     const messageRows = within(messages).getAllByRole('row').slice(1);
     expect(within(messageRows[0]).getByText('Сладкая минутка 🍦')).toBeTruthy();
     const firstTitle = within(messages).getByText('Сладкая минутка 🍦');
@@ -1057,6 +1215,8 @@ describe('PushQualityRowNextPage', () => {
     )).toBe(false);
 
     const messages = screen.getByRole('table', { name: 'Все проверяемые строки' });
+    expect(getComputedStyle(within(messages).getAllByRole('row')[0]).gridTemplateColumns)
+      .toContain('minmax(240px, max-content) minmax(240px, 1fr)');
     fireEvent.click(within(messages).getByText('Проверка этой строки завершена'));
     await waitFor(() => {
       expect(pushApi.getPushRowDetail)
@@ -1065,7 +1225,7 @@ describe('PushQualityRowNextPage', () => {
     expect(vi.mocked(pushApi.getPushRowDetail).mock.calls.some(
       call => call[1] === 'row-1',
     )).toBe(false);
-    expect(await screen.findByRole('heading', { name: 'Тело запроса к LLM' }))
+    expect(await screen.findByRole('heading', { name: 'Запрос к языковой модели' }))
       .toBeTruthy();
     expect(pushApi.getPushSemanticExchange).toHaveBeenCalledWith(
       'run-1',
@@ -1485,7 +1645,8 @@ describe('PushQualityRowNextPage', () => {
     expect(within(evidenceRegion).queryByText('Числовая оценка')).toBeNull();
     expect(screen.queryByText('Покрытие')).toBeNull();
     expect(screen.queryByText('результатов evaluators')).toBeNull();
-    expect(document.querySelector('[data-push-quality-navigation-row="true"]')).toBeNull();
+    expect(document.querySelector('[data-push-quality-navigation-row="true"]'))
+      .not.toBeNull();
     expect(screen.getByRole('searchbox', {
       name: 'Поиск результатов матрицы',
     })).not.toBeNull();
@@ -1629,12 +1790,13 @@ describe('PushQualityRowNextPage', () => {
     expect(attentionTab.getAttribute('aria-selected')).toBe('true');
 
     const columnSettingsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 4 из 8',
+      name: 'Настройка колонок: 5 из 9',
     });
     expect(columnSettingsButton.textContent).toBe('');
     expect(screen.queryByText('Технические данные и происхождение')).toBeNull();
     for (const name of [
       'Название проверки',
+      'Описание проверки',
       'Статус',
       'Оценка',
       'Обоснование оценки',
@@ -1642,7 +1804,6 @@ describe('PushQualityRowNextPage', () => {
       expect(screen.getByRole('columnheader', { name })).not.toBeNull();
     }
     for (const name of [
-      'Описание проверки',
       'Код',
       'Вес',
       'Запусков',
@@ -1688,7 +1849,7 @@ describe('PushQualityRowNextPage', () => {
     expect(screen.queryByRole('button', { name: /^Группировка:/ })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Группа' })).toBeNull();
     expect(columnSettingsButton.getAttribute('aria-label'))
-      .toBe('Настройка колонок: 4 из 8');
+      .toBe('Настройка колонок: 5 из 9');
     fireEvent.click(within(resultRow!).getByText('Рассчитано'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(resultLink.getAttribute('href')).toContain(
@@ -1724,7 +1885,7 @@ describe('PushQualityRowNextPage', () => {
     expect(inputDisclosure.textContent)
       .toContain('ID пользователя и внутренний идентификатор группы');
     const requestBody = await within(evidenceRegion).findByRole('region', {
-      name: 'Тело запроса к LLM',
+      name: 'Запрос к языковой модели',
     });
     expect(within(evidenceRegion).queryByText('Запрос и ответ LLM')).toBeNull();
     expect(within(evidenceRegion).queryByText('Попытка №1')).toBeNull();
@@ -1739,9 +1900,9 @@ describe('PushQualityRowNextPage', () => {
     const requestPanel = requestBody.closest('section');
     expect(requestPanel).not.toBeNull();
     const requestDetailsTrigger = within(requestPanel!).getByRole('button', {
-      name: 'Тело запроса к LLM: открыть инструкцию проверки',
+      name: 'Запрос к языковой модели: открыть инструкцию проверки',
     });
-    expect(requestDetailsTrigger.textContent).toBe('Тело запроса к LLM');
+    expect(requestDetailsTrigger.textContent).toBe('Запрос к языковой модели');
     expect(requestDetailsTrigger.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(requestDetailsTrigger);
     const evaluatorDrawer = await screen.findByRole('dialog', {
@@ -1756,37 +1917,37 @@ describe('PushQualityRowNextPage', () => {
       expect(document.activeElement).toBe(requestDetailsTrigger);
     });
     expect(within(requestPanel!).getByRole('button', {
-      name: 'Текущий вид: Markdown. Переключить на Raw',
+      name: 'Текущий вид: С форматированием (Markdown). Переключить на исходный текст',
     }).getAttribute('data-view-mode')).toBe('list');
     const wrapRequestButton = within(requestPanel!).getByRole('button', {
-      name: 'Включить перенос строк: Тело запроса к LLM',
+      name: 'Включить перенос строк: Запрос к языковой модели',
     });
     expect(wrapRequestButton.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(wrapRequestButton);
     expect(requestBody.getAttribute('data-wrap-lines')).toBe('true');
     expect(within(requestPanel!).getByRole('button', {
-      name: 'Выключить перенос строк: Тело запроса к LLM',
+      name: 'Выключить перенос строк: Запрос к языковой модели',
     }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(within(requestPanel!).getByRole('button', {
-      name: 'Текущий вид: Markdown. Переключить на Raw',
+      name: 'Текущий вид: С форматированием (Markdown). Переключить на исходный текст',
     }));
     expect(within(requestPanel!).getByRole('button', {
-      name: 'Текущий вид: Raw. Переключить на Markdown',
+      name: 'Текущий вид: Исходный текст. Переключить на форматированный текст (Markdown)',
     }).getAttribute('data-view-mode')).toBe('grid');
     const rawRequestBody = within(requestPanel!).getByRole('region', {
-      name: 'Тело запроса к LLM',
+      name: 'Запрос к языковой модели',
     });
     expect(rawRequestBody.textContent).toBe(
       '[system]\nПроверь сообщение\n[user]\n{"title":"Сладкая минутка"}',
     );
     const responseBody = within(evidenceRegion).getByRole('region', {
-      name: 'Тело ответа LLM',
+      name: 'Ответ языковой модели',
     });
     expect(responseBody.textContent).toContain('\n  "score": 25');
     const responsePanel = responseBody.closest('section');
     expect(responsePanel).not.toBeNull();
     const llmPayloadResizeHandle = screen.getByRole('separator', {
-      name: 'Изменить соотношение ширины запроса и ответа LLM',
+      name: 'Изменить соотношение ширины запроса и ответа модели',
     });
     expect(llmPayloadResizeHandle.getAttribute('aria-orientation')).toBe('vertical');
     expect(llmPayloadResizeHandle.getAttribute('aria-valuenow')).toBe('50');
@@ -1844,12 +2005,12 @@ describe('PushQualityRowNextPage', () => {
     Object.defineProperty(llmPointerUp, 'pointerId', { value: 9 });
     fireEvent(llmPayloadResizeHandle, llmPointerUp);
     fireEvent.click(within(responsePanel!).getByRole('button', {
-      name: 'Текущий вид: Pretty. Переключить на Raw',
+      name: 'Текущий вид: С форматированием. Переключить на исходный текст',
     }));
     expect(responseBody.textContent)
       .toBe('{"score":25,"reason":"Недостаточно явно"}');
     const wrapResponseButton = within(responsePanel!).getByRole('button', {
-      name: 'Включить перенос строк: Тело ответа LLM',
+      name: 'Включить перенос строк: Ответ языковой модели',
     });
     fireEvent.click(wrapResponseButton);
     expect(responseBody.getAttribute('data-wrap-lines')).toBe('true');
@@ -2032,6 +2193,15 @@ describe('PushQualityRowNextPage', () => {
       </QueryClientProvider>,
     );
 
+    await screen.findByRole('table', {
+      name: 'Все проверки для строки',
+    });
+    const resultRow = screen.getByRole('link', {
+      name: 'Польза для пользователя',
+    }).closest('[role="row"]');
+    expect(resultRow).not.toBeNull();
+    fireEvent.click(within(resultRow!).getByText('Рассчитано'));
+
     const disclosure = await screen.findByRole('region', {
       name: 'Использованные входы',
     });
@@ -2086,6 +2256,15 @@ describe('PushQualityRowNextPage', () => {
         <PushQualityRowNextPage runId="run-1" rowId="row-1" />
       </QueryClientProvider>,
     );
+
+    await screen.findByRole('table', {
+      name: 'Все проверки для строки',
+    });
+    const resultRow = screen.getByRole('link', {
+      name: 'Польза для пользователя',
+    }).closest('[role="row"]');
+    expect(resultRow).not.toBeNull();
+    fireEvent.click(within(resultRow!).getByText('Рассчитано'));
 
     const disclosure = await screen.findByRole('region', {
       name: 'Использованные входы',
@@ -2214,14 +2393,25 @@ describe('PushQualityRowNextPage', () => {
     );
 
     const columnSettingsButton = await screen.findByRole('button', {
-      name: 'Настройка колонок: 4 из 8',
+      name: 'Настройка колонок: 5 из 9',
     });
     expect(screen.queryByRole('columnheader', {
       name: 'Описание проверки',
-    })).toBeNull();
+    })).not.toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Код', exact: true })).toBeNull();
+    for (const name of [
+      'Название проверки',
+      'Описание проверки',
+      'Статус',
+      'Оценка',
+      'Обоснование оценки',
+    ]) {
+      expect(screen.getByRole('columnheader', { name })
+        .querySelector('[class*="tooltipContainer"]')).not.toBeNull();
+    }
     fireEvent.click(columnSettingsButton);
     expect(screen.queryByRole('checkbox', { name: 'Группа' })).toBeNull();
-    for (const name of ['Описание проверки', 'Вес', 'Запусков']) {
+    for (const name of ['Вес', 'Запусков']) {
       fireEvent.click(screen.getByRole('checkbox', { name }));
     }
 
@@ -2239,6 +2429,12 @@ describe('PushQualityRowNextPage', () => {
       'Запусков',
       'Обоснование оценки',
     ]);
+    expect(screen.queryByRole('checkbox', { name: 'Код', exact: true })).toBeNull();
+    expect(within(table).queryByRole('columnheader', {
+      name: 'Код',
+      exact: true,
+    })).toBeNull();
+    expect(table.querySelector('[data-column-key="evaluatorCode"]')).toBeNull();
     const deterministicRow = within(table).getByRole('link', {
       name: 'Длина заголовка',
     }).closest('[role="row"]');
